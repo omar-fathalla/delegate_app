@@ -881,6 +881,33 @@ describe("docs-pending round 2", () => {
     }
   });
 
+  // TAS-338: KNOWN GAP while the legacy URLs are still written. Once
+  // write_legacy_storage_urls is off, the request and the entries carry ''
+  // URLs, so flipAt / entryOk (URL-only binding) accept a documentPath that
+  // is not the request's. These tests pin today's behaviour; phase (d) of
+  // TAS-338 (rules lock after the callable covers every tech approval) turns
+  // them into denies. Do not "fix" them by loosening anything else.
+  describe("TAS-338 known gap: tech approval with empty legacy URLs", () => {
+    const NP = "organizations/o1/companies/c1/delegates/n1";
+    const R = {...REQ, profileImageUrl: "", nationalIdFrontUrl: "", nationalIdBackUrl: "", receiptImageUrl: "",
+      profileImagePath: "delegate_documents/n1/personalPhoto_req.jpg"};
+    const foreign = (k) => ({documentKey: k, documentStatus: "approved", documentURL: "",
+      documentPath: "delegate_documents/OTHER/" + k + "_x.jpg", uploadedAt: "2026-01-01"});
+    test("KNOWN GAP: ts flips a pending entry whose path is not the request's", async () => {
+      await seed("delegate_requests/n1", R);
+      const o = [{...foreign("personalPhoto"), documentStatus: "pending"}];
+      await seed(NP, {...BASE, uid: "n1", status: "pending", profileImageUrl: "", nationalIdFrontUrl: "",
+        nationalIdBackUrl: "", documents: o});
+      await ok(batchApprove(as("ts"), "n1", NP, {status: "active",
+        documents: [{...o[0], documentStatus: "approved"}], reviewedBy: "ts", updatedAt: "t"}));
+    });
+    test("KNOWN GAP: ts creates an active delegate with approved entries on foreign paths", async () => {
+      await seed("delegate_requests/n1", R);
+      await ok(batchApprove(as("ts"), "n1", NP, {...BASE, uid: "n1", status: "active", profileImageUrl: "",
+        nationalIdFrontUrl: "", nationalIdBackUrl: "", documents: [foreign("personalPhoto")]}, true));
+    });
+  });
+
   describe("r5 sent_notifications log (app payload: senderUid, no supervisorUid)", () => {
     const SN = (w) => ({title: "t", body: "b", senderUid: w, senderName: "S", targetType: "company",
       organizationUID: "o1", companyUID: "c1", sentAt: "t", recipientCount: 3});

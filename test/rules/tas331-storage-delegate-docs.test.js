@@ -33,6 +33,7 @@ const STAFF = {
   accA: {role: "accountant", companyUID: "coA", organizationUID: "o1"},
   bmA: {role: "branches_marketing", companyUID: "coA", organizationUID: "o1"},
   mkA: {role: "marketing", companyUID: "coA", organizationUID: "o1"},
+  mkA2: {role: "marketing", companyUID: "coA2", organizationUID: "o1"},
   orgAdm: {role: "organization_admin", companyUID: "", organizationUID: "o1"},
   hrA2: {role: "hr", companyUID: "coA2", organizationUID: "o1"},
   accA2: {role: "accountant", companyUID: "coA2", organizationUID: "o1"},
@@ -57,13 +58,40 @@ const FIELDS = {
     doc: "delegate_requests/dlgT",
     obj: "delegate_subscription_receipts/dlgT/receipt.jpg",
   },
+  // TAS-338: an old folder with no storage_upload_intents doc.
+  "no intent: delegates.profileImagePath": {
+    doc: "organizations/o1/companies/coA/delegates/dlgN",
+    obj: "delegate_documents/dlgN/personalPhoto_1.jpg",
+  },
+  // TAS-338: dlgT added to a second company; its intent still names coA.
+  "second company: delegates.profileImagePath": {
+    doc: "organizations/o1/companies/coA2/delegates/dlgT",
+    // Same folder as the coA copy: Firestore read = either copy.
+    alsoDoc: "organizations/o1/companies/coA/delegates/dlgT",
+    obj: "delegate_documents/dlgT/personalPhoto_1.jpg",
+  },
 };
 
 // Firestore allows, storage cannot tell yet (see storage.rules TAS-331).
+// TAS-338 (a) closed mkA (marketing, same company). The rest is phase (c):
+// chain-wide readers need organizationUID on the intent, an old folder needs
+// an intent (backfill), and a second company needs a read-only company list.
 const KNOWN_GAP = new Set([
   "delegates.profileImagePath / documents[].documentPath|orgAdm",
-  "delegates.profileImagePath / documents[].documentPath|mkA",
+  "delegates.profileImagePath / documents[].documentPath|mkA2",
   "delegate_requests.receiptImagePath|orgAdm",
+  "no intent: delegates.profileImagePath|hrA",
+  "no intent: delegates.profileImagePath|supA",
+  "no intent: delegates.profileImagePath|accA",
+  "no intent: delegates.profileImagePath|bmA",
+  "no intent: delegates.profileImagePath|mkA",
+  "no intent: delegates.profileImagePath|mkA2",
+  "no intent: delegates.profileImagePath|orgAdm",
+  "no intent: delegates.profileImagePath|supCoA",
+  "second company: delegates.profileImagePath|hrA2",
+  "second company: delegates.profileImagePath|accA2",
+  "second company: delegates.profileImagePath|mkA2",
+  "second company: delegates.profileImagePath|orgAdm",
 ]);
 
 describe("TAS-331 storage read parity for delegate document paths", () => {
@@ -100,7 +128,12 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       await setDoc(doc(db, "delegate_requests/dlgT"), {organizationUID: "o1", companyUID: "coA",
         status: "pending", requestType: "new_delegate", supervisorUid: "supD", receiptImagePath: "x"});
       await setDoc(doc(db, "storage_upload_intents/dlgT"), {companyUID: "coA"});
-      for (const f of Object.values(FIELDS)) await uploadBytes(ref(ctx.storage(), f.obj), bytes);
+      await setDoc(doc(db, "organizations/o1/companies/coA/delegates/dlgN"),
+        {...base, uid: "dlgN", position: "delegate", profileImagePath: "delegate_documents/dlgN/personalPhoto_1.jpg"});
+      await setDoc(doc(db, "organizations/o1/companies/coA2/delegates/dlgT"),
+        {...base, companyUID: "coA2", uid: "dlgT", position: "delegate",
+          profileImagePath: "delegate_documents/dlgT/personalPhoto_1.jpg"});
+      for (const o of new Set(Object.values(FIELDS).map((f) => f.obj))) await uploadBytes(ref(ctx.storage(), o), bytes);
     });
   });
 
@@ -134,16 +167,21 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       matrix[field] = {};
       const gaps = [];
       const wider = [];
+      const stale = [];
       for (const p of PRINCIPALS) {
         const ctx = ctxFor(p);
-        const fs = await allowed(getDoc(doc(ctx.firestore(), f.doc)));
+        const fs = await allowed(getDoc(doc(ctx.firestore(), f.doc)))
+          || (f.alsoDoc ? await allowed(getDoc(doc(ctx.firestore(), f.alsoDoc))) : false);
         const st = await allowed(getBytes(ref(ctx.storage(), f.obj)));
         matrix[field][p] = {fs, st};
         if (fs && !st && !KNOWN_GAP.has(`${field}|${p}`)) gaps.push(p);
+        // TAS-338: a listed gap that no longer exists must leave the list.
+        if (KNOWN_GAP.has(`${field}|${p}`) && !(fs && !st)) stale.push(p);
         if (st && !fs) wider.push(p);
       }
       assert.deepEqual(wider, [], `${field}: storage wider than Firestore for ${wider.join(", ")}`);
       assert.deepEqual(gaps, [], `${field}: Firestore allows but storage denies ${gaps.join(", ")}`);
+      assert.deepEqual(stale, [], `${field}: KNOWN_GAP entries that are not gaps any more: ${stale.join(", ")}`);
     });
   }
 
