@@ -221,10 +221,27 @@ export const ensureStorageUploadIntent = functions
       const code = typeof err === "object" && err && "code" in err ?
         String((err as {code?: unknown}).code) : "";
       if (code !== "already-exists") throw err;
-      const existing = await ref.get();
-      const co = companyOf(existing.data());
-      if (!co || co !== decision.companyUID) fail("permission-denied", "folder_other_company");
-      return {ok: true, created: false, companyUID: co, folderId};
+      // TAS-447: syncDelegateFolderReaders may have created the intent with
+      // the read lists only. Claim the write company once, in a transaction,
+      // without touching the read lists.
+      const callerUid = ctx.auth?.uid ?? "";
+      const claimed = await db.runTransaction(async (tx) => {
+        const cur = await tx.get(ref);
+        const co = companyOf(cur.data());
+        if (co) return co;
+        tx.set(ref, {
+          companyUID: decision.companyUID,
+          createdBy: callerUid,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          source: "ensureStorageUploadIntent",
+          ...(isTaskImagePurpose(purpose) ? {purpose: "task_image"} : {}),
+          ...(isTaskProofPurpose(purpose) ? {purpose: "task_proof_image"} : {}),
+        }, {merge: true});
+        return "";
+      });
+      if (!claimed) return {ok: true, created: true, companyUID: decision.companyUID, folderId};
+      if (claimed !== decision.companyUID) fail("permission-denied", "folder_other_company");
+      return {ok: true, created: false, companyUID: claimed, folderId};
     }
     return {ok: true, created: true, companyUID: decision.companyUID, folderId};
   });
