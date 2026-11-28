@@ -55,27 +55,27 @@ export function parseManual(data: unknown, nowMs: number): ManualInput | ManualR
   const organizationId = str(d.organizationId);
   const companyId = str(d.companyId);
   if (!delegateId || !organizationId || !companyId) {
-    return refuse("invalid-argument", "missing_delegate", "بيانات المندوب ناقصة.");
+    return refuse("invalid-argument", "missing_delegate", "بيانات المندوب غير مكتملة.");
   }
   const inMs = int(d.checkInMs);
   const outMs = int(d.checkOutMs);
   if (inMs == null || outMs == null) {
-    return refuse("invalid-argument", "missing_time", "حدد وقت الحضور ووقت الانصراف.");
+    return refuse("invalid-argument", "missing_time", "حدّد وقت الحضور ووقت الانصراف.");
   }
   if (outMs <= inMs) {
-    return refuse("invalid-argument", "out_before_in", "وقت الانصراف لازم يبقى بعد وقت الحضور.");
+    return refuse("invalid-argument", "out_before_in", "يجب أن يكون وقت الانصراف بعد وقت الحضور.");
   }
   if (outMs - inMs > MAX_SESSION_MS) {
-    return refuse("invalid-argument", "too_long", "الجلسة ماينفعش تبقى أطول من 24 ساعة.");
+    return refuse("invalid-argument", "too_long", "لا يمكن أن تزيد الجلسة على 24 ساعة.");
   }
   if (outMs > nowMs) {
-    return refuse("invalid-argument", "future", "ماينفعش تضيف حضور لوقت لسه ماجاش.");
+    return refuse("invalid-argument", "future", "لا يمكن إضافة حضور لوقت لم يأتِ بعد.");
   }
   const reason = str(d.reason);
-  if (!reason) return refuse("invalid-argument", "no_reason", "اختار سبب الحضور اليدوي.");
-  if (reason.length > MAX_REASON) return refuse("invalid-argument", "reason_too_long", "السبب طويل.");
+  if (!reason) return refuse("invalid-argument", "no_reason", "اختر سبب الحضور اليدوي.");
+  if (reason.length > MAX_REASON) return refuse("invalid-argument", "reason_too_long", "السبب طويل جدًا.");
   const notes = str(d.notes);
-  if (notes.length > MAX_NOTES) return refuse("invalid-argument", "notes_too_long", "الملاحظة طويلة.");
+  if (notes.length > MAX_NOTES) return refuse("invalid-argument", "notes_too_long", "الملاحظة طويلة جدًا.");
   return {delegateId, organizationId, companyId, branchId: str(d.branchId), branchName: str(d.branchName),
     inMs, outMs, reason, notes};
 }

@@ -35,7 +35,7 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
   // A Cairo day well in the past: 10 Nov 2026, 09:00-17:00 Cairo.
   const inMs = Date.UTC(2026, 10, 10, 7);
   const req = (extra = {}) => ({delegateId: "d1", organizationId: ORG, companyId: CO, branchId: "b1",
-    checkInMs: inMs, checkOutMs: inMs + 8 * H, reason: "جهاز جديد مستني موافقة", ...extra});
+    checkInMs: inMs, checkOutMs: inMs + 8 * H, reason: "جهاز جديد بانتظار الموافقة", ...extra});
   const reasonOf = async (p) => {
     try {
       await p;

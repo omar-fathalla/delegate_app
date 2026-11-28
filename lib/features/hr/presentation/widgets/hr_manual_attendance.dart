@@ -22,29 +22,29 @@ abstract final class HrManualAttendanceTexts {
   static const String checkIn = 'وقت الحضور';
   static const String checkOut = 'وقت الانصراف';
   static const String branch = 'الفرع';
-  static const String noBranch = 'من غير فرع';
+  static const String noBranch = 'بدون فرع';
   static const String reason = 'السبب';
   static const String notes = 'ملاحظة (اختياري)';
-  static const String pickTime = 'اختار الوقت';
+  static const String pickTime = 'اختر الوقت';
   static const String hint =
-      'الجلسة هتتحسب حضور عادي في الرواتب، وهتظهر بعلامة «يدوي» ومعاها السبب. '
-      'ولو المندوب عنده حضور في اليوم ده، عدّل الجلسة الموجودة بدل ما تضيف واحدة.';
-  static const String needDate = 'اختار اليوم';
-  static const String needTimes = 'اختار وقت الحضور ووقت الانصراف';
-  static const String outBeforeIn = 'وقت الانصراف لازم يبقى بعد وقت الحضور';
-  static const String future = 'ماينفعش تضيف حضور لوقت لسه ماجاش';
-  static const String needReason = 'اختار السبب';
-  static const String added = 'الحضور اليدوي اتضاف';
-  static const String failed = 'الحضور ماتضافش. جرّب تاني.';
+      'تُحسب الجلسة حضورًا عاديًا في الرواتب، وتظهر بعلامة «يدوي» مع السبب. '
+      'إذا كان للمندوب حضور في هذا اليوم، فعدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة.';
+  static const String needDate = 'اختر اليوم';
+  static const String needTimes = 'اختر وقت الحضور ووقت الانصراف';
+  static const String outBeforeIn = 'يجب أن يكون وقت الانصراف بعد وقت الحضور';
+  static const String future = 'لا يمكن إضافة حضور لوقت لم يأتِ بعد';
+  static const String needReason = 'اختر السبب';
+  static const String added = 'تمت إضافة الحضور اليدوي';
+  static const String failed = 'تعذّرت إضافة الحضور. حاول مرة أخرى.';
   static const String label = 'يدوي';
 }
 
 /// Ready reasons; the first one is the case the feature is for.
 const List<String> kManualAttendanceReasons = [
-  'جهاز جديد مستني موافقة',
-  'مشكلة في التطبيق أو الموبايل',
-  'شغل برّه الفرع بتكليف',
-  'سبب تاني',
+  'جهاز جديد بانتظار الموافقة',
+  'مشكلة في التطبيق أو الهاتف',
+  'عمل خارج الفرع بتكليف',
+  'سبب آخر',
 ];
 
 /// Who sees the button: HR, the company supervisor (= company admin) and the
@@ -368,7 +368,7 @@ class AttendanceManualLabel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final r = reason?.trim() ?? '';
     return Tooltip(
-      message: r.isEmpty ? 'حضور ضافه الـ HR بإيده' : 'حضور ضافه الـ HR: $r',
+      message: r.isEmpty ? 'حضور أضافه قسم الموارد البشرية يدويًا' : 'حضور أضافه قسم الموارد البشرية: $r',
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(
           horizontal: TashilSpacing.sm,

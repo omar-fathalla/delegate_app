@@ -17,7 +17,7 @@ const {cairoDay} = require("../lib/attendance_callables_logic");
 const NOW = Date.UTC(2026, 10, 28, 12); // 14:00 Cairo
 const H = 3600 * 1000;
 const ok = (extra = {}) => ({delegateId: "d1", organizationId: "o1", companyId: "c1", branchId: "b1",
-  checkInMs: NOW - 26 * H, checkOutMs: NOW - 18 * H, reason: "جهاز جديد مستني موافقة", ...extra});
+  checkInMs: NOW - 26 * H, checkOutMs: NOW - 18 * H, reason: "جهاز جديد بانتظار الموافقة", ...extra});
 const reasonOf = (x) => (isManualRefusal(x) ? x.reason : "ok");
 
 test("parse: a past full session with a reason passes", () => {
@@ -80,7 +80,7 @@ test("docs: same shape as a normal session, server marks, audit", () => {
   assert.equal(d.checkIn.organizationId, "o1");
   assert.equal(d.checkIn.isManualEntry, true);
   assert.equal(d.checkIn.isManuallyAdjusted, undefined);
-  assert.equal(d.checkIn.adjustmentReason, "جهاز جديد مستني موافقة");
+  assert.equal(d.checkIn.adjustmentReason, "جهاز جديد بانتظار الموافقة");
   assert.equal(d.checkIn.lastAdjustedBy, "HR");
   assert.equal(d.checkIn.createdBy, "hr1");
   assert.deepEqual(d.checkIn.checkOutTime, {ms: x.outMs});

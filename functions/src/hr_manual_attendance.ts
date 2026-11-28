@@ -49,7 +49,7 @@ export const hrAddManualAttendance = functions
   .region("us-central1")
   .https.onCall(async (data: unknown, context) => {
     if (!context.auth) {
-      throw new functions.https.HttpsError("unauthenticated", "سجّل دخول الأول.");
+      throw new functions.https.HttpsError("unauthenticated", "سجّل الدخول أولًا.");
     }
     const uid = context.auth.uid;
     const nowMs = Date.now();
@@ -61,17 +61,17 @@ export const hrAddManualAttendance = functions
     const caller = callerSnap.data() || {};
     if (!mayAddManual(canonicalStaffRole(caller.role), caller, input.organizationId, input.companyId)) {
       fail({ok: false, code: "permission-denied", reason: "not_allowed",
-        message: "مش مسموحلك تضيف حضور يدوي للمندوب ده."});
+        message: "غير مسموح لك بإضافة حضور يدوي لهذا المندوب."});
     }
     const member = await db.collection("organizations").doc(input.organizationId)
       .collection("companies").doc(input.companyId).collection("delegates").doc(input.delegateId).get();
     if (!member.exists) {
-      fail({ok: false, code: "failed-precondition", reason: "not_member", message: "المندوب مش في الشركة دي."});
+      fail({ok: false, code: "failed-precondition", reason: "not_member", message: "المندوب ليس ضمن هذه الشركة."});
     }
     if (input.branchId) {
       const name = await branchName(db, input.organizationId, input.branchId);
       if (name == null) {
-        fail({ok: false, code: "failed-precondition", reason: "branch_not_found", message: "الفرع ده مش موجود."});
+        fail({ok: false, code: "failed-precondition", reason: "branch_not_found", message: "هذا الفرع غير موجود."});
       }
       if (name) input.branchName = name;
     }
@@ -94,7 +94,7 @@ export const hrAddManualAttendance = functions
       });
       if (hasCheckInSameDay(records, input.inMs)) {
         fail({ok: false, code: "failed-precondition", reason: "day_has_session",
-          message: "المندوب عنده حضور في اليوم ده. عدّل الجلسة الموجودة بدل ما تضيف واحدة."});
+          message: "للمندوب حضور في هذا اليوم. عدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة."});
       }
       const docs = buildManualDocs(input, {checkInId: inRef.id, checkOutId: outRef.id, auditId: auditRef.id},
         {uid, name: byName}, (ms) => admin.firestore.Timestamp.fromMillis(ms),

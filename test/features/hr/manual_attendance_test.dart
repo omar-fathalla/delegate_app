@@ -178,7 +178,7 @@ void main() {
             body: Center(
               child: SizedBox(
                 width: 120,
-                child: AttendanceManualLabel(reason: 'جهاز جديد مستني موافقة'),
+                child: AttendanceManualLabel(reason: 'جهاز جديد بانتظار الموافقة'),
               ),
             ),
           ),
@@ -186,7 +186,7 @@ void main() {
       );
       expect(find.text(HrManualAttendanceTexts.label), findsOneWidget);
       final tip = tester.widget<Tooltip>(find.byType(Tooltip));
-      expect(tip.message, contains('جهاز جديد مستني موافقة'));
+      expect(tip.message, contains('جهاز جديد بانتظار الموافقة'));
       expect(tester.takeException(), isNull);
     },
   );
@@ -205,7 +205,7 @@ void main() {
         'type': type,
         'timestamp': Timestamp.fromDate(t),
         'isManualEntry': true,
-        'adjustmentReason': 'جهاز جديد مستني موافقة',
+        'adjustmentReason': 'جهاز جديد بانتظار الموافقة',
       };
       DelegatePayrollItem run(List<Map<String, dynamic>> att) =>
           DelegatePayrollCalculator.compute(
