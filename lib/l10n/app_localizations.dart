@@ -3470,6 +3470,36 @@ abstract class AppLocalizations {
   /// **'Stay checked in'**
   String get attEarlyCheckOutCancel;
 
+  /// No description provided for @attOutsideCheckOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are away from the branch'**
+  String get attOutsideCheckOutTitle;
+
+  /// No description provided for @attOutsideCheckOutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your check-out will be saved, but your supervisor will see it was outside the branch ({meters} m).'**
+  String attOutsideCheckOutBody(int meters);
+
+  /// No description provided for @attOutsideCheckOutBodyNoDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Your check-out will be saved, but your supervisor will see it was outside the branch.'**
+  String get attOutsideCheckOutBodyNoDistance;
+
+  /// No description provided for @attOutsideCheckOutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Check out'**
+  String get attOutsideCheckOutConfirm;
+
+  /// No description provided for @attOutsideCheckOutCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get attOutsideCheckOutCancel;
+
   /// No description provided for @attLocationUnavailable.
   ///
   /// In en, this message translates to:

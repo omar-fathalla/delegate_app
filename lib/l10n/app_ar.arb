@@ -1553,6 +1553,18 @@
   },
   "attEarlyCheckOutConfirm": "أيوه، سجّل انصراف",
   "attEarlyCheckOutCancel": "لأ، خليني حاضر",
+  "attOutsideCheckOutTitle": "إنت بعيد عن الفرع",
+  "attOutsideCheckOutBody": "انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع ({meters} متر).",
+  "@attOutsideCheckOutBody": {
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "attOutsideCheckOutBodyNoDistance": "انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع.",
+  "attOutsideCheckOutConfirm": "انصراف",
+  "attOutsideCheckOutCancel": "إلغاء",
   "attLocationUnavailable": "تعذّر تحديد موقعك. فعّل GPS.",
   "attInsideBranchWithDistance": "أنت داخل نطاق فرع {branch} ({meters} متر)",
   "attOutsideBranchWithRadius": "أنت خارج نطاق الفرع ({meters} متر). النطاق المسموح: {radius} متر.",
