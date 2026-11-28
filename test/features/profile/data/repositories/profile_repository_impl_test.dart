@@ -90,8 +90,9 @@ void main() {
 
         expect(result, isA<Left<Failure, dynamic>>());
         final failure = (result as Left).value as ServerFailure;
-        // TAS-451: the English data-source text never reaches the person.
-        expect(failure.message, contains('حصلت مشكلة'));
+        // TAS-451 review: a missing profile is expected, so it keeps a
+        // reason (no problem number), and the English text never shows.
+        expect(failure.message, contains('مش لاقيين بيانات حسابك'));
         expect(failure.message, isNot(contains('User not found')));
       },
     );
@@ -104,5 +105,13 @@ void main() {
 
       expect(result, isA<Left<Failure, dynamic>>());
     });
+  });
+
+  test('TAS-451 review: Arabic data-source text is kept as is', () async {
+    final ds = MockProfileRemoteDataSource()
+      ..getDelegateProfileStub = (_) => throw ServerException('ليس لديك صلاحية الوصول');
+    final repo = ProfileRepositoryImpl(remoteDataSource: ds);
+    final result = await repo.getDelegateProfile('u1');
+    expect(((result as Left).value as ServerFailure).message, 'ليس لديك صلاحية الوصول');
   });
 }

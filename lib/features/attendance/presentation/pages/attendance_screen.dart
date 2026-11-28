@@ -2784,7 +2784,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         );
         if (context.mounted && !silent) {
           // TAS-451 (3.5).
-          showDelegateMessage(context, DelegateMessage.fakeLocation);
+          showDelegateMessage(
+            context,
+            DelegateMessage.fakeLocation,
+            canRetry: false,
+          );
         }
         return null;
       }

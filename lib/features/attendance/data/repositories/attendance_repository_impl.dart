@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/services/branch_display_cache.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:dartz/dartz.dart';
@@ -115,7 +117,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       throw DelegateProblemFailure(
         'بيانات إحداثيات الفرع (${branchRef.branchName}) غير مكتملة في النظام. يرجى إبلاغ الإدارة.',
         DelegateMessage.branchLocationMissing,
-        args: {'branch': branchRef.branchName},
+        args: {
+          'branch': BranchDisplayCache.instance.displayName(
+            branchRef.branchName,
+          ),
+        },
       );
     }
 
@@ -198,8 +204,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
           userLong: long,
           branchRef: AttendanceBranchRef(
             branchId: branchId,
-            branchOrganizationUID:
-                (branchOrganizationUID ?? organizationId).trim(),
+            branchOrganizationUID: (branchOrganizationUID ?? organizationId)
+                .trim(),
             branchName: branchName,
           ),
           isCheckIn: true,
@@ -556,7 +562,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       return Left(e);
     } catch (e, st) {
       // TAS-451: never show the raw error (10.2).
-      return Left(attendanceUnexpected(e, st, 'تعذر تحميل سجل الحضور.'));
+      return Left(unexpectedServerFailure(e, st, 'getHistoryForMonth'));
     }
   }
 
@@ -580,7 +586,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       );
 
       try {
-        await localDataSource.overwriteHistory(remoteHistory, organizationId, userId);
+        await localDataSource.overwriteHistory(
+          remoteHistory,
+          organizationId,
+          userId,
+        );
       } catch (_) {}
 
       return Right(_withPending(userId, remoteHistory));
@@ -648,7 +658,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       // Cache the first page locally
       if (lastDoc == null && response.items.isNotEmpty) {
         try {
-          await localDataSource.overwriteHistory(response.items, organizationId, userId);
+          await localDataSource.overwriteHistory(
+            response.items,
+            organizationId,
+            userId,
+          );
         } catch (_) {}
       }
 

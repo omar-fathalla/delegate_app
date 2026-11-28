@@ -197,13 +197,11 @@ void main() {
       DelegateMessageAction.contactSupervisor,
       DelegateMessageAction.retry,
     ]);
-    expect(
-      delegateMessageText(l, DelegateMessage.locationOff).actions,
-      [DelegateMessageAction.openLocationSettings],
-    );
-    expect(
-      delegateMessageText(l, DelegateMessage.locationDenied).actions,
-      [DelegateMessageAction.openAppSettings],
-    );
+    expect(delegateMessageText(l, DelegateMessage.locationOff).actions, [
+      DelegateMessageAction.openLocationSettings,
+    ]);
+    expect(delegateMessageText(l, DelegateMessage.locationDenied).actions, [
+      DelegateMessageAction.openAppSettings,
+    ]);
   });
 }

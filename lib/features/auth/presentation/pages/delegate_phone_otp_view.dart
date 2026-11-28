@@ -188,7 +188,8 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
       if (!mounted || _finished) return;
       setState(() {
         _confirming = false;
-        _error = error.message;
+        _error =
+            error.message; // own text: PhoneOtpLinkException (phone_otp.dart)
         if (error.failure == PhoneOtpLinkFailure.expired) {
           _secondsLeft = 0;
         }

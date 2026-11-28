@@ -18,6 +18,7 @@ Future<void> showDelegateMessage(
   String? detail,
   String? problemCode,
   Map<String, String> args = const {},
+  bool canRetry = true,
   VoidCallback? onRetry,
   VoidCallback? onSignInAgain,
   Future<void> Function(Uri uri)? launch,
@@ -30,10 +31,21 @@ Future<void> showDelegateMessage(
     problemCode: problemCode,
     args: args,
   );
+  // TAS-451 review: where nothing can retry, «جرّب تاني» becomes «تمام».
+  final shown = canRetry
+      ? text
+      : DelegateMessageText(
+          title: text.title,
+          body: text.body,
+          actions: [
+            for (final a in text.actions)
+              a == DelegateMessageAction.retry ? DelegateMessageAction.ok : a,
+          ].toSet().toList(),
+        );
   return showTashilDialog<void>(
     context: context,
     builder: (dialogContext) => DelegateMessageDialog(
-      text: text,
+      text: shown,
       onAction: (action) async {
         Navigator.of(dialogContext).pop();
         await runDelegateMessageAction(

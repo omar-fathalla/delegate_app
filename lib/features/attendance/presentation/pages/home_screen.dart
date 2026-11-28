@@ -65,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   problem.problem,
                   args: problem.args,
                   problemCode: problem.args['code'],
+                  canRetry: false,
                 );
               } else {
                 AppSnackBar.showError(context, state.message);
@@ -296,7 +297,11 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (context.mounted) {
         // TAS-451 (3.5).
-        await showDelegateMessage(context, DelegateMessage.fakeLocation);
+        await showDelegateMessage(
+            context,
+            DelegateMessage.fakeLocation,
+            canRetry: false,
+          );
       }
       return null;
     }

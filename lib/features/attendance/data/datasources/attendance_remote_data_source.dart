@@ -358,7 +358,11 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     } catch (e, st) {
       // TAS-451 (3.19): the raw error goes to Crashlytics with a short
       // problem number; the delegate sees the number only.
-      throw attendanceUnexpected(e, st, 'حدث خطأ غير متوقع أثناء تسجيل الحضور.');
+      throw attendanceUnexpected(
+        e,
+        st,
+        'حدث خطأ غير متوقع أثناء تسجيل الحضور.',
+      );
     }
   }
 
@@ -549,7 +553,11 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     } catch (e, st) {
       // TAS-451 (3.19): the raw error goes to Crashlytics with a short
       // problem number; the delegate sees the number only.
-      throw attendanceUnexpected(e, st, 'حدث خطأ غير متوقع أثناء تسجيل الانصراف.');
+      throw attendanceUnexpected(
+        e,
+        st,
+        'حدث خطأ غير متوقع أثناء تسجيل الانصراف.',
+      );
     }
   }
 

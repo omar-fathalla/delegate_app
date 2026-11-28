@@ -26,6 +26,12 @@ final _forbidden = <RegExp>[
   ),
   // A failure built from the exception itself.
   RegExp(r'Failure\(\s*(e|err|error|ex)\.(toString\(\)|message)'),
+  // TAS-451 review: the exception's text returned or kept for display.
+  // A `.toLowerCase()` / `.contains` after it only classifies, so it passes.
+  // An app exception that carries our own Arabic text is marked `// own text`.
+  RegExp(
+    r'(return|=)\s*(e|err|error|ex)\.(message|toString\(\))(?!\.(toLowerCase|contains))',
+  ),
 ];
 
 bool _isLog(String line) => RegExp(
@@ -55,12 +61,24 @@ void main() {
           for (var j = i - 2; j <= i; j++)
             if (j >= 0) lines[j],
         ].join(' ');
-        if (_isLog(around) || line.trimLeft().startsWith('//')) continue;
+        if (_isLog(around) ||
+            line.trimLeft().startsWith('//') ||
+            line.contains('// own text')) {
+          continue;
+        }
         if (_forbidden.any((r) => r.hasMatch(line))) {
           hits.add('${f.path}:${i + 1}: ${line.trim()}');
         }
       }
     }
     expect(hits, isEmpty, reason: hits.join('\n'));
+  });
+
+  test('TAS-451 review: the guard catches an exception text kept for display', () {
+    bool hit(String line) => _forbidden.any((r) => r.hasMatch(line));
+    expect(hit('    final raw = error.message?.trim();'), isTrue);
+    expect(hit('  final text = error.toString().replaceAll(\'Exception: \', \'\');'), isTrue);
+    expect(hit('    return e.message;'), isTrue);
+    expect(hit('  final errStr = e.toString().toLowerCase();'), isFalse);
   });
 }

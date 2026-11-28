@@ -128,7 +128,8 @@ class DelegateModel extends Delegate {
       createdAt: createdAt ?? this.createdAt,
       createdBy: createdBy ?? this.createdBy,
       hasPendingUpdate: hasPendingUpdate ?? this.hasPendingUpdate,
-      isDeductedFromCompany: isDeductedFromCompany ?? this.isDeductedFromCompany,
+      isDeductedFromCompany:
+          isDeductedFromCompany ?? this.isDeductedFromCompany,
       isPrinted: isPrinted ?? this.isPrinted,
       isProfileComplete: isProfileComplete ?? this.isProfileComplete,
       latestRequestId: latestRequestId ?? this.latestRequestId,
@@ -237,12 +238,13 @@ class DelegateModel extends Delegate {
     final effectiveFullName = (rawFullName != null && rawFullName.isNotEmpty)
         ? rawFullName
         : (combined.isNotEmpty
-            ? combined
-            : (altName != null && altName.isNotEmpty ? altName : ''));
+              ? combined
+              : (altName != null && altName.isNotEmpty ? altName : ''));
 
     final rawCompanyName = (json['companyName'] as String?)?.trim();
     final altCompanyName = (json['company_name'] as String?)?.trim();
-    final effectiveCompanyName = (rawCompanyName != null && rawCompanyName.isNotEmpty)
+    final effectiveCompanyName =
+        (rawCompanyName != null && rawCompanyName.isNotEmpty)
         ? rawCompanyName
         : (altCompanyName ?? '');
 
@@ -282,12 +284,17 @@ class DelegateModel extends Delegate {
           .map((e) => e.toString())
           .toList(),
       createdAt: () {
-        final raw = json['createdAt'] ??
+        final raw =
+            json['createdAt'] ??
             json['hiredAt'] ??
             json['startDate'] ??
-            (json['subscription'] is Map ? json['subscription']['startDate'] : null) ??
+            (json['subscription'] is Map
+                ? json['subscription']['startDate']
+                : null) ??
             (json['documents'] is List && (json['documents'] as List).isNotEmpty
-                ? (json['documents'][0] is Map ? json['documents'][0]['uploadedAt'] : null)
+                ? (json['documents'][0] is Map
+                      ? json['documents'][0]['uploadedAt']
+                      : null)
                 : null);
         if (raw != null) {
           return DateTimeUtils.parseDate(raw);
@@ -322,7 +329,8 @@ class DelegateModel extends Delegate {
               d.displayUrl.isNotEmpty,
         );
         if (!hasPersonalPhoto) {
-          final photoUrl = json['profileImageUrl'] ??
+          final photoUrl =
+              json['profileImageUrl'] ??
               json['profileImage'] ??
               json['personalPhotoURL'] ??
               json['personalPhotoUrl'] ??
@@ -340,7 +348,7 @@ class DelegateModel extends Delegate {
                 documentPath: photoPath,
                 uploadedAt:
                     DateTimeUtils.parseNullableDate(json['createdAt']) ??
-                        DateTime.now(),
+                    DateTime.now(),
               ),
             );
           }
@@ -352,7 +360,8 @@ class DelegateModel extends Delegate {
               d.displayUrl.isNotEmpty,
         );
         if (!hasNationalId) {
-          final frontUrl = json['nationalIdFrontUrl'] ??
+          final frontUrl =
+              json['nationalIdFrontUrl'] ??
               json['nationalIdFrontURL'] ??
               json['nationalIdUrl'];
           final backUrl =
@@ -373,7 +382,7 @@ class DelegateModel extends Delegate {
                 secondaryPath: backPath,
                 uploadedAt:
                     DateTimeUtils.parseNullableDate(json['createdAt']) ??
-                        DateTime.now(),
+                    DateTime.now(),
               ),
             );
           }
@@ -398,7 +407,7 @@ class DelegateModel extends Delegate {
                 receiptCode: json['receiptCode']?.toString(),
                 uploadedAt:
                     DateTimeUtils.parseNullableDate(json['createdAt']) ??
-                        DateTime.now(),
+                    DateTime.now(),
               ),
             );
           }
@@ -412,15 +421,21 @@ class DelegateModel extends Delegate {
       boundDeviceModel: json['boundDeviceModel'],
       deviceBoundAt: DateTimeUtils.parseNullableDate(json['deviceBoundAt']),
       isDeviceLocked: parseBool(json['isDeviceLocked']),
-      supervisorName: (json['supervisorName'] as String?)?.trim() ?? (json['supervisor_name'] as String?)?.trim(),
-      supervisorPhone: (json['supervisorPhone'] as String?)?.trim() ?? (json['supervisor_phone'] as String?)?.trim(),
-      supervisorUid: (json['supervisorUid'] as String?)?.trim() ?? (json['supervisor_uid'] as String?)?.trim(),
+      supervisorName:
+          (json['supervisorName'] as String?)?.trim() ??
+          (json['supervisor_name'] as String?)?.trim(),
+      supervisorPhone:
+          (json['supervisorPhone'] as String?)?.trim() ??
+          (json['supervisor_phone'] as String?)?.trim(),
+      supervisorUid:
+          (json['supervisorUid'] as String?)?.trim() ??
+          (json['supervisor_uid'] as String?)?.trim(),
       allOrganizationNames: () {
         final list = (json['allOrganizationNames'] is List)
             ? (json['allOrganizationNames'] as List)
             : (json['organizationNames'] is List)
-                ? (json['organizationNames'] as List)
-                : null;
+            ? (json['organizationNames'] as List)
+            : null;
         if (list != null) {
           final names = list
               .map((e) => e.toString().trim())
@@ -432,7 +447,8 @@ class DelegateModel extends Delegate {
         if (single != null && single.isNotEmpty) return [single];
         return const <String>[];
       }(),
-      originOrganizationName: (json['originOrganizationName'] as String?)?.trim(),
+      originOrganizationName: (json['originOrganizationName'] as String?)
+          ?.trim(),
       originOrganizationUID: (json['originOrganizationUID'] as String?)?.trim(),
       isExternal: parseBool(json['isExternal'], false),
       registeredVia: (json['registeredVia'] as String?)?.trim(),
@@ -535,7 +551,9 @@ class DelegateModel extends Delegate {
       'email': email,
       'boundDeviceId': boundDeviceId,
       'boundDeviceModel': boundDeviceModel,
-      'deviceBoundAt': deviceBoundAt != null ? Timestamp.fromDate(deviceBoundAt!) : null,
+      'deviceBoundAt': deviceBoundAt != null
+          ? Timestamp.fromDate(deviceBoundAt!)
+          : null,
       'isDeviceLocked': isDeviceLocked,
       if (supervisorName != null) 'supervisorName': supervisorName,
       if (supervisorPhone != null) 'supervisorPhone': supervisorPhone,

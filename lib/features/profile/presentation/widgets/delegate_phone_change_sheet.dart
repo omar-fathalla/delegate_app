@@ -23,7 +23,7 @@ abstract class PhoneChangeOtp {
 
 class FirebasePhoneChangeOtp implements PhoneChangeOtp {
   FirebasePhoneChangeOtp([PhoneChangeOtpClient? client])
-      : _client = client ?? PhoneChangeOtpClient(FirebaseAuth.instance);
+    : _client = client ?? PhoneChangeOtpClient(FirebaseAuth.instance);
   final PhoneChangeOtpClient _client;
 
   @override
@@ -32,13 +32,12 @@ class FirebasePhoneChangeOtp implements PhoneChangeOtp {
     bool resend = false,
     required void Function() onAutoVerified,
     required void Function(String code) onFailed,
-  }) =>
-      _client.sendCode(
-        e164Phone: e164Phone,
-        resend: resend,
-        onAutoVerified: onAutoVerified,
-        onFailed: onFailed,
-      );
+  }) => _client.sendCode(
+    e164Phone: e164Phone,
+    resend: resend,
+    onAutoVerified: onAutoVerified,
+    onFailed: onFailed,
+  );
 
   @override
   Future<void> confirmCode(String smsCode) => _client.confirmCode(smsCode);
@@ -58,7 +57,12 @@ Future<String?> showDelegatePhoneChangeSheet(
 }
 
 class DelegatePhoneChangeSheet extends StatefulWidget {
-  const DelegatePhoneChangeSheet({super.key, this.api, this.otp, this.refreshToken});
+  const DelegatePhoneChangeSheet({
+    super.key,
+    this.api,
+    this.otp,
+    this.refreshToken,
+  });
 
   final DelegatePhoneChangeApi? api;
   final PhoneChangeOtp? otp;
@@ -67,13 +71,15 @@ class DelegatePhoneChangeSheet extends StatefulWidget {
   final Future<void> Function()? refreshToken;
 
   @override
-  State<DelegatePhoneChangeSheet> createState() => _DelegatePhoneChangeSheetState();
+  State<DelegatePhoneChangeSheet> createState() =>
+      _DelegatePhoneChangeSheetState();
 }
 
 enum _Step { form, code }
 
 class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
-  late final DelegatePhoneChangeApi _api = widget.api ?? DelegatePhoneChangeApi();
+  late final DelegatePhoneChangeApi _api =
+      widget.api ?? DelegatePhoneChangeApi();
   late final PhoneChangeOtp _otp = widget.otp ?? FirebasePhoneChangeOtp();
   final _phone = TextEditingController();
   final _nationalId = TextEditingController();
@@ -205,7 +211,9 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Column(
@@ -213,12 +221,20 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // TAS-355 (C-28): the drag handle comes from the theme.
-            Text(l10n.phoneChangeTitle,
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              l10n.phoneChangeTitle,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
-              _step == _Step.form ? l10n.phoneChangeIntro : l10n.phoneChangeCodeSent(_e164),
-              style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+              _step == _Step.form
+                  ? l10n.phoneChangeIntro
+                  : l10n.phoneChangeCodeSent(_e164),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 20),
             if (_step == _Step.form) ...[
@@ -227,7 +243,10 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
                 controller: _phone,
                 keyboardType: TextInputType.phone,
                 textDirection: TextDirection.ltr,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(11),
+                ],
                 decoration: InputDecoration(
                   labelText: l10n.phoneChangeNewPhone,
                   prefixIcon: const Icon(Icons.phone_iphone_rounded),
@@ -272,9 +291,11 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
               ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!,
-                  key: const Key('phone_change_error'),
-                  style: theme.textTheme.bodyMedium?.copyWith(color: cs.error)),
+              Text(
+                _error!,
+                key: const Key('phone_change_error'),
+                style: theme.textTheme.bodyMedium?.copyWith(color: cs.error),
+              ),
             ],
             const SizedBox(height: 20),
             _ActionPair(
@@ -285,12 +306,16 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
               onSecondary: _busy
                   ? null
                   : (_step == _Step.form
-                      ? () => Navigator.of(context).pop()
-                      : () => _send(resend: true)),
-              primaryLabel: _step == _Step.form ? l10n.phoneChangeSendCode : l10n.phoneChangeConfirm,
+                        ? () => Navigator.of(context).pop()
+                        : () => _send(resend: true)),
+              primaryLabel: _step == _Step.form
+                  ? l10n.phoneChangeSendCode
+                  : l10n.phoneChangeConfirm,
               primaryKey: const Key('phone_change_primary'),
               busy: _busy,
-              onPrimary: _busy ? null : (_step == _Step.form ? _send : _confirmCode),
+              onPrimary: _busy
+                  ? null
+                  : (_step == _Step.form ? _send : _confirmCode),
             ),
           ],
         ),
@@ -338,7 +363,9 @@ class _ActionPair extends StatelessWidget {
           VerticalDivider(width: 1, thickness: 1, color: cs.outline),
           Expanded(
             child: Material(
-              color: onPrimary == null ? cs.surfaceContainerHighest : cs.primary,
+              color: onPrimary == null
+                  ? cs.surfaceContainerHighest
+                  : cs.primary,
               child: InkWell(
                 key: primaryKey,
                 onTap: onPrimary,
@@ -347,13 +374,20 @@ class _ActionPair extends StatelessWidget {
                       ? SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: cs.onPrimary,
+                          ),
                         )
-                      : Text(primaryLabel,
+                      : Text(
+                          primaryLabel,
                           style: TextStyle(
-                            color: onPrimary == null ? cs.onSurfaceVariant : cs.onPrimary,
+                            color: onPrimary == null
+                                ? cs.onSurfaceVariant
+                                : cs.onPrimary,
                             fontWeight: FontWeight.bold,
-                          )),
+                          ),
+                        ),
                 ),
               ),
             ),

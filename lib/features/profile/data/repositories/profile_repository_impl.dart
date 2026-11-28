@@ -25,10 +25,32 @@ class ProfileRepositoryImpl implements ProfileRepository {
       );
       return Right(remoteProfile);
     } on ServerException catch (e, st) {
-      // TAS-451: the data source text can be English or raw (10.2).
+      // TAS-451 review: known cases keep a reason and stay out of
+      // Crashlytics; only an unknown error gets a problem number (10.2).
+      final text = e.message;
+      if (RegExp(r'[\u0600-\u06FF]').hasMatch(text)) {
+        return Left(ServerFailure(text));
+      }
+      if (_knownProfileGaps.any(text.startsWith)) {
+        return const Left(
+          ServerFailure(
+            'مش لاقيين بيانات حسابك كاملة. اخرج وادخل تاني، ولو فضلت كلّم المشرف',
+          ),
+        );
+      }
       return Left(unexpectedServerFailure(e, st, 'getDelegateProfile'));
     } catch (e, st) {
       return Left(unexpectedServerFailure(e, st, 'getDelegateProfile'));
     }
   }
 }
+
+/// Data-source texts for a missing or incomplete profile (expected, not bugs).
+const _knownProfileGaps = [
+  'User not found',
+  'User data is empty',
+  'User is not a delegate',
+  'User profile incomplete',
+  'Delegate profile not found',
+  'Delegate data is empty',
+];
