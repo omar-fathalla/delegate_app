@@ -105,9 +105,10 @@ run_delegate() {
   done < <(ls maestro/flows/dev-delegate-[0-9]*-*.yaml | sort -t- -k3,3n)
 }
 
-# TAS-415: supervisor delegate journey (seed beta-4, position Supervisor),
-# on an Android emulator only (docs/DEV_ENVIRONMENT.md: beta-4 is the
-# emulator supervisor; the M31 keeps 01500000003). Seed bindings are reset
+# TAS-415 / TAS-434: seed beta-4 journey, on an Android emulator only
+# (docs/DEV_ENVIRONMENT.md; the M31 keeps 01500000003). beta-4 used to be a
+# "supervisor delegate"; since TAS-434 it is a plain delegate (Promoter) and
+# the journey checks it is treated as one. Seed bindings are reset
 # first so beta-4 can log in on this emulator; the M31's account is not a
 # seed account and is not touched.
 run_supervisor_delegate() {

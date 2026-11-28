@@ -18,13 +18,14 @@ void main() {
     expect(label(UserRole.admin), 'مشرف الشركة');
   });
 
-  test('field-supervisor job title on a delegate stays مشرف', () {
-    expect(label(UserRole.delegate, p: DelegatePosition.supervisor), 'مشرف');
+  // TAS-434 (user decision 2026-11-28): there is no "supervisor delegate".
+  test('a delegate is مندوب whatever its position', () {
+    expect(label(UserRole.delegate, p: DelegatePosition.supervisor), 'مندوب');
+    expect(label(UserRole.delegate, p: DelegatePosition.promoter), 'مندوب');
   });
 
   test('other roles keep sensible labels', () {
     expect(label(UserRole.delegate), 'مندوب');
-    expect(label(UserRole.delegate, p: DelegatePosition.promoter), 'مروج');
     expect(label(UserRole.superAdmin), 'سوبر أدمن');
     expect(label(UserRole.hr), 'موارد بشرية (HR)');
     expect(label(UserRole.technicalSupport), 'دعم فني');

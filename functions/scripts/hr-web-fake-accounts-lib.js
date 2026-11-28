@@ -595,7 +595,9 @@ function buildPlan() {
           motherName: "Fake Mother",
           city: "Fake City",
           gender: i === 2 ? "Female" : "Male",
-          position: i === 4 ? "Supervisor" : "Promoter",
+          // TAS-434 (user decision 2026-11-28): no "supervisor delegate";
+          // every fake delegate is a plain Promoter (beta-4 included).
+          position: "Promoter",
           birthDate: "1990-01-01T00:00:00.000Z",
           delegatePublicId: `FAKE-${slug.toUpperCase()}-${i}`,
           allReceiptCodes: [],

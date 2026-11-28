@@ -4,9 +4,30 @@
  * User decision 2026-11-24: a delegate sees only its own delegate document.
  * From its company's supervisors it may see the name, phone, email and photo
  * (the supervisor card on the home screen), nothing else.
+ *
+ * TAS-434 (user decision 28 Nov 2026): there is no "supervisor delegate".
+ * The company's supervisors are its staff accounts (users with a company
+ * supervisor / company admin role), never a delegate whose position is
+ * Supervisor.
  */
 
-export const SUPERVISOR_POSITIONS = ["supervisor", "Supervisor", "مشرف"];
+import {COMPANY_SUPERVISOR_ROLES} from "./branch_location_report_notify_logic";
+
+/** Staff docs of the company that are its supervisors (role only). */
+export function companySupervisorDocs(
+  docs: Array<{id: string; data: Record<string, unknown>}>,
+): Array<{id: string; data: Record<string, unknown>}> {
+  const seen = new Set<string>();
+  const out: Array<{id: string; data: Record<string, unknown>}> = [];
+  for (const d of docs) {
+    if (seen.has(d.id)) continue;
+    seen.add(d.id);
+    if (!COMPANY_SUPERVISOR_ROLES.includes(str(d.data.role))) continue;
+    if (d.data.isActive === false) continue;
+    out.push(d);
+  }
+  return out;
+}
 
 export interface Denial {
   code: "unauthenticated" | "permission-denied" | "invalid-argument";

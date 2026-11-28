@@ -1538,9 +1538,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             final statusText = isActive ? 'نشط' : 'متوقف';
 
                             final posName =
-                                delegate.position == DelegatePosition.supervisor
-                                ? 'مشرف'
-                                : 'مندوب / مروج';
+                                'مندوب / مروج';
 
                             return InkWell(
                               onTap: () => _openProfile(delegate),
@@ -1905,9 +1903,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
         : HrStatusColors.of(context).danger;
     final statusText = isActive ? 'نشط' : 'متوقف';
 
-    final posName = delegate.position == DelegatePosition.supervisor
-        ? 'مشرف'
-        : 'مندوب / مروج';
+    final posName = 'مندوب / مروج';
 
     return Card(
       elevation: 0,

@@ -317,19 +317,19 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         } // skip company-users list for delegates
       } catch (_) {}
 
-      // 3. Query delegates subcollection for supervisors
+      // 3. Delegates: the company's staff supervisors from the callable
       if (fetchedSupervisors.isEmpty ||
           fetchedSupervisors.every(
             (s) => (s['displayName'] as String? ?? '').isEmpty,
           )) {
         try {
-          // TAS-55: a plain delegate cannot read other delegate documents;
-          // it gets the supervisors' name / phone / email / photo from the
-          // getMySupervisorCards callable. A supervisor and staff keep the
-          // direct query (the rules allow them the whole company).
-          final isPlainDelegate = isDelegateViewer &&
-              widget.delegate.position != DelegatePosition.supervisor;
-          if (isPlainDelegate) {
+          // TAS-55 / TAS-434: a delegate (any position: there is no
+          // "supervisor delegate", user decision 2026-11-28) gets the
+          // company's staff supervisors' name / phone / email / photo from
+          // the getMySupervisorCards callable. Staff already listed the
+          // company's supervisor accounts in step 2 and never query the
+          // delegates by position.
+          if (isDelegateViewer) {
             final cards = await _supervisorCardsApi.fetch(
               organizationUID: orgId,
               companyUID: compId,
@@ -353,38 +353,6 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 'profileImageUrl': card.photoUrl,
                 'companyName': companyName,
               });
-            }
-          } else {
-            final delSnapshot = await FirebaseFirestore.instance
-                .collection('organizations')
-                .doc(orgId)
-                .collection('companies')
-                .doc(compId)
-                .collection('delegates')
-                .where('position', whereIn: ['supervisor', 'Supervisor', 'مشرف'])
-                .getResilient(forceServer: forceRefresh);
-
-            for (final doc in delSnapshot.docs) {
-              final delData = doc.data();
-              final phone = (delData['phoneNumber'] as String?)?.trim() ?? '';
-              final name = _extractPersonName(delData, companyName);
-
-              final exists = fetchedSupervisors.any(
-                (s) =>
-                    (s['phoneNumber'] as String? ?? '') == phone &&
-                    phone.isNotEmpty,
-              );
-
-              if (!exists) {
-                fetchedSupervisors.add({
-                  ...delData,
-                  'displayName':
-                      name.isNotEmpty ? name : companySupervisorName,
-                  'phoneNumber': phone.isNotEmpty ? phone : companyPhone,
-                  'email': (delData['email'] as String?)?.trim() ?? companyEmail,
-                  'companyName': companyName,
-                });
-              }
             }
           }
         } catch (_) {}
@@ -641,7 +609,12 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                     Builder(
                       builder: (context) {
                         final userData = _userDoc?.data();
-                        final positionLabel = widget.delegate.position ==
+                        // TAS-434: a delegate is «مندوب» whatever its
+                        // position (no "supervisor delegate"); only a staff
+                        // model (position supervisor) keeps its old label.
+                        final positionLabel = widget.delegate.role ==
+                                    UserRole.delegate ||
+                                widget.delegate.position ==
                                     DelegatePosition.promoter ||
                                 widget.delegate.role ==
                                     UserRole.marketingPromotion

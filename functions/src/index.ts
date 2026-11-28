@@ -220,7 +220,7 @@ export const onNotificationCreated = functions.firestore
         const co = supervisorBroadcastCompany(delegateUid);
         const org = String(organizationId || notification.organizationUID || "").trim();
         const db = admin.firestore();
-        const uids = supervisorRecipientUids(await loadSupervisorSources(db, co, org));
+        const uids = supervisorRecipientUids(await loadSupervisorSources(db, co));
         const recipients = await tokensForUsers(db, uids);
         if (recipients.length > 0) {
           await sendMulticastAndPrune(db, admin.messaging(), recipients, {
