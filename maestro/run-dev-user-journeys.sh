@@ -105,14 +105,17 @@ run_delegate() {
   done < <(ls maestro/flows/dev-delegate-[0-9]*-*.yaml | sort -t- -k3,3n)
 }
 
-# TAS-415 / TAS-434: seed beta-4 journey, on an Android emulator only
-# (docs/DEV_ENVIRONMENT.md; the M31 keeps 01500000003). beta-4 used to be a
+# TAS-415 / TAS-434: seed beta-4 journey, on the M31 (or an Android emulator
+# where one is allowed; docs/DEV_ENVIRONMENT.md). beta-4 used to be a
 # "supervisor delegate"; since TAS-434 it is a plain delegate (Promoter) and
 # the journey checks it is treated as one. Seed bindings are reset
 # first so beta-4 can log in on this emulator; the M31's account is not a
 # seed account and is not touched.
 run_supervisor_delegate() {
-  if [[ "${MAESTRO_DEVICE_ID:-}" != emulator-* ]]; then
+  # User decision 2026-11-28: no Android emulator on the Mac, M31 only. The
+  # beta-4 journey runs on the M31 too (seed bindings are reset first, so
+  # beta-4 can log in there; 01500000003 is not a seed account and is kept).
+  if [[ "${MAESTRO_DEVICE_ID:-}" != emulator-* && "${MAESTRO_DEVICE_ID:-}" != "$M31_SERIAL" ]]; then
     return 0
   fi
   if ! (cd functions && node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --apply \
