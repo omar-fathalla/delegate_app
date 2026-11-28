@@ -2,10 +2,11 @@ appId: com.tashil.delegate.dev
 ---
 # TAS-414 company supervisor journey 6/8: penalties, device unbinds, photo
 # permissions.
-# - The penalty record is read only for the company supervisor today
-#   (admin_penalties_list_page.dart _readOnly); adding a penalty is fixed in
-#   TAS-424 (user decision 2026-11-28: the company supervisor adds it,
-#   ISSUED at once). Until then: no submit here.
+# - The penalty record is read only for the company supervisor
+#   (admin_penalties_list_page.dart _readOnly). The company supervisor adds a
+#   penalty from the delegate card (TAS-424, user decision 2026-11-28: ISSUED
+#   at once): 1 EGP on the journey delegate; the runner's --check proves it
+#   is ISSUED by the company supervisor, the seed removes it next run.
 # - Device unbinds: the seed leaves two pending requests on the journey
 #   delegate (no Auth user, so no device takes its binding): «Fake Phone C»
 #   is rejected, «Fake Phone B» is approved. The pending request of
@@ -24,6 +25,27 @@ appId: com.tashil.delegate.dev
 - assertVisible: "الإجمالي"
 - assertNotVisible: "تسجيل غرامة[\\s\\S]*"
 - tapOn: "رجوع|Back"
+
+- tapOn: "المناديب(\\n.*)?|المناديب \\| علامة التبويب[\\s\\S]*"
+- tapOn: "البحث عن مندوب[\\s\\S]*"
+- inputText: "TAS-414"
+- hideKeyboard
+- tapOn: "إضافة جزاء"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*إضافة جزاء: Fake Delegate TAS-414[\\s\\S]*"
+    timeout: 30000
+- tapOn: "سبب الجزاء"
+- inputText: "Maestro TAS-414"
+- tapOn: "قيمة الجزاء[\\s\\S]*"
+- inputText: "1"
+- hideKeyboard
+- tapOn: "تسجيل الجزاء"
+- extendedWaitUntil:
+    notVisible: "تسجيل الجزاء"
+    timeout: 30000
+- tapOn: "الرئيسية(\\n.*)?|الرئيسية \\| علامة التبويب[\\s\\S]*"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
