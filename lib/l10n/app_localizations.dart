@@ -6167,6 +6167,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Current chain'**
   String get homeCurrentChain;
+
+  /// No description provided for @delegateMsgBadCredentialsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The details don\'t match'**
+  String get delegateMsgBadCredentialsTitle;
+
+  /// No description provided for @delegateMsgBadCredentialsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the mobile number your company registered and your 14-digit national ID. If you don\'t remember the number, your supervisor knows it'**
+  String get delegateMsgBadCredentialsBody;
+
+  /// No description provided for @delegateMsgTooManyAttemptsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a little'**
+  String get delegateMsgTooManyAttemptsTitle;
+
+  /// No description provided for @delegateMsgTooManyAttemptsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You tried several times with wrong details, so sign-in is paused to protect your account. Try again in 15 minutes'**
+  String get delegateMsgTooManyAttemptsBody;
+
+  /// No description provided for @delegateMsgNoInternetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet'**
+  String get delegateMsgNoInternetTitle;
+
+  /// No description provided for @delegateMsgNoInternetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in needs the internet. Turn on mobile data or Wi-Fi and try again'**
+  String get delegateMsgNoInternetBody;
+
+  /// No description provided for @delegateMsgServerDownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Something is wrong on our side'**
+  String get delegateMsgServerDownTitle;
+
+  /// No description provided for @delegateMsgServerDownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s not you. Try again in a minute'**
+  String get delegateMsgServerDownBody;
+
+  /// No description provided for @delegateMsgSlowNetworkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow connection'**
+  String get delegateMsgSlowNetworkTitle;
+
+  /// No description provided for @delegateMsgSlowNetworkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a few seconds and try again'**
+  String get delegateMsgSlowNetworkBody;
+
+  /// No description provided for @delegateMsgSuspendedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is suspended'**
+  String get delegateMsgSuspendedTitle;
+
+  /// No description provided for @delegateMsgSuspendedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The administration suspended your account. Ask your supervisor for the reason'**
+  String get delegateMsgSuspendedBody;
+
+  /// No description provided for @delegateMsgSubscriptionExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your company\'s subscription ended'**
+  String get delegateMsgSubscriptionExpiredTitle;
+
+  /// No description provided for @delegateMsgSubscriptionExpiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is not stopped because of you. The company needs to renew; you can sign in as soon as it pays'**
+  String get delegateMsgSubscriptionExpiredBody;
+
+  /// No description provided for @delegateMsgBillingCycleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is waiting for renewal'**
+  String get delegateMsgBillingCycleTitle;
+
+  /// No description provided for @delegateMsgBillingCycleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The chain started a new period and your company has to renew you. Talk to your supervisor'**
+  String get delegateMsgBillingCycleBody;
+
+  /// No description provided for @delegateMsgRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your registration was rejected'**
+  String get delegateMsgRejectedTitle;
+
+  /// No description provided for @delegateMsgRejectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The administration rejected the request. Your supervisor can tell you why and apply again'**
+  String get delegateMsgRejectedBody;
+
+  /// No description provided for @delegateMsgAccountStoppedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is on hold'**
+  String get delegateMsgAccountStoppedTitle;
+
+  /// No description provided for @delegateMsgAccountStoppedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is not active right now. Ask your supervisor for the reason'**
+  String get delegateMsgAccountStoppedBody;
+
+  /// No description provided for @delegateMsgSignInAgainTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You need to sign in again'**
+  String get delegateMsgSignInAgainTitle;
+
+  /// No description provided for @delegateMsgSignInAgainBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There was a system update. Sign in with the same mobile number and national ID'**
+  String get delegateMsgSignInAgainBody;
+
+  /// No description provided for @delegateMsgDeviceUnreadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A problem with this phone'**
+  String get delegateMsgDeviceUnreadableTitle;
+
+  /// No description provided for @delegateMsgDeviceUnreadableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the app completely and open it again. If it keeps happening, call support'**
+  String get delegateMsgDeviceUnreadableBody;
+
+  /// No description provided for @delegateMsgNotAllowedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We can\'t open this'**
+  String get delegateMsgNotAllowedTitle;
+
+  /// No description provided for @delegateMsgNotAllowedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account may have changed. Sign out and in again; if it keeps happening, call support'**
+  String get delegateMsgNotAllowedBody;
+
+  /// No description provided for @delegateMsgUnexpectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong'**
+  String get delegateMsgUnexpectedTitle;
+
+  /// No description provided for @delegateMsgUnexpectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again. If it keeps happening, call support and give them the number {code}'**
+  String delegateMsgUnexpectedBody(String code);
+
+  /// No description provided for @delegateMsgActionRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get delegateMsgActionRetry;
+
+  /// No description provided for @delegateMsgActionContactSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Call your supervisor'**
+  String get delegateMsgActionContactSupervisor;
+
+  /// No description provided for @delegateMsgActionContactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Call support'**
+  String get delegateMsgActionContactSupport;
+
+  /// No description provided for @delegateMsgActionSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get delegateMsgActionSignInAgain;
+
+  /// No description provided for @delegateMsgActionOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get delegateMsgActionOk;
 }
 
 class _AppLocalizationsDelegate

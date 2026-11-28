@@ -3497,4 +3497,119 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeCurrentChain => 'Current chain';
+
+  @override
+  String get delegateMsgBadCredentialsTitle => 'The details don\'t match';
+
+  @override
+  String get delegateMsgBadCredentialsBody =>
+      'Check the mobile number your company registered and your 14-digit national ID. If you don\'t remember the number, your supervisor knows it';
+
+  @override
+  String get delegateMsgTooManyAttemptsTitle => 'Wait a little';
+
+  @override
+  String get delegateMsgTooManyAttemptsBody =>
+      'You tried several times with wrong details, so sign-in is paused to protect your account. Try again in 15 minutes';
+
+  @override
+  String get delegateMsgNoInternetTitle => 'No internet';
+
+  @override
+  String get delegateMsgNoInternetBody =>
+      'Signing in needs the internet. Turn on mobile data or Wi-Fi and try again';
+
+  @override
+  String get delegateMsgServerDownTitle => 'Something is wrong on our side';
+
+  @override
+  String get delegateMsgServerDownBody =>
+      'It\'s not you. Try again in a minute';
+
+  @override
+  String get delegateMsgSlowNetworkTitle => 'Slow connection';
+
+  @override
+  String get delegateMsgSlowNetworkBody => 'Wait a few seconds and try again';
+
+  @override
+  String get delegateMsgSuspendedTitle => 'Your account is suspended';
+
+  @override
+  String get delegateMsgSuspendedBody =>
+      'The administration suspended your account. Ask your supervisor for the reason';
+
+  @override
+  String get delegateMsgSubscriptionExpiredTitle =>
+      'Your company\'s subscription ended';
+
+  @override
+  String get delegateMsgSubscriptionExpiredBody =>
+      'Your account is not stopped because of you. The company needs to renew; you can sign in as soon as it pays';
+
+  @override
+  String get delegateMsgBillingCycleTitle =>
+      'Your account is waiting for renewal';
+
+  @override
+  String get delegateMsgBillingCycleBody =>
+      'The chain started a new period and your company has to renew you. Talk to your supervisor';
+
+  @override
+  String get delegateMsgRejectedTitle => 'Your registration was rejected';
+
+  @override
+  String get delegateMsgRejectedBody =>
+      'The administration rejected the request. Your supervisor can tell you why and apply again';
+
+  @override
+  String get delegateMsgAccountStoppedTitle => 'Your account is on hold';
+
+  @override
+  String get delegateMsgAccountStoppedBody =>
+      'Your account is not active right now. Ask your supervisor for the reason';
+
+  @override
+  String get delegateMsgSignInAgainTitle => 'You need to sign in again';
+
+  @override
+  String get delegateMsgSignInAgainBody =>
+      'There was a system update. Sign in with the same mobile number and national ID';
+
+  @override
+  String get delegateMsgDeviceUnreadableTitle => 'A problem with this phone';
+
+  @override
+  String get delegateMsgDeviceUnreadableBody =>
+      'Close the app completely and open it again. If it keeps happening, call support';
+
+  @override
+  String get delegateMsgNotAllowedTitle => 'We can\'t open this';
+
+  @override
+  String get delegateMsgNotAllowedBody =>
+      'Your account may have changed. Sign out and in again; if it keeps happening, call support';
+
+  @override
+  String get delegateMsgUnexpectedTitle => 'Something went wrong';
+
+  @override
+  String delegateMsgUnexpectedBody(String code) {
+    return 'Try again. If it keeps happening, call support and give them the number $code';
+  }
+
+  @override
+  String get delegateMsgActionRetry => 'Try again';
+
+  @override
+  String get delegateMsgActionContactSupervisor => 'Call your supervisor';
+
+  @override
+  String get delegateMsgActionContactSupport => 'Call support';
+
+  @override
+  String get delegateMsgActionSignInAgain => 'Sign in again';
+
+  @override
+  String get delegateMsgActionOk => 'OK';
 }

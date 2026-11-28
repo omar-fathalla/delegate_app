@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/logging/release_log_guard.dart';
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
 import 'dart:async';
 
@@ -299,6 +300,17 @@ class _MyAppState extends State<MyApp> {
                         appRouter.routeInformationProvider.value.uri.path;
                     if (path != '/login' && path != '/hr/login') {
                       appRouter.go('/login');
+                    }
+                    // TAS-449: a hold that landed while the app was open.
+                    final kind = state.messageKind;
+                    if (kind != null) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        final nav = appRouter
+                            .routerDelegate.navigatorKey.currentContext;
+                        if (nav != null && nav.mounted) {
+                          showDelegateMessage(nav, kind, detail: state.detail);
+                        }
+                      });
                     }
                     return;
                   }
