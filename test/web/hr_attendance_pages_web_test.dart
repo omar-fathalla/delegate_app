@@ -212,6 +212,7 @@ Future<FakeFirebaseFirestore> _warningsStore() async {
     'checkOutTimeTrusted': false,
     'checkOutOutsideBranch': true,
     'checkOutVerifiedDistanceMeters': 1234,
+    'qrCheck': 'none_on_qr_branch',
   });
   return fs;
 }
@@ -485,6 +486,7 @@ void main() {
         expect(find.byKey(const Key('hr_attendance_offline_in-w')), findsOneWidget);
         _expectWholeText(t, offline);
         _expectWholeText(t, outside);
+        _expectWholeText(t, 'QR للمراجعة');
         expect(t.takeException(), isNull);
       });
     }
@@ -519,6 +521,7 @@ void main() {
         expect(find.text('الإجراءات'), findsNothing);
         _expectWholeText(t, offline);
         _expectWholeText(t, outside);
+        _expectWholeText(t, 'QR للمراجعة');
         expect(t.takeException(), isNull);
       });
     }
