@@ -30,7 +30,7 @@ import {
   isStaffAccountRecord,
   deviceMismatchDetails,
 } from "./delegate_login_logic";
-import {pickSupervisorContact} from "./supervisor_contact_logic";
+import {SUPERVISOR_CONTACT_ROLE_SPELLINGS, pickSupervisorContact} from "./supervisor_contact_logic";
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 
@@ -250,15 +250,23 @@ async function mismatchContact(
   try {
     const users = admin.firestore().collection("users");
     const [byUid, byId] = await Promise.all([
-      users.where("companyUID", "==", primary.companyId).limit(50).get(),
-      users.where("companyId", "==", primary.companyId).limit(50).get(),
+      // Staff roles only: delegates live in users too, and a big company
+      // would fill the limit with them (Grok review). The limit is a guard.
+      users.where("companyUID", "==", primary.companyId)
+        .where("role", "in", SUPERVISOR_CONTACT_ROLE_SPELLINGS).limit(50).get(),
+      users.where("companyId", "==", primary.companyId)
+        .where("role", "in", SUPERVISOR_CONTACT_ROLE_SPELLINGS).limit(50).get(),
     ]);
     const docs = [...byUid.docs, ...byId.docs].map((doc) => ({id: doc.id, data: doc.data()}));
     const contact = pickSupervisorContact(docs, primary.supervisorName ?? "");
     if (!contact) return fallback;
     return {supervisorName: contact.name || primary.supervisorName, supervisorPhone: contact.phone};
   } catch (error) {
-    console.error("delegateLoginV2 supervisor contact lookup failed", primary.id);
+    const code = (error as {code?: unknown})?.code;
+    console.error("delegateLoginV2 supervisor contact lookup failed", primary.id, {
+      code: code == null ? "" : String(code),
+      message: error instanceof Error ? error.message.slice(0, 200) : "",
+    });
     return fallback;
   }
 }

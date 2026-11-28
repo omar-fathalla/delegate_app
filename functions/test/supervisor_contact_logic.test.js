@@ -41,3 +41,12 @@ test("no supervisor means no contact", () => {
   assert.equal(pickSupervisorContact([], "X"), null);
   assert.equal(pickSupervisorContact([{id: "d", data: {role: "organization_admin", phone: "1"}}], ""), null);
 });
+
+test("TAS-457 review: role spellings with spaces, dashes or capitals count", () => {
+  for (const role of ["Company Admin", "company-admin", "COMPANY_SUPERVISOR", " HR ", "Human Resources", "companyAdmin"]) {
+    assert.equal(isSupervisorContactCandidate({role, phone: "0100"}), true, role);
+  }
+  const {SUPERVISOR_CONTACT_ROLE_SPELLINGS} = require("../lib/supervisor_contact_logic");
+  assert.ok(SUPERVISOR_CONTACT_ROLE_SPELLINGS.length <= 30, "Firestore `in` takes 30 values at most");
+  assert.ok(!SUPERVISOR_CONTACT_ROLE_SPELLINGS.includes("delegate"));
+});

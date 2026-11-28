@@ -134,9 +134,18 @@ test("TAS-457: a delegate on a new device gets the company supervisor's phone", 
     fullName: "Delegate 457",
   });
   await fs.doc("users/e2e-457-hr").set({role: "hr", companyId: "c8", phone: "01099990000", fullName: "HR 457", createdAt: 200});
-  await fs.doc("users/e2e-457-sup").set({role: "supervisor", companyUID: "c8", phoneNumber: "01088880000", fullName: "Sup 457", createdAt: 100});
+  await fs.doc("users/e2e-457-sup").set({role: "Supervisor", companyUID: "c8", phoneNumber: "01088880000", fullName: "Sup 457", createdAt: 100});
   await fs.doc("users/e2e-457-chain").set({role: "organization_admin", companyUID: "c8", phoneNumber: "01077770000", createdAt: 1});
   await fs.doc("users/e2e-457-other").set({role: "supervisor", companyUID: "c9", phoneNumber: "01066660000", createdAt: 1});
+  // Grok review: 60 delegates in users for the same company must not hide
+  // the supervisor behind the lookup limit.
+  const batch = fs.batch();
+  for (let i = 0; i < 60; i++) {
+    batch.set(fs.doc(`users/e2e-457-del-${String(i).padStart(2, "0")}`), {
+      role: "delegate", companyUID: "c8", phoneNumber: `0105555${String(i).padStart(4, "0")}`, createdAt: 0,
+    });
+  }
+  await batch.commit();
 
   const first = await callLogin({phone, nationalId: nid, deviceId: "e2e-457-device-A", deviceModel: "E2E"});
   assert.equal(first.status, 200, JSON.stringify(first.body));

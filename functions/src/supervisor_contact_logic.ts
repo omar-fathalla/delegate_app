@@ -15,6 +15,24 @@ export const SUPERVISOR_CONTACT_ROLES = [
   "hr", "company_hr", "human_resources",
 ];
 
+/**
+ * Spellings stored in `users.role`, for the `in` filter of the lookup (max
+ * 30). The query keeps delegates (also in `users`) out, so a big company
+ * still finds its supervisor; [roleKey] still checks each doc in memory.
+ */
+export const SUPERVISOR_CONTACT_ROLE_SPELLINGS = [
+  ...SUPERVISOR_CONTACT_ROLES,
+  "companyAdmin", "CompanyAdmin", "Company Admin", "company admin", "Company_Admin",
+  "Admin", "ADMIN", "Supervisor", "SUPERVISOR",
+  "Company Supervisor", "company supervisor", "companySupervisor",
+  "HR", "Hr", "Company HR", "Human Resources",
+];
+
+/** `Company Admin`, `company-admin` and `company_admin` are the same role. */
+export function roleKey(role: unknown): string {
+  return str(role).toLowerCase().replace(/[-\s]+/g, "_");
+}
+
 const INACTIVE_STATUSES = new Set([
   "suspended", "inactive", "disabled", "blocked", "banned", "deleted", "rejected",
 ]);
@@ -57,7 +75,8 @@ function nameOf(data: Record<string, unknown>): string {
 
 /** An active company supervisor / HR with a phone. */
 export function isSupervisorContactCandidate(data: Record<string, unknown>): boolean {
-  if (!SUPERVISOR_CONTACT_ROLES.includes(str(data.role).toLowerCase())) return false;
+  const key = roleKey(data.role);
+  if (!SUPERVISOR_CONTACT_ROLES.includes(key) && key !== "companyadmin") return false;
   if (data.isActive === false) return false;
   if (INACTIVE_STATUSES.has(str(data.status).toLowerCase())) return false;
   return !!(str(data.phoneNumber) || str(data.phone));
