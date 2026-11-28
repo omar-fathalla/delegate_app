@@ -1919,6 +1919,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get attEarlyCheckOutCancel => 'لأ، خليني حاضر';
 
   @override
+  String get attOutsideCheckOutTitle => 'إنت بعيد عن الفرع';
+
+  @override
+  String attOutsideCheckOutBody(int meters) {
+    return 'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع ($meters متر).';
+  }
+
+  @override
+  String get attOutsideCheckOutBodyNoDistance =>
+      'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع.';
+
+  @override
+  String get attOutsideCheckOutConfirm => 'انصراف';
+
+  @override
+  String get attOutsideCheckOutCancel => 'إلغاء';
+
+  @override
   String get attLocationUnavailable => 'تعذّر تحديد موقعك. فعّل GPS.';
 
   @override

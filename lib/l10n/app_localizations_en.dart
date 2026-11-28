@@ -1910,6 +1910,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attEarlyCheckOutCancel => 'Stay checked in';
 
   @override
+  String get attOutsideCheckOutTitle => 'You are away from the branch';
+
+  @override
+  String attOutsideCheckOutBody(int meters) {
+    return 'Your check-out will be saved, but your supervisor will see it was outside the branch ($meters m).';
+  }
+
+  @override
+  String get attOutsideCheckOutBodyNoDistance =>
+      'Your check-out will be saved, but your supervisor will see it was outside the branch.';
+
+  @override
+  String get attOutsideCheckOutConfirm => 'Check out';
+
+  @override
+  String get attOutsideCheckOutCancel => 'Cancel';
+
+  @override
   String get attLocationUnavailable =>
       'Couldn\'t get your location. Turn on GPS.';
 
