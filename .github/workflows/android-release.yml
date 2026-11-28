@@ -87,7 +87,9 @@ jobs:
 
       # TAS-468: flutter_local_notifications 23 builds against compileSdk 37.
       - name: Install Android SDK platform 37
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0"
+          test -d "$ANDROID_HOME/platforms/android-37.0" || test -d "$ANDROID_HOME/platforms/android-37"
 
       # 3. جلب المكتبات
       - name: Install dependencies
