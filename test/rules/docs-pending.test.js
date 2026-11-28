@@ -410,14 +410,14 @@ describe("docs-pending round 2", () => {
     describe(`H1 (a) tech support signup only (${label})`, () => {
       const pendDocs = [{...PHOTO, documentStatus: "pending", documentURL: "pX"}];
       const appr = [{...pendDocs[0], documentStatus: "approved"}];
-      test("ALLOW ts 'pending' -> 'active' + approve docs batched with the request approval [r4]", async () => {
+      test("DENY (TAS-448, callable only) ts 'pending' -> 'active' + approve docs batched with the request approval [r4]", async () => {
         await seed(path, {...BASE, status: "pending", documents: pendDocs});
         await seed("delegate_requests/d1", {...REQ, profileImageUrl: "pX"});
-        await ok(batchApprove(as("ts"), "d1", path, {status: "active", documents: appr}));
+        await noRule(batchApprove(as("ts"), "d1", path, {status: "active", documents: appr}));
       });
-      test("ALLOW ts 'pending' -> 'active' without docs change, batched [r4]", async () => {
+      test("DENY (TAS-448, callable only) ts 'pending' -> 'active' without docs change, batched [r4]", async () => {
         await seed(path, {...BASE, status: "pending", documents: pendDocs});
-        await ok(batchApprove(as("ts"), "d1", path, {status: "active"}));
+        await noRule(batchApprove(as("ts"), "d1", path, {status: "active"}));
       });
       test("DENY ts 'pending' -> 'active' + approve docs NOT batched [r4 F2]", async () => {
         await seed(path, {...BASE, status: "pending", documents: pendDocs});
@@ -506,11 +506,11 @@ describe("docs-pending round 2", () => {
       // r5: a tech approval needs the request's own nested doc
       // (organizations/{org}/companies/{comp}/delegates/{id}) active in the
       // batch, so the same batch on a top-level / branch path is denied.
-      const nestedOnly = label === "nested";
-      test(`${nestedOnly ? "ALLOW" : "DENY"} ts creates active delegate with approved docs batched with its pending request [r4/r5]`, async () => {
+            const nestedOnly = label === "nested";
+      // TAS-448: denied on every path now (the callable approves).
+      test("DENY ts creates active delegate with approved docs batched with its pending request [r4/r5, TAS-448]", async () => {
         await seed("delegate_requests/newT", REQ);
-        const p = batchApprove(as("ts"), "newT", cpath, {...BASE, uid: "newT", status: "active", documents: [PHOTO]}, true);
-        await (nestedOnly ? ok(p) : noRule(p));
+        await noRule(batchApprove(as("ts"), "newT", cpath, {...BASE, uid: "newT", status: "active", documents: [PHOTO]}, true));
       });
       test("DENY ts creates active delegate for an already-approved request (not batched) [r4 F2]", async () => {
         await seed("delegate_requests/newT", {...REQ, status: "approved"});
@@ -542,8 +542,10 @@ describe("docs-pending round 2", () => {
   }
   describe("H1 (a) delegate_requests", () => {
     const R = "delegate_requests/d1";
-    test("ALLOW ts approves a pending signup request", () =>
-      ok(updateDoc(doc(as("ts"), R), {status: "approved", reviewedBy: "ts"})));
+    test("DENY (TAS-448, callable only) ts approves a pending signup request", () =>
+      noRule(updateDoc(doc(as("ts"), R), {status: "approved", reviewedBy: "ts"})));
+    test("ALLOW ts rejects a pending signup request (TAS-448: review stays)", () =>
+      ok(updateDoc(doc(as("ts"), R), {status: "rejected", rejectionReason: "x", reviewedBy: "ts"})));
     for (const st of ["rejected", "Pending", "approved_x"]) {
       test(`DENY ts approves a '${st}' request`, async () => {
         await seed(R, {status: st, organizationUID: "o1", companyUID: "c1"});
@@ -677,11 +679,11 @@ describe("docs-pending round 2", () => {
       await no(batchApprove(as("ts"), "n1", NP, {...BASE, uid: "n1", status: "active",
         documents: [{documentKey: "healthCertificate", documentStatus: "approved", documentURL: "h"}]}, true));
     });
-    test("ALLOW ts batch with photo + ID + receipt from the request", async () => {
+    test("DENY (TAS-448, callable only) ts batch with photo + ID + receipt from the request", async () => {
       await seed("delegate_requests/n1", REQ);
-      await ok(batchApprove(as("ts"), "n1", NP, {...BASE, uid: "n1", status: "active", documents: [PHOTO, NID, RCPT]}, true));
+      await noRule(batchApprove(as("ts"), "n1", NP, {...BASE, uid: "n1", status: "active", documents: [PHOTO, NID, RCPT]}, true));
     });
-    test("ALLOW ts new_delegate copy under the supervisor's organization (2e)", async () => {
+    test("DENY (TAS-448, callable only) ts new_delegate copy under the supervisor's organization (2e)", async () => {
       await seed("users/supX", {role: "supervisor", organizationUID: "o9", companyUID: "c1"});
       await seed("organizations/o9/companies/c1", {name: "C1", organizationUID: "o9"});
       await seed("delegate_requests/n1", {...REQ, supervisorUid: "supX"});
@@ -690,7 +692,7 @@ describe("docs-pending round 2", () => {
       bb.update(doc(db, "delegate_requests/n1"), {status: "approved"});
       bb.set(doc(db, NP), {...BASE, uid: "n1", status: "active", documents: [PHOTO]});
       bb.set(doc(db, "organizations/o9/companies/c1/delegates/n1"), {...BASE, uid: "n1", organizationUID: "o9", status: "active", documents: [PHOTO]});
-      await ok(bb.commit());
+      await noRule(bb.commit());
     });
     test("DENY ts copy under an unrelated organization", async () => {
       await seed("delegate_requests/n1", REQ);
@@ -707,9 +709,9 @@ describe("docs-pending round 2", () => {
       await seed(NP, {...BASE, uid: "n1", status: "pending", documents: [P, {...NID, documentStatus: "pending"}], ...extra});
     };
     const flip = [{...PHOTO, reviewedBy: "ts"}, NID];
-    test("ALLOW ts flips pending -> approved by index", async () => {
+    test("DENY (TAS-448, callable only) ts flips pending -> approved by index", async () => {
       await seedP();
-      await ok(batchApprove(as("ts"), "n1", NP, {status: "active", documents: flip, reviewedBy: "ts", updatedAt: "t"}));
+      await noRule(batchApprove(as("ts"), "n1", NP, {status: "active", documents: flip, reviewedBy: "ts", updatedAt: "t"}));
     });
     test("DENY ts activation that also edits the name", async () => {
       await seedP();
@@ -745,13 +747,13 @@ describe("docs-pending round 2", () => {
     const AP = "organizations/o2/companies/c1/delegates/d1";
     const AREQ = {...REQ, requestType: "add_organization", existingDelegateUid: "d1", organizationUID: "o2"};
     const D = {...BASE, organizationUID: "o2", status: "active", approvedRequestId: "a1", documents: [PHOTO, NID, RCPT]};
-    test("ALLOW ts creates the add_org doc batched with its request", async () => {
+    test("DENY (TAS-448, callable only) ts creates the add_org doc batched with its request", async () => {
       await seed("delegate_requests/a1", AREQ);
-      await ok(batchApprove(as("ts"), "a1", AP, D, true));
+      await noRule(batchApprove(as("ts"), "a1", AP, D, true));
     });
-    test("ALLOW ts add_org batch that heals request nationalId to the created doc ID", async () => {
+    test("DENY (TAS-448, callable only) ts add_org batch that heals request nationalId to the created doc ID", async () => {
       await seed("delegate_requests/a1", {...AREQ, nationalId: "11111111111111", nationalityID: "11111111111111"});
-      await ok(batchApprove(as("ts"), "a1", AP, {...D, nationalId: "29901010101011", nationalityID: "29901010101011"}, true, {
+      await noRule(batchApprove(as("ts"), "a1", AP, {...D, nationalId: "29901010101011", nationalityID: "29901010101011"}, true, {
         nationalId: "29901010101011", nationalityID: "29901010101011",
       }));
     });
@@ -815,13 +817,13 @@ describe("docs-pending round 2", () => {
       await seed("delegate_requests/n1", REQ);
       await ok(updateDoc(doc(as("sa"), "delegate_requests/n1"), {status: "approved", reviewedBy: "sa"}));
     });
-    test("ALLOW ts batched create (new_delegate) still passes", async () => {
+    test("DENY (TAS-448, callable only) ts batched create (new_delegate) still passes", async () => {
       await seed("delegate_requests/n1", REQ);
-      await ok(batchApprove(as("ts"), "n1", NP, {...BASE, uid: "n1", status: "active", documents: [PHOTO, NID, RCPT]}, true));
+      await noRule(batchApprove(as("ts"), "n1", NP, {...BASE, uid: "n1", status: "active", documents: [PHOTO, NID, RCPT]}, true));
     });
-    test("ALLOW ts batched add_organization still passes", async () => {
+    test("DENY (TAS-448, callable only) ts batched add_organization still passes", async () => {
       await seed("delegate_requests/a1", AREQ);
-      await ok(batchApprove(as("ts"), "a1", AP, {...BASE, organizationUID: "o2", status: "active", approvedRequestId: "a1", documents: [PHOTO, NID, RCPT]}, true));
+      await noRule(batchApprove(as("ts"), "a1", AP, {...BASE, organizationUID: "o2", status: "active", approvedRequestId: "a1", documents: [PHOTO, NID, RCPT]}, true));
     });
   });
 
@@ -831,13 +833,13 @@ describe("docs-pending round 2", () => {
     const ER2 = {documentKey: "electronic_payment_receipt", documentStatus: "approved", documentURL: "r0"};
     const pend = (e) => ({...e, documentStatus: "pending"});
     const extra = (i) => ({documentKey: "x" + i, documentStatus: "pending", documentURL: "x"});
-    test("ALLOW 4 flips (photo, ID, receipt, e-receipt) + 4 untouched entries", async () => {
+    test("DENY (TAS-448, callable only) 4 flips (photo, ID, receipt, e-receipt) + 4 untouched entries", async () => {
       await seed("delegate_requests/n1", REQ);
       const o = [pend(PHOTO), pend(NID), pend(RCPT), pend(ER), extra(1), extra(2), extra(3), extra(4)];
       await seed(NP, {...BASE, uid: "n1", status: "pending", documents: o});
       const n = o.map((e, i) => (i < 4 ? {...e, documentStatus: "approved"} : e));
-      await ok(batchApprove(as("ts"), "n1", NP, {status: "active", documents: n, reviewedBy: "ts", updatedAt: "t"}));
-      assert.equal(await readReq("n1"), "approved");
+      await noRule(batchApprove(as("ts"), "n1", NP, {status: "active", documents: n, reviewedBy: "ts", updatedAt: "t"}));
+      assert.equal(await readReq("n1"), "pending");
     });
     test("DENY (documented limit) 5 flips on one doc: atomic, request stays pending", async () => {
       await seed("delegate_requests/n1", REQ);
@@ -867,9 +869,9 @@ describe("docs-pending round 2", () => {
     const NP = "organizations/o1/companies/c1/delegates/n1";
     const R = {...REQ, phoneNumber: "0100000000"};
     const D = {...BASE, uid: "n1", phoneNumber: "0100000000", status: "active", documents: [PHOTO, NID, RCPT]};
-    test("ALLOW the app's create payload", async () => {
+    test("DENY (TAS-448, callable only) the app's create payload", async () => {
       await seed("delegate_requests/n1", R);
-      await ok(batchApprove(as("ts"), "n1", NP, D, true));
+      await noRule(batchApprove(as("ts"), "n1", NP, D, true));
     });
     for (const [k, v] of [["phoneNumber", "0199999999"], ["nationalIdFrontUrl", "evil"], ["nationalIdBackUrl", "evil"],
       ["receiptImageUrl", "evil"], ["personalPhotoURL", "evil"], ["photoURL", "evil"]]) {
@@ -938,5 +940,89 @@ describe("docs-pending round 2", () => {
       no(updateDoc(doc(del(), p), {documents: [PHOTO, NID, RCPT, {...PHOTO, documentKey: "healthCertificate"}]})));
     test("ALLOW pending unknown key", () =>
       ok(updateDoc(doc(del(), p), {documents: [PHOTO, NID, RCPT, {documentKey: "bogus", documentStatus: "pending", documentURL: "z"}]})));
+  });
+});
+
+// TAS-448 (TAS-338 phase d): technical support cannot activate a pending
+// delegate from the app in any status spelling, and cannot approve a
+// new_delegate / add_organization request; approveDelegateDocuments does
+// both. Lifting a suspension and rejecting stay open.
+describe("TAS-448 tech support approval is callable-only", () => {
+  let env;
+  const as = (uid) => env.authenticatedContext(uid, {firebase: {sign_in_provider: "password"}}).firestore();
+  const NP = "organizations/o1/companies/c1/delegates/n1";
+  const P = {...PHOTO, documentStatus: "pending"};
+  const REQ = {status: "pending", requestType: "new_delegate", organizationUID: "o1", companyUID: "c1",
+    supervisorUid: "sup", fullName: "Fake", nationalId: "", profileImageUrl: "p0",
+    nationalIdFrontUrl: "f0", nationalIdBackUrl: "b0", receiptImageUrl: "r0", orgCompanyCheck: "ok"};
+  const seed = (p, d) => env.withSecurityRulesDisabled((c) => c.firestore().doc(p).set(d));
+  before(async () => {
+    env = await initializeTestEnvironment({
+      projectId: PROJECT_ID,
+      firestore: {rules: readFileSync(resolve(__dirname, "../../firestore.rules"), "utf8")},
+    });
+  });
+  after(async () => env.cleanup());
+  beforeEach(async () => {
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (const [id, d] of Object.entries(USERS)) await db.doc(`users/${id}`).set(d);
+      await db.doc("organizations/o1").set({name: "O1"});
+      await db.doc("organizations/o1/companies/c1").set({name: "C1"});
+    });
+  });
+
+  for (const [from, to] of [["pending", "active"], ["pending", "ACTIVE"], ["Pending", "Active"], ["PENDING", "active"]]) {
+    test(`DENY ts ${from} -> ${to} (status only, no request batch)`, async () => {
+      await seed(NP, {...BASE, uid: "n1", status: from, documents: [P]});
+      await assertDeniedByRule(updateDoc(doc(as("ts"), NP), {status: to}));
+    });
+  }
+  test("DENY ts activation with empty legacy URLs and a foreign documentPath (TAS-338 gap closed)", async () => {
+    await seed("delegate_requests/n1", {...REQ, profileImageUrl: "", profileImagePath: "delegate_documents/n1/p.jpg"});
+    const e = {documentKey: "personalPhoto", documentStatus: "pending", documentURL: "",
+      documentPath: "delegate_documents/OTHER/p.jpg"};
+    await seed(NP, {...BASE, uid: "n1", status: "pending", profileImageUrl: "", documents: [e]});
+    const db = as("ts");
+    const b = writeBatch(db);
+    b.update(doc(db, "delegate_requests/n1"), {status: "approved", reviewedBy: "ts"});
+    b.update(doc(db, NP), {status: "active", documents: [{...e, documentStatus: "approved"}]});
+    await assertDeniedByRule(b.commit());
+  });
+  test("DENY ts creates an active delegate with approved entries on a foreign path (TAS-338 gap closed)", async () => {
+    await seed("delegate_requests/n1", {...REQ, profileImageUrl: ""});
+    const db = as("ts");
+    const b = writeBatch(db);
+    b.update(doc(db, "delegate_requests/n1"), {status: "approved", reviewedBy: "ts"});
+    b.set(doc(db, NP), {...BASE, uid: "n1", status: "active", profileImageUrl: "", documents: [{
+      documentKey: "personalPhoto", documentStatus: "approved", documentURL: "", documentPath: "delegate_documents/OTHER/p.jpg"}]});
+    await assertDeniedByRule(b.commit());
+  });
+  test("DENY ts approves an add_organization request", async () => {
+    await seed("delegate_requests/a1", {...REQ, requestType: "add_organization", existingDelegateUid: "d1"});
+    await assertDeniedByRule(updateDoc(doc(as("ts"), "delegate_requests/a1"), {status: "approved", reviewedBy: "ts"}));
+  });
+  test("ALLOW ts creates a pending placeholder with no approved entry", () =>
+    assertSucceeds(setDoc(doc(as("ts"), NP), {...BASE, uid: "n1", status: "pending", documents: [P]})));
+  test("ALLOW ts lifts a suspension (suspended -> active)", async () => {
+    await seed(NP, {...BASE, uid: "n1", status: "suspended"});
+    await assertSucceeds(updateDoc(doc(as("ts"), NP), {status: "active"}));
+  });
+  test("ALLOW super-admin still activates and approves documents in one write", async () => {
+    await seed(NP, {...BASE, uid: "n1", status: "pending", documents: [P]});
+    await assertSucceeds(updateDoc(doc(as("sa"), NP), {status: "active", documents: [{...P, documentStatus: "approved"}]}));
+  });
+  test("ALLOW super-admin batch with 8 approved entries is not stopped by the budget", async () => {
+    const keys = ["personalPhoto", "nationalityId", "authorizationLetter", "insuranceLetter",
+      "healthCertificate", "paymentReceipt", "electronicPaymentReceipt", "electronic_payment_receipt"];
+    const pend = keys.map((k) => ({documentKey: k, documentStatus: "pending", documentURL: k}));
+    await seed("delegate_requests/n1", REQ);
+    await seed(NP, {...BASE, uid: "n1", status: "pending", documents: pend});
+    const db = as("sa");
+    const b = writeBatch(db);
+    b.update(doc(db, "delegate_requests/n1"), {status: "approved", reviewedBy: "sa"});
+    b.update(doc(db, NP), {status: "active", documents: pend.map((e) => ({...e, documentStatus: "approved"}))});
+    await assertSucceeds(b.commit());
   });
 });
