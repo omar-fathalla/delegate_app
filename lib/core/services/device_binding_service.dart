@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
@@ -63,8 +64,65 @@ class DeviceBindingService {
     return {'deviceId': '$androidIdPrefix$aid', 'legacyDeviceId': legacy};
   }
 
+  /// TAS-409: prefix of the iOS id kept in the Keychain. The value is
+  /// `ikc_` + the identifierForVendor of the install that made it, so it
+  /// survives an uninstall while the IDFV changes.
+  static const String iosKeychainPrefix = 'ikc_';
+
+  static const String _iosKeychainKey = 'tashil_device_id_v1';
+
+  /// ThisDeviceOnly: a backup restored on another iPhone does not carry the
+  /// id (and so the binding) to that phone. Not synchronizable (no iCloud).
+  static const FlutterSecureStorage _keychain = FlutterSecureStorage(
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+  );
+
+  /// TAS-409: choice of the iOS ids, with the Keychain passed in for tests.
+  ///
+  /// - A stored `ikc_` id is the device id; the IDFV goes as the legacy id so
+  ///   the server can move an IDFV binding once.
+  /// - No stored id: write `ikc_<IDFV>`, read it back, and use it only when
+  ///   the read-back is the same value.
+  /// - Any Keychain error (read, write or a different read-back): send the
+  ///   IDFV alone, as before, and never a fresh `ikc_` id.
+  /// - No IDFV: empty ids, so the caller keeps its `uuid_` fallback.
+  static Future<Map<String, String>> iosIds({
+    required String identifierForVendor,
+    required Future<String?> Function() readKeychain,
+    required Future<void> Function(String value) writeKeychain,
+  }) async {
+    final vendor = identifierForVendor.trim();
+    if (vendor.isEmpty) return {'deviceId': '', 'legacyDeviceId': ''};
+    final vendorOnly = {'deviceId': vendor, 'legacyDeviceId': ''};
+
+    String stored;
+    try {
+      stored = (await readKeychain())?.trim() ?? '';
+    } catch (e) {
+      debugPrint('Keychain read failed, using IDFV: $e');
+      return vendorOnly;
+    }
+    if (stored.startsWith(iosKeychainPrefix) && stored.length > iosKeychainPrefix.length) {
+      return {'deviceId': stored, 'legacyDeviceId': vendor};
+    }
+
+    final created = '$iosKeychainPrefix$vendor';
+    try {
+      await writeKeychain(created);
+      final readBack = (await readKeychain())?.trim() ?? '';
+      if (readBack == created) {
+        return {'deviceId': created, 'legacyDeviceId': vendor};
+      }
+      debugPrint('Keychain read-back differs, using IDFV');
+    } catch (e) {
+      debugPrint('Keychain write failed, using IDFV: $e');
+    }
+    return vendorOnly;
+  }
+
   /// True when [boundDeviceId] is this device: the current id, or (until the
-  /// server migrates the binding) the legacy Android Build.ID.
+  /// server migrates the binding) the legacy Android Build.ID or iOS IDFV.
+  /// Mirrors `decideDeviceBinding` on the server.
   static bool isSameDevice({
     required String boundDeviceId,
     required String currentDeviceId,
@@ -72,9 +130,16 @@ class DeviceBindingService {
   }) {
     final bound = boundDeviceId.trim();
     if (bound.isEmpty) return false;
-    if (bound == currentDeviceId.trim()) return true;
+    final current = currentDeviceId.trim();
+    if (bound == current) return true;
+    // TAS-409: an old build, or a Keychain error, sends the IDFV that the
+    // bound ikc_ id was made from (same install).
+    if (current.isNotEmpty && bound == '$iosKeychainPrefix$current') return true;
     final legacy = legacyDeviceId.trim();
-    return legacy.isNotEmpty && !bound.startsWith(androidIdPrefix) && bound == legacy;
+    return legacy.isNotEmpty &&
+        !bound.startsWith(androidIdPrefix) &&
+        !bound.startsWith(iosKeychainPrefix) &&
+        bound == legacy;
   }
 
   /// رقم الدعم الفني المعتمد لفك ربط الأجهزة
@@ -109,7 +174,13 @@ class DeviceBindingService {
         osVersion = 'Android ${androidInfo.version.release} (SDK ${androidInfo.version.sdkInt})';
       } else if (Platform.isIOS) {
         final iosInfo = await _deviceInfoPlugin.iosInfo;
-        deviceId = iosInfo.identifierForVendor ?? '';
+        final ids = await iosIds(
+          identifierForVendor: iosInfo.identifierForVendor ?? '',
+          readKeychain: () => _keychain.read(key: _iosKeychainKey),
+          writeKeychain: (value) => _keychain.write(key: _iosKeychainKey, value: value),
+        );
+        deviceId = ids['deviceId']!;
+        legacyDeviceId = ids['legacyDeviceId']!;
         brand = 'Apple';
         final name = iosInfo.name;
         final model = iosInfo.model;
