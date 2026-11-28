@@ -175,6 +175,38 @@ void main() {
         DelegateMessage.suspended,
       );
     });
+    test('TAS-450 review: several holds give the server\'s reason', () {
+      expect(
+        heldDelegateMessage({
+          'status': 'suspended',
+          'holds': {'subscription_expired': {}, 'admin_suspend': {}},
+        }),
+        DelegateMessage.suspended,
+      );
+      expect(
+        heldDelegateMessage({
+          'status': 'suspended',
+          'holds': {'billing_cycle_reset': {}, 'subscription_expired': {}},
+        }),
+        DelegateMessage.subscriptionExpired,
+      );
+      // A shadow hold that differs from statusReason: the hold wins (server too).
+      expect(
+        heldDelegateMessage({
+          'status': 'suspended',
+          'statusReason': 'subscription_expired',
+          'holds': {'billing_cycle_reset': {}},
+        }),
+        DelegateMessage.billingCycleReset,
+      );
+      for (final r in ['admin_suspend', 'manual', 'admin-suspend']) {
+        expect(
+          heldDelegateMessage({'status': 'suspended', 'statusReason': r}),
+          DelegateMessage.suspended,
+          reason: r,
+        );
+      }
+    });
     test('rejected, and unknown reason', () {
       expect(
         heldDelegateMessage({'status': 'rejected'}),

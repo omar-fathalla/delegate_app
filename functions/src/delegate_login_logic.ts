@@ -97,7 +97,11 @@ export const INACTIVE_REASON_PRIORITY = [
 
 export type InactiveReason = typeof INACTIVE_REASON_PRIORITY[number];
 
-/** One profile's reason. Holds first, then the legacy statusReason. */
+/**
+ * One profile's reason. Holds first, then the legacy statusReason: the app
+ * picks its message the same way (heldDelegateMessage), so both agree even
+ * when a shadow hold and statusReason differ.
+ */
 export function inactiveReasonForCandidate(candidate: DelegateCandidate): InactiveReason {
   const status = canonicalStatus(candidate.status);
   if (status === "suspended") {
@@ -378,7 +382,10 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
   if (real.length === 0) return { outcome: "profile_missing" };
   const globalBlocks = real.filter((candidate) => isGlobalLoginBlockedProfile(candidate));
   if (globalBlocks.length > 0) {
-    return { outcome: "inactive", inactiveReason: pickInactiveReason(globalBlocks) };
+    // A suspended profile on another phone blocks sign-in but gives no
+    // reason: holding the national ID alone must not reveal why (review).
+    const samePhone = globalBlocks.filter((candidate) => candidate.phoneMatchesLogin !== false);
+    return { outcome: "inactive", inactiveReason: pickInactiveReason(samePhone) };
   }
   const live = real.filter((candidate) => !isDeletedDelegateStatus(candidate.status));
   if (live.length === 0) return { outcome: "deleted" };

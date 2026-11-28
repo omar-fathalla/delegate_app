@@ -83,23 +83,22 @@ class SessionManagementService {
   /// The reason the delegate sees when [isHeldSnapshot] is true, picked from
   /// the holds (or the legacy statusReason).
   static String heldMessageFor(Map<String, dynamic>? data) {
-    final holds = data?['holds'];
-    final keys = holds is Map ? holds.keys.map((k) => '$k').toSet() : <String>{};
-    final reason = (data?['statusReason'] ?? '').toString();
-    if (keys.contains('subscription_expired') || reason == 'subscription_expired') {
-      return 'اشتراك شركتك خلص، فحسابك واقف لحد ما الشركة تجدد. كلّم المشرف.';
+    // TAS-450 review: one choice for both texts (heldDelegateMessage), in
+    // the server's order.
+    switch (heldDelegateMessage(data)) {
+      case DelegateMessage.suspended:
+        return 'الإدارة أوقفت حسابك. كلّم المشرف علشان تعرف السبب.';
+      case DelegateMessage.subscriptionExpired:
+        return 'اشتراك شركتك خلص، فحسابك واقف لحد ما الشركة تجدد. كلّم المشرف.';
+      case DelegateMessage.billingCycleReset:
+        return 'حسابك واقف لحد ما دورة الفوترة الجديدة تتدفع. كلّم المشرف.';
+      case DelegateMessage.rejected:
+        return 'طلب حسابك اترفض. كلّم المشرف علشان تعرف السبب.';
+      default:
+        return heldSessionMessage;
     }
-    if (keys.contains('billing_cycle_reset') || reason == 'billing_cycle_reset') {
-      return 'حسابك واقف لحد ما دورة الفوترة الجديدة تتدفع. كلّم المشرف.';
-    }
-    if ((data?['status'] ?? '').toString().trim().toLowerCase() == 'rejected') {
-      return 'طلب حسابك اترفض. كلّم المشرف علشان تعرف السبب.';
-    }
-    if (keys.contains('admin_suspend') || reason == 'suspend') {
-      return 'الإدارة أوقفت حسابك. كلّم المشرف علشان تعرف السبب.';
-    }
-    return heldSessionMessage;
   }
+
 
   /// Live listener: signs the delegate out when the document becomes held.
   /// Registered under [FirestoreSessionSubscriptions] so AuthBloc can cancel
