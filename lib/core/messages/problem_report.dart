@@ -17,3 +17,23 @@ AuthFailure reportUnexpected(Object error, StackTrace stack, String where) {
   ).ignore();
   return AuthFailure(code, 'unexpected');
 }
+
+/// TAS-451 (10.2) outside sign-in: the raw error goes to Crashlytics with a
+/// short problem number, and the person sees one Arabic line with that number.
+String unexpectedProblemText(Object error, StackTrace stack, String where) {
+  final code = newProblemCode();
+  debugPrint('[$where] problem $code: $error');
+  CrashlyticsService.recordError(
+    error,
+    stack,
+    reason: '$where (problem $code)',
+  ).ignore();
+  return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+}
+
+/// [unexpectedProblemText] as a [ServerFailure] for repositories.
+ServerFailure unexpectedServerFailure(
+  Object error,
+  StackTrace stack,
+  String where,
+) => ServerFailure(unexpectedProblemText(error, stack, where));

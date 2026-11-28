@@ -66,7 +66,10 @@ void main() {
       final result = await repository.createTask('org123', tTaskEntity);
 
       // Assert
-      expect(result, equals(const Left(ServerFailure('Error creating task'))));
+      // TAS-451: the raw text never reaches the person (10.2).
+      final failure = (result as Left).value as ServerFailure;
+      expect(failure.message, contains('حصلت مشكلة'));
+      expect(failure.message, isNot(contains('Error creating task')));
     });
   });
 
@@ -92,7 +95,8 @@ void main() {
       final result = await repository.updateTaskStatus('org123', 'task123', TaskStatus.completed);
 
       // Assert
-      expect(result, equals(const Left(ServerFailure('حدث خطأ أثناء تحديث حالة المهمة.'))));
+      // TAS-451 (6.3).
+      expect(result, equals(const Left(ServerFailure('التحديث ماتسجلش. اتأكد من النت وجرّب تاني'))));
     });
   });
 
@@ -121,7 +125,10 @@ void main() {
       final result = await repository.getAdminTasks('org123', 'company123');
 
       // Assert
-      expect(result, equals(const Left(ServerFailure('Failed to get tasks'))));
+      // TAS-451: the raw text never reaches the person (10.2).
+      final failure = (result as Left).value as ServerFailure;
+      expect(failure.message, contains('حصلت مشكلة'));
+      expect(failure.message, isNot(contains('Failed to get tasks')));
     });
   });
 

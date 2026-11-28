@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -23,10 +24,11 @@ class ProfileRepositoryImpl implements ProfileRepository {
         companyUID: companyUID,
       );
       return Right(remoteProfile);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } on ServerException catch (e, st) {
+      // TAS-451: the data source text can be English or raw (10.2).
+      return Left(unexpectedServerFailure(e, st, 'getDelegateProfile'));
+    } catch (e, st) {
+      return Left(unexpectedServerFailure(e, st, 'getDelegateProfile'));
     }
   }
 }

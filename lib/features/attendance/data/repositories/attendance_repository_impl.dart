@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_local_data_source.dart';
@@ -86,8 +88,9 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       branchName: branchRef.branchName,
     );
     if (resolved == null) {
-      throw const ServerFailure(
+      throw const DelegateProblemFailure(
         'لم يتم العثور على بيانات الفرع. يرجى التأكد من الرمز.',
+        DelegateMessage.notBranchCode,
       );
     }
 
@@ -109,8 +112,10 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     } catch (_) {}
 
     if (branch.latitude == 0.0 && branch.longitude == 0.0) {
-      throw ServerFailure(
+      throw DelegateProblemFailure(
         'بيانات إحداثيات الفرع (${branchRef.branchName}) غير مكتملة في النظام. يرجى إبلاغ الإدارة.',
+        DelegateMessage.branchLocationMissing,
+        args: {'branch': branchRef.branchName},
       );
     }
 
@@ -549,8 +554,9 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       return Right(items);
     } on Failure catch (e) {
       return Left(e);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, st) {
+      // TAS-451: never show the raw error (10.2).
+      return Left(attendanceUnexpected(e, st, 'تعذر تحميل سجل الحضور.'));
     }
   }
 

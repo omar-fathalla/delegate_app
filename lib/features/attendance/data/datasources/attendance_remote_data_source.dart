@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_resolve.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
@@ -210,12 +212,20 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
             branchName: branchName ?? '',
           );
           if (attendanceSameBranch(activeRef, incomingRef)) {
-            throw const ServerFailure(
+            throw const DelegateProblemFailure(
               'أنت مسجل حضور بالفعل في هذا الفرع وما زالت الجلسة جارية.',
+              DelegateMessage.alreadyCheckedIn,
             );
           } else {
-            throw ServerFailure(
-              'لديك تسجيل حضور نشط في فرع ${existingActive.branchName == null ? "آخر" : BranchDisplayCache.instance.displayName(existingActive.branchName!)}. يرجى تسجيل الانصراف أولاً.',
+            final other = existingActive.branchName == null
+                ? 'آخر'
+                : BranchDisplayCache.instance.displayName(
+                    existingActive.branchName!,
+                  );
+            throw DelegateProblemFailure(
+              'لديك تسجيل حضور نشط في فرع $other. يرجى تسجيل الانصراف أولاً.',
+              DelegateMessage.activeElsewhere,
+              args: {'branch': other},
             );
           }
         }
@@ -345,8 +355,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       throwTimeoutFailure();
     } on Failure {
       rethrow;
-    } catch (_) {
-      throwUnexpectedFailure('حدث خطأ غير متوقع أثناء تسجيل الحضور.');
+    } catch (e, st) {
+      // TAS-451 (3.19): the raw error goes to Crashlytics with a short
+      // problem number; the delegate sees the number only.
+      throw attendanceUnexpected(e, st, 'حدث خطأ غير متوقع أثناء تسجيل الحضور.');
     }
   }
 
@@ -534,8 +546,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       throwTimeoutFailure();
     } on Failure {
       rethrow;
-    } catch (_) {
-      throwUnexpectedFailure('حدث خطأ غير متوقع أثناء تسجيل الانصراف.');
+    } catch (e, st) {
+      // TAS-451 (3.19): the raw error goes to Crashlytics with a short
+      // problem number; the delegate sees the number only.
+      throw attendanceUnexpected(e, st, 'حدث خطأ غير متوقع أثناء تسجيل الانصراف.');
     }
   }
 

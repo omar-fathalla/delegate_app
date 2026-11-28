@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/features/wallet/presentation/pages/delegate_my_salary_screen.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:intl/intl.dart' hide TextDirection, Bidi;
@@ -1492,11 +1493,11 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
         // Trigger auth reload
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
         showTashilSnackBar(context, e is FirebaseFunctionsException
                 ? staffContactErrorMessage(e)
-                : 'حدث خطأ أثناء التحديث: ${e.toString().replaceAll('Exception: ', '')}');
+                : unexpectedProblemText(e, st, 'updateStaffContact'));
       }
     } finally {
       if (mounted) {
@@ -1794,9 +1795,12 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         Navigator.pop(context);
         showTashilSnackBar(context, AppLocalizations.of(context)!.passwordChanged);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        showTashilSnackBar(context, '${e.toString().replaceAll('Exception: ', '')}');
+        showTashilSnackBar(
+          context,
+          unexpectedProblemText(e, st, 'changePassword'),
+        );
       }
     } finally {
       if (mounted) {

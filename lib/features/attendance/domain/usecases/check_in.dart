@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:dartz/dartz.dart';
@@ -42,12 +44,22 @@ class CheckIn implements UseCase<Attendance, CheckInParams> {
           );
           if (attendanceSameBranch(activeRef, incomingRef)) {
             return const Left(
-              ServerFailure('أنت مسجل حضور بالفعل في هذا الفرع وما زالت الجلسة جارية.'),
+              DelegateProblemFailure(
+                'أنت مسجل حضور بالفعل في هذا الفرع وما زالت الجلسة جارية.',
+                DelegateMessage.alreadyCheckedIn,
+              ),
             );
           } else {
+            final other = activeAttendance.branchName == null
+                ? 'آخر'
+                : BranchDisplayCache.instance.displayName(
+                    activeAttendance.branchName!,
+                  );
             return Left(
-              ServerFailure(
-                'لديك تسجيل حضور نشط في فرع ${activeAttendance.branchName == null ? "آخر" : BranchDisplayCache.instance.displayName(activeAttendance.branchName!)}. يرجى تسجيل الانصراف أولاً.',
+              DelegateProblemFailure(
+                'لديك تسجيل حضور نشط في فرع $other. يرجى تسجيل الانصراف أولاً.',
+                DelegateMessage.activeElsewhere,
+                args: {'branch': other},
               ),
             );
           }
@@ -79,7 +91,10 @@ class CheckIn implements UseCase<Attendance, CheckInParams> {
 
         if (hasVisitedToday) {
           return const Left(
-            ServerFailure('لا يمكن تكرار زيارة نفس الفرع في نفس اليوم'),
+            DelegateProblemFailure(
+              'لا يمكن تكرار زيارة نفس الفرع في نفس اليوم',
+              DelegateMessage.sameBranchToday,
+            ),
           );
         }
       }

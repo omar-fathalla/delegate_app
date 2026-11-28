@@ -90,7 +90,9 @@ void main() {
 
         expect(result, isA<Left<Failure, dynamic>>());
         final failure = (result as Left).value as ServerFailure;
-        expect(failure.message, 'User not found');
+        // TAS-451: the English data-source text never reaches the person.
+        expect(failure.message, contains('حصلت مشكلة'));
+        expect(failure.message, isNot(contains('User not found')));
       },
     );
 

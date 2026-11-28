@@ -83,8 +83,8 @@ String supervisorDocReplaceErrorMessage(Object error) {
   if (error is FirebaseException && error.plugin == 'firebase_storage') {
     switch (error.code) {
       case 'unauthorized':
-        return 'تعذر رفع المستند: صلاحية التخزين مرفوضة. '
-            'تأكد من تسجيل الدخول ثم أعد المحاولة.';
+        // TAS-451 (9.2).
+        return 'مش قادرين نحفظ الصورة. المشكلة عندنا، مش منك. كلّم الدعم';
       case 'canceled':
         return 'تم إلغاء رفع المستند.';
       case 'retry-limit-exceeded':
@@ -92,7 +92,8 @@ String supervisorDocReplaceErrorMessage(Object error) {
       case 'unknown':
         return 'تعذر رفع المستند إلى التخزين. أعد المحاولة.';
       default:
-        return 'تعذر رفع المستند (${error.code}). أعد المحاولة.';
+        // TAS-451 (9.1): no raw storage code.
+        return 'الصورة ماترفعتش. اتأكد من النت وجرّب تاني';
     }
   }
   if (error is FirebaseFunctionsException) {
@@ -162,14 +163,15 @@ String storageUploadErrorMessage(FirebaseException e) {
   }
   switch (e.code) {
     case 'unauthorized':
-      return 'تعذر رفع المستند: صلاحية التخزين مرفوضة. '
-          'تأكد من تسجيل الدخول ثم أعد المحاولة.';
+      // TAS-451 (9.2).
+      return 'مش قادرين نحفظ الصورة. المشكلة عندنا، مش منك. كلّم الدعم';
     case 'canceled':
       return 'تم إلغاء رفع المستند.';
     case 'retry-limit-exceeded':
       return 'تعذر رفع المستند بعد عدة محاولات. تحقق من الاتصال وأعد المحاولة.';
     default:
-      return 'تعذر رفع المستند (${e.code}). أعد المحاولة.';
+      // TAS-451 (9.1): no raw storage code.
+      return 'الصورة ماترفعتش. اتأكد من النت وجرّب تاني';
   }
 }
 

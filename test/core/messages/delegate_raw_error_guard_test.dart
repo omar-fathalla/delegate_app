@@ -12,6 +12,11 @@ const scope = [
   'lib/features/auth',
   'lib/core/services/session_management_service.dart',
   'lib/core/messages',
+  // TAS-451: attendance, photos, the profile and tasks.
+  'lib/features/attendance',
+  'lib/features/photo_permission',
+  'lib/features/profile',
+  'lib/features/tasks',
 ];
 
 final _forbidden = <RegExp>[

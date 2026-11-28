@@ -2,6 +2,7 @@ import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/messages/supervisor_contact_cache.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -16,6 +17,7 @@ Future<void> showDelegateMessage(
   DelegateMessage message, {
   String? detail,
   String? problemCode,
+  Map<String, String> args = const {},
   VoidCallback? onRetry,
   VoidCallback? onSignInAgain,
   Future<void> Function(Uri uri)? launch,
@@ -26,6 +28,7 @@ Future<void> showDelegateMessage(
     message,
     detail: detail,
     problemCode: problemCode,
+    args: args,
   );
   return showTashilDialog<void>(
     context: context,
@@ -55,6 +58,7 @@ Future<void> runDelegateMessageAction(
   VoidCallback? onRetry,
   VoidCallback? onSignInAgain,
   Future<void> Function(Uri uri)? launch,
+  Future<void> Function(DelegateMessageAction action)? openSettings,
 }) async {
   final open = launch ?? _launchDialer;
   switch (action) {
@@ -69,7 +73,23 @@ Future<void> runDelegateMessageAction(
     case DelegateMessageAction.contactSupervisor:
       final phone = await SupervisorContactCache.firstPhone();
       await open(_tel(phone ?? supportNumber));
+    case DelegateMessageAction.openLocationSettings:
+      await (openSettings ?? _openLocationSettings)(action);
+    case DelegateMessageAction.openAppSettings:
+      await (openSettings ?? _openAppSettings)(action);
   }
+}
+
+Future<void> _openLocationSettings(DelegateMessageAction _) async {
+  try {
+    await Geolocator.openLocationSettings();
+  } catch (_) {}
+}
+
+Future<void> _openAppSettings(DelegateMessageAction _) async {
+  try {
+    await Geolocator.openAppSettings();
+  } catch (_) {}
 }
 
 Uri _tel(String phone) =>
@@ -102,6 +122,9 @@ class DelegateMessageDialog extends StatelessWidget {
       DelegateMessageAction.contactSupport => l.delegateMsgActionContactSupport,
       DelegateMessageAction.signInAgain => l.delegateMsgActionSignInAgain,
       DelegateMessageAction.ok => l.delegateMsgActionOk,
+      DelegateMessageAction.openLocationSettings =>
+        l.delegateMsgActionOpenSettings,
+      DelegateMessageAction.openAppSettings => l.delegateMsgActionOpenSettings,
     };
     return AlertDialog(
       key: const Key('delegate_message'),
