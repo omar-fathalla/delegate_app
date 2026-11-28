@@ -267,12 +267,15 @@ service firebase.storage {
     // - accountant and branches-marketing staff of that company;
     // - a delegate token whose own copy in that company is a supervisor.
     // Known gaps (the app falls back to the legacy URL while
-    // write_legacy_storage_urls is on; TAS-338 phase c, pinned in
+    // write_legacy_storage_urls is on; TAS-338 phase c / TAS-447, pinned in
     // tas331-storage-delegate-docs.test.js KNOWN_GAP): chain-wide readers
-    // (org admin, marketing of another company in the chain), a folder with
-    // no intent, and a delegate added to a second company (the intent names
-    // the first one). Storage allows two Firestore reads here, so the chain
-    // check needs organizationUID on the intent, not a third get.
+    // (org admin, marketing), a folder with no intent, and a delegate added
+    // to a second company (the intent names the first one).
+    // Known widening (KNOWN_WIDER, since TAS-331): the intent of a request
+    // folder (delegate_documents/{requestId}) names the request's company,
+    // so its accountant / branches marketing read a pending request's ID
+    // images that Firestore (delegateRequestReadOk) does not show them.
+    // TAS-447 moves these roles to the server-written read lists.
     function delegateFolderParityRead(folderId) {
       let intentPath = /databases/(default)/documents/storage_upload_intents/$(folderId);
       return isNonAnonymous() && firestore.exists(intentPath) && (isDelegateToken()
@@ -290,11 +293,7 @@ service firebase.storage {
       let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
       return co != '' && u.get('companyUID', '') == co
         && (u.get('role', '') in ['accountant', 'accounting', 'account_admin']
-          || storageBranchesMarketingRole(u.get('role', ''))
-          // TAS-338 (a): marketing with a companyUID reads its own company's
-          // folders (no extra read). Firestore lets marketing read the whole
-          // chain; the chain-wide part waits for organizationUID on the intent.
-          || storageMarketingRole(u.get('role', '')));
+          || storageBranchesMarketingRole(u.get('role', '')));
     }
     function delegateTokenSupervisesIn(co) {
       let orgId = request.auth.token.get('orgId', '');
