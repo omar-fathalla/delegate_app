@@ -4,9 +4,11 @@ import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.d
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// TAS-320: a supervisor delegate records a penalty on a delegate of its
-/// company. The server (`createSupervisorPenalty`) checks the supervisor and
-/// the company, issues the penalty at once and the payroll deducts it.
+/// TAS-320 / TAS-424: the company supervisor (= the company's HR admin)
+/// records a penalty on a delegate of its company. There is no "supervisor
+/// delegate" (user decision 2026-11-28): a delegate never sees this sheet.
+/// The server (`createSupervisorPenalty`) checks the role and the company,
+/// issues the penalty at once and the payroll deducts it.
 class SupervisorPenaltySheet extends StatefulWidget {
   final Delegate delegate;
   final Delegate supervisor;
@@ -23,11 +25,14 @@ class SupervisorPenaltySheet extends StatefulWidget {
 
   static const double maxFine = 10000;
 
-  /// Who sees «إضافة جزاء»: a supervisor delegate, on another delegate of its
-  /// own company.
+  /// Who sees «إضافة جزاء»: the company supervisor or HR (staff roles
+  /// `admin` / `hr`), on a delegate of its own company. Never a delegate,
+  /// whatever its `position` (TAS-424). [backend: createSupervisorPenalty]
   static bool canAdd({required Delegate? viewer, required Delegate target}) {
     if (viewer == null) return false;
-    if (viewer.position != DelegatePosition.supervisor) return false;
+    if (viewer.role != UserRole.admin && viewer.role != UserRole.hr) {
+      return false;
+    }
     if (viewer.companyUID.isEmpty || viewer.companyUID != target.companyUID) {
       return false;
     }
@@ -79,6 +84,10 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
   ViolationCategory _category = ViolationCategory.protocolBreach;
   bool _submitting = false;
 
+  /// TAS-432: the refusal shows inside the sheet; a SnackBar would sit under
+  /// the modal sheet where nobody sees it.
+  String? _error;
+
   @override
   void dispose() {
     _title.dispose();
@@ -89,7 +98,10 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false) || _submitting) return;
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     final payload = <String, dynamic>{
       'organizationUID': widget.delegate.organizationUID,
       'companyUID': widget.delegate.companyUID,
@@ -115,12 +127,16 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
       Navigator.of(context).pop(true);
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
-      setState(() => _submitting = false);
-      AppSnackBar.showError(context, e.message ?? 'تعذر تسجيل الجزاء.');
+      setState(() {
+        _submitting = false;
+        _error = e.message ?? 'تعذر تسجيل الجزاء.';
+      });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _submitting = false);
-      AppSnackBar.showError(context, 'تعذر تسجيل الجزاء. حاول تاني.');
+      setState(() {
+        _submitting = false;
+        _error = 'تعذر تسجيل الجزاء. حاول تاني.';
+      });
     }
   }
 
@@ -219,6 +235,17 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
               prefixIcon: Icon(Icons.notes_rounded),
             ),
           ),
+          if (_error != null) ...[
+            Text(
+              _error!,
+              key: const Key('supervisor_penalty_error'),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: cs.error),
+            ),
+            const SizedBox(height: 8),
+          ],
           const SizedBox(height: 8),
           SizedBox(
             height: 48,

@@ -1,21 +1,23 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
-import {isDenial, parseScope, personName} from "./supervisor_cards_logic";
+import {personName} from "./supervisor_cards_logic";
 import {
   buildPenaltyDoc,
-  callerDelegateIds,
   isActiveDelegate,
-  isSupervisorPosition,
+  isIssuerDenial,
+  issuerScope,
   parsePenaltyInput,
 } from "./supervisor_penalty_logic";
 
 /**
- * createSupervisorPenalty (TAS-320)
+ * createSupervisorPenalty (TAS-320, reworked in TAS-424)
  *
- * A supervisor delegate (delegate token, position Supervisor in that company)
- * records a penalty on another delegate of the same company. The rules do not
- * let a delegate token write penalties, so the server does it. The penalty is
- * ISSUED at once and the HR payroll deducts it in the month it was created.
+ * The company supervisor (= the company's HR admin; user decision
+ * 2026-11-28) records a penalty on a delegate of its own company. Any
+ * delegate token is refused, whatever its `position`: there is no
+ * "supervisor delegate". The penalty is ISSUED at once and the HR payroll
+ * deducts it in the month it was created; the client cannot write ISSUED
+ * itself (TAS-421), so the server does it.
  * onPenaltyCreated notifies the organization's managers and the delegate (TAS-365).
  *
  * Request: { organizationUID?, companyUID?, targetDelegateId, title, category,
@@ -28,34 +30,25 @@ export const createSupervisorPenalty = functions
   .region("us-central1")
   .https.onCall(async (data: unknown, context) => {
     const token = context.auth?.token as Record<string, unknown> | undefined;
-    const scope = parseScope(data, token);
-    if (isDenial(scope)) {
+    const uid = context.auth?.uid ?? "";
+    const db = admin.firestore();
+    // A delegate token is refused before any read.
+    const userSnap = uid && token && String(token.role ?? "").toLowerCase() !== "delegate" ?
+      await db.collection("users").doc(uid).get() : undefined;
+    const user = userSnap?.exists ? userSnap.data() : undefined;
+    const scope = issuerScope(data, token, user);
+    if (isIssuerDenial(scope)) {
       throw new functions.https.HttpsError(scope.code, scope.message, {reason: scope.reason});
     }
     const input = parsePenaltyInput(data);
     if ("error" in input) {
       throw new functions.https.HttpsError("invalid-argument", input.error);
     }
-    const db = admin.firestore();
     const companyRef = db.collection("organizations").doc(scope.organizationUID)
       .collection("companies").doc(scope.companyUID);
     const delegates = companyRef.collection("delegates");
-
-    // The caller must be a supervisor delegate of this company.
-    const ids = callerDelegateIds(context.auth?.uid ?? "", token);
-    let supervisor: {id: string; data: Record<string, unknown>} | null = null;
-    for (const id of ids) {
-      const snap = await delegates.doc(id).get();
-      const d = snap.data();
-      if (snap.exists && d && isSupervisorPosition(d.position) && isActiveDelegate(d)) {
-        supervisor = {id: snap.id, data: d};
-        break;
-      }
-    }
-    if (!supervisor) {
-      throw new functions.https.HttpsError("permission-denied", "إضافة الجزاء للمشرف بس.",
-        {reason: "not_supervisor"});
-    }
+    const supervisor = {id: uid, data: user as Record<string, unknown>};
+    const ids = [uid];
     if (ids.includes(input.targetDelegateId)) {
       throw new functions.https.HttpsError("invalid-argument", "ماينفعش تضيف جزاء على نفسك.",
         {reason: "self"});

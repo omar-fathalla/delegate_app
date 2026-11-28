@@ -16,8 +16,9 @@
  * - the server decision notifications of the last run
  *   (`leave_<id>_<status>`, `unbind_<id>_<status>`, TAS-371) are deleted, so
  *   a new run proves the trigger wrote them again;
- * - tasks the journey created (title contains `[journey-tas414]`) are
- *   deleted: only what the journey itself made.
+ * - tasks the journey created (title contains `[journey-tas414]`) and the
+ *   journey delegate's penalties made by createSupervisorPenalty (TAS-424)
+ *   are deleted: only what the journey itself made.
  * It refuses to run if onLeaveRequestDecided / onUnbindRequestDecided are not
  * deployed on tashil-dev (the journey would then pass without the server).
  *
@@ -76,6 +77,14 @@ async function check(db, sinceMs) {
     (d.get("createdAt")?.toMillis?.() ?? 0) >= sinceMs);
   console.log(`${renewals.length ? "FAIL" : "ok  "} no renewal request written (${renewals.length})`);
   if (renewals.length) bad++;
+  // Journey 6: the company supervisor's penalty is ISSUED at once (TAS-424).
+  const pen = (await db.collection("penalties").where("targetDelegateId", "==", DEL).get()).docs
+    .filter((d) => d.get("createdVia") === "createSupervisorPenalty" &&
+      (d.get("createdAt")?.toMillis?.() ?? 0) >= sinceMs);
+  const penOk = pen.length === 1 && pen[0].get("status") === "ISSUED" &&
+    pen[0].get("createdByRole") === "company_supervisor";
+  console.log(`${penOk ? "ok  " : "FAIL"} one ISSUED penalty by the company supervisor (${pen.length})`);
+  if (!penOk) bad++;
   if (bad) throw new Error(`${bad} check(s) failed`);
 }
 
@@ -153,6 +162,16 @@ async function main() {
     await db.doc(`notifications/${id}`).delete();
   }
   console.log(`removed ${EXPECTED.length} decision notifications of the last run`);
+
+  // Journey 6 adds a 1 EGP ISSUED penalty on the journey delegate (TAS-424):
+  // remove the ones the journey made, so each run proves a new one.
+  const pens = await db.collection("penalties").where("targetDelegateId", "==", DEL).get();
+  for (const doc of pens.docs) {
+    if (doc.get("createdVia") === "createSupervisorPenalty") {
+      await doc.ref.delete();
+      console.log(`removed journey penalty ${doc.id}`);
+    }
+  }
 
   const tasks = await db.collection(`organizations/${ORG}/tasks`).get();
   for (const doc of tasks.docs) {
