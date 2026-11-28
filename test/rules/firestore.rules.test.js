@@ -532,6 +532,27 @@ describe("firestore tightened rules", () => {
     await assertFails(delegate.doc("attendance_logs/off1").update({timeTrusted: true}));
   });
 
+  test("TAS-395: only hrAddManualAttendance writes isManualEntry", async () => {
+    const base = {
+      timestamp: SERVER_TS(),
+      delegateId: "del-1",
+      userId: "del-1",
+      organizationId: "o1",
+      companyId: "c1",
+      type: "check_in",
+    };
+    const delegate = dbFor("del-1", DELEGATE);
+    const comp = dbFor("comp");
+    for (const db of [delegate, comp]) {
+      await assertFails(db.collection("attendance_logs").add({...base, isManualEntry: true}));
+      await assertFails(db.collection("organizations/o1/attendance_logs").add({...base, isManualEntry: true}));
+    }
+    await assertFails(delegate.doc("attendance_logs/a1").update({isManualEntry: true}));
+    await assertFails(comp.doc("attendance_logs/a1").update({isManualEntry: true}));
+    // The same staff create without the server mark still works.
+    await assertSucceeds(comp.collection("attendance_logs").add(base));
+  });
+
   test("tasks stay inside the delegate organization", async () => {
     const delegate = dbFor("del-1", DELEGATE);
     await assertSucceeds(

@@ -1692,7 +1692,8 @@ return ['qrCheck', 'qrVersion', 'deviceIntegrity', 'source',
 'offlineCheckIn', 'offlineCheckOut', 'receivedAt', 'checkOutReceivedAt',
 'timeTrusted', 'deviceTimeTrusted', 'capturedAt', 'deviceSyncedAt', 'offlineTimeIssue',
 'checkOutTimeTrusted', 'checkOutDeviceTimeTrusted', 'checkOutCapturedAt',
-'checkOutDeviceSyncedAt', 'checkOutOfflineTimeIssue'];
+'checkOutDeviceSyncedAt', 'checkOutOfflineTimeIssue',
+'isManualEntry'];
 }
 function canCreateAttendance() {
 let d = request.resource.data;
