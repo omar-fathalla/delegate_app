@@ -15,7 +15,7 @@ const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment} = require("./_rules_testing");
 const {doc, setDoc, getDoc} = require("firebase/firestore");
-const {ref, uploadBytes, getBytes} = require("firebase/storage");
+const {ref, uploadBytes, getBytes, deleteObject} = require("firebase/storage");
 
 function splitHost(envName, fallback) {
   const raw = process.env[envName] || fallback;
@@ -61,6 +61,12 @@ const FIELDS = {
     doc: "delegate_requests/dlgT",
     obj: "delegate_subscription_receipts/dlgT/receipt.jpg",
   },
+  // TAS-338 review: a pending request's own folder (no delegate record yet).
+  // The app reserves an intent for the request id before the upload.
+  "pending request folder: delegate_requests national ID": {
+    doc: "delegate_requests/reqP",
+    obj: "delegate_documents/reqP/national_id_front.jpg",
+  },
   // TAS-447: a delegate's own folder whose intent only syncDelegateFolderReaders
   // wrote (read lists, no write companyUID), e.g. a self-uploaded photo.
   "reader-only intent: delegates.profileImagePath": {
@@ -91,7 +97,20 @@ const FIELDS = {
 const KNOWN_GAP = new Set([
   "reader-only intent: delegates.profileImagePath|supCoA",
   "legacy intent without lists: delegates.profileImagePath|orgAdm",
+  "legacy intent without lists: delegates.profileImagePath|mkA",
   "legacy intent without lists: delegates.profileImagePath|mkA2",
+  // TAS-447: accountant / branches marketing read through readCompanyUIDs
+  // only (the intent's companyUID also names a request's company).
+  "legacy intent without lists: delegates.profileImagePath|accA",
+  "legacy intent without lists: delegates.profileImagePath|bmA",
+]);
+
+// Storage WIDER than Firestore. TAS-447 closed the accountant / branches
+// marketing read of a pending request's folder (TAS-338 review). Left: the
+// delegate-token "supervisor" read, which TAS-434 (PR #609) removes. The test
+// fails on any new widening and when a listed one is gone.
+const KNOWN_WIDER = new Set([
+  "pending request folder: delegate_requests national ID|supCoA",
 ]);
 
 describe("TAS-331 storage read parity for delegate document paths", () => {
@@ -133,6 +152,11 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       await setDoc(doc(db, "storage_upload_intents/dlgN"),
         {readOrganizationUIDs: ["o1"], readCompanyUIDs: ["coA"], requestOrganizationUIDs: []});
       await setDoc(doc(db, "storage_upload_intents/dlgL"), {companyUID: "coA"});
+      await setDoc(doc(db, "delegate_requests/reqP"), {organizationUID: "o1", companyUID: "coA",
+        status: "pending", requestType: "new_delegate", supervisorUid: "someoneElse", orgCompanyCheck: "ok"});
+      // App intent (write company) + what syncRequestFolderReaders adds.
+      await setDoc(doc(db, "storage_upload_intents/reqP"), {companyUID: "coA",
+        readOrganizationUIDs: [], readCompanyUIDs: [], requestOrganizationUIDs: ["o1"]});
       await setDoc(doc(db, "organizations/o1/companies/coA/delegates/dlgL"),
         {...base, uid: "dlgL", position: "delegate", profileImagePath: "delegate_documents/dlgL/personalPhoto_1.jpg"});
       await setDoc(doc(db, "organizations/o1/companies/coA/delegates/dlgN"),
@@ -184,11 +208,12 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
         if (fs && !st && !KNOWN_GAP.has(`${field}|${p}`)) gaps.push(p);
         // TAS-338: a listed gap that no longer exists must leave the list.
         if (KNOWN_GAP.has(`${field}|${p}`) && !(fs && !st)) stale.push(p);
-        if (st && !fs) wider.push(p);
+        if (st && !fs && !KNOWN_WIDER.has(`${field}|${p}`)) wider.push(p);
+        if (KNOWN_WIDER.has(`${field}|${p}`) && !(st && !fs)) stale.push(p);
       }
       assert.deepEqual(wider, [], `${field}: storage wider than Firestore for ${wider.join(", ")}`);
       assert.deepEqual(gaps, [], `${field}: Firestore allows but storage denies ${gaps.join(", ")}`);
-      assert.deepEqual(stale, [], `${field}: KNOWN_GAP entries that are not gaps any more: ${stale.join(", ")}`);
+      assert.deepEqual(stale, [], `${field}: KNOWN_GAP / KNOWN_WIDER entries that no longer hold: ${stale.join(", ")}`);
     });
   }
 
@@ -198,6 +223,7 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
     for (const p of ["orgAdm", "mkA2", "hrA2", "accA2"]) {
       const st = ctxFor(p).storage();
       assert.equal(await allowed(uploadBytes(ref(st, o), bytes, {contentType: "image/jpeg"})), false, `${p} upload`);
+      assert.equal(await allowed(deleteObject(ref(st, FIELDS[Object.keys(FIELDS)[0]].obj))), false, `${p} delete`);
     }
   });
 

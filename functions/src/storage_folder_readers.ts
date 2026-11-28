@@ -76,6 +76,10 @@ export const syncDelegateFolderReaders = functions.firestore
   .onWrite(async (change, context) => {
     const before = change.before.exists ? (change.before.data() || {}) : {};
     const after = change.after.exists ? (change.after.data() || {}) : {};
+    // The lists depend on the copy's path (fixed) and its uid only: an
+    // update that keeps the uid changes nothing (saves the query + 3 gets
+    // on a path many triggers write to).
+    if (change.before.exists && change.after.exists && str(before.uid) === str(after.uid)) return null;
     const ids = new Set([str(before.uid), str(after.uid), str(context.params.delegateId)].filter(Boolean));
     for (const id of ids) await syncLogged(id, "delegate");
     return null;
@@ -88,7 +92,7 @@ export const syncRequestFolderReaders = functions.firestore
     const after = change.after.exists ? (change.after.data() || {}) : {};
     const same = (k: string) => JSON.stringify(before[k] ?? null) === JSON.stringify(after[k] ?? null);
     if (change.before.exists && change.after.exists
-      && same("organizationUID")) {
+      && same("organizationUID") && same("organizationId")) {
       return null;
     }
     return syncLogged(str(context.params.requestId), "request");

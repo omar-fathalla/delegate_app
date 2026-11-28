@@ -26,6 +26,8 @@ export interface DelegateCopy {
 
 export interface RequestOwner {
   organizationUID?: unknown;
+  /** Older requests; delegateRequestReadOk falls back to it. */
+  organizationId?: unknown;
 }
 
 export interface FolderReaders {
@@ -72,7 +74,8 @@ export function computeFolderReaders(
     orgs.push(str(c.organizationUID));
     cos.push(str(c.companyUID));
   }
-  const reqOrg = request ? str(request.organizationUID) : "";
+  // Same as delegateRequestReadOk: organizationUID, else organizationId.
+  const reqOrg = request ? (str(request.organizationUID) || str(request.organizationId)) : "";
   const free = new Set(freeChainOrgUids.map(str));
   return {
     readOrganizationUIDs: uniqSorted(orgs),

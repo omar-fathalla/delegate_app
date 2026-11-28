@@ -15,6 +15,8 @@
  *   node scripts/backfill_storage_folder_readers.js --project tashil-dev --apply
  * Production: dry run is allowed; --apply also needs ALLOW_PROD=1 and the
  * user's go-ahead in the session (deploy order: functions -> backfill -> rules).
+ * Re-run with --apply after any change to config/subscriptions.freeChainOrgUids:
+ * requestOrganizationUIDs leaves free chains out at write time only.
  */
 "use strict";
 
@@ -43,12 +45,19 @@ async function main() {
   const db = admin.firestore();
   const ids = new Set();
   for (const d of (await db.collection("storage_upload_intents").select().get()).docs) ids.add(d.id);
+  // Copies without a uid field are found by the trigger's uid query only
+  // once the field exists: count them (Grok review, TAS-447).
+  let copiesWithoutUid = 0;
   for (const d of (await db.collectionGroup("delegates").select("uid").get()).docs) {
     if (d.ref.path.split("/").length !== 6) continue;
     const uid = d.get("uid");
-    ids.add(typeof uid === "string" && uid ? uid : d.id);
+    if (typeof uid === "string" && uid) ids.add(uid); else { copiesWithoutUid++; ids.add(d.id); }
   }
-  for (const d of (await db.collection("delegate_requests").select().get()).docs) ids.add(d.id);
+  let requestsOrgIdOnly = 0;
+  for (const d of (await db.collection("delegate_requests").select("organizationUID", "organizationId").get()).docs) {
+    ids.add(d.id);
+    if (!d.get("organizationUID") && d.get("organizationId")) requestsOrgIdOnly++;
+  }
 
   let wouldWrite = 0;
   let unchanged = 0;
@@ -65,6 +74,7 @@ async function main() {
   console.log(JSON.stringify({
     projectId, mode: apply ? "apply" : "dry-run",
     folders: ids.size, [apply ? "written" : "wouldWrite"]: wouldWrite, unchanged, failed,
+    copiesWithoutUid, requestsOrgIdOnly,
   }));
   if (failed) process.exit(2);
 }

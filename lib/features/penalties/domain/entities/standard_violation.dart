@@ -304,3 +304,15 @@ StandardViolation? officialViolationForTitle(String title) {
   }
   return null;
 }
+
+/// The schedule action for a violation as the person sees it (TAS-404), used
+/// by both the penalty form and the penalty details so they never disagree.
+///
+/// The form usually holds a row built from `penalty_rules`
+/// ([StandardViolation.fromRule]), whose `action1` is only the fine, so the
+/// action is looked up in the official schedule by title first; the row
+/// itself is the fallback for a title the schedule does not have.
+String? scheduleActionFor(StandardViolation violation, {required bool repeated}) {
+  final official = officialViolationForTitle(violation.title);
+  return prescribedActionFor(official ?? violation, repeated: repeated);
+}

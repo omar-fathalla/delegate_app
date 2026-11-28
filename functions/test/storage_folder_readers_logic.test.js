@@ -46,3 +46,8 @@ test("sameReaders skips an unchanged write", () => {
   assert.equal(L.sameReaders({readOrganizationUIDs: ["o1"], readCompanyUIDs: ["coA"]}, next), false);
   assert.equal(L.sameReaders(undefined, next), false);
 });
+
+test("an older request with organizationId only (delegateRequestReadOk fallback)", () => {
+  assert.deepEqual(L.computeFolderReaders([], {organizationId: "o4"}).requestOrganizationUIDs, ["o4"]);
+  assert.deepEqual(L.computeFolderReaders([], {organizationUID: "o1", organizationId: "o4"}).requestOrganizationUIDs, ["o1"]);
+});
