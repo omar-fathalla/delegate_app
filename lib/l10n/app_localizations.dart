@@ -6288,6 +6288,18 @@ abstract class AppLocalizations {
   /// **'Wait a few seconds and try again'**
   String get delegateMsgSlowNetworkBody;
 
+  /// No description provided for @delegateMsgPendingReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is still under review'**
+  String get delegateMsgPendingReviewTitle;
+
+  /// No description provided for @delegateMsgPendingReviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your company added you and the administration is still reviewing your papers. You will get a notification once it is active'**
+  String get delegateMsgPendingReviewBody;
+
   /// No description provided for @delegateMsgSuspendedTitle.
   ///
   /// In en, this message translates to:

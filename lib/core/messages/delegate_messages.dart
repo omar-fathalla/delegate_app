@@ -26,6 +26,9 @@ enum DelegateMessage {
   /// 10.3: timeout.
   slowNetwork,
 
+  /// 1.4: the registration is still being reviewed (`pending`).
+  pendingReview,
+
   /// 1.5: suspended by the administration (`admin_suspend`).
   suspended,
 
@@ -124,6 +127,12 @@ DelegateMessageText delegateMessageText(
         body: l.delegateMsgSlowNetworkBody,
         actions: const [retry],
       );
+    case DelegateMessage.pendingReview:
+      return DelegateMessageText(
+        title: l.delegateMsgPendingReviewTitle,
+        body: l.delegateMsgPendingReviewBody,
+        actions: const [supervisor],
+      );
     case DelegateMessage.suspended:
       return DelegateMessageText(
         title: l.delegateMsgSuspendedTitle,
@@ -198,6 +207,17 @@ DelegateMessage? delegateMessageForAuthCode(String? code) {
       return DelegateMessage.serverDown;
     case 'account_inactive':
       return DelegateMessage.accountStopped;
+    // TAS-450: the reason from delegateLoginV2 (details.inactiveReason).
+    case 'account_pending':
+      return DelegateMessage.pendingReview;
+    case 'account_suspended':
+      return DelegateMessage.suspended;
+    case 'subscription_expired':
+      return DelegateMessage.subscriptionExpired;
+    case 'billing_cycle_reset':
+      return DelegateMessage.billingCycleReset;
+    case 'account_rejected':
+      return DelegateMessage.rejected;
     case 'invalid_device':
       return DelegateMessage.deviceUnreadable;
     case 'permission_denied':

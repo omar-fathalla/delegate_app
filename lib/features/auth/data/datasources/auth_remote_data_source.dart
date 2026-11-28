@@ -159,8 +159,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'رقم الهاتف أو الرقم القومي غير صحيح',
         );
       case 'account_inactive':
-        return const DelegateAccountInactiveFailure(
+        // TAS-450: the server says why (details.inactiveReason); older
+        // servers send no reason and the generic message stays.
+        return DelegateAccountInactiveFailure(
           'هذا الحساب موقوف حاليًا. يرجى التواصل مع إدارة تسهيل.',
+          delegateInactiveCodeFor(error.details['inactiveReason']),
         );
       case 'id_under_review':
         // TAS-373: a supervisor replaced the ID card; review, not suspension.

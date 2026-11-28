@@ -113,6 +113,27 @@ void main() {
       delegateMessageForAuthCode('unexpected'),
       DelegateMessage.unexpected,
     );
+    // TAS-450: one message per inactiveReason (sections 1.4 to 1.8).
+    expect(
+      delegateMessageForAuthCode('account_pending'),
+      DelegateMessage.pendingReview,
+    );
+    expect(
+      delegateMessageForAuthCode('account_suspended'),
+      DelegateMessage.suspended,
+    );
+    expect(
+      delegateMessageForAuthCode('subscription_expired'),
+      DelegateMessage.subscriptionExpired,
+    );
+    expect(
+      delegateMessageForAuthCode('billing_cycle_reset'),
+      DelegateMessage.billingCycleReset,
+    );
+    expect(
+      delegateMessageForAuthCode('account_rejected'),
+      DelegateMessage.rejected,
+    );
     expect(delegateMessageForAuthCode('device_mismatch'), isNull);
     expect(delegateMessageForAuthCode(null), isNull);
   });

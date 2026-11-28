@@ -3574,6 +3574,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delegateMsgSlowNetworkBody => 'Wait a few seconds and try again';
 
   @override
+  String get delegateMsgPendingReviewTitle =>
+      'Your account is still under review';
+
+  @override
+  String get delegateMsgPendingReviewBody =>
+      'Your company added you and the administration is still reviewing your papers. You will get a notification once it is active';
+
+  @override
   String get delegateMsgSuspendedTitle => 'Your account is suspended';
 
   @override
