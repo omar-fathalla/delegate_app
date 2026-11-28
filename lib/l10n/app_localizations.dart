@@ -1952,6 +1952,66 @@ abstract class AppLocalizations {
   /// **'Supervisor'**
   String get roleSupervisor;
 
+  /// TAS-433 title of the live delegate tracking screen and its menu items
+  ///
+  /// In en, this message translates to:
+  /// **'Live Tracking'**
+  String get liveTrackingTitle;
+
+  /// TAS-404 count of selected departments in the photo permissions filter
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No departments} =1{1 department} other{{count} departments}}'**
+  String departmentsCount(int count);
+
+  /// No description provided for @dutiesGuideOrgAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Your core responsibilities:'**
+  String get dutiesGuideOrgAdmin;
+
+  /// No description provided for @dutiesGuideCompanySupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Your core responsibilities:'**
+  String get dutiesGuideCompanySupervisor;
+
+  /// TAS-359 GoRouter errorBuilder page
+  ///
+  /// In en, this message translates to:
+  /// **'Page not found'**
+  String get routeNotFoundTitle;
+
+  /// No description provided for @routeNotFoundBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is old or wrong. Go back to the home page and continue from there.'**
+  String get routeNotFoundBody;
+
+  /// No description provided for @backToHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to home'**
+  String get backToHome;
+
+  /// TAS-359 task opened from a notification is missing
+  ///
+  /// In en, this message translates to:
+  /// **'This task does not exist or was deleted.'**
+  String get taskNotFound;
+
+  /// TAS-404 read-only action of the selected violation
+  ///
+  /// In en, this message translates to:
+  /// **'Action in the schedule'**
+  String get prescribedActionLabel;
+
+  /// No description provided for @incidentDetailsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what happened. The delegate receives this text as the reason for the penalty.'**
+  String get incidentDetailsHint;
+
   /// No description provided for @roleCompanyAdmin.
   ///
   /// In en, this message translates to:

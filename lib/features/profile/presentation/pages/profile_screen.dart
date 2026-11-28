@@ -15,6 +15,8 @@ import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bl
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/core/utils/delegate_position_label.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -259,21 +261,25 @@ class _ProfileBody extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              delegate.position.name.toUpperCase(),
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSecondaryContainer,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
+          // TAS-404 / TAS-433: a read-only value is an icon + text label in
+          // Arabic, never the raw enum name ("PROMOTER").
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.badge_rounded, size: 18, color: colorScheme.primary),
+              const SizedBox(width: TashilSpacing.xs),
+              Text(
+                delegatePositionLabel(
+                  l10n,
+                  role: delegate.role,
+                  position: delegate.position,
+                ),
+                key: const Key('profile_position_label'),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

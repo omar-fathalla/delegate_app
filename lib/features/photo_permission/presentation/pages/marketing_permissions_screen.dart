@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
@@ -1631,7 +1632,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                           Text(
                             tempSelected.isEmpty
                                 ? 'سيتم فتح الشاشة دائماً على كل الأقسام'
-                                : 'سيتم حفظ (${tempSelected.length}) أقسام كافتراضي عند فتح التطبيق',
+                                : 'سيتم حفظ ${AppLocalizations.of(context)!.departmentsCount(tempSelected.length)} كافتراضي عند فتح التطبيق',
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
@@ -1663,7 +1664,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 onCancel: () => Navigator.pop(modalContext),
                 primaryLabel: tempSelected.isEmpty
                     ? 'عرض كل الأقسام'
-                    : 'تطبيق (${tempSelected.length} أقسام)',
+                    : 'تطبيق (${AppLocalizations.of(context)!.departmentsCount(tempSelected.length)})',
                 primaryIcon: Icons.check_rounded,
                 primaryColor: colorScheme.primary,
                 onPrimary: () async {
@@ -1692,7 +1693,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       context,
                       tempSelected.length == 1
                           ? 'تم تثبيت قسم (${tempSelected.first}) كفلتر افتراضي'
-                          : 'تم تثبيت (${tempSelected.length}) أقسام كفلتر افتراضي',
+                          : 'تم تثبيت ${AppLocalizations.of(context)!.departmentsCount(tempSelected.length)} كفلتر افتراضي',
                     );
                   }
                 },
@@ -1744,7 +1745,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     } else if (_selectedDepartments.length == 2) {
       currentLabel = _selectedDepartments.join(' + ');
     } else {
-      currentLabel = '${_selectedDepartments.length} أقسام';
+      currentLabel = AppLocalizations.of(context)!
+          .departmentsCount(_selectedDepartments.length); // TAS-404
     }
 
     // TAS-392: the department filter is a FilterChip that opens the picker,
@@ -1960,12 +1962,18 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     icon: const Icon(Icons.clear_rounded, size: 20),
                     tooltip: 'مسح البحث',
                     onPressed: () {
+                      // TAS-403: drop the focus too, or the keyboard comes
+                      // back when the next dialog or sheet closes.
+                      FocusManager.instance.primaryFocus?.unfocus();
                       _searchController.clear();
                       setState(() => _searchQuery = '');
                     },
                   ),
               ],
               elevation: const WidgetStatePropertyAll(0),
+              // TAS-403: a tap anywhere else ends the search focus first.
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
               onChanged: (val) => setState(() => _searchQuery = val),
             ),
           ),

@@ -163,7 +163,7 @@ const List<HrShellItem> kHrShellCatalog = [
   HrShellItem(
     id: 'delegate_tracking',
     webSlug: 'tracking',
-    title: 'Live Tracking',
+    title: 'التتبع المباشر', // TAS-433 (l10n liveTrackingTitle)
     webTitle: 'الخريطة الحية',
     subtitle: 'المواقع الميدانية اللحظية',
     section: 'الحضور والميدان',

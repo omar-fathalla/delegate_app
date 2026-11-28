@@ -1340,11 +1340,10 @@ class AdminHomeDutiesGuide extends StatelessWidget with _AdminHomeHelpers {
     final title = <Widget>[
           // دليل المهام والمسؤوليات
           Text(
-            isArabic
-                ? (isOrgAdmin
-                    ? '📋 دليل المهام والمسؤوليات للمدير العام:'
-                    : '📋 دليل المهام والمسؤوليات لمشرف الشركة:')
-                : '📋 Your Core Responsibilities:',
+            // TAS-433: no emoji in labels; text from l10n.
+            isOrgAdmin
+                ? AppLocalizations.of(context)!.dutiesGuideOrgAdmin
+                : AppLocalizations.of(context)!.dutiesGuideCompanySupervisor,
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,

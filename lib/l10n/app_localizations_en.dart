@@ -998,6 +998,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roleSupervisor => 'Supervisor';
 
   @override
+  String get liveTrackingTitle => 'Live Tracking';
+
+  @override
+  String departmentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count departments',
+      one: '1 department',
+      zero: 'No departments',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dutiesGuideOrgAdmin => 'Your core responsibilities:';
+
+  @override
+  String get dutiesGuideCompanySupervisor => 'Your core responsibilities:';
+
+  @override
+  String get routeNotFoundTitle => 'Page not found';
+
+  @override
+  String get routeNotFoundBody =>
+      'This link is old or wrong. Go back to the home page and continue from there.';
+
+  @override
+  String get backToHome => 'Back to home';
+
+  @override
+  String get taskNotFound => 'This task does not exist or was deleted.';
+
+  @override
+  String get prescribedActionLabel => 'Action in the schedule';
+
+  @override
+  String get incidentDetailsHint =>
+      'Describe what happened. The delegate receives this text as the reason for the penalty.';
+
+  @override
   String get roleCompanyAdmin => 'Company admin';
 
   @override

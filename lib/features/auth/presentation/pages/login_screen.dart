@@ -1,4 +1,3 @@
-import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/widgets/organization_selector_sheet.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -1251,16 +1250,17 @@ class _LoginScreenState extends State<LoginScreen>
     showModalBottomSheet(
       context: blocContext,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      // TAS-438: background, corners and clipping from bottomSheetTheme; a
+      // mandatory sheet, so no drag and no handle.
       isDismissible: false,
       enableDrag: false,
+      clipBehavior: Clip.antiAlias,
       builder: (sheetContext) {
         final sorted = sortedByOrganizationName(
           delegates,
           (Delegate d) => d.organizationName,
         );
         return OrganizationSelectorSheet(
-          topRadius: 28,
           itemCount: sorted.length,
           itemBuilder: (_, i) => _buildOrgCard(
             blocContext,
@@ -1269,17 +1269,6 @@ class _LoginScreenState extends State<LoginScreen>
             rememberMe: rememberMe,
           ),
           header: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(TashilRadius.full),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
             Text(
               AppLocalizations.of(context)!.selectOrganization,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(color: colorScheme.onSurface),
@@ -1302,63 +1291,21 @@ class _LoginScreenState extends State<LoginScreen>
     required Delegate delegate,
     required bool rememberMe,
   }) {
-    final colorScheme = Theme.of(blocContext).colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          // أغلق الـ bottom sheet باستخدام context الخاص به
-          Navigator.pop(sheetContext);
-          // انتظر frame واحد حتى يُغلق الـ bottom sheet تماماً
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            BlocProvider.of<AuthBloc>(blocContext).add(
-              OrganizationSelected(delegate: delegate, rememberMe: rememberMe),
-            );
-          });
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.business_rounded,
-                  color: colorScheme.onPrimaryContainer,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      delegate.organizationName,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: colorScheme.onSurface),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      delegate.companyName,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
+    // TAS-438: shared m3-kit card (also used by the HR web login).
+    return OrganizationCard(
+      organizationName: delegate.organizationName,
+      companyName: delegate.companyName,
+      onTap: () {
+        // أغلق الـ bottom sheet باستخدام context الخاص به
+        Navigator.pop(sheetContext);
+        // انتظر frame واحد حتى يُغلق الـ bottom sheet تماماً
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          BlocProvider.of<AuthBloc>(blocContext).add(
+            OrganizationSelected(delegate: delegate, rememberMe: rememberMe),
+          );
+        });
+      },
     );
   }
 }
