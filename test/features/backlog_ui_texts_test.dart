@@ -1,5 +1,6 @@
 // TAS-360, TAS-404, TAS-433: small pure rules behind the UI text fixes.
 import 'package:delegate_app/core/utils/delegate_position_label.dart';
+import 'package:delegate_app/features/penalties/data/models/penalty_rule_model.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/presentation/pages/user_profile_screen.dart';
@@ -119,6 +120,67 @@ void main() {
       expect(officialViolationForTitle(v.title)?.id, 28);
       expect(officialViolationForTitle('${v.title} (مخالفة مكررة)')?.id, 28);
       expect(officialViolationForTitle('مخالفة مش في اللائحة'), isNull);
+    });
+  });
+
+  group('scheduleActionFor: penalty_rules rows (TAS-404 review 2)', () {
+    // The form holds rows built from penalty_rules (fromRule), whose action1
+    // is only the fine; the block must still show, same as the details.
+    StandardViolation fromRuleOf(StandardViolation official) =>
+        StandardViolation.fromRule(
+          PenaltyRuleModel(
+            id: 'standard_${official.id}',
+            title: official.title,
+            defaultFine: official.defaultFine,
+            repeatedFine: official.repeatedFine,
+            category: official.category,
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          ),
+          999,
+        );
+
+    test('a rule row with a block title shows the block, first and repeated',
+        () {
+      final official = officialViolationsSchedule.firstWhere(
+        (v) => v.action1.contains('block'),
+      );
+      final row = fromRuleOf(official);
+      expect(prescribedActionFor(row, repeated: false), isNull,
+          reason: 'the rule row alone only knows the fine');
+      expect(scheduleActionFor(row, repeated: false), official.action1.trim());
+      expect(
+        scheduleActionFor(row, repeated: true),
+        prescribedActionFor(official, repeated: true),
+      );
+    });
+
+    test('form and details agree for every schedule row', () {
+      for (final official in officialViolationsSchedule) {
+        for (final repeated in [false, true]) {
+          final details = scheduleActionFor(
+            officialViolationForTitle(official.title)!,
+            repeated: repeated,
+          );
+          expect(scheduleActionFor(fromRuleOf(official), repeated: repeated),
+              details,
+              reason: '${official.id} repeated=$repeated');
+        }
+      }
+    });
+
+    test('a company rule the schedule does not have falls back to itself', () {
+      final row = StandardViolation.fromRule(
+        PenaltyRuleModel(
+          id: 'custom_1',
+          title: 'مخالفة خاصة بالشركة',
+          defaultFine: 150,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        ),
+        1,
+      );
+      expect(scheduleActionFor(row, repeated: false), isNull);
     });
   });
 
