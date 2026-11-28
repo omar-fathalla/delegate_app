@@ -3503,4 +3503,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String logoutPendingAttendanceWarning(int count) {
     return 'Wait! $count attendance records are still on this phone and not sent. If you log out now they will only be sent when you log in again with the same account, so wait for the network.';
   }
+
+  @override
+  String get homeChainsSheetTitle => 'Your chains and branches';
+
+  @override
+  String homeChainBranchesTitle(String chain) {
+    return '$chain branches';
+  }
+
+  @override
+  String get homeChainChipHint => 'Show chains and branches';
+
+  @override
+  String get homeSearchChains => 'Search chains';
+
+  @override
+  String get homeSearchBranches => 'Search branches';
+
+  @override
+  String homeBranchesCount(int count) {
+    return '$count branches';
+  }
+
+  @override
+  String get homeNoBranches => 'No branches are registered for this chain';
+
+  @override
+  String get homeBranchesLoadFailed =>
+      'Branches did not load. Check your connection and try again';
+
+  @override
+  String get homeNoSearchResults => 'No results';
+
+  @override
+  String get homeCurrentChain => 'Current chain';
 }

@@ -2165,5 +2165,17 @@
   "attPendingOfflineCount": "{count} حضور/انصراف مستني يتبعت",
   "@attPendingOfflineCount": {"placeholders": {"count": {"type": "int"}}},
   "logoutPendingAttendanceWarning": "استنى! {count} حضور/انصراف لسه على الموبايل وماتبعتش. لو خرجت دلوقتي مش هيتبعتوا لحد ما تدخل تاني بنفس الحساب، فاستنى النت يرجع.",
-  "@logoutPendingAttendanceWarning": {"placeholders": {"count": {"type": "int"}}}
+  "@logoutPendingAttendanceWarning": {"placeholders": {"count": {"type": "int"}}},
+  "homeChainsSheetTitle": "سلاسلك وفروعها",
+  "homeChainBranchesTitle": "فروع {chain}",
+  "@homeChainBranchesTitle": {"placeholders": {"chain": {"type": "String"}}},
+  "homeChainChipHint": "اعرض السلاسل والفروع",
+  "homeSearchChains": "دوّر على سلسلة",
+  "homeSearchBranches": "دوّر على فرع",
+  "homeBranchesCount": "{count} فرع",
+  "@homeBranchesCount": {"placeholders": {"count": {"type": "int"}}},
+  "homeNoBranches": "مفيش فروع متسجلة للسلسلة دي",
+  "homeBranchesLoadFailed": "الفروع ماتحمّلتش. اتأكد من النت وجرّب تاني",
+  "homeNoSearchResults": "مفيش نتايج",
+  "homeCurrentChain": "السلسلة الحالية"
 }
