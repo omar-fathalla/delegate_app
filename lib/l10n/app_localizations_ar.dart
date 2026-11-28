@@ -3463,4 +3463,39 @@ class AppLocalizationsAr extends AppLocalizations {
   String logoutPendingAttendanceWarning(int count) {
     return 'استنى! $count حضور/انصراف لسه على الموبايل وماتبعتش. لو خرجت دلوقتي مش هيتبعتوا لحد ما تدخل تاني بنفس الحساب، فاستنى النت يرجع.';
   }
+
+  @override
+  String get homeChainsSheetTitle => 'سلاسلك وفروعها';
+
+  @override
+  String homeChainBranchesTitle(String chain) {
+    return 'فروع $chain';
+  }
+
+  @override
+  String get homeChainChipHint => 'اعرض السلاسل والفروع';
+
+  @override
+  String get homeSearchChains => 'دوّر على سلسلة';
+
+  @override
+  String get homeSearchBranches => 'دوّر على فرع';
+
+  @override
+  String homeBranchesCount(int count) {
+    return '$count فرع';
+  }
+
+  @override
+  String get homeNoBranches => 'مفيش فروع متسجلة للسلسلة دي';
+
+  @override
+  String get homeBranchesLoadFailed =>
+      'الفروع ماتحمّلتش. اتأكد من النت وجرّب تاني';
+
+  @override
+  String get homeNoSearchResults => 'مفيش نتايج';
+
+  @override
+  String get homeCurrentChain => 'السلسلة الحالية';
 }

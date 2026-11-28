@@ -36,6 +36,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/attendance/domain/geofence_helpers.dart';
+import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_branch_chain_guard.dart';
 import 'package:delegate_app/features/attendance/domain/branch_auto_locator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -1973,49 +1974,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     setState(() => _isLoadingBranches = true);
     try {
       final orgId = widget.delegate.organizationUID;
-      final nested = <Branch>[];
-      final root = <Branch>[];
-
-      // 1. Fetch from organizations/{orgId}/branches
-      try {
-        final snap = await FirebaseFirestore.instance
-            .collection('organizations')
-            .doc(orgId)
-            .collection('branches')
-            .get();
-        for (final doc in snap.docs) {
-          // The path is the chain: a stale organizationUID in the doc
-          // must not attribute the branch to another chain (TAS-333).
-          nested.add(
-            BranchModel.fromMap({
-              ...doc.data(),
-              'organizationUID': orgId,
-            }, id: doc.id),
-          );
-        }
-      } catch (e, st) {
-        debugPrint('Attendance: nested branches fetch failed: $e\n$st');
-      }
-
-      // 2. Always also fetch root branches. A stub nested doc (name
-      // only, no coordinates) must not hide the geo-enabled root
-      // branches (M31 ce97cb3: outside message had no name/distance).
-      try {
-        final snap = await FirebaseFirestore.instance
-            .collection('branches')
-            .where('organizationUID', isEqualTo: orgId)
-            .get();
-        for (final doc in snap.docs) {
-          root.add(BranchModel.fromMap(doc.data(), id: doc.id));
-        }
-      } catch (e, st) {
-        debugPrint('Attendance: root branches fetch failed: $e\n$st');
-      }
-
-      var branchesList = keepMemberChainBranches(
-        mergeOrgBranches(nested, root),
-        {orgId},
-      );
+      // Both places (nested + root), merged and kept to this chain:
+      // shared with the home «chains and branches» sheet (TAS-416).
+      var branchesList = (await ChainBranchesLoader().load(orgId)).branches;
       // TAS-363: keep the coordinates for a check-in without network, and
       // fall back to them when nothing could be read.
       final branchCache = sl.isRegistered<OfflineBranchCache>()

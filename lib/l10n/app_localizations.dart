@@ -6107,6 +6107,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wait! {count} attendance records are still on this phone and not sent. If you log out now they will only be sent when you log in again with the same account, so wait for the network.'**
   String logoutPendingAttendanceWarning(int count);
+
+  /// No description provided for @homeChainsSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your chains and branches'**
+  String get homeChainsSheetTitle;
+
+  /// No description provided for @homeChainBranchesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{chain} branches'**
+  String homeChainBranchesTitle(String chain);
+
+  /// No description provided for @homeChainChipHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show chains and branches'**
+  String get homeChainChipHint;
+
+  /// No description provided for @homeSearchChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chains'**
+  String get homeSearchChains;
+
+  /// No description provided for @homeSearchBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Search branches'**
+  String get homeSearchBranches;
+
+  /// No description provided for @homeBranchesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} branches'**
+  String homeBranchesCount(int count);
+
+  /// No description provided for @homeNoBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'No branches are registered for this chain'**
+  String get homeNoBranches;
+
+  /// No description provided for @homeBranchesLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Branches did not load. Check your connection and try again'**
+  String get homeBranchesLoadFailed;
+
+  /// No description provided for @homeNoSearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get homeNoSearchResults;
+
+  /// No description provided for @homeCurrentChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Current chain'**
+  String get homeCurrentChain;
 }
 
 class _AppLocalizationsDelegate

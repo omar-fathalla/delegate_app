@@ -2737,5 +2737,17 @@
   "attPendingOfflineCount": "{count} attendance records waiting to send",
   "@attPendingOfflineCount": {"placeholders": {"count": {"type": "int"}}},
   "logoutPendingAttendanceWarning": "Wait! {count} attendance records are still on this phone and not sent. If you log out now they will only be sent when you log in again with the same account, so wait for the network.",
-  "@logoutPendingAttendanceWarning": {"placeholders": {"count": {"type": "int"}}}
+  "@logoutPendingAttendanceWarning": {"placeholders": {"count": {"type": "int"}}},
+  "homeChainsSheetTitle": "Your chains and branches",
+  "homeChainBranchesTitle": "{chain} branches",
+  "@homeChainBranchesTitle": {"placeholders": {"chain": {"type": "String"}}},
+  "homeChainChipHint": "Show chains and branches",
+  "homeSearchChains": "Search chains",
+  "homeSearchBranches": "Search branches",
+  "homeBranchesCount": "{count} branches",
+  "@homeBranchesCount": {"placeholders": {"count": {"type": "int"}}},
+  "homeNoBranches": "No branches are registered for this chain",
+  "homeBranchesLoadFailed": "Branches did not load. Check your connection and try again",
+  "homeNoSearchResults": "No results",
+  "homeCurrentChain": "Current chain"
 }

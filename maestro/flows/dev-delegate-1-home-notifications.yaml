@@ -10,6 +10,19 @@ appId: com.tashil.delegate.dev
     timeout: 30000
 - assertVisible: ".*الحضور والغياب.*"
 
+# TAS-416: the welcome card shows the open chain only; its chip opens the
+# «chains and branches» sheet (chains, then a chain's branches).
+- tapOn:
+    id: "home_chain_chip"
+- extendedWaitUntil:
+    visible: "سلاسلك وفروعها|فروع .*"
+    timeout: 15000
+- assertVisible: "دوّر على .*"
+- back
+- extendedWaitUntil:
+    visible: "مهامك الأساسية"
+    timeout: 10000
+
 - tapOn:
     id: "tashil_notifications_button"
 - extendedWaitUntil:
