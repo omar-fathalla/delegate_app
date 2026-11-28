@@ -79,7 +79,7 @@ dependencies:
   firebase_crashlytics: ^5.4.1
   package_info_plus: ^9.0.0
   firebase_messaging: ^16.7.1
-  flutter_local_notifications: ^22.3.3
+  flutter_local_notifications: ^23.0.4
   # Direct pin: Live Tracking Cairo day math (tzdb 2025b in 0.10.1).
   timezone: 0.11.2
   webview_flutter: ^4.13.1
