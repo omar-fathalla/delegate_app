@@ -1,0 +1,43 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-414 company supervisor journey 4/8: leave requests.
+# seed-supervisor-journey-data.js leaves two pending requests on the journey
+# delegate (Fake Delegate TAS-414): the 1-day one is approved, the 2-day
+# one is rejected (dates move with the run day).
+# The runner then checks that the server wrote the delegate's decision
+# notifications in this run (TAS-371).
+
+- runFlow:
+    file: ../subflows/resume-staff-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "[\\s\\S]*طلبات الإجازات والأعذار"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*الإجازات[\\s\\S]*Fake Company Alpha[\\s\\S]*"
+    timeout: 60000
+
+- tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*\\s1 يوم[\\s\\S]*"
+- tapOn: "اعتماد الإجازة"
+- extendedWaitUntil:
+    visible: "المعتمدة \\([1-9]\\d*\\)"
+    timeout: 30000
+
+- tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*قيد المراجعة[\\s\\S]*"
+- tapOn: "رفض"
+- extendedWaitUntil:
+    visible: "تأكيد الرفض"
+    timeout: 15000
+- tapOn: "سبب الرفض"
+- inputText: "Maestro TAS-414"
+- hideKeyboard
+- tapOn: "تأكيد الرفض"
+- extendedWaitUntil:
+    visible: "المرفوضة \\([1-9]\\d*\\)"
+    timeout: 30000
+
+- tapOn: "المعتمدة[\\s\\S]*"
+- assertVisible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml

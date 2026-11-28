@@ -1,0 +1,55 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-414 company supervisor journey 3/8: attendance (read only).
+# The day's record (counts, table / cards, chain filter), Live Tracking,
+# the manual-edit log and the anti-fraud audit. Nothing is edited.
+
+- runFlow:
+    file: ../subflows/resume-staff-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "سجل الحضور والانصراف"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*سجل الحضور والانصراف[\\s\\S]*Fake Company Alpha[\\s\\S]*"
+    timeout: 60000
+- assertVisible: "إجمالي[\\s\\S]*"
+- assertVisible: "حاضر الآن[\\s\\S]*"
+- assertVisible: "لم يحضر[\\s\\S]*"
+- tapOn: "بطاقات"
+- tapOn: "جدول"
+- tapOn: "جميع السلاسل"
+- pressKey: back
+- tapOn: "رجوع|Back"
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "Live Tracking"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*الإجمالي[\\s\\S]*"
+    timeout: 30000
+- assertVisible: "[\\s\\S]*خارج النطاق[\\s\\S]*"
+- tapOn: "رجوع|Back"
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "سجل تعديلات الحضور والانصراف"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*سجل تعديلات الحضور والانصراف[\\s\\S]*"
+    timeout: 30000
+- tapOn: "الشهر"
+- tapOn: "الكل"
+- tapOn: "رجوع|Back"
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "تدقيق الأمان ومكافحة الاحتيال"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*سجل الأمان وكشف التزييف[\\s\\S]*"
+    timeout: 30000
+- assertVisible: "إجمالي المحاولات"
+- tapOn: "ربط أجهزة المناديب"
+- tapOn: "سجلات كشف التزييف"
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml

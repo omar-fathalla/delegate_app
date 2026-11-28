@@ -1,0 +1,58 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-414 company supervisor journey 5/8: tasks.
+# A task for the journey delegate only (title tagged [journey-tas414], the
+# seed deletes it before the next run). The «جميع المناديب» target is shown
+# in the picker but never saved: a task for everybody would push to every
+# delegate of the company. Filters by status.
+
+- runFlow:
+    file: ../subflows/resume-staff-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "المهام"
+- extendedWaitUntil:
+    visible: "إنشاء مهمة"
+    timeout: 60000
+
+- tapOn: "معلقة"
+- tapOn: "قيد التنفيذ"
+- tapOn: "منجزة"
+- tapOn: "ملغاة"
+- tapOn: "الكل"
+
+- tapOn: "إنشاء مهمة"
+- extendedWaitUntil:
+    visible: "تفاصيل المهمة"
+    timeout: 30000
+- tapOn: "[\\s\\S]*اختر المندوب[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "اختر جهة تعيين المهمة"
+    timeout: 30000
+- assertVisible: "[\\s\\S]*جميع المناديب[\\s\\S]*"
+- tapOn: "ابحث باسم الموظف أو القطاع[\\s\\S]*"
+- inputText: "TAS-414"
+- hideKeyboard
+- tapOn: "Fake Delegate TAS-414[\\s\\S]*"
+- tapOn: "عنوان المهمة"
+- inputText: "[journey-tas414] مهمة الرحلة"
+- tapOn: "وصف المهمة"
+- inputText: "Maestro TAS-414"
+- hideKeyboard
+- assertVisible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
+- scrollUntilVisible:
+    element:
+      text: "إنشاء مهمة"
+      index: 1
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    text: "إنشاء مهمة"
+    index: 1
+- extendedWaitUntil:
+    visible: "[\\s\\S]*\\[journey-tas414\\] مهمة الرحلة[\\s\\S]*"
+    timeout: 30000
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
