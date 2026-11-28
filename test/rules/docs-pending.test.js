@@ -9,7 +9,7 @@ const {describe, test, before, after, beforeEach} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertFails, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
-const {doc, setDoc, updateDoc, getDoc, deleteDoc, writeBatch} = require("firebase/firestore");
+const {doc, setDoc, updateDoc, getDoc, deleteDoc, writeBatch, deleteField} = require("firebase/firestore");
 
 const PROJECT_ID = "demo-docs-pending";
 const USERS = {
@@ -428,18 +428,19 @@ describe("docs-pending round 2", () => {
         await seed(path, {...BASE, status: "pending", documents: pendDocs});
         await no(updateDoc(doc(as("ts"), path), {status: "active"}));
       });
-      // Mohamed 2026-11-10: tech may activate/reactivate (status-only).
-      // Document approval in the same write is still denied outside the
-      // request-approval batch. Pending -> active (any case) still requires
-      // the batch (techSignup).
+      // Mohamed 2026-11-10: tech may reactivate (status-only) a suspended /
+      // inactive delegate. TAS-448: a pending / rejected / status-less one is
+      // activated by approveDelegateDocuments only, so those are denied.
       for (const st of ["suspended", "Active", "inactive", "rejected"]) {
         test(`DENY ts '${st}' -> active + approve`, async () => {
           await seed(path, {...BASE, status: st, documents: pendDocs});
           await no(updateDoc(doc(as("ts"), path), {status: "active", documents: appr}));
         });
-        test(`ALLOW ts '${st}' -> active (status-only)`, async () => {
+        const allowed = st !== "rejected";
+        test(`${allowed ? "ALLOW" : "DENY (TAS-448)"} ts '${st}' -> active (status-only)`, async () => {
           await seed(path, {...BASE, status: st, documents: pendDocs});
-          await ok(updateDoc(doc(as("ts"), path), {status: "active"}));
+          const p = updateDoc(doc(as("ts"), path), {status: "active"});
+          await (allowed ? ok(p) : noRule(p));
         });
       }
       for (const st of ["Pending", "pending"]) {
@@ -461,10 +462,10 @@ describe("docs-pending round 2", () => {
         await seed(path, {...noStatus, documents: pendDocs});
         await no(updateDoc(doc(as("ts"), path), {status: "active", documents: appr}));
       });
-      test("ALLOW ts missing status -> active (status-only)", async () => {
+      test("DENY (TAS-448) ts missing status -> active (status-only)", async () => {
         const {status: _s, ...noStatus} = BASE;
         await seed(path, {...noStatus, documents: pendDocs});
-        await ok(updateDoc(doc(as("ts"), path), {status: "active"}));
+        await noRule(updateDoc(doc(as("ts"), path), {status: "active"}));
       });
       test("DENY ts approves re-uploaded doc on an active delegate", async () => {
         await seed(path, {...BASE, documents: pendDocs});
@@ -1005,6 +1006,38 @@ describe("TAS-448 tech support approval is callable-only", () => {
   });
   test("ALLOW ts creates a pending placeholder with no approved entry", () =>
     assertSucceeds(setDoc(doc(as("ts"), NP), {...BASE, uid: "n1", status: "pending", documents: [P]})));
+  // Grok review: no two-step detour around the lock.
+  for (const mid of ["suspended", "inactive", "Suspended"]) {
+    test(`DENY ts pending -> ${mid} (first step of a detour)`, async () => {
+      await seed(NP, {...BASE, uid: "n1", status: "pending", documents: [P]});
+      await assertDeniedByRule(updateDoc(doc(as("ts"), NP), {status: mid}));
+    });
+  }
+  test("ALLOW ts pending -> rejected", async () => {
+    await seed(NP, {...BASE, uid: "n1", status: "pending", documents: [P]});
+    await assertSucceeds(updateDoc(doc(as("ts"), NP), {status: "rejected"}));
+  });
+  test("DENY ts rejected -> inactive / active (a rejected delegate keeps its status)", async () => {
+    await seed(NP, {...BASE, uid: "n1", status: "rejected", documents: [P]});
+    await assertDeniedByRule(updateDoc(doc(as("ts"), NP), {status: "inactive"}));
+    await assertDeniedByRule(updateDoc(doc(as("ts"), NP), {status: "active"}));
+  });
+  test("DENY ts clears the status of a pending delegate, then activates", async () => {
+    await seed(NP, {...BASE, uid: "n1", status: "pending", documents: [P]});
+    await assertDeniedByRule(updateDoc(doc(as("ts"), NP), {status: deleteField()}));
+    const {status: _s, ...noStatus} = BASE;
+    await seed(NP, {...noStatus, uid: "n1", documents: [P]});
+    await assertDeniedByRule(updateDoc(doc(as("ts"), NP), {status: "active"}));
+  });
+  for (const st of ["suspended", "inactive", "active"]) {
+    test(`DENY ts creates a ${st} delegate (only a pending placeholder)`, () =>
+      assertDeniedByRule(setDoc(doc(as("ts"), NP), {...BASE, uid: "n1", status: st, documents: [P]})));
+  }
+  test("ALLOW ts suspends an active delegate and lifts it again", async () => {
+    await seed(NP, {...BASE, uid: "n1", status: "active"});
+    await assertSucceeds(updateDoc(doc(as("ts"), NP), {status: "suspended"}));
+    await assertSucceeds(updateDoc(doc(as("ts"), NP), {status: "active"}));
+  });
   test("ALLOW ts lifts a suspension (suspended -> active)", async () => {
     await seed(NP, {...BASE, uid: "n1", status: "suspended"});
     await assertSucceeds(updateDoc(doc(as("ts"), NP), {status: "active"}));

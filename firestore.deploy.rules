@@ -398,7 +398,7 @@ let pathDataOk = d.get('companyUID', '') == compId
 && d.get('organizationUID', '') == orgId;
 return pathDataOk && scopeOk && (
 sa || ((r in companyPlaceholderCreateRoleList() || r in orgAdminRoleList()) && pendingOk)
-|| (r in techRoleList() && stl != 'active' && cheapCreateDocsNotApproved(n)));
+|| (r in techRoleList() && stl == 'pending' && cheapCreateDocsNotApproved(n)));
 }
 function profileEditKeys() {
 return ['fullName', 'firstName', 'secondName', 'thirdName', 'middleName', 'lastName',
@@ -695,10 +695,17 @@ let ch = changedKeys();
 let stCh = ch.hasAny(['status']);
 let actCh = ch.hasAny(['isActive']);
 let globalStaff = r in superAdminRoleList() || r in techRoleList();
-let fromSuspended = delegateStatusLower(resource.data.get('status', '')) == 'suspended';
 let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
 return idClientLock
-&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh)));
+&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh)))
+&& (!stCh || !(r in techRoleList()) || techStatusMoveOk(
+delegateStatusLower(resource.data.get('status', '')),
+delegateStatusLower(request.resource.data.get('status', ''))));
+}
+function techStatusMoveOk(s0, s1) {
+return s0 == s1 ? true : s0 in ['pending', ''] ? s1 == 'rejected'
+: (s0 == 'rejected' ? false
+: (s1 != 'active' || s0 in ['suspended', 'inactive']));
 }
 function orgOf(u) {
 let o = u.get('organizationUID', '');
@@ -1359,7 +1366,7 @@ let d = request.resource.data;
 let r = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '');
 let stl = d.get('status', '') is string ? d.get('status', '').lower().trim() : '';
 return r in techRoleList()
-? (stl == 'active' ? true : !cheapCreateDocsNotApproved(d.get('documents', [])))
+? (stl != 'pending' ? true : !cheapCreateDocsNotApproved(d.get('documents', [])))
 : !(r in superAdminRoleList());
 }
 function canReadDelegate() {

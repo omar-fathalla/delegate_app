@@ -631,9 +631,8 @@ service cloud.firestore {
       let techSignup = r in techRoleList() && stCh
         && delegateStatusLower(st0) == 'pending' && delegateStatusLower(st1) == 'active';
       // Mohamed 2026-11-10 14:00 Cairo: only super-admin and technical
-      // support may activate, reactivate, suspend, or deactivate. The
-      // account-status check stays on the non-techSignup branch so the
-      // request-approval batch (4 document flips) stays under budget.
+      // support may activate, reactivate, suspend, or deactivate
+      // (staffDelegateAccountFieldsOk; tech moves: techStatusMoveOk).
       // Supervisor active→pending doc replace is server-only (callable).
       // SA / tech doc replace and pending review are server-only (privileged callable).
       // TAS-108: ternaries so only the branch that applies is evaluated.
@@ -676,8 +675,9 @@ service cloud.firestore {
         && d.get('organizationUID', '') == orgId;
       return pathDataOk && scopeOk && (
         sa || ((r in companyPlaceholderCreateRoleList() || r in orgAdminRoleList()) && pendingOk)
-        // TAS-448: tech support creates a pending placeholder only.
-        || (r in techRoleList() && stl != 'active' && cheapCreateDocsNotApproved(n)));
+        // TAS-448: tech support creates a pending placeholder only (a
+        // suspended / inactive create would then be lifted to active).
+        || (r in techRoleList() && stl == 'pending' && cheapCreateDocsNotApproved(n)));
     }
 
 
@@ -1153,12 +1153,27 @@ service cloud.firestore {
       let stCh = ch.hasAny(['status']);
       let actCh = ch.hasAny(['isActive']);
       let globalStaff = r in superAdminRoleList() || r in techRoleList();
-      let fromSuspended = delegateStatusLower(resource.data.get('status', '')) == 'suspended';
       // Explicit deny (TA-32): nationalId changes on delegate docs only via
-      // approval batches (techSignup skips this helper) or Admin SDK.
+      // the Admin SDK (approveDelegateDocuments, callables).
       let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
       return idClientLock
-        && ((!stCh && !actCh) || (globalStaff && (stCh || actCh)));
+        && ((!stCh && !actCh) || (globalStaff && (stCh || actCh)))
+        && (!stCh || !(r in techRoleList()) || techStatusMoveOk(
+          delegateStatusLower(resource.data.get('status', '')),
+          delegateStatusLower(request.resource.data.get('status', ''))));
+    }
+
+    // TAS-448 (Grok review): technical support activates a new delegate only
+    // through approveDelegateDocuments, so no two-step detour either:
+    // - a spelling-only change (s0 == s1 after lower/trim) passes;
+    // - pending (any spelling) or no status -> rejected only;
+    // - a rejected delegate keeps its status;
+    // - -> active only from suspended / inactive (lifting a suspension,
+    //   Mohamed 2026-11-10), never from pending / rejected / none.
+    function techStatusMoveOk(s0, s1) {
+      return s0 == s1 ? true : s0 in ['pending', ''] ? s1 == 'rejected'
+        : (s0 == 'rejected' ? false
+          : (s1 != 'active' || s0 in ['suspended', 'inactive']));
     }
 
 
@@ -2076,8 +2091,8 @@ service cloud.firestore {
       // (delegates/{id}, branches/{b}/delegates/{id}) that the old rule denied
       // only because it ran out of the 1000-expression budget. One users/{uid}
       // read; true means deny.
-      // - Tech support: an active delegate, or one with an approved document
-      //   (denied on the nested path too since TAS-448).
+      // - Tech support: any status but pending, or an approved document
+      //   (the nested path has the same rule since TAS-448).
       // - Org / company staff: every create here (the role helpers alone ran
       //   out of budget). The app creates delegates on the nested path only.
       // Super-admin (any create) and tech support (pending, nothing approved)
@@ -2087,7 +2102,7 @@ service cloud.firestore {
         let r = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '');
         let stl = d.get('status', '') is string ? d.get('status', '').lower().trim() : '';
         return r in techRoleList()
-          ? (stl == 'active' ? true : !cheapCreateDocsNotApproved(d.get('documents', [])))
+          ? (stl != 'pending' ? true : !cheapCreateDocsNotApproved(d.get('documents', [])))
           : !(r in superAdminRoleList());
       }
 
