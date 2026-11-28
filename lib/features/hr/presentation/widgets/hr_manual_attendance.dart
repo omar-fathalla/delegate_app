@@ -27,7 +27,7 @@ abstract final class HrManualAttendanceTexts {
   static const String notes = 'ملاحظة (اختياري)';
   static const String pickTime = 'اختر الوقت';
   static const String hint =
-      'تُحسب الجلسة حضورًا عاديًا في الرواتب، وتظهر بعلامة «يدوي» مع السبب. '
+      'الأوقات بتوقيت القاهرة. تُحسب الجلسة حضورًا عاديًا في الرواتب، وتظهر بعلامة «يدوي» مع السبب. '
       'إذا كان للمندوب حضور في هذا اليوم، فعدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة.';
   static const String needDate = 'اختر اليوم';
   static const String needTimes = 'اختر وقت الحضور ووقت الانصراف';
@@ -54,9 +54,12 @@ bool mayAddManualAttendance(Delegate? viewer) => switch (viewer?.role) {
   _ => false,
 };
 
-/// The request the dialog builds.
+/// The request the dialog builds. Times are a calendar day and clock times
+/// in Cairo time: the server builds the instants in Africa/Cairo, so an HR
+/// browser on another time zone cannot shift the session (review 28 Nov).
 class ManualAttendanceRequest {
   const ManualAttendanceRequest({
+    required this.day,
     required this.checkIn,
     required this.checkOut,
     required this.reason,
@@ -64,11 +67,14 @@ class ManualAttendanceRequest {
     this.branch,
   });
 
-  final DateTime checkIn;
-  final DateTime checkOut;
+  final DateTime day;
+  final TimeOfDay checkIn;
+  final TimeOfDay checkOut;
   final String reason;
   final String notes;
   final Branch? branch;
+
+  static String _two(int v) => v.toString().padLeft(2, '0');
 
   Map<String, dynamic> toCallableData(Delegate delegate) => {
     'delegateId': delegate.uid,
@@ -76,15 +82,17 @@ class ManualAttendanceRequest {
     'companyId': delegate.companyUID.trim(),
     'branchId': branch?.id ?? '',
     'branchName': branch?.branchName ?? '',
-    'checkInMs': checkIn.millisecondsSinceEpoch,
-    'checkOutMs': checkOut.millisecondsSinceEpoch,
+    'day': '${day.year}-${_two(day.month)}-${_two(day.day)}',
+    'checkInMinutes': checkIn.hour * 60 + checkIn.minute,
+    'checkOutMinutes': checkOut.hour * 60 + checkOut.minute,
     'reason': reason.trim(),
     'notes': notes.trim(),
   };
 }
 
-/// The form's error, or null when it can be sent. Same rules as the server
-/// (which checks the same-day session too).
+/// The form's error, or null when it can be sent. Same rules as the server,
+/// which decides in Cairo time and also checks the delegate's other records;
+/// [now] here is the device clock, so the server has the last word.
 String? validateManualAttendance({
   required DateTime? day,
   required TimeOfDay? checkIn,
@@ -236,8 +244,9 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
       await widget.api.add(
         widget.delegate,
         ManualAttendanceRequest(
-          checkIn: _at(_day!, _in!),
-          checkOut: _at(_day!, _out!),
+          day: _day!,
+          checkIn: _in!,
+          checkOut: _out!,
           reason: _reason!,
           notes: _notes.text,
           branch: _branch,
@@ -368,7 +377,9 @@ class AttendanceManualLabel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final r = reason?.trim() ?? '';
     return Tooltip(
-      message: r.isEmpty ? 'حضور أضافه قسم الموارد البشرية يدويًا' : 'حضور أضافه قسم الموارد البشرية: $r',
+      message: r.isEmpty
+          ? 'حضور أضافه قسم الموارد البشرية يدويًا'
+          : 'حضور أضافه قسم الموارد البشرية: $r',
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(
           horizontal: TashilSpacing.sm,
@@ -390,8 +401,9 @@ class AttendanceManualLabel extends StatelessWidget {
             Flexible(
               child: Text(
                 HrManualAttendanceTexts.label,
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: scheme.onSecondaryContainer),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: scheme.onSecondaryContainer,
+                ),
               ),
             ),
           ],

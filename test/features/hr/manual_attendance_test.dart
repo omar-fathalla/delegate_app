@@ -4,6 +4,8 @@ import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
 import 'package:delegate_app/features/hr/domain/services/delegate_payroll_calculator.dart';
+import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_adjustments_screen.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_manual_attendance.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,8 +88,9 @@ void main() {
     () {
       final d = fakePayrollDelegate();
       final data = ManualAttendanceRequest(
-        checkIn: DateTime(2026, 11, 27, 9),
-        checkOut: DateTime(2026, 11, 27, 17),
+        day: DateTime(2026, 11, 7),
+        checkIn: const TimeOfDay(hour: 9, minute: 5),
+        checkOut: const TimeOfDay(hour: 17, minute: 0),
         reason: kManualAttendanceReasons.first,
         branch: const Branch(
           id: 'b1',
@@ -101,10 +104,9 @@ void main() {
       expect(data['companyId'], d.companyUID);
       expect(data['organizationId'], d.organizationUID);
       expect(data['branchId'], 'b1');
-      expect(
-        data['checkOutMs'],
-        DateTime(2026, 11, 27, 17).millisecondsSinceEpoch,
-      );
+      expect(data['day'], '2026-11-07');
+      expect(data['checkInMinutes'], 9 * 60 + 5);
+      expect(data['checkOutMinutes'], 17 * 60);
     },
   );
 
@@ -178,7 +180,9 @@ void main() {
             body: Center(
               child: SizedBox(
                 width: 120,
-                child: AttendanceManualLabel(reason: 'جهاز جديد بانتظار الموافقة'),
+                child: AttendanceManualLabel(
+                  reason: 'جهاز جديد بانتظار الموافقة',
+                ),
               ),
             ),
           ),
@@ -188,6 +192,52 @@ void main() {
       final tip = tester.widget<Tooltip>(find.byType(Tooltip));
       expect(tip.message, contains('جهاز جديد بانتظار الموافقة'));
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'the audit record (manual_entry) reads in the adjustments screen',
+    () async {
+      final db = FakeFirebaseFirestore();
+      // Same keys hrAddManualAttendance writes (buildManualDocs audit).
+      final inAt = DateTime.utc(2026, 11, 27, 7);
+      final outAt = DateTime.utc(2026, 11, 27, 15);
+      await db.collection('attendance_adjustment_logs').doc('z').set({
+        'type': 'manual_entry',
+        'companyUID': kFakePayrollCompany,
+        'organizationUID': 'o-fake',
+        'delegateUID': 'fake-d1',
+        'delegateName': 'أحمد سمير حسن',
+        'delegatePhone': '01000000001',
+        'branchName': 'فرع أ',
+        'attendanceSessionId': 'a',
+        'sessionDate': Timestamp.fromDate(DateTime.utc(2026, 11, 26, 22)),
+        'originalCheckInTime': Timestamp.fromDate(inAt),
+        'newCheckInTime': Timestamp.fromDate(inAt),
+        'originalCheckOutTime': null,
+        'newCheckOutTime': Timestamp.fromDate(outAt),
+        'isNewCheckOutCreated': true,
+        'originalDurationMinutes': 0,
+        'newDurationMinutes': 480,
+        'adjustedByUID': 'hr1',
+        'adjustedByName': 'HR Fake',
+        'adjustedByRole': 'hr',
+        'reason': kManualAttendanceReasons.first,
+        'adjustedAt': Timestamp.fromDate(outAt),
+      });
+      final r = AttendanceAdjustmentRecord.fromFirestore(
+        await db.collection('attendance_adjustment_logs').doc('z').get(),
+      );
+      expect(
+        r.delegateUID,
+        'fake-d1',
+        reason: 'the per-delegate filter matches',
+      );
+      expect(r.delegateName, 'أحمد سمير حسن');
+      expect(r.adjustedByName, 'HR Fake');
+      expect(r.sessionDate.toUtc(), DateTime.utc(2026, 11, 26, 22));
+      expect(r.durationDiffMinutes, 480);
+      expect(r.reason, kManualAttendanceReasons.first);
     },
   );
 

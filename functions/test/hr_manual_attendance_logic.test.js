@@ -7,31 +7,40 @@ const assert = require("node:assert/strict");
 const {
   buildManualDocs,
   cairoDayStartMs,
-  hasCheckInSameDay,
+  cairoMidnightMs,
   isManualRefusal,
+  manualConflict,
   mayAddManual,
   parseManual,
 } = require("../lib/hr_manual_attendance_logic");
 const {cairoDay} = require("../lib/attendance_callables_logic");
 
-const NOW = Date.UTC(2026, 10, 28, 12); // 14:00 Cairo
+const NOW = Date.UTC(2026, 10, 28, 12); // 14:00 Cairo, 28 Nov
 const H = 3600 * 1000;
 const ok = (extra = {}) => ({delegateId: "d1", organizationId: "o1", companyId: "c1", branchId: "b1",
-  checkInMs: NOW - 26 * H, checkOutMs: NOW - 18 * H, reason: "جهاز جديد بانتظار الموافقة", ...extra});
+  day: "2026-11-27", checkInMinutes: 9 * 60, checkOutMinutes: 17 * 60, reason: "جهاز جديد بانتظار الموافقة",
+  ...extra});
 const reasonOf = (x) => (isManualRefusal(x) ? x.reason : "ok");
 
-test("parse: a past full session with a reason passes", () => {
-  const x = parseManual(ok({notes: "  اتأكدت من المشرف  "}), NOW);
+test("parse: Cairo day + minutes become Cairo instants", () => {
+  const x = parseManual(ok({notes: "  اتأكدت  "}), NOW);
   assert.equal(reasonOf(x), "ok");
-  assert.equal(x.notes, "اتأكدت من المشرف");
+  assert.equal(x.notes, "اتأكدت");
+  assert.equal(x.inMs, Date.UTC(2026, 10, 27, 7)); // 09:00 Cairo = 07:00 UTC (winter)
+  assert.equal(x.outMs, Date.UTC(2026, 10, 27, 15));
+  // Summer time (UTC+3).
+  const s = parseManual(ok({day: "2026-07-15"}), NOW);
+  assert.equal(s.inMs, Date.UTC(2026, 6, 15, 6));
 });
 
 test("parse: refusals", () => {
   assert.equal(reasonOf(parseManual(ok({delegateId: ""}), NOW)), "missing_delegate");
-  assert.equal(reasonOf(parseManual(ok({checkOutMs: undefined}), NOW)), "missing_time");
-  assert.equal(reasonOf(parseManual(ok({checkOutMs: NOW - 26 * H}), NOW)), "out_before_in");
-  assert.equal(reasonOf(parseManual(ok({checkInMs: NOW - 30 * H, checkOutMs: NOW - 5 * H}), NOW)), "too_long");
-  assert.equal(reasonOf(parseManual(ok({checkInMs: NOW - H, checkOutMs: NOW + H}), NOW)), "future");
+  assert.equal(reasonOf(parseManual(ok({day: "2026-02-30"}), NOW)), "missing_day");
+  assert.equal(reasonOf(parseManual(ok({day: "27/11/2026"}), NOW)), "missing_day");
+  assert.equal(reasonOf(parseManual(ok({checkOutMinutes: undefined}), NOW)), "missing_time");
+  assert.equal(reasonOf(parseManual(ok({checkOutMinutes: 9 * 60}), NOW)), "out_before_in");
+  assert.equal(reasonOf(parseManual(ok({checkOutMinutes: 25 * 60}), NOW)), "out_before_in", "no crossing midnight");
+  assert.equal(reasonOf(parseManual(ok({day: "2026-11-28", checkOutMinutes: 15 * 60}), NOW)), "future");
   assert.equal(reasonOf(parseManual(ok({reason: "   "}), NOW)), "no_reason");
   assert.equal(reasonOf(parseManual(ok({reason: "x".repeat(201)}), NOW)), "reason_too_long");
 });
@@ -50,28 +59,35 @@ test("who: HR / company admin / supervisor of the company, or a super admin", ()
   }
 });
 
-test("Cairo day start, winter and summer", () => {
-  const winter = Date.UTC(2026, 10, 28, 10);
-  assert.equal(cairoDayStartMs(winter), Date.UTC(2026, 10, 27, 22));
-  const summer = Date.UTC(2026, 6, 15, 10);
-  assert.equal(cairoDayStartMs(summer), Date.UTC(2026, 6, 14, 21));
-  assert.equal(cairoDay(cairoDayStartMs(winter)), "2026-11-28");
-  assert.equal(cairoDay(cairoDayStartMs(winter) - 1), "2026-11-27");
+test("Cairo midnight, winter and summer", () => {
+  assert.equal(cairoMidnightMs("2026-11-28"), Date.UTC(2026, 10, 27, 22));
+  assert.equal(cairoMidnightMs("2026-07-15"), Date.UTC(2026, 6, 14, 21));
+  assert.equal(cairoDayStartMs(Date.UTC(2026, 10, 28, 10)), Date.UTC(2026, 10, 27, 22));
+  assert.equal(cairoDay(cairoMidnightMs("2026-11-28")), "2026-11-28");
+  assert.equal(cairoDay(cairoMidnightMs("2026-11-28") - 1), "2026-11-27");
 });
 
-test("same-day check-in blocks; a check-out or another day does not", () => {
+test("conflicts: same-day check-in, overlap, open session from the day before", () => {
   const inMs = Date.UTC(2026, 10, 27, 7); // 09:00 Cairo 27 Nov
-  assert.equal(hasCheckInSameDay([{type: "check_in", atMs: Date.UTC(2026, 10, 27, 20)}], inMs), true);
-  assert.equal(hasCheckInSameDay([{type: "check_out", atMs: Date.UTC(2026, 10, 27, 8)}], inMs), false);
+  const outMs = inMs + 8 * H;
+  assert.equal(manualConflict([], inMs, outMs), null);
+  assert.equal(manualConflict([{type: "check_in", atMs: Date.UTC(2026, 10, 27, 18)}], inMs, outMs), "day_has_session");
   // 23:30 UTC 26 Nov = 01:30 Cairo 27 Nov: same Cairo day.
-  assert.equal(hasCheckInSameDay([{atMs: Date.UTC(2026, 10, 26, 23, 30)}], inMs), true);
-  assert.equal(hasCheckInSameDay([{type: "check_in", atMs: Date.UTC(2026, 10, 26, 20)}], inMs), false);
-  assert.equal(hasCheckInSameDay([{type: "check_in", atMs: null}], inMs), false);
+  assert.equal(manualConflict([{atMs: Date.UTC(2026, 10, 26, 23, 30)}], inMs, outMs), "day_has_session");
+  // A check-out of the day before that ends inside the manual session.
+  assert.equal(manualConflict([{type: "check_out", atMs: inMs + H}], inMs, outMs), "overlap");
+  // An open check-in from yesterday evening.
+  assert.equal(manualConflict([{type: "check_in", atMs: inMs - 12 * H, open: true}], inMs, outMs), "open_session");
+  // Closed sessions the day before, or a check-out outside the window: fine.
+  assert.equal(manualConflict([{type: "check_in", atMs: inMs - 14 * H, open: false},
+    {type: "check_out", atMs: inMs - 6 * H}], inMs, outMs), null);
+  assert.equal(manualConflict([{type: "check_in", atMs: null, open: true}], inMs, outMs), null);
 });
 
-test("docs: same shape as a normal session, server marks, audit", () => {
-  const x = parseManual(ok(), NOW);
-  const d = buildManualDocs(x, {checkInId: "a", checkOutId: "a_out", auditId: "z"}, {uid: "hr1", name: "HR"},
+test("docs: normal session shape, server marks, audit in the adjustments-screen shape", () => {
+  const x = parseManual(ok({notes: "ملاحظة"}), NOW);
+  const d = buildManualDocs(x, {checkInId: "a", checkOutId: "a_out", auditId: "z"},
+    {uid: "hr1", name: "HR", role: "hr"}, {name: "مندوب", phone: "0100", photoUrl: "", role: "delegate"},
     (ms) => ({ms}), "NOW");
   assert.equal(d.checkIn.type, "check_in");
   assert.equal(d.checkIn.delegateId, "d1");
@@ -87,9 +103,22 @@ test("docs: same shape as a normal session, server marks, audit", () => {
   assert.equal(d.checkIn.checkOutDocId, "a_out");
   assert.equal(d.checkOut.type, "check_out");
   assert.equal(d.checkOut.relatedCheckInId, "a");
-  assert.deepEqual(d.checkOut.timestamp, {ms: x.outMs});
-  assert.equal(d.audit.type, "manual_entry");
-  assert.equal(d.audit.companyUID, "c1");
-  assert.equal(d.audit.adjustedByUid, "hr1");
-  assert.equal(d.audit.newDurationMinutes, 8 * 60);
+  // HRAttendanceAdjustmentsScreen keys.
+  const a = d.audit;
+  assert.equal(a.type, "manual_entry");
+  assert.equal(a.companyUID, "c1");
+  assert.equal(a.delegateUID, "d1");
+  assert.equal(a.delegateName, "مندوب");
+  assert.equal(a.delegatePhone, "0100");
+  assert.equal(a.attendanceSessionId, "a");
+  assert.deepEqual(a.sessionDate, {ms: cairoMidnightMs("2026-11-27")});
+  assert.deepEqual(a.originalCheckInTime, {ms: x.inMs});
+  assert.deepEqual(a.newCheckOutTime, {ms: x.outMs});
+  assert.equal(a.isNewCheckOutCreated, true);
+  assert.equal(a.originalDurationMinutes, 0);
+  assert.equal(a.newDurationMinutes, 8 * 60);
+  assert.equal(a.adjustedByUID, "hr1");
+  assert.equal(a.adjustedByName, "HR");
+  assert.equal(a.adjustedByRole, "hr");
+  assert.equal(a.notes, "ملاحظة");
 });

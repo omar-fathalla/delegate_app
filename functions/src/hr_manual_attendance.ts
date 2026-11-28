@@ -19,8 +19,8 @@ import * as functions from "firebase-functions";
 import {
   buildManualDocs,
   cairoDayStartMs,
-  hasCheckInSameDay,
   isManualRefusal,
+  manualConflict,
   ManualRefusal,
   mayAddManual,
   parseManual,
@@ -76,12 +76,26 @@ export const hrAddManualAttendance = functions
       if (name) input.branchName = name;
     }
     const byName = String(caller.fullName || caller.name || caller.displayName || "").trim() || "الموارد البشرية";
+    // Delegate details for the audit record (HRAttendanceAdjustmentsScreen):
+    // the users doc when there is one, else the membership doc.
+    const delegateUser = (await db.collection("users").doc(input.delegateId).get()).data() || {};
+    const m = member.data() || {};
+    const pick = (...vals: unknown[]) => String(vals.find((v) => typeof v === "string" && v.trim()) || "").trim();
+    const delegateInfo = {
+      name: pick(delegateUser.fullName, m.fullName, delegateUser.name, m.name),
+      phone: pick(delegateUser.phoneNumber, m.phoneNumber, delegateUser.phone, m.phone),
+      photoUrl: pick(delegateUser.personalPhotoURL, m.personalPhotoURL),
+      role: pick(delegateUser.role, m.role) || "delegate",
+    };
 
     const col = db.collection("attendance_logs");
     const inRef = col.doc();
     const outRef = col.doc(`${inRef.id}_out`);
     const auditRef = db.collection("attendance_adjustment_logs").doc();
     const dayStart = cairoDayStartMs(input.inMs);
+    // TAS-28: attendance is keyed by the delegate's id. HR sends the uid it
+    // lists (delegate.uid), the same id payroll groups by; when TAS-28 makes
+    // the delegateId claim differ from the uid, query both here.
 
     await db.runTransaction(async (tx) => {
       // Same index as delegateCheckIn's recent logs (delegateId, timestamp desc).
@@ -90,15 +104,24 @@ export const hrAddManualAttendance = functions
         .orderBy("timestamp", "desc").limit(50));
       const records = sameDay.docs.map((d) => {
         const t = d.get("timestamp");
-        return {type: d.get("type"), atMs: t instanceof admin.firestore.Timestamp ? t.toMillis() : null};
+        return {
+          type: d.get("type"),
+          atMs: t instanceof admin.firestore.Timestamp ? t.toMillis() : null,
+          open: d.get("checkOutTime") == null && !d.get("checkOutDocId") && d.get("missingCheckOut") !== true,
+        };
       });
-      if (hasCheckInSameDay(records, input.inMs)) {
-        fail({ok: false, code: "failed-precondition", reason: "day_has_session",
-          message: "للمندوب حضور في هذا اليوم. عدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة."});
+      const conflict = manualConflict(records, input.inMs, input.outMs);
+      if (conflict) {
+        fail({ok: false, code: "failed-precondition", reason: conflict,
+          message: conflict === "day_has_session" ?
+            "للمندوب حضور في هذا اليوم. عدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة." :
+            conflict === "open_session" ?
+              "للمندوب جلسة مفتوحة قبل هذا الوقت. سجّل انصرافها أولًا." :
+              "يتداخل هذا الوقت مع سجل حضور أو انصراف آخر للمندوب."});
       }
       const docs = buildManualDocs(input, {checkInId: inRef.id, checkOutId: outRef.id, auditId: auditRef.id},
-        {uid, name: byName}, (ms) => admin.firestore.Timestamp.fromMillis(ms),
-        admin.firestore.FieldValue.serverTimestamp());
+        {uid, name: byName, role: String(caller.role || "HR")}, delegateInfo,
+        (ms) => admin.firestore.Timestamp.fromMillis(ms), admin.firestore.FieldValue.serverTimestamp());
       tx.create(inRef, docs.checkIn);
       tx.create(outRef, docs.checkOut);
       tx.create(auditRef, docs.audit);
