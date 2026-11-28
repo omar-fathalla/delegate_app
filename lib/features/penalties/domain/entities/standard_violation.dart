@@ -274,3 +274,33 @@ const List<StandardViolation> officialViolationsSchedule = [
     category: ViolationCategory.protocolBreach,
   ),
 ];
+
+/// The action the schedule prescribes for [violation] (TAS-404), e.g.
+/// `3000 + block all`. Shown read-only next to the form; it is no longer
+/// copied into «تفاصيل الواقعة», which the delegate receives as the reason.
+///
+/// Returns null when the action only repeats the fine amount (most rows are
+/// just «200»), because the form already shows the fine.
+String? prescribedActionFor(StandardViolation violation, {required bool repeated}) {
+  final String action;
+  if (repeated) {
+    final a2 = violation.action2?.trim() ?? '';
+    action = a2.isNotEmpty ? a2 : violation.action1.trim();
+  } else {
+    action = violation.action1.trim();
+  }
+  if (action.isEmpty) return null;
+  if (RegExp(r'^[\d٠-٩,.\s]+(ج\.م)?$').hasMatch(action)) return null;
+  return action;
+}
+
+/// The official schedule row whose title matches a saved penalty title
+/// (the «(مخالفة مكررة)» suffix is ignored). Null when there is none.
+StandardViolation? officialViolationForTitle(String title) {
+  final clean = title.replaceAll('(مخالفة مكررة)', '').trim().toLowerCase();
+  if (clean.isEmpty) return null;
+  for (final v in officialViolationsSchedule) {
+    if (v.title.trim().toLowerCase() == clean) return v;
+  }
+  return null;
+}

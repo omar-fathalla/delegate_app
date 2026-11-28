@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
@@ -346,7 +347,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       appBar: widget.showAppBar
           ? AppBar(
         title: Text(
-          'Live Tracking',
+          AppLocalizations.of(context)!.liveTrackingTitle,
           style: textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: colorScheme.onSurface,

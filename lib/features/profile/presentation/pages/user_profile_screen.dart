@@ -43,6 +43,29 @@ import 'package:delegate_app/core/security/delegate_identity.dart';
 /// staff-only `editDelegateProfile` callable may), so they ask a supervisor.
 bool profileIdentityEditable(UserRole? role) => role != UserRole.delegate;
 
+/// TAS-360: whether the profile shows the «الأمان» card (change password).
+/// A delegate signs in with phone + national ID through a custom token
+/// (`delegateLoginV2`), so there is no password to change: the card is hidden.
+/// With no role known (empty cache), fall back to the real condition for
+/// `updatePassword`: the signed-in Firebase user has a `password` provider.
+bool profileShowsPasswordChange(
+  UserRole? role, {
+  Iterable<String> Function()? providerIds,
+}) {
+  if (role == UserRole.delegate) return false;
+  if (role != null) return true;
+  Iterable<String> ids;
+  try {
+    ids = providerIds?.call() ??
+        (FirebaseAuth.instance.currentUser?.providerData
+                .map((p) => p.providerId) ??
+            const <String>[]);
+  } catch (_) {
+    ids = const <String>[];
+  }
+  return ids.contains('password');
+}
+
 class UserProfileScreen extends StatefulWidget {
   final Delegate? delegate;
 
@@ -300,10 +323,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   _buildMySalaryCard(colorScheme, l10n, effectiveDelegate!),
                 ],
 
-                const SizedBox(height: TashilSpacing.xl),
-
-                // Security Card
-                _buildSecurityCard(colorScheme, theme, l10n, effectiveDelegate),
+                // Security Card (TAS-360: staff only; delegates have no
+                // password).
+                if (profileShowsPasswordChange(effectiveDelegate?.role)) ...[
+                  const SizedBox(height: TashilSpacing.xl),
+                  _buildSecurityCard(
+                      colorScheme, theme, l10n, effectiveDelegate),
+                ],
               ],
             ),
           );

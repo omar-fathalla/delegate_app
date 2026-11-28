@@ -24,7 +24,7 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "Live Tracking"
+- tapOn: "التتبع المباشر|Live Tracking"
 - extendedWaitUntil:
     visible: "[\\s\\S]*الإجمالي[\\s\\S]*"
     timeout: 30000

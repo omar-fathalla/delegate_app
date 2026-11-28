@@ -31,6 +31,9 @@ appId: com.tashil.delegate.dev
     timeout: 15000
 - assertNotVisible: ".*Fake Delegate alpha 1.*"
 - tapOn: "مسح البحث"
+# TAS-403: one hideKeyboard after the search only. Clearing / tapping
+# outside drops the focus, so no dialog below may bring the keyboard back
+# (the old hideKeyboard before every tap hid that bug).
 - hideKeyboard
 
 # Floor status sheet (long press): mark missing, then reset.
@@ -42,7 +45,6 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "غير متواجد"
     timeout: 15000
-- hideKeyboard
 - longPressOn: "غير متواجد"
 - extendedWaitUntil:
     visible: "إعادة تعيين.*"
@@ -51,7 +53,6 @@ appId: com.tashil.delegate.dev
 - assertNotVisible: "غير متواجد"
 
 # Call the delegate's supervisor: the sheet, copy the number, close.
-- hideKeyboard
 - tapOn: "اتصال بمشرف المندوب"
 - extendedWaitUntil:
     visible: "الاتصال بمشرف المندوب|لا يوجد رقم هاتف مسجل لمشرف هذا المندوب"
@@ -71,7 +72,6 @@ appId: com.tashil.delegate.dev
 # delegate (seed-marketing-journey-data.js checks in alpha-1, alpha-2 and
 # beta-1 every run); beta 2 has no seeded check-in and was only there by
 # chance.
-- hideKeyboard
 - scrollUntilVisible:
     element: ".*Fake Delegate beta 1.*"
     direction: DOWN
@@ -86,7 +86,6 @@ appId: com.tashil.delegate.dev
     timeout: 30000
 
 # Branch menu: Excel export modal (cancel here; the share sheet is Patrol's).
-- hideKeyboard
 - tapOn: "خيارات الفرع"
 - tapOn: "تصدير كشف الفرع \\(Excel\\)"
 - extendedWaitUntil:
@@ -96,7 +95,6 @@ appId: com.tashil.delegate.dev
 - tapOn: "إلغاء"
 
 # Date: pick another day in the picker, then «اليوم» brings today back.
-- hideKeyboard
 - tapOn: ".*نوفمبر|.*ديسمبر|.*يناير|.*فبراير|.*مارس|.*أبريل|.*مايو|.*يونيو|.*يوليو|.*أغسطس|.*سبتمبر|.*أكتوبر"
 - extendedWaitUntil:
     visible: "حسنًا|OK"
@@ -112,7 +110,6 @@ appId: com.tashil.delegate.dev
     timeout: 30000
 
 # Remove the branch, then add it back.
-- hideKeyboard
 - tapOn: "خيارات الفرع"
 - tapOn: "إزالة الفرع من القائمة"
 - extendedWaitUntil:

@@ -994,6 +994,51 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roleSupervisor => 'مشرف';
 
   @override
+  String get liveTrackingTitle => 'التتبع المباشر';
+
+  @override
+  String departmentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قسم',
+      many: '$count قسمًا',
+      few: '$count أقسام',
+      two: 'قسمين',
+      one: 'قسم واحد',
+      zero: 'لا توجد أقسام',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dutiesGuideOrgAdmin => 'دليل المهام والمسؤوليات للمدير العام:';
+
+  @override
+  String get dutiesGuideCompanySupervisor =>
+      'دليل المهام والمسؤوليات لمشرف الشركة:';
+
+  @override
+  String get routeNotFoundTitle => 'الصفحة مش موجودة';
+
+  @override
+  String get routeNotFoundBody =>
+      'اللينك ده قديم أو غلط. ارجع للرئيسية وكمّل من هناك.';
+
+  @override
+  String get backToHome => 'الرجوع للرئيسية';
+
+  @override
+  String get taskNotFound => 'المهمة دي مش موجودة أو اتمسحت.';
+
+  @override
+  String get prescribedActionLabel => 'الإجراء في اللائحة';
+
+  @override
+  String get incidentDetailsHint =>
+      'اكتب اللي حصل. النص ده بيوصل للمندوب كسبب الجزاء.';
+
+  @override
   String get roleCompanyAdmin => 'مسؤول شركة';
 
   @override
