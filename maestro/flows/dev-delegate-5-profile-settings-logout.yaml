@@ -1,15 +1,12 @@
 appId: com.tashil.delegate.dev
 ---
-# Maestro — delegate (**مندوب**) journey: login, home tab, profile, settings, logout.
+# TAS-410 delegate journey 5/5: profile, settings, logout (was
+# dev-delegate-navigation-logout.yaml; same steps, chain choice added).
 # The delegate menu is a NavigationDrawer: each item's accessible text is
 # "<label>\nعلامة التبويب n من 6", so taps use "<label>(\\n.*)?".
 
-- launchApp:
-    clearState: true
-    clearKeychain: true
-
 - runFlow:
-    file: ../subflows/login-delegate.yaml
+    file: ../subflows/start-delegate-journey.yaml
 
 - extendedWaitUntil:
     visible:

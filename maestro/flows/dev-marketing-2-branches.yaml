@@ -67,9 +67,16 @@ appId: com.tashil.delegate.dev
     commands:
       - tapOn: "إغلاق"
 
-# Delegate row opens the read-only attendance history.
+# Delegate row opens the read-only attendance history. TAS-410: a seeded
+# delegate (seed-marketing-journey-data.js checks in alpha-1, alpha-2 and
+# beta-1 every run); beta 2 has no seeded check-in and was only there by
+# chance.
 - hideKeyboard
-- tapOn: ".*Fake Delegate beta 2.*"
+- scrollUntilVisible:
+    element: ".*Fake Delegate beta 1.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: ".*Fake Delegate beta 1.*"
 - extendedWaitUntil:
     visible: ".*الحضور.*"
     timeout: 30000

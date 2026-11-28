@@ -1,0 +1,20 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 1/5: home and notifications.
+# Data: seed-delegate-journey-data.js (notification seed-fake-tas410-notif-1).
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- extendedWaitUntil:
+    visible: "مهامك الأساسية"
+    timeout: 30000
+- assertVisible: ".*الحضور والغياب.*"
+
+- tapOn:
+    id: "tashil_notifications_button"
+- extendedWaitUntil:
+    visible: ".*إعلان تجريبي TAS-410.*"
+    timeout: 30000
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml

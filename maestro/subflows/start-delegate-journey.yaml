@@ -1,0 +1,11 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410: fresh start + delegate login + chain choice, for every
+# dev-delegate-[1-5] journey.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: login-delegate.yaml
+- runFlow:
+    file: pick-org-delegate.yaml

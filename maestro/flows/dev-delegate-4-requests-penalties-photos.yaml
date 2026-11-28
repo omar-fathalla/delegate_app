@@ -1,0 +1,78 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 4/5: requests (file an hourly excuse, then cancel
+# it, so nothing piles up), my penalties, the rules catalog, photo reports
+# (view only: nothing is uploaded from the M31).
+# Data: seed-delegate-journey-data.js (penalty seed-fake-tas410-pen-1).
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+# ── Requests ──────────────────────────────────────────────────────────
+- tapOn: ".*طلباتي.*"
+- extendedWaitUntil:
+    visible: ".*نظام الراحة الأسبوعية.*|.*الرصيد.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "لا توجد طلبات بعد"
+    commands:
+      - tapOn:
+          text: "طلب جديد"
+          index: 0
+- runFlow:
+    when:
+      notVisible: "إرسال الطلب"
+    commands:
+      - tapOn:
+          text: "طلب جديد"
+          index: 1
+- extendedWaitUntil:
+    visible: "إرسال الطلب"
+    timeout: 15000
+# Default type for this delegate: late arrival (hourly), today 09:00-11:00.
+- tapOn: "السبب \\*.*"
+- inputText: "Maestro TAS-410 test"
+- hideKeyboard
+- tapOn: "إرسال الطلب"
+- extendedWaitUntil:
+    visible: ".*عذر تأخير.*قيد المراجعة.*"
+    timeout: 30000
+# Cancel it again (the delegate may delete a pending request).
+- tapOn: "عرض القائمة"
+- tapOn: "إلغاء الطلب"
+- tapOn: "نعم، إلغاء"
+- extendedWaitUntil:
+    notVisible: ".*عذر تأخير.*قيد المراجعة.*"
+    timeout: 30000
+
+# ── Penalties ─────────────────────────────────────────────────────────
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "مخالفاتي(\\n.*)?"
+- extendedWaitUntil:
+    visible: ".*تأخير عن الشيفت \\(تجريبي TAS-410\\).*"
+    timeout: 30000
+# Open the penalty card (expands it).
+- tapOn: ".*تأخير عن الشيفت \\(تجريبي TAS-410\\).*"
+- tapOn: "لائحة المخالفات.*"
+- extendedWaitUntil:
+    visible: ".*واقعة سرقة.*"
+    timeout: 30000
+# Category chips and search.
+- tapOn: "سرقة / تلفيات.*"
+- assertVisible: ".*واقعة سرقة.*"
+- tapOn: "الكل.*"
+- tapOn: "ابحث في اللائحة"
+- inputText: "TAS"
+- hideKeyboard
+- tapOn: "رجوع|Back"
+- tapOn: "رجوع|Back"
+
+# ── Photo reports (view) ──────────────────────────────────────────────
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+- tapOn: "تقارير الصور(\\n.*)?"
+- extendedWaitUntil:
+    visible: ".*إجمالي الصور.*"
+    timeout: 30000
+- tapOn: "حسب الفرع"

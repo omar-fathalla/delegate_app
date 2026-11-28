@@ -1,0 +1,64 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 8: requests beyond journey 4: a full-day sick
+# leave, the overlap refusal for a second one on the same day (TAS-370),
+# status filters, the details page and cancelling from it.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- tapOn: ".*طلباتي.*"
+- extendedWaitUntil:
+    visible: ".*نظام الراحة الأسبوعية.*|.*الرصيد.*"
+    timeout: 30000
+
+# Sick leave, today (default dates).
+- runFlow:
+    file: ../subflows/open-new-request.yaml
+- tapOn: "نوع الطلب.*"
+- tapOn: "إجازة مرضية"
+- tapOn: "السبب \\*.*"
+- inputText: "Maestro TAS-410 sick"
+- hideKeyboard
+- tapOn: "إرسال الطلب"
+- extendedWaitUntil:
+    visible: ".*إجازة مرضية.*قيد المراجعة.*"
+    timeout: 30000
+
+# Same day again: refused before saving (overlap, TAS-370).
+- runFlow:
+    file: ../subflows/open-new-request.yaml
+- tapOn: "نوع الطلب.*"
+- tapOn: "إجازة مرضية"
+- tapOn: "السبب \\*.*"
+- inputText: "Maestro TAS-410 overlap"
+- hideKeyboard
+- tapOn:
+    text: "إرسال الطلب"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: ".*عندك إجازة في الأيام دي.*"
+    timeout: 15000
+- tapOn: "إغلاق"
+- runFlow:
+    when:
+      visible: "تجاهل"
+    commands:
+      - tapOn: "تجاهل"
+
+# Filters.
+- tapOn: "معلّق.*"
+- assertVisible: ".*إجازة مرضية.*قيد المراجعة.*"
+- tapOn: "مقبول.*"
+- assertNotVisible: ".*إجازة مرضية.*قيد المراجعة.*"
+- tapOn: "الكل.*"
+
+# Details page, then cancel from it.
+- tapOn: ".*إجازة مرضية.*قيد المراجعة.*"
+- extendedWaitUntil:
+    visible: "إلغاء الطلب"
+    timeout: 15000
+- tapOn: "إلغاء الطلب"
+- tapOn: "نعم، إلغاء"
+- extendedWaitUntil:
+    notVisible: ".*إجازة مرضية.*قيد المراجعة.*"
+    timeout: 30000

@@ -1,0 +1,38 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410: a successful check-in and check-out through the server callables
+# (delegateCheckIn / delegateCheckOut, TAS-361). Android EMULATOR only, as
+# seed beta-1 (01000000018, never the M31 account), with the GPS placed
+# inside «Fake Branch Beta» (30.1002, 31.2002, radius 100 m) first:
+#   adb -s emulator-5554 emu geo fix 31.2002 30.1002
+# Run maestro/run-delegate-geo-checkin.sh, which does that, resets the fake
+# device bindings, and afterwards reads the attendance log back from
+# tashil-dev to prove the server wrote it.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- tapOn: "الحضور(\\n.*)?"
+- extendedWaitUntil:
+    visible: "تسجيل الحضور"
+    timeout: 60000
+# Inside the zone: no «outside» card.
+- assertNotVisible: ".*أنت خارج نطاق العمل.*"
+
+- tapOn: "تسجيل الحضور"
+- extendedWaitUntil:
+    visible: ".*تم تسجيل الحضور بنجاح.*"
+    timeout: 60000
+
+- extendedWaitUntil:
+    visible: "تسجيل الانصراف"
+    timeout: 30000
+- tapOn: "تسجيل الانصراف"
+# A short session asks first («متأكد إنك عايز تسجّل انصراف؟»), after the
+# location fix, which can take a while on the emulator.
+- extendedWaitUntil:
+    visible: "أيوه، سجّل انصراف"
+    timeout: 90000
+- tapOn: "أيوه، سجّل انصراف"
+- extendedWaitUntil:
+    visible: ".*تم تسجيل الانصراف بنجاح.*"
+    timeout: 60000

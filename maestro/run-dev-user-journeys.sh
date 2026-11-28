@@ -16,8 +16,17 @@ if [[ "${TASHIL_CAPTURE_LOGIN_ROLES:-1}" == 1 ]]; then
 fi
 
 PHONE="${TASHIL_MAESTRO_DEV_PHONE:-01500000002}"
-DELEGATE_PHONE="${TASHIL_MAESTRO_DEV_DELEGATE_PHONE:-01500000003}"
-DELEGATE_NID="${TASHIL_MAESTRO_DEV_DELEGATE_NATIONAL_ID:-29901015740919}"
+# TAS-410: 01500000003 is bound to the M31 (TAS-228). Only the M31 logs in
+# with it; any other device (simulator, emulator) defaults to seed beta-1, so
+# a gate run never steals the M31's binding.
+M31_SERIAL="R58R222H6PX"
+if [[ "${MAESTRO_DEVICE_ID:-}" == "$M31_SERIAL" ]]; then
+  DELEGATE_PHONE="01500000003"
+  DELEGATE_NID="29901015740919"
+else
+  DELEGATE_PHONE="${TASHIL_MAESTRO_DEV_DELEGATE_PHONE:-01000000018}"
+  DELEGATE_NID="${TASHIL_MAESTRO_DEV_DELEGATE_NATIONAL_ID:-00000000000201}"
+fi
 
 MARKETING_PHONE="${TASHIL_MAESTRO_DEV_MARKETING_PHONE:-01000000007}"
 MAESTRO_ARGS=(
@@ -48,24 +57,75 @@ run_marketing() {
       -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
       -d file:///sdcard/Pictures/tashil-fake-evidence-tas393.png >/dev/null
   fi
+  # Reset the journey's fake data (tasks, notifications, penalty, photos):
+  # without it a second run the same day finds the tasks finished and the
+  # notifications read. A failed reset fails the marketing journeys only.
+  if ! (cd functions && node scripts/seed-marketing-journey-data.js --project tashil-dev --apply) 2>&1 | tee -a "$LOG"; then
+    FAILED_FLOWS+=("seed-marketing-journey-data.js")
+    return 0
+  fi
   # Full marketing journey (TAS-393), one file per area so a failure names it.
   for flow in maestro/flows/dev-marketing-[1-5]-*.yaml; do
     run_one "$@" "${MAESTRO_ARGS[@]}" "$flow"
   done
 }
 
+# TAS-410: full delegate journey (5 files) on the M31 only, where its data
+# lives (dlg_dev_test_1 on org_dev_test). Before it: the server callables must
+# be deployed (else the app silently falls back to the old direct write), and
+# the fake data is reset. Elsewhere only journey 5 (profile, settings, logout).
+run_delegate() {
+  local flow
+  if [[ "${MAESTRO_DEVICE_ID:-}" != "$M31_SERIAL" ]]; then
+    run_one "$@" "${MAESTRO_ARGS[@]}" maestro/flows/dev-delegate-5-profile-settings-logout.yaml
+    return 0
+  fi
+  local fn
+  for fn in delegateCheckIn delegateCheckOut; do
+    if ! gcloud functions describe "$fn" --project tashil-dev --region us-central1 >/dev/null 2>&1; then
+      echo "maestro: $fn is not deployed on tashil-dev; the delegate journey would not reach the server" | tee -a "$LOG"
+      FAILED_FLOWS+=("$fn not deployed")
+      return 0
+    fi
+  done
+  if ! (cd functions && node scripts/seed-delegate-journey-data.js --project tashil-dev --apply) 2>&1 | tee -a "$LOG"; then
+    FAILED_FLOWS+=("seed-delegate-journey-data.js")
+    return 0
+  fi
+  # Journey 10 attaches a task proof from the gallery: the fake image is the
+  # newest photo, never a personal one.
+  adb -s "$M31_SERIAL" push maestro/assets/tashil-fake-evidence.png \
+    /sdcard/Pictures/tashil-fake-evidence-tas410.png >/dev/null
+  adb -s "$M31_SERIAL" shell am broadcast \
+    -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d file:///sdcard/Pictures/tashil-fake-evidence-tas410.png >/dev/null
+  # Every delegate journey (1-11), in number order.
+  while IFS= read -r flow; do
+    run_one "$@" "${MAESTRO_ARGS[@]}" "$flow"
+  done < <(ls maestro/flows/dev-delegate-[0-9]*-*.yaml | sort -t- -k3,3n)
+}
+
+# TAS-410: one failed flow no longer stops the others; the run still fails
+# at the end and names every failed flow.
+FAILED_FLOWS=()
 run_one() {
-  maestro test "$@" 2>&1 | tee -a "$LOG"
+  if ! maestro test "$@" 2>&1 | tee -a "$LOG"; then
+    FAILED_FLOWS+=("${*: -1}")
+  fi
 }
 
 if [[ -n "${MAESTRO_DEVICE_ID:-}" ]]; then
   run_one --device "$MAESTRO_DEVICE_ID" "${MAESTRO_ARGS[@]}" \
     maestro/flows/dev-staff-navigation-logout.yaml
-  run_one --device "$MAESTRO_DEVICE_ID" "${MAESTRO_ARGS[@]}" \
-    maestro/flows/dev-delegate-navigation-logout.yaml
+  run_delegate --device "$MAESTRO_DEVICE_ID"
   run_marketing --device "$MAESTRO_DEVICE_ID"
 else
   run_one "${MAESTRO_ARGS[@]}" maestro/flows/dev-staff-navigation-logout.yaml
-  run_one "${MAESTRO_ARGS[@]}" maestro/flows/dev-delegate-navigation-logout.yaml
+  run_delegate
   run_marketing
+fi
+
+if (( ${#FAILED_FLOWS[@]} )); then
+  echo "maestro: ${#FAILED_FLOWS[@]} flow(s) failed: ${FAILED_FLOWS[*]}" | tee -a "$LOG"
+  exit 1
 fi

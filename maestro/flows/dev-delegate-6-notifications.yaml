@@ -1,0 +1,50 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 6: every notifications action.
+# Data: seed-delegate-journey-data.js writes seed-fake-tas410-notif-1
+# (unread) every run, so deleting it here is undone by the next seed.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- tapOn:
+    id: "tashil_notifications_button"
+- extendedWaitUntil:
+    visible: ".*إعلان تجريبي TAS-410.*"
+    timeout: 30000
+
+# Tap: expands the item and marks it read.
+- tapOn: ".*إعلان تجريبي TAS-410.*"
+- assertVisible: ".*ده إشعار تجريبي لرحلة المندوب.*"
+
+# Mark everything read (only shown while something is unread).
+- runFlow:
+    when:
+      visible: "تعليم الكل كمقروء"
+    commands:
+      - tapOn: "تعليم الكل كمقروء"
+
+# Delete all: open the confirmation and cancel (keeps the account's history).
+- tapOn: "حذف جميع الإشعارات"
+- extendedWaitUntil:
+    visible: "حذف الكل"
+    timeout: 10000
+- tapOn: "إلغاء"
+- assertVisible: ".*إعلان تجريبي TAS-410.*"
+
+# Item menu: delete the seeded one.
+- tapOn:
+    text: "عرض القائمة"
+    index: 0
+- extendedWaitUntil:
+    visible: "حذف الإشعار"
+    timeout: 10000
+- tapOn: "حذف الإشعار"
+- runFlow:
+    when:
+      visible: "حذف"
+    commands:
+      - tapOn: "حذف"
+- extendedWaitUntil:
+    notVisible: ".*إعلان تجريبي TAS-410.*"
+    timeout: 15000
+- tapOn: "رجوع|Back"

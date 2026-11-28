@@ -1,0 +1,51 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 7: attendance screen, everything but check-in
+# (journey 2 and the emulator flows cover that): months, chain and branch
+# filters, location re-check, history.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- tapOn: "الحضور(\\n.*)?"
+- extendedWaitUntil:
+    visible: "تسجيل الحضور"
+    timeout: 60000
+
+# Months: back one, then «الشهر الحالي» returns.
+- tapOn: "الشهر السابق"
+- extendedWaitUntil:
+    visible: "الشهر الحالي"
+    timeout: 15000
+- tapOn: "الشهر السابق"
+- tapOn: "الشهر الحالي"
+- extendedWaitUntil:
+    notVisible: "الشهر الحالي"
+    timeout: 15000
+
+# Location re-check.
+- tapOn: "تحقق مجددًا"
+- extendedWaitUntil:
+    visible: ".*المسافة:.*"
+    timeout: 60000
+
+# Chain filter: pick one chain, then back to all chains. (No back press:
+# with the menu already closed it leaves the app.)
+- tapOn: "كل السلاسل.*"
+- extendedWaitUntil:
+    visible: ".*إنجايزر تجريبي DEV.*"
+    timeout: 10000
+- tapOn:
+    text: ".*إنجايزر تجريبي DEV.*"
+    index: 0
+- tapOn: ".*إنجايزر تجريبي DEV.*"
+- tapOn: "كل السلاسل.*"
+- extendedWaitUntil:
+    visible: "كل الفروع"
+    timeout: 10000
+
+# History: a day row of the month («السبت، 28 نوفمبر 2026 | 3»).
+- scrollUntilVisible:
+    element: ".*، \\d+ نوفمبر 2026.*"
+    direction: DOWN
+    timeout: 15000
+    visibilityPercentage: 30

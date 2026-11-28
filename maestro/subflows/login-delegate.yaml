@@ -39,5 +39,11 @@ appId: com.tashil.delegate.dev
     notVisible: "تسجيل الدخول"
     timeout: 120000
 
-- assertVisible:
-    id: "tashil_main_menu_button"
+# A delegate in several chains gets «اختر المؤسسة» first (TAS-410); the
+# caller picks one (pick-org-delegate.yaml), then the menu is there.
+- runFlow:
+    when:
+      notVisible: "اختر المؤسسة"
+    commands:
+      - assertVisible:
+          id: "tashil_main_menu_button"
