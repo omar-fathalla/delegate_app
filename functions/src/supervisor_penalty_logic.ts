@@ -1,13 +1,14 @@
 /**
- * Pure helpers for createSupervisorPenalty (TAS-320).
+ * Pure helpers for createSupervisorPenalty (TAS-320, TAS-424).
  *
- * User decision 2026-11-24: a supervisor (a delegate whose position is
- * Supervisor, signed in with a delegate token) may record a penalty on a
- * delegate of its own company. The penalty is issued at once (status ISSUED,
- * no branches-marketing / general-manager approval) and is deducted from that
- * month's payroll.
+ * User decisions 2026-11-28 (TAS-424, replace TAS-320's 2026-11-24 model):
+ * - there is no "supervisor delegate": a delegate is a delegate, whatever its
+ *   `position` says, and never records a penalty;
+ * - the company supervisor (= the company's HR admin, one person, one
+ *   permission) records a penalty on a delegate of its own company;
+ * - that penalty is issued at once (status ISSUED, no branches-marketing /
+ *   general-manager approval) and is deducted from that month's payroll.
  */
-import {SUPERVISOR_POSITIONS} from "./supervisor_cards_logic";
 
 export const PENALTY_CATEGORIES = [
   "UNAUTHORIZED_PHOTOGRAPHY", "DATA_MISSING", "THEFT", "PROTOCOL_BREACH", "OTHER",
@@ -52,8 +53,62 @@ export function parsePenaltyInput(data: unknown): {error: string} | PenaltyInput
   };
 }
 
-export function isSupervisorPosition(position: unknown): boolean {
-  return SUPERVISOR_POSITIONS.includes(str(position));
+/**
+ * Stored spellings of the company supervisor (company admin) and of the
+ * company HR (USER-ROLES-LOGIC.md 3.1). Lower-cased before the check.
+ */
+export const COMPANY_PENALTY_ROLES = [
+  "company-admin", "company_admin", "companyadmin", "admin",
+  "supervisor", "company_supervisor", "company-supervisor",
+  "hr", "company-hr", "company_hr", "human_resources",
+];
+
+const INACTIVE_STAFF = ["deleted", "rejected", "removed", "suspended", "disabled", "inactive"];
+
+export function isCompanyPenaltyRole(role: unknown): boolean {
+  return COMPANY_PENALTY_ROLES.includes(str(role).toLowerCase());
+}
+
+export type IssuerScope = {organizationUID: string; companyUID: string};
+export type IssuerDenial = {code: "unauthenticated" | "permission-denied"; reason: string; message: string};
+
+/**
+ * Who may record a penalty: a signed-in staff account (not a delegate token)
+ * whose users/{uid} doc is the company supervisor or HR of the company it
+ * asks for. The request may name the company; it must be the caller's own.
+ */
+export function issuerScope(
+  data: unknown,
+  token: Record<string, unknown> | undefined,
+  user: Record<string, unknown> | undefined,
+): IssuerScope | IssuerDenial {
+  if (!token) {
+    return {code: "unauthenticated", reason: "unauthenticated", message: "Sign in required."};
+  }
+  if (str(token.role).toLowerCase() === "delegate") {
+    return {code: "permission-denied", reason: "delegate", message: "إضافة الجزاء لمشرف الشركة بس."};
+  }
+  if (!user || !isCompanyPenaltyRole(user.role)) {
+    return {code: "permission-denied", reason: "not_company_supervisor", message: "إضافة الجزاء لمشرف الشركة بس."};
+  }
+  if (user.isActive === false || INACTIVE_STAFF.includes(str(user.status).toLowerCase())) {
+    return {code: "permission-denied", reason: "inactive", message: "الحساب ده موقوف."};
+  }
+  const own = str(user.companyUID) || str(user.companyId);
+  const org = str(user.organizationUID) || str(user.organizationId);
+  const req = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+  const askedCo = str(req.companyUID);
+  if (!own || !org) {
+    return {code: "permission-denied", reason: "no_company", message: "الحساب ده مش مربوط بشركة."};
+  }
+  if (askedCo && askedCo !== own) {
+    return {code: "permission-denied", reason: "other_company", message: "المندوب مش في شركتك."};
+  }
+  return {organizationUID: org, companyUID: own};
+}
+
+export function isIssuerDenial(x: IssuerScope | IssuerDenial): x is IssuerDenial {
+  return "reason" in x;
 }
 
 export function isActiveDelegate(data: Record<string, unknown> | undefined): boolean {
@@ -94,7 +149,7 @@ export function buildPenaltyDoc(args: {
     createdById: args.supervisorId,
     createdByName: args.supervisorName,
     ...(args.supervisorPhone ? {createdByPhone: args.supervisorPhone} : {}),
-    createdByRole: "supervisor_delegate",
+    createdByRole: "company_supervisor",
     createdVia: "createSupervisorPenalty",
     title: input.title,
     category: input.category,
