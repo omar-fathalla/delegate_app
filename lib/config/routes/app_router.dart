@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/config/routes/route_not_found_screen.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
 import 'package:delegate_app/features/auth/presentation/pages/splash_screen.dart';
 import 'package:delegate_app/core/services/app_version_gate.dart';
@@ -59,6 +60,10 @@ final appRouter = GoRouter(
     if (state.matchedLocation == AppVersionGate.routePath) return null;
     return AppVersionGate.routePath;
   },
+  // TAS-359: an unknown location (old deep link, wrong path) shows an Arabic
+  // page with «back to home» instead of GoRouter's English default. The
+  // forced-update redirect above still runs first.
+  errorBuilder: (context, state) => const RouteNotFoundScreen(),
   routes: [
     GoRoute(
       path: '/',

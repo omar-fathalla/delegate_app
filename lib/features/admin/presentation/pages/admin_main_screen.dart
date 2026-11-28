@@ -825,7 +825,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: 'delegate_tracking',
                 icon: Icons.radar_rounded,
-                title: 'Live Tracking',
+                title: AppLocalizations.of(context)!.liveTrackingTitle,
               ),
               buildPopupItem(
                 value: 'leaves_and_excuses',

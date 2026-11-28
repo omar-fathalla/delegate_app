@@ -20,7 +20,12 @@ enum BranchReportViewer {
   /// Chain admin: forwarded reports of its chain; closes them.
   chainAdmin,
 
-  /// Super admin / technical support: every forwarded report; closes them.
+  /// Super admin: every open and forwarded report. Forwards or rejects open
+  /// ones (it reviews when a company has no supervisor: TAS-428, user
+  /// decision 28 Nov), and closes forwarded ones.
+  superAdmin,
+
+  /// Technical support: every forwarded report; closes them.
   globalStaff,
 
   /// Anyone else (HR, accountant, a delegate with position supervisor, ...).
@@ -29,7 +34,7 @@ enum BranchReportViewer {
   static BranchReportViewer of(Delegate d) => switch (d.role) {
     UserRole.admin => BranchReportViewer.companySupervisor,
     UserRole.organizationAdmin => BranchReportViewer.chainAdmin,
-    UserRole.superAdmin ||
+    UserRole.superAdmin => BranchReportViewer.superAdmin,
     UserRole.technicalSupport => BranchReportViewer.globalStaff,
     _ => BranchReportViewer.none,
   };
@@ -81,6 +86,14 @@ class BranchLocationReportRepository {
         q = _col
             .where('organizationUID', isEqualTo: viewer.organizationUID.trim())
             .where('status', isEqualTo: BranchReportStatus.forwarded.name);
+      case BranchReportViewer.superAdmin:
+        q = _col.where(
+          'status',
+          whereIn: [
+            BranchReportStatus.open.name,
+            BranchReportStatus.forwarded.name,
+          ],
+        );
       case BranchReportViewer.globalStaff:
         q = _col.where('status', isEqualTo: BranchReportStatus.forwarded.name);
       case BranchReportViewer.none:
@@ -104,7 +117,7 @@ class BranchLocationReportRepository {
     });
   }
 
-  /// Company supervisor: send an open report to whoever edits branches.
+  /// Company supervisor or super admin: send an open report to whoever edits branches.
   Future<void> forward(String reportId, Delegate reviewer) =>
       _col.doc(reportId).update({
         'status': BranchReportStatus.forwarded.name,
@@ -114,8 +127,9 @@ class BranchLocationReportRepository {
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-  /// Company supervisor rejects an open report, or the chain admin /
-  /// global staff reject a forwarded one; always with a reason.
+  /// Company supervisor or super admin rejects an open report, or the chain
+  /// admin / global staff / super admin reject a forwarded one; always with
+  /// a reason.
   Future<void> reject(
     BranchLocationReport report,
     Delegate reviewer,
@@ -142,7 +156,8 @@ class BranchLocationReportRepository {
     });
   }
 
-  /// Chain admin / global staff: the branch was edited by hand; close it.
+  /// Chain admin / global staff / super admin: the branch was edited by
+  /// hand; close it.
   Future<void> markFixed(String reportId, Delegate fixer, {String note = ''}) =>
       _col.doc(reportId).update({
         'status': BranchReportStatus.fixed.name,

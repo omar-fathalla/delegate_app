@@ -345,9 +345,14 @@ service firebase.storage {
         );
     }
     // TAS-62: every client upload has a size cap and a safe content type
-    // (no HTML, SVG or script served from the bucket domain). Reads and
-    // deletes have no request.resource and pass. Uploads with no type arrive
-    // as application/octet-stream, which browsers download, not render.
+    // (no HTML, SVG or script served from the bucket domain). Uploads with
+    // no type arrive as application/octet-stream, which browsers download,
+    // not render.
+    // TAS-455 / TAS-460: use it in `allow create, update` ONLY. The real
+    // Storage engine has no request.resource on get/list (evaluation error
+    // "Property resource is undefined"), so a read rule that calls it denies
+    // everyone; the emulator passes null and hides that. Reads and deletes
+    // get their own allow without it (test/rules/storage_upload_ok_scope.test.js).
     function uploadOk(maxMb, typeRe) {
       return request.resource == null
         || (request.resource.size < maxMb * 1024 * 1024
@@ -481,7 +486,9 @@ service firebase.storage {
     // Tenant-scope by the company segment so those paths stay usable
     // without an intent (the web repo is not changed in this PR).
     match /organizations/{orgId}/companies/{compId}/delegates/{delegateUid}/{allPaths=**} {
-      allow read, write: if (canAccessWebIdDocs(compId)
+      allow read, delete: if (canAccessWebIdDocs(compId)
+        || (isNonAnonymous() && storageIsSelf(delegateUid)));
+      allow create, update: if (canAccessWebIdDocs(compId)
         || (isNonAnonymous() && storageIsSelf(delegateUid)))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
@@ -489,7 +496,8 @@ service firebase.storage {
     // match .../delegates/{uid}/** or canAccessWebIdDocs is undone and
     // accountant/marketing would regain ID-doc access.
     match /organizations/{orgId}/companies/{compId}/{segment}/{rest=**} {
-      allow read, write: if (segment != 'delegates' && canAccessCompanyFiles(compId))
+      allow read, delete: if (segment != 'delegates' && canAccessCompanyFiles(compId));
+      allow create, update: if (segment != 'delegates' && canAccessCompanyFiles(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
@@ -515,7 +523,11 @@ service firebase.storage {
     // Must not also match .../companies/{compId}/** or the company
     // tenant rule above is undone by this OR.
     match /organizations/{orgId}/{segment}/{rest=**} {
-      allow read, write: if (segment != 'companies'
+      allow read, delete: if (segment != 'companies'
+        && segment != 'task_images'
+        && segment != 'task_proof'
+        && canAccessOrganization(orgId));
+      allow create, update: if (segment != 'companies'
         && segment != 'task_images'
         && segment != 'task_proof'
         && canAccessOrganization(orgId))
@@ -535,18 +547,25 @@ service firebase.storage {
     // ==================== COMPANY FILES ====================
     // Tenant-scoped when the path is the company id.
     match /companies/{compId}/{allPaths=**} {
-      allow read, write: if (canAccessCompanyFiles(compId))
+      allow read, delete: if (canAccessCompanyFiles(compId));
+      allow create, update: if (canAccessCompanyFiles(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
     match /companies/{fileName} {
-      allow read, write: if (isStorageStaff())
+      // TAS-455: listing companies/{compId} lands here too (the folder name is
+      // {fileName}), so list stays with global staff; company staff list their
+      // own company through companies/{compId}/{allPaths=**} above.
+      allow get, delete: if (isStorageStaff());
+      allow list: if isStorageGlobalStaff();
+      allow create, update: if (isStorageStaff())
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
     // ==================== DELEGATE FILES ====================
     match /delegates/{delegateId}/{allPaths=**} {
-      allow read, write: if (canAccessDelegateDocuments(delegateId))
+      allow read, delete: if (canAccessDelegateDocuments(delegateId));
+      allow create, update: if (canAccessDelegateDocuments(delegateId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
@@ -562,7 +581,8 @@ service firebase.storage {
       allow read: if isDelegateToken()
         ? delegatePenaltyEvidenceRead(compId, penaltyId)
         : (canAccessCompanyFiles(compId) || penaltyOrgStaffRead(compId));
-      allow write: if (canAccessCompanyFiles(compId) || orgStaffOwnsCompany(compId))
+      allow delete: if (canAccessCompanyFiles(compId) || orgStaffOwnsCompany(compId));
+      allow create, update: if (canAccessCompanyFiles(compId) || orgStaffOwnsCompany(compId))
         && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
     }
     match /penalties/evidence/{allPaths=**} {
@@ -584,7 +604,11 @@ service firebase.storage {
         ? ((delegateTokenOwnsCompany(compId) && storageIsSelf(uid))
           || delegateTokenIsDelegate(uid))
         : (canAccessCompanyFiles(compId) || leaveOrgStaffRead(compId));
-      allow write: if (canAccessWebIdDocs(compId)
+      allow delete: if (canAccessWebIdDocs(compId)
+        || (delegateTokenOwnsCompany(compId)
+          && storageIsSelf(uid)
+          && callerDelegateMayWriteStorage()));
+      allow create, update: if (canAccessWebIdDocs(compId)
         || (delegateTokenOwnsCompany(compId)
           && storageIsSelf(uid)
           && callerDelegateMayWriteStorage()))
@@ -611,7 +635,8 @@ service firebase.storage {
     // or these gets deny and staff uploads fail. Granted on tashil-dev;
     // prod is a separate, owner-approved change.
     match /delegate_documents/{delegateUid}/{allPaths=**} {
-      allow read, write: if (canAccessDelegateDocuments(delegateUid))
+      allow read, delete: if (canAccessDelegateDocuments(delegateUid));
+      allow create, update: if (canAccessDelegateDocuments(delegateUid))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
       // TAS-331: read parity for the stored paths (profileImagePath, ...).
       allow read: if delegateFolderParityRead(delegateUid) || requestSupervisorRead(delegateUid);
@@ -620,7 +645,8 @@ service firebase.storage {
     // Same tenant check as documents when an intent exists for the request id
     // (registration writes the intent first). Anonymous is denied.
     match /delegate_subscription_receipts/{requestId}/{allPaths=**} {
-      allow read, write: if (canAccessDelegateDocuments(requestId))
+      allow read, delete: if (canAccessDelegateDocuments(requestId));
+      allow create, update: if (canAccessDelegateDocuments(requestId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
       // TAS-331: the supervisor who filed the request reads it in Firestore
       // (delegateRequestReadOk: supervisorUid), so it reads its receipt.
@@ -630,7 +656,8 @@ service firebase.storage {
     // ==================== PUBLIC FILES ====================
     match /public/{allPaths=**} {
       allow read: if true;
-      allow write: if (isStorageStaff())
+      allow delete: if (isStorageStaff());
+      allow create, update: if (isStorageStaff())
         && uploadOk(5, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream');
     }
 
@@ -639,19 +666,22 @@ service firebase.storage {
     // tenant-scope it like delegate_documents (intent or folder owner).
     // Other staging prefixes are staff-only.
     match /staging/requests/{requestId}/{allPaths=**} {
-      allow read, write: if (canAccessDelegateDocuments(requestId))
+      allow read, delete: if (canAccessDelegateDocuments(requestId));
+      allow create, update: if (canAccessDelegateDocuments(requestId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
     // Storage ORs overlapping matches, so this residual must not
     // also match staging/requests/{id} or the intent check above is undone.
     match /staging/{segment}/{rest=**} {
-      allow read, write: if (segment != 'requests' && isStorageStaff())
+      allow read, delete: if (segment != 'requests' && isStorageStaff());
+      allow create, update: if (segment != 'requests' && isStorageStaff())
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
     // ==================== GUIDE VIDEOS PATH ====================
     match /guide-videos/{fileName} {
-      allow read, write: if (isStorageStaff())
+      allow read, delete: if (isStorageStaff());
+      allow create, update: if (isStorageStaff())
         && uploadOk(500, 'video/.*|image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream');
     }
 
@@ -673,11 +703,23 @@ service firebase.storage {
         && firstSegment != 'feedback_screenshots'
         && firstSegment != 'public'
         && firstSegment != 'task_images'
-        && firstSegment != 'task_proof')
-        && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
+        && firstSegment != 'task_proof');
       // TAS-62: unknown top-level prefixes are not tenant scoped, so only
       // global staff may write them (company staff keep reading).
-      allow write: if isStorageGlobalStaff()
+      allow delete: if isStorageGlobalStaff()
+        && firstSegment != 'delegate_documents'
+        && firstSegment != 'delegate_subscription_receipts'
+        && firstSegment != 'companies'
+        && firstSegment != 'organizations'
+        && firstSegment != 'delegates'
+        && firstSegment != 'staging'
+        && firstSegment != 'penalties'
+        && firstSegment != 'leave_attachments'
+        && firstSegment != 'feedback_screenshots'
+        && firstSegment != 'public'
+        && firstSegment != 'task_images'
+        && firstSegment != 'task_proof';
+      allow create, update: if isStorageGlobalStaff()
         && firstSegment != 'delegate_documents'
         && firstSegment != 'delegate_subscription_receipts'
         && firstSegment != 'companies'
@@ -693,8 +735,12 @@ service firebase.storage {
         && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
     }
     match /{singleFile} {
-      allow read: if isStorageStaff();
-      allow write: if (isStorageGlobalStaff())
+      // TAS-455: listing a top-level prefix (delegate_documents, companies,
+      // ...) would show every tenant's folder ids, so list is global staff only.
+      allow get: if isStorageStaff();
+      allow list: if isStorageGlobalStaff();
+      allow delete: if (isStorageGlobalStaff());
+      allow create, update: if (isStorageGlobalStaff())
         && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
     }
   }

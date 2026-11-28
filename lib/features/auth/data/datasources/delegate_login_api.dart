@@ -222,6 +222,12 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
         return 'rate_limited';
       case 'invalid-argument':
         return 'invalid_national_id';
+      // TAS-449: the phone could not reach the server (no data / Wi-Fi) or
+      // it was too slow: say so instead of «try again later».
+      case 'unavailable':
+        return 'no_network';
+      case 'deadline-exceeded':
+        return 'slow_network';
       default:
         return 'unavailable';
     }

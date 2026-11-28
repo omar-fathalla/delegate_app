@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
@@ -130,9 +131,14 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       _isConfidential = p.isConfidential;
       _existingEvidenceFiles = List<EvidenceFile>.from(p.evidenceFiles);
 
-      // Match official violation if possible
+      // Match official violation if possible. TAS-404: the exact title match
+      // (officialViolationForTitle, same as the penalty details) wins; the
+      // loose `contains` match stays only as a fallback for old titles.
+      _selectedOfficialViolation = officialViolationForTitle(p.title);
       final cleanTitle = p.title.replaceAll('(مخالفة مكررة)', '').trim();
-      for (var v in officialViolationsSchedule) {
+      for (var v in _selectedOfficialViolation != null
+          ? const <StandardViolation>[]
+          : officialViolationsSchedule) {
         if (v.title.trim().toLowerCase() == cleanTitle.toLowerCase() ||
             p.title.trim().toLowerCase() == v.title.trim().toLowerCase() ||
             cleanTitle.toLowerCase().contains(v.title.trim().toLowerCase()) ||
@@ -639,17 +645,16 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         _fineAmountController.text = '0';
       }
 
-      if (violation.action2 != null && violation.action2!.isNotEmpty) {
-        _descriptionController.text = violation.action2!;
-      } else {
-        _descriptionController.text = '${violation.action1} (مخالفة مكررة)';
-      }
     } else {
       _fineAmountController.text = violation.defaultFine > 0
           ? violation.defaultFine.toStringAsFixed(0)
           : '0';
-      _descriptionController.text = violation.action1;
     }
+    // TAS-404: «تفاصيل الواقعة» is what happened, written by the person (the
+    // delegate gets it as the reason). Picking a violation or toggling
+    // «مكررة» never writes the schedule action into it, so typed text and an
+    // edited penalty's description are kept. The action shows read-only
+    // under the violation (scheduleActionFor).
   }
 
   Future<void> _pickFiles() async {
@@ -1388,6 +1393,32 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       ),
                     ],
                   ),
+                  if (_selectedOfficialViolation != null &&
+                      scheduleActionFor(_selectedOfficialViolation!,
+                              repeated: _isRepeated) !=
+                          null) ...[
+                    const SizedBox(height: 12),
+                    // TAS-404: the schedule action (e.g. «block all») is shown
+                    // read-only here instead of filling «تفاصيل الواقعة».
+                    Row(
+                      key: const Key('penalty_prescribed_action'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.gavel_rounded,
+                            size: 20, color: colorScheme.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${AppLocalizations.of(context)!.prescribedActionLabel}: '
+                            '${scheduleActionFor(_selectedOfficialViolation!, repeated: _isRepeated)}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 20),
 
                   // 4. Fine Amount
@@ -1439,7 +1470,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     controller: _descriptionController,
                     maxLines: 4,
                     decoration: InputDecoration(
-                      hintText: 'أدخل تفاصيل الواقعة وملاحظات المخالفة...',
+                      hintText: AppLocalizations.of(context)!.incidentDetailsHint,
                       alignLabelWithHint: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,

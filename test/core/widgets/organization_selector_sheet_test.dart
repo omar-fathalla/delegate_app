@@ -1,3 +1,4 @@
+import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/widgets/organization_selector_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.lightTheme(),
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -28,7 +30,9 @@ void main() {
                   isScrollControlled: true,
                   isDismissible: false,
                   enableDrag: false,
-                  backgroundColor: Colors.transparent,
+                  // TAS-438: same call as the logins: no transparent
+                  // background, the theme draws the sheet.
+                  clipBehavior: Clip.antiAlias,
                   builder: (sheetContext) => OrganizationSelectorSheet(
                     header: const [Text('اختر المنظمة')],
                     itemCount: names.length,
@@ -105,6 +109,56 @@ void main() {
     );
     final h = tester.getSize(find.byType(OrganizationSelectorSheet)).height;
     expect(h, lessThan(250));
+  });
+
+  testWidgets('TAS-438: mandatory sheet: no handle, a drag or a tap outside '
+      'does not close it', (tester) async {
+    await pumpSheet(tester);
+    // No handle: the sheet is not draggable (enableDrag: false).
+
+    await tester.drag(find.text('اختر المنظمة'), const Offset(0, 1500));
+    await tester.pumpAndSettle();
+    expect(find.text('اختر المنظمة'), findsOneWidget, reason: 'drag');
+
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('اختر المنظمة'), findsOneWidget, reason: 'barrier tap');
+    expect(lastPicked, isNull);
+  });
+
+  testWidgets('TAS-438: OrganizationCard is Card.filled with a primary icon '
+      'square (TAS-384)', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme(),
+        home: Scaffold(
+          body: OrganizationCard(
+            organizationName: 'كارفور',
+            companyName: 'شركة تجريبية',
+            onTap: () => taps++,
+          ),
+        ),
+      ),
+    );
+    final scheme = Theme.of(tester.element(find.byType(OrganizationCard)))
+        .colorScheme;
+    expect(find.text('كارفور'), findsOneWidget);
+    expect(find.text('شركة تجريبية'), findsOneWidget);
+    final icon = tester.widget<Icon>(find.byIcon(Icons.business_rounded));
+    expect(icon.color, scheme.onPrimary);
+    final square = tester.widget<DecoratedBox>(
+      find
+          .ancestor(
+            of: find.byIcon(Icons.business_rounded),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect((square.decoration as BoxDecoration).color, scheme.primary);
+
+    await tester.tap(find.byType(OrganizationCard));
+    expect(taps, 1);
   });
 
   test('sortedByOrganizationName sorts a copy by name', () {

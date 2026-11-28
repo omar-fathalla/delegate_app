@@ -46,10 +46,21 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
     final delegate = _delegate ?? _delegateFromAuth();
     final org = delegate?.organizationUID.trim() ?? '';
     final id = widget.taskId.trim();
-    if (org.isEmpty || id.isEmpty) {
+    if (id.isEmpty) {
       setState(() {
         _missing = true;
         _error = null;
+        _task = null;
+      });
+      return;
+    }
+    if (org.isEmpty) {
+      // TAS-359: no session yet (e.g. a cold start from a push before the
+      // auth state is restored). That is a retryable error, not «the task
+      // does not exist».
+      setState(() {
+        _missing = false;
+        _error = StateError('no signed-in delegate');
         _task = null;
       });
       return;
@@ -112,8 +123,24 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: _error != null || _missing || delegate == null
+          // TAS-359: a deleted / unknown task says so, with no retry (it
+          // would never succeed); a failed load keeps «retry».
+          child: _missing
               ? Column(
+                  key: const Key('task_loader_missing'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Symbols.task_alt_rounded, size: 48),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.taskNotFound,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                )
+              : _error != null || delegate == null
+              ? Column(
+                  key: const Key('task_loader_error'),
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Symbols.task_alt_rounded, size: 48),

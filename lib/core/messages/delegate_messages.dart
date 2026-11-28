@@ -1,0 +1,241 @@
+import 'dart:math';
+
+import 'package:delegate_app/l10n/app_localizations.dart';
+
+/// Every problem a delegate can hit has one message: what happened, why, and
+/// what to do now, with a button when there is a fix (TAS-385, TAS-449).
+///
+/// This file only maps a cause to its message keys and buttons. The words
+/// live in `lib/l10n/app_*.arb` (keys `delegateMsg…`), so Arabic and English
+/// stay together and the data layer never builds text for the delegate.
+/// The proposal and its numbers (1.1, 10.2…) are in
+/// `USER-SCENARIOS/01-delegate-messages.md`.
+enum DelegateMessage {
+  /// 1.1: wrong phone or national ID (one message for both, TAS-29).
+  badCredentials,
+
+  /// 1.2: too many wrong attempts.
+  tooManyAttempts,
+
+  /// 1.3: no internet while signing in.
+  noInternet,
+
+  /// 3.18: the server did not answer.
+  serverDown,
+
+  /// 10.3: timeout.
+  slowNetwork,
+
+  /// 1.5: suspended by the administration (`admin_suspend`).
+  suspended,
+
+  /// 1.6: the company's subscription ended (`subscription_expired`).
+  subscriptionExpired,
+
+  /// 1.7: a new billing period started (`billing_cycle_reset`).
+  billingCycleReset,
+
+  /// 1.8: the registration was rejected.
+  rejected,
+
+  /// The account is not active and the reason is not known (old app data,
+  /// or the server did not send one).
+  accountStopped,
+
+  /// 1.10: the administration signed delegates out. An admin reason, when
+  /// there is one, shows under the fixed title.
+  signInAgain,
+
+  /// 2.4: the app could not read this phone's id.
+  deviceUnreadable,
+
+  /// 10.1: `permission-denied` anywhere.
+  notAllowed,
+
+  /// 10.2: anything else. Shows a short problem number that is also sent to
+  /// Crashlytics with the raw error.
+  unexpected,
+}
+
+enum DelegateMessageAction {
+  retry,
+  contactSupervisor,
+  contactSupport,
+  signInAgain,
+  ok,
+}
+
+class DelegateMessageText {
+  const DelegateMessageText({
+    required this.title,
+    required this.body,
+    required this.actions,
+  });
+
+  final String title;
+  final String body;
+
+  /// The main action last (it is drawn as the end button).
+  final List<DelegateMessageAction> actions;
+}
+
+/// The words and buttons for [message] in the active locale.
+///
+/// [detail] replaces the body for [DelegateMessage.signInAgain] when the
+/// administration wrote a reason (shown as written, under the fixed title).
+/// [problemCode] is the short number in [DelegateMessage.unexpected].
+DelegateMessageText delegateMessageText(
+  AppLocalizations l,
+  DelegateMessage message, {
+  String? detail,
+  String? problemCode,
+}) {
+  const retry = DelegateMessageAction.retry;
+  const supervisor = DelegateMessageAction.contactSupervisor;
+  const support = DelegateMessageAction.contactSupport;
+  switch (message) {
+    case DelegateMessage.badCredentials:
+      return DelegateMessageText(
+        title: l.delegateMsgBadCredentialsTitle,
+        body: l.delegateMsgBadCredentialsBody,
+        actions: const [support, retry],
+      );
+    case DelegateMessage.tooManyAttempts:
+      return DelegateMessageText(
+        title: l.delegateMsgTooManyAttemptsTitle,
+        body: l.delegateMsgTooManyAttemptsBody,
+        actions: const [support],
+      );
+    case DelegateMessage.noInternet:
+      return DelegateMessageText(
+        title: l.delegateMsgNoInternetTitle,
+        body: l.delegateMsgNoInternetBody,
+        actions: const [retry],
+      );
+    case DelegateMessage.serverDown:
+      return DelegateMessageText(
+        title: l.delegateMsgServerDownTitle,
+        body: l.delegateMsgServerDownBody,
+        actions: const [retry],
+      );
+    case DelegateMessage.slowNetwork:
+      return DelegateMessageText(
+        title: l.delegateMsgSlowNetworkTitle,
+        body: l.delegateMsgSlowNetworkBody,
+        actions: const [retry],
+      );
+    case DelegateMessage.suspended:
+      return DelegateMessageText(
+        title: l.delegateMsgSuspendedTitle,
+        body: l.delegateMsgSuspendedBody,
+        actions: const [supervisor],
+      );
+    case DelegateMessage.subscriptionExpired:
+      return DelegateMessageText(
+        title: l.delegateMsgSubscriptionExpiredTitle,
+        body: l.delegateMsgSubscriptionExpiredBody,
+        actions: const [supervisor],
+      );
+    case DelegateMessage.billingCycleReset:
+      return DelegateMessageText(
+        title: l.delegateMsgBillingCycleTitle,
+        body: l.delegateMsgBillingCycleBody,
+        actions: const [supervisor],
+      );
+    case DelegateMessage.rejected:
+      return DelegateMessageText(
+        title: l.delegateMsgRejectedTitle,
+        body: l.delegateMsgRejectedBody,
+        actions: const [supervisor],
+      );
+    case DelegateMessage.accountStopped:
+      return DelegateMessageText(
+        title: l.delegateMsgAccountStoppedTitle,
+        body: l.delegateMsgAccountStoppedBody,
+        actions: const [supervisor],
+      );
+    case DelegateMessage.signInAgain:
+      final reason = detail?.trim() ?? '';
+      return DelegateMessageText(
+        title: l.delegateMsgSignInAgainTitle,
+        body: reason.isEmpty ? l.delegateMsgSignInAgainBody : reason,
+        actions: const [DelegateMessageAction.ok],
+      );
+    case DelegateMessage.deviceUnreadable:
+      return DelegateMessageText(
+        title: l.delegateMsgDeviceUnreadableTitle,
+        body: l.delegateMsgDeviceUnreadableBody,
+        actions: const [support, retry],
+      );
+    case DelegateMessage.notAllowed:
+      return DelegateMessageText(
+        title: l.delegateMsgNotAllowedTitle,
+        body: l.delegateMsgNotAllowedBody,
+        actions: const [support, DelegateMessageAction.signInAgain],
+      );
+    case DelegateMessage.unexpected:
+      return DelegateMessageText(
+        title: l.delegateMsgUnexpectedTitle,
+        body: l.delegateMsgUnexpectedBody(problemCode ?? '-'),
+        actions: const [support, retry],
+      );
+  }
+}
+
+/// The message for a stable auth failure code (`AuthFailure.code`), or null
+/// when the code is not a delegate message (the caller keeps its text).
+DelegateMessage? delegateMessageForAuthCode(String? code) {
+  switch (code) {
+    case 'invalid_credentials':
+      return DelegateMessage.badCredentials;
+    case 'rate_limited':
+      return DelegateMessage.tooManyAttempts;
+    case 'no_network':
+      return DelegateMessage.noInternet;
+    case 'slow_network':
+      return DelegateMessage.slowNetwork;
+    case 'unavailable':
+      return DelegateMessage.serverDown;
+    case 'account_inactive':
+      return DelegateMessage.accountStopped;
+    case 'invalid_device':
+      return DelegateMessage.deviceUnreadable;
+    case 'permission_denied':
+      return DelegateMessage.notAllowed;
+    case 'unexpected':
+      return DelegateMessage.unexpected;
+    default:
+      return null;
+  }
+}
+
+/// Which hold message a held delegate document gets (TAS-367 rule: `status`
+/// decides whether the delegate is held, the holds or the legacy
+/// `statusReason` only pick the message).
+DelegateMessage heldDelegateMessage(Map<String, dynamic>? data) {
+  final holds = data?['holds'];
+  final keys = holds is Map ? holds.keys.map((k) => '$k').toSet() : <String>{};
+  final reason = (data?['statusReason'] ?? '').toString();
+  if (keys.contains('subscription_expired') ||
+      reason == 'subscription_expired') {
+    return DelegateMessage.subscriptionExpired;
+  }
+  if (keys.contains('billing_cycle_reset') || reason == 'billing_cycle_reset') {
+    return DelegateMessage.billingCycleReset;
+  }
+  if ((data?['status'] ?? '').toString().trim().toLowerCase() == 'rejected') {
+    return DelegateMessage.rejected;
+  }
+  if (keys.contains('admin_suspend') || reason == 'suspend') {
+    return DelegateMessage.suspended;
+  }
+  return DelegateMessage.accountStopped;
+}
+
+/// A short problem number for [DelegateMessage.unexpected]: six characters
+/// a delegate can read out on the phone (no 0/O or 1/I).
+String newProblemCode([Random? random]) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  final r = random ?? Random.secure();
+  return List.generate(6, (_) => alphabet[r.nextInt(alphabet.length)]).join();
+}
