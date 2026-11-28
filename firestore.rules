@@ -2617,9 +2617,17 @@ service cloud.firestore {
       return d.get('companyId', '') != '' ? d.get('companyId', '') : d.get('companyUID', '');
     }
 
-    // TAS-372: written by delegateCheckIn only (QR check, App Check verdict).
+    // Written by the attendance callables only (Admin SDK). TAS-372: QR check
+    // and App Check verdict. TAS-444: `source` and every offline field of
+    // offlineFields() (functions/src/attendance_callables_logic.ts), plain
+    // and with the checkOut prefix; test/rules/firestore.rules.test.js checks
+    // this list against the function.
     function attendanceServerKeys() {
-      return ['qrCheck', 'qrVersion', 'deviceIntegrity'];
+      return ['qrCheck', 'qrVersion', 'deviceIntegrity', 'source',
+        'offlineCheckIn', 'offlineCheckOut', 'receivedAt', 'checkOutReceivedAt',
+        'timeTrusted', 'deviceTimeTrusted', 'capturedAt', 'deviceSyncedAt', 'offlineTimeIssue',
+        'checkOutTimeTrusted', 'checkOutDeviceTimeTrusted', 'checkOutCapturedAt',
+        'checkOutDeviceSyncedAt', 'checkOutOfflineTimeIssue'];
     }
 
     function canCreateAttendance() {

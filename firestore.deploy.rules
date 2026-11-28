@@ -1703,7 +1703,11 @@ function attendanceCoOf(d) {
 return d.get('companyId', '') != '' ? d.get('companyId', '') : d.get('companyUID', '');
 }
 function attendanceServerKeys() {
-return ['qrCheck', 'qrVersion', 'deviceIntegrity'];
+return ['qrCheck', 'qrVersion', 'deviceIntegrity', 'source',
+'offlineCheckIn', 'offlineCheckOut', 'receivedAt', 'checkOutReceivedAt',
+'timeTrusted', 'deviceTimeTrusted', 'capturedAt', 'deviceSyncedAt', 'offlineTimeIssue',
+'checkOutTimeTrusted', 'checkOutDeviceTimeTrusted', 'checkOutCapturedAt',
+'checkOutDeviceSyncedAt', 'checkOutOfflineTimeIssue'];
 }
 function canCreateAttendance() {
 let d = request.resource.data;
