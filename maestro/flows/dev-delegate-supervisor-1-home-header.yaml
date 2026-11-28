@@ -1,0 +1,39 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-415 supervisor delegate journey 1/3: home and header.
+# Account: seed beta-4 (role delegate, position Supervisor, Fake Company
+# Beta) on the Android emulator, passed by the runner with -e.
+# Checks what only a supervisor delegate sees:
+# - the «مشرف» badge in the header (universal_app_header.dart);
+# - «مشرف ميداني» on the home hero;
+# - the «المشرفون» card filled by the direct company query
+#   (delegate_home_screen.dart, not getMySupervisorCards);
+# - no «إضافة جزاء» anywhere in the menu: adding a penalty belongs to the
+#   company supervisor / HR only (user decision 2026-11-28, TAS-424).
+
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- extendedWaitUntil:
+    visible: "مشرف ميداني"
+    timeout: 60000
+- assertVisible: "Fake Delegate beta 4"
+- assertVisible: "مشرف"
+- assertVisible: ".*Fake Company Beta.*|Fake Test Organization"
+
+- scrollUntilVisible:
+    element: "المشرفون"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: ".*مشرف – Fake Company Beta.*"
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- assertVisible: "الملف الشخصي(\\n.*)?"
+- assertVisible: "المهام(\\n.*)?"
+- assertVisible: "لائحة المخالفات(\\n.*)?"
+- assertVisible: "مخالفاتي(\\n.*)?"
+- assertNotVisible: ".*إضافة جزاء.*"
+- tapOn: "إغلاق"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
