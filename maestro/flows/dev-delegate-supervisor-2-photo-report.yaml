@@ -1,0 +1,36 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-415 supervisor delegate journey 2/3: monthly photo report, manager
+# view (monthly_photo_report_screen.dart _isManagerView, TAS-354): the
+# company's photos, the «المندوبون النشطون» count and the «حسب المندوب»
+# grouping, which a field delegate does not get.
+# Data: seed-supervisor-delegate-journey-data.js writes one photo each for
+# Fake Delegate beta 1 and beta 2 this month.
+
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- extendedWaitUntil:
+    visible: "تقارير الصور(\\n.*)?"
+    timeout: 60000
+- tapOn: "تقارير الصور(\\n.*)?"
+
+- extendedWaitUntil:
+    visible: ".*المندوبون النشطون.*"
+    timeout: 60000
+
+- tapOn: "حسب المندوب"
+- extendedWaitUntil:
+    visible: "Fake Delegate beta 1"
+    timeout: 30000
+- assertVisible: "Fake Delegate beta 2"
+
+- tapOn: "حسب الفرع"
+- assertVisible: "Fake Branch Beta"
+
+- tapOn: "حسب التاريخ"
+- assertVisible: ".*Fake Branch Beta.*"
+
+- tapOn: "الشهر السابق"
+- tapOn: "الشهر التالي"
+- assertVisible: ".*المندوبون النشطون.*"

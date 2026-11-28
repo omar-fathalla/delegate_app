@@ -105,6 +105,28 @@ run_delegate() {
   done < <(ls maestro/flows/dev-delegate-[0-9]*-*.yaml | sort -t- -k3,3n)
 }
 
+# TAS-415: supervisor delegate journey (seed beta-4, position Supervisor),
+# on an Android emulator only (docs/DEV_ENVIRONMENT.md: beta-4 is the
+# emulator supervisor; the M31 keeps 01500000003). Seed bindings are reset
+# first so beta-4 can log in on this emulator; the M31's account is not a
+# seed account and is not touched.
+run_supervisor_delegate() {
+  if [[ "${MAESTRO_DEVICE_ID:-}" != emulator-* ]]; then
+    return 0
+  fi
+  if ! (cd functions && node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --apply \
+      && node scripts/seed-supervisor-delegate-journey-data.js --project tashil-dev --apply) 2>&1 | tee -a "$LOG"; then
+    FAILED_FLOWS+=("seed-supervisor-delegate-journey-data.js")
+    return 0
+  fi
+  local flow
+  for flow in maestro/flows/dev-delegate-supervisor-[0-9]*-*.yaml; do
+    run_one "$@" "${MAESTRO_ARGS[@]}" \
+      -e "TASHIL_MAESTRO_DEV_DELEGATE_PHONE=01000000021" \
+      -e "TASHIL_MAESTRO_DEV_DELEGATE_NATIONAL_ID=00000000000204" "$flow"
+  done
+}
+
 # TAS-410: one failed flow no longer stops the others; the run still fails
 # at the end and names every failed flow.
 FAILED_FLOWS=()
@@ -118,6 +140,7 @@ if [[ -n "${MAESTRO_DEVICE_ID:-}" ]]; then
   run_one --device "$MAESTRO_DEVICE_ID" "${MAESTRO_ARGS[@]}" \
     maestro/flows/dev-staff-navigation-logout.yaml
   run_delegate --device "$MAESTRO_DEVICE_ID"
+  run_supervisor_delegate --device "$MAESTRO_DEVICE_ID"
   run_marketing --device "$MAESTRO_DEVICE_ID"
 else
   run_one "${MAESTRO_ARGS[@]}" maestro/flows/dev-staff-navigation-logout.yaml

@@ -13,8 +13,9 @@ Maestro covers **installed dev builds** (`com.tashil.delegate.dev`): login, navi
 | Flow | Role segment | Accounts |
 | --- | --- | --- |
 | `flows/dev-staff-navigation-logout.yaml` | **موظف إداري** | Default phone `01500000002` |
-| `flows/dev-delegate-[1-5]-*.yaml` | **مندوب** (TAS-410) | On the M31 only: `01500000003` + fake national ID, data from `functions/scripts/seed-delegate-journey-data.js`. Other devices run journey 5 only, as seed `beta-1` |
+| `flows/dev-delegate-[1-11]-*.yaml` | **مندوب** (TAS-410) | On the M31 only: `01500000003` + fake national ID, data from `functions/scripts/seed-delegate-journey-data.js`. Other devices run journey 5 only, as seed `beta-1` |
 | `flows/dev-delegate-geo-checkin.yaml` | **مندوب** (TAS-410) | Android emulator only, seed `beta-1`, `adb emu geo fix` inside the branch: check-in and check-out through `delegateCheckIn` / `delegateCheckOut` |
+| `flows/dev-delegate-supervisor-[1-3]-*.yaml` | **مندوب مشرف** (TAS-415) | Android emulator only (`MAESTRO_DEVICE_ID=emulator-*`), seed `beta-4` (position Supervisor). The runner resets the seed device bindings and runs `functions/scripts/seed-supervisor-delegate-journey-data.js` first. Checks the «مشرف» badge, the supervisors card, the manager photo report and that no «إضافة جزاء» exists (TAS-424) |
 | `flows/dev-marketing-[1-5]-*.yaml` | **التسويق** (`marketing`, TAS-393): 1 home + notifications, 2 branches, 3 permissions + Private Label, 4 search, 5 tasks + penalties + profile/settings/logout | `TASHIL_MAESTRO_DEV_MARKETING_PHONE` (default `01000000007`) + `TASHIL_MAESTRO_DEV_MARKETING_SECRET`; skipped when the secret is unset. Tabs, search mode, logout |
 | `flows/pr215-supervisor-identity-persist.yaml` | Staff + relaunch persist | Same as staff smoke |
 
