@@ -71,6 +71,13 @@ class DeviceBindingService {
 
   static const String _iosKeychainKey = 'tashil_device_id_v1';
 
+  /// An iOS identifierForVendor: a plain UUID with no prefix (as `isIdfv` on
+  /// the server).
+  static final RegExp _idfvPattern = RegExp(
+    r'^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$',
+    caseSensitive: false,
+  );
+
   /// ThisDeviceOnly: a backup restored on another iPhone does not carry the
   /// id (and so the binding) to that phone. Not synchronizable (no iCloud).
   static const FlutterSecureStorage _keychain = FlutterSecureStorage(
@@ -135,6 +142,9 @@ class DeviceBindingService {
     // TAS-409: an old build, or a Keychain error, sends the IDFV that the
     // bound ikc_ id was made from (same install).
     if (current.isNotEmpty && bound == '$iosKeychainPrefix$current') return true;
+    // TAS-409: an IDFV binding whose ikc_ id was made on an earlier install
+    // (the server moves it once: requested === "ikc_" + stored).
+    if (_idfvPattern.hasMatch(bound) && current == '$iosKeychainPrefix$bound') return true;
     final legacy = legacyDeviceId.trim();
     return legacy.isNotEmpty &&
         !bound.startsWith(androidIdPrefix) &&
