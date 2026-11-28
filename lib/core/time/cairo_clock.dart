@@ -7,7 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 /// `Africa/Cairo`. Never calls [tz.setLocalLocation] and never uses device
 /// local / [DateTime.toLocal] for day math.
 ///
-/// Pinned dependency: `timezone: 0.10.1` (embedded IANA tzdb **2025b**).
+/// Pinned dependency: `timezone: 0.11.2` (embedded IANA tzdb **2026e**, TAS-375).
 class CairoClock {
   CairoClock._();
 

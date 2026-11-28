@@ -194,7 +194,7 @@ class PushNotificationService {
     );
 
     await _localNotifications.initialize(
-      initSettings,
+      settings: initSettings,
       onDidReceiveNotificationResponse: (response) {
         // Handle tap on local notification
         if (response.payload != null) {
@@ -227,10 +227,10 @@ class PushNotificationService {
     final data = message.data;
 
     _localNotifications.show(
-      notification.hashCode,
-      notification.title,
-      notification.body,
-      NotificationDetails(
+      id: notification.hashCode,
+      title: notification.title,
+      body: notification.body,
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           taskNotificationChannel.id,
           taskNotificationChannel.name,
