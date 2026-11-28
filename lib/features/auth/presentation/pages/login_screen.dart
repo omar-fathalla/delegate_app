@@ -964,7 +964,11 @@ class _LoginScreenState extends State<LoginScreen>
     } else if (state is AuthError) {
       final delegateMessage = delegateMessageForAuthCode(state.code);
       if (state.code == 'device_mismatch') {
-        DeviceLockDialog.show(context, requestAlreadyFiled: true);
+        DeviceLockDialog.show(
+          context,
+          requestAlreadyFiled: true,
+          mismatch: state.deviceMismatch,
+        );
       } else if (!WebRuntimePolicy.isWeb &&
           !_isStaff &&
           delegateMessage != null) {

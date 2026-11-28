@@ -179,6 +179,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           AuthError(
             message: failure.message,
             code: failure is AuthFailure ? failure.code : null,
+            deviceMismatch: failure is DeviceMismatchFailure ? failure : null,
           ),
         );
       },

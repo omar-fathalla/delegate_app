@@ -3,7 +3,10 @@ import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -15,6 +18,15 @@ class DeviceLockDialog extends StatefulWidget {
   final Delegate? delegate;
   final bool requestAlreadyFiled;
 
+  /// TAS-457: who to call and since when, from delegateLoginV2.
+  final DeviceMismatchFailure? mismatch;
+
+  /// Opens the dialer (replaced in tests).
+  final Future<void> Function(Uri uri)? launch;
+
+  /// Clock for "waiting for X hours" (replaced in tests).
+  final DateTime Function()? now;
+
   const DeviceLockDialog({
     super.key,
     this.boundDeviceModel,
@@ -22,6 +34,9 @@ class DeviceLockDialog extends StatefulWidget {
     this.delegateName,
     this.delegate,
     this.requestAlreadyFiled = false,
+    this.mismatch,
+    this.launch,
+    this.now,
   });
 
   static Future<void> show(
@@ -31,6 +46,7 @@ class DeviceLockDialog extends StatefulWidget {
     String? delegateName,
     Delegate? delegate,
     bool requestAlreadyFiled = false,
+    DeviceMismatchFailure? mismatch,
   }) {
     // TAS-349 (C-27): kit dialog transition.
     return showTashilDialog<void>(
@@ -42,6 +58,7 @@ class DeviceLockDialog extends StatefulWidget {
         delegateName: delegateName,
         delegate: delegate,
         requestAlreadyFiled: requestAlreadyFiled,
+        mismatch: mismatch,
       ),
     );
   }
@@ -72,7 +89,9 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
       return;
     }
     if (widget.delegate != null && widget.delegate!.uid.isNotEmpty) {
-      final pending = await DeviceBindingService.hasPendingUnbindRequest(widget.delegate!.uid);
+      final pending = await DeviceBindingService.hasPendingUnbindRequest(
+        widget.delegate!.uid,
+      );
       if (mounted) {
         setState(() {
           _isPending = pending;
@@ -129,11 +148,77 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
     }
   }
 
+  /// TAS-457: the supervisor's phone, or technical support when the server
+  /// sent none.
+  Future<void> _callSupervisor() async {
+    final phone = widget.mismatch?.supervisorPhone ?? '';
+    final number = phone.isNotEmpty
+        ? phone
+        : DeviceBindingService.technicalSupportPhone;
+    final uri = Uri.parse('tel:${number.replaceAll(RegExp(r'[^\d+]'), '')}');
+    final open =
+        widget.launch ??
+        (Uri u) async {
+          try {
+            await launchUrl(u);
+          } catch (_) {}
+        };
+    await open(uri);
+  }
+
+  /// Who to call and how long the request has waited (TAS-457).
+  Widget? _contactBlock(TextTheme tt, ColorScheme colorScheme) {
+    final m = widget.mismatch;
+    if (m == null) return null;
+    final lines = <String>[];
+    if (m.supervisorName.isNotEmpty) {
+      lines.add(_l10n.deviceLockSupervisorName(Bidi.auto(m.supervisorName)));
+    }
+    if (m.supervisorPhone.isNotEmpty) {
+      lines.add(_l10n.deviceLockSupervisorPhone(Bidi.ltr(m.supervisorPhone)));
+    }
+    final at = m.requestCreatedAtMs;
+    if (at != null) {
+      final hours = (widget.now?.call() ?? DateTime.now())
+          .difference(DateTime.fromMillisecondsSinceEpoch(at))
+          .inHours;
+      if (hours >= 1) lines.add(_l10n.deviceLockWaitingHours(hours));
+    }
+    final hasPhone = m.supervisorPhone.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final line in lines)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.xs),
+            child: Text(
+              line,
+              textAlign: TextAlign.center,
+              style: tt.bodyMedium?.copyWith(color: colorScheme.onSurface),
+            ),
+          ),
+        const SizedBox(height: TashilSpacing.sm),
+        OutlinedButton.icon(
+          key: const Key('device_lock_call'),
+          onPressed: _callSupervisor,
+          icon: const Icon(Icons.call_rounded),
+          label: Text(
+            hasPhone
+                ? _l10n.deviceLockCallSupervisor
+                : _l10n.deviceLockCallSupport,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final boundModel = (widget.boundDeviceModel != null && widget.boundDeviceModel!.trim().isNotEmpty)
+    final boundModel =
+        (widget.boundDeviceModel != null &&
+            widget.boundDeviceModel!.trim().isNotEmpty)
         ? widget.boundDeviceModel!
         : 'جهاز معتمد سابق';
 
@@ -141,32 +226,37 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
     final sem = theme.extension<TashilSemanticColors>();
     // TAS-349: kit dialog shape and colours from the theme; the lock is a
     // warning (not an error); text from the textTheme; theme buttons.
-    Widget deviceRow(IconData icon, Color iconColor, String label, String value) =>
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    Widget deviceRow(
+      IconData icon,
+      Color iconColor,
+      String label,
+      String value,
+    ) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Icon(icon, color: iconColor, size: 18),
-                const SizedBox(width: TashilSpacing.sm),
-                Text(label, style: tt.labelLarge),
-              ],
-            ),
-            const SizedBox(height: TashilSpacing.xs),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 26),
-              child: Text(
-                value,
-                style: tt.bodyMedium?.copyWith(color: colorScheme.onSurface),
-              ),
-            ),
+            Icon(icon, color: iconColor, size: 18),
+            const SizedBox(width: TashilSpacing.sm),
+            Text(label, style: tt.labelLarge),
           ],
-        );
+        ),
+        const SizedBox(height: TashilSpacing.xs),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 26),
+          child: Text(
+            value,
+            style: tt.bodyMedium?.copyWith(color: colorScheme.onSurface),
+          ),
+        ),
+      ],
+    );
 
     return PopScope(
       canPop: false,
       child: Dialog(
-        child: Padding(
+        // TAS-457: the supervisor block makes it taller; scroll on short screens.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(TashilSpacing.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -179,7 +269,8 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
                 ),
                 child: Icon(
                   Icons.phonelink_lock_rounded,
-                  color: sem?.onWarningContainer ??
+                  color:
+                      sem?.onWarningContainer ??
                       colorScheme.onTertiaryContainer,
                   size: 36,
                 ),
@@ -194,7 +285,9 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
               Text(
                 'عزيزي المندوب، هذا الحساب مصرح له بالعمل فقط من خلال جهازك المعتمد المسجل مسبقاً لدى النظام.',
                 textAlign: TextAlign.center,
-                style: tt.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+                style: tt.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: TashilSpacing.md),
               Container(
@@ -230,8 +323,14 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
               Text(
                 'إذا قمت بتغيير هاتفك أو استبداله، يمكنك إرسال طلب لفك ارتباط جهازك القديم ليتم اعتماده من قِبل الإدارة.',
                 textAlign: TextAlign.center,
-                style: tt.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                style: tt.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
+              if (_contactBlock(tt, colorScheme) case final block?) ...[
+                const SizedBox(height: TashilSpacing.md),
+                block,
+              ],
               const SizedBox(height: TashilSpacing.lg),
               // Mandatory unbind-request button (not dismissible).
               if (_isChecking)
@@ -258,8 +357,8 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
                       _isSubmitting
                           ? _l10n.deviceLockSubmitting
                           : (_isPending
-                              ? _l10n.deviceLockPendingUnbindButton
-                              : _l10n.deviceLockSendUnbindButton),
+                                ? _l10n.deviceLockPendingUnbindButton
+                                : _l10n.deviceLockSendUnbindButton),
                     ),
                   ),
                 ),

@@ -67,6 +67,7 @@ async function callLogin(payload) {
       status: e.code,
       reason: e.details && e.details.reason,
       inactiveReason: e.details && e.details.inactiveReason,
+      details: e.details,
     }}};
   }
 }
@@ -117,6 +118,32 @@ test("TAS-450: a pending delegate gets inactiveReason pending_review; wrong ID g
   const wrong = await callLogin({phone, nationalId: "29009999999999", deviceId: "e2e-device-450", deviceModel: "E2E"});
   assert.equal(wrong.body.error && wrong.body.error.reason, "bad_credentials");
   assert.equal(wrong.body.error.inactiveReason, undefined);
+});
+
+test("TAS-457: a delegate on a new device gets the company supervisor's phone", async () => {
+  const fs = admin.firestore();
+  const phone = "01022221111";
+  const nid = "29002221110099";
+  await fs.doc("organizations/o8/companies/c8").set({name: "C8"});
+  await fs.doc("organizations/o8/companies/c8/delegates/e2e-457").set({
+    phoneNumber: phone,
+    nationalityID: nid,
+    organizationUID: "o8",
+    companyUID: "c8",
+    status: "active",
+    fullName: "Delegate 457",
+  });
+  await fs.doc("users/e2e-457-hr").set({role: "hr", companyId: "c8", phone: "01099990000", fullName: "HR 457", createdAt: 200});
+  await fs.doc("users/e2e-457-sup").set({role: "supervisor", companyUID: "c8", phoneNumber: "01088880000", fullName: "Sup 457", createdAt: 100});
+  await fs.doc("users/e2e-457-chain").set({role: "organization_admin", companyUID: "c8", phoneNumber: "01077770000", createdAt: 1});
+  await fs.doc("users/e2e-457-other").set({role: "supervisor", companyUID: "c9", phoneNumber: "01066660000", createdAt: 1});
+
+  const first = await callLogin({phone, nationalId: nid, deviceId: "e2e-457-device-A", deviceModel: "E2E"});
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  const second = await callLogin({phone, nationalId: nid, deviceId: "e2e-457-device-B", deviceModel: "E2E"});
+  assert.equal(second.body.error && second.body.error.reason, "device_mismatch");
+  assert.equal(second.body.error.details.supervisorPhone, "01088880000");
+  assert.equal(second.body.error.details.supervisorName, "Sup 457");
 });
 
 test("wrong national ID is refused by delegateLoginV2", async () => {

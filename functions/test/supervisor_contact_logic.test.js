@@ -1,0 +1,43 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {pickSupervisorContact, isSupervisorContactCandidate} = require("../lib/supervisor_contact_logic");
+
+// TAS-457: the phone shown to a delegate locked on a new device.
+const sup = (id, data) => ({id, data: {role: "supervisor", phoneNumber: "0100" + id, ...data}});
+
+test("roles: company supervisor, company admin and HR count; chain/super admin and support do not", () => {
+  for (const role of ["supervisor", "company_supervisor", "company_admin", "company-admin", "admin", "hr", "HR"]) {
+    assert.equal(isSupervisorContactCandidate({role, phoneNumber: "0100"}), true, role);
+  }
+  for (const role of ["organization_admin", "super_admin", "superadmin", "technical_support", "delegate", ""]) {
+    assert.equal(isSupervisorContactCandidate({role, phoneNumber: "0100"}), false, role);
+  }
+});
+
+test("suspended or inactive staff and staff with no phone are skipped", () => {
+  assert.equal(isSupervisorContactCandidate({role: "hr", phone: "0100", isActive: false}), false);
+  assert.equal(isSupervisorContactCandidate({role: "hr", phone: "0100", status: "suspended"}), false);
+  assert.equal(isSupervisorContactCandidate({role: "hr"}), false);
+  assert.equal(isSupervisorContactCandidate({role: "hr", phone: "0100"}), true);
+});
+
+test("the name on the delegate doc wins, then the oldest, then no createdAt, then id", () => {
+  const docs = [
+    sup("c", {createdAt: 100, fullName: "Old"}),
+    sup("b", {createdAt: 300, fullName: "Named"}),
+    sup("a", {}),
+  ];
+  assert.deepEqual(pickSupervisorContact(docs, " Named "), {name: "Named", phone: "0100b"});
+  assert.deepEqual(pickSupervisorContact(docs, ""), {name: "Old", phone: "0100c"});
+  assert.deepEqual(pickSupervisorContact([sup("z", {}), sup("y", {})], ""), {name: "", phone: "0100y"});
+});
+
+test("phone falls back to `phone`; duplicates from the two queries count once", () => {
+  const doc = {id: "x", data: {role: "hr", phone: "0111", name: "HR"}};
+  assert.deepEqual(pickSupervisorContact([doc, doc], ""), {name: "HR", phone: "0111"});
+});
+
+test("no supervisor means no contact", () => {
+  assert.equal(pickSupervisorContact([], "X"), null);
+  assert.equal(pickSupervisorContact([{id: "d", data: {role: "organization_admin", phone: "1"}}], ""), null);
+});

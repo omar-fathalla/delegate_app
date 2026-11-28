@@ -93,10 +93,13 @@ class AuthError extends AuthState {
   final String message;
   final String? code;
 
-  const AuthError({required this.message, this.code});
+  /// TAS-457: set for `device_mismatch` (who to call, since when).
+  final DeviceMismatchFailure? deviceMismatch;
+
+  const AuthError({required this.message, this.code, this.deviceMismatch});
 
   @override
-  List<Object> get props => [message, code ?? ''];
+  List<Object> get props => [message, code ?? '', deviceMismatch ?? ''];
 }
 
 class AuthDeviceMismatchState extends AuthState {

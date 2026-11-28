@@ -3275,6 +3275,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deviceLockTitle => 'تنبيه أمان: الحساب مقترن بجهاز آخر';
 
   @override
+  String deviceLockSupervisorName(String name) {
+    return 'المشرف: $name';
+  }
+
+  @override
+  String deviceLockSupervisorPhone(String phone) {
+    return 'رقمه: $phone';
+  }
+
+  @override
+  String deviceLockWaitingHours(int hours) {
+    return 'الطلب مستني بقاله $hours ساعة';
+  }
+
+  @override
+  String get deviceLockCallSupervisor => 'كلّم المشرف';
+
+  @override
+  String get deviceLockCallSupport => 'كلّم الدعم الفني';
+
+  @override
   String get deviceLockPendingUnbindButton => 'طلب فك ارتباط قيد المراجعة';
 
   @override

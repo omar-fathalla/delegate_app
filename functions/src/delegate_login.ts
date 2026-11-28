@@ -30,6 +30,7 @@ import {
   isStaffAccountRecord,
   deviceMismatchDetails,
 } from "./delegate_login_logic";
+import {pickSupervisorContact} from "./supervisor_contact_logic";
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 
@@ -183,7 +184,11 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       "failed-precondition",
       "This account is bound to another device.",
       // TAS-367: who to call and how long the request has waited.
-      deviceMismatchDetails(decision.primary, deviceDecision.requestCreatedAtMs),
+      // TAS-457: the phone comes from the company's supervisor / HR account.
+      deviceMismatchDetails(
+        await mismatchContact(decision.primary),
+        deviceDecision.requestCreatedAtMs,
+      ),
     );
   }
 
@@ -230,6 +235,32 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     delegateIds: decision.ids,
     otpRequired: otpEnforcement,
   };
+}
+
+/**
+ * TAS-457: the company supervisor / HR a delegate locked on a new device
+ * should call. Read only on the mismatch path; any error keeps the old
+ * answer (the name on the delegate doc, no phone) so sign-in never breaks.
+ */
+async function mismatchContact(
+  primary: DelegateCandidate,
+): Promise<{supervisorName?: string; supervisorPhone?: string}> {
+  const fallback = {supervisorName: primary.supervisorName, supervisorPhone: primary.supervisorPhone};
+  if (!primary.companyId) return fallback;
+  try {
+    const users = admin.firestore().collection("users");
+    const [byUid, byId] = await Promise.all([
+      users.where("companyUID", "==", primary.companyId).limit(50).get(),
+      users.where("companyId", "==", primary.companyId).limit(50).get(),
+    ]);
+    const docs = [...byUid.docs, ...byId.docs].map((doc) => ({id: doc.id, data: doc.data()}));
+    const contact = pickSupervisorContact(docs, primary.supervisorName ?? "");
+    if (!contact) return fallback;
+    return {supervisorName: contact.name || primary.supervisorName, supervisorPhone: contact.phone};
+  } catch (error) {
+    console.error("delegateLoginV2 supervisor contact lookup failed", primary.id);
+    return fallback;
+  }
 }
 
 /** Server switch. Missing doc / read error => false so login stays open. */
