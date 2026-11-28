@@ -127,6 +127,32 @@ run_supervisor_delegate() {
   done
 }
 
+# TAS-414: company supervisor journey (seed-fake-supervisor-alpha, the staff
+# account of TASHIL_MAESTRO_DEV_PHONE), on an Android emulator only. One login
+# for the 8 files (file 1); the seed resets its own fake data first and the
+# check afterwards proves the server wrote the delegate's leave / unbind
+# decision notifications in this run (TAS-371) and that no renewal request
+# was written.
+run_company_supervisor() {
+  if [[ "${MAESTRO_DEVICE_ID:-}" != emulator-* ]]; then
+    return 0
+  fi
+  local seed_out start flow
+  if ! seed_out="$(cd functions && node scripts/seed-supervisor-journey-data.js --project tashil-dev --apply 2>&1)"; then
+    echo "$seed_out" | tee -a "$LOG"
+    FAILED_FLOWS+=("seed-supervisor-journey-data.js")
+    return 0
+  fi
+  echo "$seed_out" | tee -a "$LOG"
+  start="$(echo "$seed_out" | sed -n 's/^run start //p')"
+  for flow in maestro/flows/dev-supervisor-[1-8]-*.yaml; do
+    run_one "$@" "${MAESTRO_ARGS[@]}" "$flow"
+  done
+  if ! (cd functions && node scripts/seed-supervisor-journey-data.js --project tashil-dev --check "$start") 2>&1 | tee -a "$LOG"; then
+    FAILED_FLOWS+=("seed-supervisor-journey-data.js --check")
+  fi
+}
+
 # TAS-410: one failed flow no longer stops the others; the run still fails
 # at the end and names every failed flow.
 FAILED_FLOWS=()
@@ -141,6 +167,7 @@ if [[ -n "${MAESTRO_DEVICE_ID:-}" ]]; then
     maestro/flows/dev-staff-navigation-logout.yaml
   run_delegate --device "$MAESTRO_DEVICE_ID"
   run_supervisor_delegate --device "$MAESTRO_DEVICE_ID"
+  run_company_supervisor --device "$MAESTRO_DEVICE_ID"
   run_marketing --device "$MAESTRO_DEVICE_ID"
 else
   run_one "${MAESTRO_ARGS[@]}" maestro/flows/dev-staff-navigation-logout.yaml

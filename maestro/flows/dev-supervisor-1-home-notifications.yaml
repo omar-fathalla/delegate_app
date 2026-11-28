@@ -1,0 +1,49 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-414 company supervisor journey 1/8: login, home, notifications, menu.
+# Account: seed-fake-supervisor-alpha (company supervisor of Fake Company
+# Alpha, org seed-fake-hr-org), from TASHIL_MAESTRO_DEV_PHONE / _SECRET.
+# The only login of the run; files 2-7 keep the session.
+
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: ../subflows/login-staff.yaml
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+
+- extendedWaitUntil:
+    visible: "[\\s\\S]*مشرف الشركة[\\s\\S]*"
+    timeout: 60000
+- assertVisible: "[\\s\\S]*Fake Company Alpha[\\s\\S]*"
+
+- tapOn: "الإشعارات"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*الإشعارات[\\s\\S]*"
+    timeout: 30000
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+
+# The whole menu; settings is the last item (AGENTS.md menu order).
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- assertVisible: "الملف الشخصي"
+- assertVisible: "طلبات اشتراك واعتماد المناديب"
+- assertVisible: "تجديد المناديب"
+- assertVisible: "سجل الحضور والانصراف"
+- assertVisible: "[\\s\\S]*طلبات الإجازات والأعذار"
+- assertVisible: "مسير الرواتب والعمولات"
+- assertVisible: "[\\s\\S]*طلبات فك وربط الأجهزة"
+- assertVisible: "تدقيق الأمان ومكافحة الاحتيال"
+- assertVisible: "الصور والزيارات الميدانية"
+- assertVisible: "سجل تعديلات الحضور والانصراف"
+- assertVisible: "المهام"
+- assertVisible: "أذونات التصوير"
+- assertVisible: "لائحة الغرامات والجزاءات"
+- assertVisible: "نظام الغرامات والمخالفات"
+- assertVisible: "الإعدادات"
+- pressKey: back
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
