@@ -96,6 +96,7 @@ dependencies:
   bloc_concurrency: ^0.3.0
   material_ui: ^1.11.1
   cupertino_ui: ^1.1.7
+  flutter_secure_storage: ^10.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

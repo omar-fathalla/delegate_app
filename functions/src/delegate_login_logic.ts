@@ -539,12 +539,22 @@ export type DeviceBindingAction =
 /** TAS-261: prefix of the new Android id (Settings.Secure.ANDROID_ID). */
 export const ANDROID_ID_PREFIX = "aid_";
 
+/** TAS-409: prefix of the iOS id kept in the Keychain (`ikc_` + first IDFV). */
+export const IOS_KEYCHAIN_PREFIX = "ikc_";
+
+/** An iOS identifierForVendor: a plain UUID with no prefix. */
+const IDFV_PATTERN = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i;
+
+export function isIdfv(id: string): boolean {
+  return IDFV_PATTERN.test(id);
+}
+
 export function decideDeviceBinding(input: {
   storedDeviceId: string;
   requestedDeviceId: string;
   approvedRequestId: string | null;
   pendingRequestId: string | null;
-  /** TAS-261: the app's old Android Build.ID, sent next to the new id. */
+  /** TAS-261: the app's old Android Build.ID (TAS-409: or the iOS IDFV), sent next to the new id. */
   legacyDeviceId?: string;
 }): DeviceBindingAction {
   const stored = input.storedDeviceId.trim();
@@ -557,6 +567,21 @@ export function decideDeviceBinding(input: {
   if (stored && stored !== requested && legacy && stored === legacy &&
       !stored.startsWith(ANDROID_ID_PREFIX) && requested.startsWith(ANDROID_ID_PREFIX)) {
     return {action: "bind", deviceId: requested, consumeRequestId: null};
+  }
+  // TAS-409: an iOS binding on the IDFV moves once to the Keychain id. Only a
+  // plain IDFV moves (never aid_, ikc_, uuid_ or a Build.ID), and only when the
+  // app proves it is that install: the same IDFV as legacy, or an ikc_ id made
+  // from the bound IDFV (made on an earlier install of the same phone).
+  if (stored && stored !== requested && isIdfv(stored) &&
+      requested.startsWith(IOS_KEYCHAIN_PREFIX) &&
+      (stored === legacy || requested === IOS_KEYCHAIN_PREFIX + stored)) {
+    return {action: "bind", deviceId: requested, consumeRequestId: null};
+  }
+  // TAS-409: an old build (or a Keychain error) on the same install sends the
+  // IDFV the bound ikc_ id was made from. Allow it and keep the ikc_ binding.
+  if (stored.startsWith(IOS_KEYCHAIN_PREFIX) && isIdfv(requested) &&
+      stored === IOS_KEYCHAIN_PREFIX + requested) {
+    return {action: "allow", deviceId: stored};
   }
   if (!stored) {
     return {
