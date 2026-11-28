@@ -32,6 +32,7 @@ const staff = {
   "orgadmin": {role: "organization-admin", organizationUID: ORG},
   "orgadmin2": {role: "organization-admin", organizationUID: ORG2},
   "sa": {role: "super-admin"},
+  "tech": {role: "technical_support"},
 };
 
 let env;
@@ -260,6 +261,71 @@ describe("TAS-397: chain admin and global staff", () => {
     await assertFails(updateDoc(ref, {status: "rejected", fixedBy: "sa", fixedAt: serverTimestamp()}));
     await assertSucceeds(updateDoc(ref, {
       status: "rejected", rejectReason: "الفرع مكانه صح", fixedBy: "sa", fixedAt: serverTimestamp(),
+    }));
+  });
+});
+
+// TAS-428 (user decision 28 Nov): the super admin reviews a report when the
+// company has no supervisor; rules cannot test "no supervisor", so it may
+// decide an open report of any company, with the supervisor's fields.
+describe("TAS-428: the super admin decides an open report", () => {
+  test("reads open reports (doc and the open/forwarded list)", async () => {
+    await seedReport("d50", "open");
+    await assertSucceeds(getDoc(doc(staffDb("sa"), `${C}/d50_${BR}`)));
+    await assertSucceeds(getDocs(query(collection(staffDb("sa"), C), where("status", "in", ["open", "forwarded"]))));
+  });
+
+  test("forwards an open report", async () => {
+    await seedReport("d51", "open");
+    await assertSucceeds(updateDoc(doc(staffDb("sa"), `${C}/d51_${BR}`), {
+      status: "forwarded", reviewedBy: "sa", reviewedByName: "سوبر أدمن", reviewedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+  });
+
+  test("rejects an open report only with a reason", async () => {
+    await seedReport("d52", "open");
+    const ref = doc(staffDb("sa"), `${C}/d52_${BR}`);
+    await assertFails(updateDoc(ref, {status: "rejected", reviewedBy: "sa", reviewedAt: serverTimestamp()}));
+    await assertSucceeds(updateDoc(ref, {
+      status: "rejected", rejectReason: "مكان الفرع صح", reviewedBy: "sa", reviewedAt: serverTimestamp(),
+    }));
+  });
+
+  test("of another company too (no supervisor check in rules)", async () => {
+    await seedReport("d53", "open", {companyUID: CO2});
+    await assertSucceeds(updateDoc(doc(staffDb("sa"), `${C}/d53_${BR}`), {
+      status: "forwarded", reviewedBy: "sa", reviewedAt: serverTimestamp(),
+    }));
+  });
+
+  test("same limits as the supervisor: own signature, review fields only, no open -> fixed", async () => {
+    await seedReport("d54", "open");
+    const ref = doc(staffDb("sa"), `${C}/d54_${BR}`);
+    await assertFails(updateDoc(ref, {status: "forwarded", reviewedBy: "sup", reviewedAt: serverTimestamp()}));
+    await assertFails(updateDoc(ref, {status: "forwarded", reviewedBy: "sa", reviewedAt: serverTimestamp(), lat: 1}));
+    await assertFails(updateDoc(ref, {status: "forwarded", reviewedBy: "sa"}));
+    await assertFails(updateDoc(ref, {status: "fixed", fixedBy: "sa", fixedAt: serverTimestamp()}));
+  });
+
+  test("technical support, the chain admin and HR still cannot decide an open report", async () => {
+    await seedReport("d55", "open");
+    for (const uid of ["tech", "orgadmin", "hr"]) {
+      await assertFails(updateDoc(doc(staffDb(uid), `${C}/d55_${BR}`), {
+        status: "forwarded", reviewedBy: uid, reviewedAt: serverTimestamp(),
+      }));
+    }
+  });
+
+  test("the chain admin still cannot read an open report", async () => {
+    await seedReport("d56", "open");
+    await assertFails(getDoc(doc(staffDb("orgadmin"), `${C}/d56_${BR}`)));
+  });
+
+  test("the super admin still closes a forwarded report", async () => {
+    await seedReport("d57", "forwarded");
+    await assertSucceeds(updateDoc(doc(staffDb("sa"), `${C}/d57_${BR}`), {
+      status: "fixed", fixedBy: "sa", fixedAt: serverTimestamp(),
     }));
   });
 });

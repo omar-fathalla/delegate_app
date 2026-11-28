@@ -58,3 +58,47 @@ test("the delegate's rejection carries the reason", () => {
   assert.match(n.doc.body, /إنت بعيد/);
   assert.equal(n.doc.reportStatus, "rejected");
 });
+
+// TAS-428: a company with no active supervisor → the super admins review it.
+test("withFallback: the primary list when it has anyone, else the fallback", () => {
+  assert.deepEqual(L.withFallback(["a"], ["sa"]), ["a"]);
+  assert.deepEqual(L.withFallback([], ["sa"]), ["sa"]);
+  assert.deepEqual(L.withFallback([], []), []);
+});
+
+const SA = [
+  {uid: "sa1", role: "super-admin"},
+  {uid: "sa2", role: "superAdmin"},
+  {uid: "sa-off", role: "super_admin", status: "suspended"},
+  {uid: "tech", role: "technical_support"},
+];
+
+test("TAS-428: no supervisor at all → the active super admins (not tech support)", () => {
+  assert.deepEqual(L.staffWithSuperAdminFallback([], L.COMPANY_SUPERVISOR_ROLES, SA), ["sa1", "sa2"]);
+  // HR and a supervisor-delegate are no supervisors either.
+  assert.deepEqual(L.staffWithSuperAdminFallback(
+    [{uid: "hr", role: "hr"}, {uid: "del", role: "delegate"}], L.COMPANY_SUPERVISOR_ROLES, SA), ["sa1", "sa2"]);
+});
+
+test("TAS-428: an active supervisor → the supervisor only, no super admin", () => {
+  assert.deepEqual(L.staffWithSuperAdminFallback(
+    [{uid: "sup", role: "supervisor"}, {uid: "gone", role: "admin", isActive: false}],
+    L.COMPANY_SUPERVISOR_ROLES, SA), ["sup"]);
+});
+
+test("TAS-428: only an isActive:false (or suspended) supervisor → the super admins", () => {
+  assert.deepEqual(L.staffWithSuperAdminFallback(
+    [{uid: "gone", role: "supervisor", isActive: false}, {uid: "off", role: "company-admin", status: "suspended"}],
+    L.COMPANY_SUPERVISOR_ROLES, SA), ["sa1", "sa2"]);
+});
+
+test("TAS-428: the forward fallback is unchanged (chain admin, else super admins)", () => {
+  assert.deepEqual(L.staffWithSuperAdminFallback(
+    [{uid: "oa", role: "organization-admin"}], L.CHAIN_ADMIN_ROLES, SA), ["oa"]);
+  assert.deepEqual(L.staffWithSuperAdminFallback([], L.CHAIN_ADMIN_ROLES, SA), ["sa1", "sa2"]);
+});
+
+test("TAS-428: texts do not say the company supervisor decided (the super admin may have)", () => {
+  assert.doesNotMatch(L.textFor("forwarded", "chain_admins", open).body, /مشرف الشركة/);
+  assert.doesNotMatch(L.textFor("forwarded", "delegate", open).body, /المشرف/);
+});

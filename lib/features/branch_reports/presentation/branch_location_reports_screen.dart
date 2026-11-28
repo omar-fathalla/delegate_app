@@ -43,8 +43,9 @@ abstract final class BranchReportsScreenTexts {
   static const String noPermission = 'الشاشة دي لمشرف الشركة وأدمن السلسلة بس.';
 }
 
-/// Reports a staff member works on: the company supervisor decides open
-/// ones (forward / reject), the chain admin and global staff close
+/// Reports a staff member works on: the company supervisor (and the super
+/// admin, for a company with no supervisor: TAS-428) decides open ones
+/// (forward / reject), the chain admin and global staff close
 /// forwarded ones after editing the branch by hand. HR and delegates with
 /// position supervisor see nothing here (user decision 28 Nov).
 class BranchLocationReportsScreen extends StatelessWidget {
@@ -140,12 +141,14 @@ class _ReportCard extends StatelessWidget {
   final BranchLocationReportRepository repository;
 
   bool get _canDecide =>
-      kind == BranchReportViewer.companySupervisor &&
+      (kind == BranchReportViewer.companySupervisor ||
+          kind == BranchReportViewer.superAdmin) &&
       report.status == BranchReportStatus.open;
 
   bool get _canClose =>
       (kind == BranchReportViewer.chainAdmin ||
-          kind == BranchReportViewer.globalStaff) &&
+          kind == BranchReportViewer.globalStaff ||
+          kind == BranchReportViewer.superAdmin) &&
       report.status == BranchReportStatus.forwarded;
 
   static String _meters(double m) => m >= 1000
@@ -432,9 +435,8 @@ class BranchReportMapPage extends StatelessWidget {
           radius: report.branchRadius!,
           strokeWidth: 2,
           strokeColor: Theme.of(context).colorScheme.primary,
-          fillColor: Theme.of(
-            context,
-          ).colorScheme.primary.withValues(alpha: 0.12),
+          fillColor: Theme.of(context).colorScheme.primary
+              .withValues(alpha: 0.12),
         ),
     };
     return Scaffold(

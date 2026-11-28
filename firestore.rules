@@ -2754,6 +2754,8 @@ service cloud.firestore {
       }
 
       // Company supervisor: open -> forwarded | rejected (with a reason).
+      // Super admin too, for any company (TAS-428, user decision 28 Nov: it
+      // reviews when a company has no supervisor, which rules cannot test).
       // Chain admin / global staff: forwarded -> fixed | rejected.
       // The delegate's fields never change here (affectedKeys).
       function blrStaffUpdateOk() {
@@ -2771,7 +2773,8 @@ service cloud.firestore {
             && a.get('rejectReason', '').size() > 0
             && a.get('rejectReason', '').size() <= 500);
         return reasonOk && (
-          (r in companyAdminRoles() && co != '' && co == b.get('companyUID', '')
+          (((r in companyAdminRoles() && co != '' && co == b.get('companyUID', ''))
+              || r in superAdminRoleList())
             && from == 'open' && to in ['forwarded', 'rejected']
             && keys.hasOnly(['status', 'reviewedBy', 'reviewedByName',
               'reviewedAt', 'rejectReason', 'updatedAt'])
