@@ -1,0 +1,55 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 3/5: tasks. The shared task (assignedTo "all")
+# says it is marked for this delegate only, and «ابدأ» is saved as this
+# delegate's own progress (tasks/<id>/completions/<uid>, TAS-368): after
+# leaving and reopening, the next step is «خلّصت», read back from the server.
+# Data: seed-delegate-journey-data.js resets both tasks to pending.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "المهام(\\n.*)?"
+- extendedWaitUntil:
+    visible: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    timeout: 30000
+- assertVisible: ".*مهمتي \\(تجريبي TAS-410\\).*"
+
+# Shared task: start it.
+- tapOn: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+- extendedWaitUntil:
+    visible: ".*دي مهمة للكل.*"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "ابدأ المهمة"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "ابدأ المهمة"
+- extendedWaitUntil:
+    visible: "خلّصت المهمة"
+    timeout: 15000
+- tapOn: "رجوع|Back"
+
+# Reopen: the started state must come back from the server (TAS-411).
+- extendedWaitUntil:
+    visible: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    timeout: 30000
+- tapOn: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+- scrollUntilVisible:
+    element: "خلّصت المهمة"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "رجوع|Back"
+
+# Own task: start it.
+- tapOn: ".*مهمتي \\(تجريبي TAS-410\\).*"
+- scrollUntilVisible:
+    element: "ابدأ المهمة"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "ابدأ المهمة"
+- extendedWaitUntil:
+    visible: "خلّصت المهمة"
+    timeout: 15000
+- tapOn: "رجوع|Back"

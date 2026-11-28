@@ -1,0 +1,13 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410: the M31 delegate (dlg_dev_test_1) is in three chains, so after
+# login the app asks which one. The journey uses «إنجايزر تجريبي DEV»
+# (org_dev_test), where seed-delegate-journey-data.js writes its data.
+- runFlow:
+    when:
+      visible: "اختر المؤسسة"
+    commands:
+      - tapOn: "إنجايزر تجريبي DEV"
+- extendedWaitUntil:
+    visible: "الرئيسية(\\n.*)?"
+    timeout: 60000

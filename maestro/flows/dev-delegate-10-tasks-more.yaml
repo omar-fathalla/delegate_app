@@ -1,0 +1,134 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 10: tasks beyond journey 3: list filters,
+# notes, a proof photo from the gallery (the runner pushes the fake image
+# first, so it is the newest one), and finishing both tasks (the shared
+# one only for this delegate, TAS-368).
+# Data: seed-delegate-journey-data.js resets both tasks to pending.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "المهام(\\n.*)?"
+- extendedWaitUntil:
+    visible: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    timeout: 30000
+
+# Filters.
+- tapOn: "المنجزة.*"
+- tapOn: "الكل.*"
+- tapOn: "المفتوحة.*"
+
+# Own task: start if needed, add a note and a proof, then finish.
+- tapOn: ".*مهمتي \\(تجريبي TAS-410\\).*"
+- scrollUntilVisible:
+    element: "ابدأ المهمة|خلّصت المهمة"
+    direction: DOWN
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "ابدأ المهمة"
+    commands:
+      # Wait for the start to be saved (TAS-411 confirms it) before
+      # finishing; a finish sent while the start is still in flight is lost.
+      - tapOn:
+          text: "ابدأ المهمة"
+          waitToSettleTimeoutMs: 500
+      - extendedWaitUntil:
+          visible: ".*تم تحديث المهمة بنجاح.*"
+          timeout: 20000
+      # The snackbar sits over «خلّصت المهمة» at the bottom: a tap while it
+      # shows lands on the snackbar.
+      - extendedWaitUntil:
+          notVisible: ".*تم تحديث المهمة بنجاح.*"
+          timeout: 20000
+      - extendedWaitUntil:
+          visible: "خلّصت المهمة"
+          timeout: 20000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # «إرفاق صورة أخرى» once an earlier run saved a proof.
+      - scrollUntilVisible:
+          element: "إرفاق إثبات|إرفاق صورة أخرى"
+          direction: DOWN
+          timeout: 15000
+      - tapOn: "إرفاق إثبات|إرفاق صورة أخرى"
+      - tapOn: "اختيار من المعرض.*"
+      - extendedWaitUntil:
+          visible: "Photo taken on .*"
+          timeout: 20000
+      - tapOn:
+          text: "Photo taken on .*"
+          index: 0
+      - runFlow:
+          when:
+            visible: "Add.*|إضافة.*|Done|تم"
+          commands:
+            - tapOn: "Add.*|إضافة.*|Done|تم"
+      # «حفظ إثبات العمل», or «حفظ التعديلات» once the task is started.
+      - scrollUntilVisible:
+          element: "حفظ إثبات العمل|حفظ التعديلات"
+          direction: DOWN
+          timeout: 30000
+      - tapOn: "حفظ إثبات العمل|حفظ التعديلات"
+      # Saved: the save button goes away.
+      - extendedWaitUntil:
+          notVisible: "حفظ إثبات العمل|حفظ التعديلات"
+          timeout: 30000
+- scrollUntilVisible:
+    element: "خلّصت المهمة"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "خلّصت المهمة"
+- extendedWaitUntil:
+    notVisible: "خلّصت المهمة"
+    timeout: 20000
+- tapOn: "رجوع|Back"
+
+# Shared task: finish it (this delegate's own completion).
+- tapOn: "الكل.*"
+- tapOn: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+- scrollUntilVisible:
+    element: "ابدأ المهمة|خلّصت المهمة"
+    direction: DOWN
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "ابدأ المهمة"
+    commands:
+      # Wait for the start to be saved (TAS-411 confirms it) before
+      # finishing; a finish sent while the start is still in flight is lost.
+      - tapOn:
+          text: "ابدأ المهمة"
+          waitToSettleTimeoutMs: 500
+      - extendedWaitUntil:
+          visible: ".*تم تحديث المهمة بنجاح.*"
+          timeout: 20000
+      # The snackbar sits over «خلّصت المهمة» at the bottom: a tap while it
+      # shows lands on the snackbar.
+      - extendedWaitUntil:
+          notVisible: ".*تم تحديث المهمة بنجاح.*"
+          timeout: 20000
+      - extendedWaitUntil:
+          visible: "خلّصت المهمة"
+          timeout: 20000
+- scrollUntilVisible:
+    element: "خلّصت المهمة"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "خلّصت المهمة"
+- extendedWaitUntil:
+    notVisible: "خلّصت المهمة"
+    timeout: 20000
+- tapOn: "رجوع|Back"
+
+# Both are under «المنجزة» now.
+- tapOn: "المنجزة.*"
+- extendedWaitUntil:
+    visible: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    timeout: 20000
+- assertVisible: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+- tapOn: "رجوع|Back"

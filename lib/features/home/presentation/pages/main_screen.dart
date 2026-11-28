@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -289,7 +290,11 @@ class _MainScreenState extends State<MainScreen> {
 
                 // M3: the badge sits on the icon, not on the 48dp button
                 // corner (it was far from the bell, and under the DEV ribbon).
-                return IconButton(
+                // TAS-410: a fixed id for Maestro; with unread items the
+                // button's text is the badge count, not «الإشعارات».
+                return tashilMaestroDevSemantics(
+                  identifier: 'tashil_notifications_button',
+                  child: IconButton(
                     key: const Key('header_notifications_button'),
                     icon: Badge(
                       key: const Key('header_notifications_badge'),
@@ -301,6 +306,7 @@ class _MainScreenState extends State<MainScreen> {
                     onPressed: () {
                       context.push('/notifications', extra: delegate);
                     },
+                  ),
                 );
               },
             ),

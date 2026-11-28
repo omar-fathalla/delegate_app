@@ -1,0 +1,25 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410: right after dev-delegate-geo-checkin.yaml (same emulator, same
+# day, GPS still inside «Fake Branch Beta»), a second check-in at the same
+# branch is refused. The app refuses it itself (same rule as the server's
+# `same_branch_today` in attendance_callables_logic.ts), so the request
+# never reaches delegateCheckIn; the server side of the rule is covered by
+# functions/test/attendance_callables_logic.test.js.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- tapOn: "الحضور(\\n.*)?"
+- extendedWaitUntil:
+    visible: "تسجيل الحضور"
+    timeout: 60000
+# The location spinner keeps the screen busy until the short snackbar is
+# gone; do not wait for it to settle, or the message is missed.
+- tapOn:
+    text: "تسجيل الحضور"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: ".*لا يمكن تكرار زيارة نفس الفرع في نفس اليوم.*"
+    timeout: 90000
+# Still not checked in.
+- assertVisible: "تسجيل الحضور"
