@@ -63,7 +63,11 @@ async function callLogin(payload) {
     const result = await fnExports.delegateLoginV2.run(payload, {rawRequest: {ip: "127.0.0.1", headers: {}}});
     return {status: 200, body: {result}};
   } catch (e) {
-    return {status: 400, body: {error: {status: e.code, reason: e.details && e.details.reason}}};
+    return {status: 400, body: {error: {
+      status: e.code,
+      reason: e.details && e.details.reason,
+      inactiveReason: e.details && e.details.inactiveReason,
+    }}};
   }
 }
 
@@ -91,6 +95,28 @@ test("delegateLoginV2 -> custom token -> 1.14.3 self-read query and own doc get"
   await assert.rejects(getDocs(query(collectionGroup(db, "delegates"), where("phoneNumber", "in", ["01099990000"]))));
   await assert.rejects(updateDoc(doc(db, "organizations/o1/companies/c1/delegates/e2e-del"), {nationalityID: "1"}));
   await signOut(auth);
+});
+
+test("TAS-450: a pending delegate gets inactiveReason pending_review; wrong ID gets none", async () => {
+  const fs = admin.firestore();
+  const phone = "01044443333";
+  const nid = "29004443332211";
+  await fs.doc("organizations/o7/companies/c7").set({name: "C7"});
+  await fs.doc("organizations/o7/companies/c7/delegates/e2e-pending-450").set({
+    phoneNumber: phone,
+    nationalityID: nid,
+    organizationUID: "o7",
+    companyUID: "c7",
+    status: "pending",
+    fullName: "Pending 450",
+  });
+  const pending = await callLogin({phone, nationalId: nid, deviceId: "e2e-device-450", deviceModel: "E2E"});
+  assert.equal(pending.body.error && pending.body.error.reason, "account_inactive");
+  assert.equal(pending.body.error.inactiveReason, "pending_review");
+
+  const wrong = await callLogin({phone, nationalId: "29009999999999", deviceId: "e2e-device-450", deviceModel: "E2E"});
+  assert.equal(wrong.body.error && wrong.body.error.reason, "bad_credentials");
+  assert.equal(wrong.body.error.inactiveReason, undefined);
 });
 
 test("wrong national ID is refused by delegateLoginV2", async () => {
@@ -130,6 +156,8 @@ test("cross-company suspended profile blocks delegateLoginV2 for entire identity
   });
   assert.notEqual(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.error && r.body.error.reason, "account_inactive");
+  // TAS-450: the reason travels next to account_inactive.
+  assert.equal(r.body.error.inactiveReason, "admin_suspend");
 });
 
 test("suspended profile on another phone with same national id blocks login", async () => {
@@ -201,4 +229,5 @@ test("subscription_expired on another phone with same national id blocks login",
   });
   assert.notEqual(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.error && r.body.error.reason, "account_inactive");
+  assert.equal(r.body.error.inactiveReason, "subscription_expired");
 });
