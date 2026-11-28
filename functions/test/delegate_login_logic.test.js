@@ -393,7 +393,22 @@ test("TAS-450: evaluateCandidates returns the highest-priority reason across pro
     {...base, id: "c", status: "suspended", statusReason: "billing_cycle_reset"},
   ]);
   assert.equal(globalBlock.outcome, "inactive");
-  assert.equal(globalBlock.inactiveReason, "subscription_expired");
+  // Review: only the same-phone profile (c, billing) explains the refusal.
+  assert.equal(globalBlock.inactiveReason, "billing_cycle_reset");
+
+  const otherPhoneOnly = logic.evaluateCandidates([
+    {...base, id: "a", status: "active", phoneMatchesLogin: true},
+    {...base, id: "b", status: "suspended", holds: {admin_suspend: {at: "x"}}, phoneMatchesLogin: false},
+  ]);
+  assert.equal(otherPhoneOnly.outcome, "inactive");
+  assert.equal(otherPhoneOnly.inactiveReason, "other");
+
+  // A shadow hold that differs from statusReason: the hold wins (as in the app).
+  const shadow = logic.inactiveReasonForCandidate({
+    ...base, id: "s", status: "suspended", statusReason: "subscription_expired",
+    holds: {billing_cycle_reset: {at: "x"}},
+  });
+  assert.equal(shadow, "billing_cycle_reset");
 
   const blocked = logic.evaluateCandidates([{...base, id: "a", status: "blocked"}]);
   assert.equal(blocked.inactiveReason, "other");

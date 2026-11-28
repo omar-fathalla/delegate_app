@@ -265,5 +265,6 @@ test("subscription_expired on another phone with same national id blocks login",
   });
   assert.notEqual(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.error && r.body.error.reason, "account_inactive");
-  assert.equal(r.body.error.inactiveReason, "subscription_expired");
+  // TAS-450 review: the expired profile is on another phone, so no reason.
+  assert.equal(r.body.error.inactiveReason, "other");
 });
