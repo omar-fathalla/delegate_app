@@ -3,7 +3,8 @@
  * event (a retried event writes nothing new), go to the company's
  * supervisors (not HR, not a supervisor-delegate), then to the chain admin
  * (super admin when the chain has none) and the delegate, and the branch is
- * never touched. Fake data only.
+ * never touched. TAS-428: a company with no active supervisor → the super
+ * admins. Fake data only.
  *
  *   npm run test:rules:tas397-branch-reports-notify
  */
@@ -48,6 +49,17 @@ test("notifications per event, once; the branch stays as it was", {skip: !live},
 
   // Fixed: the delegate only.
   assert.equal(await notifyReport(db, "tas397-d1_tas397-b1", "e4", fwd, {...fwd, status: "fixed"}), 1);
+
+  // TAS-428: a company with no supervisor (only an isActive:false one) →
+  // the active super admins hear about the new report, not the chain admin.
+  await db.doc("users/tas428-sup-off").set({role: "supervisor", companyUID: "tas428-co",
+    organizationUID: "tas397-org-b", isActive: false, fake: true});
+  await db.doc("users/tas428-sa-off").set({role: "super-admin", status: "suspended", fake: true});
+  const openNoSup = {...open, companyUID: "tas428-co", organizationUID: "tas397-org-b",
+    branchId: "tas428-b3", delegateId: "tas428-d3"};
+  assert.equal(await notifyReport(db, "tas428-d3_tas428-b3", "e5", undefined, openNoSup), 1);
+  assert.equal(await notifyReport(db, "tas428-d3_tas428-b3", "e5", undefined, openNoSup), 0, "retry");
+  assert.deepEqual(await forDoc("tas428-d3_tas428-b3"), ["tas397-sa"]);
 
   const b = (await db.doc("branches/tas397-b1").get()).data();
   assert.deepEqual({lat: b.latitude, lng: b.longitude, r: b.geofenceRadius}, {lat: 30, lng: 31, r: 100});

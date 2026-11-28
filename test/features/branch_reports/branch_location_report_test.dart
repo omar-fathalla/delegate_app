@@ -179,6 +179,10 @@ void main() {
       );
       expect(
         BranchReportViewer.of(_person('a', role: UserRole.superAdmin)),
+        BranchReportViewer.superAdmin,
+      );
+      expect(
+        BranchReportViewer.of(_person('t', role: UserRole.technicalSupport)),
         BranchReportViewer.globalStaff,
       );
       expect(
@@ -299,9 +303,8 @@ void main() {
         isTrue,
       );
       expect(
-        RegExp(
-          r'state\.outsideGeofence[\s\S]{0,80}_showOutsideGeofence',
-        ).hasMatch(src),
+        RegExp(r'state\.outsideGeofence[\s\S]{0,80}_showOutsideGeofence')
+            .hasMatch(src),
         isTrue,
       );
       expect(src, contains('showGeofenceRefusalSnackBar('));
@@ -389,6 +392,62 @@ void main() {
           .get();
       expect(doc.get('status'), 'rejected');
       expect(doc.get('rejectReason'), 'مكان الفرع صح');
+    });
+
+    testWidgets(
+      'super admin (TAS-428) sees an open report of any company and forwards it',
+      (tester) async {
+        final db = await seeded('open');
+        await tester.pumpWidget(
+          _app(
+            BranchLocationReportsScreen(
+              viewer: _person('sa', role: UserRole.superAdmin, company: ''),
+              showAppBar: false,
+              repository: BranchLocationReportRepository(firestore: db),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('فرع أ'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('branch_report_reject_d1_br-a')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('branch_report_forward_d1_br-a')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(BranchReportsScreenTexts.forward).last);
+        await tester.pumpAndSettle();
+        final doc = await db
+            .collection(kBranchLocationReportsCollection)
+            .doc('d1_br-a')
+            .get();
+        expect(doc.get('status'), 'forwarded');
+        expect(doc.get('reviewedBy'), 'sa');
+        // Still listed (forwarded), now with the close actions.
+        expect(
+          find.byKey(const ValueKey('branch_report_fixed_d1_br-a')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('technical support sees no open report (forwarded only)', (
+      tester,
+    ) async {
+      final db = await seeded('open');
+      await tester.pumpWidget(
+        _app(
+          BranchLocationReportsScreen(
+            viewer: _person('ts', role: UserRole.technicalSupport, company: ''),
+            showAppBar: false,
+            repository: BranchLocationReportRepository(firestore: db),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('فرع أ'), findsNothing);
     });
 
     testWidgets('chain admin closes a forwarded report as fixed', (

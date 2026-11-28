@@ -1857,8 +1857,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
   String? get _prescribedAction {
     final v = officialViolationForTitle(widget.penalty.title);
     if (v == null) return null;
-    final action =
-        prescribedActionFor(v, repeated: widget.penalty.isRepeated);
+    final action = scheduleActionFor(v, repeated: widget.penalty.isRepeated);
     if (action == null) return null;
     if (widget.penalty.incidentDescription.contains(action)) return null;
     return action;
