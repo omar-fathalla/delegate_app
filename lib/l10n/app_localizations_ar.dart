@@ -3498,4 +3498,116 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get homeCurrentChain => 'السلسلة الحالية';
+
+  @override
+  String get delegateMsgBadCredentialsTitle => 'البيانات مش مظبوطة';
+
+  @override
+  String get delegateMsgBadCredentialsBody =>
+      'اتأكد من رقم الموبايل اللي الشركة سجّلتك بيه، والرقم القومي (14 رقم). لو مش فاكر الرقم، المشرف يعرفه';
+
+  @override
+  String get delegateMsgTooManyAttemptsTitle => 'استنى شوية';
+
+  @override
+  String get delegateMsgTooManyAttemptsBody =>
+      'جرّبت كذا مرة غلط، فالدخول اتقفل شوية علشان حماية حسابك. جرّب تاني بعد 15 دقيقة';
+
+  @override
+  String get delegateMsgNoInternetTitle => 'مفيش نت';
+
+  @override
+  String get delegateMsgNoInternetBody =>
+      'الدخول محتاج نت. شغّل البيانات أو الواي فاي وجرّب تاني';
+
+  @override
+  String get delegateMsgServerDownTitle => 'فيه مشكلة عندنا';
+
+  @override
+  String get delegateMsgServerDownBody => 'المشكلة مش منك. جرّب تاني بعد دقيقة';
+
+  @override
+  String get delegateMsgSlowNetworkTitle => 'النت بطيء';
+
+  @override
+  String get delegateMsgSlowNetworkBody => 'استنى ثواني وجرّب تاني';
+
+  @override
+  String get delegateMsgSuspendedTitle => 'حسابك موقوف';
+
+  @override
+  String get delegateMsgSuspendedBody =>
+      'الإدارة وقفت حسابك. كلّم المشرف بتاعك يعرّفك السبب';
+
+  @override
+  String get delegateMsgSubscriptionExpiredTitle => 'اشتراك شركتك خلص';
+
+  @override
+  String get delegateMsgSubscriptionExpiredBody =>
+      'حسابك مش موقوف بسببك. الشركة محتاجة تجدد الاشتراك، وأول ما تدفع هتقدر تدخل على طول';
+
+  @override
+  String get delegateMsgBillingCycleTitle => 'حسابك مستني تجديد';
+
+  @override
+  String get delegateMsgBillingCycleBody =>
+      'السلسلة بدأت فترة جديدة، والشركة لازم تجدد لك. كلّم المشرف';
+
+  @override
+  String get delegateMsgRejectedTitle => 'طلب تسجيلك اترفض';
+
+  @override
+  String get delegateMsgRejectedBody =>
+      'الإدارة رفضت الطلب. المشرف يقدر يعرّفك السبب ويقدّم تاني';
+
+  @override
+  String get delegateMsgAccountStoppedTitle => 'حسابك واقف';
+
+  @override
+  String get delegateMsgAccountStoppedBody =>
+      'حسابك مش شغال دلوقتي. كلّم المشرف بتاعك يعرّفك السبب';
+
+  @override
+  String get delegateMsgSignInAgainTitle => 'محتاج تدخل تاني';
+
+  @override
+  String get delegateMsgSignInAgainBody =>
+      'فيه تحديث في النظام. ادخل بنفس رقم الموبايل والرقم القومي';
+
+  @override
+  String get delegateMsgDeviceUnreadableTitle => 'فيه مشكلة في الموبايل';
+
+  @override
+  String get delegateMsgDeviceUnreadableBody =>
+      'اقفل التطبيق خالص وافتحه تاني. لو فضلت، كلّم الدعم';
+
+  @override
+  String get delegateMsgNotAllowedTitle => 'مش قادرين نفتح ده';
+
+  @override
+  String get delegateMsgNotAllowedBody =>
+      'ممكن حسابك اتغير. اخرج وادخل تاني، ولو فضلت كلّم الدعم';
+
+  @override
+  String get delegateMsgUnexpectedTitle => 'حصلت مشكلة';
+
+  @override
+  String delegateMsgUnexpectedBody(String code) {
+    return 'جرّب تاني. لو فضلت، كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String get delegateMsgActionRetry => 'جرّب تاني';
+
+  @override
+  String get delegateMsgActionContactSupervisor => 'كلّم المشرف';
+
+  @override
+  String get delegateMsgActionContactSupport => 'كلّم الدعم';
+
+  @override
+  String get delegateMsgActionSignInAgain => 'ادخل تاني';
+
+  @override
+  String get delegateMsgActionOk => 'تمام';
 }

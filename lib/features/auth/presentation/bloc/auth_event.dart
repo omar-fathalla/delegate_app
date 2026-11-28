@@ -77,10 +77,11 @@ class OrganizationSelected extends AuthEvent {
 }
 
 class HeldSessionDetected extends AuthEvent {
-  const HeldSessionDetected({this.message});
+  const HeldSessionDetected({this.message, this.messageKind});
 
   final String? message;
+  final DelegateMessage? messageKind;
 
   @override
-  List<Object> get props => [message ?? ''];
+  List<Object> get props => [message ?? '', messageKind?.name ?? ''];
 }

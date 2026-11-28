@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
 import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:delegate_app/features/auth/domain/repositories/auth_repository.dart';
@@ -61,8 +63,8 @@ class AuthRepositoryImpl implements AuthRepository {
       return Right(validDelegates);
     } on Failure catch (failure) {
       return Left(failure);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, st) {
+      return Left(reportUnexpected(e, st, 'loginDelegate'));
     }
   }
 
@@ -79,8 +81,8 @@ class AuthRepositoryImpl implements AuthRepository {
           .toList());
     } on Failure catch (failure) {
       return Left(failure);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, st) {
+      return Left(reportUnexpected(e, st, 'refreshDelegateProfiles'));
     }
   }
 
@@ -110,8 +112,8 @@ class AuthRepositoryImpl implements AuthRepository {
       return Right(validDelegates);
     } on Failure catch (failure) {
       return Left(failure);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, st) {
+      return Left(reportUnexpected(e, st, 'getDelegatesByPhone'));
     }
   }
 
@@ -124,7 +126,8 @@ class AuthRepositoryImpl implements AuthRepository {
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      debugPrint('auth cache: $e');
+      return const Left(CacheFailure(_cacheReadFailed));
     }
   }
 
@@ -136,7 +139,8 @@ class AuthRepositoryImpl implements AuthRepository {
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      debugPrint('auth cache: $e');
+      return const Left(CacheFailure(_cacheReadFailed));
     }
   }
 
@@ -151,7 +155,8 @@ class AuthRepositoryImpl implements AuthRepository {
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      debugPrint('auth cache: $e');
+      return const Left(CacheFailure(_cacheReadFailed));
     }
   }
 
@@ -163,7 +168,8 @@ class AuthRepositoryImpl implements AuthRepository {
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      debugPrint('auth cache: $e');
+      return const Left(CacheFailure(_cacheReadFailed));
     }
   }
 
@@ -175,7 +181,8 @@ class AuthRepositoryImpl implements AuthRepository {
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      debugPrint('auth cache: $e');
+      return const Left(CacheFailure(_cacheReadFailed));
     }
   }
 
@@ -237,8 +244,8 @@ class AuthRepositoryImpl implements AuthRepository {
       return Right(isValid);
     } on Failure catch (failure) {
       return Left(failure);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, st) {
+      return Left(reportUnexpected(e, st, 'verifyAdminPassword'));
     }
   }
 
@@ -255,8 +262,11 @@ class AuthRepositoryImpl implements AuthRepository {
       return Right(isValid);
     } on Failure catch (failure) {
       return Left(failure);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, st) {
+      return Left(reportUnexpected(e, st, 'verifyPhonePassword'));
     }
   }
 }
+
+/// TAS-449: no raw error text in a failure the delegate may see.
+const _cacheReadFailed = 'تعذر قراءة البيانات المحفوظة على الموبايل';

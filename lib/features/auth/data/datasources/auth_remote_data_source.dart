@@ -178,6 +178,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'تعذر قراءة معرّف هذا الجهاز. أعد فتح التطبيق وحاول مرة أخرى.',
           'invalid_device',
         );
+      case 'no_network':
+        return const AuthFailure(
+          'مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.',
+          'no_network',
+        );
+      case 'slow_network':
+        return const AuthFailure(
+          'النت بطيء. استنى ثواني وجرّب تاني.',
+          'slow_network',
+        );
       case 'invalid_phone':
         return const AuthFailure(
           'يرجى إدخال رقم موبايل صحيح',
@@ -362,17 +372,20 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } on Failure {
       rethrow;
     } on FirebaseException catch (e) {
-      throw ServerFailure(
-        'فشل في الاتصال بقاعدة البيانات. يرجى التحقق من الاتصال والمحاولة مرة أخرى. (${e.code})',
-      );
+      // TAS-449: no raw code in front of the delegate; the code picks the
+      // message (10.1 «مش قادرين نفتح ده» or 3.18 «فيه مشكلة عندنا»).
+      debugPrint('getDelegatesByPhone: ${e.code}');
+      throw e.code == 'permission-denied'
+          ? const AuthFailure('مش قادرين نفتح ده.', 'permission_denied')
+          : const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
     } catch (e) {
       final errStr = e.toString().toLowerCase();
       if (errStr.contains('timeout')) {
-        throw const ServerFailure('انتهت مهلة الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.');
+        throw const AuthFailure('النت بطيء. استنى ثواني وجرّب تاني.', 'slow_network');
       } else if (errStr.contains('socket') || errStr.contains('network') || errStr.contains('unavailable')) {
-        throw const ServerFailure('تعذر الاتصال بالإنترنت. يرجى التأكد من تشغيل البيانات أو الواي فاي والمحاولة ثانية.');
+        throw const AuthFailure('مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.', 'no_network');
       }
-      throw const ServerFailure('تعذر تسجيل الدخول حالياً. يرجى التأكد من صحة رقم الهاتف والمحاولة ثانية.');
+      throw const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
     }
   }
 

@@ -34,6 +34,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:delegate_app/features/auth/data/staff_password_reset_api.dart';
 import 'package:delegate_app/features/auth/domain/usecases/login.dart';
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 
 /// SharedPreferences key for the last account type picked on login.
 const kLoginModePrefKey = 'login_selected_mode';
@@ -961,8 +963,18 @@ class _LoginScreenState extends State<LoginScreen>
         delegate: state.delegate,
       );
     } else if (state is AuthError) {
+      final delegateMessage = delegateMessageForAuthCode(state.code);
       if (state.code == 'device_mismatch') {
         DeviceLockDialog.show(context, requestAlreadyFiled: true);
+      } else if (!WebRuntimePolicy.isWeb &&
+          !_isStaff &&
+          delegateMessage != null) {
+        // TAS-449: the delegate gets the cause, the fix and a button.
+        showDelegateMessage(
+          context,
+          delegateMessage,
+          problemCode: state.code == 'unexpected' ? state.message : null,
+        );
       } else if (!WebRuntimePolicy.isWeb) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
