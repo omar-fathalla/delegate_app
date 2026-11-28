@@ -16,6 +16,11 @@ val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
+// TAS-12: test-only opt-in (env ORG_GRADLE_PROJECT_allowDebugSignedRelease=true).
+// When set, every release is debug-signed, even if key.properties exists, so a
+// "debug-signed" test APK can never carry the upload key.
+val allowDebugSignedRelease =
+    (findProperty("allowDebugSignedRelease") as String?)?.toBoolean() == true
 
 // tashil-dev "Dev Maps Android key" — set locally (see android/README_MAPS_KEYS.md); never commit.
 fun loadDevMapsAndroidKey(): String? {
@@ -99,12 +104,11 @@ android {
 
     buildTypes {
         release {
-            // Without key.properties a release falls back to the debug cert. That is
-            // fine for dev-flavor smoke builds, but a prod release must never be
-            // debug-signed by accident (TAS-12): the guard on preProdReleaseBuild
-            // below fails it unless allowDebugSignedRelease=true is set (env ORG_GRADLE_PROJECT_allowDebugSignedRelease)
-            // (only the PR user-test APK workflow does that).
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            // Without key.properties (or with the test-only opt-in) a release is
+            // debug-signed. Fine for dev-flavor smoke builds, but a prod release must
+            // never be debug-signed by accident (TAS-12): the guard on
+            // preProdReleaseBuild below fails it unless allowDebugSignedRelease=true.
+            signingConfig = if (keystorePropertiesFile.exists() && !allowDebugSignedRelease) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
@@ -122,15 +126,13 @@ android {
 // TAS-12: a prod release (APK or AAB) must be signed with the upload key from
 // key.properties. Fail at execution time (not configuration) so debug and dev
 // builds are untouched. Never print the property values.
-val allowDebugSignedRelease =
-    (findProperty("allowDebugSignedRelease") as String?)?.toBoolean() == true
 // Resolved at configuration time so the doFirst below does not touch the Project API.
 val releaseStoreFile: File? =
     keystoreProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }?.let { file(it) }
 tasks.matching { it.name == "preProdReleaseBuild" }.configureEach {
     doFirst {
         if (allowDebugSignedRelease) {
-            logger.warn("TAS-12: prod release is debug-signed (allowDebugSignedRelease=true). Not for the store.")
+            logger.warn("TAS-12: prod release is debug-signed (allowDebugSignedRelease=true); key.properties is ignored. Not for the store.")
             return@doFirst
         }
         if (!keystorePropertiesFile.exists()) {

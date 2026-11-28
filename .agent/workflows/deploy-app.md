@@ -30,7 +30,7 @@ Without `key.properties` a prod release fails on purpose (TAS-12). For a local, 
 debug-signed prod APK:
 
 ```bash
-ORG_GRADLE_PROJECT_allowDebugSignedRelease=true flutter build apk --release --flavor prod
+ORG_GRADLE_PROJECT_allowDebugSignedRelease=true flutter build apk --release --flavor prod --dart-define=ENV=prod
 ```
 
 Dev release (internal QA only):

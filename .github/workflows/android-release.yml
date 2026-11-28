@@ -9,6 +9,10 @@ on:
         type: boolean
         default: false
 
+env:
+  # Public SHA-1 of the upload key reset on 2026-11-22 (TAS-12 / TAS-223). Not a secret.
+  UPLOAD_KEY_SHA1: "DE:FE:6A:AA:16:49:BB:E3:C2:C9:08:18:A2:61:9E:BA:92:B2:01:8A"
+
 permissions:
   contents: read
   actions: write  # needed only to prune old app-release artifacts
@@ -105,47 +109,40 @@ jobs:
             echo "::error::Decoded keystore is empty"; exit 1
           fi
 
-      # 6. إنشاء ملف key.properties ديناميكياً (القيم من env، ومابتتطبعش)
+      # 6. إنشاء ملف key.properties من env بنفس escaping بتاع java.util.Properties (TAS-442)،
+      # عشان أي backslash أو مسافة في الباسورد توصل للـ Gradle زي ما هي. القيم مابتتطبعش.
       - name: Create key.properties
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          for v in STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
-            if [ -z "${!v}" ]; then echo "::error::$v secret is empty"; exit 1; fi
-          done
-          {
-            echo "storePassword=$STORE_PASSWORD"
-            echo "keyPassword=$KEY_PASSWORD"
-            echo "keyAlias=$KEY_ALIAS"
-            echo "storeFile=upload-keystore.jks"
-          } > android/key.properties
+        run: python3 scripts/ci/write_key_properties.py android/key.properties upload-keystore.jks
 
-      # 6b. التأكد إن الـ keystore هو مفتاح الرفع الجديد (TAS-12 / TAS-223) وإن الباسوردات صح.
-      # البصمة دي عامة (شهادة CN=Tashil Employee، اتسجلت في Play Console)، مش سر.
-      # المفتاح القديم المكشوف 42:52:13:BF… لازم يفشل هنا.
-      - name: Verify upload key fingerprint
+      # 6b. التأكد إن الـ keystore هو مفتاح الرفع الجديد (TAS-12 / TAS-223): الـ alias فيه
+      # private key بيتفتح بـ KEY_PASSWORD، والبصمة هي المتوقعة. البصمة عامة (شهادة
+      # CN=Tashil Employee، اتسجلت في Play Console)، مش سر. المفتاح القديم 42:52:13:BF… بيفشل هنا.
+      - name: Verify upload key
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          EXPECTED_SHA1: "DE:FE:6A:AA:16:49:BB:E3:C2:C9:08:18:A2:61:9E:BA:92:B2:01:8A"
-        run: |
-          set -euo pipefail
-          if ! OUT=$(keytool -list -v -keystore android/app/upload-keystore.jks \
-                -storepass:env STORE_PASSWORD -alias "$KEY_ALIAS" 2>&1); then
-            echo "::error::keytool could not open the keystore with STORE_PASSWORD / KEY_ALIAS"; exit 1
-          fi
-          SHA1=$(printf '%s\n' "$OUT" | sed -n 's/^[[:space:]]*SHA1:[[:space:]]*//p' | head -n1 | tr -d '[:space:]')
-          if [ "$SHA1" != "$EXPECTED_SHA1" ]; then
-            echo "::error::Keystore SHA-1 is $SHA1, expected the new upload key $EXPECTED_SHA1"; exit 1
-          fi
-          echo "Upload key fingerprint OK: $SHA1"
+          EXPECTED_SHA1: ${{ env.UPLOAD_KEY_SHA1 }}
+        run: java scripts/ci/CheckUploadKey.java android/app/upload-keystore.jks
 
       # 7. بناء نسخة الـ App Bundle الموقعة
       - name: Build AAB
         run: flutter build appbundle --release --flavor prod --dart-define=ENV=prod
+
+      # 7b. الـ AAB الناتج لازم يكون موقّع بمفتاح الرفع نفسه قبل ما يتنشر كـ artifact أو يترفع.
+      - name: Verify AAB signature
+        run: |
+          set -euo pipefail
+          AAB=build/app/outputs/bundle/prodRelease/app-prod-release.aab
+          SHA1=$(keytool -printcert -jarfile "$AAB" | sed -n 's/^[[:space:]]*SHA1:[[:space:]]*//p' | head -n1 | tr -d '[:space:]')
+          if [ "$SHA1" != "$UPLOAD_KEY_SHA1" ]; then
+            echo "::error::AAB is signed with '$SHA1', expected the upload key $UPLOAD_KEY_SHA1"; exit 1
+          fi
+          echo "AAB signed with the upload key: $SHA1"
 
       # 8. رفع الملف الناتج كـ Artifact (لتتمكن من تحميله)
       - name: Upload Artifact
