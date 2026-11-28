@@ -85,7 +85,7 @@ android {
         create("release") {
             keyAlias = keystoreProperties.getProperty("keyAlias")
             keyPassword = keystoreProperties.getProperty("keyPassword")
-            storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+            storeFile = keystoreProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }?.let { file(it) }
             storePassword = keystoreProperties.getProperty("storePassword")
         }
         // Debug builds use the default ~/.android/debug.keystore (its SHA-1 is
@@ -99,6 +99,11 @@ android {
 
     buildTypes {
         release {
+            // Without key.properties a release falls back to the debug cert. That is
+            // fine for dev-flavor smoke builds, but a prod release must never be
+            // debug-signed by accident (TAS-12): the guard on preProdReleaseBuild
+            // below fails it unless allowDebugSignedRelease=true is set (env ORG_GRADLE_PROJECT_allowDebugSignedRelease)
+            // (only the PR user-test APK workflow does that).
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
@@ -110,6 +115,39 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+}
+
+// TAS-12: a prod release (APK or AAB) must be signed with the upload key from
+// key.properties. Fail at execution time (not configuration) so debug and dev
+// builds are untouched. Never print the property values.
+val allowDebugSignedRelease =
+    (findProperty("allowDebugSignedRelease") as String?)?.toBoolean() == true
+// Resolved at configuration time so the doFirst below does not touch the Project API.
+val releaseStoreFile: File? =
+    keystoreProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }?.let { file(it) }
+tasks.matching { it.name == "preProdReleaseBuild" }.configureEach {
+    doFirst {
+        if (allowDebugSignedRelease) {
+            logger.warn("TAS-12: prod release is debug-signed (allowDebugSignedRelease=true). Not for the store.")
+            return@doFirst
+        }
+        if (!keystorePropertiesFile.exists()) {
+            throw GradleException(
+                "TAS-12: android/key.properties is missing, so this prod release would be " +
+                    "debug-signed. Use the upload key (CI: android-release.yml), or pass " +
+                    "ORG_GRADLE_PROJECT_allowDebugSignedRelease=true for a test-only build."
+            )
+        }
+        val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+            .filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+        if (missing.isNotEmpty()) {
+            throw GradleException("TAS-12: key.properties has empty values for: ${missing.joinToString()}")
+        }
+        val storeFile = releaseStoreFile
+        if (storeFile == null || !storeFile.exists() || storeFile.length() == 0L) {
+            throw GradleException("TAS-12: keystore file from key.properties is missing or empty.")
         }
     }
 }

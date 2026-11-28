@@ -54,7 +54,9 @@ if (buildsProd && dartEnv != "prod") {
 
 ```bash
 flutter build apk --flavor dev --dart-define=ENV=dev
-flutter build apk --flavor prod
+# prod release محتاج android/key.properties (مفتاح الرفع، في CI بس). من غيره البيلد بيفشل (TAS-12).
+# لنسخة تست محلية: --flavor dev، أو اضطراري:
+ORG_GRADLE_PROJECT_allowDebugSignedRelease=true flutter build apk --flavor prod   # موقّعة debug، مش للمتجر
 ```
 
 توزيع يدوي لنسخة dev على Firebase App Distribution وبصمات SHA-1 لمحمد: `android/README_DEV_FLAVOR.md`.
