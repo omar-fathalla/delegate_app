@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -1142,20 +1143,7 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
 
       if (imageBytes == null) return;
 
-      final pdf = pw.Document();
-      final image = pw.MemoryImage(imageBytes);
-
-      pdf.addPage(
-        pw.Page(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(20),
-          build: (pw.Context context) {
-            return pw.Center(
-              child: pw.Image(image, fit: pw.BoxFit.contain),
-            );
-          },
-        ),
-      );
+      final pdf = buildInvoicePdf(imageBytes);
 
       final periodStr = DateFormat('yyyy-MM').format(_selectedPeriod);
       final docName = 'Invoice_${_showRemainingInvoice ? 'Remaining' : 'Total'}_$periodStr.pdf';
@@ -3127,4 +3115,24 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
       ),
     );
   }
+}
+
+/// One A4 page with the captured invoice image, for [Printing.layoutPdf].
+/// Kept top-level so the pdf / image packages can be tested without a
+/// printer (TAS-375).
+pw.Document buildInvoicePdf(Uint8List pngBytes) {
+  final pdf = pw.Document();
+  final image = pw.MemoryImage(pngBytes);
+  pdf.addPage(
+    pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(20),
+      build: (pw.Context context) {
+        return pw.Center(
+          child: pw.Image(image, fit: pw.BoxFit.contain),
+        );
+      },
+    ),
+  );
+  return pdf;
 }

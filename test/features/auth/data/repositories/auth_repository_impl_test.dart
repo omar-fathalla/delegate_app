@@ -213,7 +213,7 @@ void main() {
     );
 
     test(
-      'should return ServerFailure when an unexpected exception is thrown',
+      'unexpected exception: a short problem number, no raw text (TAS-449)',
       () async {
         // arrange
         mockRemoteDataSource.getDelegatesByPhoneStub = (_) =>
@@ -223,7 +223,10 @@ void main() {
         // assert
         expect(result, isA<Left<Failure, dynamic>>());
         final failure = (result as Left).value;
-        expect(failure, isA<ServerFailure>());
+        expect(failure, isA<AuthFailure>());
+        expect((failure as AuthFailure).code, 'unexpected');
+        expect(failure.message, matches(RegExp(r'^[A-Z2-9]{6}$')));
+        expect(failure.message, isNot(contains('Unexpected error')));
       },
     );
   });

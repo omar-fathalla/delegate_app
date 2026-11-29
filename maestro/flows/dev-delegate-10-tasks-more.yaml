@@ -65,9 +65,9 @@ appId: com.tashil.delegate.dev
           index: 0
       - runFlow:
           when:
-            visible: "Add.*|إضافة.*|Done|تم"
+            visible: "(Add|إضافة)( \\(?\\d+\\)?)?|Done|تم"
           commands:
-            - tapOn: "Add.*|إضافة.*|Done|تم"
+            - tapOn: "(Add|إضافة)( \\(?\\d+\\)?)?|Done|تم"
       # «حفظ إثبات العمل», or «حفظ التعديلات» once the task is started.
       - scrollUntilVisible:
           element: "حفظ إثبات العمل|حفظ التعديلات"

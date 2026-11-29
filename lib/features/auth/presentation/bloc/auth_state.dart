@@ -64,14 +64,29 @@ class AuthAuthenticated extends AuthState {
 class AuthUnauthenticated extends AuthState {
   final String? message;
 
+  /// The delegate message to show instead of [message] (TAS-449), with
+  /// [detail] (the administration's own reason for a forced sign-out).
+  final DelegateMessage? messageKind;
+  final String? detail;
+
   /// Set when the user confirmed logout. Listeners use this to go to `/login`
   /// once, without treating it as a restored anonymous session.
   final bool fromLogout;
 
-  const AuthUnauthenticated({this.message, this.fromLogout = false});
+  const AuthUnauthenticated({
+    this.message,
+    this.fromLogout = false,
+    this.messageKind,
+    this.detail,
+  });
 
   @override
-  List<Object> get props => [message ?? '', fromLogout];
+  List<Object> get props => [
+    message ?? '',
+    fromLogout,
+    messageKind?.name ?? '',
+    detail ?? '',
+  ];
 }
 
 class AuthError extends AuthState {

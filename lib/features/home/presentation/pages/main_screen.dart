@@ -346,6 +346,7 @@ class _MainScreenState extends State<MainScreen> {
         // Tab 0: Home (always initialized)
         DelegateHomeScreen(
           delegate: delegate,
+          memberships: _allDelegates,
           onNavigateToAttendance: () {
             setState(() {
               _currentIndex = 1;

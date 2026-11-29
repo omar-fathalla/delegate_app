@@ -1,0 +1,61 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// TAS-449 guard: no raw error reaches a delegate in the sign-in and session
+/// code (messages 1, 2 and 10). A string shown to the delegate must not
+/// carry `$e`, `${e.code}` or `e.toString()`, and a failure must not be built
+/// from an exception's own text or message. Debug and Crashlytics lines may.
+///
+/// TAS-451 widens [scope] to attendance, photos and the profile.
+const scope = [
+  'lib/features/auth',
+  'lib/core/services/session_management_service.dart',
+  'lib/core/messages',
+];
+
+final _forbidden = <RegExp>[
+  // An exception interpolated into a string literal: '... $e', '${error.code}'.
+  RegExp(
+    r'''['"][^'"\n]*\$\{?(e|err|error|ex)(?![A-Za-z0-9_])(\.(code|message|toString\(\)))?\}?[^'"\n]*['"]''',
+  ),
+  // A failure built from the exception itself.
+  RegExp(r'Failure\(\s*(e|err|error|ex)\.(toString\(\)|message)'),
+];
+
+bool _isLog(String line) => RegExp(
+  r'debugPrint|print\(|log\(|logOps|Crashlytics|recordError|reason:\s|_log\(',
+).hasMatch(line);
+
+void main() {
+  test('no raw error text in delegate sign-in and session messages', () {
+    final files = <File>[
+      for (final p in scope)
+        if (FileSystemEntity.isDirectorySync(p))
+          ...Directory(p)
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((f) => f.path.endsWith('.dart'))
+        else
+          File(p),
+    ];
+    expect(files, isNotEmpty);
+    final hits = <String>[];
+    for (final f in files) {
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        // A log call may wrap its text onto the next lines.
+        final around = [
+          for (var j = i - 2; j <= i; j++)
+            if (j >= 0) lines[j],
+        ].join(' ');
+        if (_isLog(around) || line.trimLeft().startsWith('//')) continue;
+        if (_forbidden.any((r) => r.hasMatch(line))) {
+          hits.add('${f.path}:${i + 1}: ${line.trim()}');
+        }
+      }
+    }
+    expect(hits, isEmpty, reason: hits.join('\n'));
+  });
+}

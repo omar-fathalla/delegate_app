@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
@@ -128,7 +129,7 @@ class SuperAdminHRSystemScreen extends StatelessWidget {
         },
       ),
       _HRModuleItem(
-        title: 'Live Tracking',
+        title: AppLocalizations.of(context)!.liveTrackingTitle,
         badgeLabel: 'مباشر',
         subtitle: 'المراقبة الحية لمواقع المناديب والمروجين على الخريطة، متابعة خطوط السير والتواجد في الفروع لحظياً.',
         icon: Icons.radar_rounded,

@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1851,6 +1852,17 @@ class _AdminPenaltyCard extends StatefulWidget {
 }
 
 class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
+  /// TAS-404: schedule action for this penalty, unless the old description
+  /// already carries it (penalties saved before the fix).
+  String? get _prescribedAction {
+    final v = officialViolationForTitle(widget.penalty.title);
+    if (v == null) return null;
+    final action = scheduleActionFor(v, repeated: widget.penalty.isRepeated);
+    if (action == null) return null;
+    if (widget.penalty.incidentDescription.contains(action)) return null;
+    return action;
+  }
+
   late bool _isExpanded;
 
   @override
@@ -2183,6 +2195,30 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+
+                // TAS-404: the schedule action (e.g. «block all») is no longer
+                // copied into the description, so it is looked up from the
+                // violation title + «مكررة» and shown read-only here.
+                if (_prescribedAction != null) ...[
+                  Row(
+                    key: const Key('penalty_details_prescribed_action'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.gavel_rounded,
+                          size: 18, color: colorScheme.primary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${AppLocalizations.of(context)!.prescribedActionLabel}: $_prescribedAction',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                 ],

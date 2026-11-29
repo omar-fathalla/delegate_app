@@ -11,6 +11,8 @@ import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/injection_container.dart';
 import 'package:go_router/go_router.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/config/routes/app_router.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/tashil_m3.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -111,6 +113,18 @@ class _SplashScreenState extends State<SplashScreen>
             return;
           }
           context.go('/login');
+          final kind = state.messageKind;
+          if (kind != null) {
+            // TAS-449: held or signed out by the administration.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final nav =
+                  appRouter.routerDelegate.navigatorKey.currentContext;
+              if (nav != null && nav.mounted) {
+                showDelegateMessage(nav, kind, detail: state.detail);
+              }
+            });
+            return;
+          }
           if (message != null &&
               message.isNotEmpty &&
               message != AuthBloc.freshSignInMessage) {

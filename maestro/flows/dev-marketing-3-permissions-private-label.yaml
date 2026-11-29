@@ -81,9 +81,8 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     notVisible: "تعديل مدة إذن التصوير"
     timeout: 15000
-# The search field takes focus back after dialogs close (keyboard reopens and
-# hides the bottom bar), see the TAS-393 review.
-- hideKeyboard
+# TAS-403: the search field no longer takes focus back after a dialog, so
+# the bottom bar is reachable without hideKeyboard.
 - tapOn: "Private Label\\n.*"
 - extendedWaitUntil:
     visible: "الأدوات"

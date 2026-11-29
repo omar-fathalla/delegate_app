@@ -33,6 +33,7 @@ const STAFF = {
   accA: {role: "accountant", companyUID: "coA", organizationUID: "o1"},
   bmA: {role: "branches_marketing", companyUID: "coA", organizationUID: "o1"},
   mkA: {role: "marketing", companyUID: "coA", organizationUID: "o1"},
+  mkA2: {role: "marketing", companyUID: "coA2", organizationUID: "o1"},
   orgAdm: {role: "organization_admin", companyUID: "", organizationUID: "o1"},
   hrA2: {role: "hr", companyUID: "coA2", organizationUID: "o1"},
   accA2: {role: "accountant", companyUID: "coA2", organizationUID: "o1"},
@@ -57,13 +58,56 @@ const FIELDS = {
     doc: "delegate_requests/dlgT",
     obj: "delegate_subscription_receipts/dlgT/receipt.jpg",
   },
+  // TAS-338: an old folder with no storage_upload_intents doc.
+  "no intent: delegates.profileImagePath": {
+    doc: "organizations/o1/companies/coA/delegates/dlgN",
+    obj: "delegate_documents/dlgN/personalPhoto_1.jpg",
+  },
+  // TAS-338 review: a pending request's own folder (no delegate record yet).
+  // The app reserves an intent for the request id before the upload.
+  "pending request folder: delegate_requests national ID": {
+    doc: "delegate_requests/reqP",
+    obj: "delegate_documents/reqP/national_id_front.jpg",
+  },
+  // TAS-338: dlgT added to a second company; its intent still names coA.
+  "second company: delegates.profileImagePath": {
+    doc: "organizations/o1/companies/coA2/delegates/dlgT",
+    // Same folder as the coA copy: Firestore read = either copy.
+    alsoDoc: "organizations/o1/companies/coA/delegates/dlgT",
+    obj: "delegate_documents/dlgT/personalPhoto_1.jpg",
+  },
 };
 
 // Firestore allows, storage cannot tell yet (see storage.rules TAS-331).
+// Firestore lets marketing read the whole chain, accountant / branches
+// marketing their company; storage cannot tell the chain yet (TAS-447).
 const KNOWN_GAP = new Set([
   "delegates.profileImagePath / documents[].documentPath|orgAdm",
   "delegates.profileImagePath / documents[].documentPath|mkA",
+  "delegates.profileImagePath / documents[].documentPath|mkA2",
   "delegate_requests.receiptImagePath|orgAdm",
+  "no intent: delegates.profileImagePath|hrA",
+  "no intent: delegates.profileImagePath|supA",
+  "no intent: delegates.profileImagePath|accA",
+  "no intent: delegates.profileImagePath|bmA",
+  "no intent: delegates.profileImagePath|mkA",
+  "no intent: delegates.profileImagePath|mkA2",
+  "no intent: delegates.profileImagePath|orgAdm",
+  "second company: delegates.profileImagePath|hrA2",
+  "second company: delegates.profileImagePath|accA2",
+  "second company: delegates.profileImagePath|mkA",
+  "second company: delegates.profileImagePath|mkA2",
+  "second company: delegates.profileImagePath|orgAdm",
+  "pending request folder: delegate_requests national ID|orgAdm",
+]);
+
+// Storage WIDER than Firestore, known since TAS-331 (Grok review of TAS-338):
+// a request folder's intent names the request's company, so its accountant
+// and branches marketing read a pending request's images. TAS-447 closes it.
+// The test fails if a new widening shows up or a listed one is gone.
+const KNOWN_WIDER = new Set([
+  "pending request folder: delegate_requests national ID|accA",
+  "pending request folder: delegate_requests national ID|bmA",
 ]);
 
 describe("TAS-331 storage read parity for delegate document paths", () => {
@@ -100,7 +144,15 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       await setDoc(doc(db, "delegate_requests/dlgT"), {organizationUID: "o1", companyUID: "coA",
         status: "pending", requestType: "new_delegate", supervisorUid: "supA", receiptImagePath: "x"});
       await setDoc(doc(db, "storage_upload_intents/dlgT"), {companyUID: "coA"});
-      for (const f of Object.values(FIELDS)) await uploadBytes(ref(ctx.storage(), f.obj), bytes);
+      await setDoc(doc(db, "delegate_requests/reqP"), {organizationUID: "o1", companyUID: "coA",
+        status: "pending", requestType: "new_delegate", supervisorUid: "someoneElse", orgCompanyCheck: "ok"});
+      await setDoc(doc(db, "storage_upload_intents/reqP"), {companyUID: "coA"});
+      await setDoc(doc(db, "organizations/o1/companies/coA/delegates/dlgN"),
+        {...base, uid: "dlgN", position: "delegate", profileImagePath: "delegate_documents/dlgN/personalPhoto_1.jpg"});
+      await setDoc(doc(db, "organizations/o1/companies/coA2/delegates/dlgT"),
+        {...base, companyUID: "coA2", uid: "dlgT", position: "delegate",
+          profileImagePath: "delegate_documents/dlgT/personalPhoto_1.jpg"});
+      for (const o of new Set(Object.values(FIELDS).map((f) => f.obj))) await uploadBytes(ref(ctx.storage(), o), bytes);
     });
   });
 
@@ -134,16 +186,22 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       matrix[field] = {};
       const gaps = [];
       const wider = [];
+      const stale = [];
       for (const p of PRINCIPALS) {
         const ctx = ctxFor(p);
-        const fs = await allowed(getDoc(doc(ctx.firestore(), f.doc)));
+        const fs = await allowed(getDoc(doc(ctx.firestore(), f.doc)))
+          || (f.alsoDoc ? await allowed(getDoc(doc(ctx.firestore(), f.alsoDoc))) : false);
         const st = await allowed(getBytes(ref(ctx.storage(), f.obj)));
         matrix[field][p] = {fs, st};
         if (fs && !st && !KNOWN_GAP.has(`${field}|${p}`)) gaps.push(p);
-        if (st && !fs) wider.push(p);
+        // TAS-338: a listed gap that no longer exists must leave the list.
+        if (KNOWN_GAP.has(`${field}|${p}`) && !(fs && !st)) stale.push(p);
+        if (st && !fs && !KNOWN_WIDER.has(`${field}|${p}`)) wider.push(p);
+        if (KNOWN_WIDER.has(`${field}|${p}`) && !(st && !fs)) stale.push(p);
       }
       assert.deepEqual(wider, [], `${field}: storage wider than Firestore for ${wider.join(", ")}`);
       assert.deepEqual(gaps, [], `${field}: Firestore allows but storage denies ${gaps.join(", ")}`);
+      assert.deepEqual(stale, [], `${field}: KNOWN_GAP / KNOWN_WIDER entries that no longer hold: ${stale.join(", ")}`);
     });
   }
 
