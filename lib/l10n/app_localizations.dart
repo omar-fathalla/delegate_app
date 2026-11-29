@@ -6612,6 +6612,30 @@ abstract class AppLocalizations {
   /// **'We do not have the location of {branch}, so we cannot save your attendance. Ask your supervisor to record it'**
   String delegateMsgBranchLocationMissingBody(String branch);
 
+  /// No description provided for @delegateMsgOfflineBranchUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch location not on this phone'**
+  String get delegateMsgOfflineBranchUnknownTitle;
+
+  /// No description provided for @delegateMsgOfflineBranchUnknownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no network, and this branch’s location is not saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you'**
+  String get delegateMsgOfflineBranchUnknownBody;
+
+  /// No description provided for @delegateMsgOfflineOpenSessionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A saved check-in is open'**
+  String get delegateMsgOfflineOpenSessionTitle;
+
+  /// No description provided for @delegateMsgOfflineOpenSessionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A check-in saved on the phone is still open. Check out first; both will be sent when the network is back'**
+  String get delegateMsgOfflineOpenSessionBody;
+
   /// No description provided for @delegateMsgAttendanceFailedTitle.
   ///
   /// In en, this message translates to:
