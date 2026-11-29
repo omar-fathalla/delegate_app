@@ -38,6 +38,20 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
   @override
   State<DelegateCameraCaptureScreen> createState() =>
       _DelegateCameraCaptureScreenState();
+
+  /// TAS-597: the capture screen on top, if any: its selected permission
+  /// and whether it holds photos not sent yet (a push alert must not throw
+  /// them away).
+  static ({String? permissionId, bool hasUnsentPhotos})? topSnapshot() {
+    if (_open.isEmpty) return null;
+    final top = _open.last;
+    return (
+      permissionId: top._selectedPermission?.uid,
+      hasUnsentPhotos: top._shots.isNotEmpty,
+    );
+  }
+
+  static final List<_DelegateCameraCaptureScreenState> _open = [];
 }
 
 class _DelegateCameraCaptureScreenState
@@ -100,6 +114,7 @@ class _DelegateCameraCaptureScreenState
   @override
   void initState() {
     super.initState();
+    DelegateCameraCaptureScreen._open.add(this);
     if (widget.initialPermission != null) {
       _selectedPermission = widget.initialPermission;
     }
@@ -162,6 +177,7 @@ class _DelegateCameraCaptureScreenState
 
   @override
   void dispose() {
+    DelegateCameraCaptureScreen._open.remove(this);
     _commentController.dispose();
     super.dispose();
   }

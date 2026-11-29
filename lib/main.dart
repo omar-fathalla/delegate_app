@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/features/photo_permission/presentation/pages/delegate_camera_capture_screen.dart';
 import 'package:delegate_app/core/logging/release_log_guard.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
@@ -202,11 +203,19 @@ void main() async {
       try {
         if (target.push) {
           // The top page: after `push`, `uri` still reports the base route.
-          final current = topPagePath(appRouter);
-          if (replacesCurrentPage(current, target)) {
-            appRouter.pushReplacement(target.location, extra: target.extra);
-          } else {
-            appRouter.push(target.location, extra: target.extra);
+          final top = DelegateCameraCaptureScreen.topSnapshot();
+          switch (pushOpenFor(
+            topPagePath(appRouter),
+            target,
+            topPermissionId: top?.permissionId,
+            topHasUnsentPhotos: top?.hasUnsentPhotos ?? false,
+          )) {
+            case PushOpen.none:
+              return;
+            case PushOpen.replace:
+              appRouter.pushReplacement(target.location, extra: target.extra);
+            case PushOpen.push:
+              appRouter.push(target.location, extra: target.extra);
           }
           if (target.permissionNotLoaded) {
             final ctx = appRouter.routerDelegate.navigatorKey.currentContext;

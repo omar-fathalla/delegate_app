@@ -180,29 +180,58 @@ void main() {
     });
   });
 
-  group('replacesCurrentPage (TAS-597)', () {
-    const camera = PushTarget('/photo-permissions/delegate', push: true);
-    const marketing = PushTarget(
-      '/photo-permissions/marketing?permissionId=b',
+  group('pushOpenFor (TAS-597)', () {
+    PushTarget camera(String id) => PushTarget(
+      '/photo-permissions/delegate',
+      extra: DelegateCameraArgs(
+        _viewer(UserRole.delegate),
+        initialPermission: _approved(id),
+      ),
       push: true,
     );
+    const cameraPath = '/photo-permissions/delegate';
 
-    test('a second alert on the open capture page replaces it', () {
+    test('from home or another page it is pushed', () {
+      expect(pushOpenFor('/home', camera('a')), PushOpen.push);
       expect(
-        replacesCurrentPage('/photo-permissions/delegate', camera),
-        isTrue,
-      );
-      expect(
-        replacesCurrentPage('/photo-permissions/marketing', marketing),
-        isTrue,
+        pushOpenFor(
+          '/photo-permissions/delegate',
+          const PushTarget('/photo-permissions/marketing?permissionId=b'),
+        ),
+        PushOpen.push,
       );
     });
 
-    test('from home or another page it is pushed', () {
-      expect(replacesCurrentPage('/home', camera), isFalse);
+    test('the same request already open: nothing', () {
       expect(
-        replacesCurrentPage('/photo-permissions/delegate', marketing),
-        isFalse,
+        pushOpenFor(cameraPath, camera('a'), topPermissionId: 'a'),
+        PushOpen.none,
+      );
+    });
+
+    test('another request on the open page replaces it', () {
+      expect(
+        pushOpenFor(cameraPath, camera('b'), topPermissionId: 'a'),
+        PushOpen.replace,
+      );
+      expect(
+        pushOpenFor(
+          '/photo-permissions/marketing',
+          const PushTarget('/photo-permissions/marketing?permissionId=b'),
+        ),
+        PushOpen.replace,
+      );
+    });
+
+    test('photos not sent yet are kept: pushed on top, not replaced', () {
+      expect(
+        pushOpenFor(
+          cameraPath,
+          camera('b'),
+          topPermissionId: 'a',
+          topHasUnsentPhotos: true,
+        ),
+        PushOpen.push,
       );
     });
   });
@@ -227,7 +256,7 @@ void main() {
     expect(topPagePath(router), '/photo-permissions/delegate');
     // A second alert on the open page replaces it: one page, one back.
     const second = PushTarget('/photo-permissions/delegate', push: true);
-    expect(replacesCurrentPage(topPagePath(router), second), isTrue);
+    expect(pushOpenFor(topPagePath(router), second), PushOpen.replace);
     router.pushReplacement(second.location);
     await t.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.matches.length, 2);

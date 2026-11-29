@@ -128,7 +128,8 @@ Future<PushTarget?> resolvePushTarget(
 /// message's sent time, so an old alert in the tray still opens); its target
 /// is dropped when a newer tap started meanwhile, or when resolving took
 /// longer than [maxAge]. Two pages on top of each other are avoided by
-/// [replacesCurrentPage], not by a time window.
+/// [pushOpenFor], not by a time window. A tap with no route also takes a
+/// ticket: the last tap wins (an older one still resolving is dropped).
 class PushTapGuard {
   PushTapGuard({
     DateTime Function()? clock,
@@ -158,11 +159,30 @@ String topPagePath(GoRouter router) {
   return Uri.parse(config.last.matchedLocation).path;
 }
 
-/// TAS-597: when the page on top is already [target]'s page (a second
-/// alert tapped while the first one's page is open), it is replaced instead
-/// of stacking a second copy.
-bool replacesCurrentPage(String currentPath, PushTarget target) =>
-    Uri.parse(target.location).path == currentPath;
+/// How a resolved push target is opened (TAS-597).
+enum PushOpen { push, replace, none }
+
+/// Decides how [target] opens given the page on top ([topPath]):
+/// - another page on top: `push` (back returns to it);
+/// - the same page for the same request ([topPermissionId]): nothing;
+/// - the same page holding photos not sent yet ([topHasUnsentPhotos]):
+///   `push`, so the photos stay one back away instead of being thrown away;
+/// - otherwise the same page is replaced, never stacked twice.
+PushOpen pushOpenFor(
+  String topPath,
+  PushTarget target, {
+  String? topPermissionId,
+  bool topHasUnsentPhotos = false,
+}) {
+  if (Uri.parse(target.location).path != topPath) return PushOpen.push;
+  final extra = target.extra;
+  final targetId = extra is DelegateCameraArgs
+      ? extra.initialPermission?.uid
+      : Uri.parse(target.location).queryParameters['permissionId'];
+  if (targetId != null && targetId == topPermissionId) return PushOpen.none;
+  if (topHasUnsentPhotos) return PushOpen.push;
+  return PushOpen.replace;
+}
 
 /// One tap's place in [PushTapGuard].
 class PushTapTicket {
