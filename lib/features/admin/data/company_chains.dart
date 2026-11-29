@@ -324,9 +324,9 @@ const String kCompanyChainUnavailableMessage =
     'السلسلة غير متاحة (غير موجودة أو مخفية). ارفض الطلب.';
 
 /// Approves one request: re-checks the chain, registers the company in it
-/// (idempotent, the requesting supervisor becomes an admin there), then
-/// marks the request approved. The Cloud Function then links every active
-/// delegate of the company to the chain.
+/// (idempotent), then marks the request approved. The Cloud Functions then
+/// make the requesting supervisor an admin there (TAS-521) and link every
+/// active delegate of the company to the chain.
 Future<void> approveCompanyChainRequest({
   required FirebaseFirestore firestore,
   required CompanyChainRequest request,
@@ -338,15 +338,6 @@ Future<void> approveCompanyChainRequest({
     orgIds: [request.organizationUID],
   );
   if (bad != null) throw StateError(kCompanyChainUnavailableMessage);
-  String supervisorPhone = '';
-  try {
-    final sup = await firestore
-        .collection('users')
-        .doc(request.supervisorUid)
-        .get();
-    supervisorPhone = (sup.data()?['phoneNumber'] ?? sup.data()?['phone'] ?? '')
-        .toString();
-  } catch (_) {}
   await ensureCompanyInChains(
     firestore: firestore,
     companyUID: request.companyUID,
@@ -354,8 +345,12 @@ Future<void> approveCompanyChainRequest({
     chains: {request.organizationUID: request.organizationName},
     supervisorUid: request.supervisorUid,
     supervisorName: request.supervisorName,
-    supervisorPhone: supervisorPhone,
+    supervisorPhone: '',
     requestId: request.id,
+    // TAS-521: the server (onCompanyChainRequestApproved) makes the
+    // supervisor an admin once the request is approved; technical support
+    // may not write admins (firestore.rules), so no role writes it here.
+    addSupervisorAdmin: false,
   );
   await firestore
       .collection(kCompanyChainRequestsCollection)

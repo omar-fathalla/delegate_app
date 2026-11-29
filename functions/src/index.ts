@@ -351,6 +351,7 @@ export {
   autoLinkOnUserStatus,
   reconcileCompanyChainLinksDaily,
 } from "./company_chain_autolink";
+export {onCompanyChainRequestApproved} from "./company_chain_request_admin";
 export {
   enforceSingleDelegatePublicId,
   enforceSingleDelegatePublicIdOnUser,
