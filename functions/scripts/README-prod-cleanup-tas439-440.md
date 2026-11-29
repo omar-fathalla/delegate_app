@@ -21,6 +21,7 @@
   - التقرير بيعدّ اللي حصل فعلًا: `deleted` و`skippedChanged` و`alreadyGone` (اتمسح من حد تاني) و`failed`.
   - ولو فيه `failed`، السكريبت بيخرج بكود 2.
 - **سجل المسح:** كل مسار بيتمسح فعلًا بيتكتب في `<backup>.deleted` أول ما يتمسح.
+  - لو الكتابة في السجل فشلت، المستند بيكون اتمسح خلاص. السكريبت بيطبع مساره على stderr، وبيعدّه في `logFailed`. ضيفه في `<backup>.deleted` بإيدك قبل أي rollback.
 - **`--expect=N`:**
   - إجباري مع `--apply` على الإنتاج، وN هو `toDelete` من الـ dry-run اللي المستخدم وافق عليه.
   - ولو العدد اتغير، السكريبت بيقف من غير ما يكتب حاجة، ولا حتى الـ backup.
@@ -75,7 +76,7 @@
    | --- | --- | --- |
    | `ghost` | مفيش نسخة حية للـ id ده | يتمسح |
    | `ghostLiveByUid` | فيه نسخة حية فيها `uid` == id، فالـ trigger هيشوفها | يتمسح |
-   | `ghostLiveNoUid` | فيه نسخة حية **من غير** `uid` | **يتساب** |
+   | `ghostLiveNoUid` | فيه نسخة حية **من غير** `uid` (تحت شركة أو برّه `companies`) | **يتساب** |
 
    - **ليه `ghostLiveNoUid` بيتساب:** مسحه هيخلي الـ trigger يفك ربط مندوب شغال، ويلغي جلساته (اتثبت على tashil-dev). ومساراته بتطلع في `keptLiveNoUid`، ومحتاج backfill لـ `uid` الأول.
 2. **الـ apply**، لو `toDelete > 0` وبموافقة المستخدم:
@@ -83,6 +84,8 @@
    - الـ backup فيه كمان `users/{id}` و`deviceBindings/{id}` لكل ghost هيتمسح (`related`).
 3. **الـ rollback:**
    - `... --rollback=<نفس الملف> --include-related`، وده بيعرض العدد.
+   - `--include-related` بيرجّع `users` و`deviceBindings` بتوع الـ ghosts اللي اتمسحت فعلًا بس.
+   - **الـ rollback يتعمل على طول بعد الـ apply، مش بعد أيام.** لأن أي ربط اتفك بعد كده عن قصد هيرجع.
    - وبعده نفس الأمر بـ `--apply`.
    - طلبات فك الربط اللي الـ trigger لغاها، والجلسات والـ claims اللي اتلغت، **مابترجعش**.
    - ولو الـ rollback اتعمل، الـ triggers بتاعة الإنشاء (`auditDelegateCreateOrgs` و`stampDelegateSource` و...) هتشتغل تاني.

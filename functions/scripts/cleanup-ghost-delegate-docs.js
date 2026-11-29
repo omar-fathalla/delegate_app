@@ -12,7 +12,9 @@
  * device binding and sessions. Backfill `uid` on that copy first.
  * The script deletes only delegate docs; the trigger may then delete
  * deviceBindings/{id} and (dev code) users/{id}: both are in the backup
- * ("related") and come back with --rollback ... --include-related.
+ * ("related") and come back with --rollback ... --include-related, only for
+ * ghosts this run really deleted. Run a rollback soon after the apply: a
+ * binding cleared later on purpose would otherwise come back.
  *
  * Default: dry run, prints COUNTS ONLY. --apply needs --backup=<file.json>
  * (written BEFORE any delete, outside the repo, never overwritten; holds
@@ -76,7 +78,7 @@ function authUidFor(id) {
  * has no phone), so a live copy without `uid` is missed and the delegate's
  * device binding, sessions (and on dev users/{id}) would be wiped.
  * @param {string} id
- * @param {{id: string, data: Record<string, unknown>}[]} copies other nested docs with this id
+ * @param {{id: string, data: Record<string, unknown>}[]} copies other docs (nested or not) with this id
  * @return {"ghost"|"ghostLiveByUid"|"ghostLiveNoUid"}
  */
 function classifyGhost(id, copies) {
@@ -94,10 +96,12 @@ async function findGhosts(db) {
   const nested = [];
   for (const doc of snap.docs) {
     const company = doc.ref.parent.parent;
-    if (!company || company.parent.id !== "companies") { counts.notNested++; continue; }
-    nested.push(doc);
+    // Every copy (nested or not) counts as a possible live copy of the id:
+    // the trigger looks for `uid` matches on any delegates path (TAS-440).
     if (!byId.has(doc.id)) byId.set(doc.id, []);
     byId.get(doc.id).push(doc);
+    if (!company || company.parent.id !== "companies") { counts.notNested++; continue; }
+    nested.push(doc);
   }
   for (const doc of nested) {
     counts.scanned++;
@@ -127,7 +131,10 @@ async function cleanup(db, opts) {
   const ids = [...new Set(ghosts.map((d) => d.id))];
   const related = [];
   for (const id of ids) {
-    related.push(await db.doc(`users/${id}`).get(), await db.doc(`deviceBindings/${authUidFor(id)}`).get());
+    const forPaths = ghosts.filter((d) => d.id === id).map((d) => d.ref.path);
+    for (const p of [`users/${id}`, `deviceBindings/${authUidFor(id)}`]) {
+      related.push({snap: await db.doc(p).get(), for: forPaths});
+    }
   }
   counts.backup = writeBackup(opts.backup, {project: opts.project, script: SCRIPT, docs: ghosts, related});
   Object.assign(counts, await deleteGuarded(db, ghosts, counts.backup));

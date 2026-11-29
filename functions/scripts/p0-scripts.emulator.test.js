@@ -425,3 +425,53 @@ test("guarded delete: a doc someone else deleted first is alreadyGone and rollba
   assert.equal((await db.doc(`${base}/n-2`).get()).exists, false, "not restored: this run did not delete it");
   fs.unlinkSync(file); fs.unlinkSync(`${file}.deleted`);
 });
+
+// TAS-440 follow-ups (Grok 13:43): related only for deleted ghosts, non-nested
+// live copies, a failed log append.
+test("ghost follow-ups: related restored only for deleted ghosts; non-nested live copy keeps the ghost; log failure is reported", {skip: !live}, async () => {
+  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = admin.firestore();
+  const fs = require("fs"); const p = require("path"); const os = require("os");
+  const B = "organizations/oF/companies/cF/delegates";
+  // Non-nested live copy without uid: its nested ghost is kept.
+  await db.doc("delegates/top-live").set({fullName: "Top", status: "active"});
+  await db.doc(`${B}/top-live`).set({boundDeviceId: "old"});
+  const dry = await ghostCleanup.cleanup(db, {apply: false, listKept: true});
+  assert.ok(dry.keptLiveNoUid.includes(`${B}/top-live`));
+
+  // Two ghosts with related docs; one changes before the delete (kept).
+  for (const id of ["f-del", "f-kept"]) {
+    await db.doc(`${B}/${id}`).set({boundDeviceId: "old"});
+    await db.doc(`users/${id}`).set({role: "delegate"});
+    await db.doc(`deviceBindings/${id}`).set({deviceId: `aid_${id}`});
+  }
+  const snaps = await Promise.all(["f-del", "f-kept"].map((id) => db.doc(`${B}/${id}`).get()));
+  const related = [];
+  for (const s of snaps) {
+    for (const x of [`users/${s.id}`, `deviceBindings/${s.id}`]) related.push({snap: await db.doc(x).get(), for: [s.ref.path]});
+  }
+  const file = p.join(os.tmpdir(), `ghost-rel-${Date.now()}.json`);
+  const abs = docBackup.writeBackup(file, {project: "demo", script: "cleanup-ghost-delegate-docs", docs: snaps, related});
+  await db.doc(`${B}/f-kept`).update({boundDeviceId: "changed"});
+  const del = await docBackup.deleteGuarded(db, snaps, abs);
+  assert.deepEqual([del.deleted, del.skippedChanged, del.logFailed], [1, 1, 0]);
+  for (const x of ["users/f-del", "deviceBindings/f-del", "users/f-kept", "deviceBindings/f-kept"]) await db.doc(x).delete();
+  const rb = await ghostCleanup.rollback(db, {file, apply: true, project: "demo", includeRelated: true});
+  assert.equal(rb.relatedForDeleted, 2);
+  assert.ok((await db.doc("users/f-del").get()).exists);
+  assert.ok((await db.doc("deviceBindings/f-del").get()).exists);
+  assert.equal((await db.doc("deviceBindings/f-kept").get()).exists, false, "kept ghost's binding does not come back");
+  assert.equal((await db.doc("users/f-kept").get()).exists, false);
+  fs.unlinkSync(file); fs.unlinkSync(`${file}.deleted`);
+
+  // The log cannot be written: the doc is still deleted and reported, not "failed".
+  await db.doc(`${B}/f-log`).set({boundDeviceId: "old"});
+  const s3 = await db.doc(`${B}/f-log`).get();
+  const file2 = p.join(os.tmpdir(), `ghost-log-${Date.now()}.json`);
+  const abs2 = docBackup.writeBackup(file2, {project: "demo", script: "cleanup-ghost-delegate-docs", docs: [s3]});
+  fs.chmodSync(`${abs2}.deleted`, 0o400);
+  const del2 = await docBackup.deleteGuarded(db, [s3], abs2);
+  assert.deepEqual([del2.deleted, del2.failed, del2.logFailed], [1, 0, 1]);
+  assert.deepEqual(del2.logFailedPaths, [`${B}/f-log`]);
+  fs.chmodSync(`${abs2}.deleted`, 0o600); fs.unlinkSync(file2); fs.unlinkSync(`${file2}.deleted`);
+});

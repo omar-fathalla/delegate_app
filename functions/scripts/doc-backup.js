@@ -75,9 +75,11 @@ function deletedLogPath(backupAbs) {
  * log next to it. Refuses an existing file for either.
  * `related` (TAS-440) are docs a trigger may delete or change because of
  * these deletes (users/{id}, deviceBindings/{id}); only existing ones are kept.
+ * Each one names, in `for`, the doc paths it belongs to: rollback restores it
+ * only when one of those was really deleted by this run.
  * @param {string} file
  * @param {{project?: string, script: string, docs: FirebaseFirestore.QueryDocumentSnapshot[],
- *   related?: FirebaseFirestore.DocumentSnapshot[]}} what
+ *   related?: {snap: FirebaseFirestore.DocumentSnapshot, for: string[]}[]}} what
  * @return {string} absolute path
  */
 function writeBackup(file, what) {
@@ -86,7 +88,7 @@ function writeBackup(file, what) {
   const body = JSON.stringify({
     project: what.project || "", script: what.script, takenAt: new Date().toISOString(),
     docs: what.docs.map(snapJson),
-    related: (what.related || []).filter((d) => d.exists).map(snapJson),
+    related: (what.related || []).filter((r) => r.snap.exists).map((r) => ({...snapJson(r.snap), for: r.for})),
   }, null, 2);
   for (const f of [abs, deletedLogPath(abs)]) {
     if (fs.existsSync(f)) throw new Error(`Refusing to overwrite existing backup file: ${f}`);
@@ -103,15 +105,14 @@ function writeBackup(file, what) {
  * @param {FirebaseFirestore.Firestore} db
  * @param {FirebaseFirestore.QueryDocumentSnapshot[]} docs
  * @param {string} [backupAbs] backup written by writeBackup
- * @return {Promise<{deleted: number, skippedChanged: number, alreadyGone: number, failed: number, failedPaths: string[]}>}
+ * @return {Promise<{deleted: number, skippedChanged: number, alreadyGone: number, failed: number, failedPaths: string[], logFailed: number, logFailedPaths: string[]}>}
  */
 async function deleteGuarded(db, docs, backupAbs) {
-  const out = {deleted: 0, skippedChanged: 0, alreadyGone: 0, failed: 0, failedPaths: []};
+  const out = {deleted: 0, skippedChanged: 0, alreadyGone: 0, failed: 0, failedPaths: [],
+    logFailed: 0, logFailedPaths: []};
   for (const d of docs) {
     try {
       await d.ref.delete({lastUpdateTime: d.updateTime});
-      out.deleted++;
-      if (backupAbs) fs.appendFileSync(deletedLogPath(backupAbs), `${d.ref.path}\n`);
     } catch (e) {
       // 9 = FAILED_PRECONDITION: changed since read, or deleted by someone
       // else (a missing doc fails the updateTime precondition too). 5 = NOT_FOUND.
@@ -120,6 +121,17 @@ async function deleteGuarded(db, docs, backupAbs) {
         else out.alreadyGone++;
       } else if (e && e.code === 5) out.alreadyGone++;
       else { out.failed++; out.failedPaths.push(d.ref.path); }
+      continue;
+    }
+    out.deleted++;
+    if (!backupAbs) continue;
+    try {
+      fs.appendFileSync(deletedLogPath(backupAbs), `${d.ref.path}\n`);
+    } catch (e) {
+      // The doc IS deleted; only the log line is missing. Say so loudly so
+      // it can be added to <backup>.deleted by hand before any rollback.
+      out.logFailed++; out.logFailedPaths.push(d.ref.path);
+      console.error(`deleted but NOT logged (add to ${deletedLogPath(backupAbs)}): ${d.ref.path}`);
     }
   }
   return out;
@@ -147,9 +159,11 @@ async function restoreBackup(db, opts) {
   }
   const deleted = new Set(fs.readFileSync(deletedLogPath(abs), "utf8").split("\n").filter(Boolean));
   const entries = saved.docs.filter((e) => deleted.has(e.path));
-  const related = opts.includeRelated ? (saved.related || []) : [];
+  // Related docs come back only for ghosts this run really deleted (TAS-440).
+  const related = opts.includeRelated ?
+    (saved.related || []).filter((r) => Array.isArray(r.for) && r.for.some((p) => deleted.has(p))) : [];
   const out = {inBackup: saved.docs.length, deletedByScript: entries.length, notDeletedByScript: saved.docs.length - entries.length,
-    relatedInBackup: (saved.related || []).length, missing: 0, existsNow: 0, restored: 0, failed: 0};
+    relatedInBackup: (saved.related || []).length, relatedForDeleted: related.length, missing: 0, existsNow: 0, restored: 0, failed: 0};
   for (const entry of [...entries, ...related]) {
     const ref = db.doc(entry.path);
     if ((await ref.get()).exists) { out.existsNow++; continue; }
