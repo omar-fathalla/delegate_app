@@ -10,6 +10,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
+// npm run test:e2e:tas492-admins sets TAS492_REQUIRE_EMULATOR: there a missing
+// emulator is a failure, not a silent skip (Grok review on #667, point 1).
+test("emulator present when required", () => {
+  if (process.env.TAS492_REQUIRE_EMULATOR === "1") assert.ok(live, "FIRESTORE_EMULATOR_HOST is not set");
+});
 
 const P = "seed-fake-tas492";
 const ORG1 = `${P}-org1`;

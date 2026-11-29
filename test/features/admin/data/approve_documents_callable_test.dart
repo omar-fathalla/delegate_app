@@ -456,6 +456,16 @@ void main() {
     expect(isTechSupportReviewer(null), isFalse);
   });
 
+  test('TAS-492: approveCallableAdminNote', () {
+    expect(approveCallableAdminNote({'ok': true, 'adminsCreated': 1}), isNull);
+    expect(approveCallableAdminNote({'ok': true, 'adminsCreated': 0}), isNull);
+    expect(approveCallableAdminNote({'alreadyApproved': true}), isNull);
+    expect(approveCallableAdminNote({'adminsCreated': 0, 'adminSkipped': 'supervisor_not_in_company'}),
+        contains('supervisor_not_in_company'));
+    expect(approveCallableAdminNote({'ok': true, 'activated': 1}), contains('older than TAS-492'));
+    expect(approveCallableAdminNote(null), isNotNull);
+  });
+
   test('approveDocumentsCallableMessage', () {
     expect(
       approveDocumentsCallableMessage(FirebaseFunctionsException(
