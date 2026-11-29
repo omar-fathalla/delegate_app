@@ -948,12 +948,13 @@ export function resolveUnbindRequests(input: {
   write: "update" | "create_fixed" | "create_random";
 } {
   const fixed = input.fixed;
-  const seen = new Set<string>();
-  const open = [...input.queried, ...(fixed ? [fixed] : [])].filter((r) => {
-    if (seen.has(r.id) || (r.status !== "pending" && r.status !== "approved")) return false;
-    seen.add(r.id);
-    return true;
-  });
+  // The fixed doc is read inside the binding transaction, so it is newer than
+  // the same doc from the query: it wins, even when it is now closed.
+  const byId = new Map<string, UnbindRequestRef>();
+  for (const r of [...(fixed ? [fixed] : []), ...input.queried]) {
+    if (!byId.has(r.id)) byId.set(r.id, r);
+  }
+  const open = [...byId.values()].filter((r) => r.status === "pending" || r.status === "approved");
   const forThisDevice = (r: UnbindRequestRef) =>
     unbindRequestIsForDevice(r.requestedDeviceId, input.deviceId, input.legacyDeviceId);
   const approvedAll = open.filter((r) => r.status === "approved");

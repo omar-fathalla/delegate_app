@@ -72,6 +72,17 @@ test("closed requests the query might still return are ignored", () => {
   assert.equal(r.write, "create_fixed");
 });
 
+test("the fixed doc read in the transaction wins over a stale copy from the query", () => {
+  // Approved between the query and the transaction: not pending any more.
+  const approvedNow = resolve([req("login_x", "pending", A)], req("login_x", "approved", A));
+  assert.equal(approvedNow.approved.id, "login_x");
+  assert.equal(approvedNow.pending, null);
+  // Rejected between the query and the transaction: no update of a closed doc.
+  const rejectedNow = resolve([req("login_x", "pending", A)], req("login_x", "rejected", A));
+  assert.equal(rejectedNow.pending, null);
+  assert.equal(rejectedNow.write, "create_random");
+});
+
 // --- TAS-520: which approved request this device may consume -------------
 
 test("an approved request for this device wins over an admin reset", () => {
