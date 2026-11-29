@@ -1401,9 +1401,12 @@ service cloud.firestore {
           let r = u.get('role', '');
           let org = u.get('organizationUID', '');
           return r in staffRoleListGlobal()
-            // TAS-522: an org admin creates a company Active (no approval step).
+            // TAS-522: an org admin creates a company Active (no approval
+            // step). The app's chain-join approval (ensureCompanyInChains)
+            // writes chainRecordStatus: one of these spellings, so all pass.
             || (org == orgId && r in orgAdminRoleList()
-              && (request.method != 'create' || request.resource.data.get('status', '') == 'Active'))
+              && (request.method != 'create' || request.resource.data.get('status', '')
+                in ['Active', 'active', 'ACTIVE', 'Approved', 'approved', 'APPROVED']))
             // TAS-59: only the company's admins edit the company doc (not HR,
             // accountants or branches marketing). TAS-84: and only on update,
             // without the money / counter / identity fields (companyAdminEditOk).

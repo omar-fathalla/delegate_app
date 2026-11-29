@@ -103,6 +103,14 @@ describe("TAS-522: a company is created Active", () => {
     await assertDeniedByRule(setDoc(fresh(as("orgadmin"), "tas522-pending"), {...base, status: "Pending"}));
     await assertDeniedByRule(setDoc(fresh(as("orgadmin"), "tas522-nostatus"), base));
   });
+  test("the app's chain-join approval spellings pass (chainRecordStatus)", async () => {
+    for (const st of ["active", "Approved", "approved", "ACTIVE", "APPROVED"]) {
+      await assertSucceeds(setDoc(fresh(as("orgadmin"), `tas522-${st}`), {...base, status: st}));
+    }
+    for (const st of ["Action Required", "Rejected", "pending"]) {
+      await assertDeniedByRule(setDoc(fresh(as("orgadmin"), `tas522-no-${st}`), {...base, status: st}));
+    }
+  });
   test("a company admin cannot create a company", async () => {
     await assertDeniedByRule(setDoc(fresh(as("admin-a"), "tas522-ca"), {...base, status: "Active"}));
   });

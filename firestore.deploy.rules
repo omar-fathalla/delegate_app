@@ -836,7 +836,8 @@ let r = u.get('role', '');
 let org = u.get('organizationUID', '');
 return r in staffRoleListGlobal()
 || (org == orgId && r in orgAdminRoleList()
-&& (request.method != 'create' || request.resource.data.get('status', '') == 'Active'))
+&& (request.method != 'create' || request.resource.data.get('status', '')
+in ['Active', 'active', 'ACTIVE', 'Approved', 'approved', 'APPROVED']))
 || (request.method == 'update'
 && org == orgId && u.get('companyUID', '') == compId
 && r in companyAdminRoles()
