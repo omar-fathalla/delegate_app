@@ -1,7 +1,12 @@
 appId: com.tashil.delegate.dev
 ---
 # TAS-350: delegates open a modal navigation rail whose items read
-# "الإعدادات" plus a tab position line; staff keep the popup menu.
+# "<label>" plus a tab position line; staff keep the popup menu.
+# TAS-549: wait for «الملف الشخصي», the first item for every role
+# (main_screen.dart / admin_main_screen.dart). «الإعدادات» is the last one and
+# can be below the fold on the staff menu; tap it with tap-main-menu-item.yaml.
+# «الملف الشخصي» is also the profile page title: call this only once that page
+# is closed (wait-for-main-menu-button.yaml first), or the tap is skipped.
 # Opens the header menu and waits for its items. Right after login (or a pop)
 # the app can still be settling, so a tap may land without opening the menu
 # (mac-gate c0bea88f: the tap "COMPLETED" but no menu). Retry the tap until an
@@ -11,10 +16,10 @@ appId: com.tashil.delegate.dev
     commands:
       - runFlow:
           when:
-            notVisible: "الإعدادات(\\n.*)?"
+            notVisible: "الملف الشخصي(\\n.*)?"
           commands:
             - tapOn:
                 id: "tashil_main_menu_button"
       - extendedWaitUntil:
-          visible: "الإعدادات(\\n.*)?"
+          visible: "الملف الشخصي(\\n.*)?"
           timeout: 8000

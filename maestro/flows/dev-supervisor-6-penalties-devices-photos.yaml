@@ -18,7 +18,10 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "نظام الغرامات والمخالفات"
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "نظام الغرامات والمخالفات"
 - extendedWaitUntil:
     visible: "سجل المخالفات والغرامات"
     timeout: 60000

@@ -155,7 +155,6 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     on<LoadOngoingPermissionsRequested>(_onLoadOngoingPermissions);
     on<ApprovePermissionRequested>(_onApprovePermission);
     on<TogglePermissionRequested>(_onTogglePermission);
-    on<UploadPhotoRequested>(_onUploadPhoto);
     on<UploadBatchPhotosRequested>(_onUploadBatchPhotos);
     on<LoadCapturedPhotosRequested>(_onLoadCapturedPhotos);
     on<LoadDelegateCapturedPhotosRequested>(_onLoadDelegateCapturedPhotos);
@@ -518,119 +517,16 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     );
   }
 
-  Future<void> _onUploadPhoto(
-    UploadPhotoRequested event,
-    Emitter<PhotoPermissionState> emit,
-  ) async {
-    emit(PhotoPermissionUploadInProgress());
-
-    // 1. Check if device is connected to the internet -> Direct Upload to Cloud
-    bool isConnected = false;
-    try {
-      final connectivityResults = await Connectivity().checkConnectivity();
-      isConnected = connectivityResults.any((r) =>
-          r == ConnectivityResult.mobile ||
-          r == ConnectivityResult.wifi ||
-          r == ConnectivityResult.ethernet);
-    } catch (_) {
-      isConnected = true; // Attempt upload if check fails
-    }
-
-    if (isConnected) {
-      try {
-        final result = await uploadCapturedPhoto(
-          UploadCapturedPhotoParams(
-            organizationUID: event.organizationUID,
-            companyUID: event.companyUID,
-            companyName: event.companyName,
-            companyCode: event.companyCode,
-            permissionId: event.permissionId,
-            branchId: event.branchId,
-            branchName: event.branchName,
-            delegateUID: event.delegateUID,
-            delegateName: event.delegateName,
-            imageFile: event.imageFile,
-            comment: event.comment,
-            latitude: event.latitude,
-            longitude: event.longitude,
-          ),
-        );
-
-        if (result.isRight()) {
-          final uploadedPhoto = result.getOrElse(() => throw Exception());
-          emit(PhotoUploadSuccess(photo: uploadedPhoto, isOffline: false));
-          return;
-        }
-      } catch (_) {
-        // Fall through to offline persistent fallback if network upload fails
-      }
-    }
-
-    // 2. Offline Fallback: Save image to persistent App Documents Directory and SQLite queue
-    try {
-      final offlineDataSource = GetIt.I<PhotoOfflineDataSource>();
-      final persistentImagePath =
-          await offlineDataSource.saveImageToPersistentDirectory(event.imageFile);
-
-      await offlineDataSource.savePendingPhoto({
-        'organizationUID': event.organizationUID,
-        'companyUID': event.companyUID,
-        'companyName': event.companyName,
-        'companyCode': event.companyCode,
-        'permissionId': event.permissionId,
-        'branchId': event.branchId,
-        'branchName': event.branchName,
-        'delegateUID': event.delegateUID,
-        'delegateName': event.delegateName,
-        'imagePath': persistentImagePath,
-        'comment': event.comment,
-        'latitude': event.latitude,
-        'longitude': event.longitude,
-        'timestamp': DateTime.now().millisecondsSinceEpoch,
-      });
-
-      final offlinePhoto = CapturedPhotoModel(
-        uid: 'pending_${DateTime.now().millisecondsSinceEpoch}',
-        permissionId: event.permissionId,
-        organizationUID: event.organizationUID,
-        companyUID: event.companyUID,
-        companyName: event.companyName,
-        companyCode: event.companyCode,
-        branchId: event.branchId,
-        branchName: event.branchName,
-        delegateUID: event.delegateUID,
-        delegateName: event.delegateName,
-        photoUrl: persistentImagePath,
-        comment: event.comment,
-        latitude: event.latitude,
-        longitude: event.longitude,
-        capturedAt: DateTime.now(),
-      );
-
-      emit(PhotoUploadSuccess(photo: offlinePhoto, isOffline: true));
-
-      // Trigger background sync service when connection is restored
-      GetIt.I<SyncManager>().syncPendingPhotos();
-    } catch (e, st) {
-      // TAS-451: no raw error text (10.2).
-      emit(
-        PhotoPermissionError(
-          message: unexpectedProblemText(e, st, 'savePhotoOffline'),
-        ),
-      );
-    }
-  }
-
   Future<void> _onUploadBatchPhotos(
     UploadBatchPhotosRequested event,
     Emitter<PhotoPermissionState> emit,
   ) async {
-    if (event.imageFiles.isEmpty) {
+    if (event.shots.isEmpty) {
       emit(const PhotoPermissionError(message: 'يرجى التقاط صورة واحدة على الأقل قبل الحفظ.'));
       return;
     }
 
-    final total = event.imageFiles.length;
+    final total = event.shots.length;
     emit(PhotoBatchUploadInProgress(current: 0, total: total));
 
     bool isConnected = false;
@@ -652,7 +548,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     String? lastProblemCode;
 
     for (int i = 0; i < total; i++) {
-      final file = event.imageFiles[i];
+      final shot = event.shots[i];
+      final file = shot.file;
       emit(PhotoBatchUploadInProgress(current: i + 1, total: total));
 
       bool photoUploaded = false;
@@ -674,6 +571,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
               comment: event.comment,
               latitude: event.latitude,
               longitude: event.longitude,
+              capturedAt: shot.capturedAt,
+              watermarkFailed: shot.watermarkFailed,
             ),
           );
 
@@ -708,6 +607,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
             'latitude': event.latitude,
             'longitude': event.longitude,
             'timestamp': DateTime.now().millisecondsSinceEpoch,
+            // TAS-537: the upload later writes these, not the queue time.
+            'capturedAtMs': shot.capturedAt.millisecondsSinceEpoch,
+            'watermarkFailed': shot.watermarkFailed ? 1 : 0,
           });
 
           offlineCount++;
@@ -804,7 +706,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
               comment: map['comment'] ?? '',
               latitude: map['latitude'] ?? 0.0,
               longitude: map['longitude'] ?? 0.0,
-              capturedAt: DateTime.fromMillisecondsSinceEpoch(map['timestamp']),
+              // TAS-537: a queued photo shows when it was taken.
+              capturedAt: pendingPhotoCapturedAt(map).toLocal(),
             ))
         .toList();
 

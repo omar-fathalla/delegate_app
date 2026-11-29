@@ -26,7 +26,7 @@
  * functions:tashil-mobile-notifications:onCompanyChainRequestApproved
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {FieldValue, Firestore} from "firebase-admin/firestore";
 import {supervisorAdminRecord, supervisorAdminSkip} from "./approve_delegate_documents_logic";
 

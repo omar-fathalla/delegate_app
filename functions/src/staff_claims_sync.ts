@@ -28,7 +28,7 @@
  * role/organizationUID/companyUID) are live, and after the backfill.
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {
   Data,
   currentStaffClaims,

@@ -7,7 +7,7 @@
  *   functions:tashil-mobile-notifications:onDeviceUnbindRequestCreated
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {unbindRequestNotification} from "./device_unbind_notify_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();

@@ -36,6 +36,8 @@ appId: com.tashil.delegate.dev
 - assertVisible: "[\\s\\S]*طلبات الإجازات والأعذار"
 - assertVisible: "مسير الرواتب والعمولات"
 - assertVisible: "[\\s\\S]*طلبات فك وربط الأجهزة"
+# TAS-549 / TAS-397: branch location reports, for the company supervisor too.
+- assertVisible: "بلاغات أماكن الفروع"
 - assertVisible: "تدقيق الأمان ومكافحة الاحتيال"
 - assertVisible: "الصور والزيارات الميدانية"
 - assertVisible: "سجل تعديلات الحضور والانصراف"
@@ -43,6 +45,16 @@ appId: com.tashil.delegate.dev
 - assertVisible: "أذونات التصوير"
 - assertVisible: "لائحة الغرامات والجزاءات"
 - assertVisible: "نظام الغرامات والمخالفات"
+# TAS-549: settings is the last item and can be below the fold.
+- runFlow:
+    when:
+      notVisible: "الإعدادات"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "الإعدادات"
+          direction: DOWN
+          timeout: 10000
 - assertVisible: "الإعدادات"
 - pressKey: back
 - runFlow:

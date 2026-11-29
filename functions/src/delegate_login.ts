@@ -1,5 +1,5 @@
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
 import {
   DelegateCandidate,
@@ -534,11 +534,9 @@ async function enforceDeviceBinding(input: {
     const fixedData = fixedSnap.exists ? fixedSnap.data() || {} : null;
     const requests = resolveUnbindRequests({
       queried,
-      fixed: fixedData ? {
-        id: fixedSnap.id,
-        status: readString(fixedData, ["status"]),
-        createdAtMs: createdAtMillis(fixedData.createdAt),
-      } : null,
+      fixed: fixedData ? unbindRequestRef(fixedSnap.id, fixedData) : null,
+      deviceId: input.deviceId,
+      legacyDeviceId: input.legacyDeviceId,
     });
     const approved = requests.approved;
     const pending = requests.pending;
@@ -562,6 +560,7 @@ async function enforceDeviceBinding(input: {
       approvedRequestId: approved ? approved.id : null,
       pendingRequestId: pending ? pending.id : null,
       legacyDeviceId: input.legacyDeviceId,
+      otherApprovedDeviceId: requests.otherApprovedDeviceId,
     });
     if (decision.action === "mismatch") {
       // TAS-507: write the pending request in the same transaction, so two
@@ -645,16 +644,23 @@ async function loadOpenUnbindRequests(
       .limit(20)
       .get();
     return snap.docs
-      .map((doc) => ({
-        id: doc.id,
-        status: readString(doc.data(), ["status"]),
-        createdAtMs: createdAtMillis(doc.data().createdAt),
-      }))
+      .map((doc) => unbindRequestRef(doc.id, doc.data()))
       .filter((request) => request.status === "pending" || request.status === "approved");
   } catch (error) {
     console.error("delegateLoginV2 unbind lookup failed", describeQueryError(error));
     return [];
   }
+}
+
+/** TAS-520: the fields of an unbind request the binding decision needs. */
+function unbindRequestRef(id: string, data: Record<string, unknown>): UnbindRequestRef {
+  return {
+    id,
+    status: readString(data, ["status"]),
+    createdAtMs: createdAtMillis(data.createdAt),
+    requestedDeviceId: typeof data.requestedDeviceId === "string" ? data.requestedDeviceId : "",
+    reason: typeof data.reason === "string" ? data.reason : "",
+  };
 }
 
 function pendingUnbindPayload(input: {

@@ -22,7 +22,10 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "الإعدادات"
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "الإعدادات"
 - extendedWaitUntil:
     visible: "المظهر"
     timeout: 60000

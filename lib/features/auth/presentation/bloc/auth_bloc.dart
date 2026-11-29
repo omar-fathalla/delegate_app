@@ -20,6 +20,7 @@ import 'package:delegate_app/features/auth/domain/usecases/check_auto_login.dart
 import 'package:delegate_app/features/auth/domain/usecases/logout.dart';
 import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
 import 'package:delegate_app/features/auth/domain/usecases/cache_all_delegates.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 
 part 'auth_event.dart';
 part 'auth_state.dart';
@@ -141,6 +142,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await signOutAuth?.call();
     } catch (_) {}
+  }
+
+  /// TAS-548: keep the signed-in user in memory for this run, whether or
+  /// not «تذكرني» saved it (the marketing company scope reads it).
+  @override
+  void onChange(Change<AuthState> change) {
+    super.onChange(change);
+    final next = change.nextState;
+    if (next is AuthAuthenticated) {
+      CurrentSession.set(next.delegate);
+    } else if (next is AuthUnauthenticated) {
+      CurrentSession.clear();
+    }
   }
 
   @override
@@ -317,16 +331,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         await cacheDelegateUseCase(delegate);
       }
 
-      final deviceCheck = await DeviceBindingService.verifyOrBindDevice(
-        delegate: delegate,
-      );
-      if (deviceCheck.isMismatched) {
+      final device = await deviceCheck(delegate);
+      if (device.isMismatched) {
         emit(
           AuthDeviceMismatchState(
             delegate: delegate,
-            boundDeviceModel: deviceCheck.boundDeviceModel,
-            currentDeviceModel: deviceCheck.currentDeviceModel,
-            message: deviceCheck.message ?? 'هذا الحساب مقترن بجهاز آخر',
+            boundDeviceModel: device.boundDeviceModel,
+            currentDeviceModel: device.currentDeviceModel,
+            message: device.message ?? 'هذا الحساب مقترن بجهاز آخر',
           ),
         );
         return;
@@ -557,16 +569,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     final delegate = event.delegate;
     // التحقق من بصمة الجهاز عند اختيار المنظمة
-    final deviceCheck = await DeviceBindingService.verifyOrBindDevice(
-      delegate: delegate,
-    );
-    if (deviceCheck.isMismatched) {
+    final device = await deviceCheck(delegate);
+    if (device.isMismatched) {
       emit(
         AuthDeviceMismatchState(
           delegate: delegate,
-          boundDeviceModel: deviceCheck.boundDeviceModel,
-          currentDeviceModel: deviceCheck.currentDeviceModel,
-          message: deviceCheck.message ?? 'هذا الحساب مقترن بجهاز آخر',
+          boundDeviceModel: device.boundDeviceModel,
+          currentDeviceModel: device.currentDeviceModel,
+          message: device.message ?? 'هذا الحساب مقترن بجهاز آخر',
         ),
       );
       return;

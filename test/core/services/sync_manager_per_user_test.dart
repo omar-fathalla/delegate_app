@@ -61,7 +61,10 @@ void main() {
     };
   }
 
-  setUpAll(() => registerFallbackValue(File('x')));
+  setUpAll(() {
+    registerFallbackValue(File('x'));
+    registerFallbackValue(DateTime.utc(2000));
+  });
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('tas369');
@@ -85,6 +88,8 @@ void main() {
         comment: any(named: 'comment'),
         latitude: any(named: 'latitude'),
         longitude: any(named: 'longitude'),
+        capturedAt: any(named: 'capturedAt'),
+        watermarkFailed: any(named: 'watermarkFailed'),
       )).thenAnswer((_) async => _FakePhoto());
 
   test('uploads only the signed-in delegate rows; a colleague rows stay', () async {
@@ -115,6 +120,8 @@ void main() {
           comment: any(named: 'comment'),
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
+          capturedAt: any(named: 'capturedAt'),
+          watermarkFailed: any(named: 'watermarkFailed'),
         ));
   });
 
@@ -134,6 +141,8 @@ void main() {
           comment: any(named: 'comment'),
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
+          capturedAt: any(named: 'capturedAt'),
+          watermarkFailed: any(named: 'watermarkFailed'),
         )).thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
     final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
         selfIds: () => {'del-1'});
@@ -147,6 +156,73 @@ void main() {
     uploadsOk();
     await sync.retryFailed();
     expect(queue.rows, isEmpty);
+  });
+
+  // TAS-537: the upload stores when the photo was taken, not the sync time.
+  group('capture time and watermark flag (TAS-537)', () {
+    DateTime? sentAt;
+    bool? sentFlag;
+    void captureUpload() => when(() => remote.uploadPhoto(
+          organizationUID: any(named: 'organizationUID'),
+          companyUID: any(named: 'companyUID'),
+          companyName: any(named: 'companyName'),
+          companyCode: any(named: 'companyCode'),
+          permissionId: any(named: 'permissionId'),
+          branchId: any(named: 'branchId'),
+          branchName: any(named: 'branchName'),
+          delegateUID: any(named: 'delegateUID'),
+          delegateName: any(named: 'delegateName'),
+          imageFile: any(named: 'imageFile'),
+          comment: any(named: 'comment'),
+          latitude: any(named: 'latitude'),
+          longitude: any(named: 'longitude'),
+          capturedAt: any(named: 'capturedAt'),
+          watermarkFailed: any(named: 'watermarkFailed'),
+        )).thenAnswer((inv) async {
+          sentAt = inv.namedArguments[#capturedAt] as DateTime;
+          sentFlag = inv.namedArguments[#watermarkFailed] as bool;
+          return _FakePhoto();
+        });
+
+    test('row with capturedAtMs and watermarkFailed passes both on', () async {
+      final shot = DateTime.utc(2026, 11, 29, 21, 50).millisecondsSinceEpoch;
+      queue.rows.add({
+        ...row(1, 'del-1'),
+        'timestamp': shot + 30 * 3600 * 1000,
+        'capturedAtMs': shot,
+        'watermarkFailed': 1,
+      });
+      captureUpload();
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(sentAt?.millisecondsSinceEpoch, shot, reason: 'capture time, not queue/sync time');
+      expect(sentFlag, isTrue);
+      expect(queue.rows, isEmpty);
+    });
+
+    test('old row without capturedAtMs falls back to timestamp, flag false', () async {
+      queue.rows.add({...row(1, 'del-1'), 'timestamp': 1764450000000});
+      captureUpload();
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(sentAt?.millisecondsSinceEpoch, 1764450000000);
+      expect(sentFlag, isFalse);
+    });
+
+    test('pendingPhotoCapturedAt prefers capturedAtMs', () {
+      expect(pendingPhotoCapturedAt({'timestamp': 5, 'capturedAtMs': 3}).millisecondsSinceEpoch, 3);
+      expect(pendingPhotoCapturedAt({'timestamp': 5, 'capturedAtMs': null}).millisecondsSinceEpoch, 5);
+      expect(pendingPhotoCapturedAt({'timestamp': 5}).isUtc, isTrue);
+    });
+
+    // TAS-555: a row with neither time does not throw.
+    test('pendingPhotoCapturedAt without any time falls back to now', () {
+      final before = DateTime.now().millisecondsSinceEpoch;
+      final t = pendingPhotoCapturedAt({'capturedAtMs': null, 'timestamp': null});
+      expect(t.millisecondsSinceEpoch, greaterThanOrEqualTo(before));
+    });
   });
 
   test('network errors do not count', () {

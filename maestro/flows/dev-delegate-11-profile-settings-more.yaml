@@ -109,7 +109,7 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/open-main-menu.yaml
 - tapOn: "تبديل المنظمة(\\n.*)?"
-- tapOn: ".*إنجايزر تجريبي DEV.*"
+- tapOn: ".*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}.*"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
 

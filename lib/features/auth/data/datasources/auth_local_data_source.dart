@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +32,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
   @override
   Future<void> cacheDelegateData(DelegateModel delegate) async {
+    // TAS-548: a chain switch or a profile edit is the current user too.
+    CurrentSession.set(delegate);
     try {
       final jsonMap = delegate.toLocalJson();
       final jsonString = json.encode(jsonMap);
@@ -84,6 +87,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
   @override
   Future<void> clearCachedData() async {
+    CurrentSession.clear();
     // 1. مسح المفاتيح الأساسية لبيانات المندوب والمنظمات
     await sharedPreferences.remove(cachedDelegateKey);
     await sharedPreferences.remove(cachedAllDelegatesKey);

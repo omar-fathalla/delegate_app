@@ -2125,6 +2125,8 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                   ),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
+                    // TAS-551: named for screen readers and Maestro.
+                    tooltip: 'إغلاق',
                     onPressed: () => Navigator.pop(sheetCtx),
                   ),
                 ],
@@ -2463,6 +2465,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                         Icons.close_rounded,
                         color: Colors.white,
                       ),
+                      tooltip: 'إغلاق',
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],

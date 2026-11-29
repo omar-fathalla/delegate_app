@@ -1,5 +1,5 @@
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {PRIVILEGED_ALERT_ROLE_VALUES} from "./delegate_profile_edit_logic";
 import {claimBackedCaller} from "./staff_claims";
 

@@ -182,11 +182,12 @@ class _DelegateCameraCaptureScreenState
       );
 
       if (photo != null) {
-        // Trusted (server-calibrated) clock, shown as Cairo wall time.
-        final capturedAt = SubscriptionCycleHelper.cairoTime();
+        // Trusted (server-calibrated) clock. TAS-537: the instant is what is
+        // stored; the stamp shows it as Cairo wall time.
+        final takenAt = photoTakenAtNow();
         final original = File(photo.path);
         setState(() => _isStamping = true);
-        final shot = await _stamp(original, capturedAt, branchName);
+        final shot = await _stamp(original, takenAt, branchName);
         if (!mounted) return;
         setState(() {
           _isStamping = false;
@@ -224,11 +225,12 @@ class _DelegateCameraCaptureScreenState
     }
   }
 
-  /// Burns [branchName] and [capturedAt] into [original]. If stamping fails
-  /// the original is kept (the visit is still recorded) and the user is told.
+  /// Burns [branchName] and [takenAt] (as Cairo time) into [original]. If
+  /// stamping fails the original is kept (the visit is still recorded), the
+  /// shot is marked `watermarkFailed` and the user is told.
   Future<_StampedShot> _stamp(
     File original,
-    DateTime capturedAt,
+    DateTime takenAt,
     String branchName,
   ) async {
     final display = BranchDisplayCache.instance.displayName(
@@ -239,15 +241,21 @@ class _DelegateCameraCaptureScreenState
       final stamped = await PhotoWatermark.stampFile(
         original,
         branchName: display,
-        capturedAt: capturedAt,
+        capturedAt: SubscriptionCycleHelper.cairoTime(takenAt),
       );
-      return _StampedShot(original, capturedAt, stamped, branchName);
+      return _StampedShot(original, takenAt, stamped, branchName);
     } catch (e) {
       debugPrint('TAS-302: photo stamp failed: $e');
       if (mounted) {
         _showErrorSnackBar(AppLocalizations.of(context)!.photoStampFailed);
       }
-      return _StampedShot(original, capturedAt, original, branchName);
+      return _StampedShot(
+        original,
+        takenAt,
+        original,
+        branchName,
+        watermarkFailed: true,
+      );
     }
   }
 
@@ -259,7 +267,7 @@ class _DelegateCameraCaptureScreenState
     for (var i = 0; i < _shots.length; i++) {
       final shot = _shots[i];
       if (shot.branchName == branchName) continue;
-      final updated = await _stamp(shot.original, shot.capturedAt, branchName);
+      final updated = await _stamp(shot.original, shot.takenAt, branchName);
       if (!mounted) return;
       if (i < _shots.length && identical(_shots[i], shot)) _shots[i] = updated;
     }
@@ -866,7 +874,14 @@ class _DelegateCameraCaptureScreenState
         branchName: branch.value,
         delegateUID: _chain.uid,
         delegateName: uploaderName,
-        imageFiles: List<File>.from(_capturedPhotos),
+        shots: [
+          for (final s in _shots)
+            PhotoShot(
+              file: s.stamped,
+              capturedAt: s.takenAt,
+              watermarkFailed: s.watermarkFailed,
+            ),
+        ],
         comment: _commentController.text,
         latitude: 0.0,
         longitude: 0.0,
@@ -875,16 +890,29 @@ class _DelegateCameraCaptureScreenState
   }
 }
 
+/// TAS-537: the instant a photo is taken: the calibrated clock as UTC, not
+/// [SubscriptionCycleHelper.cairoTime] (Cairo wall time as a local DateTime,
+/// which is not the real moment when the phone is set to another zone).
+@visibleForTesting
+DateTime photoTakenAtNow() => SubscriptionCycleHelper.currentTime();
+
 /// TAS-302: one captured photo and its stamped copy.
 class _StampedShot {
   final File original;
-  final DateTime capturedAt;
+
+  /// TAS-537: the instant the photo was taken (calibrated clock, UTC). The
+  /// stamp shows it as Cairo time; the upload stores it as-is.
+  final DateTime takenAt;
   final File stamped;
   final String branchName;
+
+  /// TAS-537: stamping failed, [stamped] is the original.
+  final bool watermarkFailed;
   const _StampedShot(
     this.original,
-    this.capturedAt,
+    this.takenAt,
     this.stamped,
-    this.branchName,
-  );
+    this.branchName, {
+    this.watermarkFailed = false,
+  });
 }
