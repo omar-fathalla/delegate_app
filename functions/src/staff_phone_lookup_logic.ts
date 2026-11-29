@@ -7,6 +7,8 @@
  * password, a national ID, or documents whose role is not staff.
  */
 
+import {isIP} from "net";
+
 const STAFF_WEIGHTS: Record<string, number> = {
   super_admin: 100,
   superadmin: 100,
@@ -174,12 +176,23 @@ export function ipWindowNext(
   return {count, windowStartMs, allowed, retryAfterSeconds};
 }
 
-/** Best-effort caller IP from the callable request (first X-Forwarded-For hop). */
-export function callerIp(headers: Record<string, unknown> | undefined, ip: unknown): string {
-  const fwd = headers ? headers["x-forwarded-for"] : undefined;
-  const first = typeof fwd === "string" ? fwd.split(",")[0].trim() : "";
-  if (first) return first;
-  return typeof ip === "string" ? ip : "";
+/**
+ * TAS-571: the caller IP for the per-IP windows. Google's front end appends
+ * the real client IP at the END of X-Forwarded-For; anything before it is
+ * whatever the client sent, so the first hop (and the socket IP, which Express
+ * takes from the first hop under `trust proxy`) can be spoofed. Take the hop
+ * TRUSTED_PROXY_HOPS from the end. A missing or malformed value is "unknown",
+ * never "" (an empty IP skips the window), so those calls share one bucket.
+ */
+export const TRUSTED_PROXY_HOPS = 0;
+
+export function callerIp(headers: Record<string, unknown> | undefined): string {
+  const raw = headers ? headers["x-forwarded-for"] : undefined;
+  const fwd = Array.isArray(raw) ? raw.join(",") : raw;
+  if (typeof fwd !== "string") return "unknown";
+  const hops = fwd.split(",").map((h) => h.trim()).filter((h) => h.length > 0);
+  const hop = hops[hops.length - 1 - TRUSTED_PROXY_HOPS];
+  return hop && isIP(hop) ? hop : "unknown";
 }
 
 /**

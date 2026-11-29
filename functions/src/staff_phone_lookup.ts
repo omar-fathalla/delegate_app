@@ -48,7 +48,7 @@ export const staffPhoneLookup = functions
   .https.onCall(async (data: unknown, context) => {
     try {
       const req = context.rawRequest;
-      await enforceIpWindow(callerIp(req?.headers as Record<string, unknown> | undefined, req?.ip));
+      await enforceIpWindow(callerIp(req?.headers as Record<string, unknown> | undefined));
       return await handleStaffPhoneLookup(data, lookupCallerOf(context.auth));
     } catch (error) {
       if (error instanceof functions.https.HttpsError) throw error;
