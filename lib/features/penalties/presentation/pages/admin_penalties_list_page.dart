@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
+import 'package:delegate_app/features/penalties/domain/policies/penalty_edit_policy.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
@@ -1907,6 +1908,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
   }
 
   Future<void> _editPenalty(BuildContext context, PenaltyEntity penalty) async {
+    if (!canEditPenalty(penalty.status)) {
+      showTashilSnackBar(context, kDisputedPenaltyEditBlockedMessage);
+      return;
+    }
     final res = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => BlocProvider.value(
