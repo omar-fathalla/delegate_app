@@ -125,43 +125,109 @@ const JOB_CONCURRENCY = 10;
 const JOBS = "storage_reader_jobs";
 
 /**
+ * TAS-494: while the page's event is younger than this, a page where every
+ * folder failed is only retried (throw -> failurePolicy backoff, nothing
+ * written). After it, the folders are recorded and the cursor moves on, so a
+ * small last page that always fails cannot keep the job from finishing.
+ */
+export const PAGE_RETRY_WINDOW_MS = 30 * 60 * 1000;
+
+/**
  * Process one page of a re-sync job: the next READER_JOB_PAGE requests of a
  * chain (by document id, after the saved cursor), CONCURRENCY at a time.
  * Saves the cursor after the page, so a retry or the next run continues
  * where this one stopped. Returns false when the job is done.
  * (Grok review: a big chain must not run in one 60 s invocation.)
+ *
+ * Grok review (TAS-494): one retry path only. A failing page never writes
+ * the job (a write would start a second run through the onWrite trigger
+ * while the throw also retries). The cursor move is a transaction that
+ * checks the cursor is still the one this run read, so a duplicate run
+ * (at-least-once delivery) does not count a page twice.
  */
-export async function processReaderJobPage(db: FirebaseFirestore.Firestore, jobId: string): Promise<boolean> {
+export async function processReaderJobPage(
+  db: FirebaseFirestore.Firestore,
+  jobId: string,
+  opts: {
+    sync?: (folderId: string, source: string) => Promise<unknown>;
+    /** Age of the triggering event; Infinity records failures at once. */
+    eventAgeMs?: number;
+  } = {},
+): Promise<boolean> {
+  const sync = opts.sync ?? syncLogged;
   const ref = db.collection(JOBS).doc(jobId);
   const job = (await ref.get()).data();
   if (!job || job.done === true) return false;
   const field = job.field === "organizationId" ? "organizationId" : "organizationUID";
+  const startCursor = typeof job.cursor === "string" && job.cursor ? job.cursor : null;
   let q = db.collection("delegate_requests").where(field, "==", String(job.org))
     .orderBy(admin.firestore.FieldPath.documentId()).select().limit(READER_JOB_PAGE);
-  if (typeof job.cursor === "string" && job.cursor) q = q.startAfter(job.cursor);
+  if (startCursor) q = q.startAfter(startCursor);
   const docs = (await q.get()).docs;
   // Grok review: one folder that keeps failing must not block the job; the
   // page goes on, the failed ids are kept on the job (and a backfill dry run
-  // after the change picks them up). Only a page where everything failed
-  // throws, so the retry runs it again.
+  // after the change picks them up).
   const failed: string[] = [];
   for (let k = 0; k < docs.length; k += JOB_CONCURRENCY) {
     const slice = docs.slice(k, k + JOB_CONCURRENCY);
-    const res = await Promise.allSettled(slice.map((d) => syncLogged(d.id, "free_chains")));
+    const res = await Promise.allSettled(slice.map((d) => sync(d.id, "free_chains")));
     res.forEach((r, i) => {
       if (r.status === "rejected") failed.push(slice[i].id);
     });
   }
-  if (docs.length > 0 && failed.length === docs.length) throw new Error(`reader job ${jobId}: whole page failed`);
+  const ageMs = opts.eventAgeMs ?? Number.POSITIVE_INFINITY;
+  if (docs.length > 0 && failed.length === docs.length && ageMs < PAGE_RETRY_WINDOW_MS) {
+    throw new Error(`reader job ${jobId}: whole page failed, retrying`);
+  }
   const done = docs.length < READER_JOB_PAGE;
-  await ref.update({
-    ...(failed.length ? {failed: FieldValue.arrayUnion(...failed.slice(0, 100))} : {}),
-    cursor: docs.length ? docs[docs.length - 1].id : (job.cursor ?? null),
-    processed: FieldValue.increment(docs.length),
-    done,
-    updatedAt: FieldValue.serverTimestamp(),
+  const nextCursor = docs.length ? docs[docs.length - 1].id : startCursor;
+  const moved = await db.runTransaction(async (tx) => {
+    const cur = (await tx.get(ref)).data();
+    const curCursor = typeof cur?.cursor === "string" && cur.cursor ? cur.cursor : null;
+    if (!cur || cur.done === true || curCursor !== startCursor) return false;
+    tx.update(ref, {
+      ...(failed.length ? {
+        failed: FieldValue.arrayUnion(...failed.slice(0, 100)),
+        failedCount: FieldValue.increment(failed.length),
+        ...(failed.length > 100 ? {failedTruncated: true} : {}),
+      } : {}),
+      cursor: nextCursor,
+      processed: FieldValue.increment(docs.length - failed.length),
+      done,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return true;
   });
-  return !done;
+  return moved && !done;
+}
+
+/**
+ * One job per chain and field for one config/subscriptions change. The id is
+ * fixed per event (Grok review), so a retried trigger does not queue the
+ * same chain twice: create() leaves an existing job alone.
+ */
+export async function queueFreeChainJobs(
+  db: FirebaseFirestore.Firestore,
+  eventId: string,
+  changed: string[],
+): Promise<number> {
+  let created = 0;
+  for (const org of changed) {
+    for (const field of ["organizationUID", "organizationId"]) {
+      const id = `${eventId}_${org}_${field}`.replace(/\//g, "_").slice(0, 500);
+      try {
+        await db.collection(JOBS).doc(id).create({
+          kind: "free_chains", org, field, cursor: null, processed: 0, done: false,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        created++;
+      } catch (e: unknown) {
+        const code = typeof e === "object" && e && "code" in e ? String((e as {code?: unknown}).code) : "";
+        if (code !== "6" && code !== "already-exists" && code !== "ALREADY_EXISTS") throw e;
+      }
+    }
+  }
+  return created;
 }
 
 /**
@@ -183,23 +249,7 @@ export const syncFreeChainFolderReaders = retrying.firestore
     const before = list(change.before.data());
     const after = list(change.after.data());
     const changed = [...before, ...after].filter((o) => before.has(o) !== after.has(o));
-    const db = admin.firestore();
-    for (const org of changed) {
-      for (const field of ["organizationUID", "organizationId"]) {
-        // Grok review: a fixed id per event, so a retry of this trigger
-        // does not queue the same chain twice (create() ignores an existing job).
-        const id = `${context.eventId}_${org}_${field}`.replace(/\//g, "_").slice(0, 500);
-        try {
-          await db.collection(JOBS).doc(id).create({
-            kind: "free_chains", org, field, cursor: null, processed: 0, done: false,
-            createdAt: FieldValue.serverTimestamp(),
-          });
-        } catch (e: unknown) {
-          const code = typeof e === "object" && e && "code" in e ? String((e as {code?: unknown}).code) : "";
-          if (code !== "6" && code !== "already-exists" && code !== "ALREADY_EXISTS") throw e;
-        }
-      }
-    }
+    await queueFreeChainJobs(admin.firestore(), context.eventId, changed);
     return null;
   });
 
@@ -213,6 +263,8 @@ export const processStorageReaderJob = functions
     // Each run handles one page and updates the job, which triggers the next.
     // At-least-once delivery may run a page twice; the sync is idempotent.
     // Finished jobs stay as an audit trail (small docs, one per chain change).
-    await processReaderJobPage(admin.firestore(), String(context.params.jobId));
+    await processReaderJobPage(admin.firestore(), String(context.params.jobId), {
+      eventAgeMs: Date.now() - Date.parse(context.timestamp),
+    });
     return null;
   });

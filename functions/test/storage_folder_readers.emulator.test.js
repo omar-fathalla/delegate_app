@@ -109,3 +109,53 @@ test("a free-chain change is re-synced page by page (big chain, resumable)", {sk
   // Running a finished job again does nothing.
   assert.equal(await processReaderJobPage(db, job.id), false);
 });
+
+test("TAS-494: one retry path; a failing folder is recorded; duplicate runs count once", {skip: !live}, async () => {
+  const admin = require("firebase-admin");
+  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas447"});
+  const {processReaderJobPage, queueFreeChainJobs, PAGE_RETRY_WINDOW_MS} = require("../lib/storage_folder_readers");
+  const db = admin.firestore();
+  const ORG = "tas494-o";
+  for (const id of ["t494-a", "t494-b", "t494-c"]) {
+    await db.doc(`delegate_requests/${id}`).set({organizationUID: ORG, companyUID: "co"});
+  }
+  const newJob = () => db.collection("storage_reader_jobs").add({org: ORG, field: "organizationUID", cursor: null, processed: 0, done: false});
+
+  // One bad folder: recorded, the others count, the job finishes.
+  const j1 = await newJob();
+  const flaky = async (id) => { if (id === "t494-b") throw new Error("broken data"); };
+  assert.equal(await processReaderJobPage(db, j1.id, {sync: flaky, eventAgeMs: 0}), false);
+  let d = (await j1.get()).data();
+  assert.equal(d.done, true);
+  assert.deepEqual(d.failed, ["t494-b"]);
+  assert.equal(d.failedCount, 1);
+  assert.equal(d.processed, 2);
+
+  // Whole page fails while the event is young: throw only, the job is NOT written
+  // (a write would start a second run through the onWrite trigger).
+  const j2 = await newJob();
+  const before = (await j2.get()).updateTime.toMillis();
+  const broken = async () => { throw new Error("always"); };
+  await assert.rejects(processReaderJobPage(db, j2.id, {sync: broken, eventAgeMs: 1000}));
+  assert.equal((await j2.get()).updateTime.toMillis(), before, "no write on a retried failure");
+  // Past the retry window: recorded, cursor moves, done once.
+  assert.equal(await processReaderJobPage(db, j2.id, {sync: broken, eventAgeMs: PAGE_RETRY_WINDOW_MS}), false);
+  d = (await j2.get()).data();
+  assert.equal(d.done, true);
+  assert.equal(d.failedCount, 3);
+  assert.equal(d.processed, 0);
+
+  // Two runs of the same page at once (at-least-once delivery): counted once.
+  const j3 = await newJob();
+  const ok = async () => {};
+  await Promise.all([processReaderJobPage(db, j3.id, {sync: ok}), processReaderJobPage(db, j3.id, {sync: ok})]);
+  d = (await j3.get()).data();
+  assert.equal(d.processed, 3);
+  assert.equal(d.done, true);
+
+  // The same trigger event twice queues one job per chain and field.
+  assert.equal(await queueFreeChainJobs(db, "evt-494", [ORG]), 2);
+  assert.equal(await queueFreeChainJobs(db, "evt-494", [ORG]), 0);
+  const q = await db.collection("storage_reader_jobs").where("org", "==", ORG).where("kind", "==", "free_chains").get();
+  assert.equal(q.size, 2);
+});

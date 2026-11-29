@@ -89,11 +89,9 @@ const FIELDS = {
 
 // Firestore allows, storage cannot tell yet (see storage.rules TAS-331).
 // TAS-447 closed the chain-wide readers (org admin, marketing of another
-// company), the second company and the reader-only intent. Left:
-// - an intent from before the read lists (closed by
-//   scripts/backfill_storage_folder_readers.js);
-// - the delegate-token supervisor on a reader-only intent (no write company
-//   to compare; TAS-434 removes that read in Firestore too).
+// company), the second company and the reader-only intent. Left: an intent
+// from before the read lists (closed by scripts/backfill_storage_folder_readers.js).
+// The delegate-token supervisor read is gone (TAS-434).
 const KNOWN_GAP = new Set([
   // Codex review (company isolation): marketing bound to another company
   // reads only where the delegate also has a copy in its company. Firestore
