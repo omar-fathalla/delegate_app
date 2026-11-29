@@ -72,8 +72,11 @@ export const AUTO_LINK_COPY_FIELDS = [
   "profileImagePath", "nationalIdFrontPath", "nationalIdBackPath",
   "documents", "status", "role",
   "isDeductedFromCompany", "receiptCode", "subscription", "nextSubscription",
-  "originOrganizationName", "registeredVia", "approvedRequestId", "email",
+  "originOrganizationName", "registeredVia", "email",
   "holds", "statusReason",
+  // TAS-493: no approvedRequestId. The request that approved the source chain
+  // did not approve this copy; a technical-support add_organization approval
+  // stamps the real one (TAS-491).
 ] as const;
 
 /** Legacy (app 1.14.x) payment methods meaning "free promotion" (= waived). */
