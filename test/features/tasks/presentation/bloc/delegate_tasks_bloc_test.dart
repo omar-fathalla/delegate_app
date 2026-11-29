@@ -1,3 +1,6 @@
+import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
@@ -104,5 +107,39 @@ void main() {
         hasReachedMax: true,
       ),
     ],
+  );
+
+  // TAS-467 (6.3): a network failure carries the delegate message; any
+  // other failure keeps its Arabic text with no problem.
+  blocTest<DelegateTasksBloc, DelegateTasksState>(
+    'status update: network failure -> DelegateTasksError with problem',
+    build: () {
+      when(() => mockUpdateTaskStatus(any(), any(), any(), notes: any(named: 'notes')))
+          .thenAnswer((_) async => const Left(DelegateProblemFailure(
+                'التحديث ماتسجلش. اتأكد من النت وجرّب تاني',
+                DelegateMessage.taskUpdateFailed,
+              )));
+      return bloc;
+    },
+    act: (bloc) => bloc.add(const UpdateTaskStatusRequested(organizationId: 'org1', taskId: 'task123', newStatus: TaskStatus.completed)),
+    verify: (bloc) {
+      final s = bloc.state as DelegateTasksError;
+      expect(s.problem?.problem, DelegateMessage.taskUpdateFailed);
+    },
+  );
+
+  blocTest<DelegateTasksBloc, DelegateTasksState>(
+    'status update: other failure -> no problem, Arabic text kept',
+    build: () {
+      when(() => mockUpdateTaskStatus(any(), any(), any(), notes: any(named: 'notes')))
+          .thenAnswer((_) async => const Left(ServerFailure('حصلت مشكلة. … الرقم ABC234')));
+      return bloc;
+    },
+    act: (bloc) => bloc.add(const UpdateTaskStatusRequested(organizationId: 'org1', taskId: 'task123', newStatus: TaskStatus.completed)),
+    verify: (bloc) {
+      final s = bloc.state as DelegateTasksError;
+      expect(s.problem, isNull);
+      expect(s.message, contains('ABC234'));
+    },
   );
 }

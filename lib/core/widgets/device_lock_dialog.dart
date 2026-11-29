@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/tokens.dart';
@@ -122,10 +123,14 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
       );
       if (!mounted) return;
       _closeWithSubmittedMessage();
-    } catch (e) {
+    } catch (e, st) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      showTashilSnackBar(context, _l10n.deviceLockSendError('$e'));
+      // TAS-467 review: a problem number for support, never the exception.
+      showTashilSnackBar(
+        context,
+        _l10n.deviceLockSendError(reportProblemCode(e, st, 'deviceUnbind')),
+      );
     }
   }
 

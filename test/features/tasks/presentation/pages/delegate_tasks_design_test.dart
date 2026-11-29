@@ -34,4 +34,17 @@ void main() {
     expect(src, contains("Key('tasks_empty')"));
     expect(src, isNot(contains('Symbols.refresh_rounded),\n            // TAS-356')));
   });
+
+  // TAS-467 review: the card sends the task itself (shared or not never
+  // depends on the bloc state), and a failed save (error with a problem,
+  // then the list again) does not replace the list or the counter.
+  test('failed save keeps the list and the counter', () {
+    expect(src, contains('task: task,'));
+    expect(
+      'current is DelegateTasksError && current.problem != null'
+          .allMatches(src)
+          .length,
+      2,
+    );
+  });
 }

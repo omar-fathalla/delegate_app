@@ -3300,8 +3300,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not identify the delegate to send the request';
 
   @override
-  String deviceLockSendError(String error) {
-    return 'Could not send the request: $error';
+  String deviceLockSendError(String code) {
+    return 'Could not send the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -3679,6 +3679,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delegateMsgActionOk => 'OK';
+
+  @override
+  String get delegateMsgPhotoUploadFailedTitle => 'Photos not saved';
+
+  @override
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
+  }
+
+  @override
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos were not saved',
+      one: '1 photo was not saved',
+    );
+    return '$_temp0 and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
+  }
 
   @override
   String get delegateMsgLocationOffTitle => 'Location is off';

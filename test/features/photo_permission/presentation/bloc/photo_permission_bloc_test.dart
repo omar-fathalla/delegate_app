@@ -1,3 +1,8 @@
+import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
+import 'package:get_it/get_it.dart';
+import 'dart:io';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -507,4 +512,69 @@ void main() {
       ],
     );
   });
+
+  // TAS-467 (5.4): a photo that could neither be uploaded nor saved on the
+  // phone is reported, not swallowed, and handed back to the camera.
+  group('batch upload, partial failure (TAS-467)', () {
+    setUp(() {
+      if (GetIt.I.isRegistered<PhotoOfflineDataSource>()) {
+        GetIt.I.unregister<PhotoOfflineDataSource>();
+      }
+      GetIt.I.registerSingleton<PhotoOfflineDataSource>(_FailingOfflineSource());
+    });
+    tearDown(() => GetIt.I.unregister<PhotoOfflineDataSource>());
+
+    UploadBatchPhotosRequested batch(List<File> files) => UploadBatchPhotosRequested(
+      organizationUID: 'org',
+      companyUID: 'co',
+      companyName: 'Co',
+      permissionId: 'p',
+      branchId: 'b',
+      branchName: 'B',
+      delegateUID: 'd',
+      delegateName: 'D',
+      imageFiles: files,
+      comment: '',
+      latitude: 0,
+      longitude: 0,
+    );
+
+    test('one uploaded, one failed -> success with the failed file', () async {
+      final ok = File('ok.jpg');
+      final bad = File('bad.jpg');
+      when(() => mockUploadCapturedPhoto(any())).thenAnswer((inv) async {
+        final params = inv.positionalArguments.first as UploadCapturedPhotoParams;
+        if (params.imageFile.path == bad.path) throw Exception('upload down');
+        return Right(_FakePhoto());
+      });
+      final done = bloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
+      bloc.add(batch([ok, bad]));
+      final s = await done as PhotoBatchUploadSuccess;
+      expect(s.uploadedCount, 1);
+      expect(s.failedFiles.map((f) => f.path), ['bad.jpg']);
+      expect(s.problemCode, isNotNull);
+    });
+
+    test('all failed -> error with the delegate message', () async {
+      when(() => mockUploadCapturedPhoto(any())).thenThrow(Exception('down'));
+      final done = bloc.stream.firstWhere((s) => s is PhotoPermissionError);
+      bloc.add(batch([File('a.jpg')]));
+      final s = await done as PhotoPermissionError;
+      expect(s.problem?.problem, DelegateMessage.photoUploadFailed);
+      // TAS-467 review: the problem number reaches the delegate.
+      expect(s.problem?.args['code'], isNotNull);
+      expect(s.problem?.args['code'], isNot('-'));
+    });
+  });
 }
+
+class _FailingOfflineSource implements PhotoOfflineDataSource {
+  @override
+  Future<String> saveImageToPersistentDirectory(File imageFile) async =>
+      throw const FileSystemException('disk full');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakePhoto extends Fake implements CapturedPhoto {}

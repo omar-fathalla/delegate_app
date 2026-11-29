@@ -1279,7 +1279,8 @@ class _ProfileBody extends StatelessWidget {
         Navigator.pop(context); // dismiss progress dialog
         AppSnackBar.showSuccess(
           context,
-          'تم رفع ${item.title}، بانتظار مراجعة المشرف',
+          // TAS-467 (9.3).
+          'اترفع ${item.title}، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع',
         );
         context.read<ProfileBloc>().add(
           LoadProfile(

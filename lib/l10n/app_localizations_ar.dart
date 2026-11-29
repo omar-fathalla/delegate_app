@@ -3309,8 +3309,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر تحديد بيانات المندوب لإرسال الطلب';
 
   @override
-  String deviceLockSendError(String error) {
-    return 'حدث خطأ أثناء إرسال الطلب: $error';
+  String deviceLockSendError(String code) {
+    return 'تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -3680,6 +3680,25 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get delegateMsgActionOk => 'تمام';
+
+  @override
+  String get delegateMsgPhotoUploadFailedTitle => 'الصور ماتحفظتش';
+
+  @override
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'مقدرناش نحفظها على الموبايل. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صور ماتحفظتش',
+      one: 'صورة ماتحفظتش',
+    );
+    return '$_temp0، ولسه قدامك. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
 
   @override
   String get delegateMsgLocationOffTitle => 'الموقع مقفول';

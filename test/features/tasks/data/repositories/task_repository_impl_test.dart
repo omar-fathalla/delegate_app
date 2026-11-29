@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
@@ -97,7 +99,10 @@ void main() {
 
       // Assert
       // TAS-451 (6.3): a network code says «check the internet».
-      expect(result, equals(const Left(ServerFailure('التحديث ماتسجلش. اتأكد من النت وجرّب تاني'))));
+      // TAS-467: the delegate message (6.3), same text.
+      final f = (result as Left).value as DelegateProblemFailure;
+      expect(f.problem, DelegateMessage.taskUpdateFailed);
+      expect(f.message, 'التحديث ماتسجلش. اتأكد من النت وجرّب تاني');
     });
 
     test('TAS-451 review: permission-denied gets a problem number, not «check the internet»', () async {
@@ -170,6 +175,27 @@ void main() {
 
       // Assert
       expect(result, equals(const Right(null)));
+    });
+
+    // TAS-467 review: updateTask splits network / other like updateTaskStatus.
+    test('network code -> the delegate message, no number', () async {
+      when(() => mockRemoteDataSource.updateTask(any(), any())).thenThrow(
+        FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+      );
+      final result = await repository.updateTask('org123', tTaskEntity);
+      final f = (result as Left).value;
+      expect(f, isA<DelegateProblemFailure>());
+      expect((f as DelegateProblemFailure).problem, DelegateMessage.taskUpdateFailed);
+    });
+
+    test('permission-denied -> a problem number, not «check the internet»', () async {
+      when(() => mockRemoteDataSource.updateTask(any(), any())).thenThrow(
+        FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+      );
+      final result = await repository.updateTask('org123', tTaskEntity);
+      final f = (result as Left).value as ServerFailure;
+      expect(f, isNot(isA<DelegateProblemFailure>()));
+      expect(f.message, contains('حصلت مشكلة'));
     });
   });
 

@@ -2067,15 +2067,8 @@
   "@deviceLockCannotIdentifyDelegate": {
     "description": "Error when the dialog has no delegate to attach the unbind request to"
   },
-  "deviceLockSendError": "حدث خطأ أثناء إرسال الطلب: {error}",
-  "@deviceLockSendError": {
-    "description": "Error snackbar when sending the unbind request fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "deviceLockSendError": "تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم {code}",
+  "@deviceLockSendError": {"description": "TAS-467: {code} is the short problem number, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "chainPickerTitle": "المنظمة / السلسلة التجارية المستهدفة",
   "@chainPickerTitle": {
     "description": "Label for the multi-select chain picker on the add-delegate form"
@@ -2234,6 +2227,11 @@
   "delegateMsgActionContactSupport": "كلّم الدعم",
   "delegateMsgActionSignInAgain": "ادخل تاني",
   "delegateMsgActionOk": "تمام",
+  "delegateMsgPhotoUploadFailedTitle": "الصور ماتحفظتش",
+  "delegateMsgPhotoUploadFailedBody": "مقدرناش نحفظها على الموبايل. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم {code}",
+  "@delegateMsgPhotoUploadFailedBody": {"placeholders": {"code": {"type": "String"}}},
+  "photosNotSaved": "{count, plural, =1{صورة ماتحفظتش} other{{count} صور ماتحفظتش}}، ولسه قدامك. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم {code}",
+  "@photosNotSaved": {"placeholders": {"count": {"type": "int"}, "code": {"type": "String"}}},
   "delegateMsgLocationOffTitle": "الموقع مقفول",
   "delegateMsgLocationOffBody": "شغّل «الموقع» من الموبايل علشان نعرف إنك في الفرع",
   "delegateMsgLocationDeniedTitle": "التطبيق مش مسموحله بالموقع",

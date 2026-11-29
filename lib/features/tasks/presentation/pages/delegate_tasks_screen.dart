@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
@@ -105,6 +106,10 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: BlocBuilder<DelegateTasksBloc, DelegateTasksState>(
+            // A failed save is followed by the list again (bloc); the
+            // counter ignores the error in between.
+            buildWhen: (previous, current) =>
+                !(current is DelegateTasksError && current.problem != null),
             builder: (context, state) {
               final tasks = state is DelegateTasksLoaded
                   ? state.tasks
@@ -147,6 +152,10 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
         ),
       ),
       body: BlocConsumer<DelegateTasksBloc, DelegateTasksState>(
+        // TAS-467 review: a failed save shows its dialog (listener) and
+        // keeps the list on screen; it must not replace it with an error.
+        buildWhen: (previous, current) =>
+            !(current is DelegateTasksError && current.problem != null),
         listener: (context, state) {
           if (state is TaskStatusUpdateSuccess) {
             showTashilSnackBar(
@@ -157,7 +166,18 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
             );
             _loadTasks();
           } else if (state is DelegateTasksError) {
-            showTashilSnackBar(context, state.message);
+            final problem = state.problem;
+            if (problem != null) {
+              // TAS-467 (6.3): the delegate's message.
+              showDelegateMessage(
+                context,
+                problem.problem,
+                args: problem.args,
+                canRetry: false,
+              );
+            } else {
+              showTashilSnackBar(context, state.message);
+            }
           }
         },
         builder: (context, state) {
@@ -496,6 +516,7 @@ class _TaskCard extends StatelessWidget {
         organizationId: delegate.organizationUID,
         taskId: task.uid,
         newStatus: newStatus,
+        task: task,
       ),
     );
   }

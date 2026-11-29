@@ -2504,15 +2504,8 @@
   "@deviceLockCannotIdentifyDelegate": {
     "description": "Error when the dialog has no delegate to attach the unbind request to"
   },
-  "deviceLockSendError": "Could not send the request: {error}",
-  "@deviceLockSendError": {
-    "description": "Error snackbar when sending the unbind request fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "deviceLockSendError": "Could not send the request. If it keeps happening, call support and give them the number {code}",
+  "@deviceLockSendError": {"description": "TAS-467: {code} is the short problem number, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "chainPickerTitle": "Target organization / retail chain",
   "@chainPickerTitle": {
     "description": "Label for the multi-select chain picker on the add-delegate form"
@@ -2781,6 +2774,11 @@
   "delegateMsgActionContactSupport": "Call support",
   "delegateMsgActionSignInAgain": "Sign in again",
   "delegateMsgActionOk": "OK",
+  "delegateMsgPhotoUploadFailedTitle": "Photos not saved",
+  "delegateMsgPhotoUploadFailedBody": "We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
+  "@delegateMsgPhotoUploadFailedBody": {"placeholders": {"code": {"type": "String"}}},
+  "photosNotSaved": "{count, plural, =1{1 photo was not saved} other{{count} photos were not saved}} and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
+  "@photosNotSaved": {"placeholders": {"count": {"type": "int"}, "code": {"type": "String"}}},
   "delegateMsgLocationOffTitle": "Location is off",
   "delegateMsgLocationOffBody": "Turn on Location on your phone so we know you are at the branch",
   "delegateMsgLocationDeniedTitle": "App location access is off",
