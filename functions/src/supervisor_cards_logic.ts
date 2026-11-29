@@ -118,6 +118,9 @@ export function toCard(uid: string, d: Record<string, unknown>): SupervisorCard 
   };
 }
 
+/** Same stopped states as supervisor_broadcast_push (TAS-490). */
+const INACTIVE_STAFF = new Set(["suspended", "rejected", "deleted", "inactive", "disabled"]);
+
 /** Active supervisors only, own uid excluded, de-duplicated by phone. */
 export function cardsFrom(
   callerUid: string,
@@ -127,8 +130,9 @@ export function cardsFrom(
   const out: SupervisorCard[] = [];
   for (const {id, data} of docs) {
     if (id === callerUid) continue;
-    const status = str(data.status).toLowerCase();
-    if (status && status !== "active") continue;
+    // TAS-490: the cards are staff accounts (users), whose live status is
+    // "approved" (or "active"); only an explicitly stopped account is dropped.
+    if (INACTIVE_STAFF.has(str(data.status).toLowerCase()) || data.isActive === false) continue;
     const card = toCard(id, data);
     const key = card.phoneNumber || id;
     if (seen.has(key)) continue;
