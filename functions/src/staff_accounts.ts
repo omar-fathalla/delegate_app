@@ -3,7 +3,7 @@ import * as functions from "firebase-functions";
 import {normalizePhone} from "./delegate_login_logic";
 import {
   Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail, nextRate,
-  normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath,
+  normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
 } from "./staff_accounts_logic";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
 
@@ -147,10 +147,13 @@ export const createStaffUser = functions.region("us-central1").runWith(opts).htt
       ].filter(Boolean);
       await db.runTransaction(async (tx) => {
         await taken((q) => tx.get(q));
+        const snaps = [];
         for (const path of scopePaths) {
           const snap = await tx.get(db.doc(path));
-          if (!snap.exists || snap.get("status") === "deleting") fail("failed-precondition", "scope_deleting");
+          snaps.push({exists: snap.exists, status: snap.get("status")});
         }
+        const blocked = scopeBlockReason(snaps);
+        if (blocked) fail("failed-precondition", blocked);
         const scope = counterPath ? await tx.get(db.doc(counterPath)) : null;
         tx.create(db.collection("users").doc(user.uid), userDoc);
         if (scope?.exists) {
@@ -229,9 +232,18 @@ export const claimInvite = functions.region("us-central1")
       const org = String(i.organizationId);
       const co = typeof i.companyId === "string" ? i.companyId : "";
       const isOrg = i.roleToAssign === "org-admin";
-      const scopeRef = isOrg ? db.doc(`organizations/${org}`) : db.doc(`organizations/${org}/companies/${co}`);
-      const scope = await tx.get(scopeRef);
-      if (!scope.exists) fail("failed-precondition", "scope_not_found");
+      const orgRef = db.doc(`organizations/${org}`);
+      const scopeRef = isOrg ? orgRef : db.doc(`organizations/${org}/companies/${co}`);
+      // TAS-511: the organization is checked for a company invite too:
+      // deleteOrganization marks only the organization "deleting" and removes
+      // its companies first. All reads happen before the writes.
+      const orgSnap = await tx.get(orgRef);
+      const scope = isOrg ? orgSnap : await tx.get(scopeRef);
+      const blocked = scopeBlockReason([
+        {exists: orgSnap.exists, status: orgSnap.get("status")},
+        ...(isOrg ? [] : [{exists: scope.exists, status: scope.get("status")}]),
+      ]);
+      if (blocked) fail("failed-precondition", blocked);
       const existing = await tx.get(db.collection("users").doc(uid));
       if (existing.exists && existing.data()?.role) fail("failed-precondition", "account_has_role");
       tx.set(scopeRef.collection("members").doc(uid), {
@@ -301,6 +313,18 @@ export const registerInvitedAdmin = functions.region("us-central1")
       typeof exp?.toMillis === "function" ? exp.toMillis() : null);
     if (!d.ok) fail(d.reason === "weak_password" ? "invalid-argument" : "failed-precondition", d.reason);
     const email = normalizeEmail((inv as Record<string, unknown>).email);
+    // TAS-511 (review): no Auth account for an invite whose organization /
+    // company is gone or being deleted; claimInvite would refuse it and leave
+    // the account without a profile. claimInvite re-checks in its transaction.
+    const invOrg = typeof inv.organizationId === "string" ? inv.organizationId : "";
+    const invCo = typeof inv.companyId === "string" ? inv.companyId : "";
+    if (invOrg && !invOrg.includes("/") && !invCo.includes("/")) {
+      const paths = [`organizations/${invOrg}`,
+        ...(inv.roleToAssign !== "org-admin" && invCo ? [`organizations/${invOrg}/companies/${invCo}`] : [])];
+      const snaps = await Promise.all(paths.map((path) => admin.firestore().doc(path).get()));
+      const blocked = scopeBlockReason(snaps.map((x) => ({exists: x.exists, status: x.get("status")})));
+      if (blocked) fail("failed-precondition", blocked);
+    }
     try {
       await admin.auth().createUser({
         email, password: p.password as string,
