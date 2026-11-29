@@ -100,5 +100,16 @@ delegates have no password. `delegateLoginV2`'s staff guard (TAS-22) treats
 `--apply` merges `role: "delegate"` into each fake delegate's custom claims
 (keeping the claims a login already stored). A user with another role claim
 stops the run. Delegate 5 of each company is `suspended` on purpose and
-still cannot sign in. Run with `--reset-device-bindings` to clear old test
-bindings before testing on a new device.
+still cannot sign in.
+
+`--reset-device-bindings` only clears device bindings and then stops: it
+does **not** seed and does **not** set the claims, even with `--apply`.
+So run two separate commands, the seed first:
+
+```bash
+node scripts/hr-web-fake-accounts.js --project tashil-dev --apply
+node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --apply
+```
+
+The first one prints `delegate role claims set: N`; the second one prints
+`"mode": "reset-device-bindings"` and `"seeded": false`.

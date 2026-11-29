@@ -131,7 +131,13 @@ async function main(argv, env = process.env, deps = {}) {
   const io = adapters(admin);
   if (args.resetDeviceBindings) {
     const report = await lib.resetDeviceBindings({plan, db: io.db, apply: true});
-    console.log(JSON.stringify({mode: "reset-device-bindings", project, cleared: report.cleared.length}, null, 2));
+    console.log(JSON.stringify({
+      mode: "reset-device-bindings",
+      project,
+      cleared: report.cleared.length,
+      // TAS-473: this mode stops here; run --apply on its own to seed and set claims.
+      seeded: false,
+    }, null, 2));
     return report;
   }
   if (args.cleanup) {

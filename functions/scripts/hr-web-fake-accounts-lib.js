@@ -896,7 +896,7 @@ function readPasswordLedger(filePath) {
  * @param {{
  *   plan: ReturnType<typeof buildPlan>,
  *   db: {get: (path: string) => Promise<Record<string, unknown>|null>, set: (path: string, data: Record<string, unknown>, opts: {merge: boolean}) => Promise<void>},
- *   auth: {getUser: (uid: string) => Promise<{email?: string}|null>, createUser: (user: object) => Promise<void>, updateUser: (uid: string, patch: object) => Promise<void>},
+ *   auth: {getUser: (uid: string) => Promise<{email?: string, customClaims?: Record<string, unknown>}|null>, createUser: (user: object) => Promise<void>, updateUser: (uid: string, patch: object) => Promise<void>, setCustomUserClaims: (uid: string, claims: Record<string, unknown>) => Promise<void>},
  *   rotatePasswords: boolean,
  *   generatePassword: () => string,
  *   previousLedger: unknown,

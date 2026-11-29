@@ -643,8 +643,7 @@ test("TAS-473: ensureFakeDelegateClaim merges, skips, refuses", async () => {
 
 test("TAS-473: a failed claim write after create keeps the password in the ledger and a re-run fixes it", async () => {
   const lib = require("../scripts/hr-web-fake-accounts-lib");
-  const plan = lib.buildPlan ? lib.buildPlan() : null;
-  if (!plan) return;
+  const plan = lib.buildPlan();
   const db = {data: new Map(), async get(p) { return this.data.get(p) || null; }, async set(p, d) { this.data.set(p, d); }};
   const auth = memoryAuth();
   let fail = true;
