@@ -12,17 +12,24 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/core/services/review_service.dart';
+import 'package:delegate_app/core/services/push_navigation.dart';
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 
 class NotificationListItem extends StatefulWidget {
   final NotificationEntity notification;
   final Delegate delegate;
   final bool isFirst;
 
+  /// Test seam: reads a photo permission (default: Firestore).
+  final Future<PhotoPermission?> Function(Map<String, dynamic> data)?
+      loadPhotoPermission;
+
   const NotificationListItem({
     super.key,
     required this.notification,
     required this.delegate,
     this.isFirst = false,
+    this.loadPhotoPermission,
   });
 
   @override
@@ -103,6 +110,11 @@ class _NotificationListItemState extends State<NotificationListItem> {
 
     final isTask = widget.notification.type == 'task' &&
         widget.notification.taskId != null;
+    // TAS-584: a photo-permission alert opens its request, like the push.
+    final permissionId = widget.notification.permissionId?.trim() ?? '';
+    final isPhotoRequest = widget.notification.type == 'photo_permission' &&
+        permissionId.isNotEmpty &&
+        permissionId != 'null';
     final isUpdate = widget.notification.type == 'update' ||
         widget.notification.title.contains('تحديث') ||
         widget.notification.body.contains('تحديث التطبيق');
@@ -309,6 +321,13 @@ class _NotificationListItemState extends State<NotificationListItem> {
                           icon: const Icon(Icons.arrow_forward_rounded),
                           label: Text(l10n.viewTask),
                         ),
+                      if (isPhotoRequest)
+                        FilledButton.tonalIcon(
+                          key: const ValueKey('notification_view_photo_request'),
+                          onPressed: () => _openPhotoRequest(context, l10n),
+                          icon: const Icon(Icons.arrow_forward_rounded),
+                          label: Text(l10n.viewPhotoRequest),
+                        ),
                       if (isUpdate)
                         FilledButton.icon(
                           onPressed: () async {
@@ -334,6 +353,33 @@ class _NotificationListItemState extends State<NotificationListItem> {
     );
   }
 
+
+  /// TAS-584: same screen the push opens, from the in-app list.
+  Future<void> _openPhotoRequest(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) async {
+    _markAsRead();
+    final n = widget.notification;
+    final target = await resolvePushTarget(
+      {
+        'type': n.type,
+        'permissionId': n.permissionId,
+        'organizationId': n.organizationId,
+        'companyId': n.companyId,
+      },
+      viewer: () => widget.delegate,
+      loadPermission: (data) => widget.loadPhotoPermission != null
+          ? widget.loadPhotoPermission!(data)
+          : loadPhotoPermissionForPush(data),
+    );
+    if (!context.mounted) return;
+    if (target == null) {
+      showTashilSnackBar(context, l10n.photoRequestNotOpen);
+      return;
+    }
+    context.push(target.location, extra: target.extra);
+  }
 
   IconData _getIcon(String type) {
     switch (type) {

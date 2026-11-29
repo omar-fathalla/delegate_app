@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/services/push_navigation.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -197,16 +198,10 @@ class PushNotificationService {
       settings: initSettings,
       onDidReceiveNotificationResponse: (response) {
         // Handle tap on local notification
-        if (response.payload != null) {
-          final parts = response.payload!.split('|');
-          if (parts.length >= 3) {
-            onNotificationTap?.call({
-              'type': parts[0],
-              'taskId': parts[1],
-              'organizationId': parts[2],
-            });
-          }
-        }
+        // TAS-584: JSON payload (with permissionId), or the old
+        // `type|taskId|organizationId` text.
+        final data = decodePushPayload(response.payload);
+        if (data != null) onNotificationTap?.call(data);
       },
     );
 
@@ -245,7 +240,7 @@ class PushNotificationService {
           presentSound: true,
         ),
       ),
-      payload: '${data['type']}|${data['taskId']}|${data['organizationId']}',
+      payload: encodePushPayload(data),
     );
   }
 

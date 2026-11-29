@@ -1,0 +1,248 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
+import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
+import 'package:delegate_app/features/photo_permission/presentation/pages/marketing_permissions_screen.dart';
+import 'package:delegate_app/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart';
+import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// TAS-584: opened from a push on one request, the marketing permissions
+/// screen moves to the tab / status filter holding it, shows it first and
+/// outlines it; a request that is not in the list leaves the defaults.
+class _MockBloc extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
+    implements PhotoPermissionBloc {}
+
+class _FakeEvent extends Fake implements PhotoPermissionEvent {}
+
+class _MockBranchBloc extends MockBloc<BranchEvent, BranchState>
+    implements BranchBloc {}
+
+class _FakeBranchEvent extends Fake implements BranchEvent {}
+
+Delegate _viewer(UserRole role) => Delegate(
+  uid: 'seed-fake-mkt',
+  firstName: 'Fake',
+  middleName: '',
+  lastName: 'Marketing',
+  fullName: 'Fake Marketing',
+  nationalityID: '',
+  motherName: '',
+  city: '',
+  phoneNumber: '01500000000',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  paymentAmount: 0,
+  birthDate: DateTime(1990),
+  organizationUID: 'org',
+  organizationName: 'Org',
+  companyUID: '',
+  companyName: '',
+  status: DelegateStatus.active,
+  delegatePublicId: '',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: 'seed',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  version: 1,
+  documents: const [],
+  role: role,
+);
+
+PhotoPermission _p(String id, String company, {String status = 'pending'}) {
+  final now = DateTime.now();
+  return PhotoPermission(
+    uid: id,
+    organizationUID: 'org',
+    companyUID: 'co-$id',
+    companyName: company,
+    companyCode: 7,
+    branchIds: const ['br1'],
+    branchNames: const ['Fake Branch'],
+    startDate: now.subtract(const Duration(days: 1)),
+    endDate: now.add(const Duration(days: 1)),
+    status: status,
+    requestedBy: 'seed-fake-d',
+    createdAt: now,
+    updatedAt: now,
+    isSupervisorEnabled: true,
+  );
+}
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(_FakeEvent());
+    registerFallbackValue(_FakeBranchEvent());
+  });
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Future<void> pump(
+    WidgetTester t, {
+    required List<PhotoPermission> permissions,
+    String? focus,
+    UserRole role = UserRole.marketingPromotion,
+  }) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final bloc = _MockBloc();
+    when(
+      () => bloc.state,
+    ).thenReturn(PhotoPermissionsLoaded(permissions: permissions));
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme(),
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: appLocalizationsDelegates,
+        home: BlocProvider<PhotoPermissionBloc>.value(
+          value: bloc,
+          child: MarketingPermissionsScreen(
+            marketingDelegate: _viewer(role),
+            focusPermissionId: focus,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  TabController tabs(WidgetTester t) =>
+      t.widget<TabBar>(find.byType(TabBar)).controller!;
+
+  /// The company names in the visible list, top to bottom.
+  List<String> order(WidgetTester t, List<String> names) {
+    final found = <String, double>{};
+    for (final n in names) {
+      final f = find.textContaining(n).hitTestable();
+      if (f.evaluate().isNotEmpty) found[n] = t.getTopLeft(f.first).dy;
+    }
+    final sorted = found.keys.toList()
+      ..sort((a, b) => found[a]!.compareTo(found[b]!));
+    return sorted;
+  }
+
+  testWidgets('a pending request opens the pending tab, first', (t) async {
+    await pump(
+      t,
+      permissions: [_p('a', 'Co Alpha'), _p('b', 'Co Beta')],
+      focus: 'b',
+    );
+    expect(tabs(t).index, 0);
+    expect(order(t, ['Co Alpha', 'Co Beta']).first, 'Co Beta');
+  });
+
+  testWidgets('an approved request opens the ongoing tab, first', (t) async {
+    await pump(
+      t,
+      permissions: [
+        _p('a', 'Co Alpha', status: 'approved'),
+        _p('b', 'Co Beta', status: 'approved'),
+        _p('c', 'Co Gamma'),
+      ],
+      focus: 'b',
+    );
+    expect(tabs(t).index, 1);
+    expect(order(t, ['Co Alpha', 'Co Beta']).first, 'Co Beta');
+    final card = t.widget<Card>(
+      find.byKey(const ValueKey('permission_card_b')),
+    );
+    final side = (card.shape! as RoundedRectangleBorder).side;
+    expect(side.width, 2);
+  });
+
+  testWidgets('a request not in the list leaves the defaults', (t) async {
+    await pump(
+      t,
+      permissions: [_p('a', 'Co Alpha'), _p('b', 'Co Beta')],
+      focus: 'zz',
+    );
+    expect(tabs(t).index, 0);
+    expect(order(t, ['Co Alpha', 'Co Beta']).first, 'Co Alpha');
+  });
+
+  testWidgets('technical support: a pending request selects «pending»', (
+    t,
+  ) async {
+    await pump(
+      t,
+      role: UserRole.technicalSupport,
+      permissions: [
+        _p('a', 'Co Alpha', status: 'approved'),
+        _p('b', 'Co Beta'),
+      ],
+      focus: 'b',
+    );
+    // No tabs for technical support; the status filter shows the request.
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.textContaining('Co Beta').hitTestable(), findsWidgets);
+    expect(find.textContaining('Co Alpha').hitTestable(), findsNothing);
+  });
+
+  group('supervisor list (company admin)', () {
+    Future<void> pumpSupervisor(WidgetTester t, String? focus) async {
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      final bloc = _MockBloc();
+      when(() => bloc.state).thenReturn(
+        PhotoPermissionsLoaded(
+          permissions: [
+            _p('a', 'Co Alpha', status: 'approved'),
+            _p('b', 'Co Beta'),
+          ],
+        ),
+      );
+      final branches = _MockBranchBloc();
+      when(() => branches.state).thenReturn(BranchInitial());
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<PhotoPermissionBloc>.value(value: bloc),
+              BlocProvider<BranchBloc>.value(value: branches),
+            ],
+            child: SupervisorPermissionsScreen(
+              supervisorDelegate: _viewer(UserRole.admin),
+              focusPermissionId: focus,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('the pending request is first and outlined', (t) async {
+      await pumpSupervisor(t, 'b');
+      expect(order(t, ['Co Alpha', 'Co Beta']).first, 'Co Beta');
+      final card = t.widget<Card>(
+        find.byKey(const ValueKey('focused_permission_card')),
+      );
+      expect((card.shape! as RoundedRectangleBorder).side.width, 2);
+    });
+
+    testWidgets('without a focus the order is unchanged', (t) async {
+      await pumpSupervisor(t, null);
+      expect(order(t, ['Co Alpha', 'Co Beta']).first, 'Co Alpha');
+      expect(
+        find.byKey(const ValueKey('focused_permission_card')),
+        findsNothing,
+      );
+    });
+  });
+}

@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/photo_permission/domain/permission_focus.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,10 +21,14 @@ class SupervisorPermissionsScreen extends StatefulWidget {
   final Delegate supervisorDelegate;
   final bool showAppBar;
 
+  /// TAS-584: the request a tapped push is about; shown first and outlined.
+  final String? focusPermissionId;
+
   const SupervisorPermissionsScreen({
     super.key,
     required this.supervisorDelegate,
     this.showAppBar = true,
+    this.focusPermissionId,
   });
 
   @override
@@ -245,6 +250,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                 filteredList = permissions;
                 break;
             }
+            // TAS-584: the request a push opened the screen on comes first.
+            filteredList =
+                focusPermissionFirst(filteredList, widget.focusPermissionId);
 
             return Column(
               children: [
@@ -588,15 +596,19 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
         break;
     }
 
+    final isFocused = permission.uid == widget.focusPermissionId;
     return Card(
+      key: isFocused ? const ValueKey('focused_permission_card') : null,
       margin: const EdgeInsets.only(bottom: 16),
       color: colorScheme.surfaceContainerLow,
       elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
+        side: isFocused
+            ? BorderSide(color: colorScheme.primary, width: 2)
+            : BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+              ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
