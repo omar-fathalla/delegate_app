@@ -790,7 +790,7 @@ let r = u.get('role', '');
 let inOrg = orgOf(u) == orgId;
 return r in superAdminRoleList()
 || (inOrg && r in orgAdminRoleList()
-&& !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins']));
+&& !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'companies']));
 }
 allow read: if knownIdentity();
 allow create: if isSuperAdmin();

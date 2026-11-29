@@ -1306,14 +1306,16 @@ service cloud.firestore {
       // The old "any staff of the chain may do admins += 1" branch (for the
       // removed client finish-signup increment, TAS-68) is gone, and the
       // chain's admin may no longer write admins either (deny-list, so its
-      // other writes such as companies / printing* / updatedAt still pass).
+      // other writes such as printing* / updatedAt still pass).
+      // TAS-514: the companies counter is not written by any client either:
+      // the web counts the company documents instead (getCountFromServer).
       function orgUpdateOk(orgId) {
         let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
         let r = u.get('role', '');
         let inOrg = orgOf(u) == orgId;
         return r in superAdminRoleList()
           || (inOrg && r in orgAdminRoleList()
-            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins']));
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'companies']));
       }
 
       allow read: if knownIdentity();

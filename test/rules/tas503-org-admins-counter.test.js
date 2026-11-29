@@ -1,5 +1,6 @@
 /**
- * TAS-503: the admins counter on organizations/{o} is server-only. No staff
+ * TAS-503 / TAS-514: the admins and companies counters on organizations/{o} are
+ * server-side only. No staff
  * of the chain (not even its admin) may write it from the client; the chain
  * admin's other writes on the doc still pass. Fake data only.
  *
@@ -55,8 +56,11 @@ describe("the chain's admin", () => {
   test("cannot set admins to any number", () => assertDeniedByRule(updateDoc(org(as("orgadmin")), {admins: 99})));
   test("legacy org-admin spelling cannot either", () =>
     assertDeniedByRule(updateDoc(org(as("orgadmin-legacy")), {admins: increment(1)})));
-  test("still creates a company (companies +1 with updatedAt)", () =>
-    assertSucceeds(updateDoc(org(as("orgadmin")), {companies: increment(1), updatedAt: serverTimestamp()})));
+  // TAS-514: companies is server-side too (the web counts the documents).
+  test("cannot write companies (+1 or any number)", async () => {
+    await assertDeniedByRule(updateDoc(org(as("orgadmin")), {companies: increment(1), updatedAt: serverTimestamp()}));
+    await assertDeniedByRule(updateDoc(org(as("orgadmin")), {companies: 50}));
+  });
   test("still saves the printing settings", () =>
     assertSucceeds(updateDoc(org(as("orgadmin")), {printingColor: "#123456", printingTextColor: "#ffffff",
       printingCardStyle: "classic", updatedAt: serverTimestamp()})));
@@ -64,15 +68,20 @@ describe("the chain's admin", () => {
     await assertSucceeds(updateDoc(org(as("orgadmin")), {admins: 1, printingColor: "#111111"}));
     await assertDeniedByRule(updateDoc(org(as("orgadmin")), {admins: 2, printingColor: "#222222"}));
   });
-  test("the web's create-company batch (company doc + companies +1) passes", async () => {
+  test("the new web create-company batch (company doc only) passes; the old one with companies +1 is denied", async () => {
     const db = as("orgadmin");
     const batch = writeBatch(db);
     batch.set(doc(db, `organizations/${ORG}/companies/seed-fake-tas503-newco`), {
       name: "Fake new", organizationUID: ORG, status: "Pending", admins: 0, delegates: 0,
       deferredPayment: 0, hasDeferredPayment: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), fake: true,
     });
-    batch.update(org(db), {companies: increment(1), updatedAt: serverTimestamp()});
     await assertSucceeds(batch.commit());
+    const old = writeBatch(db);
+    old.set(doc(db, `organizations/${ORG}/companies/seed-fake-tas503-oldco`), {
+      name: "Fake old", organizationUID: ORG, status: "Pending", fake: true,
+    });
+    old.update(org(db), {companies: increment(1), updatedAt: serverTimestamp()});
+    await assertDeniedByRule(old.commit());
   });
   test("another chain's admin is denied", () =>
     assertDeniedByRule(updateDoc(org(as("orgadmin2")), {printingColor: "#000000"})));
@@ -80,4 +89,5 @@ describe("the chain's admin", () => {
 
 describe("super admin", () => {
   test("may still write admins", () => assertSucceeds(updateDoc(org(as("super")), {admins: 3})));
+  test("may still write companies", () => assertSucceeds(updateDoc(org(as("super")), {companies: 4})));
 });
