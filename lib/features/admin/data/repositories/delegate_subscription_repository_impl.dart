@@ -1132,6 +1132,8 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           ? await _currentNationalIdForDelegate(
               targetDelegateUid,
               fallback: request.nationalId,
+              excludeOrgUids: request.resolvedOrganizationUIDs.toSet(),
+              companyUID: request.companyUID,
             )
           : request.nationalId;
       if (request.isAddOrganizationRequest && nationalId.trim().isNotEmpty) {
@@ -1417,6 +1419,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           request: reqSnap.data() ?? const <String, dynamic>{},
           requestId: request.id,
           existing: [for (final s in snaps) s.exists ? s.data() : null],
+          reviewerUid: reviewerUid,
         );
         if (blocked != null) return Left(ServerFailure(blocked));
         final creates = <(DocumentReference<Map<String, dynamic>>, Map<String, dynamic>)>[
@@ -1737,6 +1740,8 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
   Future<String> _currentNationalIdForDelegate(
     String delegateUid, {
     required String fallback,
+    Set<String> excludeOrgUids = const {},
+    String companyUID = '',
   }) async {
     final uid = delegateUid.trim();
     if (uid.isEmpty) return fallback;
@@ -1744,15 +1749,17 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       final snap = await _firestore
           .collectionGroup('delegates')
           .where('uid', isEqualTo: uid)
-          .limit(5)
+          .limit(25)
           .get();
-      for (final doc in snap.docs) {
-        final data = doc.data();
-        final id = (data['nationalId'] ?? data['nationalityID'] ?? '')
-            .toString()
-            .trim();
-        if (id.isNotEmpty) return id;
-      }
+      // TAS-446: same choice as approveDelegateDocuments (liveNationalId):
+      // the approval targets left out, an active doc first, then any.
+      final candidates = [
+        for (final doc in snap.docs)
+          if (!(excludeOrgUids.contains((doc.data()['organizationUID'] ?? '').toString()) &&
+              (companyUID.isEmpty || doc.data()['companyUID'] == companyUID)))
+            doc.data(),
+      ];
+      return liveNationalIdFrom(candidates, fallback: fallback);
     } catch (_) {}
     return fallback;
   }
@@ -2106,6 +2113,23 @@ bool techPlaceholderUsable(Map<String, dynamic>? d, String requestId) {
   return st.toLowerCase() == 'active' && d['approvedRequestId'] == requestId;
 }
 
+/// TAS-446: N-9 live national ID, the same choice as the server's
+/// liveNationalId: an active doc first, then any doc, then [fallback].
+@visibleForTesting
+String liveNationalIdFrom(List<Map<String, dynamic>> docs, {required String fallback}) {
+  String id(Map<String, dynamic> d) =>
+      (d['nationalId'] ?? '').toString().trim().isNotEmpty
+          ? d['nationalId'].toString().trim()
+          : (d['nationalityID'] ?? '').toString().trim();
+  for (final d in docs) {
+    if ((d['status'] ?? '').toString().toLowerCase() == 'active' && id(d).isNotEmpty) return id(d);
+  }
+  for (final d in docs) {
+    if (id(d).isNotEmpty) return id(d);
+  }
+  return fallback.trim();
+}
+
 /// TAS-446: the callable's cheap checks, run by the app before step 1 so a
 /// request it would refuse leaves no orphan 'pending' placeholders. Null =
 /// go on; otherwise the Arabic message (same text as the server's).
@@ -2114,8 +2138,19 @@ String? techApprovalPrecheck({
   required Map<String, dynamic> request,
   required String requestId,
   required List<Map<String, dynamic>?> existing,
+  String reviewerUid = '',
 }) {
   final type = (request['requestType'] ?? 'new_delegate').toString().trim();
+  final uid = reviewerUid.trim();
+  final bound = type == 'add_organization'
+      ? (request['existingDelegateUid'] ?? '').toString().trim()
+      : requestId;
+  if (uid.isNotEmpty &&
+      ((request['supervisorUid'] ?? '').toString().trim() == uid ||
+          (request['createdBy'] ?? '').toString().trim() == uid ||
+          bound == uid)) {
+    return 'لا يمكنك اعتماد طلب قمت بإنشائه.';
+  }
   final allDone = existing.isNotEmpty &&
       existing.every((d) => d != null &&
           (d['status'] ?? '').toString().toLowerCase() == 'active' &&

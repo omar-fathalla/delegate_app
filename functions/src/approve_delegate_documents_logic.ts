@@ -361,10 +361,10 @@ export function subscriptionBound(
   const sub = doc.subscription;
   if (!sub || typeof sub !== "object") return true;
   const m = sub as Record<string, unknown>;
-  if (m.registrationRequestId !== undefined && m.registrationRequestId !== null
-    && m.registrationRequestId !== requestId) return false;
-  if (typeof m.amountDue === "number" && typeof req.fee === "number" && m.amountDue !== req.fee) return false;
-  return true;
+  // Strict (Grok review 3, point 2): the app's placeholder always has both.
+  if (m.registrationRequestId !== requestId) return false;
+  const fee = typeof req.fee === "number" ? req.fee : 0;
+  return typeof m.amountDue === "number" && m.amountDue === fee;
 }
 
 /** Replay: the request is approved and every target already carries the binding. */

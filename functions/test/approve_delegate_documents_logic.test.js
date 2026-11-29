@@ -220,6 +220,10 @@ test("TAS-446: subscriptionBound (new_delegate mirror is this request at its fee
   assert.equal(L.subscriptionBound("r1", r, {subscription: {registrationRequestId: "r1", amountDue: 150}}), true);
   assert.equal(L.subscriptionBound("r1", r, {subscription: {registrationRequestId: "r2", amountDue: 150}}), false);
   assert.equal(L.subscriptionBound("r1", r, {subscription: {registrationRequestId: "r1", amountDue: 0}}), false);
+  // Missing id or non-number amount is refused too.
+  assert.equal(L.subscriptionBound("r1", r, {subscription: {amountDue: 150}}), false);
+  assert.equal(L.subscriptionBound("r1", r, {subscription: {registrationRequestId: "r1", amountDue: "150"}}), false);
+  assert.equal(L.subscriptionBound("r1", req(), {subscription: {registrationRequestId: "r1", amountDue: 0}}), true);
   // add_organization copies the existing subscription: not bound here.
   assert.equal(L.subscriptionBound("r1", req({requestType: "add_organization", fee: 150}),
     {subscription: {registrationRequestId: "old", amountDue: 1}}), true);

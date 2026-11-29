@@ -204,6 +204,17 @@ void main() {
     expect((await db.doc(_path).get()).data()!['status'], 'rejected');
   });
 
+  test('TAS-446: own request (tech support is the supervisor): no placeholder, no callable', () async {
+    final db = FakeFirebaseFirestore();
+    final req = {..._req, 'supervisorUid': 'ts'};
+    await _seed(db, delegateDoc: false);
+    await db.doc('delegate_requests/r1').set(req);
+    final result = await approveAsTech(db, req);
+    expect(result.fold((f) => f.message, (_) => ''), contains('قمت بإنشائه'));
+    verifyNever(() => callable.call<dynamic>(any()));
+    expect((await db.doc(_path).get()).exists, isFalse);
+  });
+
   test('TAS-446: unpaid Paymob request: no placeholder is created', () async {
     final db = FakeFirebaseFirestore();
     final req = {..._req, 'paymentMethod': 'paymob', 'paymentStatus': 'pending'};
@@ -271,6 +282,29 @@ void main() {
         isNull);
     expect(techApprovalPrecheck(request: {...ok, 'status': 'approved'}, requestId: 'r1', existing: [null]),
         contains('لم يعد'));
+    // own_request, like the callable (Grok review 3, point 5).
+    expect(techApprovalPrecheck(request: {...ok, 'supervisorUid': 'ts'}, requestId: 'r1', existing: [null], reviewerUid: 'ts'),
+        contains('قمت بإنشائه'));
+    expect(techApprovalPrecheck(request: {...ok, 'createdBy': 'ts'}, requestId: 'r1', existing: [null], reviewerUid: 'ts'),
+        contains('قمت بإنشائه'));
+    expect(techApprovalPrecheck(request: ok, requestId: 'ts', existing: [null], reviewerUid: 'ts'), contains('قمت بإنشائه'));
+    expect(
+        techApprovalPrecheck(
+            request: {...ok, 'requestType': 'add_organization', 'existingDelegateUid': 'ts'},
+            requestId: 'r1',
+            existing: [null],
+            reviewerUid: 'ts'),
+        contains('قمت بإنشائه'));
+    expect(techApprovalPrecheck(request: ok, requestId: 'r1', existing: [null], reviewerUid: 'other'), isNull);
+    // Live national ID: active first, then any, then the fallback (= server).
+    expect(
+        liveNationalIdFrom([
+          {'status': 'pending', 'nationalId': '2'},
+          {'status': 'active', 'nationalId': '3'},
+        ], fallback: '1'),
+        '3');
+    expect(liveNationalIdFrom([{'status': 'pending', 'nationalityID': '2'}], fallback: '1'), '2');
+    expect(liveNationalIdFrom([], fallback: ' 1 '), '1');
   });
 
   test('isTechSupportReviewer spellings', () {
