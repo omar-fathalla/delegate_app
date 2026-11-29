@@ -2200,6 +2200,8 @@
   "delegateMsgServerDownBody": "المشكلة مش منك. جرّب تاني بعد دقيقة",
   "delegateMsgSlowNetworkTitle": "النت بطيء",
   "delegateMsgSlowNetworkBody": "استنى ثواني وجرّب تاني",
+  "delegateMsgPendingReviewTitle": "حسابك لسه بيتراجع",
+  "delegateMsgPendingReviewBody": "الشركة ضافتك، والإدارة لسه بتراجع ورقك. هيوصلك إشعار أول ما يتفعّل",
   "delegateMsgSuspendedTitle": "حسابك موقوف",
   "delegateMsgSuspendedBody": "الإدارة وقفت حسابك. كلّم المشرف بتاعك يعرّفك السبب",
   "delegateMsgSubscriptionExpiredTitle": "اشتراك شركتك خلص",

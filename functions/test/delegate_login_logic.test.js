@@ -361,3 +361,76 @@ test("TAS-373: a delegate waiting for its ID review gets its own refusal reason"
   assert.equal(plain.outcome, "inactive");
   assert.equal(plain.idReview, undefined);
 });
+
+// TAS-450: details.inactiveReason next to account_inactive.
+test("TAS-450: inactiveReasonForCandidate reads holds, then the legacy statusReason", () => {
+  const r = (c) => logic.inactiveReasonForCandidate({id: "d", companyId: "c", orgId: "o", createdAtMillis: 1, nationalIdMatches: true, ...c});
+  assert.equal(r({status: "suspended", holds: {subscription_expired: {at: "x"}}}), "subscription_expired");
+  assert.equal(r({status: "suspended", holds: {billing_cycle_reset: {at: "x"}, admin_suspend: {at: "y"}}}), "admin_suspend");
+  assert.equal(r({status: "suspended", statusReason: "billing_cycle_reset"}), "billing_cycle_reset");
+  assert.equal(r({status: "suspended", statusReason: "subscription-expired"}), "subscription_expired");
+  assert.equal(r({status: "suspended", statusReason: "suspend"}), "admin_suspend");
+  assert.equal(r({status: "suspended"}), "admin_suspend");
+  assert.equal(r({status: "rejected", statusReason: "bad photo"}), "rejected");
+  assert.equal(r({status: "pending"}), "pending_review");
+  for (const status of ["blocked", "inactive", "disabled", "banned"]) {
+    assert.equal(r({status}), "other");
+  }
+});
+
+test("TAS-450: evaluateCandidates returns the highest-priority reason across profiles", () => {
+  const base = {companyId: "c1", orgId: "o1", createdAtMillis: 10, nationalIdMatches: true};
+  const pendingAndRejected = logic.evaluateCandidates([
+    {...base, id: "a", status: "pending"},
+    {...base, id: "b", status: "rejected"},
+  ]);
+  assert.equal(pendingAndRejected.outcome, "inactive");
+  assert.equal(pendingAndRejected.inactiveReason, "rejected");
+
+  const globalBlock = logic.evaluateCandidates([
+    {...base, id: "a", status: "active", phoneMatchesLogin: true},
+    {...base, id: "b", status: "suspended", holds: {subscription_expired: {at: "x"}}, phoneMatchesLogin: false},
+    {...base, id: "c", status: "suspended", statusReason: "billing_cycle_reset"},
+  ]);
+  assert.equal(globalBlock.outcome, "inactive");
+  // Review: only the same-phone profile (c, billing) explains the refusal.
+  assert.equal(globalBlock.inactiveReason, "billing_cycle_reset");
+
+  const otherPhoneOnly = logic.evaluateCandidates([
+    {...base, id: "a", status: "active", phoneMatchesLogin: true},
+    {...base, id: "b", status: "suspended", holds: {admin_suspend: {at: "x"}}, phoneMatchesLogin: false},
+  ]);
+  assert.equal(otherPhoneOnly.outcome, "inactive");
+  assert.equal(otherPhoneOnly.inactiveReason, "other");
+
+  // A shadow hold that differs from statusReason: the hold wins (as in the app).
+  const shadow = logic.inactiveReasonForCandidate({
+    ...base, id: "s", status: "suspended", statusReason: "subscription_expired",
+    holds: {billing_cycle_reset: {at: "x"}},
+  });
+  assert.equal(shadow, "billing_cycle_reset");
+
+  const blocked = logic.evaluateCandidates([{...base, id: "a", status: "blocked"}]);
+  assert.equal(blocked.inactiveReason, "other");
+});
+
+test("TAS-450: a profile on another phone gives no reason, and bad_credentials has none", () => {
+  const base = {companyId: "c1", orgId: "o1", createdAtMillis: 10, nationalIdMatches: true};
+  const otherPhone = logic.evaluateCandidates([
+    {...base, id: "a", status: "rejected", phoneMatchesLogin: false},
+  ]);
+  assert.equal(otherPhone.outcome, "inactive");
+  assert.equal(otherPhone.inactiveReason, "other");
+
+  const bad = logic.evaluateCandidates([{...base, id: "a", status: "suspended", nationalIdMatches: false}]);
+  assert.deepEqual(bad, {outcome: "bad_credentials"});
+});
+
+test("TAS-450: shadow holds on an active profile still sign in (no reason)", () => {
+  const decision = logic.evaluateCandidates([{
+    id: "a", status: "active", holds: {subscription_expired: {at: "x"}},
+    companyId: "c1", orgId: "o1", createdAtMillis: 1, nationalIdMatches: true,
+  }]);
+  assert.equal(decision.outcome, "ok");
+  assert.equal(decision.inactiveReason, undefined);
+});

@@ -113,6 +113,27 @@ void main() {
       delegateMessageForAuthCode('unexpected'),
       DelegateMessage.unexpected,
     );
+    // TAS-450: one message per inactiveReason (sections 1.4 to 1.8).
+    expect(
+      delegateMessageForAuthCode('account_pending'),
+      DelegateMessage.pendingReview,
+    );
+    expect(
+      delegateMessageForAuthCode('account_suspended'),
+      DelegateMessage.suspended,
+    );
+    expect(
+      delegateMessageForAuthCode('subscription_expired'),
+      DelegateMessage.subscriptionExpired,
+    );
+    expect(
+      delegateMessageForAuthCode('billing_cycle_reset'),
+      DelegateMessage.billingCycleReset,
+    );
+    expect(
+      delegateMessageForAuthCode('account_rejected'),
+      DelegateMessage.rejected,
+    );
     expect(delegateMessageForAuthCode('device_mismatch'), isNull);
     expect(delegateMessageForAuthCode(null), isNull);
   });
@@ -153,6 +174,38 @@ void main() {
         heldDelegateMessage({'status': 'suspended', 'statusReason': 'suspend'}),
         DelegateMessage.suspended,
       );
+    });
+    test('TAS-450 review: several holds give the server\'s reason', () {
+      expect(
+        heldDelegateMessage({
+          'status': 'suspended',
+          'holds': {'subscription_expired': {}, 'admin_suspend': {}},
+        }),
+        DelegateMessage.suspended,
+      );
+      expect(
+        heldDelegateMessage({
+          'status': 'suspended',
+          'holds': {'billing_cycle_reset': {}, 'subscription_expired': {}},
+        }),
+        DelegateMessage.subscriptionExpired,
+      );
+      // A shadow hold that differs from statusReason: the hold wins (server too).
+      expect(
+        heldDelegateMessage({
+          'status': 'suspended',
+          'statusReason': 'subscription_expired',
+          'holds': {'billing_cycle_reset': {}},
+        }),
+        DelegateMessage.billingCycleReset,
+      );
+      for (final r in ['admin_suspend', 'manual', 'admin-suspend']) {
+        expect(
+          heldDelegateMessage({'status': 'suspended', 'statusReason': r}),
+          DelegateMessage.suspended,
+          reason: r,
+        );
+      }
     });
     test('rejected, and unknown reason', () {
       expect(

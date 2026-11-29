@@ -149,7 +149,10 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     throw new functions.https.HttpsError(
       "permission-denied",
       "This delegate account cannot sign in.",
-      { reason: decision.idReview ? "id_under_review" : "account_inactive" },
+      decision.idReview ?
+        { reason: "id_under_review" } :
+        // TAS-450: reason stays account_inactive for older app builds.
+        { reason: "account_inactive", inactiveReason: decision.inactiveReason },
     );
   }
 

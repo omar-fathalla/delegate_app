@@ -3596,6 +3596,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delegateMsgSlowNetworkBody => 'استنى ثواني وجرّب تاني';
 
   @override
+  String get delegateMsgPendingReviewTitle => 'حسابك لسه بيتراجع';
+
+  @override
+  String get delegateMsgPendingReviewBody =>
+      'الشركة ضافتك، والإدارة لسه بتراجع ورقك. هيوصلك إشعار أول ما يتفعّل';
+
+  @override
   String get delegateMsgSuspendedTitle => 'حسابك موقوف';
 
   @override

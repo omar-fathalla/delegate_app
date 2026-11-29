@@ -46,6 +46,11 @@ void main() {
       expect(msg({'status': 'suspended', 'holds': {'admin_suspend': {}}}), contains('الإدارة أوقفت'));
       expect(msg({'status': 'rejected'}), contains('اترفض'));
       expect(msg({'status': 'suspended'}), SessionManagementService.heldSessionMessage);
+      // TAS-450 review: admin suspend wins over the subscription, like the server.
+      expect(
+        msg({'status': 'suspended', 'holds': {'subscription_expired': {}, 'admin_suspend': {}}}),
+        contains('الإدارة أوقفت'),
+      );
     });
 
     test('active with empty or missing holds is not held', () {
