@@ -1,3 +1,4 @@
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -29,7 +30,11 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
   }) : _completions = completions,
        _selfId = selfId ?? DelegateIdentity.current,
        super(DelegateTasksInitial()) {
-    on<LoadDelegateTasksRequested>(_onLoadTasks);
+    // TAS-499: a newer load (refresh, reload after a save, back from the
+    // details) cancels an older one still running, so an older list or an
+    // older failure never lands over the newer list. Page loads and saves
+    // stay concurrent on purpose (TAS-496 / TAS-498 guard them).
+    on<LoadDelegateTasksRequested>(_onLoadTasks, transformer: restartable());
     on<LoadMoreDelegateTasksRequested>(_onLoadMoreTasks);
     on<StatusFilterChangedDelegate>(_onStatusFilterChanged);
     on<UpdateTaskStatusRequested>(_onUpdateStatus);
