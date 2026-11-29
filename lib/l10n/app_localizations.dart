@@ -6719,6 +6719,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This email is used by another account.'**
   String get staffEmailAlreadyInUse;
+
+  /// No description provided for @staffContactRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Try again in an hour.'**
+  String get staffContactRateLimited;
 }
 
 class _AppLocalizationsDelegate

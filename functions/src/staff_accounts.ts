@@ -2,11 +2,12 @@ import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import {normalizePhone} from "./delegate_login_logic";
 import {
-  Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail, nextRate,
+  Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail,
   normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
   inviteScope,
 } from "./staff_accounts_logic";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
+import {takeStaffRate as takeRate} from "./staff_rate";
 
 /**
  * Staff (admin) accounts only. Delegate login and delegate account creation
@@ -15,7 +16,6 @@ import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
  * Flutter has no App Check yet, so createStaffUser / resendStaffSetupLink do
  * not enforce it (flagged in the plan). claimInvite (Angular) does.
  */
-const RATE_COLLECTION = "staff_setup_rate_limits"; // default-deny in rules
 const opts = {timeoutSeconds: 30, memory: "256MB" as const};
 
 function fail(code: functions.https.FunctionsErrorCode, reason: string): never {
@@ -48,17 +48,6 @@ function requireEnabled(): void {
   if (!staffCreateEnabled(process.env)) fail("failed-precondition", "staff_create_disabled");
 }
 
-async function takeRate(key: string): Promise<void> {
-  const ref = admin.firestore().collection(RATE_COLLECTION).doc(key);
-  const ok = await admin.firestore().runTransaction(async (tx) => {
-    const s = await tx.get(ref);
-    const next = nextRate(s.data(), Date.now());
-    if (!next) return false;
-    tx.set(ref, next);
-    return true;
-  });
-  if (!ok) fail("resource-exhausted", "rate_limited");
-}
 
 async function queueSetupEmail(email: string, displayName: string): Promise<void> {
   // Firebase reset links expire in about 1 hour (see plan §createStaffUser).

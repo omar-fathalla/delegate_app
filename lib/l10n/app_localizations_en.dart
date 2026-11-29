@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3846,4 +3845,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get staffEmailAlreadyInUse => 'This email is used by another account.';
+
+  @override
+  String get staffContactRateLimited =>
+      'Too many attempts. Try again in an hour.';
 }

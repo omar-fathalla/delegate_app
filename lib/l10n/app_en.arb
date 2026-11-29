@@ -2824,5 +2824,6 @@
   "staffEmailLinkSentIfFree": "If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.",
   "staffSignInAgain": "For your account's safety, sign out, sign in again, then try again.",
   "staffEmailTooManyRequests": "Too many attempts. Wait a little and try again.",
-  "staffEmailAlreadyInUse": "This email is used by another account."
+  "staffEmailAlreadyInUse": "This email is used by another account.",
+  "staffContactRateLimited": "Too many attempts. Try again in an hour."
 }

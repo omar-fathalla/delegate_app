@@ -47,6 +47,8 @@ String staffContactErrorMessage(Object error, AppLocalizations l10n) {
       case 'not_staff':
       case 'delegate_token':
         return l10n.staffContactStaffOnly;
+      case 'rate_limited': // TAS-504: 5 number attempts per hour
+        return l10n.staffContactRateLimited;
     }
     if (error.code == 'unavailable' || error.code == 'deadline-exceeded') {
       return l10n.staffContactNoConnection;
