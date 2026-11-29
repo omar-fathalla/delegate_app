@@ -187,35 +187,37 @@ void main() {
     ],
   );
 
-  testWidgets('opened from a push (no back stack): «back to home» goes to /', (
-    tester,
-  ) async {
-    firestoreHasAuthUser = () => true;
-    final router = pushRouter();
-    addTearDown(router.dispose);
-    await tester.pumpWidget(_arApp(router: router));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'push, no AuthBloc session: «back to home» goes to / (TAS-564: signed-in case in go_role_home_test)',
+    (tester) async {
+      firestoreHasAuthUser = () => true;
+      final router = pushRouter();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(_arApp(router: router));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('task_loader_missing')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('task_loader_home')));
-    await tester.pumpAndSettle();
-    expect(find.text('splash'), findsOneWidget);
-  });
+      expect(find.byKey(const Key('task_loader_missing')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('task_loader_home')));
+      await tester.pumpAndSettle();
+      expect(find.text('splash'), findsOneWidget);
+    },
+  );
 
-  testWidgets('opened from a push: system back goes to /, app stays open', (
-    tester,
-  ) async {
-    firestoreHasAuthUser = () => true;
-    final router = pushRouter();
-    addTearDown(router.dispose);
-    await tester.pumpWidget(_arApp(router: router));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'push, no AuthBloc session: system back goes to /, app stays open',
+    (tester) async {
+      firestoreHasAuthUser = () => true;
+      final router = pushRouter();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(_arApp(router: router));
+      await tester.pumpAndSettle();
 
-    final handled = await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(handled, isTrue);
-    expect(find.text('splash'), findsOneWidget);
-  });
+      final handled = await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(handled, isTrue);
+      expect(find.text('splash'), findsOneWidget);
+    },
+  );
 
   testWidgets('opened from the list (can pop): no home button', (tester) async {
     firestoreHasAuthUser = () => true;
