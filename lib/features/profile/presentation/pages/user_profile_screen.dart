@@ -1316,6 +1316,9 @@ class EditInfoBottomSheet extends StatefulWidget {
   /// Tests pass a fake; the app uses the real callable.
   final StaffContactApi? staffContactApi;
 
+  /// TAS-510: tests pass a fake; the app uses [requestStaffEmailChange].
+  final Future<void> Function(String email)? requestEmailChange;
+
   const EditInfoBottomSheet({
     super.key,
     required this.fieldType,
@@ -1324,6 +1327,7 @@ class EditInfoBottomSheet extends StatefulWidget {
     this.firestoreData,
     this.onUpdated,
     this.staffContactApi,
+    this.requestEmailChange,
   });
 
   @override
@@ -1370,20 +1374,16 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
       var storedValue = newValue;
 
       if (isEmail) {
-        final fbUser = FirebaseAuth.instance.currentUser;
         // TAS-49: the email changes in Firebase Auth only after the user
         // confirms it from the link; the profile then copies it into
         // users/{uid} (staffEmailNeedsSync + updateOwnStaffContact).
-        if (fbUser == null) throw Exception('سجّل الدخول من جديد.');
-        await fbUser.verifyBeforeUpdateEmail(newValue);
+        await (widget.requestEmailChange ?? requestStaffEmailChange)(newValue);
         if (mounted) {
+          final sent = AppLocalizations.of(context)!.staffEmailLinkSentIfFree;
           Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('اتبعت رابط تأكيد على الإيميل الجديد. الإيميل هيتغيّر بعد ما تفتح الرابط.'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          // TAS-510: with email enumeration protection a used address gets
+          // no error and no link, so the text does not promise one.
+          showTashilSnackBar(context, sent);
         }
         return;
       }
@@ -1493,10 +1493,6 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
             try {
               await fbUser.updateDisplayName(newValue);
             } catch (_) {}
-          } else if (isEmail) {
-            try {
-              await fbUser.verifyBeforeUpdateEmail(newValue);
-            } catch (_) {}
           }
         }
       }
@@ -1516,9 +1512,16 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
       }
     } catch (e, st) {
       if (mounted) {
-        setState(() => _serverError = e is FirebaseFunctionsException
-            ? staffContactErrorMessage(e, AppLocalizations.of(context)!)
-            : unexpectedProblemText(e, st, 'updateStaffContact'));
+        final l10n = AppLocalizations.of(context)!;
+        setState(() => _serverError = switch (e) {
+          FirebaseFunctionsException() => staffContactErrorMessage(e, l10n),
+          // TAS-510: known Auth codes (network, sign in again, ...) get
+          // their own text and no Crashlytics problem number.
+          FirebaseAuthException(:final code) =>
+            staffEmailAuthErrorMessage(code, l10n) ??
+                unexpectedProblemText(e, st, 'updateStaffContact'),
+          _ => unexpectedProblemText(e, st, 'updateStaffContact'),
+        });
       }
     } finally {
       if (mounted) {

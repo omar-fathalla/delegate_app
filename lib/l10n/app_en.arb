@@ -2820,5 +2820,9 @@
   "staffContactBadPhone": "Enter a valid Egyptian mobile number.",
   "staffContactStaffOnly": "Only staff can change the number here.",
   "staffContactNoConnection": "No connection to the server, try again.",
-  "staffContactUpdateFailed": "Something went wrong while updating, try again."
+  "staffContactUpdateFailed": "Something went wrong while updating, try again.",
+  "staffEmailLinkSentIfFree": "If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.",
+  "staffSignInAgain": "For your account's safety, sign out, sign in again, then try again.",
+  "staffEmailTooManyRequests": "Too many attempts. Wait a little and try again.",
+  "staffEmailAlreadyInUse": "This email is used by another account."
 }
