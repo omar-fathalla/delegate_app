@@ -109,7 +109,10 @@ class HRAttendanceRecord {
   }
 
   /// صافي مدة العمل المحسوبة
-  Duration? get duration {
+  Duration? get duration => durationAt(DateTime.now());
+
+  @visibleForTesting
+  Duration? durationAt(DateTime now, {DateTime? ruleFrom}) {
     if (checkInTime == null) return null;
     if (isMissingCheckOut) return Duration.zero;
     if (checkOutTime != null) {
@@ -118,26 +121,28 @@ class HRAttendanceRecord {
     if (isAutoCheckOut) {
       return kAttendanceAutoCloseAfter;
     }
-    // إذا كان المندوب على رأس العمل اليوم ولم ينصرف بعد
-    final now = DateTime.now();
-    if (checkInTime!.year == now.year &&
-        checkInTime!.month == now.month &&
-        checkInTime!.day == now.day) {
+    // إذا كان المندوب على رأس العمل ولم ينصرف بعد (TAS-530: حتى بعد نص الليل
+    // من تاريخ القاعدة)
+    if (MissingCheckOutRule.isRunning(checkIn: checkInTime!, now: now, ruleFrom: ruleFrom)) {
       return now.difference(checkInTime!);
     }
     return null;
   }
 
   /// صياغة نصية مفهومة لصافي ساعات العمل
-  String get formattedDuration {
+  String get formattedDuration => formattedDurationAt(DateTime.now());
+
+  @visibleForTesting
+  String formattedDurationAt(DateTime now, {DateTime? ruleFrom}) {
     if (checkInTime == null) return '-';
     if (isMissingCheckOut) return 'انصراف غير مسجل';
     if (checkOutTime == null && !isAutoCheckOut) {
-      final now = DateTime.now();
-      final isToday = checkInTime!.year == now.year &&
-          checkInTime!.month == now.month &&
-          checkInTime!.day == now.day;
-      if (isToday) {
+      final isRunning = MissingCheckOutRule.isRunning(
+        checkIn: checkInTime!,
+        now: now,
+        ruleFrom: ruleFrom,
+      );
+      if (isRunning) {
         final d = now.difference(checkInTime!);
         final hours = d.inHours;
         final minutes = d.inMinutes.remainder(60);
@@ -663,7 +668,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         }
 
         // قاعدة الإغلاق التلقائي: إغلاق الانصراف ديناميكياً إذا انقضت الوردية (11.5 ساعة) أو كان تاريخاً سابقاً
-        if (checkIn != null && checkOut == null && !isMissingCheckOut) {
+        // TAS-530: a session still running (from the rule date, even across
+        // midnight) is never closed here.
+        if (checkIn != null &&
+            checkOut == null &&
+            !isMissingCheckOut &&
+            !MissingCheckOutRule.isRunning(checkIn: checkIn, now: DateTime.now())) {
           final now = DateTime.now();
           final isPastDate = _selectedDate.isBefore(DateTime(now.year, now.month, now.day));
           final isElapsedAutoClose = now.difference(checkIn) >= kAttendanceAutoCloseAfter;

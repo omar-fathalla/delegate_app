@@ -102,14 +102,20 @@ class DelegateAttendanceSession {
     return checkOutTime!.difference(checkInTime);
   }
 
-  /// Whether the session is currently ongoing (today without checkout and within 9 hours)
-  bool get isOngoing {
-    if (checkOutTime != null || isAutoCheckOut || isMissingCheckOut) return false;
-    final now = DateTime.now();
-    return checkInTime.year == now.year &&
-        checkInTime.month == now.month &&
-        checkInTime.day == now.day &&
-        now.difference(checkInTime) < kAttendanceAutoCloseAfter;
+  /// Whether the session is currently ongoing (no check-out yet and within
+  /// the 11.5 h shift). TAS-530: from the rule date this holds across
+  /// midnight too (`MissingCheckOutRule.isRunning`).
+  bool get isOngoing => isOngoingAt(DateTime.now());
+
+  @visibleForTesting
+  bool isOngoingAt(DateTime now, {DateTime? ruleFrom}) {
+    if (isAutoCheckOut || isMissingCheckOut) return false;
+    return MissingCheckOutRule.isRunning(
+      checkIn: checkInTime,
+      checkOut: checkOutTime,
+      now: now,
+      ruleFrom: ruleFrom,
+    );
   }
 
   /// Formatted duration string e.g. "8 س و 15 د"
@@ -921,8 +927,12 @@ class _HRDelegateAttendanceDetailScreenState
       }
 
       // قاعدة الإغلاق التلقائي: إغلاق الانصراف ديناميكياً إذا انقضت الوردية (11.5 ساعة) أو كان تاريخاً سابقاً
-      if (checkOutTime == null && !isMissingCheckOut) {
-        final now = DateTime.now();
+      // TAS-530: a session still running (from the rule date, even across
+      // midnight) is never closed here.
+      final now = DateTime.now();
+      if (checkOutTime == null &&
+          !isMissingCheckOut &&
+          !MissingCheckOutRule.isRunning(checkIn: checkInTime, now: now)) {
         final isPastDay = checkInTime.isBefore(DateTime(now.year, now.month, now.day));
         final isElapsedAutoClose = now.difference(checkInTime) >= kAttendanceAutoCloseAfter;
         if (isPastDay || isElapsedAutoClose) {
