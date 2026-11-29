@@ -2866,7 +2866,8 @@ service cloud.firestore {
         return resource.data.get('type', '') in [
           'delegate_profile_edit',
           'delegate_national_id_request',
-          'paymob_superseded_payment'
+          'paymob_superseded_payment',
+          'delegate_doc_reupload_request'
         ];
       }
 
@@ -3722,6 +3723,13 @@ service cloud.firestore {
       // only create for their own org and company (not another org of the
       // same company); company staff must match companyUID; fail-closed on
       // an empty companyUID.
+      // update_national_id (submitNationalIdUpdate) and doc_reupload
+      // (supervisorReuploadDelegateDocument, TAS-534) requests are written by
+      // callables only.
+      function serverOnlyRequestTypes() {
+        return ['update_national_id', 'doc_reupload'];
+      }
+
       function createDelegateRequestOk() {
         let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
         let r = u.get('role', '');
@@ -3743,8 +3751,8 @@ service cloud.firestore {
           && co != ''
           && incomingCo == co;
         return signedIn() && (isSa || isOa || isCoStaff)
-          && d.get('requestType', '') != 'update_national_id'
-          && d.get('actionType', '') != 'update_national_id'
+          && !(d.get('requestType', '') in serverOnlyRequestTypes())
+          && !(d.get('actionType', '') in serverOnlyRequestTypes())
           && subscriptionPaymentCreateOk()
           && requestOrganizationUIDsOk()
           && requestPrimaryOrgExists();
@@ -3795,6 +3803,7 @@ service cloud.firestore {
       // on an empty caller company). Roles that may create renewals are
       // unchanged.
       // update_national_id requests are created only by submitNationalIdUpdate
+      // and doc_reupload requests only by supervisorReuploadDelegateDocument
       // (Admin SDK). Clients cannot mint them.
       allow create: if createDelegateRequestOk()
         && requestIdNotReservedByOtherCompany(requestId)
@@ -3824,15 +3833,14 @@ service cloud.firestore {
       allow update: if (signedIn()
           && (!changedKeys().hasAny(['status']) || newDelegateApprovalPaymentOk())
           && !changedKeys().hasAny(['proposedNationalId'])
-          && (resource.data.get('requestType', '') == 'update_national_id'
-            || request.resource.data.get('requestType', '') != 'update_national_id')
-          && (resource.data.get('actionType', '') == 'update_national_id'
-            || request.resource.data.get('actionType', '') != 'update_national_id')
-          // N-1: once created, an update_national_id request is immutable to
-          // clients (including existingDelegateUid, delegateUid, status, notes).
-          // Only Admin SDK review/submit callables write review fields.
-          && resource.data.get('requestType', '') != 'update_national_id'
-          && resource.data.get('actionType', '') != 'update_national_id'
+          // N-1 / TAS-534: update_national_id and doc_reupload requests are
+          // immutable to clients once created (including existingDelegateUid,
+          // delegateUid, status, notes), and no request can be turned into
+          // one. Only Admin SDK callables write them.
+          && !(resource.data.get('requestType', '') in serverOnlyRequestTypes())
+          && !(resource.data.get('actionType', '') in serverOnlyRequestTypes())
+          && !(request.resource.data.get('requestType', '') in serverOnlyRequestTypes())
+          && !(request.resource.data.get('actionType', '') in serverOnlyRequestTypes())
           && orgCompanyCheckKeysLocked()
           && requestApprovalOrgCheckOk())
         ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])

@@ -23,6 +23,12 @@ import {
 import {validateDelegateDocumentObjectPath} from "./privileged_delegate_doc_reupload_logic";
 import {refFieldsForDocType} from "./delegate_doc_ref_fields";
 import {claimBackedCaller} from "./staff_claims";
+import {
+  DOC_REUPLOAD_REQUEST_TYPE,
+  OPEN_DOC_REUPLOAD_FIELD,
+  addDocKey,
+} from "./doc_reupload_request_logic";
+import {notifyDocReupload, readOpenDocReupload} from "./doc_reupload_request";
 
 const opts = {timeoutSeconds: 60, memory: "256MB" as const};
 
@@ -35,7 +41,9 @@ async function loadCaller(uid: string, token: unknown) {
   if (!snap.exists) throw new functions.https.HttpsError("permission-denied", "caller_not_staff");
   // TAS-23: role and scope from the token claims, not the users doc.
   const d = claimBackedCaller(snap.data(), token);
+  const raw = snap.data() || {};
   return {
+    name: str(raw.name) || str(raw.fullName) || str(raw.displayName),
     uid,
     role: d.role,
     organizationUID: d.organizationUID,
@@ -95,37 +103,83 @@ export const supervisorReuploadDelegateDocument = functions
       organizationUID: delegateOrg || callerOrg,
       companyUID: delegateCo || callerCo,
       status: delegateData.status,
-    });
+      statusReason: delegateData.statusReason,
+    }, docType);
     if (!decision.ok) {
       throw new functions.https.HttpsError("permission-denied", decision.reason);
     }
 
     const at = new Date().toISOString();
     const refFields = refFieldsForDocType(docType, newUrl, newPath);
-    const documents = mergeReuploadedDocument(delegateData.documents, docType, newUrl, at, newPath);
     const toPending = reuploadSetsDelegatePending(docType);
-    const batch = db.batch();
-    batch.update(delegateRef, {
-      ...refFields,
-      ...(toPending ? {status: "pending", statusReason: SUPERVISOR_ID_REUPLOAD_REASON} : {}),
-      documents,
-      updatedAt: FieldValue.serverTimestamp(),
+    const reqRef = db.collection("delegate_requests").doc(delegateUid);
+
+    // TAS-534: one transaction writes the delegate, the activation request
+    // and the delegate's one open doc_reupload request (created here or
+    // extended), so two quick uploads (ID front, then back) never open two.
+    const opened = await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(delegateRef);
+      const cur = fresh.data() || {};
+      const reqSnap = await tx.get(reqRef);
+      const open = await readOpenDocReupload((r) => tx.get(r), db, cur);
+      const documents = mergeReuploadedDocument(cur.documents, docType, newUrl, at, newPath);
+      const openRef = open ? open.ref : db.collection("delegate_requests").doc();
+      tx.update(delegateRef, {
+        ...refFields,
+        ...(toPending ? {status: "pending", statusReason: SUPERVISOR_ID_REUPLOAD_REASON} : {}),
+        documents,
+        [OPEN_DOC_REUPLOAD_FIELD]: openRef.id,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      if (reqSnap.exists) {
+        const reqDocs = mergeReuploadedDocument(reqSnap.data()?.documents, docType, newUrl, at, newPath);
+        tx.set(reqRef, {
+          ...refFields,
+          documents: reqDocs,
+          updatedAt: FieldValue.serverTimestamp(),
+        }, {merge: true});
+      }
+      const docTypes = (open && Array.isArray(open.data.docTypes)) ?
+        open.data.docTypes.filter((t: unknown) => typeof t === "string") as string[] : [];
+      const docKeys = addDocKey(open ? open.data.docKeys : [], docType);
+      if (open) {
+        tx.set(openRef, {
+          docKeys,
+          docTypes: docTypes.includes(docType) ? docTypes : [...docTypes, docType],
+          lastUploadAt: at,
+          updatedAt: FieldValue.serverTimestamp(),
+        }, {merge: true});
+        return null;
+      }
+      const reqDoc: Record<string, unknown> = {
+        id: openRef.id,
+        requestType: DOC_REUPLOAD_REQUEST_TYPE,
+        actionType: DOC_REUPLOAD_REQUEST_TYPE,
+        status: "pending",
+        paymentStatus: "not_required",
+        paymentMethod: "not_required",
+        supervisorUid: caller.uid,
+        supervisorName: caller.name,
+        companyUID: delegateCo || callerCo,
+        companyName: str(cur.companyName),
+        organizationUID: delegateOrg || callerOrg,
+        organizationName: str(cur.organizationName),
+        existingDelegateUid: delegateUid,
+        fullName: str(cur.fullName) || str(cur.displayName) || str(cur.name),
+        docKeys,
+        docTypes: [docType],
+        fee: 0,
+        remainingMonths: 0,
+        createdAt: at,
+        lastUploadAt: at,
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      tx.set(openRef, reqDoc);
+      return {id: openRef.id, data: reqDoc};
     });
 
-    const reqRef = db.collection("delegate_requests").doc(delegateUid);
-    const reqSnap = await reqRef.get();
-    if (reqSnap.exists) {
-      const reqDocs = mergeReuploadedDocument(reqSnap.data()?.documents, docType, newUrl, at, newPath);
-      batch.set(reqRef, {
-        ...refFields,
-        documents: reqDocs,
-        updatedAt: FieldValue.serverTimestamp(),
-      }, {merge: true});
-    }
-
     if (docType === "personalPhoto") {
-      batch.set(
-        db.collection("users").doc(delegateUid),
+      await db.collection("users").doc(delegateUid).set(
         {
           photoURL: newUrl,
           profileImageUrl: newUrl,
@@ -135,7 +189,14 @@ export const supervisorReuploadDelegateDocument = functions
         {merge: true},
       );
     }
-
-    await batch.commit();
+    if (opened) {
+      // An alert failure must not fail the upload: the request is saved and
+      // already shows in the super admin counter and requests page.
+      try {
+        await notifyDocReupload(db, {kind: "new", requestId: opened.id, req: opened.data});
+      } catch (err) {
+        functions.logger.error("doc_reupload alert failed", {requestId: opened.id, err: String(err)});
+      }
+    }
     return {ok: true, status: toPending ? "pending" : "active"};
   });

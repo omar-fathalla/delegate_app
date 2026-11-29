@@ -154,6 +154,9 @@ String subscriptionRequestTypeLabel(DelegateSubscriptionRequest request) {
   if (request.isAddOrganizationRequest) return 'طلب ربط بسلسلة إضافية';
   if (request.isRenewalRequest) return 'طلب تجديد اشتراك';
   if (request.isNationalIdUpdateRequest) return 'طلب تعديل الرقم القومي';
+  if (request.isDocReuploadRequest) {
+    return 'مراجعة ${request.docReuploadLabel} بعد تغيير المشرف';
+  }
   if (request.isDeleteRequest) return 'طلب حذف مندوب';
   return 'طلب اشتراك مندوب جديد';
 }
@@ -256,6 +259,8 @@ Widget subscriptionLtrText(String value, TextStyle? style) {
         ? 'تم تنفيذ الحذف'
         : request.isNationalIdUpdateRequest
         ? 'تم اعتماد تعديل الرقم القومي'
+        : request.isDocReuploadRequest
+        ? 'تم اعتماد المستندات'
         : 'تم الاعتماد';
     return (
       before: [
@@ -455,6 +460,12 @@ class _DelegateSubscriptionRequestsWebState
     List<DelegateSubscriptionRequest> raw,
   ) {
     final admin = widget.currentAdmin;
+    // TAS-534: doc_reupload requests are reviewed by the super admin and
+    // the technical support only.
+    if (admin.role != UserRole.superAdmin &&
+        admin.role != UserRole.technicalSupport) {
+      raw = raw.where((r) => !r.isDocReuploadRequest).toList();
+    }
     if (admin.role == UserRole.admin && admin.companyUID.isNotEmpty) {
       return raw.where((r) => r.companyUID == admin.companyUID).toList();
     }

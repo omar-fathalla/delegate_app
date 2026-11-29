@@ -17,6 +17,8 @@ import {
 } from "./privileged_delegate_doc_reupload_logic";
 import {refFieldsForDocType} from "./delegate_doc_ref_fields";
 import {claimBackedCaller} from "./staff_claims";
+import {OPEN_DOC_REUPLOAD_FIELD} from "./doc_reupload_request_logic";
+import {closeFieldsFor, readOpenDocReupload} from "./doc_reupload_request";
 
 const opts = {timeoutSeconds: 60, memory: "256MB" as const};
 
@@ -159,12 +161,19 @@ export const privilegedReuploadDelegateDocument = functions
       // TAS-373: approving the ID card a supervisor replaced restores the
       // delegate; a rejection leaves it pending with its reason.
       const restore = approve && idReviewRestoresActive(delegateData, review.documents);
+      // TAS-534: the review closes the delegate's open doc_reupload request
+      // once none of its documents is pending any more.
+      const open = await readOpenDocReupload((r) => r.get(), db, delegateData);
+      const close = open ? closeFieldsFor(open.data, review.documents, caller.uid, at,
+        rejectionReason || undefined) : null;
       const batch = db.batch();
       batch.update(delegateRef, {
         documents: review.documents,
         ...(restore ? {status: "active", statusReason: FieldValue.delete()} : {}),
+        ...(close ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
         updatedAt: FieldValue.serverTimestamp(),
       });
+      if (open && close) batch.set(open.ref, close, {merge: true});
       const reqRef = db.collection("delegate_requests").doc(delegateUid);
       const reqSnap = await reqRef.get();
       if (reqSnap.exists) {
@@ -212,12 +221,21 @@ export const privilegedReuploadDelegateDocument = functions
       caller.uid,
       newPath,
     );
+    // TAS-534 (Grok 3a): a privileged upload of the ID card is approved at
+    // once, so it restores a delegate waiting for that review, and it closes
+    // the open doc_reupload request when nothing else is pending.
+    const restore = idReviewRestoresActive(delegateData, documents);
+    const open = await readOpenDocReupload((r) => r.get(), db, delegateData);
+    const close = open ? closeFieldsFor(open.data, documents, caller.uid, at) : null;
     const batch = db.batch();
     batch.update(delegateRef, {
       ...refFields,
       documents,
+      ...(restore ? {status: "active", statusReason: FieldValue.delete()} : {}),
+      ...(close ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
+    if (open && close) batch.set(open.ref, close, {merge: true});
 
     const reqRef = db.collection("delegate_requests").doc(delegateUid);
     const reqSnap = await reqRef.get();
@@ -255,5 +273,5 @@ export const privilegedReuploadDelegateDocument = functions
     }
 
     await batch.commit();
-    return {ok: true, documentStatus: "approved"};
+    return {ok: true, documentStatus: "approved", ...(restore ? {delegateStatus: "active"} : {})};
   });

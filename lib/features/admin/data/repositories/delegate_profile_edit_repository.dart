@@ -278,6 +278,21 @@ class DelegateProfileEditRepository {
     });
   }
 
+  /// TAS-534: approve or reject every pending document of a supervisor's
+  /// `doc_reupload` request (super admin / technical support only).
+  Future<void> reviewDocReuploadRequest({
+    required String requestId,
+    required bool approve,
+    String? rejectionReason,
+  }) async {
+    await _call('reviewDocReuploadRequest', {
+      'requestId': requestId,
+      'approve': approve,
+      if (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+        'rejectionReason': rejectionReason.trim(),
+    });
+  }
+
   Future<Map<String, dynamic>> _call(String name, Map<String, dynamic> payload) async {
     try {
       final result = await _functions.httpsCallable(name).call(payload);
