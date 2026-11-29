@@ -26,7 +26,7 @@ class SubscriptionCycleHelper {
   /// Supervisor reminder default: Cairo days before each period end (30 Jun / 31 Dec).
   static const int defaultSubscriptionReminderDays = 14;
 
-  /// Grace after period end before suspending unpaid app-added delegates (15 Jul / 15 Jan).
+  /// Grace days after period end: 1–15 Jan/Jul; unpaid app-added delegates suspend from the 16th.
   static const int subscriptionGraceDays = 15;
 
   /// Fallback last free day (inclusive), Cairo calendar date, when config is absent.
@@ -186,11 +186,11 @@ class SubscriptionCycleHelper {
       _day(getCycleStartDate(date));
   static String periodEndDay([DateTime? date]) => _day(getCycleEndDate(date));
 
-  /// 1–14 Jan and 1–14 Jul (Cairo): suspension for the new half is deferred.
+  /// 1–15 Jan and 1–15 Jul (Cairo): suspension for the new half is deferred (TAS-558).
   static bool isWithinSubscriptionGrace([DateTime? date]) {
     final d = cairoTime(date);
-    if (d.month == 1 && d.day < subscriptionGraceDays) return true;
-    if (d.month == 7 && d.day < subscriptionGraceDays) return true;
+    if (d.month == 1 && d.day <= subscriptionGraceDays) return true;
+    if (d.month == 7 && d.day <= subscriptionGraceDays) return true;
     return false;
   }
 

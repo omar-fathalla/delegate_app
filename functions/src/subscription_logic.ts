@@ -118,7 +118,7 @@ export const DEFAULT_ADVANCE_RENEWAL_DAYS = 30;
 export const DEV_ADVANCE_RENEWAL_DAYS = 60;
 /** Default supervisor reminder: Cairo calendar days before each period end day. */
 export const DEFAULT_SUBSCRIPTION_REMINDER_DAYS = 14;
-/** Grace after period end (30 Jun / 31 Dec Cairo) before unpaid app-added delegates suspend. */
+/** Grace days after period end (30 Jun / 31 Dec Cairo): 1–15 Jan/Jul; suspension from the 16th. */
 export const SUBSCRIPTION_GRACE_DAYS = 15;
 
 export interface AdvanceRenewalConfig {
@@ -155,13 +155,13 @@ export function formatCairoDayArabic(dayIso: string): string {
 }
 
 /**
- * True on 1–14 January (H1 grace) and 1–14 July (H2 grace) in Cairo time:
- * unpaid app-added delegates are not suspended until the 15th.
+ * True on 1–15 January (H1 grace) and 1–15 July (H2 grace) in Cairo time:
+ * unpaid app-added delegates are not suspended until the 16th (TAS-558).
  */
 export function isWithinSubscriptionGrace(now: Date): boolean {
   const d = cairoDate(now);
-  if (d.month === 1 && d.day < SUBSCRIPTION_GRACE_DAYS) return true;
-  if (d.month === 7 && d.day < SUBSCRIPTION_GRACE_DAYS) return true;
+  if (d.month === 1 && d.day <= SUBSCRIPTION_GRACE_DAYS) return true;
+  if (d.month === 7 && d.day <= SUBSCRIPTION_GRACE_DAYS) return true;
   return false;
 }
 
