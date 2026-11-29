@@ -134,7 +134,7 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
   assert.deepEqual(both.sort(), ["accepted", "day_has_session"]);
   const day20 = await db.collection("attendance_logs").where("delegateId", "==", "d1")
     .where("isManualEntry", "==", true).get();
-  assert.equal(day20.docs.filter((d) => d.id.endsWith("_2026-11-20")).length, 1);
+  assert.equal(day20.docs.filter((d) => d.id === `manual_${CO}_d1_2026-11-20`).length, 1);
   assert.equal((await db.collection("attendance_logs").where("delegateId", "==", "d1").get()).size, 14);
   const logs = await db.collection("attendance_adjustment_logs").where("delegateUID", "==", "d1").get();
   assert.equal(logs.size, 5);

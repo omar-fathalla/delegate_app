@@ -2554,7 +2554,7 @@ class _HRDelegateAttendanceDetailScreenState
                       AttendanceQrReviewLabel(
                         key: Key('hr_attendance_qr_${s.id}'),
                         note: s.qrReview!,
-                        ),
+                      ),
                     if (s.isManualEntry)
                       AttendanceManualLabel(
                         key: Key('hr_attendance_manual_${s.id}'),
@@ -2888,7 +2888,7 @@ class _HRDelegateAttendanceDetailScreenState
                                           AttendanceQrReviewLabel(
                                             key: Key('hr_attendance_qr_${s.id}'),
                                             note: s.qrReview!,
-                                            ),
+                                          ),
                                         if (s.isManualEntry)
                                           AttendanceManualLabel(
                                             key: Key('hr_attendance_manual_${s.id}'),

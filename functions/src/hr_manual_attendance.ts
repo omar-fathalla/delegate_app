@@ -103,9 +103,10 @@ export const hrAddManualAttendance = functions
     };
 
     const col = db.collection("attendance_logs");
-    // One manual session per delegate and Cairo day: a fixed id, so a second
-    // request at the same time fails on create (ALREADY_EXISTS).
-    const inRef = col.doc(`manual_${input.delegateId}_${input.day}`);
+    // One manual session per company, delegate and Cairo day: a fixed id, so
+    // a second request at the same time fails on create (ALREADY_EXISTS). The
+    // company is in the id because the clash check is per company too.
+    const inRef = col.doc(`manual_${input.companyId}_${input.delegateId}_${input.day}`);
     const outRef = col.doc(`${inRef.id}_out`);
     const auditRef = db.collection("attendance_adjustment_logs").doc();
     // Every id the delegate's attendance may carry (the requested uid and the
