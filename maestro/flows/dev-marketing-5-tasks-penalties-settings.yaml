@@ -96,7 +96,14 @@ appId: com.tashil.delegate.dev
 - tapOn: "اكتب اللي حصل.*"
 - inputText: "Maestro TAS-553 incident"
 - assertVisible: "Maestro TAS-553 incident"
-- hideKeyboard
+# The field is multiline: the iOS keyboard has no dismiss key and
+# hideKeyboard fails there. The page resizes above the keyboard, so on iOS
+# the scroll below brings the submit button into view with it open.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - scrollUntilVisible:
     element: "تسجيل وإصدار الغرامة"
     direction: DOWN

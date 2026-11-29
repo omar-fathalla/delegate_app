@@ -18,8 +18,10 @@ appId: com.tashil.delegate.dev
     visible: "الرئيسية(\\n.*)?"
     timeout: 60000
 
-- tapOn:
-    id: "tashil_main_menu_button"
+# Right after the chain choice the first tap can land before the menu is
+# ready (iOS mac-gate 7f05db66): open it with the retrying subflow.
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
 - tapOn: "الملف الشخصي(\\n.*)?"
 
 - extendedWaitUntil:

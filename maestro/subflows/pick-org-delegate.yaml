@@ -9,7 +9,9 @@ appId: com.tashil.delegate.dev
     when:
       visible: "اختر المؤسسة"
     commands:
-      - tapOn: "${TASHIL_MAESTRO_DEV_DELEGATE_ORG}"
+      # TAS-550: on iOS the card is one accessibility element (chain name +
+      # company on two lines), so match the name anywhere in it.
+      - tapOn: "[\\s\\S]*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}[\\s\\S]*"
 - extendedWaitUntil:
     visible: "الرئيسية(\\n.*)?"
     timeout: 60000
