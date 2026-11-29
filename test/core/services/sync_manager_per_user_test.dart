@@ -339,6 +339,10 @@ void main() {
     test('a coded refusal counts; a plain or network failure does not', () {
       expect(photoSyncErrorCounts(const CodedServerFailure('m', 'permission-denied')), isTrue);
       expect(photoSyncErrorCounts(const CodedServerFailure('m', 'unavailable')), isFalse);
+      // TAS-554 review (minor 2): Storage's refusal code counts too.
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'unauthorized')), isTrue);
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'unauthenticated')), isFalse);
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'retry-limit-exceeded')), isFalse);
       expect(photoSyncErrorCounts(const ServerFailure('m')), isFalse);
     });
 

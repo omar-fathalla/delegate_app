@@ -395,8 +395,64 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     }
   }
 
+  /// TAS-554 review: uploads of the same photo that are still running, by
+  /// photo id. A sync that starts while an earlier try is still uploading
+  /// (its 12 s timeout ended, the upload did not) waits for that try instead
+  /// of starting a second upload of the same object on the same slow
+  /// network. Per isolate; the background sync has its own.
+  static final Map<String, Future<CapturedPhotoModel>> _inFlight = {};
+
+  @visibleForTesting
+  static int get inFlightCount => _inFlight.length;
+
   @override
   Future<CapturedPhotoModel> uploadPhoto({
+    required String organizationUID,
+    required String companyUID,
+    String companyName = '',
+    int? companyCode,
+    required String permissionId,
+    required String branchId,
+    required String branchName,
+    required String delegateUID,
+    required String delegateName,
+    required File imageFile,
+    required String comment,
+    required double latitude,
+    required double longitude,
+    required DateTime capturedAt,
+    required bool watermarkFailed,
+    required String photoId,
+  }) async {
+    final running = _inFlight[photoId];
+    if (running != null) return running;
+    final upload = _uploadPhotoOnce(
+      organizationUID: organizationUID,
+      companyUID: companyUID,
+      companyName: companyName,
+      companyCode: companyCode,
+      permissionId: permissionId,
+      branchId: branchId,
+      branchName: branchName,
+      delegateUID: delegateUID,
+      delegateName: delegateName,
+      imageFile: imageFile,
+      comment: comment,
+      latitude: latitude,
+      longitude: longitude,
+      capturedAt: capturedAt,
+      watermarkFailed: watermarkFailed,
+      photoId: photoId,
+    );
+    _inFlight[photoId] = upload;
+    try {
+      return await upload;
+    } finally {
+      if (identical(_inFlight[photoId], upload)) _inFlight.remove(photoId);
+    }
+  }
+
+  Future<CapturedPhotoModel> _uploadPhotoOnce({
     required String organizationUID,
     required String companyUID,
     String companyName = '',
