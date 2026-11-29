@@ -3842,6 +3842,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get staffEmailAlreadyInUse => 'الإيميل ده مستعمل في حساب تاني.';
 
   @override
+  String get staffContactRateLimited => 'محاولات كتير. جرّب تاني بعد ساعة.';
+
+  @override
   String get changePasswordWrongCurrent => 'كلمة السر الحالية غلط.';
 
   @override

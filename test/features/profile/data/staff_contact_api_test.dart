@@ -59,6 +59,13 @@ void main() {
           'مفيش اتصال بالسيرفر، جرّب تاني.',
         );
         expect(
+          staffContactErrorMessage(
+            err('resource-exhausted', 'rate_limited'),
+            ar,
+          ),
+          'محاولات كتير. جرّب تاني بعد ساعة.',
+        );
+        expect(
           staffContactErrorMessage(Exception('x'), ar),
           'حصل خطأ أثناء التحديث، جرّب تاني.',
         );

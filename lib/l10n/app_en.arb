@@ -2825,6 +2825,7 @@
   "staffSignInAgain": "For your account's safety, sign out, sign in again, then try again.",
   "staffEmailTooManyRequests": "Too many attempts. Wait a little and try again.",
   "staffEmailAlreadyInUse": "This email is used by another account.",
+  "staffContactRateLimited": "Too many attempts. Try again in an hour.",
   "changePasswordWrongCurrent": "The current password is wrong.",
   "changePasswordTooMany": "Too many wrong attempts. Wait a little and try again.",
   "changePasswordSignInAgain": "For your account's safety, sign out, sign in again, then try again.",

@@ -2278,6 +2278,7 @@
   "staffSignInAgain": "لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.",
   "staffEmailTooManyRequests": "محاولات كتير. استنى شوية وجرّب تاني.",
   "staffEmailAlreadyInUse": "الإيميل ده مستعمل في حساب تاني.",
+  "staffContactRateLimited": "محاولات كتير. جرّب تاني بعد ساعة.",
   "changePasswordWrongCurrent": "كلمة السر الحالية غلط.",
   "changePasswordTooMany": "محاولات غلط كتير. استنى شوية وجرّب تاني.",
   "changePasswordSignInAgain": "لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.",

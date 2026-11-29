@@ -3847,6 +3847,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get staffEmailAlreadyInUse => 'This email is used by another account.';
 
   @override
+  String get staffContactRateLimited =>
+      'Too many attempts. Try again in an hour.';
+
+  @override
   String get changePasswordWrongCurrent => 'The current password is wrong.';
 
   @override
