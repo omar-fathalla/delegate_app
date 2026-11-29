@@ -72,13 +72,13 @@ describe("the chain's admin", () => {
     const db = as("orgadmin");
     const batch = writeBatch(db);
     batch.set(doc(db, `organizations/${ORG}/companies/seed-fake-tas503-newco`), {
-      name: "Fake new", organizationUID: ORG, status: "Pending", admins: 0, delegates: 0,
+      name: "Fake new", organizationUID: ORG, status: "Active", admins: 0, delegates: 0,
       deferredPayment: 0, hasDeferredPayment: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), fake: true,
     });
     await assertSucceeds(batch.commit());
     const old = writeBatch(db);
     old.set(doc(db, `organizations/${ORG}/companies/seed-fake-tas503-oldco`), {
-      name: "Fake old", organizationUID: ORG, status: "Pending", fake: true,
+      name: "Fake old", organizationUID: ORG, status: "Active", fake: true,
     });
     old.update(org(db), {companies: increment(1), updatedAt: serverTimestamp()});
     await assertDeniedByRule(old.commit());

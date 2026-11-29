@@ -45,6 +45,15 @@ test("uploadOk / request.resource only in create, update rules", () => {
   );
 });
 
+// TAS-522: company documents/ is read-only for every client (the commercial
+// register / tax card are no longer asked for, and the old files are kept),
+// so this match reads everywhere but deletes outside documents/ only. That
+// needs two rules: request.method is not usable here (the emulator denies the
+// read with it). The test below checks the documents/ exclusion itself.
+const SPLIT_READ_DELETE = {
+  "/organizations/{orgId}/companies/{compId}/{segment}/{rest=**}": "documents",
+};
+
 test("every path that had a read, write + uploadOk still reads and deletes", () => {
   // Each of these matches must keep a read and a delete rule after the split.
   const paths = [
@@ -64,7 +73,23 @@ test("every path that had a read, write + uploadOk still reads and deletes", () 
     const i = src.indexOf(`match ${p} {`);
     assert.ok(i >= 0, `missing match ${p}`);
     const block = src.slice(i, src.indexOf("\n    }", i));
-    assert.match(block, /allow (read|get), delete: if/, `${p} lost its read/delete rule`);
+    if (p in SPLIT_READ_DELETE) {
+      // Read and delete are two rules on purpose here (see SPLIT_READ_DELETE).
+      assert.match(block, /allow read: if/, `${p} lost its read rule`);
+      assert.match(block, /allow delete: if/, `${p} lost its delete rule`);
+    } else {
+      assert.match(block, /allow (read|get), delete: if/, `${p} lost its read/delete rule`);
+    }
     assert.match(block, /allow create, update: if[\s\S]*uploadOk\(/, `${p} lost its upload caps`);
   }
+});
+
+test("TAS-522: company documents/ stays readable but has no client delete or upload", () => {
+  const p = "/organizations/{orgId}/companies/{compId}/{segment}/{rest=**}";
+  const i = src.indexOf(`match ${p} {`);
+  const block = src.slice(i, src.indexOf("\n    }", i));
+  const rule = (op) => (block.match(new RegExp(`allow ${op}: if([\\s\\S]*?);`)) || [])[1] || "";
+  assert.doesNotMatch(rule("read"), /segment != 'documents'/, "documents/ must stay readable");
+  assert.match(rule("delete"), /segment != 'documents'/, "documents/ must have no client delete");
+  assert.match(rule("create, update"), /segment != 'documents'/, "documents/ must have no client upload");
 });
