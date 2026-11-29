@@ -61,3 +61,53 @@ test("TAS-318: project guard", () => {
   assert.doesNotThrow(() => c("--project=demo-tas318"));
   assert.throws(() => c("--project", "tashil-dev", "--apply", "--revert", "f.json"), /separate/);
 });
+
+const fs = require("fs");
+const path = require("path");
+
+/** Every ['...'] list in firestore.rules, and the app's parseRole map. */
+function rulesAndApp() {
+  const root = path.join(__dirname, "..", "..");
+  const rules = fs.readFileSync(path.join(root, "firestore.rules"), "utf8");
+  const lists = [...rules.matchAll(/\[([^[\]]*)\]/g)]
+    .map((m) => [...m[1].matchAll(/'([^']*)'/g)].map((x) => x[1])).filter((l) => l.length);
+  const dart = fs.readFileSync(path.join(root, "lib/features/profile/data/models/delegate_model.dart"), "utf8");
+  const body = dart.slice(dart.indexOf("UserRole parseRole"));
+  const map = {};
+  let cases = [];
+  for (const line of body.slice(0, body.indexOf("default:")).split("\n")) {
+    const c = line.match(/case '([^']+)':/);
+    if (c) cases.push(c[1]);
+    const r = line.match(/return (UserRole\.\w+)/);
+    if (r) { for (const k of cases) map[k] = r[1]; cases = []; }
+  }
+  const app = (s) => map[s.trim().toLowerCase()] || "UserRole.delegate";
+  return {lists, app};
+}
+
+test("TAS-318: RULES_EQUAL spellings get no rule or app access their target lacks", () => {
+  const {lists, app} = rulesAndApp();
+  for (const from of S.RULES_EQUAL) {
+    const to = S.roleChange(from);
+    assert.ok(to, from);
+    const gain = lists.filter((l) => l.includes(to) && !l.includes(from));
+    assert.deepEqual(gain, [], `${from} -> ${to}: rule lists that hold only the new spelling`);
+    assert.equal(app(from), app(to), `${from}: parseRole`);
+  }
+});
+
+test("TAS-318: a spelling that could widen access needs the matching Auth claim", () => {
+  for (const [raw, to] of [["Tech Support", "technical_support"], ["Super Admin", "super-admin"],
+    ["Organization Admin", "organization-admin"], ["org-admin", "organization-admin"],
+    ["companyadmin", "company-admin"], ["company_supervisor", "supervisor"]]) {
+    assert.equal(S.roleChange(raw), to, raw);
+    assert.equal(S.changeVerified(raw, to, undefined), false, `${raw} without claim`);
+    assert.equal(S.changeVerified(raw, to, "company-admin" === to ? "supervisor" : "hr"), false,
+      `${raw} other claim`);
+    assert.equal(S.changeVerified(raw, to, to), true, `${raw} with claim ${to}`);
+  }
+  for (const raw of ["technical-support", "super_admin", "company_hr", "organization_admin"]) {
+    assert.equal(S.changeVerified(raw, S.roleChange(raw), undefined), true, raw);
+  }
+  assert.equal(S.changeVerified("Delegate", "delegate", undefined), true, "field roles only narrow");
+});

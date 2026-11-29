@@ -20,6 +20,15 @@
  *   field   delegate / promoter: trim + lower case only.
  *   unknown anything else (and non-strings): never touched, only counted.
  *
+ * A staff spelling is changed only when that cannot widen access:
+ *   - RULES_EQUAL: the old spelling sits in every firestore.rules role list
+ *     that holds the new one, and the app's parseRole reads both the same
+ *     (test/normalize_staff_roles.test.js checks this against the files), or
+ *   - the account's Auth custom claim "role" already is the new spelling
+ *     (the backend granted it after checking a members record).
+ * Anything else ("Tech Support", "org-admin", "companyadmin" without the claim,
+ * ...) is counted "escalation-unverified" and left for a manual check.
+ *
  * Each users doc is written on its own with a lastUpdateTime precondition from
  * the read, so a role changed after the read is counted "skipped-changed" and
  * left alone. Written: role, roleBefore, roleNormalizedAt,
@@ -43,6 +52,15 @@ const path = require("path");
 const PROD = "practice-firebase-72df1";
 const BY = "TAS-318";
 const FIELD_ROLES = new Set(["delegate", "promoter"]);
+/** Old spellings the rules and the app already treat exactly like their target. */
+const RULES_EQUAL = new Set([
+  "super_admin", "superAdmin",
+  "technical-support", "technicalSupport",
+  "organization_admin", "organizationAdmin",
+  "company-hr", "company_hr",
+  "marketingPromotion",
+  "branches-marketing",
+]);
 
 let canon = null;
 function canonicalStaffRole(raw) {
@@ -101,26 +119,60 @@ function checkProject(o) {
 const bump = (m, k) => { m[k] = (m[k] || 0) + 1; };
 const label = (v) => (v === undefined ? "<missing>" : JSON.stringify(v));
 
-/** Read users and plan the changes. Counts only in the summary. */
-async function plan(db) {
+/** Auth custom claim "role" per uid (missing account or claim: absent). */
+async function authClaimRoles(admin, uids) {
+  const out = new Map();
+  for (let i = 0; i < uids.length; i += 100) {
+    const res = await admin.auth().getUsers(uids.slice(i, i + 100).map((uid) => ({uid})));
+    for (const u of res.users) {
+      const r = u.customClaims && u.customClaims.role;
+      if (typeof r === "string") out.set(u.uid, r);
+    }
+  }
+  return out;
+}
+
+/** True when changing raw -> to cannot widen access (see the header). */
+function changeVerified(raw, to, claimRole) {
+  if (targetRole(raw).kind !== "staff") return true;
+  return RULES_EQUAL.has(raw) || claimRole === to;
+}
+
+/**
+ * Read users and plan the changes. Counts only in the summary.
+ * claimRoles(uids) -> Map(uid -> claim role); defaults to Auth.
+ */
+async function plan(db, claimRoles) {
   const snap = await db.collection("users").select("role").get();
   const rows = [];
   const changes = {};
   const unknown = {};
+  const unverified = {};
   let unchanged = 0;
+  const pending = [];
   for (const d of snap.docs) {
     const raw = d.get("role");
     const to = roleChange(raw);
     if (to) {
-      rows.push({path: d.ref.path, role: raw, to, updateTime: d.updateTime});
-      bump(changes, `${label(raw)} -> ${to}`);
+      pending.push({d, raw, to});
     } else if (targetRole(raw).kind === "unknown") {
       bump(unknown, label(raw));
     } else {
       unchanged++;
     }
   }
-  return {total: snap.size, rows, changes, unknown, unchanged};
+  const need = pending.filter((x) => targetRole(x.raw).kind === "staff" && !RULES_EQUAL.has(x.raw))
+    .map((x) => x.d.id);
+  const claims = need.length ? await claimRoles(need) : new Map();
+  for (const {d, raw, to} of pending) {
+    if (changeVerified(raw, to, claims.get(d.id))) {
+      rows.push({path: d.ref.path, role: raw, to, updateTime: d.updateTime});
+      bump(changes, `${label(raw)} -> ${to}`);
+    } else {
+      bump(unverified, `${label(raw)} -> ${to}`);
+    }
+  }
+  return {total: snap.size, rows, changes, unknown, unverified, unchanged};
 }
 
 async function memberSpellings(db) {
@@ -139,9 +191,8 @@ async function memberSpellings(db) {
  * deps.beforeWrite(row) runs right before each write (tests use it to change
  * a doc after the read).
  */
-async function applyRows(admin, db, rows, deps = {}) {
+async function applyRows(admin, db, rows, deps = {}, done = []) {
   const FV = admin.firestore.FieldValue;
-  const done = [];
   let skippedChanged = 0;
   for (const r of rows) {
     if (deps.beforeWrite) await deps.beforeWrite(r);
@@ -152,7 +203,7 @@ async function applyRows(admin, db, rows, deps = {}) {
       done.push(r);
     } catch (e) {
       // FAILED_PRECONDITION (9): the doc changed after the read.
-      if (e && (e.code === 9 || e.code === "failed-precondition" || /precondition/i.test(String(e.message)))) {
+      if (e && e.code === 9) {
         skippedChanged++;
         continue;
       }
@@ -200,17 +251,22 @@ async function run(argv, deps = {}) {
   }
 
   log(`project: ${o.project}   mode: ${o.apply ? "APPLY (writes users.role)" : "DRY-RUN (read only)"}`);
-  const p = await plan(db);
+  const claimRoles = deps.claimRoles || ((uids) => authClaimRoles(admin, uids));
+  const sum = (m) => Object.values(m).reduce((a, b) => a + b, 0);
+  const p = await plan(db, claimRoles);
   log(`users: ${p.total}   to change: ${p.rows.length}   already fine: ${p.unchanged}   unknown: ` +
-    `${Object.values(p.unknown).reduce((a, b) => a + b, 0)}`);
+    `${sum(p.unknown)}   escalation-unverified: ${sum(p.unverified)}`);
   for (const [k, v] of Object.entries(p.changes).sort((a, b) => b[1] - a[1])) log(`  ${k}: ${v}`);
+  for (const [k, v] of Object.entries(p.unverified).sort((a, b) => b[1] - a[1])) {
+    log(`  escalation-unverified ${k}: ${v} (left as is)`);
+  }
   for (const [k, v] of Object.entries(p.unknown).sort((a, b) => b[1] - a[1])) log(`  unknown ${k}: ${v}`);
   const mem = await memberSpellings(db);
   log(`members (read only, out of scope): ${mem.total}`);
   for (const [k, v] of Object.entries(mem.spellings).sort((a, b) => b[1] - a[1])) log(`  ${k}: ${v}`);
 
   const summary = {project: o.project, total: p.total, toChange: p.rows.length, changes: p.changes,
-    unknown: p.unknown, unchanged: p.unchanged, members: mem};
+    unknown: p.unknown, unverified: p.unverified, unchanged: p.unchanged, members: mem};
   if (!o.apply) {
     log("dry run: nothing written");
     return summary;
@@ -227,16 +283,22 @@ async function run(argv, deps = {}) {
     rows: p.rows.map((r) => ({path: r.path, role: r.role, to: r.to}))}, null, 2), {mode: 0o600});
   log(`backup: ${backup}`);
 
-  const res = await applyRows(admin, db, p.rows, deps);
-  // The backup above covers a crash mid-run; now keep only the docs written.
-  fs.writeFileSync(backup, JSON.stringify({project: o.project, at: stamp,
-    rows: res.done.map((r) => ({path: r.path, role: r.role, to: r.to}))}, null, 2), {mode: 0o600});
-  const left = (await plan(db)).rows.length;
+  const done = [];
+  let res;
+  try {
+    res = await applyRows(admin, db, p.rows, deps, done);
+  } finally {
+    // Keep only the docs actually written, also when a write failed mid-run.
+    fs.writeFileSync(backup, JSON.stringify({project: o.project, at: stamp,
+      rows: done.map((r) => ({path: r.path, role: r.role, to: r.to}))}, null, 2), {mode: 0o600});
+  }
+  const left = (await plan(db, claimRoles)).rows.length;
   log(`updated ${res.updated}, skipped-changed ${res.skippedChanged}; check: ${left} still to change`);
   return {...summary, updated: res.updated, skippedChanged: res.skippedChanged, left, backup};
 }
 
-module.exports = {targetRole, roleChange, parseArgs, checkProject, plan, applyRows, revertRows, run, PROD};
+module.exports = {targetRole, roleChange, changeVerified, RULES_EQUAL, parseArgs, checkProject, plan,
+  applyRows, revertRows, run, PROD};
 
 if (require.main === module) {
   run(process.argv.slice(2)).catch((e) => {
