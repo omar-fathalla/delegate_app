@@ -18,8 +18,10 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: ".*Fake Company Alpha.*"
     timeout: 15000
+# «مسح البحث» drops the focus (marketing_permissions_screen.dart), so no
+# hideKeyboard: with no keyboard open it is a back press and leaves the app on
+# Android (TAS-552 run on the M31).
 - tapOn: "مسح البحث"
-- hideKeyboard
 
 # Department filter: pick «marketing», pin it, unpin it, back to all.
 - tapOn: "كل الأقسام"

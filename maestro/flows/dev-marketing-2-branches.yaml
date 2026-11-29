@@ -31,10 +31,9 @@ appId: com.tashil.delegate.dev
     timeout: 15000
 - assertNotVisible: ".*Fake Delegate alpha 1.*"
 - tapOn: "مسح البحث"
-# TAS-403: one hideKeyboard after the search only. Clearing / tapping
-# outside drops the focus, so no dialog below may bring the keyboard back
-# (the old hideKeyboard before every tap hid that bug).
-- hideKeyboard
+# TAS-403: «مسح البحث» drops the focus, so the keyboard is already closed and
+# no dialog below may bring it back. No hideKeyboard: on Android it presses
+# back when no keyboard is open, and the M31 left the app (TAS-551 run).
 
 # Floor status sheet (long press): mark missing, then reset.
 - longPressOn: "فحص"
