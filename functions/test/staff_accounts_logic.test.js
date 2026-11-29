@@ -132,3 +132,12 @@ test("TAS-471: adminCounterPath picks the scope of an organization / company adm
   assert.equal(L.adminCounterPath(T("company-admin", "o1", "")), null);
   assert.equal(L.adminCounterPath(T("organization-admin", "bad/id")), null);
 });
+
+test("TAS-511: scopeBlockReason", () => {
+  assert.equal(L.scopeBlockReason([{exists: true}]), null);
+  assert.equal(L.scopeBlockReason([{exists: true, status: "Active"}, {exists: true}]), null);
+  assert.equal(L.scopeBlockReason([{exists: false}]), "scope_not_found");
+  assert.equal(L.scopeBlockReason([{exists: true, status: "deleting"}, {exists: true}]), "scope_deleting");
+  assert.equal(L.scopeBlockReason([{exists: true}, {exists: true, status: "deleting"}]), "scope_deleting");
+  assert.equal(L.scopeBlockReason([{exists: true}, {exists: false}]), "scope_not_found");
+});
