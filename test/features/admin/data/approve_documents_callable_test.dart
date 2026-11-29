@@ -1,5 +1,6 @@
-// TAS-336: technical support approves through approveDelegateDocuments when
-// every bound delegate doc is 'pending'. Fake data only.
+// TAS-336 / TAS-446: technical support always approves through
+// approveDelegateDocuments: missing docs are created 'pending' first, then
+// the callable activates them. Fake data only.
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -149,19 +150,127 @@ void main() {
     expect((await db.doc(_path).get()).data()!['status'], 'active');
   });
 
-  test('tech support with no prior doc (create): client batch as before', () async {
-    final db = FakeFirebaseFirestore();
-    await _seed(db, delegateDoc: false);
+  Future<dynamic> approveAsTech(FakeFirebaseFirestore db, [Map<String, dynamic> req = _req]) {
     final repo = DelegateSubscriptionRepositoryImpl(firestore: db, storage: _MockStorage(), functions: functions);
-    final result = await repo.approveSubscriptionRequest(
-      request: DelegateSubscriptionRequest.fromMap(_req, 'r1'),
+    return repo.approveSubscriptionRequest(
+      request: DelegateSubscriptionRequest.fromMap(req, 'r1'),
       reviewerUid: 'ts',
       reviewerName: 'TS',
       reviewerRole: 'technicalSupport',
     );
+  }
+
+  test('TAS-446: no prior doc: pending placeholder, then the callable (no client approval)', () async {
+    final db = FakeFirebaseFirestore();
+    await _seed(db, delegateDoc: false);
+    when(() => callable.call<dynamic>(any())).thenAnswer((_) async => _MockResult());
+    final result = await approveAsTech(db);
     expect(result.isRight(), isTrue);
-    verifyNever(() => functions.httpsCallable(any()));
-    expect((await db.doc('delegate_requests/r1').get()).data()!['status'], 'approved');
+    final payload = verify(() => callable.call<dynamic>(captureAny())).captured.single as Map;
+    expect(payload['organizationUIDs'], ['o1']);
+    expect((await db.doc('delegate_requests/r1').get()).data()!['status'], 'pending');
+    final d = (await db.doc(_path).get()).data()!;
+    expect(d['status'], 'pending');
+    expect(d.containsKey('approvedRequestId'), isFalse);
+    expect((d['documents'] as List).every((e) => e['documentStatus'] == 'pending'), isTrue);
+    expect(d['createdAt'], isNotNull);
+  });
+
+  test('TAS-446: mixed request (existing pending + supervisor copy to create) goes to the callable', () async {
+    final db = FakeFirebaseFirestore();
+    await _seed(db);
+    await db.doc('users/sup').set({'role': 'supervisor', 'organizationUID': 'o7', 'organizationName': 'O7', 'companyUID': 'c1'});
+    await db.doc('organizations/o7/companies/c1').set({'name': 'C1', 'organizationUID': 'o7'});
+    when(() => callable.call<dynamic>(any())).thenAnswer((_) async => _MockResult());
+    final result = await approveAsTech(db);
+    expect(result.isRight(), isTrue);
+    final payload = verify(() => callable.call<dynamic>(captureAny())).captured.single as Map;
+    expect(payload['organizationUIDs'], ['o1', 'o7']);
+    final copy = (await db.doc('organizations/o7/companies/c1/delegates/r1').get()).data()!;
+    expect(copy['status'], 'pending');
+    // The existing pending doc keeps its documents (not rewritten in step 1).
+    final d = (await db.doc(_path).get()).data()!;
+    expect((d['documents'] as List).length, 6);
+    expect(d['status'], 'pending');
+  });
+
+  test('TAS-446: rejected doc: stopped before step 1, nothing written, no callable', () async {
+    final db = FakeFirebaseFirestore();
+    await _seed(db);
+    await db.doc(_path).update({'status': 'rejected'});
+    final result = await approveAsTech(db);
+    expect(result.fold((f) => f.message, (_) => ''), contains('السوبر أدمن'));
+    verifyNever(() => callable.call<dynamic>(any()));
+    expect((await db.doc(_path).get()).data()!['status'], 'rejected');
+  });
+
+  test('TAS-446: unpaid Paymob request: no placeholder is created', () async {
+    final db = FakeFirebaseFirestore();
+    final req = {..._req, 'paymentMethod': 'paymob', 'paymentStatus': 'pending'};
+    await _seed(db, delegateDoc: false);
+    await db.doc('delegate_requests/r1').set(req);
+    final result = await approveAsTech(db, req);
+    expect(result.fold((f) => f.message, (_) => ''), contains('Paymob'));
+    verifyNever(() => callable.call<dynamic>(any()));
+    expect((await db.doc(_path).get()).exists, isFalse);
+  });
+
+  test('TAS-446: callable failure after step 1: placeholder stays pending, retry reuses it', () async {
+    final db = FakeFirebaseFirestore();
+    await _seed(db, delegateDoc: false);
+    when(() => callable.call<dynamic>(any()))
+        .thenThrow(FirebaseFunctionsException(code: 'unavailable', message: 'x'));
+    expect((await approveAsTech(db)).isLeft(), isTrue);
+    final first = (await db.doc(_path).get()).data()!;
+    expect(first['status'], 'pending');
+    when(() => callable.call<dynamic>(any())).thenAnswer((_) async => _MockResult());
+    expect((await approveAsTech(db)).isRight(), isTrue);
+    final second = (await db.doc(_path).get()).data()!;
+    // Not rewritten in the retry (same documents, same public id).
+    expect(second['documents'], first['documents']);
+    expect(second['delegatePublicId'], first['delegatePublicId']);
+  });
+
+  test('TAS-446 helpers', () {
+    final full = {
+      'status': 'active',
+      'approvedRequestId': 'r1',
+      'nationalId': '1',
+      'nationalityID': '1',
+      'fullName': 'F',
+      'documents': [
+        {'documentKey': 'personalPhoto', 'documentStatus': 'approved', 'documentURL': 'p0'},
+      ],
+    };
+    final ph = pendingPlaceholderData(full);
+    expect(ph['status'], 'pending');
+    expect(ph.containsKey('approvedRequestId'), isFalse);
+    expect((ph['documents'] as List).single['documentStatus'], 'pending');
+    expect(full['status'], 'active');
+    final f = callableFollowUpFields(full);
+    expect(f.containsKey('nationalId'), isFalse);
+    expect(f.containsKey('nationalityID'), isFalse);
+    expect(f['fullName'], 'F');
+    expect(techPlaceholderUsable({'status': 'pending'}, 'r1'), isTrue);
+    expect(techPlaceholderUsable({'status': 'active', 'approvedRequestId': 'r1'}, 'r1'), isTrue);
+    expect(techPlaceholderUsable({'status': 'active', 'approvedRequestId': 'r2'}, 'r1'), isFalse);
+    expect(techPlaceholderUsable({'status': 'pending', 'statusReason': 'delete'}, 'r1'), isFalse);
+    const ok = {'status': 'pending', 'orgCompanyCheck': 'ok'};
+    expect(techApprovalPrecheck(request: ok, requestId: 'r1', existing: [null]), isNull);
+    expect(techApprovalPrecheck(request: {...ok, 'orgCompanyCheck': 'failed'}, requestId: 'r1', existing: [null]),
+        contains('السلسلة'));
+    expect(
+        techApprovalPrecheck(
+            request: ok, requestId: 'r1', existing: [{'status': 'active', 'approvedRequestId': 'r9'}]),
+        contains('طلب آخر'));
+    expect(
+        techApprovalPrecheck(
+            request: {...ok, 'status': 'approved'},
+            requestId: 'r1',
+            existing: [{'status': 'active', 'approvedRequestId': 'r1'}]),
+        isNull);
+    expect(techApprovalPrecheck(request: {...ok, 'status': 'approved'}, requestId: 'r1', existing: [null]),
+        contains('لم يعد'));
   });
 
   test('isTechSupportReviewer spellings', () {

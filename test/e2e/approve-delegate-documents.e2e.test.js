@@ -171,3 +171,109 @@ test("missing delegate doc: not-found, nothing written", async () => {
   assert.equal(r.code, "not-found");
   assert.equal((await db.doc(delPath("o1", "c1", "r-miss")).get()).data().status, "pending");
 });
+
+// ---- TAS-446: two steps (pending placeholder, then the callable) ----
+
+const PATHS = {profileImagePath: "delegates/r/p.jpg", nationalIdFrontPath: "delegates/r/f.jpg",
+  nationalIdBackPath: "delegates/r/b.jpg"};
+const boundEntries = () => [
+  {documentKey: "personalPhoto", documentStatus: "pending", documentURL: "p0", documentPath: PATHS.profileImagePath},
+  {documentKey: "nationalityId", documentStatus: "pending", documentURL: "f0", secondaryURL: "b0",
+    documentPath: PATHS.nationalIdFrontPath, secondaryPath: PATHS.nationalIdBackPath},
+];
+
+test("mixed new_delegate: placeholders (incl. supervisor copy) are bound to the request on approval", async () => {
+  const rid = "r-mixed";
+  await db.doc("users/sup-mixed").set({role: "supervisor", organizationUID: "o7", companyUID: "c1"});
+  await db.doc(`delegate_requests/${rid}`).set({
+    status: "pending", requestType: "new_delegate", supervisorUid: "sup-mixed", companyUID: "c1",
+    organizationUID: "o1", organizationUIDs: ["o1", "o2"], fullName: "Fake Mixed", phoneNumber: "01500000099",
+    nationalId: "29001010100099", profileImageUrl: "p0", nationalIdFrontUrl: "f0", nationalIdBackUrl: "b0",
+    orgCompanyCheck: "ok", ...PATHS,
+  });
+  // Step 1 (the app): one existing placeholder, two created now, the
+  // supervisor copy with foreign top-level fields.
+  for (const o of ["o1", "o2", "o7"]) {
+    await db.doc(delPath(o, "c1", rid)).set({
+      uid: rid, status: "pending", companyUID: "c1", organizationUID: o, fullName: "Fake Mixed",
+      nationalId: "29001010100099", profileImageUrl: "p0", documents: boundEntries(), ...PATHS,
+    });
+  }
+  await db.doc(delPath("o7", "c1", rid)).update({
+    fullName: "Someone Else", nationalId: "1", profileImageUrl: "foreign",
+    profileImagePath: "delegates/victim/p.jpg", receiptImagePath: "delegates/victim/r.jpg",
+  });
+  const c = ctx("ts", "technical_support");
+  const r = await call({requestId: rid, organizationUIDs: ["o1", "o2", "o7"]}, c);
+  assert.deepEqual(r, {ok: true, alreadyApproved: false, activated: 3, flipped: 6});
+  for (const o of ["o1", "o2", "o7"]) {
+    const d = (await db.doc(delPath(o, "c1", rid)).get()).data();
+    assert.equal(d.status, "active");
+    assert.equal(d.fullName, "Fake Mixed");
+    assert.equal(d.nationalId, "29001010100099");
+    assert.equal(d.phoneNumber, "01500000099");
+    assert.equal(d.profileImageUrl, "p0");
+    assert.equal(d.profileImagePath, PATHS.profileImagePath);
+    assert.equal(d.receiptImagePath, undefined);
+  }
+  // Retry after success: nothing rewritten.
+  assert.deepEqual(await call({requestId: rid, organizationUIDs: ["o1", "o2", "o7"]}, c),
+    {ok: true, alreadyApproved: true, activated: 0, flipped: 0});
+});
+
+test("entry without the request's path is denied (strict pathMatches)", async () => {
+  const rid = "r-nopath";
+  await db.doc(`delegate_requests/${rid}`).set({
+    status: "pending", requestType: "new_delegate", supervisorUid: "sup", companyUID: "c1",
+    organizationUID: "o1", organizationUIDs: ["o1"], profileImageUrl: "p0", nationalIdFrontUrl: "f0",
+    nationalIdBackUrl: "b0", orgCompanyCheck: "ok", ...PATHS,
+  });
+  const docs = boundEntries();
+  delete docs[0].documentPath;
+  await db.doc(delPath("o1", "c1", rid)).set({uid: rid, status: "pending", companyUID: "c1", organizationUID: "o1", documents: docs});
+  const r = await code(call({requestId: rid, organizationUIDs: ["o1"]}, ctx("ts", "technical_support")));
+  assert.equal(r.reason, "document_url_mismatch");
+  assert.equal((await db.doc(`delegate_requests/${rid}`).get()).data().status, "pending");
+});
+
+test("add_organization: live national ID on the doc and the request", async () => {
+  const rid = "r-addorg";
+  const uid = "d-addorg";
+  // The delegate's live doc (active, another chain) has the newer national ID.
+  await db.doc(delPath("o5", "c1", uid)).set({uid, status: "active", companyUID: "c1", organizationUID: "o5",
+    nationalId: "29001010100055"});
+  await db.doc(`delegate_requests/${rid}`).set({
+    status: "pending", requestType: "add_organization", existingDelegateUid: uid, supervisorUid: "sup",
+    companyUID: "c1", organizationUID: "o6", organizationUIDs: ["o6"], fullName: "Fake AddOrg",
+    nationalId: "29001010100011", profileImageUrl: "p0", nationalIdFrontUrl: "f0", nationalIdBackUrl: "b0",
+    orgCompanyCheck: "ok", ...PATHS,
+  });
+  await db.doc(delPath("o6", "c1", uid)).set({uid, status: "pending", companyUID: "c1", organizationUID: "o6",
+    nationalId: "29001010100011", documents: boundEntries()});
+  const r = await call({requestId: rid, organizationUIDs: ["o6"]}, ctx("ts", "technical_support"));
+  assert.equal(r.ok, true);
+  assert.equal((await db.doc(delPath("o6", "c1", uid)).get()).data().nationalId, "29001010100055");
+  const q = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  assert.equal(q.status, "approved");
+  assert.equal(q.nationalId, "29001010100055");
+  assert.equal(q.nationalityID, "29001010100055");
+});
+
+test("doc active from this request is skipped; rejected / other-request docs are denied", async () => {
+  await seed("r-half", {orgs: ["o1", "o2"]});
+  await db.doc(delPath("o1", "c1", "r-half")).update({status: "active", approvedRequestId: "r-half"});
+  const before = (await db.doc(delPath("o1", "c1", "r-half")).get()).updateTime;
+  const r = await call({requestId: "r-half", organizationUIDs: ["o1", "o2"]}, ctx("ts", "technical_support"));
+  assert.equal(r.activated, 1);
+  assert.ok(before.isEqual((await db.doc(delPath("o1", "c1", "r-half")).get()).updateTime));
+  assert.equal((await db.doc(delPath("o2", "c1", "r-half")).get()).data().status, "active");
+
+  await seed("r-rej");
+  await db.doc(delPath("o1", "c1", "r-rej")).update({status: "rejected"});
+  assert.equal((await code(call({requestId: "r-rej", organizationUIDs: ["o1"]}, ctx("ts", "technical_support")))).reason,
+    "delegate_not_pending");
+  await seed("r-other");
+  await db.doc(delPath("o1", "c1", "r-other")).update({status: "active", approvedRequestId: "r-x"});
+  assert.equal((await code(call({requestId: "r-other", organizationUIDs: ["o1"]}, ctx("ts", "technical_support")))).reason,
+    "delegate_active_other_request");
+});

@@ -1396,18 +1396,63 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           pendingWrites.add((b) => b.set(ref, fullData, SetOptions(merge: true)));
         }
       }
-      // TAS-336: technical support, every bound doc already 'pending' (the
-      // usual new_delegate case): the request approval and the status-only
-      // activations run server-side in one transaction
-      // (approveDelegateDocuments). The same client batch was denied by the
-      // rules' 1000-expression limit at 5+ document flips on one doc. No
-      // fallback to the client batch: it fails the same way, and keeping
-      // one path lets the rules drop the tech flips later. Mixed requests
-      // (a doc to create, or one that is not pending) keep the batch below.
-      final useCallable = isTechSupportReviewer(reviewerRole) &&
-          activations.isNotEmpty &&
-          snaps.every((s) => s.exists && s.data()?['status'] == 'pending');
+      // TAS-446: technical support ALWAYS approves in two steps, also a
+      // mixed request (a doc to create, the supervisor copy):
+      // 1. every missing doc is created as a 'pending' placeholder (all
+      //    entries 'pending'; nestedDelegateCreateOk allows that), an
+      //    existing 'pending' doc is left as it is;
+      // 2. approveDelegateDocuments approves the request and activates every
+      //    doc in one server transaction, writing the identity, URL and
+      //    Storage path fields from the request (the placeholder is bound to
+      //    nothing in the rules).
+      // No client batch writes 'active' / 'approved' for technical support
+      // and there is no fallback to one, so the rules can drop the tech
+      // create / flip branches (TAS-448). The super-admin keeps the batch.
+      final useCallable = isTechSupportReviewer(reviewerRole) && activations.isNotEmpty;
       if (useCallable) {
+        // Cheap checks first (Grok review 2, point 5), so a request the
+        // callable would refuse leaves no orphan 'pending' placeholders.
+        final reqSnap = await requestRef.get();
+        final blocked = techApprovalPrecheck(
+          request: reqSnap.data() ?? const <String, dynamic>{},
+          requestId: request.id,
+          existing: [for (final s in snaps) s.exists ? s.data() : null],
+        );
+        if (blocked != null) return Left(ServerFailure(blocked));
+        final creates = <(DocumentReference<Map<String, dynamic>>, Map<String, dynamic>)>[
+          for (var i = 0; i < activations.length; i++)
+            if (!snaps[i].exists) (activations[i].$1, pendingPlaceholderData(activations[i].$2)),
+        ];
+        for (final (start, end) in approvalWriteChunks(creates.length)) {
+          final part = creates.sublist(start, end);
+          final b = _firestore.batch();
+          for (final (ref, data) in part) {
+            b.set(ref, data);
+          }
+          try {
+            await b.commit();
+          } on FirebaseException catch (e) {
+            if (e.code != 'permission-denied') rethrow;
+            // A doc created meanwhile turns the create into an update the
+            // rules deny (Grok review 2, point 3). Re-read: create only what
+            // is still missing, and go on if the rest is usable.
+            for (final (ref, data) in part) {
+              final again = await ref.get();
+              if (!again.exists) {
+                try {
+                  await ref.set(data);
+                } on FirebaseException catch (e2) {
+                  if (e2.code == 'permission-denied') {
+                    return const Left(ServerFailure(approvalBatchDeniedMessage));
+                  }
+                  rethrow;
+                }
+              } else if (!techPlaceholderUsable(again.data(), request.id)) {
+                return const Left(ServerFailure(approvalBatchDeniedMessage));
+              }
+            }
+          }
+        }
         try {
           await _functions
               .httpsCallable(CloudCallableNames.approveDelegateDocuments)
@@ -1422,7 +1467,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           return Left(ServerFailure(approveDocumentsCallableMessage(e)));
         }
         for (final a in activations) {
-          followUps[a.$1] = profileMergeFields(a.$2);
+          followUps[a.$1] = callableFollowUpFields(a.$2);
         }
       }
       final chunks = useCallable
@@ -2025,6 +2070,76 @@ Map<String, dynamic> profileMergeFields(Map<String, dynamic> full) {
   return Map<String, dynamic>.from(full)..removeWhere((k, _) => excluded.contains(k));
 }
 
+
+/// TAS-446: profile merge after approveDelegateDocuments. The server wrote
+/// the national ID (N-9 live value for add_organization), and the rules
+/// lock it on the client after approval (idClientLock), so it is left out.
+@visibleForTesting
+Map<String, dynamic> callableFollowUpFields(Map<String, dynamic> full) =>
+    profileMergeFields(full)..remove('nationalId')..remove('nationalityID');
+
+/// TAS-446: step 1 of a technical-support approval. The full doc as the
+/// batch would write it, but 'pending' with every entry 'pending' and no
+/// request binding: approveDelegateDocuments activates and binds it.
+@visibleForTesting
+Map<String, dynamic> pendingPlaceholderData(Map<String, dynamic> full) {
+  final out = newDelegateDocData(Map<String, dynamic>.from(full)..remove('approvedRequestId'));
+  final copy = Map<String, dynamic>.from(out);
+  copy['status'] = 'pending';
+  final docs = copy['documents'];
+  if (docs is List) {
+    copy['documents'] = [
+      for (final e in docs)
+        if (e is Map) {...Map<String, dynamic>.from(e), 'documentStatus': 'pending'} else e,
+    ];
+  }
+  return copy;
+}
+
+/// TAS-446: an existing doc approveDelegateDocuments accepts: 'pending', or
+/// already active from this same request (an interrupted earlier approval).
+@visibleForTesting
+bool techPlaceholderUsable(Map<String, dynamic>? d, String requestId) {
+  if (d == null || d['statusReason'] == 'delete') return false;
+  final st = (d['status'] ?? '').toString();
+  if (st == 'pending' || st == 'Pending') return true;
+  return st.toLowerCase() == 'active' && d['approvedRequestId'] == requestId;
+}
+
+/// TAS-446: the callable's cheap checks, run by the app before step 1 so a
+/// request it would refuse leaves no orphan 'pending' placeholders. Null =
+/// go on; otherwise the Arabic message (same text as the server's).
+@visibleForTesting
+String? techApprovalPrecheck({
+  required Map<String, dynamic> request,
+  required String requestId,
+  required List<Map<String, dynamic>?> existing,
+}) {
+  final type = (request['requestType'] ?? 'new_delegate').toString().trim();
+  final allDone = existing.isNotEmpty &&
+      existing.every((d) => d != null &&
+          (d['status'] ?? '').toString().toLowerCase() == 'active' &&
+          d['approvedRequestId'] == requestId);
+  // A retry after success: the callable answers alreadyApproved.
+  if (request['status'] == 'approved' && allDone) return null;
+  if (request['status'] != 'pending') return 'الطلب لم يعد قيد المراجعة.';
+  final method = (request['paymentMethod'] ?? '').toString().trim();
+  final pay = (request['paymentStatus'] ?? '').toString().trim();
+  if (type != 'add_organization' && method == 'paymob' &&
+      !const ['paid', 'waived', 'not_required'].contains(pay)) {
+    return 'لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).';
+  }
+  if (request['orgCompanyCheck'] != 'ok') return 'السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.';
+  for (final d in existing) {
+    if (d == null || techPlaceholderUsable(d, requestId)) continue;
+    if (d['statusReason'] == 'delete') return 'سجل المندوب عليه طلب حذف.';
+    if ((d['status'] ?? '').toString().toLowerCase() == 'active') {
+      return 'المندوب نشط بالفعل في إحدى السلاسل من طلب آخر.';
+    }
+    return 'سجل المندوب في إحدى السلاسل مرفوض أو غير نشط، فلا يعتمده الدعم الفني. يعتمده السوبر أدمن.';
+  }
+  return null;
+}
 
 /// Delegate docs per approval batch (see approveSubscriptionRequest).
 const int kApprovalDocsPerBatch = 11;
