@@ -9,7 +9,7 @@ const {describe, test, before, after, beforeEach} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
-const {doc, setDoc, updateDoc, serverTimestamp, increment} = require("firebase/firestore");
+const {doc, setDoc, updateDoc, serverTimestamp, increment, writeBatch} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas503-org";
 const ORG2 = "seed-fake-tas503-org2";
@@ -60,6 +60,20 @@ describe("the chain's admin", () => {
   test("still saves the printing settings", () =>
     assertSucceeds(updateDoc(org(as("orgadmin")), {printingColor: "#123456", printingTextColor: "#ffffff",
       printingCardStyle: "classic", updatedAt: serverTimestamp()})));
+  test("sending admins unchanged (a cached object) passes, a different value is denied", async () => {
+    await assertSucceeds(updateDoc(org(as("orgadmin")), {admins: 1, printingColor: "#111111"}));
+    await assertDeniedByRule(updateDoc(org(as("orgadmin")), {admins: 2, printingColor: "#222222"}));
+  });
+  test("the web's create-company batch (company doc + companies +1) passes", async () => {
+    const db = as("orgadmin");
+    const batch = writeBatch(db);
+    batch.set(doc(db, `organizations/${ORG}/companies/seed-fake-tas503-newco`), {
+      name: "Fake new", organizationUID: ORG, status: "Pending", admins: 0, delegates: 0,
+      deferredPayment: 0, hasDeferredPayment: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), fake: true,
+    });
+    batch.update(org(db), {companies: increment(1), updatedAt: serverTimestamp()});
+    await assertSucceeds(batch.commit());
+  });
   test("another chain's admin is denied", () =>
     assertDeniedByRule(updateDoc(org(as("orgadmin2")), {printingColor: "#000000"})));
 });
