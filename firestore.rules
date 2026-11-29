@@ -1437,10 +1437,33 @@ service cloud.firestore {
 
 
 
+        // TAS-524: the company doc stays readable by every known identity (the
+        // chain catalog's .exists and the chain-join template need it), so the
+        // private fields never go on it: no client creates it with them or
+        // changes them, not even the super admin. An update to another field
+        // of a doc that still holds old values passes (diff, not keys). The
+        // values live in private/profile (server-written, move script).
+        function companyPrivateFieldsUntouched() {
+          let priv = ['documentUrls', 'commercialRegisterNumber', 'taxCardNumber', 'phone', 'email'];
+          return request.method == 'delete'
+            || (request.method == 'create' && !request.resource.data.keys().hasAny(priv))
+            || (request.method == 'update'
+              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(priv));
+        }
+
         allow read: if knownIdentity();
         // Org admin of this chain, or company staff of this company in this
         // chain (TAS-44: one users read, so a cross-chain deny is a rule).
-        allow create, update, delete: if staffToken() && companyDocWriteOk(orgId, compId);
+        allow create, update, delete: if staffToken() && companyPrivateFieldsUntouched()
+          && companyDocWriteOk(orgId, compId);
+
+        // TAS-524: the private company fields (commercial register, tax card,
+        // document URLs, phone, email), moved off the company doc. Super admin
+        // and technical support read; only the server writes.
+        match /private/{docId} {
+          allow read: if isSuperAdmin() || isTechnicalSupport();
+          allow write: if false;
+        }
 
         match /admins/{adminId} {
           allow read: if signedIn() && (

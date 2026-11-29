@@ -52,7 +52,8 @@ void main() {
     expect(find.text('active'), findsOneWidget);
     expect(find.text('5 مندوب'), findsOneWidget);
     expect(find.text('دفع مؤجل'), findsOneWidget);
-    expect(find.text('1234567890'), findsOneWidget);
-    expect(find.text('test@company.com'), findsOneWidget);
+    // TAS-524: the company phone and email are no longer on the card.
+    expect(find.text('1234567890'), findsNothing);
+    expect(find.text('test@company.com'), findsNothing);
   });
 }

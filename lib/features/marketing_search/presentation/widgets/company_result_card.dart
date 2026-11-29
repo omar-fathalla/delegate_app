@@ -53,20 +53,7 @@ class CompanyResultCard extends StatelessWidget {
           value(Icons.people_rounded, '${company.delegates} مندوب'),
         if (company.deferredPayment) value(Icons.payment_rounded, 'دفع مؤجل'),
       ],
-      facts: [
-        if (company.phone != null)
-          SummaryFact(
-            label: isArabic ? 'الهاتف' : 'Phone',
-            value: company.phone!,
-            icon: Icons.phone_rounded,
-          ),
-        if (company.email != null)
-          SummaryFact(
-            label: isArabic ? 'البريد' : 'Email',
-            value: company.email!,
-            icon: Icons.email_rounded,
-          ),
-      ],
+      // TAS-524: no company phone / email on the card (user decision).
       margin: EdgeInsets.zero,
       onTap: () {
         Navigator.push(
