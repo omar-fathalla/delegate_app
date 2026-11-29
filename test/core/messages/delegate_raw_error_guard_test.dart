@@ -12,6 +12,11 @@ const scope = [
   'lib/features/auth',
   'lib/core/services/session_management_service.dart',
   'lib/core/messages',
+  // TAS-451: attendance, photos, the profile and tasks.
+  'lib/features/attendance',
+  'lib/features/photo_permission',
+  'lib/features/profile',
+  'lib/features/tasks',
 ];
 
 final _forbidden = <RegExp>[
@@ -21,6 +26,14 @@ final _forbidden = <RegExp>[
   ),
   // A failure built from the exception itself.
   RegExp(r'Failure\(\s*(e|err|error|ex)\.(toString\(\)|message)'),
+  // TAS-451 review: the exception's text returned or kept for display.
+  // A `.toLowerCase()` / `.contains` after it only classifies, so it passes.
+  // An app exception that carries our own Arabic text is marked `// own text`.
+  RegExp(
+    r'(return|=)\s*(e|err|error|ex)\.(message|toString\(\))(?!\.(toLowerCase|contains))',
+  ),
+  // TAS-451 review: the ternary form `? e.message!.trim()`.
+  RegExp(r'[?:]\s*(e|err|error|ex)\.message'),
 ];
 
 bool _isLog(String line) => RegExp(
@@ -46,16 +59,32 @@ void main() {
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
         // A log call may wrap its text onto the next lines.
+        // Comment lines do not count as a log call (TAS-451 review).
         final around = [
           for (var j = i - 2; j <= i; j++)
-            if (j >= 0) lines[j],
+            if (j >= 0 && !lines[j].trimLeft().startsWith('//')) lines[j],
         ].join(' ');
-        if (_isLog(around) || line.trimLeft().startsWith('//')) continue;
+        if (_isLog(around) ||
+            line.trimLeft().startsWith('//') ||
+            line.contains('// own text') ||
+            line.contains('// classified')) {
+          continue;
+        }
         if (_forbidden.any((r) => r.hasMatch(line))) {
           hits.add('${f.path}:${i + 1}: ${line.trim()}');
         }
       }
     }
     expect(hits, isEmpty, reason: hits.join('\n'));
+  });
+
+  test('TAS-451 review: the guard catches an exception text kept for display', () {
+    bool hit(String line) => _forbidden.any((r) => r.hasMatch(line));
+    expect(hit('    final raw = error.message?.trim();'), isTrue);
+    expect(hit('  final text = error.toString().replaceAll(\'Exception: \', \'\');'), isTrue);
+    expect(hit('    return e.message;'), isTrue);
+    expect(hit('  final errStr = e.toString().toLowerCase();'), isFalse);
+    // TAS-451 review: the ternary form is caught too.
+    expect(hit('            ? e.message!.trim()'), isTrue);
   });
 }

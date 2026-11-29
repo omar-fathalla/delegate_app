@@ -1,5 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance_pagination_result.dart';
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
@@ -239,5 +241,52 @@ void main() {
 
     // assert
     expect(result, const Left(tFailure));
+  });
+
+  // TAS-451: each refusal carries the delegate message it shows.
+  group('refusals carry their delegate message', () {
+    final now = DateTime.now();
+    Attendance log(String id, String branch, {bool open = true}) => Attendance(
+      id: id,
+      userId: tUserId,
+      organizationId: tOrganizationId,
+      checkInTime: DateTime(now.year, now.month, now.day, 8),
+      checkOutTime: open ? null : DateTime(now.year, now.month, now.day, 9),
+      latitude: tLat,
+      longitude: tLong,
+      branchName: branch,
+      branchId: branch,
+    );
+    CheckInParams params(List<Attendance> history) => CheckInParams(
+      userId: tUserId,
+      lat: tLat,
+      long: tLong,
+      companyId: tCompanyId,
+      organizationId: tOrganizationId,
+      deviceInfo: tDeviceInfo,
+      branchName: tBranchName,
+      branchId: tBranchName,
+      currentHistory: history,
+    );
+    DelegateProblemFailure problemOf(Either<Failure, Attendance> r) =>
+        r.fold((f) => f as DelegateProblemFailure, (_) => fail('expected a failure'));
+
+    test('still checked in elsewhere -> activeElsewhere with the branch', () async {
+      final r = await useCase(params([log('a', 'OtherBranch')]));
+      final p = problemOf(r);
+      expect(p.problem, DelegateMessage.activeElsewhere);
+      expect(p.args['branch'], isNotEmpty);
+      expect(p, isA<ServerFailure>());
+    });
+
+    test('already checked in here -> alreadyCheckedIn', () async {
+      final r = await useCase(params([log('a', tBranchName)]));
+      expect(problemOf(r).problem, DelegateMessage.alreadyCheckedIn);
+    });
+
+    test('same branch earlier today -> sameBranchToday', () async {
+      final r = await useCase(params([log('a', tBranchName, open: false)]));
+      expect(problemOf(r).problem, DelegateMessage.sameBranchToday);
+    });
   });
 }

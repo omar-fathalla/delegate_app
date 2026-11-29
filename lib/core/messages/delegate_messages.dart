@@ -58,6 +58,44 @@ enum DelegateMessage {
   /// 10.2: anything else. Shows a short problem number that is also sent to
   /// Crashlytics with the raw error.
   unexpected,
+
+  // TAS-451: attendance (section 3), tasks (6.3), profile (9).
+
+  /// 3.3: location is off on the phone.
+  locationOff,
+
+  /// 3.4: the app may not read the location.
+  locationDenied,
+
+  /// 3.5: a fake-location app is running (the attempt is logged).
+  fakeLocation,
+
+  /// 3.8: still checked in at another branch (`branch`).
+  activeElsewhere,
+
+  /// 3.9: the same branch twice in one day.
+  sameBranchToday,
+
+  /// 3.10: already checked in at this branch.
+  alreadyCheckedIn,
+
+  /// 3.11: the scanned code is not a branch code.
+  notBranchCode,
+
+  /// 3.14: the branch (`branch`) has no location saved.
+  branchLocationMissing,
+
+  /// 3.19: attendance failed for an unknown reason (`code`: problem number).
+  attendanceFailed,
+
+  /// 6.3: a task update was not saved.
+  taskUpdateFailed,
+
+  /// 9.1: a document photo did not upload.
+  docUploadFailed,
+
+  /// 9.2: storage refused the document (our side).
+  docStorageDenied,
 }
 
 enum DelegateMessageAction {
@@ -66,6 +104,12 @@ enum DelegateMessageAction {
   contactSupport,
   signInAgain,
   ok,
+
+  /// TAS-451: the phone's location switch (3.3).
+  openLocationSettings,
+
+  /// TAS-451: this app's permissions (3.4).
+  openAppSettings,
 }
 
 class DelegateMessageText {
@@ -92,6 +136,7 @@ DelegateMessageText delegateMessageText(
   DelegateMessage message, {
   String? detail,
   String? problemCode,
+  Map<String, String> args = const {},
 }) {
   const retry = DelegateMessageAction.retry;
   const supervisor = DelegateMessageAction.contactSupervisor;
@@ -188,7 +233,89 @@ DelegateMessageText delegateMessageText(
         body: l.delegateMsgUnexpectedBody(problemCode ?? '-'),
         actions: const [support, retry],
       );
+    case DelegateMessage.locationOff:
+      return DelegateMessageText(
+        title: l.delegateMsgLocationOffTitle,
+        body: l.delegateMsgLocationOffBody,
+        actions: const [DelegateMessageAction.openLocationSettings],
+      );
+    case DelegateMessage.locationDenied:
+      return DelegateMessageText(
+        title: l.delegateMsgLocationDeniedTitle,
+        body: l.delegateMsgLocationDeniedBody,
+        actions: const [DelegateMessageAction.openAppSettings],
+      );
+    case DelegateMessage.fakeLocation:
+      return DelegateMessageText(
+        title: l.delegateMsgFakeLocationTitle,
+        body: l.delegateMsgFakeLocationBody,
+        actions: const [retry],
+      );
+    case DelegateMessage.activeElsewhere:
+      final branch = args['branch'] ?? '';
+      return DelegateMessageText(
+        title: l.delegateMsgActiveElsewhereTitle(branch),
+        body: l.delegateMsgActiveElsewhereBody(branch),
+        actions: const [DelegateMessageAction.ok],
+      );
+    case DelegateMessage.sameBranchToday:
+      return DelegateMessageText(
+        title: l.delegateMsgSameBranchTodayTitle,
+        body: l.delegateMsgSameBranchTodayBody,
+        actions: const [supervisor],
+      );
+    case DelegateMessage.alreadyCheckedIn:
+      return DelegateMessageText(
+        title: l.delegateMsgAlreadyCheckedInTitle,
+        body: l.delegateMsgAlreadyCheckedInBody,
+        actions: const [DelegateMessageAction.ok],
+      );
+    case DelegateMessage.notBranchCode:
+      return DelegateMessageText(
+        title: l.delegateMsgNotBranchCodeTitle,
+        body: l.delegateMsgNotBranchCodeBody,
+        actions: const [retry],
+      );
+    case DelegateMessage.branchLocationMissing:
+      return DelegateMessageText(
+        title: l.delegateMsgBranchLocationMissingTitle,
+        body: l.delegateMsgBranchLocationMissingBody(args['branch'] ?? ''),
+        actions: const [supervisor],
+      );
+    case DelegateMessage.attendanceFailed:
+      return DelegateMessageText(
+        title: l.delegateMsgAttendanceFailedTitle,
+        body: l.delegateMsgAttendanceFailedBody(
+          problemCode ?? args['code'] ?? '-',
+        ),
+        actions: const [supervisor, retry],
+      );
+    case DelegateMessage.taskUpdateFailed:
+      return DelegateMessageText(
+        title: l.delegateMsgTaskUpdateFailedTitle,
+        body: l.delegateMsgTaskUpdateFailedBody,
+        actions: const [retry],
+      );
+    case DelegateMessage.docUploadFailed:
+      return DelegateMessageText(
+        title: l.delegateMsgDocUploadFailedTitle,
+        body: l.delegateMsgDocUploadFailedBody,
+        actions: const [retry],
+      );
+    case DelegateMessage.docStorageDenied:
+      return DelegateMessageText(
+        title: l.delegateMsgDocStorageDeniedTitle,
+        body: l.delegateMsgDocStorageDeniedBody,
+        actions: const [support],
+      );
   }
+}
+
+/// [message] in one line (title. body), for a snackbar next to a card that
+/// already has the fix button (TAS-451, the attendance location help card).
+String delegateMessageLine(AppLocalizations l, DelegateMessage message) {
+  final t = delegateMessageText(l, message);
+  return '${t.title}. ${t.body}';
 }
 
 /// The message for a stable auth failure code (`AuthFailure.code`), or null

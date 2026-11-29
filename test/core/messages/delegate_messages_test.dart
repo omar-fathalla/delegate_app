@@ -224,4 +224,37 @@ void main() {
     final code = newProblemCode(Random(1));
     expect(code, matches(RegExp(r'^[A-HJ-NP-Z2-9]{6}$')));
   });
+
+  test('TAS-451: attendance messages fill their placeholders', () async {
+    final l = await AppLocalizations.delegate.load(const Locale('ar'));
+    final elsewhere = delegateMessageText(
+      l,
+      DelegateMessage.activeElsewhere,
+      args: const {'branch': 'فرع المعادي'},
+    );
+    expect(elsewhere.title, contains('فرع المعادي'));
+    expect(elsewhere.body, contains('فرع المعادي'));
+    final missing = delegateMessageText(
+      l,
+      DelegateMessage.branchLocationMissing,
+      args: const {'branch': 'فرع الهرم'},
+    );
+    expect(missing.body, contains('فرع الهرم'));
+    final failed = delegateMessageText(
+      l,
+      DelegateMessage.attendanceFailed,
+      args: const {'code': 'K7P2QX'},
+    );
+    expect(failed.body, contains('K7P2QX'));
+    expect(failed.actions, [
+      DelegateMessageAction.contactSupervisor,
+      DelegateMessageAction.retry,
+    ]);
+    expect(delegateMessageText(l, DelegateMessage.locationOff).actions, [
+      DelegateMessageAction.openLocationSettings,
+    ]);
+    expect(delegateMessageText(l, DelegateMessage.locationDenied).actions, [
+      DelegateMessageAction.openAppSettings,
+    ]);
+  });
 }

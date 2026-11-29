@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -23,10 +24,33 @@ class ProfileRepositoryImpl implements ProfileRepository {
         companyUID: companyUID,
       );
       return Right(remoteProfile);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } on ServerException catch (e, st) {
+      // TAS-451 review: known cases keep a reason and stay out of
+      // Crashlytics; only an unknown error gets a problem number (10.2).
+      final text = e.message; // classified: Arabic kept, known gaps, else a number
+      if (RegExp(r'[\u0600-\u06FF]').hasMatch(text)) {
+        return Left(ServerFailure(text));
+      }
+      if (_knownProfileGaps.any(text.startsWith)) {
+        return const Left(
+          ServerFailure(
+            'مش لاقيين بيانات حسابك كاملة. اخرج وادخل تاني، ولو فضلت كلّم المشرف',
+          ),
+        );
+      }
+      return Left(unexpectedServerFailure(e, st, 'getDelegateProfile'));
+    } catch (e, st) {
+      return Left(unexpectedServerFailure(e, st, 'getDelegateProfile'));
     }
   }
 }
+
+/// Data-source texts for a missing or incomplete profile (expected, not bugs).
+const _knownProfileGaps = [
+  'User not found',
+  'User data is empty',
+  'User is not a delegate',
+  'User profile incomplete',
+  'Delegate profile not found',
+  'Delegate data is empty',
+];

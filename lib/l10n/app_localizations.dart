@@ -6467,6 +6467,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'OK'**
   String get delegateMsgActionOk;
+
+  /// No description provided for @delegateMsgLocationOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is off'**
+  String get delegateMsgLocationOffTitle;
+
+  /// No description provided for @delegateMsgLocationOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Location on your phone so we know you are at the branch'**
+  String get delegateMsgLocationOffBody;
+
+  /// No description provided for @delegateMsgLocationDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App location access is off'**
+  String get delegateMsgLocationDeniedTitle;
+
+  /// No description provided for @delegateMsgLocationDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings → Tashil → Location and choose “Always” or “While using the app”'**
+  String get delegateMsgLocationDeniedBody;
+
+  /// No description provided for @delegateMsgFakeLocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'An app is changing your location'**
+  String get delegateMsgFakeLocationTitle;
+
+  /// No description provided for @delegateMsgFakeLocationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We found an app that changes your location, so attendance was not saved. Close or remove it and try again. (The attempt was logged for the administration)'**
+  String get delegateMsgFakeLocationBody;
+
+  /// No description provided for @delegateMsgActiveElsewhereTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Still checked in at {branch}'**
+  String delegateMsgActiveElsewhereTitle(String branch);
+
+  /// No description provided for @delegateMsgActiveElsewhereBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check out of {branch} first, then check in here'**
+  String delegateMsgActiveElsewhereBody(String branch);
+
+  /// No description provided for @delegateMsgSameBranchTodayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You checked in here today'**
+  String get delegateMsgSameBranchTodayTitle;
+
+  /// No description provided for @delegateMsgSameBranchTodayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot check in at the same branch twice a day. If this is wrong, call your supervisor'**
+  String get delegateMsgSameBranchTodayBody;
+
+  /// No description provided for @delegateMsgAlreadyCheckedInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are already checked in'**
+  String get delegateMsgAlreadyCheckedInTitle;
+
+  /// No description provided for @delegateMsgAlreadyCheckedInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your attendance at this branch is saved and the session is still open'**
+  String get delegateMsgAlreadyCheckedInBody;
+
+  /// No description provided for @delegateMsgNotBranchCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a branch code'**
+  String get delegateMsgNotBranchCodeTitle;
+
+  /// No description provided for @delegateMsgNotBranchCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the code posted at your branch'**
+  String get delegateMsgNotBranchCodeBody;
+
+  /// No description provided for @delegateMsgBranchLocationMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The branch location is missing'**
+  String get delegateMsgBranchLocationMissingTitle;
+
+  /// No description provided for @delegateMsgBranchLocationMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We do not have the location of {branch}, so we cannot save your attendance. Ask your supervisor to record it'**
+  String delegateMsgBranchLocationMissingBody(String branch);
+
+  /// No description provided for @delegateMsgAttendanceFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance was not saved'**
+  String get delegateMsgAttendanceFailedTitle;
+
+  /// No description provided for @delegateMsgAttendanceFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again; if it keeps happening, ask your supervisor to record it. (Problem number: {code})'**
+  String delegateMsgAttendanceFailedBody(String code);
+
+  /// No description provided for @delegateMsgTaskUpdateFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The update was not saved'**
+  String get delegateMsgTaskUpdateFailedTitle;
+
+  /// No description provided for @delegateMsgTaskUpdateFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your internet and try again'**
+  String get delegateMsgTaskUpdateFailedBody;
+
+  /// No description provided for @delegateMsgDocUploadFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo did not upload'**
+  String get delegateMsgDocUploadFailedTitle;
+
+  /// No description provided for @delegateMsgDocUploadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your internet and try again'**
+  String get delegateMsgDocUploadFailedBody;
+
+  /// No description provided for @delegateMsgDocStorageDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We cannot save the photo'**
+  String get delegateMsgDocStorageDeniedTitle;
+
+  /// No description provided for @delegateMsgDocStorageDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The problem is on our side, not yours. Call support'**
+  String get delegateMsgDocStorageDeniedBody;
+
+  /// No description provided for @delegateMsgActionOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get delegateMsgActionOpenSettings;
 }
 
 class _AppLocalizationsDelegate

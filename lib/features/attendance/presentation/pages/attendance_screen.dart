@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/core/widgets/m3/m3_expressive.dart';
@@ -731,8 +733,19 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               ),
             );
           } else if (state is AttendanceError) {
+            final problem = state.problem;
             if (state.outsideGeofence) {
               _showOutsideGeofence(context, state.message);
+            } else if (problem != null) {
+              // TAS-451: cause, fix and a button instead of the raw text.
+              showDelegateMessage(
+                context,
+                problem.problem,
+                args: problem.args,
+                problemCode: problem.args['code'],
+                // Nothing here re-runs the scan or the check-in (review).
+                canRetry: false,
+              );
             } else {
               AppSnackBar.showError(context, state.message);
             }
@@ -2762,9 +2775,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (!serviceEnabled) {
       if (!context.mounted) return null;
       if (!silent) {
+        // TAS-451 (3.3): the help card below has «افتح الإعدادات».
         AppSnackBar.showError(
           context,
-          AppLocalizations.of(context)!.locationServicesOff,
+          delegateMessageLine(
+            AppLocalizations.of(context)!,
+            DelegateMessage.locationOff,
+          ),
         );
         _reportLocationFailure(context, LocationFailureKind.serviceOff);
       }
@@ -2790,9 +2807,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (permission == LocationPermission.deniedForever) {
       if (!context.mounted) return null;
       if (!silent) {
+        // TAS-451 (3.4).
         AppSnackBar.showError(
           context,
-          AppLocalizations.of(context)!.locationPermissionDeniedForever,
+          delegateMessageLine(
+            AppLocalizations.of(context)!,
+            DelegateMessage.locationDenied,
+          ),
         );
         _reportLocationFailure(
           context,
@@ -2838,9 +2859,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           actionType: actionType,
         );
         if (context.mounted && !silent) {
-          AppSnackBar.showError(
+          // TAS-451 (3.5).
+          showDelegateMessage(
             context,
-            AppLocalizations.of(context)!.fakeGpsDetected,
+            DelegateMessage.fakeLocation,
+            canRetry: false,
           );
         }
         return null;
