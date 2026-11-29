@@ -2044,6 +2044,14 @@
     "description": "Map gate retry button"
   },
   "deviceLockTitle": "تنبيه أمان: الحساب مقترن بجهاز آخر",
+  "deviceLockSupervisorName": "المشرف: {name}",
+  "@deviceLockSupervisorName": {"placeholders": {"name": {"type": "String"}}},
+  "deviceLockSupervisorPhone": "رقمه: {phone}",
+  "@deviceLockSupervisorPhone": {"placeholders": {"phone": {"type": "String"}}},
+  "deviceLockWaitingHours": "الطلب مستني بقاله {hours} ساعة",
+  "@deviceLockWaitingHours": {"placeholders": {"hours": {"type": "int"}}},
+  "deviceLockCallSupervisor": "كلّم المشرف",
+  "deviceLockCallSupport": "كلّم الدعم الفني",
   "@deviceLockTitle": {
     "description": "Title of the device-binding security dialog"
   },

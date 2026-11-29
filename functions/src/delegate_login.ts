@@ -29,8 +29,9 @@ import {
   validateLoginInput,
   isStaffAccountRecord,
   deviceMismatchDetails,
+  describeQueryError,
 } from "./delegate_login_logic";
-import {describeQueryError} from "./delegate_login_logic";
+import {SUPERVISOR_CONTACT_ROLE_SPELLINGS, pickSupervisorContact} from "./supervisor_contact_logic";
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 // TAS-486: fail-closed delegate lookups.
@@ -190,7 +191,11 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       "failed-precondition",
       "This account is bound to another device.",
       // TAS-367: who to call and how long the request has waited.
-      deviceMismatchDetails(decision.primary, deviceDecision.requestCreatedAtMs),
+      // TAS-457: the phone comes from the company's supervisor / HR account.
+      deviceMismatchDetails(
+        await mismatchContact(decision.primary),
+        deviceDecision.requestCreatedAtMs,
+      ),
     );
   }
 
@@ -237,6 +242,42 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     delegateIds: decision.ids,
     otpRequired: otpEnforcement,
   };
+}
+
+/**
+ * TAS-457: the company supervisor / HR a delegate locked on a new device
+ * should call. Read only on the mismatch path; any error keeps the old
+ * answer (the name on the delegate doc, no phone) so sign-in never breaks.
+ */
+async function mismatchContact(
+  primary: DelegateCandidate,
+): Promise<{supervisorName?: string; supervisorPhone?: string}> {
+  const fallback = {supervisorName: primary.supervisorName, supervisorPhone: primary.supervisorPhone};
+  if (!primary.companyId) return fallback;
+  try {
+    const users = admin.firestore().collection("users");
+    const [byUid, byId] = await Promise.all([
+      // Staff roles only: delegates live in users too, and a big company
+      // would fill the limit with them (Grok review). The limit is a guard.
+      users.where("companyUID", "==", primary.companyId)
+        .where("role", "in", SUPERVISOR_CONTACT_ROLE_SPELLINGS).limit(50).get(),
+      users.where("companyId", "==", primary.companyId)
+        .where("role", "in", SUPERVISOR_CONTACT_ROLE_SPELLINGS).limit(50).get(),
+    ]);
+    const docs = [...byUid.docs, ...byId.docs].map((doc) => ({id: doc.id, data: doc.data()}));
+    const contact = pickSupervisorContact(docs, primary.supervisorName ?? "");
+    if (!contact) {
+      // Grok review on f8fa6269: a stored role spelling outside the list
+      // would fall back silently. Counts only: no names, no phones.
+      console.log("delegateLoginV2 supervisor contact not found", primary.id, {staffDocs: docs.length});
+      return fallback;
+    }
+    return {supervisorName: contact.name || primary.supervisorName, supervisorPhone: contact.phone};
+  } catch (error) {
+    // TAS-466 rule: the code only, never the error text (it can echo the phone or ID).
+    console.error("delegateLoginV2 supervisor contact lookup failed", primary.id, describeQueryError(error));
+    return fallback;
+  }
 }
 
 /** Server switch. Missing doc / read error => false so login stays open. */

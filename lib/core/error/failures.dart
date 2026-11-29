@@ -65,6 +65,31 @@ class AuthFailure extends Failure {
   List<Object> get props => <Object>[message, code ?? ''];
 }
 
+/// TAS-457: the account is bound to another phone. [supervisorName],
+/// [supervisorPhone] and [requestCreatedAtMs] come from delegateLoginV2 so
+/// the lock dialog can say who to call and since when (the delegate is not
+/// signed in and cannot read Firestore).
+class DeviceMismatchFailure extends AuthFailure {
+  const DeviceMismatchFailure(
+    String message, {
+    this.supervisorName = '',
+    this.supervisorPhone = '',
+    this.requestCreatedAtMs,
+  }) : super(message, 'device_mismatch');
+
+  final String supervisorName;
+  final String supervisorPhone;
+  final int? requestCreatedAtMs;
+
+  @override
+  List<Object> get props => <Object>[
+    message,
+    supervisorName,
+    supervisorPhone,
+    requestCreatedAtMs ?? 0,
+  ];
+}
+
 /// Phone and national ID did not match a delegate. Staff login may continue.
 class DelegateCredentialsFailure extends AuthFailure {
   const DelegateCredentialsFailure([String message = ''])

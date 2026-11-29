@@ -91,7 +91,11 @@ class _HrLoginScreenState extends State<HrLoginScreen>
             );
           } else if (state is AuthError) {
             if (state.code == 'device_mismatch') {
-              DeviceLockDialog.show(context, requestAlreadyFiled: true);
+              DeviceLockDialog.show(
+                context,
+                requestAlreadyFiled: true,
+                mismatch: state.deviceMismatch,
+              );
             } else {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(

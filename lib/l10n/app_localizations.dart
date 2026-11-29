@@ -5814,6 +5814,36 @@ abstract class AppLocalizations {
   /// **'Security alert: this account is bound to another device'**
   String get deviceLockTitle;
 
+  /// No description provided for @deviceLockSupervisorName.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor: {name}'**
+  String deviceLockSupervisorName(String name);
+
+  /// No description provided for @deviceLockSupervisorPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone: {phone}'**
+  String deviceLockSupervisorPhone(String phone);
+
+  /// No description provided for @deviceLockWaitingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'The request has waited {hours} hours'**
+  String deviceLockWaitingHours(int hours);
+
+  /// No description provided for @deviceLockCallSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Call the supervisor'**
+  String get deviceLockCallSupervisor;
+
+  /// No description provided for @deviceLockCallSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Call technical support'**
+  String get deviceLockCallSupport;
+
   /// Mandatory button when an unbind request is already pending
   ///
   /// In en, this message translates to:

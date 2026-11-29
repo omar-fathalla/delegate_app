@@ -519,6 +519,38 @@ void main() {
       });
     }
 
+    test('TAS-457: device_mismatch keeps the supervisor and the request time', () async {
+      final auth = _NoAnonymousAuth();
+      final api = _FakeDelegateLoginApi(
+        const DelegateLoginResponse(token: 'unused', delegateIds: []),
+        error: const DelegateLoginException('device_mismatch', null, {
+          'supervisorName': ' Sup ',
+          'supervisorPhone': '01088880000',
+          'requestCreatedAtMs': 1700000000000,
+        }),
+      );
+      final source = AuthRemoteDataSourceImpl(
+        firestore: fakeFirestore,
+        firebaseAuth: auth,
+        delegateLoginApi: api,
+        currentDeviceDetails: () async => {'deviceId': 'other-phone'},
+      );
+
+      expect(
+        () => source.loginDelegate(
+          phoneNumber: '01000000000',
+          nationalId: '12345678901234',
+        ),
+        throwsA(
+          isA<DeviceMismatchFailure>()
+              .having((f) => f.code, 'code', 'device_mismatch')
+              .having((f) => f.supervisorName, 'name', 'Sup')
+              .having((f) => f.supervisorPhone, 'phone', '01088880000')
+              .having((f) => f.requestCreatedAtMs, 'at', 1700000000000),
+        ),
+      );
+    });
+
     test('does not sign in when the server rejects the device', () async {
       final auth = _NoAnonymousAuth();
       final api = _FakeDelegateLoginApi(

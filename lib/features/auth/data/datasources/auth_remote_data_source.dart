@@ -175,7 +175,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'تم تجاوز عدد المحاولات. يرجى المحاولة لاحقاً.',
         );
       case 'device_mismatch':
-        return AuthFailure(deviceMismatchMessage(error.details), 'device_mismatch');
+        final at = error.details['requestCreatedAtMs'];
+        return DeviceMismatchFailure(
+          deviceMismatchMessage(error.details),
+          supervisorName: (error.details['supervisorName'] ?? '')
+              .toString()
+              .trim(),
+          supervisorPhone: (error.details['supervisorPhone'] ?? '')
+              .toString()
+              .trim(),
+          requestCreatedAtMs: at is num ? at.toInt() : null,
+        );
       case 'invalid_device':
         return const AuthFailure(
           'تعذر قراءة معرّف هذا الجهاز. أعد فتح التطبيق وحاول مرة أخرى.',

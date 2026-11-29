@@ -3284,6 +3284,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Security alert: this account is bound to another device';
 
   @override
+  String deviceLockSupervisorName(String name) {
+    return 'Supervisor: $name';
+  }
+
+  @override
+  String deviceLockSupervisorPhone(String phone) {
+    return 'Phone: $phone';
+  }
+
+  @override
+  String deviceLockWaitingHours(int hours) {
+    return 'The request has waited $hours hours';
+  }
+
+  @override
+  String get deviceLockCallSupervisor => 'Call the supervisor';
+
+  @override
+  String get deviceLockCallSupport => 'Call technical support';
+
+  @override
   String get deviceLockPendingUnbindButton => 'Unbind request pending review';
 
   @override

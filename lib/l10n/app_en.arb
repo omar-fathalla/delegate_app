@@ -2481,6 +2481,14 @@
     "description": "Map gate retry button"
   },
   "deviceLockTitle": "Security alert: this account is bound to another device",
+  "deviceLockSupervisorName": "Supervisor: {name}",
+  "@deviceLockSupervisorName": {"placeholders": {"name": {"type": "String"}}},
+  "deviceLockSupervisorPhone": "Phone: {phone}",
+  "@deviceLockSupervisorPhone": {"placeholders": {"phone": {"type": "String"}}},
+  "deviceLockWaitingHours": "The request has waited {hours} hours",
+  "@deviceLockWaitingHours": {"placeholders": {"hours": {"type": "int"}}},
+  "deviceLockCallSupervisor": "Call the supervisor",
+  "deviceLockCallSupport": "Call technical support",
   "@deviceLockTitle": {
     "description": "Title of the device-binding security dialog"
   },
