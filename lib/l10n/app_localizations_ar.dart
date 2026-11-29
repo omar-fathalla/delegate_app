@@ -3826,4 +3826,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get staffContactUpdateFailed => 'حصل خطأ أثناء التحديث، جرّب تاني.';
+
+  @override
+  String get changePasswordWrongCurrent => 'كلمة السر الحالية غلط.';
+
+  @override
+  String get changePasswordTooMany =>
+      'محاولات غلط كتير. استنى شوية وجرّب تاني.';
+
+  @override
+  String get changePasswordSignInAgain =>
+      'لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.';
+
+  @override
+  String get changePasswordNoEmail =>
+      'الحساب ده مالوش إيميل، فمش هينفع تغيّر كلمة السر من هنا. كلّم الدعم.';
+
+  @override
+  String get changePasswordMfaUnsupported =>
+      'هذا الحساب مفعّل عليه تحقق بخطوتين بطريقة غير مدعومة في التطبيق. يرجى التواصل مع الدعم الفني.';
 }

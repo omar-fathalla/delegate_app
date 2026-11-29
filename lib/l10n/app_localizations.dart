@@ -6695,6 +6695,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong while updating, try again.'**
   String get staffContactUpdateFailed;
+
+  /// No description provided for @changePasswordWrongCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password is wrong.'**
+  String get changePasswordWrongCurrent;
+
+  /// No description provided for @changePasswordTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong attempts. Wait a little and try again.'**
+  String get changePasswordTooMany;
+
+  /// No description provided for @changePasswordSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'For your account\'s safety, sign out, sign in again, then try again.'**
+  String get changePasswordSignInAgain;
+
+  /// No description provided for @changePasswordNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'This account has no email, so its password cannot be changed here. Contact support.'**
+  String get changePasswordNoEmail;
+
+  /// No description provided for @changePasswordMfaUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification on this account uses a method the app does not support. Contact support.'**
+  String get changePasswordMfaUnsupported;
 }
 
 class _AppLocalizationsDelegate

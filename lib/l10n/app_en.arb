@@ -2820,5 +2820,10 @@
   "staffContactBadPhone": "Enter a valid Egyptian mobile number.",
   "staffContactStaffOnly": "Only staff can change the number here.",
   "staffContactNoConnection": "No connection to the server, try again.",
-  "staffContactUpdateFailed": "Something went wrong while updating, try again."
+  "staffContactUpdateFailed": "Something went wrong while updating, try again.",
+  "changePasswordWrongCurrent": "The current password is wrong.",
+  "changePasswordTooMany": "Too many wrong attempts. Wait a little and try again.",
+  "changePasswordSignInAgain": "For your account's safety, sign out, sign in again, then try again.",
+  "changePasswordNoEmail": "This account has no email, so its password cannot be changed here. Contact support.",
+  "changePasswordMfaUnsupported": "Two-step verification on this account uses a method the app does not support. Contact support."
 }

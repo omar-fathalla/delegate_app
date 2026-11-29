@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:delegate_app/features/profile/presentation/utils/document_review.dart';
+import 'package:delegate_app/features/profile/presentation/utils/change_password_errors.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
@@ -1646,6 +1647,7 @@ void showUserChangePasswordSheet(
   Delegate? delegate,
   Map<String, dynamic>? firestoreData,
   void Function(String newPassword)? onPasswordChanged,
+  Future<bool> Function(String current, String next)? changePasswordAction,
 }) {
   // Wide web windows get a dialog with the buttons in its footer (TAS-158).
   // Mobile and narrow windows keep the original bottom sheet unchanged.
@@ -1655,6 +1657,7 @@ void showUserChangePasswordSheet(
       delegate: delegate,
       firestoreData: firestoreData,
       onPasswordChanged: onPasswordChanged,
+      changePasswordAction: changePasswordAction,
     );
     return;
   }
@@ -1666,6 +1669,7 @@ void showUserChangePasswordSheet(
       delegate: delegate,
       firestoreData: firestoreData,
       onPasswordChanged: onPasswordChanged ?? (_) {},
+      changePasswordAction: changePasswordAction,
     ),
   );
 }
@@ -1675,6 +1679,7 @@ void _showChangePasswordDialog(
   Delegate? delegate,
   Map<String, dynamic>? firestoreData,
   void Function(String newPassword)? onPasswordChanged,
+  Future<bool> Function(String current, String next)? changePasswordAction,
 }) {
   final l10n = AppLocalizations.of(context)!;
   final formKey = GlobalKey<_ChangePasswordBottomSheetState>();
@@ -1690,6 +1695,7 @@ void _showChangePasswordDialog(
       delegate: delegate,
       firestoreData: firestoreData,
       onPasswordChanged: onPasswordChanged ?? (_) {},
+      changePasswordAction: changePasswordAction,
       inDialog: true,
       busy: busy,
     ),
@@ -1733,6 +1739,11 @@ class _ChangePasswordBottomSheet extends StatefulWidget {
   /// Receives the busy state so the dialog footer can disable its buttons.
   final ValueNotifier<bool>? busy;
 
+  /// TAS-505: tests pass a fake. Changes the password from the current one
+  /// and returns false when the person cancels the two-step code. Null in
+  /// the app: Firebase Auth with the two-step check (TAS-207).
+  final Future<bool> Function(String current, String next)? changePasswordAction;
+
   const _ChangePasswordBottomSheet({
     super.key,
     this.delegate,
@@ -1740,6 +1751,7 @@ class _ChangePasswordBottomSheet extends StatefulWidget {
     this.onPasswordChanged,
     this.inDialog = false,
     this.busy,
+    this.changePasswordAction,
   });
 
   @override
@@ -1757,6 +1769,12 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
 
+  /// TAS-505: the save failure, shown inside the sheet / dialog: on the
+  /// current or new password field, or under the fields.
+  String? _currentError;
+  String? _newError;
+  String? _generalError;
+
   @override
   void dispose() {
     _currentPasswordController.dispose();
@@ -1771,6 +1789,17 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
   }
 
   Future<void> _changePassword() async {
+    if (_currentError != null || _newError != null || _generalError != null) {
+      // forceErrorText skips the validator and fails validate() until the
+      // fields rebuild without it, so clear the errors first (retry).
+      setState(() {
+        _currentError = null;
+        _newError = null;
+        _generalError = null;
+      });
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     if (!_formKey.currentState!.validate()) return;
     _setLoading(true);
 
@@ -1778,44 +1807,12 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       final String currentPass = _currentPasswordController.text.trim();
       final String newPass = _newPasswordController.text.trim();
 
-      final fbUser = FirebaseAuth.instance.currentUser;
-      final email = (fbUser?.email ??
-              widget.firestoreData?['email'] ??
-              widget.delegate?.email ??
-              '')
-          .toString()
-          .trim();
-      if (email.isEmpty) {
-        throw Exception('لا يوجد بريد إلكتروني مرتبط بهذا الحساب');
-      }
-
-      User user;
-      if (fbUser != null && fbUser.email == email) {
-        user = fbUser;
-      } else {
-        final signedIn = await _withTwoStep(
-          () => FirebaseAuth.instance.signInWithEmailAndPassword(
-            email: email,
-            password: currentPass,
-          ),
-        );
-        final signedInUser = signedIn?.user;
-        if (signedIn == null) return;
-        if (signedInUser == null) {
-          throw Exception('كلمة المرور الحالية غير صحيحة');
-        }
-        user = signedInUser;
-      }
-
-      final credential = EmailAuthProvider.credential(
-        email: email,
-        password: currentPass,
+      final done = await (widget.changePasswordAction ?? _firebaseChangePassword)(
+        currentPass,
+        newPass,
       );
-      final reauthed = await _withTwoStep(
-        () => user.reauthenticateWithCredential(credential),
-      );
-      if (reauthed == null) return;
-      await user.updatePassword(newPass);
+      // The two-step code was cancelled: no error.
+      if (!done) return;
 
       widget.onPasswordChanged?.call(newPass);
 
@@ -1825,16 +1822,70 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       }
     } catch (e, st) {
       if (mounted) {
-        showTashilSnackBar(
-          context,
-          unexpectedProblemText(e, st, 'changePassword'),
-        );
+        final known = changePasswordErrorFor(e, AppLocalizations.of(context)!);
+        setState(() {
+          switch (known?.field) {
+            case ChangePasswordErrorField.current:
+              _currentError = known!.text;
+            case ChangePasswordErrorField.next:
+              _newError = known!.text;
+            case ChangePasswordErrorField.general:
+            case null:
+              _generalError =
+                  known?.text ?? unexpectedProblemText(e, st, 'changePassword');
+          }
+        });
       }
     } finally {
       if (mounted) {
         _setLoading(false);
       }
     }
+  }
+
+  /// The app's password change: re-authenticates with [currentPass] (and the
+  /// two-step code when the account has one), then sets [newPass]. False
+  /// when the person cancels the code step.
+  Future<bool> _firebaseChangePassword(String currentPass, String newPass) async {
+    final fbUser = FirebaseAuth.instance.currentUser;
+    final email = (fbUser?.email ??
+            widget.firestoreData?['email'] ??
+            widget.delegate?.email ??
+            '')
+        .toString()
+        .trim();
+    if (email.isEmpty) {
+      throw const ChangePasswordException(ChangePasswordFailure.noEmail);
+    }
+
+    User user;
+    if (fbUser != null && fbUser.email == email) {
+      user = fbUser;
+    } else {
+      final signedIn = await _withTwoStep(
+        () => FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: currentPass,
+        ),
+      );
+      if (signedIn == null) return false;
+      final signedInUser = signedIn.user;
+      if (signedInUser == null) {
+        throw const ChangePasswordException(ChangePasswordFailure.wrongCurrent);
+      }
+      user = signedInUser;
+    }
+
+    final credential = EmailAuthProvider.credential(
+      email: email,
+      password: currentPass,
+    );
+    final reauthed = await _withTwoStep(
+      () => user.reauthenticateWithCredential(credential),
+    );
+    if (reauthed == null) return false;
+    await user.updatePassword(newPass);
+    return true;
   }
 
   /// Runs [action]. When the account has two-step verification (TAS-207),
@@ -1849,7 +1900,7 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       if (!mounted) return null;
       final resolver = error.resolver;
       if (totpHint(resolver.hints) == null) {
-        throw Exception(mfaUnsupportedMessage);
+        throw const ChangePasswordException(ChangePasswordFailure.mfaUnsupported);
       }
       UserCredential? resolved;
       final ok = await showTotpCodeSheet(
@@ -1870,10 +1921,14 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
     required VoidCallback onToggleVisibility,
     required String? Function(String?) validator,
     required ColorScheme colorScheme,
+    String? forceErrorText,
+    ValueChanged<String>? onChanged,
   }) {
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
+      forceErrorText: forceErrorText,
+      onChanged: onChanged,
       // TAS-355 (C-08): outlined; the eye button has a tooltip.
       decoration: InputDecoration(
         labelText: '$label *',
@@ -1888,6 +1943,8 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
           onPressed: onToggleVisibility,
         ),
         border: const OutlineInputBorder(),
+        // TAS-505: room for a long message.
+        errorMaxLines: 3,
       ),
       validator: validator,
     );
@@ -1902,6 +1959,8 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         label: AppLocalizations.of(context)!.currentPassword,
         obscureText: _obscureCurrentPassword,
         colorScheme: colorScheme,
+        forceErrorText: _currentError,
+        onChanged: (_) => _clearErrors(current: true),
         onToggleVisibility: () {
           setState(() => _obscureCurrentPassword = !_obscureCurrentPassword);
         },
@@ -1921,6 +1980,8 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         label: AppLocalizations.of(context)!.newPassword,
         obscureText: _obscureNewPassword,
         colorScheme: colorScheme,
+        forceErrorText: _newError,
+        onChanged: (_) => _clearErrors(next: true),
         onToggleVisibility: () {
           setState(() => _obscureNewPassword = !_obscureNewPassword);
         },
@@ -1928,7 +1989,8 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
           if (value == null || value.isEmpty) {
             return AppLocalizations.of(context)!.enterNewPassword;
           }
-          if (value.length < 6) {
+          // TAS-505: the trimmed value is what gets sent.
+          if (value.trim().length < 6) {
             return AppLocalizations.of(context)!.passwordMin6;
           }
           return null;
@@ -1943,6 +2005,7 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         label: AppLocalizations.of(context)!.confirmPassword,
         obscureText: _obscureConfirmPassword,
         colorScheme: colorScheme,
+        onChanged: (_) => _clearErrors(),
         onToggleVisibility: () {
           setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
         },
@@ -1956,7 +2019,30 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
           return null;
         },
       ),
+
+      // TAS-505: a failure that is not about one field (no network, too
+      // many tries, a problem number). Here so the dialog shows it too.
+      if (_generalError != null) ...[
+        const SizedBox(height: TashilSpacing.lg),
+        Text(
+          _generalError!,
+          key: const ValueKey('change_password_error'),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.error),
+        ),
+      ],
     ];
+  }
+
+  /// Typing clears the field's own error and the general one.
+  void _clearErrors({bool current = false, bool next = false}) {
+    final clearCurrent = current && _currentError != null;
+    final clearNext = next && _newError != null;
+    if (!clearCurrent && !clearNext && _generalError == null) return;
+    setState(() {
+      if (clearCurrent) _currentError = null;
+      if (clearNext) _newError = null;
+      _generalError = null;
+    });
   }
 
   @override
