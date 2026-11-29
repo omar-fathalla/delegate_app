@@ -44,7 +44,7 @@ class AttendanceHistoryList extends StatelessWidget {
                         : (item.isMissingCheckOut ? l10n.missingCheckOut : l10n.active),
                   ),
                 ),
-                if (item.isEffectiveAutoCheckOut) ...[
+                if (item.showsAutoClosedBadge) ...[
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -79,10 +79,10 @@ class AttendanceHistoryList extends StatelessWidget {
                     size: 12,
                   )
                 : Icon(
-                    item.isEffectiveAutoCheckOut
+                    item.showsAutoClosedBadge
                         ? Symbols.auto_mode_rounded
                         : Symbols.check_circle_rounded,
-                    color: item.isEffectiveAutoCheckOut
+                    color: item.showsAutoClosedBadge
                         ? Colors.amber[800]
                         : theme.colorScheme.outlineVariant,
                     size: 16,

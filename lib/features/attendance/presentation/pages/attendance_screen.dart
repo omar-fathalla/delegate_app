@@ -1855,7 +1855,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     );
                   } else if (item.isMissingCheckOut) {
                     // TAS-362: zero hours until HR sets the check-out.
-                    durationStr = l10n.missingCheckOut;
+                    // TAS-575: the value is 00:00 and the reason a label.
+                    durationStr = Bidi.ltr('00:00');
                   } else {
                     durationStr = l10n.inProgress;
                   }
@@ -1881,7 +1882,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                           container: colorScheme.tertiaryContainer,
                           onContainer: colorScheme.onTertiaryContainer,
                         ),
-                      if (item.isEffectiveAutoCheckOut)
+                      if (item.isMissingCheckOut)
+                        SummaryLabel(
+                          l10n.missingCheckOut,
+                          container: warn?.warningContainer ??
+                              colorScheme.surfaceContainerHighest,
+                          onContainer: warn?.onWarningContainer ??
+                              colorScheme.onSurfaceVariant,
+                        ),
+                      if (item.showsAutoClosedBadge)
                         Tooltip(
                           message: l10n.attAutoClosedNote,
                           child: SummaryLabel(
@@ -1906,7 +1915,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                         value: inTime,
                       ),
                       SummaryFact(
-                        icon: item.isEffectiveAutoCheckOut
+                        icon: item.showsAutoClosedBadge
                             ? Symbols.auto_mode_rounded
                             : Symbols.logout_rounded,
                         label: l10n.attCheckOutLabel,
