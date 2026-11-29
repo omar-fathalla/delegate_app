@@ -186,7 +186,7 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
                     const SizedBox(height: 12),
                     Text(
                       sessionLost
-                          ? kSessionLostPermissionMessage
+                          ? sessionLostPermissionMessage(firestoreSessionRole())
                           : l10n.somethingWentWrong,
                       textAlign: TextAlign.center,
                     ),

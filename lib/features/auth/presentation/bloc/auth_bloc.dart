@@ -37,6 +37,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       'انتهت جلستك على هذا الجهاز. سجّل الدخول برقم الموبايل والرقم القومي.\n'
       'Your session on this phone has ended. Please sign in again.';
 
+  /// TAS-581: the same for a staff account, which signs in with a password.
+  static const staffSessionLostMessage =
+      'انتهت جلستك على هذا الجهاز. سجّل الدخول برقم الموبايل وكلمة المرور.\n'
+      'Your session on this phone has ended. Please sign in again.';
+
+  /// The «session lost» text for [role] (TAS-581).
+  static String sessionLostMessageFor(UserRole role) =>
+      role == UserRole.delegate ? sessionLostMessage : staffSessionLostMessage;
+
   final Login loginUseCase;
   final CheckAutoLogin checkAutoLoginUseCase;
   final Logout logoutUseCase;
@@ -502,8 +511,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // Firebase with email + password, so a missing user is a lost session.
     final check = hasAuthUser;
     if (check != null && !await check()) {
-      return const _AutoLoginDecision(
-        AuthUnauthenticated(message: sessionLostMessage),
+      return _AutoLoginDecision(
+        AuthUnauthenticated(message: sessionLostMessageFor(delegate.role)),
         logout: true,
       );
     }
