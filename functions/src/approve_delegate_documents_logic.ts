@@ -346,10 +346,12 @@ export function planActivation(
 }
 
 /**
- * TAS-446 (Grok review 2, point 1): a new_delegate placeholder's
- * subscription mirror, when present, must be this request's
- * (registrationRequestId) at the request's fee (amountDue). Coverage is
- * decided from delegate_requests; this keeps the mirror honest too.
+ * TAS-446: a new_delegate placeholder's subscription mirror, when present,
+ * must be this request's (registrationRequestId). The amount is not a
+ * reason to refuse: the fee can change after registration (a Paymob
+ * re-quote, persistRecomputedQuote), so the activation writes the
+ * request's fee instead (subscriptionAmountFix). Coverage is decided from
+ * delegate_requests either way.
  */
 export function subscriptionBound(
   requestId: string,
@@ -360,11 +362,27 @@ export function subscriptionBound(
   if (ty !== "new_delegate") return true;
   const sub = doc.subscription;
   if (!sub || typeof sub !== "object") return true;
-  const m = sub as Record<string, unknown>;
-  // Strict (Grok review 3, point 2): the app's placeholder always has both.
-  if (m.registrationRequestId !== requestId) return false;
+  return (sub as Record<string, unknown>).registrationRequestId === requestId;
+}
+
+const cents = (v: number) => Math.round(v * 100);
+
+/**
+ * TAS-446 (Grok review 4, point 1): the new_delegate mirror's amountDue
+ * set to the request's fee when they differ (compared in cents). Null =
+ * nothing to write.
+ */
+export function subscriptionAmountFix(
+  req: Record<string, unknown>,
+  doc: Record<string, unknown>,
+): number | null {
+  const ty = str(req.requestType) || "new_delegate";
+  if (ty !== "new_delegate") return null;
+  const sub = doc.subscription;
+  if (!sub || typeof sub !== "object") return null;
   const fee = typeof req.fee === "number" ? req.fee : 0;
-  return typeof m.amountDue === "number" && m.amountDue === fee;
+  const due = (sub as Record<string, unknown>).amountDue;
+  return typeof due === "number" && cents(due) === cents(fee) ? null : fee;
 }
 
 /** Replay: the request is approved and every target already carries the binding. */
@@ -394,7 +412,8 @@ export function reasonMessage(reason: string): string {
     case "delegate_not_found": return "لم يتم العثور على سجل المندوب المعلق في إحدى السلاسل.";
     case "delegate_not_pending":
       return "سجل المندوب في إحدى السلاسل مرفوض أو غير نشط، فلا يعتمده الدعم الفني. يعتمده السوبر أدمن.";
-    case "subscription_mismatch": return "بيانات اشتراك المندوب في إحدى السلاسل لا تطابق هذا الطلب.";
+    case "subscription_mismatch":
+      return "اشتراك المندوب في إحدى السلاسل مسجّل على طلب آخر. يعتمده السوبر أدمن.";
     case "delegate_active_other_request": return "المندوب نشط بالفعل في إحدى السلاسل من طلب آخر.";
     case "delegate_marked_for_delete": return "سجل المندوب عليه طلب حذف.";
     case "delegate_out_of_scope": return "سجل المندوب لا يخص شركة أو سلسلة هذا الطلب.";

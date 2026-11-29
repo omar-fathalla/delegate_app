@@ -32,6 +32,7 @@ import {
   planActivation,
   reasonMessage,
   requestUrlMap,
+  subscriptionAmountFix,
   subscriptionBound,
 } from "./approve_delegate_documents_logic";
 
@@ -135,6 +136,8 @@ export const approveDelegateDocuments = functions
           updatedAt: FieldValue.serverTimestamp(),
         };
         for (const f of bound.del) u[f] = FieldValue.delete();
+        const amount = subscriptionAmountFix(req, d);
+        if (amount !== null) u["subscription.amountDue"] = amount;
         updates.push([refs[i], u]);
       }
       for (const [ref, u] of updates) tx.update(ref, u);

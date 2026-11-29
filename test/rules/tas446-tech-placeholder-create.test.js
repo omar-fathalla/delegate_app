@@ -18,7 +18,10 @@ const F = `delegate_documents/${RID}/nationalIdFront_1.jpg`;
 const B = `delegate_documents/${RID}/nationalIdBack_1.jpg`;
 const delPath = (org, id = RID) => `organizations/${org}/companies/c1/delegates/${id}`;
 
-// What pendingPlaceholderData returns for a new_delegate target.
+// What pendingPlaceholderData returns for a new_delegate target. Keep the
+// keys in sync with _placeholderFixtureKeys in
+// test/features/admin/data/approve_documents_callable_test.dart (that test
+// fails when the app writes a key this fixture lacks).
 const placeholder = (org, over = {}) => ({
   uid: RID,
   delegatePublicId: "D-000123",
@@ -28,6 +31,8 @@ const placeholder = (org, over = {}) => ({
   organizationUID: org, organizationName: `Org ${org}`, companyUID: "c1", companyName: "C1",
   profileImageUrl: "p0", nationalIdFrontUrl: "f0", nationalIdBackUrl: "b0",
   profileImagePath: P, nationalIdFrontPath: F, nationalIdBackPath: B,
+  receiptImagePath: `delegate_subscription_receipts/${RID}/receipt.jpg`,
+  allOrganizationNames: ["Org o1", "Org o2"],
   documents: [
     {documentKey: "personalPhoto", documentStatus: "pending", documentURL: "p0", documentPath: P, uploadedAt: "2026-11-29T01:00:00.000"},
     {documentKey: "nationalityId", documentStatus: "pending", documentURL: "f0", secondaryURL: "b0",

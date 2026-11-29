@@ -277,3 +277,19 @@ test("doc active from this request is skipped; rejected / other-request docs are
   assert.equal((await code(call({requestId: "r-other", organizationUIDs: ["o1"]}, ctx("ts", "technical_support")))).reason,
     "delegate_active_other_request");
 });
+
+test("new_delegate re-quoted after registration: approved, mirror amount follows the request fee", async () => {
+  const rid = "r-requote";
+  await seed(rid, {req: {fee: 175, paymentMethod: "paymob", paymentStatus: "waived"},
+    docOver: {subscription: {registrationRequestId: rid, amountDue: 150, paymentStatus: "pending"}}});
+  const r = await call({requestId: rid, organizationUIDs: ["o1"]}, ctx("ts", "technical_support"));
+  assert.equal(r.ok, true);
+  const d = (await db.doc(delPath("o1", "c1", rid)).get()).data();
+  assert.equal(d.status, "active");
+  assert.equal(d.subscription.amountDue, 175);
+  assert.equal(d.subscription.registrationRequestId, rid);
+  // A mirror from another request is still refused.
+  await seed("r-othersub", {docOver: {subscription: {registrationRequestId: "r-x", amountDue: 0}}});
+  assert.equal((await code(call({requestId: "r-othersub", organizationUIDs: ["o1"]}, ctx("ts", "technical_support")))).reason,
+    "subscription_mismatch");
+});

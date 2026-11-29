@@ -214,17 +214,24 @@ test("TAS-446: clear Arabic reasons", () => {
   assert.match(L.reasonMessage("not_approver"), /صلاحية حسابك/);
 });
 
-test("TAS-446: subscriptionBound (new_delegate mirror is this request at its fee)", () => {
+test("TAS-446: subscriptionBound (new_delegate mirror is this request)", () => {
   const r = req({fee: 150});
   assert.equal(L.subscriptionBound("r1", r, {}), true);
-  assert.equal(L.subscriptionBound("r1", r, {subscription: {registrationRequestId: "r1", amountDue: 150}}), true);
+  assert.equal(L.subscriptionBound("r1", r, {subscription: {registrationRequestId: "r1", amountDue: 1}}), true);
   assert.equal(L.subscriptionBound("r1", r, {subscription: {registrationRequestId: "r2", amountDue: 150}}), false);
-  assert.equal(L.subscriptionBound("r1", r, {subscription: {registrationRequestId: "r1", amountDue: 0}}), false);
-  // Missing id or non-number amount is refused too.
   assert.equal(L.subscriptionBound("r1", r, {subscription: {amountDue: 150}}), false);
-  assert.equal(L.subscriptionBound("r1", r, {subscription: {registrationRequestId: "r1", amountDue: "150"}}), false);
-  assert.equal(L.subscriptionBound("r1", req(), {subscription: {registrationRequestId: "r1", amountDue: 0}}), true);
   // add_organization copies the existing subscription: not bound here.
   assert.equal(L.subscriptionBound("r1", req({requestType: "add_organization", fee: 150}),
     {subscription: {registrationRequestId: "old", amountDue: 1}}), true);
+});
+
+test("TAS-446: subscriptionAmountFix writes the request fee when it changed (cents)", () => {
+  const sub = (amountDue) => ({subscription: {registrationRequestId: "r1", amountDue}});
+  assert.equal(L.subscriptionAmountFix(req({fee: 83.33}), sub(83.33)), null);
+  assert.equal(L.subscriptionAmountFix(req({fee: 83.33}), sub(83.330000001)), null);
+  // Re-quoted after registration (Paymob): no refusal, the fee is written.
+  assert.equal(L.subscriptionAmountFix(req({fee: 175}), sub(150)), 175);
+  assert.equal(L.subscriptionAmountFix(req({fee: 150}), sub("150")), 150);
+  assert.equal(L.subscriptionAmountFix(req({fee: 150}), {}), null);
+  assert.equal(L.subscriptionAmountFix(req({requestType: "add_organization", fee: 150}), sub(1)), null);
 });

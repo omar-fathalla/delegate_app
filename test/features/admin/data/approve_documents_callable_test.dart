@@ -39,6 +39,19 @@ const _req = <String, dynamic>{
 
 const _path = 'organizations/o1/companies/c1/delegates/r1';
 
+/// Keys of the rules-test placeholder fixture (keep both lists in sync),
+/// plus the optional ones the app adds only for some requests.
+const _placeholderFixtureKeys = <String>{
+  'uid', 'delegatePublicId', 'firstName', 'secondName', 'thirdName', 'fullName',
+  'phoneNumber', 'nationalId', 'nationalityID', 'city', 'birthDate', 'gender',
+  'organizationUID', 'organizationName', 'companyUID', 'companyName',
+  'profileImageUrl', 'nationalIdFrontUrl', 'nationalIdBackUrl',
+  'profileImagePath', 'nationalIdFrontPath', 'nationalIdBackPath', 'receiptImagePath',
+  'documents', 'status', 'position', 'role', 'isDeductedFromCompany', 'receiptCode',
+  'subscription', 'originOrganizationName', 'isExternal', 'registeredVia',
+  'allOrganizationNames', 'updatedAt', 'createdAt',
+};
+
 List<Map<String, dynamic>> _pendingDocs(int n) => [
       for (var i = 0; i < n; i++)
         {'documentKey': 'personalPhoto', 'documentStatus': 'pending', 'documentURL': 'p0'},
@@ -174,6 +187,11 @@ void main() {
     expect(d.containsKey('approvedRequestId'), isFalse);
     expect((d['documents'] as List).every((e) => e['documentStatus'] == 'pending'), isTrue);
     expect(d['createdAt'], isNotNull);
+    // Grok review 4, point 2: every key the app writes in step 1 is in the
+    // rules-test fixture (test/rules/tas446-tech-placeholder-create.test.js
+    // `placeholder`). A new key fails here until the fixture has it too.
+    expect(_placeholderFixtureKeys.containsAll(d.keys), isTrue,
+        reason: 'not in the rules fixture: ${d.keys.toSet().difference(_placeholderFixtureKeys)}');
   });
 
   test('TAS-446: mixed request (existing pending + supervisor copy to create) goes to the callable', () async {
