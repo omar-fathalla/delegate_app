@@ -24,6 +24,8 @@ import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_manual_attendance.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/web/hr_system/hr_shell_link.dart';
 
 /// Model representing a single attendance session for a delegate
@@ -62,6 +64,8 @@ class DelegateAttendanceSession {
 
   /// TAS-445: the QR verdict needs HR review (tooltip text), or null.
   final String? qrReview;
+  /// TAS-395: a full session HR added by hand (hrAddManualAttendance).
+  final bool isManualEntry;
 
   const DelegateAttendanceSession({
     required this.id,
@@ -88,6 +92,7 @@ class DelegateAttendanceSession {
     this.isMissingCheckOut = false,
     this.offline = OfflineAttendanceFlag.none,
     this.qrReview,
+    this.isManualEntry = false,
   });
 
   /// Duration worked in this session (if check-out exists)
@@ -995,6 +1000,7 @@ class _HRDelegateAttendanceDetailScreenState
           isMissingCheckOut: isMissingCheckOut,
           offline: offlineAttendanceFlag(checkInData, checkOutData),
           qrReview: qrReviewNote(checkInData),
+          isManualEntry: checkInData['isManualEntry'] == true,
         ),
       );
     }
@@ -1684,6 +1690,13 @@ class _HRDelegateAttendanceDetailScreenState
         ),
         centerTitle: false,
         actions: [
+          if (mayAddManualAttendance(widget.hrDelegate))
+            IconButton(
+              key: const Key('hr_attendance_add_manual'),
+              tooltip: HrManualAttendanceTexts.button,
+              onPressed: _addManualAttendance,
+              icon: const Icon(Icons.edit_calendar_rounded),
+            ),
           IconButton(
             tooltip: 'سجل التعديلات الإدارية',
             onPressed: _navigateToAdjustments,
@@ -1701,6 +1714,30 @@ class _HRDelegateAttendanceDetailScreenState
     );
   }
 
+  /// TAS-395: the delegate's chain branches, once each, for the form.
+  List<Branch> get _delegateBranches {
+    final org = widget.delegate.organizationUID.trim();
+    final byId = <String, Branch>{};
+    for (final b in _branchesByName.values) {
+      if (org.isNotEmpty && (b.organizationUID ?? '') != org) continue;
+      byId[b.id] = b;
+    }
+    return byId.values.toList()
+      ..sort((a, b) => a.branchName.compareTo(b.branchName));
+  }
+
+  /// TAS-395: HR adds a full session (server callable), then reloads.
+  Future<void> _addManualAttendance() async {
+    final added = await showHrManualAttendanceDialog(
+      context,
+      delegate: widget.delegate,
+      branches: _delegateBranches,
+    );
+    if (!added || !mounted) return;
+    showTashilSnackBar(context, HrManualAttendanceTexts.added);
+    await _refreshLogs();
+  }
+
   /// Actions of the page inside the web shell, where there is no app bar.
   Widget _buildShellToolbar() {
     return Padding(
@@ -1711,6 +1748,13 @@ class _HRDelegateAttendanceDetailScreenState
         spacing: 8,
         runSpacing: 8,
         children: [
+          if (mayAddManualAttendance(widget.hrDelegate))
+            FilledButton.tonalIcon(
+              key: const Key('hr_attendance_add_manual'),
+              onPressed: _addManualAttendance,
+              icon: const Icon(Icons.edit_calendar_rounded, size: 18),
+              label: const Text(HrManualAttendanceTexts.button),
+            ),
           OutlinedButton.icon(
             key: const Key('hr_attendance_detail_open_edits'),
             onPressed: _navigateToAdjustments,
@@ -2511,6 +2555,11 @@ class _HRDelegateAttendanceDetailScreenState
                         key: Key('hr_attendance_qr_${s.id}'),
                         note: s.qrReview!,
                       ),
+                    if (s.isManualEntry)
+                      AttendanceManualLabel(
+                        key: Key('hr_attendance_manual_${s.id}'),
+                        reason: s.adjustmentReason,
+                      ),
                   ],
                 ),
               ),
@@ -2839,6 +2888,11 @@ class _HRDelegateAttendanceDetailScreenState
                                           AttendanceQrReviewLabel(
                                             key: Key('hr_attendance_qr_${s.id}'),
                                             note: s.qrReview!,
+                                          ),
+                                        if (s.isManualEntry)
+                                          AttendanceManualLabel(
+                                            key: Key('hr_attendance_manual_${s.id}'),
+                                            reason: s.adjustmentReason,
                                           ),
                                       ],
                                     ),

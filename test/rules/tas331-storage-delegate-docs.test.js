@@ -15,7 +15,7 @@ const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment} = require("./_rules_testing");
 const {doc, setDoc, getDoc} = require("firebase/firestore");
-const {ref, uploadBytes, getBytes} = require("firebase/storage");
+const {ref, uploadBytes, getBytes, deleteObject} = require("firebase/storage");
 
 function splitHost(envName, fallback) {
   const raw = process.env[envName] || fallback;
@@ -38,6 +38,7 @@ const STAFF = {
   hrA2: {role: "hr", companyUID: "coA2", organizationUID: "o1"},
   accA2: {role: "accountant", companyUID: "coA2", organizationUID: "o1"},
   hrB: {role: "hr", companyUID: "coB", organizationUID: "o2"},
+  orgAdmB: {role: "organization_admin", companyUID: "", organizationUID: "o2"},
 };
 
 const DELEGATES = {
@@ -52,22 +53,30 @@ const PRINCIPALS = [...Object.keys(STAFF), ...Object.keys(DELEGATES)];
 const FIELDS = {
   "delegates.profileImagePath / documents[].documentPath": {
     doc: "organizations/o1/companies/coA/delegates/dlgT",
+    // dlgT also has a copy in coA2 (below): one folder, either copy reads it.
+    alsoDoc: "organizations/o1/companies/coA2/delegates/dlgT",
     obj: "delegate_documents/dlgT/personalPhoto_1.jpg",
   },
   "delegate_requests.receiptImagePath": {
     doc: "delegate_requests/dlgT",
     obj: "delegate_subscription_receipts/dlgT/receipt.jpg",
   },
-  // TAS-338: an old folder with no storage_upload_intents doc.
-  "no intent: delegates.profileImagePath": {
-    doc: "organizations/o1/companies/coA/delegates/dlgN",
-    obj: "delegate_documents/dlgN/personalPhoto_1.jpg",
-  },
   // TAS-338 review: a pending request's own folder (no delegate record yet).
   // The app reserves an intent for the request id before the upload.
   "pending request folder: delegate_requests national ID": {
     doc: "delegate_requests/reqP",
     obj: "delegate_documents/reqP/national_id_front.jpg",
+  },
+  // TAS-447: a delegate's own folder whose intent only syncDelegateFolderReaders
+  // wrote (read lists, no write companyUID), e.g. a self-uploaded photo.
+  "reader-only intent: delegates.profileImagePath": {
+    doc: "organizations/o1/companies/coA/delegates/dlgN",
+    obj: "delegate_documents/dlgN/personalPhoto_1.jpg",
+  },
+  // TAS-447: an intent from before the read lists (until the backfill).
+  "legacy intent without lists: delegates.profileImagePath": {
+    doc: "organizations/o1/companies/coA/delegates/dlgL",
+    obj: "delegate_documents/dlgL/personalPhoto_1.jpg",
   },
   // TAS-338: dlgT added to a second company; its intent still names coA.
   "second company: delegates.profileImagePath": {
@@ -79,35 +88,31 @@ const FIELDS = {
 };
 
 // Firestore allows, storage cannot tell yet (see storage.rules TAS-331).
-// Firestore lets marketing read the whole chain, accountant / branches
-// marketing their company; storage cannot tell the chain yet (TAS-447).
+// TAS-447 closed the chain-wide readers (org admin, marketing of another
+// company), the second company and the reader-only intent. Left:
+// - an intent from before the read lists (closed by
+//   scripts/backfill_storage_folder_readers.js);
+// - the delegate-token supervisor on a reader-only intent (no write company
+//   to compare; TAS-434 removes that read in Firestore too).
 const KNOWN_GAP = new Set([
-  "delegates.profileImagePath / documents[].documentPath|orgAdm",
-  "delegates.profileImagePath / documents[].documentPath|mkA",
-  "delegates.profileImagePath / documents[].documentPath|mkA2",
-  "delegate_requests.receiptImagePath|orgAdm",
-  "no intent: delegates.profileImagePath|hrA",
-  "no intent: delegates.profileImagePath|supA",
-  "no intent: delegates.profileImagePath|accA",
-  "no intent: delegates.profileImagePath|bmA",
-  "no intent: delegates.profileImagePath|mkA",
-  "no intent: delegates.profileImagePath|mkA2",
-  "no intent: delegates.profileImagePath|orgAdm",
-  "second company: delegates.profileImagePath|hrA2",
-  "second company: delegates.profileImagePath|accA2",
-  "second company: delegates.profileImagePath|mkA",
-  "second company: delegates.profileImagePath|mkA2",
-  "second company: delegates.profileImagePath|orgAdm",
-  "pending request folder: delegate_requests national ID|orgAdm",
+  // Codex review (company isolation): marketing bound to another company
+  // reads only where the delegate also has a copy in its company. Firestore
+  // still lets it read the chain (canReadNestedDelegate); separate ticket.
+  "reader-only intent: delegates.profileImagePath|mkA2",
+  "legacy intent without lists: delegates.profileImagePath|orgAdm",
+  "legacy intent without lists: delegates.profileImagePath|mkA",
+  "legacy intent without lists: delegates.profileImagePath|mkA2",
+  // TAS-447: accountant / branches marketing read through readCompanyUIDs
+  // only (the intent's companyUID also names a request's company).
+  "legacy intent without lists: delegates.profileImagePath|accA",
+  "legacy intent without lists: delegates.profileImagePath|bmA",
 ]);
 
-// Storage WIDER than Firestore, known since TAS-331 (Grok review of TAS-338):
-// a request folder's intent names the request's company, so its accountant
-// and branches marketing read a pending request's images. TAS-447 closes it.
-// The test fails if a new widening shows up or a listed one is gone.
+// Storage WIDER than Firestore: none left. TAS-447 closed the accountant /
+// branches marketing read of a pending request's folder (TAS-338 review) and
+// TAS-434 the delegate-token "supervisor" read. Keep the set (and its stale
+// check) so a new widening has to be listed and explained here.
 const KNOWN_WIDER = new Set([
-  "pending request folder: delegate_requests national ID|accA",
-  "pending request folder: delegate_requests national ID|bmA",
 ]);
 
 describe("TAS-331 storage read parity for delegate document paths", () => {
@@ -143,10 +148,19 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
         {organizationUID: "o2", companyUID: "coB", status: "active", uid: "supB", position: "supervisor"});
       await setDoc(doc(db, "delegate_requests/dlgT"), {organizationUID: "o1", companyUID: "coA",
         status: "pending", requestType: "new_delegate", supervisorUid: "supA", receiptImagePath: "x"});
-      await setDoc(doc(db, "storage_upload_intents/dlgT"), {companyUID: "coA"});
+      // What syncDelegateFolderReaders writes (functions/src/storage_folder_readers.ts).
+      await setDoc(doc(db, "storage_upload_intents/dlgT"), {companyUID: "coA",
+        readOrganizationUIDs: ["o1"], readCompanyUIDs: ["coA", "coA2"], requestOrganizationUIDs: ["o1"]});
+      await setDoc(doc(db, "storage_upload_intents/dlgN"),
+        {readOrganizationUIDs: ["o1"], readCompanyUIDs: ["coA"], requestOrganizationUIDs: []});
+      await setDoc(doc(db, "storage_upload_intents/dlgL"), {companyUID: "coA"});
       await setDoc(doc(db, "delegate_requests/reqP"), {organizationUID: "o1", companyUID: "coA",
         status: "pending", requestType: "new_delegate", supervisorUid: "someoneElse", orgCompanyCheck: "ok"});
-      await setDoc(doc(db, "storage_upload_intents/reqP"), {companyUID: "coA"});
+      // App intent (write company) + what syncRequestFolderReaders adds.
+      await setDoc(doc(db, "storage_upload_intents/reqP"), {companyUID: "coA",
+        readOrganizationUIDs: [], readCompanyUIDs: [], requestOrganizationUIDs: ["o1"]});
+      await setDoc(doc(db, "organizations/o1/companies/coA/delegates/dlgL"),
+        {...base, uid: "dlgL", position: "delegate", profileImagePath: "delegate_documents/dlgL/personalPhoto_1.jpg"});
       await setDoc(doc(db, "organizations/o1/companies/coA/delegates/dlgN"),
         {...base, uid: "dlgN", position: "delegate", profileImagePath: "delegate_documents/dlgN/personalPhoto_1.jpg"});
       await setDoc(doc(db, "organizations/o1/companies/coA2/delegates/dlgT"),
@@ -204,6 +218,16 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       assert.deepEqual(stale, [], `${field}: KNOWN_GAP / KNOWN_WIDER entries that no longer hold: ${stale.join(", ")}`);
     });
   }
+
+  // TAS-447: the read lists never grant a write (writes stay on companyUID).
+  test("chain admin, chain marketing and a second company's staff cannot write or delete", async () => {
+    const o = "delegate_documents/dlgT/injected.jpg";
+    for (const p of ["orgAdm", "mkA2", "hrA2", "accA2"]) {
+      const st = ctxFor(p).storage();
+      assert.equal(await allowed(uploadBytes(ref(st, o), bytes, {contentType: "image/jpeg"})), false, `${p} upload`);
+      assert.equal(await allowed(deleteObject(ref(st, FIELDS[Object.keys(FIELDS)[0]].obj))), false, `${p} delete`);
+    }
+  });
 
   // TAS-434 (user decision 2026-11-28): no "supervisor delegate". A delegate
   // whose own copy says position supervisor reads neither the colleague's doc

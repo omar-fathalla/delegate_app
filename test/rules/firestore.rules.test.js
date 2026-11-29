@@ -537,6 +537,49 @@ describe("firestore tightened rules", () => {
     await assertFails(delegate.doc("attendance_logs/off1").update({timeTrusted: true}));
   });
 
+  test("TAS-395: only hrAddManualAttendance writes isManualEntry", async () => {
+    const base = {
+      timestamp: SERVER_TS(),
+      delegateId: "del-1",
+      userId: "del-1",
+      organizationId: "o1",
+      companyId: "c1",
+      type: "check_in",
+    };
+    const delegate = dbFor("del-1", DELEGATE);
+    const comp = dbFor("comp");
+    for (const db of [delegate, comp]) {
+      await assertFails(db.collection("attendance_logs").add({...base, isManualEntry: true}));
+      await assertFails(db.collection("organizations/o1/attendance_logs").add({...base, isManualEntry: true}));
+    }
+    await assertFails(delegate.doc("attendance_logs/a1").update({isManualEntry: true}));
+    await assertFails(comp.doc("attendance_logs/a1").update({isManualEntry: true}));
+    // The same staff create without the server mark still works.
+    await assertSucceeds(comp.collection("attendance_logs").add(base));
+  });
+
+  test("TAS-395: manual_entry adjustment logs are server-only and immutable", async () => {
+    const hr = dbFor("hr");
+    const delegate = dbFor("del-1", DELEGATE);
+    const log = {companyUID: "c1", organizationUID: "o1", delegateUID: "del-1", reason: "r"};
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendance_adjustment_logs/man1").set({...log, type: "manual_entry"});
+      await ctx.firestore().doc("attendance_adjustment_logs/adj1").set(log);
+    });
+    // A normal HR adjustment log (no type) is still created and edited as before.
+    await assertSucceeds(hr.collection("attendance_adjustment_logs").add(log));
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/adj1").update({notes: "n"}));
+    // Nobody but the server writes a manual_entry log, or turns one into it.
+    await assertFails(hr.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(delegate.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/adj1").update({type: "manual_entry"}));
+    // The manual_entry log stays as written.
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({reason: "changed"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({type: "edit"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").delete());
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/man1").get());
+  });
+
   test("tasks stay inside the delegate organization", async () => {
     const delegate = dbFor("del-1", DELEGATE);
     await assertSucceeds(

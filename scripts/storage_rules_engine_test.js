@@ -35,21 +35,33 @@ const users = {
   caA: {role: "admin", companyUID: "coA", organizationUID: "o1"},
   caB: {role: "admin", companyUID: "coB", organizationUID: "o2"},
 };
+// TAS-447: chain admins of o1 / o2 (not in the folder matrix below).
+const chainAdmins = {
+  oaA: {role: "organization_admin", companyUID: "", organizationUID: "o1"},
+  oaB: {role: "organization_admin", companyUID: "", organizationUID: "o2"},
+  mkChain: {role: "marketing", companyUID: "", organizationUID: "o1"},
+  mkOtherCo: {role: "marketing", companyUID: "coB", organizationUID: "o1"},
+  // Grok review: company only in the companyId claim (callerCompany()).
+  mkClaimOnly: {role: "marketing", companyUID: "", organizationUID: "o1"},
+};
 const intent = "/databases/(default)/documents/storage_upload_intents/dlgA";
 const mocks = [
-  ...Object.entries(users).map(([u, data]) => ({
+  ...Object.entries({...users, ...chainAdmins}).map(([u, data]) => ({
     function: "firestore.get",
     args: [{exactValue: `/databases/(default)/documents/users/${u}`}],
     result: {value: {data}},
   })),
   {function: "firestore.exists", args: [{exactValue: intent}], result: {value: true}},
-  {function: "firestore.get", args: [{exactValue: intent}], result: {value: {data: {companyUID: "coA"}}}},
+  // TAS-447: the read lists syncDelegateFolderReaders writes.
+  {function: "firestore.get", args: [{exactValue: intent}], result: {value: {data: {companyUID: "coA",
+    readOrganizationUIDs: ["o1"], readCompanyUIDs: ["coA"], requestOrganizationUIDs: ["o1"]}}}},
   {function: "firestore.exists", args: [{anyValue: {}}], result: {value: false}},
   {function: "firestore.get", args: [{anyValue: {}}], result: {value: {data: {}}}},
 ];
 function auth(uid) {
   const token = {firebase: {sign_in_provider: "password"}};
   if (uid === "dlgA") Object.assign(token, {role: "delegate", delegateId: "dlgA", companyId: "coA"});
+  if (uid === "mkClaimOnly") Object.assign(token, {companyId: "coB"});
   return {uid, token};
 }
 const res = {name: "x", bucket: `${project}.firebasestorage.app`, size: 100, contentType: "image/png", metadata: {}};
@@ -80,6 +92,20 @@ for (const [folder, allowed] of Object.entries(folders)) {
     }
   }
 }
+// TAS-447 on the real engine: the request chain's admin reads the delegate
+// photo and the receipt through the intent's read lists; another chain's
+// admin does not; the lists never grant a write or a delete.
+add("get oaA delegate photo (readOrganizationUIDs)", "ALLOW", "oaA", "delegate_documents/dlgA/x.png", "get");
+add("get oaA receipt (requestOrganizationUIDs)", "ALLOW", "oaA", "delegate_subscription_receipts/dlgA/x.png", "get");
+add("get oaB delegate photo", "DENY", "oaB", "delegate_documents/dlgA/x.png", "get");
+add("get oaB receipt", "DENY", "oaB", "delegate_subscription_receipts/dlgA/x.png", "get");
+add("delete oaA delegate photo", "DENY", "oaA", "delegate_documents/dlgA/x.png", "delete");
+// Codex review: chain-wide marketing reads; marketing bound to another
+// company in the chain does not (no copy of the delegate in coB).
+add("get mkChain delegate photo", "ALLOW", "mkChain", "delegate_documents/dlgA/x.png", "get");
+add("get mkOtherCo delegate photo", "DENY", "mkOtherCo", "delegate_documents/dlgA/x.png", "get");
+add("get mkClaimOnly delegate photo (company from the claim)", "DENY", "mkClaimOnly", "delegate_documents/dlgA/x.png", "get");
+add("create oaA delegate photo", "DENY", "oaA", "delegate_documents/dlgA/y.png", "create", res);
 // Top-level listings would show every tenant's folder ids.
 add("list caB delegate_documents", "DENY", "caB", "delegate_documents", "list");
 add("list caA companies", "DENY", "caA", "companies", "list");
