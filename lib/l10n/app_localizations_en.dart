@@ -3681,15 +3681,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delegateMsgActionOk => 'OK';
 
   @override
-  String get delegateMsgPhotoUploadFailedTitle => 'Photos not sent';
+  String get delegateMsgPhotoUploadFailedTitle => 'Photos not saved';
 
   @override
-  String get delegateMsgPhotoUploadFailedBody =>
-      'We could not upload them or save them on the phone. They are still here; check your internet and try again';
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
+  }
 
   @override
-  String photosNotSaved(int count) {
-    return '$count photos were not saved and are still here. Try sending them again';
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos were not saved',
+      one: '1 photo was not saved',
+    );
+    return '$_temp0 and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
   }
 
   @override

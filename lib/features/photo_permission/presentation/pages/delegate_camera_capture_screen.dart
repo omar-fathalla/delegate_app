@@ -322,7 +322,12 @@ class _DelegateCameraCaptureScreenState
               if (failed.isEmpty) _commentController.clear();
             });
             if (failed.isNotEmpty) {
-              _showErrorSnackBar(l10n.photosNotSaved(failed.length));
+              _showErrorSnackBar(
+                l10n.photosNotSaved(
+                  failed.length,
+                  (state as PhotoBatchUploadSuccess).problemCode ?? '-',
+                ),
+              );
             }
             _loadOngoingPermissions();
           } else if (state is PhotoPermissionError) {

@@ -1,5 +1,4 @@
 import 'package:delegate_app/core/error/failures.dart';
-import 'package:delegate_app/features/tasks/data/repositories/task_repository_impl.dart' show taskWriteFailure;
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';

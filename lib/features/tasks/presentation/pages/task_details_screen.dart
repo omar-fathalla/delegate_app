@@ -425,7 +425,12 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       final problem = state.problem;
       if (problem != null) {
         // TAS-467 (6.3): the delegate's message.
-        showDelegateMessage(context, problem.problem, canRetry: false);
+        showDelegateMessage(
+          context,
+          problem.problem,
+          args: problem.args,
+          canRetry: false,
+        );
       } else {
         showTashilSnackBar(context, state.message);
       }

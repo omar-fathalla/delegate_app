@@ -314,8 +314,10 @@ DelegateMessageText delegateMessageText(
     case DelegateMessage.photoUploadFailed:
       return DelegateMessageText(
         title: l.delegateMsgPhotoUploadFailedTitle,
-        body: l.delegateMsgPhotoUploadFailedBody,
-        actions: const [retry],
+        body: l.delegateMsgPhotoUploadFailedBody(
+          problemCode ?? args['code'] ?? '-',
+        ),
+        actions: const [support, retry],
       );
   }
 }

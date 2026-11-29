@@ -6471,20 +6471,20 @@ abstract class AppLocalizations {
   /// No description provided for @delegateMsgPhotoUploadFailedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Photos not sent'**
+  /// **'Photos not saved'**
   String get delegateMsgPhotoUploadFailedTitle;
 
   /// No description provided for @delegateMsgPhotoUploadFailedBody.
   ///
   /// In en, this message translates to:
-  /// **'We could not upload them or save them on the phone. They are still here; check your internet and try again'**
-  String get delegateMsgPhotoUploadFailedBody;
+  /// **'We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}'**
+  String delegateMsgPhotoUploadFailedBody(String code);
 
   /// No description provided for @photosNotSaved.
   ///
   /// In en, this message translates to:
-  /// **'{count} photos were not saved and are still here. Try sending them again'**
-  String photosNotSaved(int count);
+  /// **'{count, plural, =1{1 photo was not saved} other{{count} photos were not saved}} and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}'**
+  String photosNotSaved(int count, String code);
 
   /// No description provided for @delegateMsgLocationOffTitle.
   ///

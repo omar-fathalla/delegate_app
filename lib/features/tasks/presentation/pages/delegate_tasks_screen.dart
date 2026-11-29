@@ -148,6 +148,10 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
         ),
       ),
       body: BlocConsumer<DelegateTasksBloc, DelegateTasksState>(
+        // TAS-467 review: a failed save shows its dialog (listener) and
+        // keeps the list on screen; it must not replace it with an error.
+        buildWhen: (previous, current) =>
+            !(current is DelegateTasksError && current.problem != null),
         listener: (context, state) {
           if (state is TaskStatusUpdateSuccess) {
             showTashilSnackBar(
@@ -161,7 +165,12 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
             final problem = state.problem;
             if (problem != null) {
               // TAS-467 (6.3): the delegate's message.
-              showDelegateMessage(context, problem.problem, canRetry: false);
+              showDelegateMessage(
+          context,
+          problem.problem,
+          args: problem.args,
+          canRetry: false,
+        );
             } else {
               showTashilSnackBar(context, state.message);
             }

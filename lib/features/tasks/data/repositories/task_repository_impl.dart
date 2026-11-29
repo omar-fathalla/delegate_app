@@ -1,4 +1,3 @@
-import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:delegate_app/core/messages/problem_report.dart';
@@ -150,18 +149,4 @@ class TaskRepositoryImpl implements TaskRepository {
       return Left(ServerFailure('حدث خطأ أثناء حذف المهمة.'));
     }
   }
-}
-
-/// A failed task save (TAS-451 6.3, TAS-467): a network code is «التحديث
-/// ماتسجلش، اتأكد من النت» with the delegate message; anything else is
-/// recorded with a problem number. One place for updateTaskStatus,
-/// updateTask and the shared-task save.
-Failure taskWriteFailure(Object error, StackTrace stack, String where) {
-  if (error is FirebaseException && isNetworkFirestoreCode(error.code)) {
-    return const DelegateProblemFailure(
-      'التحديث ماتسجلش. اتأكد من النت وجرّب تاني',
-      DelegateMessage.taskUpdateFailed,
-    );
-  }
-  return unexpectedServerFailure(error, stack, where);
 }

@@ -117,12 +117,16 @@ class PhotoBatchUploadSuccess extends PhotoPermissionState {
   /// phone. The camera keeps them so the delegate can try again.
   final List<File> failedFiles;
 
+  /// The problem number recorded for [failedFiles], for support.
+  final String? problemCode;
+
   const PhotoBatchUploadSuccess({
     required this.uploadedCount,
     this.isOffline = false,
     this.failedFiles = const [],
+    this.problemCode,
   });
 
   @override
-  List<Object?> get props => [uploadedCount, isOffline, failedFiles];
+  List<Object?> get props => [uploadedCount, isOffline, failedFiles, problemCode];
 }

@@ -3682,15 +3682,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delegateMsgActionOk => 'تمام';
 
   @override
-  String get delegateMsgPhotoUploadFailedTitle => 'الصور ماترفعتش';
+  String get delegateMsgPhotoUploadFailedTitle => 'الصور ماتحفظتش';
 
   @override
-  String get delegateMsgPhotoUploadFailedBody =>
-      'حاولنا نرفعها ونحفظها على الموبايل ومنفعش. الصور لسه قدامك، اتأكد من النت وجرّب تاني';
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'مقدرناش نحفظها على الموبايل. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
 
   @override
-  String photosNotSaved(int count) {
-    return '$count صور ماتحفظتش، ولسه قدامك. جرّب تبعتهم تاني';
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صور ماتحفظتش',
+      one: 'صورة ماتحفظتش',
+    );
+    return '$_temp0، ولسه قدامك. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
   }
 
   @override

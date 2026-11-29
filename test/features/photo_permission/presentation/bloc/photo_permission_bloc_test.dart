@@ -552,6 +552,7 @@ void main() {
       final s = await done as PhotoBatchUploadSuccess;
       expect(s.uploadedCount, 1);
       expect(s.failedFiles.map((f) => f.path), ['bad.jpg']);
+      expect(s.problemCode, isNotNull);
     });
 
     test('all failed -> error with the delegate message', () async {
@@ -560,6 +561,9 @@ void main() {
       bloc.add(batch([File('a.jpg')]));
       final s = await done as PhotoPermissionError;
       expect(s.problem?.problem, DelegateMessage.photoUploadFailed);
+      // TAS-467 review: the problem number reaches the delegate.
+      expect(s.problem?.args['code'], isNotNull);
+      expect(s.problem?.args['code'], isNot('-'));
     });
   });
 }
