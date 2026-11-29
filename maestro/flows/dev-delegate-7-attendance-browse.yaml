@@ -32,12 +32,12 @@ appId: com.tashil.delegate.dev
 # with the menu already closed it leaves the app.)
 - tapOn: "كل السلاسل.*"
 - extendedWaitUntil:
-    visible: ".*إنجايزر تجريبي DEV.*"
+    visible: ".*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}.*"
     timeout: 10000
 - tapOn:
-    text: ".*إنجايزر تجريبي DEV.*"
+    text: ".*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}.*"
     index: 0
-- tapOn: ".*إنجايزر تجريبي DEV.*"
+- tapOn: ".*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}.*"
 - tapOn: "كل السلاسل.*"
 - extendedWaitUntil:
     visible: "كل الفروع"

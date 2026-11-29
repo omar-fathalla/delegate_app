@@ -86,6 +86,17 @@ appId: com.tashil.delegate.dev
 - tapOn: "Fake Branch Alpha"
 - tapOn: "اختر المخالفة حسب اللائحة.*"
 - tapOn: "5. عدم حيازة \\(id\\)"
+# TAS-553: since TAS-404 the rule's action no longer fills «تفاصيل الواقعة»;
+# the person writes it, and the form refuses it empty. Tap the field by its
+# hint (it has no label) and type ASCII (no IME needed on Android).
+- scrollUntilVisible:
+    element: "اكتب اللي حصل.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "اكتب اللي حصل.*"
+- inputText: "Maestro TAS-553 incident"
+- assertVisible: "Maestro TAS-553 incident"
+- hideKeyboard
 - scrollUntilVisible:
     element: "تسجيل وإصدار الغرامة"
     direction: DOWN
@@ -140,7 +151,10 @@ appId: com.tashil.delegate.dev
     file: ../subflows/wait-for-main-menu-button.yaml
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "الإعدادات"
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "الإعدادات"
 - extendedWaitUntil:
     visible: ".*المظهر.*"
     timeout: 30000

@@ -20,13 +20,24 @@ PHONE="${TASHIL_MAESTRO_DEV_PHONE:-01500000002}"
 # with it; any other device (simulator, emulator) defaults to seed beta-1, so
 # a gate run never steals the M31's binding.
 M31_SERIAL="R58R222H6PX"
+# TAS-550: when the delegate is in more than one chain, the login asks
+# «اختر المؤسسة» and pick-org-delegate.yaml taps this text. Each card shows
+# the chain name and the company name below it (organization_selector_sheet.dart).
+# - M31 (dlg_dev_test_1): the company «إنجايزر تجريبي DEV» (co_dev_test in
+#   org_dev_test), where seed-delegate-journey-data.js writes the journey data.
+# - Seed delegates (beta-1, the gate's alpha-1, beta-4): the chain
+#   «Fake Test Organization» (ORG_NAME, hr-web-fake-accounts-lib.js); alpha
+#   also has an autoLink copy in «فتح الله (تجريبي)», never the one to pick.
 if [[ "${MAESTRO_DEVICE_ID:-}" == "$M31_SERIAL" ]]; then
   DELEGATE_PHONE="01500000003"
   DELEGATE_NID="29901015740919"
+  DELEGATE_ORG="إنجايزر تجريبي DEV"
 else
   DELEGATE_PHONE="${TASHIL_MAESTRO_DEV_DELEGATE_PHONE:-01000000018}"
   DELEGATE_NID="${TASHIL_MAESTRO_DEV_DELEGATE_NATIONAL_ID:-00000000000201}"
+  DELEGATE_ORG="${TASHIL_MAESTRO_DEV_DELEGATE_ORG:-Fake Test Organization}"
 fi
+SEED_DELEGATE_ORG="Fake Test Organization"
 
 MARKETING_PHONE="${TASHIL_MAESTRO_DEV_MARKETING_PHONE:-01000000007}"
 MAESTRO_ARGS=(
@@ -34,6 +45,7 @@ MAESTRO_ARGS=(
   -e "TASHIL_MAESTRO_DEV_SECRET=${TASHIL_MAESTRO_DEV_SECRET}"
   -e "TASHIL_MAESTRO_DEV_DELEGATE_PHONE=${DELEGATE_PHONE}"
   -e "TASHIL_MAESTRO_DEV_DELEGATE_NATIONAL_ID=${DELEGATE_NID}"
+  -e "TASHIL_MAESTRO_DEV_DELEGATE_ORG=${DELEGATE_ORG}"
   -e "TASHIL_MAESTRO_DEV_MARKETING_PHONE=${MARKETING_PHONE}"
   -e "TASHIL_MAESTRO_DEV_MARKETING_SECRET=${TASHIL_MAESTRO_DEV_MARKETING_SECRET:-}"
 )
@@ -70,8 +82,8 @@ run_marketing() {
   done
 }
 
-# TAS-410: full delegate journey (5 files) on the M31 only, where its data
-# lives (dlg_dev_test_1 on org_dev_test). Before it: the server callables must
+# TAS-410: full delegate journey on the M31 only, where its data lives
+# (dlg_dev_test_1 on org_dev_test, company «إنجايزر تجريبي DEV»). Before it: the server callables must
 # be deployed (else the app silently falls back to the old direct write), and
 # the fake data is reset. Elsewhere only journey 5 (profile, settings, logout).
 run_delegate() {
@@ -117,7 +129,9 @@ reset_seed_delegate() {
   if [[ "$1" == "--only-phone" && "$value" != 01000000??? ]]; then
     return 0
   fi
-  (cd functions && node scripts/hr-web-fake-accounts.js --project tashil-dev \
+  # TAS-550: GOOGLE_CLOUD_PROJECT tells the Admin SDK which project to use;
+  # without it the ADC has no project id and the reset failed with a warning.
+  (cd functions && GOOGLE_CLOUD_PROJECT=tashil-dev node scripts/hr-web-fake-accounts.js --project tashil-dev \
     --reset-device-bindings "$@" --apply) 2>&1 | tee -a "$LOG" \
     || echo "maestro: warning: could not reset the device binding ($*)" | tee -a "$LOG"
 }
@@ -135,7 +149,7 @@ run_supervisor_delegate() {
   if [[ "${MAESTRO_DEVICE_ID:-}" != emulator-* && "${MAESTRO_DEVICE_ID:-}" != "$M31_SERIAL" ]]; then
     return 0
   fi
-  if ! (cd functions && node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings \
+  if ! (cd functions && GOOGLE_CLOUD_PROJECT=tashil-dev node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings \
         --only-uid seed-fake-del-beta-4 --apply \
       && node scripts/seed-supervisor-delegate-journey-data.js --project tashil-dev --apply) 2>&1 | tee -a "$LOG"; then
     FAILED_FLOWS+=("seed-supervisor-delegate-journey-data.js")
@@ -145,7 +159,8 @@ run_supervisor_delegate() {
   for flow in maestro/flows/dev-delegate-supervisor-[0-9]*-*.yaml; do
     run_one "$@" "${MAESTRO_ARGS[@]}" \
       -e "TASHIL_MAESTRO_DEV_DELEGATE_PHONE=01000000021" \
-      -e "TASHIL_MAESTRO_DEV_DELEGATE_NATIONAL_ID=00000000000204" "$flow"
+      -e "TASHIL_MAESTRO_DEV_DELEGATE_NATIONAL_ID=00000000000204" \
+      -e "TASHIL_MAESTRO_DEV_DELEGATE_ORG=${SEED_DELEGATE_ORG}" "$flow"
   done
 }
 

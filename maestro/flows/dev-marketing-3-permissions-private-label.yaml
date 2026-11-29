@@ -45,15 +45,27 @@ appId: com.tashil.delegate.dev
     index: 1
 - tapOn: "عرض كل الأقسام"
 
+# TAS-552: every step below works on the seed permission (pp1) by its ids:
+# the list shows the newest first, and another approved permission on Fake
+# Company Alpha (a sweep's, with no photos) can come before it.
+- scrollUntilVisible:
+    element:
+      id: "permission_photos_seed-fake-tas392-pp1"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+
 # Approved branches dialog.
-- tapOn: "Fake Branch Alpha"
+- tapOn:
+    id: "permission_branches_seed-fake-tas392-pp1"
 - extendedWaitUntil:
     visible: ".*الفروع المعتمدة.*"
     timeout: 15000
 - tapOn: "إغلاق"
 
 # Field photos of the permission.
-- tapOn: "الصور الميدانية"
+- tapOn:
+    id: "permission_photos_seed-fake-tas392-pp1"
 - extendedWaitUntil:
     visible: ".*تقارير الصور.*"
     timeout: 30000
@@ -62,15 +74,24 @@ appId: com.tashil.delegate.dev
     timeout: 30000
 - tapOn: "رجوع|Back"
 
-# Company supervisor dialog.
-- tapOn: "تواصل مع مشرف الشركة"
+# Company supervisor dialog. Back from the photos the list keeps its place;
+# bring the card back into view in case it moved.
+- scrollUntilVisible:
+    element:
+      id: "permission_call_seed-fake-tas392-pp1"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "permission_call_seed-fake-tas392-pp1"
 - extendedWaitUntil:
     visible: ".*مشرف.*"
     timeout: 30000
 - tapOn: "إغلاق"
 
 # Edit dates: open and cancel (marketing may edit dates only).
-- tapOn: "خيارات الإذن"
+- tapOn:
+    id: "permission_menu_seed-fake-tas392-pp1"
 - tapOn: "تعديل المدة"
 - extendedWaitUntil:
     visible: "تعديل مدة إذن التصوير"
