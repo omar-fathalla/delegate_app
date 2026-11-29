@@ -104,6 +104,24 @@ describe("TAS-421: staff cannot take over respondToPenalty's moves", () => {
   });
 });
 
+// TAS-474 (user decision 2026-11-29): while DISPUTED, nobody changes who
+// pays or how much; the decision deducts what the delegate disputed.
+describe("TAS-474: a DISPUTED penalty keeps its amount and delegate", () => {
+  for (const uid of ["sa", "oa", "hr", "ca", "bm"]) {
+    test(`${uid} cannot change fineAmount`, async () => {
+      await assertDeniedByRule(updateDoc(doc(as(uid), "penalties/pDisputed"), {fineAmount: 50, ...marks()}));
+    });
+  }
+  test("the merge the edit screen sends with a new amount is denied", async () => {
+    await assertDeniedByRule(setDoc(doc(as("oa"), "penalties/pDisputed"),
+      {...base, status: "DISPUTED", fineAmount: 50}, {merge: true}));
+  });
+  test("targetDelegateId / delegateUid cannot move to another delegate", async () => {
+    await assertDeniedByRule(updateDoc(doc(as("sa"), "penalties/pDisputed"), {targetDelegateId: "d2"}));
+    await assertDeniedByRule(updateDoc(doc(as("sa"), "penalties/pDisputed"), {delegateUid: "d2"}));
+  });
+});
+
 describe("TAS-421: what stays open", () => {
   test("org-wide branches-marketing manager approves and rejects", async () => {
     await assertSucceeds(updateDoc(doc(as("bm"), "penalties/pBm"), {
@@ -135,9 +153,14 @@ describe("TAS-421: what stays open", () => {
     }));
   });
 
-  test("a full-doc merge that keeps status and leaves callable fields out still passes", async () => {
+  test("a full-doc merge on a DISPUTED penalty that changes nothing still passes", async () => {
     await assertSucceeds(setDoc(doc(as("oa"), "penalties/pDisputed"),
-      {...base, status: "DISPUTED", fineAmount: 50}, {merge: true}));
+      {...base, status: "DISPUTED", fineAmount: 100.0}, {merge: true}));
+  });
+
+  test("amount edits on a non-disputed penalty still pass", async () => {
+    await assertSucceeds(updateDoc(doc(as("hr"), "penalties/pIssued"), {fineAmount: 50}));
+    await assertSucceeds(updateDoc(doc(as("sa"), "penalties/pBm"), {fineAmount: 75}));
   });
 
   test("normal create still passes", async () => {
