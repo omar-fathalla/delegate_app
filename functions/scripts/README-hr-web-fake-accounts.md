@@ -90,3 +90,26 @@ Accounts `01000000023`–`01000000032` mirror the other supervisor / HR `users` 
 Phones are the fake block `01000000xxx`. They are not real numbers. Every HR account belongs to a company; `fake.nocompany@example.com` is a second HR user under `seed-fake-co-alpha` (same phone `01000000004` as before). Delegate documents use deterministic, clearly fake 14-digit ASCII `nationalityID` / `nationalId` values such as `00000000000101` (alpha 1) and `00000000000205` (beta 5) so mobile delegate login works. Role `supervisor` is the company supervisor (the app maps it to the company-admin screens). Role `marketing` is branch marketing. Role `branches_marketing` is the branches marketing manager.
 
 أرقام الهاتف من النطاق الوهمي `01000000xxx`. دور `supervisor` هو مشرف الشركة. دور `marketing` تسويق الفرع. دور `branches_marketing` مسؤول تسويق الفروع.
+
+
+## Fake delegates and the role claim (TAS-473)
+
+Every `seed-fake-del-*` account is an email/password Auth user, but real
+delegates have no password. `delegateLoginV2`'s staff guard (TAS-22) treats
+"password and no `delegate` claim" as a staff account and refuses it, so
+`--apply` merges `role: "delegate"` into each fake delegate's custom claims
+(keeping the claims a login already stored). A user with another role claim
+stops the run. Delegate 5 of each company is `suspended` on purpose and
+still cannot sign in.
+
+`--reset-device-bindings` only clears device bindings and then stops: it
+does **not** seed and does **not** set the claims, even with `--apply`.
+So run two separate commands, the seed first:
+
+```bash
+node scripts/hr-web-fake-accounts.js --project tashil-dev --apply
+node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --apply
+```
+
+The first one prints `delegate role claims set: N`; the second one prints
+`"mode": "reset-device-bindings"` and `"seeded": false`.

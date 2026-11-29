@@ -41,7 +41,9 @@ export type AttendanceReason =
   | "already_checked_out"
   // TAS-372: the scanned QR.
   | "qr_invalid"
-  | "qr_old";
+  | "qr_old"
+  // TAS-458: no QR sent online to a branch of a QR chain.
+  | "qr_missing";
 
 export interface Refusal {
   ok: false;
@@ -71,6 +73,7 @@ export const MESSAGES: Record<AttendanceReason, string> = {
   already_checked_out: "إنت سجلت انصراف بالفعل.",
   qr_invalid: "الكود ده مش كود حضور سليم للفرع ده. امسح الكود المطبوع في الفرع.",
   qr_old: "الكود ده قديم، والمشرف عمل كود جديد للفرع. امسح الكود المطبوع في الفرع دلوقتي.",
+  qr_missing: "الفرع ده الحضور فيه بالـ QR. امسح الكود المطبوع في الفرع.",
 };
 
 export function refuse(reason: AttendanceReason, extra: Partial<Refusal> = {}): Refusal {
@@ -376,6 +379,10 @@ export function buildCheckInDoc(input: CheckInInput, delegateId: string): Record
  * TAS-363: fields that flag an offline record for HR (a flag only, not a
  * condition for pay). `capturedAt` is what the phone claimed, `timeTrusted`
  * is the server's verdict after the limits.
+ *
+ * TAS-444: every field written here (plain and with the checkOut prefix) is
+ * server-only. Add a new one to attendanceServerKeys() in firestore.rules;
+ * functions/test/attendance_callables_logic.test.js compares the two lists.
  */
 export function offlineFields(
   prefix: "" | "checkOut",

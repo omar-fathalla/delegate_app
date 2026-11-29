@@ -9,13 +9,13 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import {
-  activeStaffUids,
   Audience,
   audiencesFor,
   CHAIN_ADMIN_ROLES,
   COMPANY_SUPERVISOR_ROLES,
   notificationsFor,
   reportEvent,
+  staffWithSuperAdminFallback,
   SUPER_ADMIN_ROLES,
 } from "./branch_location_report_notify_logic";
 
@@ -34,6 +34,13 @@ async function usersWhere(
     isActive: d.get("isActive")}));
 }
 
+/** Super admin rows (the fallback reviewers, TAS-428). */
+async function superAdminRows(db: FirebaseFirestore.Firestore): Promise<UserRow[]> {
+  const snap = await db.collection("users").where("role", "in", SUPER_ADMIN_ROLES).get();
+  return snap.docs.map((d) => ({uid: d.id, role: d.get("role"), status: d.get("status"),
+    isActive: d.get("isActive")}));
+}
+
 async function recipients(
   db: FirebaseFirestore.Firestore,
   audience: Audience,
@@ -46,18 +53,17 @@ async function recipients(
     return id ? [id] : [];
   }
   if (audience === "company_supervisors") {
-    const [byUid, byId] = await Promise.all([usersWhere(db, "companyUID", co), usersWhere(db, "companyId", co)]);
-    return activeStaffUids([...byUid, ...byId], COMPANY_SUPERVISOR_ROLES);
+    // The company's active supervisors; the super admins when it has none,
+    // who may then forward or reject the open report (TAS-428, user decision
+    // 28 Nov). Not the chain admin: it cannot read an open report.
+    const [byUid, byId, sa] = await Promise.all([
+      usersWhere(db, "companyUID", co), usersWhere(db, "companyId", co), superAdminRows(db)]);
+    return staffWithSuperAdminFallback([...byUid, ...byId], COMPANY_SUPERVISOR_ROLES, sa);
   }
   // Chain admins of the branch's chain; the super admins when it has none
   // (most chains have no org admin today).
-  const chain = activeStaffUids(await usersWhere(db, "organizationUID", org), CHAIN_ADMIN_ROLES);
-  if (chain.length > 0) return chain;
-  const snap = await db.collection("users").where("role", "in", SUPER_ADMIN_ROLES).get();
-  return activeStaffUids(
-    snap.docs.map((d) => ({uid: d.id, role: d.get("role"), status: d.get("status"), isActive: d.get("isActive")})),
-    SUPER_ADMIN_ROLES,
-  );
+  const [chain, sa] = await Promise.all([usersWhere(db, "organizationUID", org), superAdminRows(db)]);
+  return staffWithSuperAdminFallback(chain, CHAIN_ADMIN_ROLES, sa);
 }
 
 /** Writes the event's notifications once. Exported for the emulator test. */

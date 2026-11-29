@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/date_time_fields.dart';
@@ -420,7 +422,18 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           _currentStatus = back.status;
         });
       }
-      showTashilSnackBar(context, state.message);
+      final problem = state.problem;
+      if (problem != null) {
+        // TAS-467 (6.3): the delegate's message.
+        showDelegateMessage(
+          context,
+          problem.problem,
+          args: problem.args,
+          canRetry: false,
+        );
+      } else {
+        showTashilSnackBar(context, state.message);
+      }
     }
   }
 
@@ -1376,12 +1389,12 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                             showTashilSnackBar(context, l10n.taskDeleted);
                           },
                         );
-                      } catch (e) {
+                      } catch (e, st) {
                         if (modalContext.mounted) {
                           setModalState(() => isDeleting = false);
                           showTashilSnackBar(
                             context,
-                            l10n.taskDeleteFailed(e),
+                            l10n.taskDeleteFailed(reportProblemCode(e, st, 'taskDelete')),
                           );
                         }
                       }

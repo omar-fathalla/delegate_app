@@ -1438,8 +1438,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String logoutFailed(Object error) {
-    return 'Couldn\'t log out: $error';
+  String logoutFailed(String code) {
+    return 'Couldn\'t log out. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -1910,6 +1910,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attEarlyCheckOutCancel => 'Stay checked in';
 
   @override
+  String get attOutsideCheckOutTitle => 'You are away from the branch';
+
+  @override
+  String attOutsideCheckOutBody(int meters) {
+    return 'Your check-out will be saved, but your supervisor will see it was outside the branch ($meters m).';
+  }
+
+  @override
+  String get attOutsideCheckOutBodyNoDistance =>
+      'Your check-out will be saved, but your supervisor will see it was outside the branch.';
+
+  @override
+  String get attOutsideCheckOutConfirm => 'Check out';
+
+  @override
+  String get attOutsideCheckOutCancel => 'Cancel';
+
+  @override
   String get attLocationUnavailable =>
       'Couldn\'t get your location. Turn on GPS.';
 
@@ -1995,16 +2013,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profilePhotoUpdated => 'Profile photo updated';
 
   @override
-  String photoUploadFailed(Object error) {
-    return 'Couldn\'t upload the photo: $error';
+  String photoUploadFailed(String code) {
+    return 'Couldn\'t upload the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
   String get profilePhotoDeleted => 'Profile photo deleted';
 
   @override
-  String photoDeleteFailed(Object error) {
-    return 'Couldn\'t remove the photo: $error';
+  String photoDeleteFailed(String code) {
+    return 'Couldn\'t remove the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2282,8 +2300,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskDeleted => 'Task deleted';
 
   @override
-  String taskDeleteFailed(Object error) {
-    return 'Couldn\'t delete the task: $error';
+  String taskDeleteFailed(String code) {
+    return 'Couldn\'t delete the task. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2418,8 +2436,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow photo access in your phone settings.';
 
   @override
-  String photoSaveFailed(Object error) {
-    return 'Couldn\'t save the photo: $error';
+  String photoSaveFailed(String code) {
+    return 'Couldn\'t save the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2444,8 +2462,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delegateCommentField => 'Delegate\'s comment';
 
   @override
-  String cameraOpenFailed(Object error) {
-    return 'Couldn\'t open the camera: $error';
+  String cameraOpenFailed(String code) {
+    return 'Couldn\'t open the camera. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2782,8 +2800,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String cancelRequestFailed(Object error) {
-    return 'Couldn\'t cancel the request: $error';
+  String cancelRequestFailed(String code) {
+    return 'Couldn\'t cancel the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2858,8 +2876,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your request was sent to your supervisor and is pending review.';
 
   @override
-  String sendRequestFailed(Object error) {
-    return 'Couldn\'t send the request: $error';
+  String sendRequestFailed(String code) {
+    return 'Couldn\'t send the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -3303,8 +3321,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not identify the delegate to send the request';
 
   @override
-  String deviceLockSendError(String error) {
-    return 'Could not send the request: $error';
+  String deviceLockSendError(String code) {
+    return 'Could not send the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -3682,4 +3700,116 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delegateMsgActionOk => 'OK';
+
+  @override
+  String get delegateMsgPhotoUploadFailedTitle => 'Photos not saved';
+
+  @override
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
+  }
+
+  @override
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos were not saved',
+      one: '1 photo was not saved',
+    );
+    return '$_temp0 and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
+  }
+
+  @override
+  String get delegateMsgLocationOffTitle => 'Location is off';
+
+  @override
+  String get delegateMsgLocationOffBody =>
+      'Turn on Location on your phone so we know you are at the branch';
+
+  @override
+  String get delegateMsgLocationDeniedTitle => 'App location access is off';
+
+  @override
+  String get delegateMsgLocationDeniedBody =>
+      'Open Settings → Tashil → Location and choose “Always” or “While using the app”';
+
+  @override
+  String get delegateMsgFakeLocationTitle => 'An app is changing your location';
+
+  @override
+  String get delegateMsgFakeLocationBody =>
+      'We found an app that changes your location, so attendance was not saved. Close or remove it and try again. (The attempt was logged for the administration)';
+
+  @override
+  String delegateMsgActiveElsewhereTitle(String branch) {
+    return 'Still checked in at $branch';
+  }
+
+  @override
+  String delegateMsgActiveElsewhereBody(String branch) {
+    return 'Check out of $branch first, then check in here';
+  }
+
+  @override
+  String get delegateMsgSameBranchTodayTitle => 'You checked in here today';
+
+  @override
+  String get delegateMsgSameBranchTodayBody =>
+      'You cannot check in at the same branch twice a day. If this is wrong, call your supervisor';
+
+  @override
+  String get delegateMsgAlreadyCheckedInTitle => 'You are already checked in';
+
+  @override
+  String get delegateMsgAlreadyCheckedInBody =>
+      'Your attendance at this branch is saved and the session is still open';
+
+  @override
+  String get delegateMsgNotBranchCodeTitle => 'This is not a branch code';
+
+  @override
+  String get delegateMsgNotBranchCodeBody =>
+      'Scan the code posted at your branch';
+
+  @override
+  String get delegateMsgBranchLocationMissingTitle =>
+      'The branch location is missing';
+
+  @override
+  String delegateMsgBranchLocationMissingBody(String branch) {
+    return 'We do not have the location of $branch, so we cannot save your attendance. Ask your supervisor to record it';
+  }
+
+  @override
+  String get delegateMsgAttendanceFailedTitle => 'Attendance was not saved';
+
+  @override
+  String delegateMsgAttendanceFailedBody(String code) {
+    return 'Something went wrong. Try again; if it keeps happening, ask your supervisor to record it. (Problem number: $code)';
+  }
+
+  @override
+  String get delegateMsgTaskUpdateFailedTitle => 'The update was not saved';
+
+  @override
+  String get delegateMsgTaskUpdateFailedBody =>
+      'Check your internet and try again';
+
+  @override
+  String get delegateMsgDocUploadFailedTitle => 'The photo did not upload';
+
+  @override
+  String get delegateMsgDocUploadFailedBody =>
+      'Check your internet and try again';
+
+  @override
+  String get delegateMsgDocStorageDeniedTitle => 'We cannot save the photo';
+
+  @override
+  String get delegateMsgDocStorageDeniedBody =>
+      'The problem is on our side, not yours. Call support';
+
+  @override
+  String get delegateMsgActionOpenSettings => 'Open settings';
 }

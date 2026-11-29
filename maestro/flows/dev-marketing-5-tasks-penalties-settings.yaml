@@ -106,7 +106,15 @@ appId: com.tashil.delegate.dev
       - tapOn:
           text: "Photo taken on .*"
           index: 0
-      - tapOn: "Add.*|إضافة.*"
+      # TAS-431: pickMultiImage keeps the picker open until it is confirmed
+      # («Done» on API 36, «Add»/«إضافة» with a count elsewhere). The regex is
+      # closed so it never hits the app's own «إضافة ملفات» if a picker
+      # returns by itself.
+      - runFlow:
+          when:
+            visible: "(Add|إضافة)( \\(?\\d+\\)?)?|Done|تم"
+          commands:
+            - tapOn: "(Add|إضافة)( \\(?\\d+\\)?)?|Done|تم"
       - extendedWaitUntil:
           visible: ".*\\.(png|jpg|jpeg)"
           timeout: 20000

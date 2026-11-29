@@ -449,7 +449,10 @@ describe("firestore tightened rules", () => {
       companyId: "c1",
       type: "check_in",
     };
-    for (const extra of [{deviceIntegrity: "verified"}, {qrCheck: "signed"}, {qrVersion: 3}]) {
+    // TAS-422: the new review marks are server-only too.
+    for (const extra of [{deviceIntegrity: "verified"}, {qrCheck: "signed"}, {qrVersion: 3},
+      {qrCheck: "signed_stale"}, {qrCheck: "none_on_qr_branch"}, {qrCheck: "qr_old_offline"},
+      {qrCheck: "qr_invalid_offline"}, {qrCheck: "none_offline_qr_mode"}]) {
       await assertFails(delegate.collection("attendance_logs").add({...base, ...extra}));
       await assertFails(delegate.collection("organizations/o1/attendance_logs").add({...base, ...extra}));
     }
@@ -460,9 +463,121 @@ describe("firestore tightened rules", () => {
     const comp = dbFor("comp");
     await assertSucceeds(comp.doc("attendance_logs/a1").update({adjustmentNotes: "ok"}));
     await assertFails(comp.doc("attendance_logs/a1").update({qrCheck: "signed"}));
+    // TAS-422: staff cannot clear a review mark either.
+    await assertFails(comp.doc("attendance_logs/a1").update({qrCheck: "none"}));
     await assertFails(comp.collection("attendance_logs").add({
       delegateId: "del-1", organizationId: "o1", companyId: "c1", deviceIntegrity: "verified",
     }));
+  });
+
+  test("TAS-444: offline fields and source are server-only on the three attendance paths", async () => {
+    const delegate = dbFor("del-1", DELEGATE);
+    const comp = dbFor("comp");
+    const base = {
+      timestamp: SERVER_TS(),
+      delegateId: "del-1",
+      userId: "del-1",
+      organizationId: "o1",
+      companyId: "c1",
+      type: "check_in",
+    };
+    const RESERVED = {
+      source: "server", offlineCheckIn: true, offlineCheckOut: true,
+      receivedAt: new Date(), checkOutReceivedAt: new Date(),
+      timeTrusted: true, deviceTimeTrusted: true, capturedAt: new Date(), deviceSyncedAt: new Date(),
+      offlineTimeIssue: "in_future", checkOutTimeTrusted: true, checkOutDeviceTimeTrusted: true,
+      checkOutCapturedAt: new Date(), checkOutDeviceSyncedAt: new Date(), checkOutOfflineTimeIssue: "too_old",
+    };
+    const paths = ["attendance_logs", "organizations/o1/attendance_logs", "attendance"];
+    const staffBase = {...base, delegateId: "del-1", userId: "del-1"};
+    for (const p of paths) {
+      // The old app's online check-in (none of these fields) still passes,
+      // and the same staff payload passes: the refusals below come from the
+      // reserved field, not from something else in the payload.
+      await assertSucceeds(delegate.collection(p).add(base));
+      await assertSucceeds(comp.collection(p).add({
+        delegateId: "del-1", organizationId: "o1", companyId: "c1",
+      }));
+      // Old app's automatic check-out (past time, isAutoCheckOut) still passes.
+      await assertSucceeds(delegate.collection(p).add({
+        ...staffBase, type: "check_out", isAutoCheckOut: true,
+        timestamp: new Date(Date.now() - 60 * 60 * 1000),
+      }));
+      for (const [k, v] of Object.entries(RESERVED)) {
+        await assertFails(delegate.collection(p).add({...base, [k]: v}));
+        await assertFails(comp.collection(p).add({
+          delegateId: "del-1", organizationId: "o1", companyId: "c1", [k]: v,
+        }));
+      }
+    }
+    // A server-written offline record (Admin SDK).
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendance_logs/off1").set({
+        ...base, timestamp: new Date(), source: "server", offlineCheckIn: true,
+        timeTrusted: false, offlineTimeIssue: "in_future", capturedAt: new Date(),
+      });
+    });
+    // Owner closes the session (old app check-out) without touching the marks.
+    await assertSucceeds(delegate.doc("attendance_logs/off1").update({
+      checkOutTime: SERVER_TS(), checkOutDocId: "off1_out",
+    }));
+    // HR in scope adjusts the time, the marks stay; it may not set, change or remove them.
+    await assertSucceeds(comp.doc("attendance_logs/off1").update({
+      timestamp: new Date(), isManuallyAdjusted: true, adjustmentReason: "r",
+    }));
+    // HR of another company may not adjust it.
+    await assertFails(dbFor("comp2").doc("attendance_logs/off1").update({
+      timestamp: new Date(), isManuallyAdjusted: true, adjustmentReason: "r",
+    }));
+    await assertFails(comp.doc("attendance_logs/off1").update({timeTrusted: true}));
+    await assertFails(comp.doc("attendance_logs/off1").update({source: "hr"}));
+    await assertFails(comp.doc("attendance_logs/off1").update({
+      offlineTimeIssue: firebase.firestore.FieldValue.delete(),
+    }));
+    await assertFails(delegate.doc("attendance_logs/off1").update({timeTrusted: true}));
+  });
+
+  test("TAS-395: only hrAddManualAttendance writes isManualEntry", async () => {
+    const base = {
+      timestamp: SERVER_TS(),
+      delegateId: "del-1",
+      userId: "del-1",
+      organizationId: "o1",
+      companyId: "c1",
+      type: "check_in",
+    };
+    const delegate = dbFor("del-1", DELEGATE);
+    const comp = dbFor("comp");
+    for (const db of [delegate, comp]) {
+      await assertFails(db.collection("attendance_logs").add({...base, isManualEntry: true}));
+      await assertFails(db.collection("organizations/o1/attendance_logs").add({...base, isManualEntry: true}));
+    }
+    await assertFails(delegate.doc("attendance_logs/a1").update({isManualEntry: true}));
+    await assertFails(comp.doc("attendance_logs/a1").update({isManualEntry: true}));
+    // The same staff create without the server mark still works.
+    await assertSucceeds(comp.collection("attendance_logs").add(base));
+  });
+
+  test("TAS-395: manual_entry adjustment logs are server-only and immutable", async () => {
+    const hr = dbFor("hr");
+    const delegate = dbFor("del-1", DELEGATE);
+    const log = {companyUID: "c1", organizationUID: "o1", delegateUID: "del-1", reason: "r"};
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendance_adjustment_logs/man1").set({...log, type: "manual_entry"});
+      await ctx.firestore().doc("attendance_adjustment_logs/adj1").set(log);
+    });
+    // A normal HR adjustment log (no type) is still created and edited as before.
+    await assertSucceeds(hr.collection("attendance_adjustment_logs").add(log));
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/adj1").update({notes: "n"}));
+    // Nobody but the server writes a manual_entry log, or turns one into it.
+    await assertFails(hr.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(delegate.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/adj1").update({type: "manual_entry"}));
+    // The manual_entry log stays as written.
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({reason: "changed"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({type: "edit"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").delete());
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/man1").get());
   });
 
   test("tasks stay inside the delegate organization", async () => {

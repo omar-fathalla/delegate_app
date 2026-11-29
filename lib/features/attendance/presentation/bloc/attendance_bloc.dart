@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
@@ -105,15 +107,30 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
             const AttendanceError(
               message:
                   'أنت مسجل حضور بالفعل في هذا الفرع وما زالت الجلسة جارية.',
+              problem: DelegateProblemFailure(
+                'أنت مسجل حضور بالفعل في هذا الفرع وما زالت الجلسة جارية.',
+                DelegateMessage.alreadyCheckedIn,
+              ),
             ),
           );
           if (previousLoadedState != null) emit(previousLoadedState);
           return;
         } else {
+          final other = activeAttendance.branchName == null
+              ? 'آخر'
+              : BranchDisplayCache.instance.displayName(
+                  activeAttendance.branchName!,
+                );
+          final message =
+              'لديك تسجيل حضور نشط في فرع $other. يرجى تسجيل الانصراف أولاً.';
           emit(
             AttendanceError(
-              message:
-                  'لديك تسجيل حضور نشط في فرع ${activeAttendance.branchName == null ? "آخر" : BranchDisplayCache.instance.displayName(activeAttendance.branchName!)}. يرجى تسجيل الانصراف أولاً.',
+              message: message,
+              problem: DelegateProblemFailure(
+                message,
+                DelegateMessage.activeElsewhere,
+                args: {'branch': other},
+              ),
             ),
           );
           if (previousLoadedState != null) emit(previousLoadedState);
@@ -149,6 +166,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
           AttendanceError(
             message: failure.message,
             outsideGeofence: failure is GeofenceOutsideFailure,
+            problem: failure is DelegateProblemFailure ? failure : null,
           ),
         );
         if (previousLoadedState != null) emit(previousLoadedState);
@@ -180,6 +198,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
         AttendanceError(
           message: failure.message,
           outsideGeofence: failure is GeofenceOutsideFailure,
+          problem: failure is DelegateProblemFailure ? failure : null,
         ),
       ),
       (attendance) {
@@ -214,7 +233,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     failureOrResult.fold(
       (failure) {
         if (cached == null) {
-          emit(AttendanceError(message: failure.message));
+          emit(AttendanceError.fromFailure(failure));
         }
       },
       (result) {
@@ -307,7 +326,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
             : null;
         // A record saved offline was refused by the server: say why.
         if (failure is OfflineAttendanceRejected) {
-          emit(AttendanceError(message: failure.message));
+          emit(AttendanceError.fromFailure(failure));
           if (loaded != null) emit(loaded);
         }
         if (loaded != null) {
@@ -361,7 +380,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
 
     await checkOutResult.fold(
       (failure) async {
-        emit(AttendanceError(message: failure.message));
+        emit(AttendanceError.fromFailure(failure));
         if (previousLoadedState != null) emit(previousLoadedState);
       },
       (attendance) async {
@@ -396,7 +415,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
 
         checkInResult.fold(
           (failure) {
-            emit(AttendanceError(message: failure.message));
+            emit(AttendanceError.fromFailure(failure));
             if (previousLoadedState != null) emit(previousLoadedState);
           },
           (newAttendance) =>

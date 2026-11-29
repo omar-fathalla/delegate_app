@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/features/wallet/presentation/pages/delegate_my_salary_screen.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:intl/intl.dart' hide TextDirection, Bidi;
@@ -487,9 +488,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoUpdated);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoUploadFailed(e));
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoUploadFailed(reportProblemCode(e, st, 'staffPhotoUpload')));
       }
     } finally {
       if (mounted) {
@@ -579,9 +580,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoDeleted);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoDeleteFailed(e));
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoDeleteFailed(reportProblemCode(e, st, 'staffPhotoDelete')));
       }
     } finally {
       if (mounted) {
@@ -688,7 +689,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     if (delegate?.role == UserRole.marketing || delegate?.role == UserRole.marketingPromotion || roleStr.contains('marketing')) {
       return AppLocalizations.of(context)!.roleMarketing2;
     }
-    if (delegate?.position == DelegatePosition.supervisor) {
+    // TAS-434: «مشرف» only for a staff model (position supervisor), never
+    // for a delegate account whatever its position.
+    if (delegate?.role != UserRole.delegate &&
+        delegate?.position == DelegatePosition.supervisor) {
       return AppLocalizations.of(context)!.roleSupervisor;
     }
     return AppLocalizations.of(context)!.roleDelegate;
@@ -1492,11 +1496,11 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
         // Trigger auth reload
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
         showTashilSnackBar(context, e is FirebaseFunctionsException
                 ? staffContactErrorMessage(e)
-                : 'حدث خطأ أثناء التحديث: ${e.toString().replaceAll('Exception: ', '')}');
+                : unexpectedProblemText(e, st, 'updateStaffContact'));
       }
     } finally {
       if (mounted) {
@@ -1794,9 +1798,12 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         Navigator.pop(context);
         showTashilSnackBar(context, AppLocalizations.of(context)!.passwordChanged);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        showTashilSnackBar(context, '${e.toString().replaceAll('Exception: ', '')}');
+        showTashilSnackBar(
+          context,
+          unexpectedProblemText(e, st, 'changePassword'),
+        );
       }
     } finally {
       if (mounted) {

@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_resolve.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
@@ -181,7 +183,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         ).timeout(const Duration(seconds: 8));
       } catch (e) {
         debugPrint('Active check-in verification failed: $e');
-        throw const ServerFailure(kCheckInOfflineMessage);
+        throw const AttendanceOfflineFailure(kCheckInOfflineMessage);
       }
 
       if (existingActive != null) {
@@ -210,12 +212,20 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
             branchName: branchName ?? '',
           );
           if (attendanceSameBranch(activeRef, incomingRef)) {
-            throw const ServerFailure(
+            throw const DelegateProblemFailure(
               'أنت مسجل حضور بالفعل في هذا الفرع وما زالت الجلسة جارية.',
+              DelegateMessage.alreadyCheckedIn,
             );
           } else {
-            throw ServerFailure(
-              'لديك تسجيل حضور نشط في فرع ${existingActive.branchName == null ? "آخر" : BranchDisplayCache.instance.displayName(existingActive.branchName!)}. يرجى تسجيل الانصراف أولاً.',
+            final other = existingActive.branchName == null
+                ? 'آخر'
+                : BranchDisplayCache.instance.displayName(
+                    existingActive.branchName!,
+                  );
+            throw DelegateProblemFailure(
+              'لديك تسجيل حضور نشط في فرع $other. يرجى تسجيل الانصراف أولاً.',
+              DelegateMessage.activeElsewhere,
+              args: {'branch': other},
             );
           }
         }
@@ -339,14 +349,25 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         branchId: branchId,
         branchOrganizationUID: branchOrganizationUID ?? organizationId,
       );
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
+      // TAS-451 review: an unclassified code gets a problem number, never
+      // the raw «رمز الخطأ» text.
+      if (!isClassifiedFirestoreCode(e.code)) {
+        throw attendanceUnexpected(e, st, 'فشل في تسجيل الحضور. حاول مرة أخرى.');
+      }
       throwFirestoreFailure(e, 'فشل في تسجيل الحضور. حاول مرة أخرى.');
     } on TimeoutException {
       throwTimeoutFailure();
     } on Failure {
       rethrow;
-    } catch (_) {
-      throwUnexpectedFailure('حدث خطأ غير متوقع أثناء تسجيل الحضور.');
+    } catch (e, st) {
+      // TAS-451 (3.19): the raw error goes to Crashlytics with a short
+      // problem number; the delegate sees the number only.
+      throw attendanceUnexpected(
+        e,
+        st,
+        'حدث خطأ غير متوقع أثناء تسجيل الحضور.',
+      );
     }
   }
 
@@ -374,7 +395,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
             .timeout(const Duration(seconds: 8));
       } catch (e) {
         debugPrint('Check-out server read failed: $e');
-        throw const ServerFailure(kCheckOutOfflineMessage);
+        throw const AttendanceOfflineFailure(kCheckOutOfflineMessage);
       }
 
       if (!lastCheckInSnapshot.exists) {
@@ -518,24 +539,43 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
 
       unawaited(_syncDelegateTrackingCheckOut(userId: userId));
 
+      // TAS-451 review (Codex 2): the check-out is already saved here, so
+      // an old log with a missing field must not turn into «attendance
+      // failed». Read what is there; fall back for the rest.
+      double coord(String key, double fallback) =>
+          checkInCoord(lastData, key) ?? fallback;
+      final checkInStamp = lastData['timestamp'];
       return AttendanceModel(
         id: attendanceId,
         userId: userId,
         organizationId: organizationId,
-        checkInTime: (lastData['timestamp'] as Timestamp).toDate(),
+        checkInTime: checkInStamp is Timestamp
+            ? checkInStamp.toDate()
+            : currentOutTime,
         checkOutTime: currentOutTime,
-        latitude: (lastData['location']['latitude'] as num).toDouble(),
-        longitude: (lastData['location']['longitude'] as num).toDouble(),
-        branchName: lastData['branchName'],
+        latitude: coord('latitude', lat),
+        longitude: coord('longitude', long),
+        branchName: lastData['branchName'] as String?,
       );
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
+      // TAS-451 review: an unclassified code gets a problem number, never
+      // the raw «رمز الخطأ» text.
+      if (!isClassifiedFirestoreCode(e.code)) {
+        throw attendanceUnexpected(e, st, 'فشل في تسجيل الانصراف. حاول مرة أخرى.');
+      }
       throwFirestoreFailure(e, 'فشل في تسجيل الانصراف. حاول مرة أخرى.');
     } on TimeoutException {
       throwTimeoutFailure();
     } on Failure {
       rethrow;
-    } catch (_) {
-      throwUnexpectedFailure('حدث خطأ غير متوقع أثناء تسجيل الانصراف.');
+    } catch (e, st) {
+      // TAS-451 (3.19): the raw error goes to Crashlytics with a short
+      // problem number; the delegate sees the number only.
+      throw attendanceUnexpected(
+        e,
+        st,
+        'حدث خطأ غير متوقع أثناء تسجيل الانصراف.',
+      );
     }
   }
 
@@ -1050,14 +1090,20 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     Map<String, dynamic> data,
   ) {
     final out = data['checkOutTime'];
+    final checkOutTime = out is Timestamp ? out.toDate() : _trustedNow();
+    // TAS-451 review: the check-out already landed; an old log without
+    // `timestamp` must not turn into «attendance failed».
+    final inStamp = data['timestamp'];
     return AttendanceModel(
       id: attendanceId,
       userId: (data['delegateId'] ?? data['userId'] ?? '').toString(),
       organizationId: organizationId,
-      checkInTime: (data['timestamp'] as Timestamp).toDate(),
-      checkOutTime: out is Timestamp ? out.toDate() : _trustedNow(),
-      latitude: (data['location']?['latitude'] as num?)?.toDouble() ?? 0.0,
-      longitude: (data['location']?['longitude'] as num?)?.toDouble() ?? 0.0,
+      checkInTime: inStamp is Timestamp ? inStamp.toDate() : checkOutTime,
+      checkOutTime: checkOutTime,
+      // TAS-467: the same safe read as the normal path (a GeoPoint or any
+      // other shape must not throw after the check-out landed).
+      latitude: checkInCoord(data, 'latitude') ?? 0.0,
+      longitude: checkInCoord(data, 'longitude') ?? 0.0,
       branchName: data['branchName'],
       branchId: data['branchId'] as String?,
       branchOrganizationUID:
@@ -1642,4 +1688,14 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       );
     }
   }
+}
+
+/// A check-in log's `location.latitude` / `.longitude`, or null when the
+/// field is missing or not a map of numbers (old logs, TAS-451 / TAS-467).
+@visibleForTesting
+double? checkInCoord(Map<String, dynamic> log, String key) {
+  final location = log['location'];
+  if (location is! Map) return null;
+  final v = location[key];
+  return v is num ? v.toDouble() : null;
 }

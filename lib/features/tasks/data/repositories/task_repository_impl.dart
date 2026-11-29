@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -23,10 +25,11 @@ class TaskRepositoryImpl implements TaskRepository {
         taskModel,
       );
       return Right(result);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure('حدث خطأ غير متوقع: ${e.toString()}'));
+    } on ServerException catch (e, st) {
+      // TAS-451: no raw or English error text (10.2).
+      return Left(unexpectedServerFailure(e, st, 'tasks'));
+    } catch (e, st) {
+      return Left(unexpectedServerFailure(e, st, 'tasks'));
     }
   }
 
@@ -47,10 +50,11 @@ class TaskRepositoryImpl implements TaskRepository {
         completedBy: completedBy,
       );
       return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure('حدث خطأ أثناء تحديث حالة المهمة.'));
+    } on ServerException catch (e, st) {
+      // TAS-451: no raw or English error text (10.2).
+      return Left(unexpectedServerFailure(e, st, 'tasks'));
+    } catch (e, st) {
+      return Left(taskWriteFailure(e, st, 'updateTaskStatus'));
     }
   }
 
@@ -75,10 +79,11 @@ class TaskRepositoryImpl implements TaskRepository {
         adminRoleName: adminRoleName,
       );
       return Right(tasks);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(ServerFailure('حدث خطأ أثناء جلب المهام: ${e.toString()}'));
+    } on ServerException catch (e, st) {
+      // TAS-451: no raw or English error text (10.2).
+      return Left(unexpectedServerFailure(e, st, 'tasks'));
+    } catch (e, st) {
+      return Left(unexpectedServerFailure(e, st, 'getAdminTasks'));
     }
   }
 
@@ -103,12 +108,11 @@ class TaskRepositoryImpl implements TaskRepository {
         lastDoc: lastDoc,
       );
       return Right(tasks);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
-    } catch (e) {
-      return Left(
-        ServerFailure('حدث خطأ أثناء جلب المهام الخاصة بك: ${e.toString()}'),
-      );
+    } on ServerException catch (e, st) {
+      // TAS-451: no raw or English error text (10.2).
+      return Left(unexpectedServerFailure(e, st, 'tasks'));
+    } catch (e, st) {
+      return Left(unexpectedServerFailure(e, st, 'getDelegateTasks'));
     }
   }
 
@@ -123,8 +127,9 @@ class TaskRepositoryImpl implements TaskRepository {
         TaskModel.fromEntity(task),
       );
       return const Right(null);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
+    } catch (e, st) {
+      // TAS-467 review: the same split as updateTaskStatus.
+      return Left(taskWriteFailure(e, st, 'updateTask'));
     }
   }
 
@@ -136,8 +141,9 @@ class TaskRepositoryImpl implements TaskRepository {
     try {
       await remoteDataSource.deleteTask(organizationId, taskId);
       return const Right(null);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(e.message));
+    } on ServerException catch (e, st) {
+      // TAS-451: no raw or English error text (10.2).
+      return Left(unexpectedServerFailure(e, st, 'tasks'));
     } catch (e) {
       return Left(ServerFailure('حدث خطأ أثناء حذف المهمة.'));
     }

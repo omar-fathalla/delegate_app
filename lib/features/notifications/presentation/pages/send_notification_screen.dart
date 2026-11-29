@@ -232,10 +232,10 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
         );
         const notificationDetails = NotificationDetails(android: androidDetails);
         await flutterLocalNotificationsPlugin.show(
-          DateTime.now().millisecondsSinceEpoch ~/ 1000,
-          title,
-          body,
-          notificationDetails,
+          id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          title: title,
+          body: body,
+          notificationDetails: notificationDetails,
         );
       } catch (_) {}
 

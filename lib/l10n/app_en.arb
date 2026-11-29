@@ -1534,12 +1534,8 @@
   "logoutAnyway": "Sign out anyway",
   "photoSyncFailedRetry": "{count} photos failed to upload, tap to retry",
   "@photoSyncFailedRetry": {"placeholders": {"count": {"type": "int"}}},
-  "logoutFailed": "Couldn't log out: {error}",
-  "@logoutFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "logoutFailed": "Couldn't log out. If it keeps happening, call support and give them the number {code}",
+  "@logoutFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "backAction": "Back",
   "sendFeedback": "Send feedback",
   "rateTheApp": "Rate the app",
@@ -1736,6 +1732,18 @@
   },
   "attEarlyCheckOutConfirm": "Yes, check out",
   "attEarlyCheckOutCancel": "Stay checked in",
+  "attOutsideCheckOutTitle": "You are away from the branch",
+  "attOutsideCheckOutBody": "Your check-out will be saved, but your supervisor will see it was outside the branch ({meters} m).",
+  "@attOutsideCheckOutBody": {
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "attOutsideCheckOutBodyNoDistance": "Your check-out will be saved, but your supervisor will see it was outside the branch.",
+  "attOutsideCheckOutConfirm": "Check out",
+  "attOutsideCheckOutCancel": "Cancel",
   "attLocationUnavailable": "Couldn't get your location. Turn on GPS.",
   "attInsideBranchWithDistance": "You are within range of {branch} ({meters} m)",
   "@attInsideBranchWithDistance": {
@@ -1798,19 +1806,11 @@
   "userNotFound": "User not found",
   "accountNotIdentified": "Couldn't identify the account",
   "profilePhotoUpdated": "Profile photo updated",
-  "photoUploadFailed": "Couldn't upload the photo: {error}",
-  "@photoUploadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoUploadFailed": "Couldn't upload the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoUploadFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "profilePhotoDeleted": "Profile photo deleted",
-  "photoDeleteFailed": "Couldn't remove the photo: {error}",
-  "@photoDeleteFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoDeleteFailed": "Couldn't remove the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "profilePhoto": "Profile photo",
   "takePhotoCamera": "Take a photo",
   "chooseFromGallery": "Choose from gallery",
@@ -1932,12 +1932,8 @@
   "noTasksNow": "No tasks right now",
   "tasksAppearHere": "Tasks will appear here as soon as they are assigned to you.",
   "taskDeleted": "Task deleted",
-  "taskDeleteFailed": "Couldn't delete the task: {error}",
-  "@taskDeleteFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "taskDeleteFailed": "Couldn't delete the task. If it keeps happening, call support and give them the number {code}",
+  "@taskDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "timeAgoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
   "@timeAgoDays": {
     "placeholders": {
@@ -2007,12 +2003,8 @@
   "deletePhoto": "Delete photo",
   "photoSavedToGallery": "Photo saved to your gallery.",
   "grantPhotosPermission": "Allow photo access in your phone settings.",
-  "photoSaveFailed": "Couldn't save the photo: {error}",
-  "@photoSaveFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoSaveFailed": "Couldn't save the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoSaveFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "savingPhoto": "Saving photo…",
   "savedToPhone": "Saved to phone",
   "savePhoto": "Save photo",
@@ -2020,12 +2012,8 @@
   "capturedAtField": "Captured at",
   "delegateField": "Delegate",
   "delegateCommentField": "Delegate's comment",
-  "cameraOpenFailed": "Couldn't open the camera: {error}",
-  "@cameraOpenFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "cameraOpenFailed": "Couldn't open the camera. If it keeps happening, call support and give them the number {code}",
+  "@cameraOpenFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "photoRemovedFromSession": "Photo deleted",
   "photoStampFailed": "Couldn't add the date and branch to the photo. It will be uploaded without them.",
   "offerPhotosSupervisor": "Offer photos (supervisor)",
@@ -2230,12 +2218,8 @@
       "count": {}
     }
   },
-  "cancelRequestFailed": "Couldn't cancel the request: {error}",
-  "@cancelRequestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "cancelRequestFailed": "Couldn't cancel the request. If it keeps happening, call support and give them the number {code}",
+  "@cancelRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "requestAttachment": "Attachment",
   "attachmentLoadFailed": "Couldn't load the attachment image",
   "annualLeaveFromBalance": "Annual leave (from annual balance)",
@@ -2264,12 +2248,8 @@
   "enterLeaveReason": "Enter the reason for the leave or excuse",
   "annualNotActive": "Annual leave isn't active on your account yet. Choose another type.",
   "requestSent": "Your request was sent to your supervisor and is pending review.",
-  "sendRequestFailed": "Couldn't send the request: {error}",
-  "@sendRequestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "sendRequestFailed": "Couldn't send the request. If it keeps happening, call support and give them the number {code}",
+  "@sendRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "sendingEllipsis": "Sending…",
   "durationLabel": "Duration: {duration}",
   "@durationLabel": {
@@ -2532,15 +2512,8 @@
   "@deviceLockCannotIdentifyDelegate": {
     "description": "Error when the dialog has no delegate to attach the unbind request to"
   },
-  "deviceLockSendError": "Could not send the request: {error}",
-  "@deviceLockSendError": {
-    "description": "Error snackbar when sending the unbind request fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "deviceLockSendError": "Could not send the request. If it keeps happening, call support and give them the number {code}",
+  "@deviceLockSendError": {"description": "TAS-467: {code} is the short problem number, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "chainPickerTitle": "Target organization / retail chain",
   "@chainPickerTitle": {
     "description": "Label for the multi-select chain picker on the add-delegate form"
@@ -2808,5 +2781,39 @@
   "delegateMsgActionContactSupervisor": "Call your supervisor",
   "delegateMsgActionContactSupport": "Call support",
   "delegateMsgActionSignInAgain": "Sign in again",
-  "delegateMsgActionOk": "OK"
+  "delegateMsgActionOk": "OK",
+  "delegateMsgPhotoUploadFailedTitle": "Photos not saved",
+  "delegateMsgPhotoUploadFailedBody": "We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
+  "@delegateMsgPhotoUploadFailedBody": {"placeholders": {"code": {"type": "String"}}},
+  "photosNotSaved": "{count, plural, =1{1 photo was not saved} other{{count} photos were not saved}} and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
+  "@photosNotSaved": {"placeholders": {"count": {"type": "int"}, "code": {"type": "String"}}},
+  "delegateMsgLocationOffTitle": "Location is off",
+  "delegateMsgLocationOffBody": "Turn on Location on your phone so we know you are at the branch",
+  "delegateMsgLocationDeniedTitle": "App location access is off",
+  "delegateMsgLocationDeniedBody": "Open Settings → Tashil → Location and choose “Always” or “While using the app”",
+  "delegateMsgFakeLocationTitle": "An app is changing your location",
+  "delegateMsgFakeLocationBody": "We found an app that changes your location, so attendance was not saved. Close or remove it and try again. (The attempt was logged for the administration)",
+  "delegateMsgActiveElsewhereTitle": "Still checked in at {branch}",
+  "@delegateMsgActiveElsewhereTitle": {"placeholders": {"branch": {"type": "String"}}},
+  "delegateMsgActiveElsewhereBody": "Check out of {branch} first, then check in here",
+  "@delegateMsgActiveElsewhereBody": {"placeholders": {"branch": {"type": "String"}}},
+  "delegateMsgSameBranchTodayTitle": "You checked in here today",
+  "delegateMsgSameBranchTodayBody": "You cannot check in at the same branch twice a day. If this is wrong, call your supervisor",
+  "delegateMsgAlreadyCheckedInTitle": "You are already checked in",
+  "delegateMsgAlreadyCheckedInBody": "Your attendance at this branch is saved and the session is still open",
+  "delegateMsgNotBranchCodeTitle": "This is not a branch code",
+  "delegateMsgNotBranchCodeBody": "Scan the code posted at your branch",
+  "delegateMsgBranchLocationMissingTitle": "The branch location is missing",
+  "delegateMsgBranchLocationMissingBody": "We do not have the location of {branch}, so we cannot save your attendance. Ask your supervisor to record it",
+  "@delegateMsgBranchLocationMissingBody": {"placeholders": {"branch": {"type": "String"}}},
+  "delegateMsgAttendanceFailedTitle": "Attendance was not saved",
+  "delegateMsgAttendanceFailedBody": "Something went wrong. Try again; if it keeps happening, ask your supervisor to record it. (Problem number: {code})",
+  "@delegateMsgAttendanceFailedBody": {"placeholders": {"code": {"type": "String"}}},
+  "delegateMsgTaskUpdateFailedTitle": "The update was not saved",
+  "delegateMsgTaskUpdateFailedBody": "Check your internet and try again",
+  "delegateMsgDocUploadFailedTitle": "The photo did not upload",
+  "delegateMsgDocUploadFailedBody": "Check your internet and try again",
+  "delegateMsgDocStorageDeniedTitle": "We cannot save the photo",
+  "delegateMsgDocStorageDeniedBody": "The problem is on our side, not yours. Call support",
+  "delegateMsgActionOpenSettings": "Open settings"
 }

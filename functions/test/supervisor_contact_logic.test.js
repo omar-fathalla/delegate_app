@@ -64,3 +64,19 @@ test("TAS-457 review 2: every spelling the query asks for is accepted in memory"
     assert.equal(isSupervisorContactCandidate({role, phone: "0100"}), false, role);
   }
 });
+
+// Grok review on f8fa6269 (TAS-466 rule): the lookup's logs carry the error
+// code only, never error.message, and the "not found" line counts only.
+test("mismatchContact logs never read error.message or contact data", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const src = fs.readFileSync(path.join(__dirname, "../src/delegate_login.ts"), "utf8");
+  const start = src.indexOf("async function mismatchContact(");
+  assert.ok(start > 0, "mismatchContact not found");
+  const body = src.slice(start, src.indexOf("\n}\n", start));
+  assert.doesNotMatch(body, /\.message/);
+  assert.match(body, /lookup failed", primary\.id, describeQueryError\(error\)\)/);
+  const notFound = body.split("\n").find((l) => l.includes("contact not found"));
+  assert.ok(notFound, "no log when the contact is missing");
+  assert.doesNotMatch(notFound, /phone|name/i);
+});

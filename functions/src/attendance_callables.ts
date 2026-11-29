@@ -56,6 +56,7 @@ import {
   buildQrPayload,
   decideQr,
   deviceIntegrityOf,
+  isQrAttendanceChain,
   mayManageBranchQr,
   parseQrProof,
 } from "./attendance_qr_logic";
@@ -136,6 +137,9 @@ async function recentLogs(
   return all;
 }
 
+/** TAS-422: qrCheck marks logged for review after a check-in. */
+const QR_REVIEW_MARKS = new Set(["none_offline_qr_mode", "signed_stale", "qr_old_offline", "qr_invalid_offline"]);
+
 export const delegateCheckIn = functions
   .region("us-central1")
   // TAS-372: the app sends a limited-use App Check token; consuming it marks
@@ -150,29 +154,26 @@ export const delegateCheckIn = functions
     const selfIds = callerSelfIds(context.auth?.uid, token);
     const db = admin.firestore();
 
-    const [branch, membershipSnap] = await Promise.all([
+    const [branch, membershipSnap, chainSnap] = await Promise.all([
       loadBranch(db, input),
       db.collection("organizations").doc(input.organizationId)
         .collection("companies").doc(input.companyId)
         .collection("delegates").doc(delegateId).get(),
+      // TAS-458: the branch's chain decides whether the QR is required.
+      input.branchOrganizationUID ?
+        db.collection("organizations").doc(input.branchOrganizationUID).get() : Promise.resolve(null),
     ]);
     const membership = membershipSnap.exists ? (membershipSnap.data() || {}) : null;
     const ref = db.collection("attendance_logs").doc(input.requestId);
 
-    // TAS-372: the scanned QR (signature + current version of the branch).
-    const qr = decideQr({
-      proof: parseQrProof(input.qr),
-      branchId: input.branchId,
-      branchOrganizationUID: input.branchOrganizationUID,
-      branch,
-      key: qrKey(),
-      legacyMode: legacyQrMode(),
-    });
-    if (isRefusal(qr)) {
-      functions.logger.info("delegateCheckIn: QR refused", {delegateId, reason: qr.reason,
-        branchId: input.branchId});
-      fail(qr);
-    }
+    const qrProof = parseQrProof(input.qr);
+    const key = qrKey();
+    const legacyMode = legacyQrMode();
+    // A missing key turns every signed QR into qr_invalid(_offline): say so
+    // in the log before HR sees "bad code" on honest delegates.
+    if (!key) functions.logger.error("delegateCheckIn: ATTENDANCE_QR_KEY is not set");
+    const qrChain = isQrAttendanceChain(chainSnap && chainSnap.exists ? chainSnap.data() : null,
+      membership?.organizationName);
     const deviceIntegrity = deviceIntegrityOf(context.app);
 
     const result = await db.runTransaction(async (tx) => {
@@ -182,7 +183,7 @@ export const delegateCheckIn = functions
         // A retry of a check-in that already landed.
         if (selfIds.includes(String(e.delegateId || "")) && e.type === "check_in") {
           return {ok: true as const, already: true, distanceMeters: null as number | null,
-            offline: null as OfflineTime | null};
+            offline: null as OfflineTime | null, qrCheck: null as string | null};
         }
         return refuse("bad_request");
       }
@@ -190,6 +191,21 @@ export const delegateCheckIn = functions
       const nowMs = Date.now();
       const offline: OfflineTime | null = input.offline ?
         decideOfflineTime(input.offline, nowMs, lastRecordEndMs(recent)) : null;
+      // TAS-372: the scanned QR (signature + current version of the branch),
+      // before the geofence. TAS-422: an offline check-in is never refused
+      // for its QR, only marked, using the time the server trusted.
+      const qr = decideQr({
+        proof: qrProof,
+        branchId: input.branchId,
+        branchOrganizationUID: input.branchOrganizationUID,
+        branch,
+        key,
+        legacyMode,
+        // TAS-458: a QR chain needs the QR online (qr_missing).
+        qrChain,
+        offline: offline ? {trustedAtMs: offline.trusted ? offline.atMs : null} : null,
+      });
+      if (isRefusal(qr)) return qr;
       const decision = decideCheckIn({input, token, membership, branch, recent, nowMs: offline ? offline.atMs : nowMs});
       if (!decision.ok) return decision;
       const serverNow = admin.firestore.FieldValue.serverTimestamp();
@@ -206,13 +222,20 @@ export const delegateCheckIn = functions
           ...offlineFields("", input.offline, offline, (ms) => admin.firestore.Timestamp.fromMillis(ms)),
         } : {}),
       });
-      return {ok: true as const, already: false, distanceMeters: decision.distanceMeters, offline};
+      return {ok: true as const, already: false, distanceMeters: decision.distanceMeters, offline,
+        qrCheck: qr.qrCheck};
     });
 
     if (isRefusal(result)) {
       functions.logger.info("delegateCheckIn: refused", {delegateId, reason: result.reason,
-        distance: result.distanceMeters});
+        distance: result.distanceMeters, branchId: input.branchId});
       fail(result);
+    }
+    // Only the marks HR has to review (none_on_qr_branch is every geofence
+    // check-in at a branch with a printed QR, so it would drown the log).
+    if (result.qrCheck && QR_REVIEW_MARKS.has(result.qrCheck)) {
+      functions.logger.info("delegateCheckIn: QR marked for review", {delegateId, qrCheck: result.qrCheck,
+        branchId: input.branchId});
     }
     return {
       ok: true,
@@ -242,7 +265,7 @@ async function branchRef(db: FirebaseFirestore.Firestore, org: string, branchId:
  * - regenerate false: returns the current signed QR, or {qr: null} when the
  *   branch has none yet (the screen then shows the old QR and a button).
  * - regenerate true: qrVersion + 1 (transaction), so every QR printed before
- *   is refused by delegateCheckIn ("qr_old").
+ *   is refused by delegateCheckIn ("qr_old"), or marked offline (TAS-422).
  * Allowed: super-admin, technical support, or this chain's org admin (the
  * same people the rules let edit the branch).
  */

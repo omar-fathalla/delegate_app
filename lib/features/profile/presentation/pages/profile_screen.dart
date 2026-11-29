@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
@@ -815,12 +816,13 @@ class _ProfileBody extends StatelessWidget {
         );
         Navigator.pop(context, true); // Return to previous screen with true
       }
-    } catch (e) {
+    } catch (e, st) {
       if (context.mounted) {
         Navigator.pop(context); // Dismiss progress dialog
+        // TAS-451: no raw error text (10.2).
         AppSnackBar.showError(
           context,
-          isArabic ? 'فشل حذف المندوب: $e' : 'Failed to delete delegate: $e',
+          unexpectedProblemText(e, st, 'deleteDelegate'),
         );
       }
     }
@@ -1277,7 +1279,8 @@ class _ProfileBody extends StatelessWidget {
         Navigator.pop(context); // dismiss progress dialog
         AppSnackBar.showSuccess(
           context,
-          'تم رفع ${item.title}، بانتظار مراجعة المشرف',
+          // TAS-467 (9.3).
+          'اترفع ${item.title}، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع',
         );
         context.read<ProfileBloc>().add(
           LoadProfile(

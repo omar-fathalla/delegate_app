@@ -727,3 +727,57 @@ export function deviceMismatchDetails(
   if (requestCreatedAtMs != null) out.requestCreatedAtMs = requestCreatedAtMs;
   return out;
 }
+
+/**
+ * gRPC status names, by number, for the Firestore errors a login lookup can
+ * hit. The Admin SDK puts the number in error.code; the client SDKs put the
+ * kebab-case name. Both map to the same name here.
+ */
+const QUERY_ERROR_CODES: Record<number, string> = {
+  1: "cancelled",
+  2: "unknown",
+  3: "invalid-argument",
+  4: "deadline-exceeded",
+  5: "not-found",
+  7: "permission-denied",
+  8: "resource-exhausted",
+  9: "failed-precondition",
+  10: "aborted",
+  13: "internal",
+  14: "unavailable",
+  16: "unauthenticated",
+};
+
+const QUERY_ERROR_REASONS: Record<string, string> = {
+  "failed-precondition": "missing index or failed precondition",
+  "permission-denied": "service account lacks permission",
+  "resource-exhausted": "quota exceeded",
+  "deadline-exceeded": "query timed out",
+  "unavailable": "Firestore unavailable",
+  "invalid-argument": "invalid query",
+  "internal": "Firestore internal error",
+  "aborted": "query aborted",
+  "cancelled": "query cancelled",
+  "unauthenticated": "credentials rejected",
+  "not-found": "database or collection not found",
+};
+
+/**
+ * TAS-466: what a failed lookup query writes to the log. Only the status code
+ * and a fixed reason from the table above; error.message is never read,
+ * because it can echo the phone or national ID being searched.
+ */
+export function describeQueryError(error: unknown): { code: string; reason: string } {
+  const raw = error !== null && typeof error === "object" ?
+    (error as { code?: unknown }).code :
+    undefined;
+  let code = "none";
+  if (typeof raw === "number" && Number.isInteger(raw)) {
+    code = QUERY_ERROR_CODES[raw] ?? `grpc-${raw}`;
+  } else if (typeof raw === "string" && /^[a-z][a-z-]{0,39}$/.test(raw.trim().toLowerCase())) {
+    code = raw.trim().toLowerCase();
+  } else if (typeof raw === "string" && raw.trim()) {
+    code = "unrecognized";
+  }
+  return { code, reason: QUERY_ERROR_REASONS[code] ?? "unexpected error" };
+}

@@ -13,6 +13,10 @@ This applies to Tashil App (`omar-fathalla/delegate_app`) only.
 
 - Without GitHub Pro the CI checks can't be made required, so **never merge into `dev` (or `main`) when the CI run on the exact PR head is red or missing**.
 
+### Functions that must be live on production before the app ships
+Check each one in `FUNCTIONS-LEDGER.md` (section 2/3, production entry) before the store upload (TestFlight external / App Store / Play):
+- `delegateLoginV2` from `c11686e1` or later (TAS-409). An older function sees the new iOS id `ikc_<IDFV>` as a new device: every iPhone delegate gets "account bound to another device" and a pending unbind request on first login.
+
 ## 2. Manual version bump
 CI no longer bumps the version or pushes commits.
 - In a normal PR into `dev`, edit `pubspec.yaml` `version: X.Y.Z+N`. **N (the versionCode) must be greater than the last released one**. Google Play rejects anything else.

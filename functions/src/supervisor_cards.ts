@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
-import {SUPERVISOR_POSITIONS, cardsFrom, isDenial, parseScope} from "./supervisor_cards_logic";
+import {cardsFrom, companySupervisorDocs, isDenial, parseScope} from "./supervisor_cards_logic";
+import {COMPANY_SUPERVISOR_ROLES} from "./branch_location_report_notify_logic";
 import {callerDelegateId} from "./caller_delegate_id";
 
 /**
@@ -12,6 +13,9 @@ import {callerDelegateId} from "./caller_delegate_id";
  * here instead. Request: { organizationUID?, companyUID? } (defaults to the
  * token's orgId / companyId). Response: { supervisors: SupervisorCard[] }.
  *
+ * TAS-434: the cards are the company's staff supervisors (users with a
+ * company supervisor / admin role), not delegates with position Supervisor.
+ *
  *   firebase deploy --project <id> --only functions:tashil-mobile-notifications:getMySupervisorCards
  */
 export const getMySupervisorCards = functions
@@ -21,17 +25,22 @@ export const getMySupervisorCards = functions
     if (isDenial(scope)) {
       throw new functions.https.HttpsError(scope.code, scope.message, {reason: scope.reason});
     }
-    const snap = await admin.firestore()
-      .collection("organizations").doc(scope.organizationUID)
-      .collection("companies").doc(scope.companyUID)
-      .collection("delegates")
-      .where("position", "in", SUPERVISOR_POSITIONS)
-      .limit(20)
-      .get();
+    // Role filter in the query (Grok review 2): a company's users include its
+    // delegates, so a limit before the role filter could drop the supervisor.
+    const users = admin.firestore().collection("users");
+    const [byUid, byId] = await Promise.all([
+      users.where("companyUID", "==", scope.companyUID)
+        .where("role", "in", COMPANY_SUPERVISOR_ROLES).limit(50).get(),
+      users.where("companyId", "==", scope.companyUID)
+        .where("role", "in", COMPANY_SUPERVISOR_ROLES).limit(50).get(),
+    ]);
+    const staff = companySupervisorDocs(
+      [...byUid.docs, ...byId.docs].map((d) => ({id: d.id, data: d.data()})),
+    );
     const supervisors = cardsFrom(
       // TAS-28 phase 0: skip the caller's own card by its delegateId claim.
       callerDelegateId(context.auth?.uid, context.auth?.token as Record<string, unknown> | undefined),
-      snap.docs.map((d) => ({id: d.id, data: d.data()})),
-    );
+      staff,
+    ).slice(0, 20);
     return {supervisors};
   });

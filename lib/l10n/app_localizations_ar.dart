@@ -1440,8 +1440,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String logoutFailed(Object error) {
-    return 'تعذّر تسجيل الخروج: $error';
+  String logoutFailed(String code) {
+    return 'تعذّر تسجيل الخروج. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -1919,6 +1919,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get attEarlyCheckOutCancel => 'لأ، خليني حاضر';
 
   @override
+  String get attOutsideCheckOutTitle => 'إنت بعيد عن الفرع';
+
+  @override
+  String attOutsideCheckOutBody(int meters) {
+    return 'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع ($meters متر).';
+  }
+
+  @override
+  String get attOutsideCheckOutBodyNoDistance =>
+      'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع.';
+
+  @override
+  String get attOutsideCheckOutConfirm => 'انصراف';
+
+  @override
+  String get attOutsideCheckOutCancel => 'إلغاء';
+
+  @override
   String get attLocationUnavailable => 'تعذّر تحديد موقعك. فعّل GPS.';
 
   @override
@@ -2003,16 +2021,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profilePhotoUpdated => 'تم تحديث الصورة الشخصية';
 
   @override
-  String photoUploadFailed(Object error) {
-    return 'تعذّر رفع الصورة: $error';
+  String photoUploadFailed(String code) {
+    return 'تعذّر رفع الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
   String get profilePhotoDeleted => 'تم حذف الصورة الشخصية';
 
   @override
-  String photoDeleteFailed(Object error) {
-    return 'تعذّر حذف الصورة: $error';
+  String photoDeleteFailed(String code) {
+    return 'تعذّر حذف الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2288,8 +2306,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get taskDeleted => 'تم حذف المهمة';
 
   @override
-  String taskDeleteFailed(Object error) {
-    return 'تعذّر حذف المهمة: $error';
+  String taskDeleteFailed(String code) {
+    return 'تعذّر حذف المهمة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2435,8 +2453,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'اسمح بالوصول إلى الصور من إعدادات الهاتف.';
 
   @override
-  String photoSaveFailed(Object error) {
-    return 'تعذّر حفظ الصورة: $error';
+  String photoSaveFailed(String code) {
+    return 'تعذّر حفظ الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2461,8 +2479,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delegateCommentField => 'تعليق المندوب';
 
   @override
-  String cameraOpenFailed(Object error) {
-    return 'تعذّر فتح الكاميرا: $error';
+  String cameraOpenFailed(String code) {
+    return 'تعذّر فتح الكاميرا. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2797,8 +2815,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String cancelRequestFailed(Object error) {
-    return 'تعذّر إلغاء الطلب: $error';
+  String cancelRequestFailed(String code) {
+    return 'تعذّر إلغاء الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2871,8 +2889,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get requestSent => 'أُرسل طلبك إلى المشرف وهو قيد المراجعة.';
 
   @override
-  String sendRequestFailed(Object error) {
-    return 'تعذّر إرسال الطلب: $error';
+  String sendRequestFailed(String code) {
+    return 'تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -3312,8 +3330,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر تحديد بيانات المندوب لإرسال الطلب';
 
   @override
-  String deviceLockSendError(String error) {
-    return 'حدث خطأ أثناء إرسال الطلب: $error';
+  String deviceLockSendError(String code) {
+    return 'تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -3683,4 +3701,113 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get delegateMsgActionOk => 'تمام';
+
+  @override
+  String get delegateMsgPhotoUploadFailedTitle => 'الصور ماتحفظتش';
+
+  @override
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'مقدرناش نحفظها على الموبايل. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صور ماتحفظتش',
+      one: 'صورة ماتحفظتش',
+    );
+    return '$_temp0، ولسه قدامك. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String get delegateMsgLocationOffTitle => 'الموقع مقفول';
+
+  @override
+  String get delegateMsgLocationOffBody =>
+      'شغّل «الموقع» من الموبايل علشان نعرف إنك في الفرع';
+
+  @override
+  String get delegateMsgLocationDeniedTitle => 'التطبيق مش مسموحله بالموقع';
+
+  @override
+  String get delegateMsgLocationDeniedBody =>
+      'ادخل الإعدادات ← تسهيل ← الموقع، واختار «دايماً» أو «وقت الاستخدام»';
+
+  @override
+  String get delegateMsgFakeLocationTitle => 'فيه برنامج بيغيّر موقعك';
+
+  @override
+  String get delegateMsgFakeLocationBody =>
+      'لقينا برنامج على الموبايل بيغيّر الموقع، فالحضور ماتسجلش. اقفله أو امسحه وجرّب تاني. (المحاولة اتسجلت عند الإدارة)';
+
+  @override
+  String delegateMsgActiveElsewhereTitle(String branch) {
+    return 'إنت لسه حاضر في $branch';
+  }
+
+  @override
+  String delegateMsgActiveElsewhereBody(String branch) {
+    return 'اعمل انصراف من $branch الأول، وبعدين حضور هنا';
+  }
+
+  @override
+  String get delegateMsgSameBranchTodayTitle => 'حضرت هنا النهارده';
+
+  @override
+  String get delegateMsgSameBranchTodayBody =>
+      'مينفعش تسجل في نفس الفرع مرتين في اليوم. لو ده غلط، كلّم المشرف';
+
+  @override
+  String get delegateMsgAlreadyCheckedInTitle => 'إنت حاضر بالفعل';
+
+  @override
+  String get delegateMsgAlreadyCheckedInBody =>
+      'حضورك في الفرع ده متسجل، والجلسة لسه شغالة';
+
+  @override
+  String get delegateMsgNotBranchCodeTitle => 'الكود ده مش كود فرع';
+
+  @override
+  String get delegateMsgNotBranchCodeBody =>
+      'امسح الكود المتعلّق في الفرع بتاعك';
+
+  @override
+  String get delegateMsgBranchLocationMissingTitle => 'مكان الفرع مش متسجل';
+
+  @override
+  String delegateMsgBranchLocationMissingBody(String branch) {
+    return 'مكان $branch ناقص عندنا، فمش هنقدر نسجّل حضورك. كلّم المشرف يسجلك';
+  }
+
+  @override
+  String get delegateMsgAttendanceFailedTitle => 'الحضور ماتسجلش';
+
+  @override
+  String delegateMsgAttendanceFailedBody(String code) {
+    return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم المشرف يسجلك. (رقم المشكلة: $code)';
+  }
+
+  @override
+  String get delegateMsgTaskUpdateFailedTitle => 'التحديث ماتسجلش';
+
+  @override
+  String get delegateMsgTaskUpdateFailedBody => 'اتأكد من النت وجرّب تاني';
+
+  @override
+  String get delegateMsgDocUploadFailedTitle => 'الصورة ماترفعتش';
+
+  @override
+  String get delegateMsgDocUploadFailedBody => 'اتأكد من النت وجرّب تاني';
+
+  @override
+  String get delegateMsgDocStorageDeniedTitle => 'مش قادرين نحفظ الصورة';
+
+  @override
+  String get delegateMsgDocStorageDeniedBody =>
+      'المشكلة عندنا، مش منك. كلّم الدعم';
+
+  @override
+  String get delegateMsgActionOpenSettings => 'افتح الإعدادات';
 }

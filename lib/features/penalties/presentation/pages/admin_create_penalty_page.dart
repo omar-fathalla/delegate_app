@@ -131,9 +131,14 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       _isConfidential = p.isConfidential;
       _existingEvidenceFiles = List<EvidenceFile>.from(p.evidenceFiles);
 
-      // Match official violation if possible
+      // Match official violation if possible. TAS-404: the exact title match
+      // (officialViolationForTitle, same as the penalty details) wins; the
+      // loose `contains` match stays only as a fallback for old titles.
+      _selectedOfficialViolation = officialViolationForTitle(p.title);
       final cleanTitle = p.title.replaceAll('(مخالفة مكررة)', '').trim();
-      for (var v in officialViolationsSchedule) {
+      for (var v in _selectedOfficialViolation != null
+          ? const <StandardViolation>[]
+          : officialViolationsSchedule) {
         if (v.title.trim().toLowerCase() == cleanTitle.toLowerCase() ||
             p.title.trim().toLowerCase() == v.title.trim().toLowerCase() ||
             cleanTitle.toLowerCase().contains(v.title.trim().toLowerCase()) ||
@@ -649,7 +654,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     // delegate gets it as the reason). Picking a violation or toggling
     // «مكررة» never writes the schedule action into it, so typed text and an
     // edited penalty's description are kept. The action shows read-only
-    // under the violation (prescribedActionFor).
+    // under the violation (scheduleActionFor).
   }
 
   Future<void> _pickFiles() async {
@@ -1389,7 +1394,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     ],
                   ),
                   if (_selectedOfficialViolation != null &&
-                      prescribedActionFor(_selectedOfficialViolation!,
+                      scheduleActionFor(_selectedOfficialViolation!,
                               repeated: _isRepeated) !=
                           null) ...[
                     const SizedBox(height: 12),
@@ -1405,7 +1410,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                         Expanded(
                           child: Text(
                             '${AppLocalizations.of(context)!.prescribedActionLabel}: '
-                            '${prescribedActionFor(_selectedOfficialViolation!, repeated: _isRepeated)}',
+                            '${scheduleActionFor(_selectedOfficialViolation!, repeated: _isRepeated)}',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),

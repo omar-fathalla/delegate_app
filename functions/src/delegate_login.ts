@@ -29,6 +29,7 @@ import {
   validateLoginInput,
   isStaffAccountRecord,
   deviceMismatchDetails,
+  describeQueryError,
 } from "./delegate_login_logic";
 import {SUPERVISOR_CONTACT_ROLE_SPELLINGS, pickSupervisorContact} from "./supervisor_contact_logic";
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
@@ -259,14 +260,16 @@ async function mismatchContact(
     ]);
     const docs = [...byUid.docs, ...byId.docs].map((doc) => ({id: doc.id, data: doc.data()}));
     const contact = pickSupervisorContact(docs, primary.supervisorName ?? "");
-    if (!contact) return fallback;
+    if (!contact) {
+      // Grok review on f8fa6269: a stored role spelling outside the list
+      // would fall back silently. Counts only: no names, no phones.
+      console.log("delegateLoginV2 supervisor contact not found", primary.id, {staffDocs: docs.length});
+      return fallback;
+    }
     return {supervisorName: contact.name || primary.supervisorName, supervisorPhone: contact.phone};
   } catch (error) {
-    const code = (error as {code?: unknown})?.code;
-    console.error("delegateLoginV2 supervisor contact lookup failed", primary.id, {
-      code: code == null ? "" : String(code),
-      message: error instanceof Error ? error.message.slice(0, 200) : "",
-    });
+    // TAS-466 rule: the code only, never the error text (it can echo the phone or ID).
+    console.error("delegateLoginV2 supervisor contact lookup failed", primary.id, describeQueryError(error));
     return fallback;
   }
 }
@@ -494,8 +497,8 @@ async function loadOpenUnbindRequests(
         createdAtMs: createdAtMillis(doc.data().createdAt),
       }))
       .filter((request) => request.status === "pending" || request.status === "approved");
-  } catch {
-    console.error("delegateLoginV2 unbind lookup failed");
+  } catch (error) {
+    console.error("delegateLoginV2 unbind lookup failed", describeQueryError(error));
     return [];
   }
 }
@@ -668,7 +671,9 @@ async function paginatedDelegatesEqual(
       last = snap.docs[snap.docs.length - 1];
     }
   } catch (error) {
-    console.error("delegateLoginV2 query failed", field);
+    // TAS-466: code + a fixed reason only, never error.message (it may
+    // echo the phone or national ID being searched).
+    console.error("delegateLoginV2 query failed", field, describeQueryError(error));
   }
   return out;
 }

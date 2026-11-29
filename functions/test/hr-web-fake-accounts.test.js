@@ -42,6 +42,11 @@ function memoryAuth(initial = {}) {
       updates.push({uid, patch});
       users.set(uid, {...users.get(uid), ...patch});
     },
+    claimWrites: [],
+    async setCustomUserClaims(uid, claims) {
+      this.claimWrites.push({uid, claims});
+      users.set(uid, {...users.get(uid), customClaims: {...claims}});
+    },
     async deleteUser(uid) {
       users.delete(uid);
     },
@@ -606,4 +611,68 @@ test("reset-device-bindings clears only the fake delegates' own docs", async () 
   assert.equal(store.get(targets[1].updates[0]).boundDeviceId, "");
   assert.equal(store.get(targets[1].updates[0]).isDeviceLocked, false);
   assert.throws(() => lib.parseArgs(["--project", "tashil-dev", "--reset-device-bindings", "--cleanup"]));
+});
+
+
+// TAS-473: fake delegates get role "delegate" merged into their claims.
+test("TAS-473: ensureFakeDelegateClaim merges, skips, refuses", async () => {
+  const lib = require("../scripts/hr-web-fake-accounts-lib");
+  const del = {uid: "seed-fake-del-alpha-3", role: "delegate"};
+  const auth = memoryAuth({
+    "seed-fake-del-alpha-3": {email: "a3@example.com"},
+    "seed-fake-del-alpha-1": {email: "a1@example.com", customClaims: {role: "delegate", delegateIds: ["x"], companyId: "c"}},
+    "seed-fake-del-alpha-2": {email: "a2@example.com", customClaims: {delegateIds: ["y"], deviceId: "d"}},
+    "seed-fake-del-alpha-4": {email: "a4@example.com", customClaims: {role: "super-admin"}},
+  });
+  // New account: role added.
+  assert.equal(await lib.ensureFakeDelegateClaim(auth, del), true);
+  assert.deepEqual(auth.users.get(del.uid).customClaims, {role: "delegate"});
+  // Already delegate with full claims: nothing written, nothing lost.
+  assert.equal(await lib.ensureFakeDelegateClaim(auth, {uid: "seed-fake-del-alpha-1", role: "delegate"}), false);
+  assert.deepEqual(auth.users.get("seed-fake-del-alpha-1").customClaims, {role: "delegate", delegateIds: ["x"], companyId: "c"});
+  // Claims without a role: merged, the login's keys stay.
+  assert.equal(await lib.ensureFakeDelegateClaim(auth, {uid: "seed-fake-del-alpha-2", role: "delegate"}), true);
+  assert.deepEqual(auth.users.get("seed-fake-del-alpha-2").customClaims, {delegateIds: ["y"], deviceId: "d", role: "delegate"});
+  // Another role: refuse.
+  await assert.rejects(() => lib.ensureFakeDelegateClaim(auth, {uid: "seed-fake-del-alpha-4", role: "delegate"}), /refusing/);
+  // Staff and non-seed uids: never touched.
+  assert.equal(await lib.ensureFakeDelegateClaim(auth, {uid: "seed-fake-hr-alpha", role: "hr"}), false);
+  assert.equal(await lib.ensureFakeDelegateClaim(auth, {uid: "real-delegate", role: "delegate"}), false);
+  assert.equal(auth.claimWrites.length, 2);
+});
+
+test("TAS-473: a failed claim write after create keeps the password in the ledger and a re-run fixes it", async () => {
+  const lib = require("../scripts/hr-web-fake-accounts-lib");
+  const plan = lib.buildPlan();
+  const db = {data: new Map(), async get(p) { return this.data.get(p) || null; }, async set(p, d) { this.data.set(p, d); }};
+  const auth = memoryAuth();
+  let fail = true;
+  const realSet = auth.setCustomUserClaims.bind(auth);
+  auth.setCustomUserClaims = async (uid, claims) => {
+    if (fail) throw new Error("claims down");
+    return realSet(uid, claims);
+  };
+  const ledgers = [];
+  let n = 0;
+  await assert.rejects(() => lib.applySeed({
+    plan, db, auth, rotatePasswords: false,
+    generatePassword: () => `pw-${++n}`,
+    previousLedger: null, serverTimestamp: () => "ts",
+    onProgress: (l) => ledgers.push(l),
+  }), /claims down/);
+  const firstDelegate = plan.accounts.find((a) => a.role === "delegate");
+  const last = JSON.stringify(ledgers[ledgers.length - 1]);
+  assert.ok(last.includes(firstDelegate.uid), "the password of the created delegate is in the ledger");
+  fail = false;
+  const res = await lib.applySeed({
+    plan, db, auth, rotatePasswords: false,
+    generatePassword: () => `pw-${++n}`,
+    previousLedger: ledgers[ledgers.length - 1], serverTimestamp: () => "ts",
+  });
+  const delegates = plan.accounts.filter((a) => a.role === "delegate" && a.uid.startsWith("seed-fake-del-"));
+  for (const d of delegates) assert.equal(auth.users.get(d.uid).customClaims.role, "delegate", d.uid);
+  for (const s of plan.accounts.filter((a) => a.role !== "delegate")) {
+    assert.equal(auth.users.get(s.uid).customClaims, undefined, s.uid);
+  }
+  assert.equal(res.summary.claimsSet, delegates.length);
 });

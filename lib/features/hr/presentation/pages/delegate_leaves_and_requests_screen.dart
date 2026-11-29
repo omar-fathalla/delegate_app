@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
@@ -913,9 +914,9 @@ class _DelegateLeavesAndRequestsScreenState
           .delete();
 
       messenger.showSnackBar(SnackBar(content: Text(l10n.requestCancelled)));
-    } catch (e) {
+    } catch (e, st) {
       messenger.showSnackBar(
-        SnackBar(content: Text(l10n.cancelRequestFailed(e))),
+        SnackBar(content: Text(l10n.cancelRequestFailed(reportProblemCode(e, st, 'cancelRequest')))),
       );
     }
   }
@@ -1221,10 +1222,10 @@ class _DelegateLeavesAndRequestsScreenState
                   SnackBar(content: Text(l10n.requestSent)),
                 );
               }
-            } catch (e) {
+            } catch (e, st) {
               setDlgState(() => isSubmitting = false);
               if (context.mounted) {
-                showTashilSnackBar(context, l10n.sendRequestFailed(e));
+                showTashilSnackBar(context, l10n.sendRequestFailed(reportProblemCode(e, st, 'sendRequest')));
               }
             }
           }

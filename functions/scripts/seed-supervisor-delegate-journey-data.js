@@ -2,14 +2,19 @@
 /**
  * TAS-415: fixed fake data for the supervisor delegate Maestro journey
  * (maestro/flows/dev-delegate-supervisor-*.yaml) on tashil-dev ONLY.
- * Account: seed beta-4 (seed-fake-del-beta-4, position Supervisor in
- * seed-fake-co-beta), on the Android emulator (docs/DEV_ENVIRONMENT.md).
+ * Account: seed beta-4 (seed-fake-del-beta-4 in seed-fake-co-beta), on the
+ * Android emulator (docs/DEV_ENVIRONMENT.md).
+ *
+ * TAS-434 (user decision 2026-11-28): there is no "supervisor delegate".
+ * beta-4 is now a plain delegate (position Promoter), and the journey checks
+ * it is treated as one: the two photos below by beta 1 and beta 2 must NOT
+ * show in its monthly report (no manager view).
  *
  * Every write has a fixed id and seedTag `journey-tas415`, so a rerun resets
  * instead of adding. It writes two field photos this month by two other beta
  * delegates on the approved fake permission seed-fake-tas392-pp3, so the
- * monthly photo report shows the manager view (active delegates, «حسب
- * المندوب») with more than one delegate. Nothing is deleted.
+ * company has other delegates' photos this month that a plain delegate must
+ * not see. Nothing is deleted.
  *
  *   node scripts/seed-supervisor-delegate-journey-data.js --project tashil-dev
  *   node scripts/seed-supervisor-delegate-journey-data.js --project tashil-dev --apply
@@ -49,8 +54,11 @@ async function main() {
 
   const company = `organizations/${ORG}/companies/${CO}`;
   const sup = await db.doc(`${company}/delegates/${SUPERVISOR}`).get();
-  if (!sup.exists || String(sup.get("position")) !== "Supervisor") {
-    throw new Error(`missing fake supervisor ${SUPERVISOR}; run hr-web-fake-accounts.js --apply first`);
+  if (!sup.exists) {
+    throw new Error(`missing fake delegate ${SUPERVISOR}; run hr-web-fake-accounts.js --apply first`);
+  }
+  if (String(sup.get("position")) !== "Promoter") {
+    throw new Error(`${SUPERVISOR} position is ${sup.get("position")}, expected Promoter (TAS-434); rerun hr-web-fake-accounts.js --apply`);
   }
   const pp = db.doc(`${company}/photo_permissions/${PERMISSION}`);
   const perm = await pp.get();

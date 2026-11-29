@@ -24,12 +24,16 @@ import {
   alreadyApplied,
   approverRoleFromClaims,
   boundDelegateId,
+  boundProfileFields,
   checkRequest,
+  liveNationalId,
   orgAllowed,
   parseInput,
   planActivation,
   reasonMessage,
   requestUrlMap,
+  subscriptionAmountFix,
+  subscriptionBound,
 } from "./approve_delegate_documents_logic";
 
 const opts = {timeoutSeconds: 60, memory: "256MB" as const};
@@ -87,14 +91,18 @@ export const approveDelegateDocuments = functions
         .collection("delegates").doc(delegateId));
       const supUid = typeof req.supervisorUid === "string" ? req.supervisorUid.trim() : "";
       const needSup = organizationUIDs.some((o) => !orgAllowed(o, req, ""));
-      const [docSnaps, supSnap] = await Promise.all([
+      const isAddOrg = (typeof req.requestType === "string" ? req.requestType.trim() : "") === "add_organization";
+      const [docSnaps, supSnap, ownSnap] = await Promise.all([
         Promise.all(refs.map((r) => tx.get(r))),
         needSup && supUid ? tx.get(db.collection("users").doc(supUid)) : Promise.resolve(null),
+        isAddOrg
+          ? tx.get(db.collectionGroup("delegates").where("uid", "==", delegateId).limit(25))
+          : Promise.resolve(null),
       ]);
       const docs = docSnaps.map((s) => (s.exists ? (s.data() || {}) : null));
 
       if (alreadyApplied(requestId, req, docs)) {
-        return {ok: true, alreadyApproved: true, activated: 0, flipped: 0};
+        return {ok: true, alreadyApproved: true, activated: 0, flipped: 0, stamped: 0};
       }
       const reqOk = checkRequest(role, callerUid, requestId, req);
       if (!reqOk.ok) fail(reqOk.reason);
@@ -102,26 +110,55 @@ export const approveDelegateDocuments = functions
       const supOrg = String(supSnap?.data()?.organizationUID ?? "").trim();
       const urls = requestUrlMap(req);
       const reviewedAt = new Date().toISOString();
+      const targetPaths = new Set(refs.map((r) => r.path));
+      const requestNid = typeof req.nationalId === "string" ? req.nationalId.trim() : "";
+      const nationalId = isAddOrg
+        ? liveNationalId(
+          (ownSnap?.docs ?? []).filter((d) => !targetPaths.has(d.ref.path)).map((d) => d.data() || {}),
+          requestNid)
+        : requestNid;
       const updates: Array<[admin.firestore.DocumentReference, admin.firestore.UpdateData<admin.firestore.DocumentData>]> = [];
       let flipped = 0;
+      let stamped = 0;
       for (let i = 0; i < refs.length; i++) {
         const org = organizationUIDs[i];
         if (!orgAllowed(org, req, supOrg)) fail("org_not_in_request", {organizationUID: org});
         const d = docs[i];
         if (!d) fail("delegate_not_found", {organizationUID: org});
-        const plan = planActivation(org, companyUID, requestId, d, urls, reviewerName, reviewedAt);
+        const plan = planActivation(org, companyUID, requestId, d, urls, reviewerName, reviewedAt,
+          {addOrganization: isAddOrg});
         if (!plan.ok) fail(plan.reason, {organizationUID: org, documentKey: plan.documentKey ?? null});
+        if ("skip" in plan) continue;
+        if ("stamp" in plan) {
+          updates.push([refs[i], {...plan.stamp, updatedAt: FieldValue.serverTimestamp()}]);
+          stamped++;
+          continue;
+        }
+        if (!subscriptionBound(requestId, req, d)) fail("subscription_mismatch", {organizationUID: org});
         flipped += plan.flipped;
-        updates.push([refs[i], {...plan.update, updatedAt: FieldValue.serverTimestamp()}]);
+        const bound = boundProfileFields(req, nationalId, d, urls);
+        const u: admin.firestore.UpdateData<admin.firestore.DocumentData> = {
+          ...bound.set,
+          ...plan.update,
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+        for (const f of bound.del) u[f] = FieldValue.delete();
+        const amount = subscriptionAmountFix(req, d);
+        if (amount !== null) u["subscription.amountDue"] = amount;
+        updates.push([refs[i], u]);
       }
       for (const [ref, u] of updates) tx.update(ref, u);
       tx.update(reqRef, {
         status: "approved",
         reviewedBy: reviewerName,
         reviewedAt,
+        // N-9: the live national ID the add_organization approval used.
+        ...(isAddOrg && nationalId ? {nationalId, nationalityID: nationalId} : {}),
         updatedAt: FieldValue.serverTimestamp(),
       });
-      console.log("approveDelegateDocuments", {requestId, role, activated: updates.length, flipped});
-      return {ok: true, alreadyApproved: false, activated: updates.length, flipped};
+      // TAS-491: autoLinked targets only get the binding stamped (not activated).
+      const activated = updates.length - stamped;
+      console.log("approveDelegateDocuments", {requestId, role, activated, flipped, stamped});
+      return {ok: true, alreadyApproved: false, activated, flipped, stamped};
     });
   });

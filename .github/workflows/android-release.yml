@@ -81,7 +81,15 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # TAS-468: same pin as ci.yml; the lock needs Dart >= 3.12.
+          flutter-version: '3.50.1'
           channel: 'stable'
+
+      # TAS-468: flutter_local_notifications 23 builds against compileSdk 37.
+      - name: Install Android SDK platform 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0"
+          test -d "$ANDROID_HOME/platforms/android-37.0" || test -d "$ANDROID_HOME/platforms/android-37"
 
       # 3. جلب المكتبات
       - name: Install dependencies

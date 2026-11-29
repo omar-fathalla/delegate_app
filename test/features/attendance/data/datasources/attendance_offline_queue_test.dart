@@ -103,4 +103,50 @@ void main() {
     expect(prefs.containsKey('cachedAttendance_d1'), isFalse);
     expect(queue.pending('d1').map((a) => a.id), ['k1']);
   });
+
+  // TAS-422: the scanned QR rides inside `checkIn`, no new queue field.
+  test('a queued check-in keeps its QR and sends it as `qr`', () async {
+    const qr = {
+      'v': 2,
+      'branchId': 'b1',
+      'organizationUID': 'o1',
+      'qrVersion': 3,
+      'sig': 'fake-sig',
+    };
+    final a = checkIn('k1');
+    await queue.add(
+      OfflineAttendanceAction(
+        id: a.id,
+        kind: a.kind,
+        delegateId: a.delegateId,
+        attendanceId: a.attendanceId,
+        lat: a.lat,
+        lng: a.lng,
+        capturedAtMs: a.capturedAtMs,
+        timeTrusted: a.timeTrusted,
+        checkIn: {...a.checkIn, 'qr': qr},
+      ),
+    );
+    final data = queue.pending('d1').single.toCallableData();
+    expect(data['qr'], qr);
+    expect(data['requestId'], 'k1');
+    expect(data['offline'], isTrue);
+  });
+
+  test('an item queued before TAS-422 (no qr) still reads and sends', () async {
+    SharedPreferences.setMockInitialValues({
+      '${offlineAttendanceQueuePrefix}d1': <String>[
+        '{"id":"old1","kind":"check_in","delegateId":"d1","attendanceId":"old1",'
+            '"lat":30.04,"lng":31.23,"capturedAtMs":1000,"timeTrusted":true,'
+            '"checkIn":{"organizationId":"o1","companyId":"c1","branchId":"b1"}}',
+      ],
+    });
+    final q = AttendanceOfflineQueueImpl(
+      sharedPreferences: await SharedPreferences.getInstance(),
+    );
+    final data = q.pending('d1').single.toCallableData();
+    expect(data['requestId'], 'old1');
+    expect(data['branchId'], 'b1');
+    expect(data.containsKey('qr'), isFalse);
+  });
 }
