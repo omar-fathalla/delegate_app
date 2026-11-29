@@ -99,5 +99,8 @@ describe("requestId (idempotency)", () => {
     assert.ok(!isSameSupervisorPenalty({...doc, createdById: "s2"}, doc));
     assert.ok(!isSameSupervisorPenalty({...doc, createdVia: "client"}, doc));
     assert.ok(!isSameSupervisorPenalty({...doc, targetDelegateId: "d9"}, doc));
+    // TAS-580 (Grok on #708): the branch is part of the request too.
+    assert.ok(!isSameSupervisorPenalty({...doc, branchId: "b2", branchName: "فرع تاني"}, doc));
+    assert.ok(!isSameSupervisorPenalty(doc, {...doc, branchId: "b1"}));
   });
 });

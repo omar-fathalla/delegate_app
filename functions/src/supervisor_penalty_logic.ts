@@ -198,7 +198,8 @@ export function isSameSupervisorPenalty(
   existing: Record<string, unknown>,
   expected: Record<string, unknown>,
 ): boolean {
-  const keys = ["createdVia", "createdById", "targetDelegateId", "title", "category", "incidentDescription"];
+  const keys = ["createdVia", "createdById", "targetDelegateId", "title", "category", "incidentDescription",
+    "branchId", "branchName"];
   for (const k of keys) {
     if (String(existing[k] ?? "") !== String(expected[k] ?? "")) return false;
   }

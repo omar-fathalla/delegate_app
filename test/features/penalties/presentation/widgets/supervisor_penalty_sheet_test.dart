@@ -233,6 +233,36 @@ void main() {
     expect(sent[2]['fineAmount'], 50);
   });
 
+  testWidgets('any other failure says retry without closing (TAS-580)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SupervisorPenaltySheet(
+            delegate: _d(),
+            supervisor: sup,
+            submitOverride: (_) async => throw StateError('boom'),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const Key('supervisor_penalty_title')),
+      'تأخير',
+    );
+    await tester.enterText(
+      find.byKey(const Key('supervisor_penalty_amount')),
+      '1',
+    );
+    await tester.tap(find.byKey(const Key('supervisor_penalty_submit')));
+    await tester.pump();
+    expect(
+      find.text('تعذر تسجيل الجزاء. حاول تاني من غير ما تقفل الشاشة.'),
+      findsOneWidget,
+    );
+  });
+
   test('error text per callable code (TAS-567)', () {
     String msg(String code, [String message = '']) =>
         supervisorPenaltyErrorMessage(
