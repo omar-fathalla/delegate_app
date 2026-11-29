@@ -39,6 +39,8 @@ const users = {
 const chainAdmins = {
   oaA: {role: "organization_admin", companyUID: "", organizationUID: "o1"},
   oaB: {role: "organization_admin", companyUID: "", organizationUID: "o2"},
+  mkChain: {role: "marketing", companyUID: "", organizationUID: "o1"},
+  mkOtherCo: {role: "marketing", companyUID: "coB", organizationUID: "o1"},
 };
 const intent = "/databases/(default)/documents/storage_upload_intents/dlgA";
 const mocks = [
@@ -95,6 +97,10 @@ add("get oaA receipt (requestOrganizationUIDs)", "ALLOW", "oaA", "delegate_subsc
 add("get oaB delegate photo", "DENY", "oaB", "delegate_documents/dlgA/x.png", "get");
 add("get oaB receipt", "DENY", "oaB", "delegate_subscription_receipts/dlgA/x.png", "get");
 add("delete oaA delegate photo", "DENY", "oaA", "delegate_documents/dlgA/x.png", "delete");
+// Codex review: chain-wide marketing reads; marketing bound to another
+// company in the chain does not (no copy of the delegate in coB).
+add("get mkChain delegate photo", "ALLOW", "mkChain", "delegate_documents/dlgA/x.png", "get");
+add("get mkOtherCo delegate photo", "DENY", "mkOtherCo", "delegate_documents/dlgA/x.png", "get");
 add("create oaA delegate photo", "DENY", "oaA", "delegate_documents/dlgA/y.png", "create", res);
 // Top-level listings would show every tenant's folder ids.
 add("list caB delegate_documents", "DENY", "caB", "delegate_documents", "list");

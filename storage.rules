@@ -296,8 +296,14 @@ service firebase.storage {
       let r = u.get('role', '');
       let org = u.get('organizationUID', '');
       let co = u.get('companyUID', '');
+      // Codex review (TAS-447, company isolation in AGENTS.md): marketing
+      // bound to a company reads only folders that also have a copy in its
+      // company; chain-wide marketing (no companyUID) keeps the chain read.
+      // Narrower than firestore.rules canReadNestedDelegate (chain-wide for
+      // every marketing account); that one is a separate ticket.
       return (org != '' && org in intent.get('readOrganizationUIDs', [])
-          && (storageOrgAdminRole(r) || storageMarketingRole(r)))
+          && (storageOrgAdminRole(r)
+            || (storageMarketingRole(r) && (co == '' || co in intent.get('readCompanyUIDs', [])))))
         || (org != '' && org in intent.get('requestOrganizationUIDs', []) && storageRequestChainAdminRole(r))
         || (co != '' && co in intent.get('readCompanyUIDs', []) && r in [
           'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',

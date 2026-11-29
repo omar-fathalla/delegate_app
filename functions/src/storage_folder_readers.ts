@@ -26,44 +26,57 @@ function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-/** Recompute and store the read lists for one folder. Returns true if it wrote. */
+/** Recompute and store the read lists for one folder. */
 export async function syncFolderReaders(
   db: FirebaseFirestore.Firestore,
   folderId: string,
   opts: {dryRun?: boolean} = {},
-): Promise<{wrote: boolean; readers: ReturnType<typeof computeFolderReaders>}> {
-  const [copiesSnap, reqSnap, intentSnap, cfgSnap] = await Promise.all([
-    db.collectionGroup("delegates").where("uid", "==", folderId).limit(MAX_READERS).get(),
-    db.collection("delegate_requests").doc(folderId).get(),
-    db.collection("storage_upload_intents").doc(folderId).get(),
-    db.collection("config").doc("subscriptions").get(),
-  ]);
-  const free = cfgSnap.data()?.freeChainOrgUids;
-  const copies: DelegateCopy[] = [];
-  for (const d of copiesSnap.docs) {
-    const c = copyFromPath(d.ref.path);
-    if (c) copies.push(c);
-  }
-  const readers = computeFolderReaders(copies, reqSnap.exists ? (reqSnap.data() || {}) : null,
-    Array.isArray(free) ? free.filter((v): v is string => typeof v === "string") : []);
-  const empty = readers.readOrganizationUIDs.length === 0 && readers.readCompanyUIDs.length === 0
-    && readers.requestOrganizationUIDs.length === 0;
-  if ((empty && !intentSnap.exists) || sameReaders(intentSnap.data(), readers)) {
-    return {wrote: false, readers};
-  }
-  if (!opts.dryRun) {
-    await intentSnap.ref.set({
-      ...readers,
-      readersSyncedAt: FieldValue.serverTimestamp(),
-    }, {merge: true});
-  }
-  return {wrote: true, readers};
+): Promise<{wrote: boolean; truncated: boolean; readers: ReturnType<typeof computeFolderReaders>}> {
+  // Codex review: read every source and write the result in ONE transaction,
+  // so a slow sync that read an old copy set cannot overwrite a newer one
+  // (the transaction retries when a source changed). One more than the cap
+  // is read so an overflow is reported, not silently cut.
+  const intentRef = db.collection("storage_upload_intents").doc(folderId);
+  const copiesQ = db.collectionGroup("delegates").where("uid", "==", folderId).limit(MAX_READERS + 1);
+  return db.runTransaction(async (tx) => {
+    const [copiesSnap, reqSnap, intentSnap, cfgSnap] = await Promise.all([
+      tx.get(copiesQ),
+      tx.get(db.collection("delegate_requests").doc(folderId)),
+      tx.get(intentRef),
+      tx.get(db.collection("config").doc("subscriptions")),
+    ]);
+    const truncated = copiesSnap.size > MAX_READERS;
+    const free = cfgSnap.data()?.freeChainOrgUids;
+    const copies: DelegateCopy[] = [];
+    for (const d of copiesSnap.docs.slice(0, MAX_READERS)) {
+      const c = copyFromPath(d.ref.path);
+      if (c) copies.push({...c, status: d.get("status")});
+    }
+    const readers = computeFolderReaders(copies, reqSnap.exists ? (reqSnap.data() || {}) : null,
+      Array.isArray(free) ? free.filter((v): v is string => typeof v === "string") : []);
+    const empty = readers.readOrganizationUIDs.length === 0 && readers.readCompanyUIDs.length === 0
+      && readers.requestOrganizationUIDs.length === 0;
+    const stored = intentSnap.data();
+    if (((empty && !intentSnap.exists) || sameReaders(stored, readers))
+      && (stored?.readersTruncated === true) === truncated) {
+      return {wrote: false, truncated, readers};
+    }
+    if (!opts.dryRun) {
+      tx.set(intentRef, {
+        ...readers,
+        readersTruncated: truncated,
+        readersSyncedAt: FieldValue.serverTimestamp(),
+      }, {merge: true});
+    }
+    return {wrote: true, truncated, readers};
+  });
 }
 
 async function syncLogged(folderId: string, source: string): Promise<null> {
   if (!folderId || folderId.includes("/")) return null;
   try {
-    await syncFolderReaders(admin.firestore(), folderId);
+    const r = await syncFolderReaders(admin.firestore(), folderId);
+    if (r.truncated) functions.logger.warn("syncFolderReaders truncated", {folderId, source});
   } catch (e) {
     functions.logger.error("syncFolderReaders failed", {folderId, source, message: String(e)});
     throw e;
@@ -71,29 +84,63 @@ async function syncLogged(folderId: string, source: string): Promise<null> {
   return null;
 }
 
-export const syncDelegateFolderReaders = functions.firestore
+// Grok review: retry on failure (the merge is idempotent), so one timeout
+// does not leave a folder without its read lists.
+const retrying = functions.runWith({failurePolicy: true});
+
+export const syncDelegateFolderReaders = retrying.firestore
   .document("organizations/{orgId}/companies/{companyId}/delegates/{delegateId}")
   .onWrite(async (change, context) => {
     const before = change.before.exists ? (change.before.data() || {}) : {};
     const after = change.after.exists ? (change.after.data() || {}) : {};
-    // The lists depend on the copy's path (fixed) and its uid only: an
-    // update that keeps the uid changes nothing (saves the query + 3 gets
-    // on a path many triggers write to).
-    if (change.before.exists && change.after.exists && str(before.uid) === str(after.uid)) return null;
+    // The lists depend on the copy's path (fixed), its uid and whether it is
+    // still a pending placeholder: skip writes that change none of them.
+    const placeholder = (d: FirebaseFirestore.DocumentData) => {
+      const st = typeof d.status === "string" ? d.status.trim().toLowerCase() : "";
+      return st === "pending" || st === "";
+    };
+    if (change.before.exists && change.after.exists && str(before.uid) === str(after.uid)
+      && placeholder(before) === placeholder(after)) return null;
     const ids = new Set([str(before.uid), str(after.uid), str(context.params.delegateId)].filter(Boolean));
     for (const id of ids) await syncLogged(id, "delegate");
     return null;
   });
 
-export const syncRequestFolderReaders = functions.firestore
+export const syncRequestFolderReaders = retrying.firestore
   .document("delegate_requests/{requestId}")
   .onWrite(async (change, context) => {
     const before = change.before.exists ? (change.before.data() || {}) : {};
     const after = change.after.exists ? (change.after.data() || {}) : {};
-    const same = (k: string) => JSON.stringify(before[k] ?? null) === JSON.stringify(after[k] ?? null);
-    if (change.before.exists && change.after.exists
-      && same("organizationUID") && same("organizationId")) {
-      return null;
-    }
+    const keyOf = (d: FirebaseFirestore.DocumentData) => JSON.stringify([
+      Object.prototype.hasOwnProperty.call(d, "organizationUID"), d.organizationUID ?? null, d.organizationId ?? null,
+      Object.prototype.hasOwnProperty.call(d, "companyUID"), d.companyUID ?? null, d.companyId ?? null,
+    ]);
+    if (change.before.exists && change.after.exists && keyOf(before) === keyOf(after)) return null;
     return syncLogged(str(context.params.requestId), "request");
+  });
+
+/**
+ * Codex review: Firestore reads config/subscriptions.freeChainOrgUids live
+ * (isBaseChainOrg). When the list changes, re-sync every request folder of
+ * the chains that were added or removed, so a new free chain's admin loses
+ * the receipt read at once and a removed one gets it back.
+ */
+export const syncFreeChainFolderReaders = retrying.firestore
+  .document("config/subscriptions")
+  .onWrite(async (change) => {
+    const list = (d: FirebaseFirestore.DocumentData | undefined): Set<string> => {
+      const raw: unknown = d?.freeChainOrgUids;
+      return new Set(Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : []);
+    };
+    const before = list(change.before.data());
+    const after = list(change.after.data());
+    const changed = [...before, ...after].filter((o) => before.has(o) !== after.has(o));
+    const db = admin.firestore();
+    for (const org of changed) {
+      for (const field of ["organizationUID", "organizationId"]) {
+        const snap = await db.collection("delegate_requests").where(field, "==", org).select().get();
+        for (const d of snap.docs) await syncLogged(d.id, "free_chains");
+      }
+    }
+    return null;
   });

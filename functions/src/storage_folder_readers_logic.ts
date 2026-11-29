@@ -22,12 +22,16 @@ export interface DelegateCopy {
   /** organizations/{org}/companies/{co}/delegates/{id} path segments. */
   organizationUID: string;
   companyUID: string;
+  /** The copy's status; a pending copy is only a placeholder. */
+  status?: unknown;
 }
 
 export interface RequestOwner {
   organizationUID?: unknown;
   /** Older requests; delegateRequestReadOk falls back to it. */
   organizationId?: unknown;
+  companyUID?: unknown;
+  companyId?: unknown;
 }
 
 export interface FolderReaders {
@@ -59,23 +63,51 @@ function uniqSorted(values: string[]): string[] {
 }
 
 /**
+ * firestore.rules delegateRequestReadOk: d.get('organizationUID',
+ * d.get('organizationId', '')). The fallback applies only when the key is
+ * absent; a present but empty / null / non-string value is no chain.
+ */
+export function requestChain(request: RequestOwner): string {
+  if (Object.prototype.hasOwnProperty.call(request, "organizationUID")) return str(request.organizationUID);
+  return str(request.organizationId);
+}
+
+function requestCompany(request: RequestOwner): string {
+  if (Object.prototype.hasOwnProperty.call(request, "companyUID")) return str(request.companyUID);
+  return str(request.companyId);
+}
+
+function isPlaceholder(status: unknown): boolean {
+  const s = typeof status === "string" ? status.trim().toLowerCase() : "";
+  return s === "pending" || s === "";
+}
+
+/**
  * Readers from the delegate's copies (path ids) and its request, if any.
- * freeChainOrgUids (config/subscriptions) are left out of the request list:
- * Firestore does not let a free chain's admin read the request.
+ *
+ * Codex review (TAS-447): company staff may create a pending placeholder
+ * copy for any uid in their own company, so a pending (or status-less) copy
+ * only counts when its company is the request's company (the normal
+ * registration). A copy that is active / suspended / inactive / rejected
+ * got there through an approval (Admin SDK or the approver rules) and
+ * counts. freeChainOrgUids (config/subscriptions) are left out of the
+ * request list: Firestore does not let a free chain's admin read the request.
  */
 export function computeFolderReaders(
   copies: DelegateCopy[],
   request: RequestOwner | null,
   freeChainOrgUids: string[] = [],
 ): FolderReaders {
+  const reqCo = request ? requestCompany(request) : "";
   const orgs: string[] = [];
   const cos: string[] = [];
   for (const c of copies) {
+    const co = str(c.companyUID);
+    if (isPlaceholder(c.status) && (!reqCo || co !== reqCo)) continue;
     orgs.push(str(c.organizationUID));
-    cos.push(str(c.companyUID));
+    cos.push(co);
   }
-  // Same as delegateRequestReadOk: organizationUID, else organizationId.
-  const reqOrg = request ? (str(request.organizationUID) || str(request.organizationId)) : "";
+  const reqOrg = request ? requestChain(request) : "";
   const free = new Set(freeChainOrgUids.map(str));
   return {
     readOrganizationUIDs: uniqSorted(orgs),

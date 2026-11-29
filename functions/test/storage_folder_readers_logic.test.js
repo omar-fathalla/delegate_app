@@ -6,9 +6,9 @@ const L = require("../lib/storage_folder_readers_logic");
 
 test("every copy's chain and company, sorted and unique", () => {
   const r = L.computeFolderReaders([
-    {organizationUID: "o2", companyUID: "coB"},
-    {organizationUID: "o1", companyUID: "coA"},
-    {organizationUID: "o1", companyUID: "coA2"},
+    {organizationUID: "o2", companyUID: "coB", status: "active"},
+    {organizationUID: "o1", companyUID: "coA", status: "active"},
+    {organizationUID: "o1", companyUID: "coA2", status: "suspended"},
   ], null);
   assert.deepEqual(r, {readOrganizationUIDs: ["o1", "o2"], readCompanyUIDs: ["coA", "coA2", "coB"],
     requestOrganizationUIDs: []});
@@ -30,7 +30,7 @@ test("junk values are dropped (non-strings, empty, slashes)", () => {
 });
 
 test("lists are capped", () => {
-  const copies = Array.from({length: 30}, (_, i) => ({organizationUID: `o${String(i).padStart(2, "0")}`, companyUID: "c"}));
+  const copies = Array.from({length: 30}, (_, i) => ({organizationUID: `o${String(i).padStart(2, "0")}`, companyUID: "c", status: "active"}));
   assert.equal(L.computeFolderReaders(copies, null).readOrganizationUIDs.length, L.MAX_READERS);
 });
 
@@ -50,4 +50,34 @@ test("sameReaders skips an unchanged write", () => {
 test("an older request with organizationId only (delegateRequestReadOk fallback)", () => {
   assert.deepEqual(L.computeFolderReaders([], {organizationId: "o4"}).requestOrganizationUIDs, ["o4"]);
   assert.deepEqual(L.computeFolderReaders([], {organizationUID: "o1", organizationId: "o4"}).requestOrganizationUIDs, ["o1"]);
+});
+
+test("Codex: a pending placeholder copy in another company grants nothing", () => {
+  const r = L.computeFolderReaders([
+    {organizationUID: "o1", companyUID: "coA", status: "active"},
+    {organizationUID: "o9", companyUID: "coX", status: "pending"},
+    {organizationUID: "o8", companyUID: "coY"},
+  ], {organizationUID: "o1", companyUID: "coA"});
+  assert.deepEqual(r.readOrganizationUIDs, ["o1"]);
+  assert.deepEqual(r.readCompanyUIDs, ["coA"]);
+});
+
+test("a pending copy in the request's own company counts (normal registration)", () => {
+  const r = L.computeFolderReaders([{organizationUID: "o1", companyUID: "coA", status: "Pending"}],
+    {organizationUID: "o1", companyUID: "coA"});
+  assert.deepEqual(r.readCompanyUIDs, ["coA"]);
+});
+
+test("approved states count without a request", () => {
+  for (const status of ["active", "suspended", "inactive", "rejected"]) {
+    assert.deepEqual(L.computeFolderReaders([{organizationUID: "o1", companyUID: "coA", status}], null).readCompanyUIDs, ["coA"], status);
+  }
+  assert.deepEqual(L.computeFolderReaders([{organizationUID: "o1", companyUID: "coA", status: "pending"}], null).readCompanyUIDs, []);
+});
+
+test("Codex: request chain follows delegateRequestReadOk (fallback only when the key is absent)", () => {
+  assert.equal(L.requestChain({organizationUID: "", organizationId: "o4"}), "");
+  assert.equal(L.requestChain({organizationUID: null, organizationId: "o4"}), "");
+  assert.equal(L.requestChain({organizationId: "o4"}), "o4");
+  assert.equal(L.requestChain({organizationUID: "o1", organizationId: "o4"}), "o1");
 });

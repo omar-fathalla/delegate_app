@@ -96,6 +96,10 @@ const FIELDS = {
 //   to compare; TAS-434 removes that read in Firestore too).
 const KNOWN_GAP = new Set([
   "reader-only intent: delegates.profileImagePath|supCoA",
+  // Codex review (company isolation): marketing bound to another company
+  // reads only where the delegate also has a copy in its company. Firestore
+  // still lets it read the chain (canReadNestedDelegate); separate ticket.
+  "reader-only intent: delegates.profileImagePath|mkA2",
   "legacy intent without lists: delegates.profileImagePath|orgAdm",
   "legacy intent without lists: delegates.profileImagePath|mkA",
   "legacy intent without lists: delegates.profileImagePath|mkA2",
