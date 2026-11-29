@@ -13,6 +13,7 @@ import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/profile/data/delegate_chain_copies.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -378,17 +379,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
       // 2. تحديث وثيقة المندوب/المشرف في الشركات والمنظمات
       if (delegate != null && delegate.companyUID.isNotEmpty) {
-        final orgsSnap = await firestore.collection('organizations').get();
-        for (final orgDoc in orgsSnap.docs) {
-          final delRef = firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(delegate.companyUID)
-              .collection('delegates')
-              .doc(delegate.uid);
-          final check = await delRef.get();
-          if (check.exists) {
+        // TAS-536: every chain copy read in parallel, same docs as before.
+        final copies = await findDelegateChainCopies(
+          firestore,
+          companyUID: delegate.companyUID,
+          uid: delegate.uid,
+        );
+        await Future.wait(
+          copies.map((check) {
             // Docs-pending: a re-upload from this screen is always
             // 'pending' until a supervisor / admin approves it; other
             // entries are copied exactly as stored.
@@ -398,8 +396,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               newUrl: downloadUrl,
               newPath: photoPath,
             );
-
-            await delRef.set({
+            return check.reference.set({
               'profileImageUrl': downloadUrl,
               'personalPhotoURL': downloadUrl,
               'photoURL': downloadUrl,
@@ -407,8 +404,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               'documents': updatedDocs,
               'updatedAt': FieldValue.serverTimestamp(),
             }, SetOptions(merge: true));
-          }
-        }
+          }),
+        );
       }
 
       // 1b. users doc is written after the delegate doc so a denied write
@@ -527,20 +524,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       }
 
       if (delegate != null && delegate.companyUID.isNotEmpty) {
-        final orgsSnap = await firestore.collection('organizations').get();
-        for (final orgDoc in orgsSnap.docs) {
-          final delRef = firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(delegate.companyUID)
-              .collection('delegates')
-              .doc(delegate.uid);
-          final check = await delRef.get();
-          if (check.exists) {
+        // TAS-536: every chain copy read in parallel, same docs as before.
+        final copies = await findDelegateChainCopies(
+          firestore,
+          companyUID: delegate.companyUID,
+          uid: delegate.uid,
+        );
+        await Future.wait(
+          copies.map((check) {
             final currentDocs = (check.data()?['documents'] as List<dynamic>?) ?? [];
             final updatedDocs = currentDocs.where((d) => d is Map && d['documentKey'] != 'personalPhoto').toList();
-            await delRef.set({
+            return check.reference.set({
               'profileImageUrl': FieldValue.delete(),
               'personalPhotoURL': FieldValue.delete(),
               'photoURL': FieldValue.delete(),
@@ -548,8 +542,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               'documents': updatedDocs,
               'updatedAt': FieldValue.serverTimestamp(),
             }, SetOptions(merge: true));
-          }
-        }
+          }),
+        );
       }
 
       try {

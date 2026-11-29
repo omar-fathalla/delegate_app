@@ -4,6 +4,7 @@ import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/profile/data/delegate_chain_copies.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -685,20 +686,13 @@ class _ProfileBody extends StatelessWidget {
 
       // 1. Delete from organizations subcollection
       if (delegate.companyUID.isNotEmpty) {
-        final orgsSnap = await firestore.collection('organizations').get();
-        for (final orgDoc in orgsSnap.docs) {
-          final delRef = firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(delegate.companyUID)
-              .collection('delegates')
-              .doc(delegate.uid);
-          final check = await delRef.get();
-          if (check.exists) {
-            await delRef.delete();
-          }
-        }
+        // TAS-536: every chain copy read in parallel, same docs as before.
+        final copies = await findDelegateChainCopies(
+          firestore,
+          companyUID: delegate.companyUID,
+          uid: delegate.uid,
+        );
+        await Future.wait(copies.map((c) => c.reference.delete()));
       }
 
       // 2. CollectionGroup query deletion to ensure no orphan doc exists
@@ -1217,18 +1211,15 @@ class _ProfileBody extends StatelessWidget {
 
       // Update in all organizations where this company & delegate reside
       if (delegate.companyUID.isNotEmpty) {
-        final orgsSnap = await firestore.collection('organizations').get();
-        for (final orgDoc in orgsSnap.docs) {
-          final delRef = firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(delegate.companyUID)
-              .collection('delegates')
-              .doc(delegate.uid);
-          final check = await delRef.get();
-          if (check.exists) {
-            await delRef.set({
+        // TAS-536: every chain copy read in parallel, same docs as before.
+        final copies = await findDelegateChainCopies(
+          firestore,
+          companyUID: delegate.companyUID,
+          uid: delegate.uid,
+        );
+        await Future.wait(
+          copies.map(
+            (check) => check.reference.set({
               ...updateFields,
               'documents': mergeReuploadedDocument(
                 check.data()?['documents'],
@@ -1237,9 +1228,9 @@ class _ProfileBody extends StatelessWidget {
                 newPath: storagePath,
                 approverUid: null,
               ),
-            }, SetOptions(merge: true));
-          }
-        }
+            }, SetOptions(merge: true)),
+          ),
+        );
       }
 
       // TAS-72: update the users doc only when it is the caller's own and
