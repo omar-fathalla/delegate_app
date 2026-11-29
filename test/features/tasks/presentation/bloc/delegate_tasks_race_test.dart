@@ -362,4 +362,81 @@ void main() {
       },
     );
   });
+
+  // TAS-499: a newer load cancels an older one still running.
+  group('two list loads', () {
+    const load = LoadDelegateTasksRequested(
+      organizationId: 'o1',
+      delegateId: 'del-1',
+      companyId: 'c1',
+      delegateRoleName: 'delegate',
+    );
+    late List<Completer<Either<Failure, List<TaskEntity>>>> gates;
+    late DelegateTasksBloc b;
+    final older = [task('old')];
+    final newer = [task('new')];
+
+    setUp(() {
+      gates = [Completer(), Completer(), Completer()];
+      var call = 0;
+      final get = _MockGet();
+      stubPage(get, () => gates[call++].future);
+      b = DelegateTasksBloc(
+        getDelegateTasks: get,
+        updateTaskStatus: _MockStatus(),
+        updateTask: _MockUpdate(),
+        selfId: () => 'del-1',
+      );
+    });
+
+    tearDown(() => b.close());
+
+    test('the older one lands last: the newer list stays', () async {
+      b.add(load);
+      await settle();
+      b.add(load);
+      await settle();
+      gates[1].complete(Right(newer));
+      await settle();
+      gates[0].complete(Right(older));
+      await settle();
+      expect((b.state as DelegateTasksLoaded).tasks.single.uid, 'new');
+    });
+
+    test(
+      'the older one fails after the newer one: no error, list stays',
+      () async {
+        final states = <DelegateTasksState>[];
+        final sub = b.stream.listen(states.add);
+        b.add(load);
+        await settle();
+        b.add(load);
+        await settle();
+        gates[1].complete(Right(newer));
+        await settle();
+        gates[0].complete(const Left(ServerFailure('x')));
+        await settle();
+        expect(states.whereType<DelegateTasksError>(), isEmpty);
+        expect((b.state as DelegateTasksLoaded).tasks.single.uid, 'new');
+        await sub.cancel();
+      },
+    );
+
+    test(
+      'a page load then a list load: the page is dropped (TAS-498 kept)',
+      () async {
+        b.emit(DelegateTasksLoaded(tasks: page1, lastDoc: 'p1-19'));
+        b.add(more); // uses gates[0]
+        await settle();
+        b.add(load); // uses gates[1]
+        await settle();
+        gates[1].complete(Right(newer));
+        await settle();
+        gates[0].complete(Right(page2));
+        await settle();
+        final last = b.state as DelegateTasksLoaded;
+        expect(last.tasks.single.uid, 'new');
+      },
+    );
+  });
 }
