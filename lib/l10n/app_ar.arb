@@ -2268,5 +2268,10 @@
   "delegateMsgDocUploadFailedBody": "اتأكد من النت وجرّب تاني",
   "delegateMsgDocStorageDeniedTitle": "مش قادرين نحفظ الصورة",
   "delegateMsgDocStorageDeniedBody": "المشكلة عندنا، مش منك. كلّم الدعم",
-  "delegateMsgActionOpenSettings": "افتح الإعدادات"
+  "delegateMsgActionOpenSettings": "افتح الإعدادات",
+  "staffContactPhoneTaken": "الرقم ده مسجل على حساب تاني.",
+  "staffContactBadPhone": "اكتب رقم موبايل مصري صحيح.",
+  "staffContactStaffOnly": "تغيير الرقم من هنا للموظفين بس.",
+  "staffContactNoConnection": "مفيش اتصال بالسيرفر، جرّب تاني.",
+  "staffContactUpdateFailed": "حصل خطأ أثناء التحديث، جرّب تاني."
 }

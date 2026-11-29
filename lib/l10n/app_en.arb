@@ -2815,5 +2815,10 @@
   "delegateMsgDocUploadFailedBody": "Check your internet and try again",
   "delegateMsgDocStorageDeniedTitle": "We cannot save the photo",
   "delegateMsgDocStorageDeniedBody": "The problem is on our side, not yours. Call support",
-  "delegateMsgActionOpenSettings": "Open settings"
+  "delegateMsgActionOpenSettings": "Open settings",
+  "staffContactPhoneTaken": "This number is registered to another account.",
+  "staffContactBadPhone": "Enter a valid Egyptian mobile number.",
+  "staffContactStaffOnly": "Only staff can change the number here.",
+  "staffContactNoConnection": "No connection to the server, try again.",
+  "staffContactUpdateFailed": "Something went wrong while updating, try again."
 }

@@ -1,6 +1,7 @@
 // TAS-49: a staff member's phone and email in users/{uid} are set by the
 // updateOwnStaffContact callable, not by the client (the rules refuse it).
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 class StaffContactApi {
   StaffContactApi({FirebaseFunctions? functions})
@@ -32,23 +33,23 @@ bool staffEmailNeedsSync(String? authEmail, Object? storedEmail) {
   return auth != stored;
 }
 
-/// Arabic message for an updateOwnStaffContact failure.
-String staffContactErrorMessage(Object error) {
+/// Message for an updateOwnStaffContact failure (texts in the ARB files).
+String staffContactErrorMessage(Object error, AppLocalizations l10n) {
   if (error is FirebaseFunctionsException) {
     final details = error.details;
     final reason = details is Map ? details['reason']?.toString() : null;
     switch (reason) {
       case 'phone_taken':
-        return 'الرقم ده مسجل على حساب تاني.';
+        return l10n.staffContactPhoneTaken;
       case 'bad_phone':
-        return 'اكتب رقم موبايل مصري صحيح.';
+        return l10n.staffContactBadPhone;
       case 'not_staff':
       case 'delegate_token':
-        return 'تغيير الرقم من هنا للموظفين بس.';
+        return l10n.staffContactStaffOnly;
     }
     if (error.code == 'unavailable' || error.code == 'deadline-exceeded') {
-      return 'مفيش اتصال بالسيرفر، جرّب تاني.';
+      return l10n.staffContactNoConnection;
     }
   }
-  return 'حصل خطأ أثناء التحديث، جرّب تاني.';
+  return l10n.staffContactUpdateFailed;
 }

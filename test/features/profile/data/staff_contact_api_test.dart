@@ -1,6 +1,8 @@
 // TAS-49: helpers for the staff phone / email change.
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:delegate_app/features/profile/data/staff_contact_api.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -22,12 +24,19 @@ void main() {
           message: 'x',
           details: reason == null ? null : {'reason': reason},
         );
-    test('maps server reasons to Arabic', () {
-      expect(staffContactErrorMessage(err('already-exists', 'phone_taken')), contains('حساب تاني'));
-      expect(staffContactErrorMessage(err('invalid-argument', 'bad_phone')), contains('رقم موبايل'));
-      expect(staffContactErrorMessage(err('permission-denied', 'not_staff')), contains('للموظفين'));
-      expect(staffContactErrorMessage(err('unavailable')), contains('اتصال'));
-      expect(staffContactErrorMessage(Exception('x')), contains('جرّب تاني'));
+    test('maps server reasons to the Arabic ARB texts (same words as before)', () {
+      final ar = lookupAppLocalizations(const Locale('ar'));
+      expect(staffContactErrorMessage(err('already-exists', 'phone_taken'), ar), 'الرقم ده مسجل على حساب تاني.');
+      expect(staffContactErrorMessage(err('invalid-argument', 'bad_phone'), ar), 'اكتب رقم موبايل مصري صحيح.');
+      expect(staffContactErrorMessage(err('permission-denied', 'not_staff'), ar), 'تغيير الرقم من هنا للموظفين بس.');
+      expect(staffContactErrorMessage(err('permission-denied', 'delegate_token'), ar), 'تغيير الرقم من هنا للموظفين بس.');
+      expect(staffContactErrorMessage(err('unavailable'), ar), 'مفيش اتصال بالسيرفر، جرّب تاني.');
+      expect(staffContactErrorMessage(Exception('x'), ar), 'حصل خطأ أثناء التحديث، جرّب تاني.');
+    });
+    test('English texts are English', () {
+      final en = lookupAppLocalizations(const Locale('en'));
+      expect(staffContactErrorMessage(err('already-exists', 'phone_taken'), en), 'This number is registered to another account.');
+      expect(staffContactErrorMessage(Exception('x'), en), isNot(matches(RegExp(r'[\u0600-\u06FF]'))));
     });
   });
 }
