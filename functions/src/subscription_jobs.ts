@@ -15,6 +15,10 @@ import {
   parseAdvanceRenewalConfig,
   parseFreePromotionLastDay,
   parseSubscriptionReminderDays,
+  parseGraceReminderDays,
+  previousPeriod,
+  isGraceReminderDay,
+  isAdvanceRenewalOpen,
   periodOf,
   nextPeriod,
   isWithinSubscriptionGrace,
@@ -38,6 +42,9 @@ import {
   recipientUidsForSubscriptionReminder,
   supervisorCompanyInboxKey,
   subscriptionReminderAlertDoc,
+  reminderRunId,
+  reminderNotificationId,
+  ReminderKind,
   type SubscriptionInvoiceUserCandidate,
 } from "./subscription_reminder_logic";
 
@@ -474,6 +481,7 @@ async function loadPublicSubscriptionConfig(db: Db): Promise<{
   advance: AdvanceRenewalConfig;
   freePromotionLastDay: string;
   reminderDays: number;
+  graceReminderDays: number[];
 }> {
   const snap = await db.doc("config/subscriptions").get();
   const raw = snap.exists ? (snap.data() as Record<string, unknown>) : null;
@@ -481,58 +489,78 @@ async function loadPublicSubscriptionConfig(db: Db): Promise<{
     advance: parseAdvanceRenewalConfig(raw),
     freePromotionLastDay: parseFreePromotionLastDay(raw),
     reminderDays: parseSubscriptionReminderDays(raw),
+    graceReminderDays: parseGraceReminderDays(raw),
   };
 }
 
 export interface ReminderResult {
   endingPeriodCode: string;
   nextPeriodCode: string;
+  /** pre_end (before the period ends) or grace (1–15 Jan / Jul). */
+  reminderKind?: ReminderKind;
   skipped?: "free_promotion" | "not_reminder_day" | "no_uncovered";
   reminderDays: number;
   /** Distinct reminder recipients (supervisor uids + fallback inbox keys). */
   supervisors: number;
   /** Companies with at least one uncovered app-added delegate. */
   companies?: number;
+  /** Notifications written by this run (fixed ids already present are skipped). */
   notifications: number;
+  /** Fixed-id notifications already present from an earlier, partial run. */
+  alreadyNotified?: number;
   uncoveredDelegates: number;
+  /** Uncovered app-added delegates left out: every chain copy is a free chain (فتح الله). */
+  skippedFreeChainDelegates?: number;
 }
 
 /**
- * One reminder per company per live supervisor when today is exactly
- * `reminderDays` before the current period ends (fan-out to each supervisor uid,
- * else `supervisor_{companyUID}`). Not `delegate_requests.supervisorUid`.
- * Only app-added delegates without paid coverage for the *next* period are
- * counted. Idempotent per day.
+ * Supervisor reminders, once per company per live supervisor (fan-out to each
+ * supervisor uid, else `supervisor_{companyUID}`). Not
+ * `delegate_requests.supervisorUid`.
+ * - pre_end: `reminderDays` before the current period ends; counts app-added
+ *   delegates without paid coverage for the *next* period.
+ * - grace (TAS-560): `graceReminderDays` before the first suspension day
+ *   (default 10 and 15 Jan / Jul); counts coverage for the *current* period.
+ * Only delegates the suspension job would hold are counted: a delegate whose
+ * every chain copy is a free chain (فتح الله) is left out, as in
+ * runSubscriptionSuspension. Idempotent per target period, kind and day, and
+ * notification ids are fixed, so a rerun never sends twice.
  */
 export async function runSubscriptionReminders(db: Db, now: Date): Promise<ReminderResult> {
   const publicCfg = await loadPublicSubscriptionConfig(db);
   const current = periodOf(now);
-  const upcoming = nextPeriod(current);
+  let kind: ReminderKind | null = null;
+  if (isSubscriptionReminderDay(now, publicCfg.reminderDays)) kind = "pre_end";
+  else if (isGraceReminderDay(now, publicCfg.graceReminderDays)) kind = "grace";
+  const target = kind === "grace" ? current : nextPeriod(current);
+  const ending = kind === "grace" ? previousPeriod(current) : current;
   const base: ReminderResult = {
-    endingPeriodCode: current.code,
-    nextPeriodCode: upcoming.code,
+    endingPeriodCode: ending.code,
+    nextPeriodCode: target.code,
+    ...(kind ? {reminderKind: kind} : {}),
     reminderDays: publicCfg.reminderDays,
     supervisors: 0,
     notifications: 0,
     uncoveredDelegates: 0,
   };
-  if (isPeriodFreePromotion(upcoming, publicCfg.freePromotionLastDay)) {
-    const res = {...base, skipped: "free_promotion" as const};
-    console.log(JSON.stringify({event: "subscription_reminder", ...res}));
-    return res;
-  }
-  if (!isSubscriptionReminderDay(now, publicCfg.reminderDays)) {
+  if (!kind) {
     const res = {...base, skipped: "not_reminder_day" as const};
     console.log(JSON.stringify({event: "subscription_reminder", ...res}));
     return res;
   }
+  if (isPeriodFreePromotion(target, publicCfg.freePromotionLastDay)) {
+    const res = {...base, skipped: "free_promotion" as const};
+    console.log(JSON.stringify({event: "subscription_reminder", ...res}));
+    return res;
+  }
   const dayKey = isoReminderDay(now);
-  const runRef = db.collection(REMINDER_RUNS).doc(`${current.code}_${dayKey}`);
+  const runRef = db.collection(REMINDER_RUNS).doc(reminderRunId(target.code, kind, dayKey));
   const prior = await runRef.get();
   if (prior.exists && prior.get("notifications") > 0) {
     const res: ReminderResult = {
-      endingPeriodCode: String(prior.get("endingPeriodCode") || current.code),
-      nextPeriodCode: String(prior.get("nextPeriodCode") || upcoming.code),
+      endingPeriodCode: String(prior.get("endingPeriodCode") || ending.code),
+      nextPeriodCode: String(prior.get("nextPeriodCode") || target.code),
+      reminderKind: kind,
       reminderDays: Number(prior.get("reminderDays")) || publicCfg.reminderDays,
       supervisors: Number(prior.get("supervisors")) || 0,
       companies: Number(prior.get("companies")) || undefined,
@@ -544,11 +572,21 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
   }
 
   const appAdded = await appAddedDelegateUids(db);
-  const covered = await coveredDelegateUids(db, upcoming, publicCfg.freePromotionLastDay);
+  const covered = await coveredDelegateUids(db, target, publicCfg.freePromotionLastDay);
+  const uncovered = [...appAdded.keys()].filter((uid) => !covered.has(uid));
+  // Same rule as runSubscriptionSuspension: only non-free chain copies get a hold.
+  const freeChains = await loadFreeChainSet(db);
+  const billable = new Set<string>();
+  for (const doc of await delegateDocsFor(db, uncovered)) {
+    if (freeChains.has(chainOfDelegateDoc(doc.ref))) continue;
+    billable.add(str(doc.get("uid")) || doc.ref.id);
+  }
+  const skippedFreeChainDelegates = uncovered.length - uncovered.filter((u) => billable.has(u)).length;
   let uncoveredDelegates = 0;
   const uncoveredEntries: {companyUID: unknown; organizationUID?: unknown; organizationId?: unknown}[] = [];
-  for (const [uid, req] of appAdded) {
-    if (covered.has(uid)) continue;
+  for (const uid of uncovered) {
+    if (!billable.has(uid)) continue;
+    const req = appAdded.get(uid) || {};
     uncoveredDelegates++;
     if (!str(req.companyUID)) continue;
     uncoveredEntries.push({
@@ -559,7 +597,7 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
   }
   const groups = groupUncoveredDelegatesByCompany(uncoveredEntries);
   if (groups.size === 0) {
-    const res = {...base, uncoveredDelegates, skipped: "no_uncovered" as const};
+    const res = {...base, uncoveredDelegates, skippedFreeChainDelegates, skipped: "no_uncovered" as const};
     await runRef.set({...res, ranAt: FieldValue.serverTimestamp()}, {merge: true});
     console.log(JSON.stringify({event: "subscription_reminder", ...res}));
     return res;
@@ -572,8 +610,9 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
     partialLookupCompanyUids,
   } = await loadCompanySupervisorCandidates(db, companyUIDs);
 
-  const writer = new Batcher(db);
-  let notifications = 0;
+  const endingWasFree = isPeriodFreePromotion(ending, publicCfg.freePromotionLastDay);
+  const payableNow = kind === "grace" || isAdvanceRenewalOpen(now, publicCfg.advance, current);
+  const planned: {ref: admin.firestore.DocumentReference; data: Data}[] = [];
   const uniqueRecipients = new Set<string>();
   for (const g of groups.values()) {
     if (g.orgConflict) {
@@ -609,15 +648,31 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
         recipientUid,
         organizationUID: g.organizationUID,
         companyUID: g.companyUID,
-        endingPeriod: current,
-        nextPeriod: upcoming,
+        endingPeriod: ending,
+        nextPeriod: target,
         uncoveredCount: g.count,
         reminderDays: publicCfg.reminderDays,
+        kind,
+        endingWasFree,
+        payableNow,
       });
-      await writer.set(db.collection("notifications").doc(), {
-        ...doc,
-        createdAt: FieldValue.serverTimestamp(),
+      const id = reminderNotificationId({
+        targetPeriodCode: target.code, kind, cairoDay: dayKey, companyUID: g.companyUID, recipientUid,
       });
+      planned.push({ref: db.collection("notifications").doc(id), data: doc});
+    }
+  }
+  const writer = new Batcher(db);
+  let notifications = 0;
+  let alreadyNotified = 0;
+  for (const part of chunks(planned, IN_LIMIT)) {
+    const snaps = await db.getAll(...part.map((p) => p.ref));
+    for (let i = 0; i < part.length; i++) {
+      if (snaps[i].exists) {
+        alreadyNotified++;
+        continue;
+      }
+      await writer.set(part[i].ref, {...part[i].data, createdAt: FieldValue.serverTimestamp()});
       notifications++;
     }
   }
@@ -627,7 +682,9 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
     supervisors: uniqueRecipients.size,
     companies: groups.size,
     notifications,
+    alreadyNotified,
     uncoveredDelegates,
+    skippedFreeChainDelegates,
   };
   await runRef.set({...res, ranAt: FieldValue.serverTimestamp()}, {merge: true});
   console.log(JSON.stringify({event: "subscription_reminder", ...res}));
