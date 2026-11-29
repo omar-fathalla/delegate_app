@@ -58,6 +58,23 @@ export function adminCounterPath(target: StaffTarget): string | null {
   return null;
 }
 
+/**
+ * TAS-511: why an organization / company may not get a new staff account, or
+ * null when it may. Pass the organization first, then the company (if any).
+ * A missing document is scope_not_found; one being deleted (status
+ * "deleting", written by deleteOrganization / deleteCompany before any data
+ * is removed) is scope_deleting.
+ */
+export function scopeBlockReason(
+  snaps: ReadonlyArray<{exists: boolean; status?: unknown}>,
+): "scope_not_found" | "scope_deleting" | null {
+  for (const s of snaps) {
+    if (!s.exists) return "scope_not_found";
+    if (s.status === "deleting") return "scope_deleting";
+  }
+  return null;
+}
+
 /** Who may create (or resend a setup link for) which staff role. */
 export function decideStaffCreate(caller: Caller | null, target: StaffTarget): Decision {
   if (!caller) return {ok: false, reason: "caller_not_staff"};
