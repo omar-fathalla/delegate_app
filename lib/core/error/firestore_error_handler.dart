@@ -1,10 +1,32 @@
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 /// Shown on permission-denied when this phone has no Firebase sign-in, so the
-/// request went out unauthenticated (TAS-286, TAS-289).
+/// request went out unauthenticated (TAS-286, TAS-289). Delegate wording: a
+/// delegate signs in with the national ID and logs out from the menu.
 const kSessionLostPermissionMessage =
     'جلستك على هذا الجهاز انتهت. سجّل الخروج من القائمة وادخل برقم الموبايل والرقم القومي.';
+
+/// TAS-581: staff sign in with a password, and where «تسجيل الخروج» sits
+/// depends on the role (menu or settings), so the text names neither.
+const kStaffSessionLostPermissionMessage =
+    'جلستك على هذا الجهاز انتهت. سجّل الخروج وادخل برقم الموبايل وكلمة المرور.';
+
+/// TAS-581: when the signed-in role is unknown.
+const kNeutralSessionLostPermissionMessage =
+    'جلستك على هذا الجهاز انتهت. سجّل الخروج وادخل من جديد.';
+
+/// The role of the user signed in for this run of the app. A seam for tests.
+UserRole? Function() firestoreSessionRole = () => CurrentSession.delegate?.role;
+
+/// The «session lost» text for [role] (TAS-581).
+String sessionLostPermissionMessage(UserRole? role) {
+  if (role == null) return kNeutralSessionLostPermissionMessage;
+  if (role == UserRole.delegate) return kSessionLostPermissionMessage;
+  return kStaffSessionLostPermissionMessage;
+}
 
 /// Whether a Firebase user is signed in. A seam for tests.
 bool Function() firestoreHasAuthUser = _defaultHasAuthUser;
@@ -47,7 +69,7 @@ const kFirestoreCodesWithMessage = {
 Never throwFirestoreFailure(FirebaseException e, String message) {
   if (e.code == 'permission-denied') {
     if (!firestoreHasAuthUser()) {
-      throw const ServerFailure(kSessionLostPermissionMessage);
+      throw ServerFailure(sessionLostPermissionMessage(firestoreSessionRole()));
     }
     throw ServerFailure('$message (خطأ في الصلاحيات)');
   } else if (e.code == 'unavailable' || e.code == 'network-request-failed') {

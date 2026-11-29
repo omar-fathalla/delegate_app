@@ -156,12 +156,30 @@ void main() {
     tester,
   ) async {
     firestoreHasAuthUser = () => false;
+    final savedRole = firestoreSessionRole;
+    addTearDown(() => firestoreSessionRole = savedRole);
+    firestoreSessionRole = () => UserRole.delegate;
     await tester.pumpWidget(_arApp(home: _loader('permission-denied')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('task_loader_error')), findsOneWidget);
     expect(find.text(kSessionLostPermissionMessage), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
+  });
+
+  // TAS-581: a staff account gets the password wording.
+  testWidgets('permission-denied, no Firebase user, staff: staff text', (
+    tester,
+  ) async {
+    firestoreHasAuthUser = () => false;
+    final savedRole = firestoreSessionRole;
+    addTearDown(() => firestoreSessionRole = savedRole);
+    firestoreSessionRole = () => UserRole.admin;
+    await tester.pumpWidget(_arApp(home: _loader('permission-denied')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(kStaffSessionLostPermissionMessage), findsOneWidget);
+    expect(find.text(kSessionLostPermissionMessage), findsNothing);
   });
 
   for (final code in ['unauthenticated', 'unavailable']) {

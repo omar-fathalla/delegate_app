@@ -152,10 +152,16 @@ void main() {
       final staff = tStaff;
       when(() => checkAutoLogin(any())).thenAnswer((_) async => Right(staff));
       final states = await run(build(hasAuthUser: () async => false));
+      // TAS-581: staff text says password, not the national ID.
       expect(
         states.last,
-        const AuthUnauthenticated(message: AuthBloc.sessionLostMessage),
+        const AuthUnauthenticated(message: AuthBloc.staffSessionLostMessage),
       );
+      expect(
+        AuthBloc.staffSessionLostMessage,
+        isNot(contains('الرقم القومي')),
+      );
+      expect(AuthBloc.staffSessionLostMessage, contains('كلمة المرور'));
       verify(() => logout(any())).called(1);
     });
 
