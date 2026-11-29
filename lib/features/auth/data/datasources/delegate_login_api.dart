@@ -1,13 +1,11 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 class DelegateLoginResponse {
   final String token;
   final List<String> delegateIds;
 
-  const DelegateLoginResponse({
-    required this.token,
-    required this.delegateIds,
-  });
+  const DelegateLoginResponse({required this.token, required this.delegateIds});
 }
 
 class DelegateLoginException implements Exception {
@@ -18,7 +16,11 @@ class DelegateLoginException implements Exception {
   /// mismatch). Empty when the server sent none.
   final Map<String, dynamic> details;
 
-  const DelegateLoginException(this.reason, [this.message, this.details = const {}]);
+  const DelegateLoginException(
+    this.reason, [
+    this.message,
+    this.details = const {},
+  ]);
 
   @override
   String toString() => 'DelegateLoginException($reason)';
@@ -71,6 +73,7 @@ class StaffPhoneLookupException implements Exception {
   /// `not_found` means the phone is not a staff account.
   /// `unavailable` means the callable is not deployed yet, so the client may
   /// fall back to the users query until the tightened rules are published.
+  /// `retry` (TAS-507) means the callable answered "try again": no fallback.
   final String reason;
 
   const StaffPhoneLookupException(this.reason);
@@ -121,24 +124,29 @@ class FirebaseStaffPhoneLookupApi implements StaffPhoneLookupApi {
         companyName: text('companyName'),
       );
     } on FirebaseFunctionsException catch (error) {
-      final details = error.details;
-      final detailed = details is Map ? details['reason'] : null;
-      if (detailed == 'not_found') return null;
-      if (detailed == 'rate_limited') {
-        throw const StaffPhoneLookupException('rate_limited');
-      }
-      if (detailed == 'invalid_phone' || detailed == 'missing_phone') {
-        throw const StaffPhoneLookupException('invalid_phone');
-      }
-      if (error.code == 'not-found' ||
-          error.code == 'unimplemented' ||
-          error.code == 'unavailable' ||
-          error.code == 'internal') {
-        throw const StaffPhoneLookupException('unavailable');
-      }
-      throw const StaffPhoneLookupException('unavailable');
+      final reason = staffLookupErrorReason(error.code, error.details);
+      if (reason == 'not_found') return null;
+      throw StaffPhoneLookupException(reason);
     }
   }
+}
+
+/// Maps a staffPhoneLookup error to a [StaffPhoneLookupException] reason
+/// (`not_found` means "no staff account", the caller returns null).
+@visibleForTesting
+String staffLookupErrorReason(String code, Object? details) {
+  final detailed = details is Map ? details['reason'] : null;
+  if (detailed == 'not_found') return 'not_found';
+  if (detailed == 'rate_limited') return 'rate_limited';
+  if (detailed == 'invalid_phone' || detailed == 'missing_phone') {
+    return 'invalid_phone';
+  }
+  // TAS-507: the callable is deployed and a lookup failed on the server.
+  // Ask to retry; never fall back to the users query (rules deny it).
+  if (detailed == 'unavailable') return 'retry';
+  // not-found / unimplemented / unavailable / internal without a reason:
+  // the callable is not deployed yet.
+  return 'unavailable';
 }
 
 class FirebaseDelegateLoginApi implements DelegateLoginApi {
@@ -175,7 +183,10 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
       }
       return DelegateLoginResponse(
         token: token,
-        delegateIds: ids.map((id) => id.toString()).where((id) => id.isNotEmpty).toList(),
+        delegateIds: ids
+            .map((id) => id.toString())
+            .where((id) => id.isNotEmpty)
+            .toList(),
       );
     } on FirebaseFunctionsException catch (error) {
       final raw = error.details;

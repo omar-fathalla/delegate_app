@@ -3,6 +3,7 @@ import * as functions from "firebase-functions";
 import {
   clearedRateLimit,
   createdAtMillis,
+  describeQueryError,
   lockStatus,
   normalizePhone,
   phoneQueryVariants,
@@ -14,6 +15,7 @@ import {
   MinimalStaffLookup,
   PublicStaffProfile,
   callerIp,
+  findStaffDocs,
   ipWindowNext,
   lookupCallerOf,
   pickStaffProfile,
@@ -101,9 +103,7 @@ async function handleStaffPhoneLookup(
 }
 
 async function findStaff(phone: string): Promise<PublicStaffProfile | null> {
-  const variants = phoneQueryVariants(phone);
-  const byPhoneNumber = await queryUsers("phoneNumber", variants);
-  const docs = byPhoneNumber.length > 0 ? byPhoneNumber : await queryUsers("phone", variants);
+  const docs = await findStaffDocs(phoneQueryVariants(phone), queryUsers);
   const profiles: PublicStaffProfile[] = [];
   for (const doc of docs) {
     const data = doc.data() as Record<string, unknown>;
@@ -113,17 +113,19 @@ async function findStaff(phone: string): Promise<PublicStaffProfile | null> {
   return pickStaffProfile(profiles);
 }
 
+// TAS-507: a failed query throws. The callable's catch turns it into
+// internal + reason "unavailable" before writeFailure runs, so an index or
+// timeout problem never counts as a failed attempt or reads as "not found".
 async function queryUsers(
   field: string,
   variants: string[],
 ): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  if (variants.length === 0) return [];
   try {
     const snap = await admin.firestore().collection("users").where(field, "in", variants).limit(10).get();
     return snap.docs;
-  } catch {
-    console.error("staffPhoneLookup query failed", field);
-    return [];
+  } catch (error) {
+    console.error("staffPhoneLookup query failed", field, describeQueryError(error));
+    throw error;
   }
 }
 
