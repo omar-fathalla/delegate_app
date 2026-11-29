@@ -1250,7 +1250,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => _EditInfoBottomSheet(
+      builder: (context) => EditInfoBottomSheet(
         fieldType: fieldType,
         initialValue: initialValue,
         delegate: delegate,
@@ -1304,29 +1304,40 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 // Edit Email / Phone / Name Bottom Sheet
 // ═══════════════════════════════════════════════════════════════════
 
-class _EditInfoBottomSheet extends StatefulWidget {
+/// Public only for widget tests (TAS-483); the profile screen opens it.
+@visibleForTesting
+class EditInfoBottomSheet extends StatefulWidget {
   final String fieldType; // 'name', 'email', or 'phone'
   final String initialValue;
   final Delegate? delegate;
   final Map<String, dynamic>? firestoreData;
   final void Function(String fieldType, String newValue)? onUpdated;
 
-  const _EditInfoBottomSheet({
+  /// Tests pass a fake; the app uses the real callable.
+  final StaffContactApi? staffContactApi;
+
+  const EditInfoBottomSheet({
+    super.key,
     required this.fieldType,
     required this.initialValue,
     this.delegate,
     this.firestoreData,
     this.onUpdated,
+    this.staffContactApi,
   });
 
   @override
-  State<_EditInfoBottomSheet> createState() => _EditInfoBottomSheetState();
+  State<EditInfoBottomSheet> createState() => _EditInfoBottomSheetState();
 }
 
-class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
+class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _controller;
   bool _isLoading = false;
+
+  /// TAS-483: the save failure, shown on the field inside the sheet. A
+  /// snackbar from here lands on the screen under the modal and is hidden.
+  String? _serverError;
 
   @override
   void initState() {
@@ -1341,6 +1352,13 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
   }
 
   Future<void> _updateInfo() async {
+    if (_serverError != null) {
+      // forceErrorText skips the validator and fails validate() until the
+      // field rebuilds without it, so clear it first (retry, same value).
+      setState(() => _serverError = null);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
@@ -1349,10 +1367,10 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
       final isName = widget.fieldType == 'name';
       final isEmail = widget.fieldType == 'email';
 
-      final fbUser = FirebaseAuth.instance.currentUser;
       var storedValue = newValue;
 
       if (isEmail) {
+        final fbUser = FirebaseAuth.instance.currentUser;
         // TAS-49: the email changes in Firebase Auth only after the user
         // confirms it from the link; the profile then copies it into
         // users/{uid} (staffEmailNeedsSync + updateOwnStaffContact).
@@ -1373,7 +1391,7 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
       if (!isName) {
         // TAS-49: phone goes through the server (uniqueness check). Other
         // users' docs and delegate docs are no longer rewritten from here.
-        storedValue = await StaffContactApi().updatePhone(newValue);
+        storedValue = await (widget.staffContactApi ?? StaffContactApi()).updatePhone(newValue);
       } else {
         final db = FirebaseFirestore.instance;
         final fbUser = FirebaseAuth.instance.currentUser;
@@ -1498,9 +1516,9 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
       }
     } catch (e, st) {
       if (mounted) {
-        showTashilSnackBar(context, e is FirebaseFunctionsException
-                ? staffContactErrorMessage(e, AppLocalizations.of(context)!)
-                : unexpectedProblemText(e, st, 'updateStaffContact'));
+        setState(() => _serverError = e is FirebaseFunctionsException
+            ? staffContactErrorMessage(e, AppLocalizations.of(context)!)
+            : unexpectedProblemText(e, st, 'updateStaffContact'));
       }
     } finally {
       if (mounted) {
@@ -1561,7 +1579,14 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
                   labelText: '$label *',
                   prefixIcon: Icon(icon),
                   border: const OutlineInputBorder(),
+                  // TAS-483: the support number at the end of the
+                  // unexpected-problem text must not be cut off.
+                  errorMaxLines: 3,
                 ),
+                forceErrorText: _serverError,
+                onChanged: (_) {
+                  if (_serverError != null) setState(() => _serverError = null);
+                },
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     if (isName) return AppLocalizations.of(context)!.enterName;
