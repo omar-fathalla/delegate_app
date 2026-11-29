@@ -56,6 +56,7 @@ import {
   buildQrPayload,
   decideQr,
   deviceIntegrityOf,
+  isQrAttendanceChain,
   mayManageBranchQr,
   parseQrProof,
 } from "./attendance_qr_logic";
@@ -150,11 +151,14 @@ export const delegateCheckIn = functions
     const selfIds = callerSelfIds(context.auth?.uid, token);
     const db = admin.firestore();
 
-    const [branch, membershipSnap] = await Promise.all([
+    const [branch, membershipSnap, chainSnap] = await Promise.all([
       loadBranch(db, input),
       db.collection("organizations").doc(input.organizationId)
         .collection("companies").doc(input.companyId)
         .collection("delegates").doc(delegateId).get(),
+      // TAS-458: the branch's chain decides whether the QR is required.
+      input.branchOrganizationUID ?
+        db.collection("organizations").doc(input.branchOrganizationUID).get() : Promise.resolve(null),
     ]);
     const membership = membershipSnap.exists ? (membershipSnap.data() || {}) : null;
     const ref = db.collection("attendance_logs").doc(input.requestId);
@@ -167,6 +171,8 @@ export const delegateCheckIn = functions
       branch,
       key: qrKey(),
       legacyMode: legacyQrMode(),
+      qrChain: isQrAttendanceChain(chainSnap && chainSnap.exists ? chainSnap.data() : null),
+      offline: !!input.offline,
     });
     if (isRefusal(qr)) {
       functions.logger.info("delegateCheckIn: QR refused", {delegateId, reason: qr.reason,

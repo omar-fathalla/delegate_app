@@ -81,3 +81,73 @@ test("signed QR, regenerate makes the old print void, integrity marked", {skip: 
   const again = await branchAttendanceQr.run({branchId: "b2", organizationUID: ORG}, orgAdmin);
   assert.deepEqual(again.qr, b2v2.qr);
 });
+
+// TAS-458: a check-in without a QR. The chain doc decides (same rule as the app).
+test("no QR: refused in a QR chain online, marked offline, marked on a location chain", {skip: !live},
+  async () => {
+    process.env.ATTENDANCE_QR_KEY = "emulator-only-key";
+    const admin = require("firebase-admin");
+    if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas372"});
+    const {delegateCheckIn, delegateCheckOut, branchAttendanceQr} = require("../lib/attendance_callables");
+    const db = admin.firestore();
+    const QR_ORG = "seed-fake-tas458-qr-org";
+    const LOC_ORG = "seed-fake-tas458-loc-org";
+    const at = {location: {latitude: 30.0444, longitude: 31.2357}, geofenceRadius: 100};
+
+    await db.doc(`organizations/${QR_ORG}`).set({name: "Fake QR chain", attendanceMode: "qr"});
+    await db.doc(`organizations/${LOC_ORG}`).set({name: "Fake location chain"});
+    for (const b of ["q1", "q2"]) await db.doc(`organizations/${QR_ORG}/branches/${b}`).set({branchName: b, ...at});
+    await db.doc(`organizations/${LOC_ORG}/branches/l1`).set({branchName: "l1", ...at});
+    await db.doc(`organizations/${QR_ORG}/companies/${CO}/delegates/d458`).set({status: "active"});
+    await db.doc(`organizations/${LOC_ORG}/companies/${CO}/delegates/d458`).set({status: "active"});
+
+    const orgAdmin = (org) => ({auth: {uid: "a458", token: {role: "organization-admin", orgId: org}}});
+    const dctx = {auth: {uid: "d458", token: {role: "delegate", delegateId: "d458", orgIds: [QR_ORG, LOC_ORG]}}};
+    const req = (org, branchId, id, extra = {}) => ({organizationId: org, companyId: CO, branchId, requestId: id,
+      lat: 30.0449, lng: 31.2357, branchName: branchId, ...extra});
+    const errOf = async (p) => {
+      try {
+        await p;
+      } catch (e) {
+        return (e.details && e.details.reason) || e.code;
+      }
+      return "accepted";
+    };
+    const checkOut = (id) => delegateCheckOut.run({attendanceId: id, lat: 30.0449, lng: 31.2357}, dctx);
+
+    // QR chain, online, no QR: refused with the Arabic message, nothing written.
+    let caught = null;
+    try {
+      await delegateCheckIn.run(req(QR_ORG, "q1", "tas458-missing"), dctx);
+    } catch (e) {
+      caught = e;
+    }
+    assert.ok(caught);
+    assert.equal(caught.details.reason, "qr_missing");
+    assert.match(caught.details.message, /بالـ QR/);
+    assert.equal((await db.doc("attendance_logs/tas458-missing").get()).exists, false);
+
+    // Same, with a signed QR: accepted as before.
+    const q1 = await branchAttendanceQr.run({branchId: "q1", organizationUID: QR_ORG, regenerate: true},
+      orgAdmin(QR_ORG));
+    await delegateCheckIn.run(req(QR_ORG, "q1", "tas458-signed", {qr: q1.qr}), dctx);
+    assert.equal((await db.doc("attendance_logs/tas458-signed").get()).data().qrCheck, "signed");
+    await checkOut("tas458-signed");
+
+    // QR chain, offline, no QR: never refused, own mark for HR.
+    const now = Date.now();
+    await delegateCheckIn.run(req(QR_ORG, "q2", "tas458-offline", {offline: true, timeTrusted: true,
+      capturedAtMs: now - 60 * 1000, syncedAtMs: now - 60 * 60 * 1000}), dctx);
+    let rec = (await db.doc("attendance_logs/tas458-offline").get()).data();
+    assert.equal(rec.qrCheck, "none_offline_qr_mode");
+    assert.equal(rec.offlineCheckIn, true);
+    await checkOut("tas458-offline");
+
+    // Location chain, branch with a signed QR, no QR: accepted and marked.
+    await branchAttendanceQr.run({branchId: "l1", organizationUID: LOC_ORG, regenerate: true}, orgAdmin(LOC_ORG));
+    assert.equal(await errOf(delegateCheckIn.run(req(LOC_ORG, "l1", "tas458-loc"), dctx)), "accepted");
+    rec = (await db.doc("attendance_logs/tas458-loc").get()).data();
+    assert.equal(rec.qrCheck, "none_on_qr_branch");
+    assert.equal(rec.qrVersion, undefined);
+    await checkOut("tas458-loc");
+  });
