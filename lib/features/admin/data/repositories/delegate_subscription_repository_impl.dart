@@ -1422,6 +1422,17 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           reviewerUid: reviewerUid,
         );
         if (blocked != null) return Left(ServerFailure(blocked));
+        // TAS-491 (Grok review 3): an add_organization target already
+        // active by the server's autoLink only gets the request binding
+        // stamped by the callable; the profile merge below must skip it
+        // (it would rewrite name / subscription / position from the request
+        // and can start an autoLink reconcile).
+        final stampOnly = <String>{
+          for (var i = 0; i < activations.length; i++)
+            if (snaps[i].exists && isAutoLinkedStampTarget(snaps[i].data(), request.id,
+                addOrganization: request.isAddOrganizationRequest))
+              activations[i].$1.path,
+        };
         final creates = <(DocumentReference<Map<String, dynamic>>, Map<String, dynamic>)>[
           for (var i = 0; i < activations.length; i++)
             if (!snaps[i].exists) (activations[i].$1, pendingPlaceholderData(activations[i].$2)),
@@ -1453,6 +1464,9 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               } else if (!techPlaceholderUsable(again.data(), request.id,
                   addOrganization: request.isAddOrganizationRequest)) {
                 return const Left(ServerFailure(approvalBatchDeniedMessage));
+              } else if (isAutoLinkedStampTarget(again.data(), request.id,
+                  addOrganization: request.isAddOrganizationRequest)) {
+                stampOnly.add(ref.path);
               }
             }
           }
@@ -1471,6 +1485,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           return Left(ServerFailure(approveDocumentsCallableMessage(e)));
         }
         for (final a in activations) {
+          if (stampOnly.contains(a.$1.path)) continue;
           followUps[a.$1] = callableFollowUpFields(a.$2);
         }
       }
@@ -2123,6 +2138,20 @@ bool techPlaceholderUsable(
   // approvedRequestId, if any, was copied from the source chain.
   return addOrganization && d['autoLinked'] == true;
 }
+
+/// TAS-491: an add_organization target the callable only stamps: active,
+/// made by the server's autoLink, and not yet bound to this request.
+@visibleForTesting
+bool isAutoLinkedStampTarget(
+  Map<String, dynamic>? d,
+  String requestId, {
+  required bool addOrganization,
+}) =>
+    addOrganization &&
+    d != null &&
+    d['autoLinked'] == true &&
+    (d['status'] ?? '').toString().toLowerCase() == 'active' &&
+    d['approvedRequestId'] != requestId;
 
 /// TAS-446: N-9 live national ID, the same choice as the server's
 /// liveNationalId: an active doc first, then any doc, then [fallback].

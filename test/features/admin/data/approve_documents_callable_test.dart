@@ -7,6 +7,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/core/constants/cloud_functions.dart';
+import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_subscription_repository_impl.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 
@@ -260,6 +261,53 @@ void main() {
     expect(second['delegatePublicId'], first['delegatePublicId']);
   });
 
+  test('TAS-491: add_organization on an autoLinked active target: no profile merge on it, login record updated', () async {
+    final db = FakeFirebaseFirestore();
+    await _seed(db, delegateDoc: false);
+    await db.doc('organizations/o2').set({'name': 'O2'});
+    await db.doc('organizations/o2/companies/c1').set({'name': 'C1', 'organizationUID': 'o2'});
+    await db.doc('users/sup').set({'role': 'supervisor', 'organizationUID': 'o1', 'companyUID': 'c1'});
+    final sub = {'periodCode': SubscriptionCycleHelper.getCycleCode(), 'paymentStatus': 'paid', 'amountDue': 150};
+    // The delegate's own chain (paid, same company) and the copy autoLink made in o2.
+    await db.doc('organizations/o1/companies/c1/delegates/d9').set({
+      'uid': 'd9', 'status': 'active', 'companyUID': 'c1', 'organizationUID': 'o1',
+      'fullName': 'Live Name', 'nationalId': '29001010100009', 'subscription': sub,
+    });
+    const autoPath = 'organizations/o2/companies/c1/delegates/d9';
+    final autoDoc = {
+      'uid': 'd9', 'status': 'active', 'companyUID': 'c1', 'organizationUID': 'o2', 'autoLinked': true,
+      'approvedRequestId': 'old-registration', 'fullName': 'Live Name', 'phoneNumber': '0100000009',
+      'position': 'Promoter', 'subscription': sub, 'registeredVia': 'web',
+    };
+    await db.doc(autoPath).set(autoDoc);
+    final req = {
+      ..._req,
+      'requestType': 'add_organization',
+      'existingDelegateUid': 'd9',
+      'organizationUID': 'o2',
+      'organizationName': 'O2',
+      'organizationUIDs': ['o2'],
+      'firstName': 'Stale',
+      'secondName': 'Request',
+      'thirdName': 'Name',
+    };
+    await db.doc('delegate_requests/r1').set(req);
+    when(() => callable.call<dynamic>(any())).thenAnswer((_) async => _MockResult());
+    final result = await approveAsTech(db, req);
+    expect(result.isRight(), isTrue);
+    final payload = verify(() => callable.call<dynamic>(captureAny())).captured.single as Map;
+    expect(payload['organizationUIDs'], ['o2']);
+    // The autoLinked doc is untouched by the app (the callable only stamps it).
+    final after = (await db.doc(autoPath).get()).data()!;
+    for (final k in autoDoc.keys) {
+      expect(after[k], autoDoc[k], reason: k);
+    }
+    // The login record still gets the new chain.
+    final user = (await db.doc('users/d9').get()).data()!;
+    expect(user['role'], 'delegate');
+    expect((user['organizationNames'] as List).contains('O2'), isTrue);
+  });
+
   test('TAS-446 helpers', () {
     final full = {
       'status': 'active',
@@ -295,6 +343,12 @@ void main() {
     expect(techPlaceholderUsable({'status': 'active', 'autoLinked': true}, 'r1'), isFalse);
     expect(techPlaceholderUsable({'status': 'active', 'approvedRequestId': 'r9'}, 'r1', addOrganization: true), isFalse);
     expect(techPlaceholderUsable({'status': 'active'}, 'r1'), isFalse);
+    expect(isAutoLinkedStampTarget({'status': 'active', 'autoLinked': true, 'approvedRequestId': 'old'}, 'r1',
+        addOrganization: true), isTrue);
+    expect(isAutoLinkedStampTarget({'status': 'active', 'autoLinked': true, 'approvedRequestId': 'r1'}, 'r1',
+        addOrganization: true), isFalse);
+    expect(isAutoLinkedStampTarget({'status': 'active', 'autoLinked': true}, 'r1', addOrganization: false), isFalse);
+    expect(isAutoLinkedStampTarget({'status': 'pending', 'autoLinked': true}, 'r1', addOrganization: true), isFalse);
     expect(
         techApprovalPrecheck(
             request: {'status': 'pending', 'orgCompanyCheck': 'ok', 'requestType': 'add_organization', 'existingDelegateUid': 'd9'},
