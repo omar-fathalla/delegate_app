@@ -275,11 +275,22 @@ Named functions (codebase `tashil-mobile-notifications`):
    request failed and releases coverage; nobody is activated. Success renews every
    covered uid atomically and idempotently (per Paymob transaction id).
 
-Set test-mode env on the two functions only (never commit values):
-`PAYMOB_SECRET_KEY` (`sk_test_…`), `PAYMOB_PUBLIC_KEY` (`pk_test_…`),
-`PAYMOB_HMAC_SECRET`, `PAYMOB_INTEGRATION_IDS` (on tashil-dev use **5882985**
-only — see `TASHIL_DEV_PAYMOB_INTEGRATION_ID`; never live `6033728`/`6033727`),
+Keys are Secret Manager secrets bound to the two functions (TAS-559, never
+commit values): `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_HMAC_SECRET`.
+They must exist on the project before deploy
+(`firebase functions:secrets:set <NAME> --project <project>`).
+`PAYMOB_MODE` and `PAYMOB_INTEGRATION_IDS` come from `functions/.env.<project>`;
 optional `PAYMOB_BASE_URL` (default `https://accept.paymob.com`).
+
+- **tashil-dev** (and any project that is not production): test only.
+  `PAYMOB_MODE=test`, `sk_test_…`/`pk_test_…`, integration **5882985**
+  (`TASHIL_DEV_PAYMOB_INTEGRATION_ID`). Live keys, `PAYMOB_MODE=live` and the
+  live IDs `6033727`/`6033728` are refused.
+- **production** (`practice-firebase-72df1`): live only. `PAYMOB_MODE=live`,
+  both keys live, and only the live IDs `6033727`/`6033728`. Anything else
+  fails with `paymob_live_required`.
+- Billing data: on production the receipt email is the paying company's
+  `email`, else `support@sw-point.com`; dev placeholders are never sent there.
 The Flutter `PaymobSubscriptionGateway` calls (1) and never holds keys or amounts.
 
 Nothing here is deployed. Before the scheduled function is deployed, the

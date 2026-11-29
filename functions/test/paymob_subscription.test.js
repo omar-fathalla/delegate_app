@@ -62,6 +62,87 @@ describe("paymob hmac", () => {
   });
 });
 
+describe("paymob env per project (TAS-559)", () => {
+  const PROD = "practice-firebase-72df1";
+  const live = {
+    PAYMOB_SECRET_KEY: "egy_sk_live_PLACEHOLDER",
+    PAYMOB_PUBLIC_KEY: "egy_pk_live_PLACEHOLDER",
+    PAYMOB_HMAC_SECRET: "hmac",
+    PAYMOB_INTEGRATION_IDS: "6033727,6033728",
+    PAYMOB_MODE: "live",
+  };
+  const test = {
+    PAYMOB_SECRET_KEY: "sk_test_abc",
+    PAYMOB_PUBLIC_KEY: "pk_test_def",
+    PAYMOB_HMAC_SECRET: "hmac",
+    PAYMOB_INTEGRATION_IDS: String(paymob.TASHIL_DEV_PAYMOB_INTEGRATION_ID),
+    PAYMOB_MODE: "test",
+  };
+
+  it("accepts live on production only when mode, both keys and IDs are live", () => {
+    assert.equal(paymob.PAYMOB_LIVE_PROJECT_ID, PROD);
+    const ok = paymob.readPaymobEnv(live, PROD);
+    assert.equal("error" in ok, false);
+    assert.deepEqual(ok.integrationIds, [6033727, 6033728]);
+    assert.equal(paymob.readPaymobEnv({...live, PAYMOB_SECRET_KEY: "sk_live_x", PAYMOB_PUBLIC_KEY: "pk_live_y"}, PROD).error,
+      undefined);
+  });
+
+  it("refuses everything on production that is not fully live", () => {
+    const required = "paymob_live_required";
+    assert.equal(paymob.readPaymobEnv({...live, PAYMOB_MODE: ""}, PROD).error, required);
+    assert.equal(paymob.readPaymobEnv({...live, PAYMOB_MODE: "test"}, PROD).error, required);
+    assert.equal(paymob.readPaymobEnv({...test, PAYMOB_MODE: "live", PAYMOB_INTEGRATION_IDS: "6033727"}, PROD).error,
+      required);
+    assert.equal(paymob.readPaymobEnv({...live, PAYMOB_PUBLIC_KEY: "pk_test_def"}, PROD).error, required);
+    assert.equal(paymob.readPaymobEnv({...live, PAYMOB_SECRET_KEY: "sk_test_abc"}, PROD).error, required);
+    assert.equal(paymob.readPaymobEnv({...live, PAYMOB_INTEGRATION_IDS: "6033727,5882985"}, PROD).error, required);
+    assert.equal(paymob.readPaymobEnv({...live, PAYMOB_HMAC_SECRET: ""}, PROD).error, "paymob_not_configured");
+    assert.equal(paymob.readPaymobEnv({...live, PAYMOB_BASE_URL: "https://evil.example"}, PROD).error,
+      "paymob_bad_base_url");
+  });
+
+  it("refuses live on tashil-dev, an unknown project and an empty project", () => {
+    for (const project of ["tashil-dev", "some-other-project", ""]) {
+      assert.equal(paymob.readPaymobEnv(live, project).error, "paymob_live_forbidden", project);
+      assert.equal(paymob.readPaymobEnv({...test, PAYMOB_MODE: "live"}, project).error, "paymob_live_forbidden");
+      assert.equal(paymob.readPaymobEnv({...test, PAYMOB_INTEGRATION_IDS: "6033728"}, project).error,
+        "paymob_live_forbidden");
+      assert.equal(paymob.readPaymobEnv({...test, PAYMOB_SECRET_KEY: "sk_live_x"}, project).error,
+        "paymob_live_forbidden");
+      assert.equal("error" in paymob.readPaymobEnv(test, project), false, project);
+    }
+  });
+});
+
+describe("paymob billing data (TAS-559)", () => {
+  const PROD = "practice-firebase-72df1";
+  const req = {supervisorName: "أحمد علي", supervisorPhone: "01012345678"};
+
+  it("sends the company email on production, never dev placeholders", () => {
+    const b = paymob.billingFromRequest(req, "uid:1", PROD, {email: "hr@company.com"});
+    assert.deepEqual(b, {first_name: "أحمد", last_name: "علي", email: "hr@company.com", phone_number: "01012345678"});
+  });
+
+  it("falls back to support@sw-point.com and the company phone on production", () => {
+    for (const company of [{}, {email: "not-an-email"}, {email: "  "}]) {
+      const b = paymob.billingFromRequest({}, "uid:1", PROD, {...company, phone: "0222222222"});
+      assert.equal(b.email, "support@sw-point.com");
+      assert.equal(b.phone_number, "0222222222");
+      assert.doesNotMatch(JSON.stringify(b), /tashil-dev|01000000000/);
+    }
+    const noPhone = paymob.billingFromRequest({}, "uid:1", PROD, {});
+    assert.equal(noPhone.phone_number, "NA");
+    assert.equal(paymob.billingFromRequest({}, "u", PROD, {emailAddress: "a@b.co"}).email, "a@b.co");
+  });
+
+  it("keeps the dev placeholders on other projects", () => {
+    const b = paymob.billingFromRequest({}, "uid:1", "tashil-dev", {email: "hr@company.com"});
+    assert.equal(b.email, "uid_1@tashil-dev.test");
+    assert.equal(b.phone_number, "01000000000");
+  });
+});
+
 describe("paymob env", () => {
   const base = {
     PAYMOB_SECRET_KEY: "sk_test_abc",
