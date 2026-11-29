@@ -263,6 +263,57 @@ void main() {
       );
     });
 
+    test('TAS-566: a rate limit is not "no staff account"', () async {
+      final source = AuthRemoteDataSourceImpl(
+        firestore: fakeFirestore,
+        firebaseAuth: mockFirebaseAuth,
+        staffPhoneLookupApi: _FakeStaffLookup(
+          null,
+          error: const StaffPhoneLookupException('rate_limited'),
+        ),
+      );
+
+      await expectLater(
+        source.getDelegatesByPhone('01000000000'),
+        throwsA(
+          isA<DelegateRateLimitFailure>().having(
+            (f) => f.code,
+            'code',
+            'rate_limited',
+          ),
+        ),
+      );
+      await expectLater(
+        source.verifyPhonePassword('01000000000', 'secret'),
+        throwsA(
+          isA<AuthFailure>().having((f) => f.code, 'code', 'rate_limited'),
+        ),
+      );
+      // «نسيت كلمة السر» catches it and goes on without a prefill.
+      expect(
+        await source.lookupStaffEmail('01000000000').catchError((_) => 'threw'),
+        'threw',
+      );
+    });
+
+    test('TAS-566: an invalid phone from the callable is not "no staff account"', () async {
+      final source = AuthRemoteDataSourceImpl(
+        firestore: fakeFirestore,
+        firebaseAuth: mockFirebaseAuth,
+        staffPhoneLookupApi: _FakeStaffLookup(
+          null,
+          error: const StaffPhoneLookupException('invalid_phone'),
+        ),
+      );
+
+      await expectLater(
+        source.getDelegatesByPhone('0100'),
+        throwsA(
+          isA<AuthFailure>().having((f) => f.code, 'code', 'invalid_phone'),
+        ),
+      );
+    });
+
     test('should return empty list when phone number is not found', () async {
       final result = await dataSource.getDelegatesByPhone('09999999999');
 
