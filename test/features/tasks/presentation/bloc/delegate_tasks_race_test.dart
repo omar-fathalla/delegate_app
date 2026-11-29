@@ -279,4 +279,87 @@ void main() {
       await b.close();
     },
   );
+
+  // TAS-498: a refresh, then a newer page load (B) while the older one (A)
+  // is still running. A belongs after the old end of the list.
+  group('older page load after a refresh and a newer page load', () {
+    late List<Completer<Either<Failure, List<TaskEntity>>>> gates;
+    late _MockGet get;
+    late DelegateTasksBloc b;
+    final fresh = List.generate(20, (i) => task('n-$i'));
+    final freshPage2 = [task('n2-0'), task('n2-1')];
+
+    setUp(() {
+      gates = [Completer(), Completer()];
+      var call = 0;
+      get = _MockGet();
+      stubPage(get, () => gates[call++].future);
+      b = DelegateTasksBloc(
+        getDelegateTasks: get,
+        updateTaskStatus: _MockStatus(),
+        updateTask: _MockUpdate(),
+        selfId: () => 'del-1',
+      );
+    });
+
+    tearDown(() => b.close());
+
+    Future<void> startBoth(
+      List<TaskEntity> afterRefresh,
+      String lastDoc,
+    ) async {
+      b.emit(DelegateTasksLoaded(tasks: page1, lastDoc: 'p1-19'));
+      b.add(more); // A
+      await settle();
+      b.emit(DelegateTasksLoaded(tasks: afterRefresh, lastDoc: lastDoc));
+      b.add(more); // B
+      await settle();
+    }
+
+    test('A lands: dropped; B lands: added', () async {
+      await startBoth(fresh, 'n-19');
+      gates[0].complete(Right(page2));
+      await settle();
+      gates[1].complete(Right(freshPage2));
+      await settle();
+      final last = b.state as DelegateTasksLoaded;
+      expect(last.tasks.map((t) => t.uid), [
+        ...fresh.map((t) => t.uid),
+        'n2-0',
+        'n2-1',
+      ]);
+      expect(last.lastDoc, 'n2-1');
+      expect(last.isLoadingMore, isFalse);
+    });
+
+    test('A fails: no error over the new list; B is added', () async {
+      await startBoth(fresh, 'n-19');
+      final states = <DelegateTasksState>[];
+      final sub = b.stream.listen(states.add);
+      gates[0].complete(const Left(ServerFailure('x')));
+      await settle();
+      gates[1].complete(Right(freshPage2));
+      await settle();
+      expect(states.whereType<DelegateTasksError>(), isEmpty);
+      expect((b.state as DelegateTasksLoaded).tasks.length, 22);
+      await sub.cancel();
+    });
+
+    test(
+      'refresh ends at the same cursor: A is kept, nothing repeated',
+      () async {
+        await startBoth(page1, 'p1-19');
+        gates[0].complete(Right(page2));
+        await settle();
+        gates[1].complete(Right(page2)); // B fetched after the same cursor
+        await settle();
+        final last = b.state as DelegateTasksLoaded;
+        final ids = last.tasks.map((t) => t.uid).toList();
+        expect(ids.length, 22);
+        expect(ids.toSet().length, ids.length);
+        expect(last.lastDoc, 'p2-1');
+        expect(last.isLoadingMore, isFalse);
+      },
+    );
+  });
 }
