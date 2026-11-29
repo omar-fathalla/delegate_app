@@ -83,25 +83,39 @@ test("QR chain with a QR: unchanged", () => {
 });
 
 test("isQrAttendanceChain mirrors the app's isGeofenceAttendanceMode", () => {
-  // geofence_helpers_test.dart: attendanceMode wins when set.
-  assert.equal(Q.isQrAttendanceChain({attendanceMode: "geofence", name: "فتح الله"}), false);
+  const qr = (org, delegateName) => Q.isQrAttendanceChain(org, delegateName === undefined && org ?
+    org.name : delegateName);
+  // geofence_helpers_test.dart: attendanceMode wins when set (the delegate's name does not matter).
+  assert.equal(Q.isQrAttendanceChain({attendanceMode: "geofence", name: "فتح الله"}, "فتح الله"), false);
   assert.equal(Q.isQrAttendanceChain({attendanceMode: "gps", name: "x"}), false);
   assert.equal(Q.isQrAttendanceChain({attendanceMode: "qr", name: "زهران"}), true);
-  // Without a mode, every chain except فتح الله is location.
-  assert.equal(Q.isQrAttendanceChain({name: "زهران"}), false);
-  assert.equal(Q.isQrAttendanceChain({name: "شركة فتح الله"}), true);
-  assert.equal(Q.isQrAttendanceChain({name: "Fathalla Market"}), true);
+  assert.equal(Q.isQrAttendanceChain({attendanceMode: "qr", name: "زهران"}, ""), true);
+  // Without a mode, every chain except فتح الله is location (same name on both docs).
+  assert.equal(qr({name: "زهران"}), false);
+  assert.equal(qr({name: "شركة فتح الله"}), true);
+  assert.equal(qr({name: "Fathalla Market"}), true);
   // Odd values, the same as Dart: case-sensitive, "" is QR, a non-string is dropped.
   assert.equal(Q.isQrAttendanceChain({attendanceMode: "QR", name: "زهران"}), true);
   assert.equal(Q.isQrAttendanceChain({attendanceMode: "GPS", name: "زهران"}), true);
   assert.equal(Q.isQrAttendanceChain({attendanceMode: "", name: "زهران"}), true);
-  assert.equal(Q.isQrAttendanceChain({attendanceMode: 1, name: "زهران"}), false);
-  assert.equal(Q.isQrAttendanceChain({attendanceMode: 1, name: "فتح الله"}), true);
-  assert.equal(Q.isQrAttendanceChain({attendanceMode: null, name: "فتح الله"}), true);
+  assert.equal(qr({attendanceMode: 1, name: "زهران"}), false);
+  assert.equal(qr({attendanceMode: 1, name: "فتح الله"}), true);
+  assert.equal(qr({attendanceMode: null, name: "فتح الله"}), true);
   // No chain doc: no name, so location (never refuses on missing data).
-  assert.equal(Q.isQrAttendanceChain(null), false);
-  assert.equal(Q.isQrAttendanceChain({}), false);
-  assert.equal(Q.isQrAttendanceChain({name: 5}), false);
+  assert.equal(Q.isQrAttendanceChain(null, "فتح الله"), false);
+  assert.equal(Q.isQrAttendanceChain({}, "فتح الله"), false);
+  assert.equal(Q.isQrAttendanceChain({name: 5}, "فتح الله"), false);
+});
+
+test("name fallback: QR only when the chain doc and the delegate's name both say فتح الله", () => {
+  // The app takes its own chain's name from the delegate doc: if that one is
+  // empty or different the app is in location mode, so the server must not refuse.
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله"}, ""), false);
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله"}, undefined), false);
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله"}, null), false);
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله"}, "زهران"), false);
+  assert.equal(Q.isQrAttendanceChain({name: "زهران"}, "فتح الله"), false);
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله ماركت"}, "Fathalla"), true);
 });
 
 test("branchQrVersion ignores bad values", () => {

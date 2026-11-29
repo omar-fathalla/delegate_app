@@ -171,7 +171,8 @@ export const delegateCheckIn = functions
       branch,
       key: qrKey(),
       legacyMode: legacyQrMode(),
-      qrChain: isQrAttendanceChain(chainSnap && chainSnap.exists ? chainSnap.data() : null),
+      qrChain: isQrAttendanceChain(chainSnap && chainSnap.exists ? chainSnap.data() : null,
+        membership?.organizationName),
       offline: !!input.offline,
     });
     if (isRefusal(qr)) {

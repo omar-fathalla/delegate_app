@@ -150,4 +150,25 @@ test("no QR: refused in a QR chain online, marked offline, marked on a location 
     assert.equal(rec.qrCheck, "none_on_qr_branch");
     assert.equal(rec.qrVersion, undefined);
     await checkOut("tas458-loc");
+
+    // Name fallback (no attendanceMode): the app reads its own chain's name
+    // from the delegate doc. Chain doc «فتح الله» but the delegate's name
+    // empty: the app is in location mode, so no refusal.
+    const NAME_ORG = "seed-fake-tas458-name-org";
+    await db.doc(`organizations/${NAME_ORG}`).set({name: "Fake فتح الله"});
+    for (const b of ["n1", "n2"]) {
+      await db.doc(`organizations/${NAME_ORG}/branches/${b}`).set({branchName: b, ...at});
+    }
+    await db.doc(`organizations/${NAME_ORG}/companies/${CO}/delegates/d458n`)
+      .set({status: "active", organizationName: ""});
+    const nctx = {auth: {uid: "d458n", token: {role: "delegate", delegateId: "d458n", orgId: NAME_ORG}}};
+    await branchAttendanceQr.run({branchId: "n1", organizationUID: NAME_ORG, regenerate: true}, orgAdmin(NAME_ORG));
+    assert.equal(await errOf(delegateCheckIn.run(req(NAME_ORG, "n1", "tas458-name-empty"), nctx)), "accepted");
+    assert.equal((await db.doc("attendance_logs/tas458-name-empty").get()).data().qrCheck, "none_on_qr_branch");
+    await delegateCheckOut.run({attendanceId: "tas458-name-empty", lat: 30.0449, lng: 31.2357}, nctx);
+    // Both names say فتح الله: the app is surely in QR mode, so refused.
+    await db.doc(`organizations/${NAME_ORG}/companies/${CO}/delegates/d458n`)
+      .set({status: "active", organizationName: "فتح الله"});
+    assert.equal(await errOf(delegateCheckIn.run(req(NAME_ORG, "n2", "tas458-name-both"), nctx)), "qr_missing");
+    assert.equal((await db.doc("attendance_logs/tas458-name-both").get()).exists, false);
   });

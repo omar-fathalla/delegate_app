@@ -52,20 +52,33 @@ function qrRefuse(reason: QrReason): Refusal {
   return refuse(reason);
 }
 
+/** The app's name fallback: every chain is location except فتح الله / fathalla. */
+function qrByName(name: unknown): boolean {
+  const n = (typeof name === "string" ? name : "").toLowerCase();
+  return n.includes("فتح الله") || n.includes("fathalla");
+}
+
 /**
- * TAS-458: whether a chain checks in by QR. The same rule as the app's
- * `isGeofenceAttendanceMode` (lib/features/attendance/domain/geofence_helpers.dart),
- * negated: a string `attendanceMode` wins (`geofence` / `gps` = location,
- * anything else = QR, case-sensitive like Dart); otherwise (missing, or not a
- * string, which the app's `as String?` drops) every chain is location except
- * فتح الله / fathalla, by the chain doc's `name`.
+ * TAS-458: whether a chain checks in by QR, for the server to refuse a
+ * check-in without a QR. The same rule as the app's `isGeofenceAttendanceMode`
+ * (lib/features/attendance/domain/geofence_helpers.dart), negated: a string
+ * `attendanceMode` on the chain doc wins (`geofence` / `gps` = location,
+ * anything else = QR, case-sensitive like Dart; the app reads the same doc).
+ * Otherwise (missing, or not a string, which the app's `as String?` drops)
+ * the app falls back to a name, and for the delegate's own chain that name
+ * is the delegate doc's `organizationName`, not the chain doc's `name`. So
+ * the server says QR only when both names say فتح الله / fathalla: it never
+ * refuses unless the app is surely in QR mode (review, 29 Nov).
+ *
+ * [delegateOrganizationName]: `organizationName` of the delegate doc
+ * (membership); null/undefined when unknown, which means location.
  */
-export function isQrAttendanceChain(org: Record<string, unknown> | null | undefined): boolean {
+export function isQrAttendanceChain(org: Record<string, unknown> | null | undefined,
+  delegateOrganizationName?: unknown): boolean {
   const o = org || {};
   const mode = o.attendanceMode;
   if (typeof mode === "string") return !(mode === "geofence" || mode === "gps");
-  const name = (typeof o.name === "string" ? o.name : "").toLowerCase();
-  return name.includes("فتح الله") || name.includes("fathalla");
+  return qrByName(o.name) && qrByName(delegateOrganizationName);
 }
 
 /** The branch's current QR version (0 = no signed QR issued yet). */
