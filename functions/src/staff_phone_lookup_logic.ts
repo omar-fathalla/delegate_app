@@ -131,6 +131,22 @@ export function callerOwnsProfile(profile: PublicStaffProfile, caller: LookupCal
 }
 
 /**
+ * TAS-572: does this call count against the per-IP window? Only the owner of
+ * the account (signed in with its password, uid or email match) is free: the
+ * second lookup after sign-in and every main screen refresh. A signed-out or
+ * anonymous caller, any other signed-in account (anyone can self-register an
+ * email/password account, every delegate has a custom-token session), and a
+ * phone with no staff account all count, so one account is no unmetered
+ * phone-to-email oracle.
+ */
+export function countsAgainstIpWindow(
+  profile: PublicStaffProfile | null,
+  caller: LookupCaller | null,
+): boolean {
+  return !(profile && callerOwnsProfile(profile, caller));
+}
+
+/**
  * TAS-314: the response body. The owner (after password sign-in) gets the
  * full profile; everyone else gets the email only.
  */
