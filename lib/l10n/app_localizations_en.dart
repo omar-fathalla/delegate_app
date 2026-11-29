@@ -3831,4 +3831,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get staffContactUpdateFailed =>
       'Something went wrong while updating, try again.';
+
+  @override
+  String get staffEmailLinkSentIfFree =>
+      'If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.';
+
+  @override
+  String get staffSignInAgain =>
+      'For your account\'s safety, sign out, sign in again, then try again.';
+
+  @override
+  String get staffEmailTooManyRequests =>
+      'Too many attempts. Wait a little and try again.';
+
+  @override
+  String get staffEmailAlreadyInUse => 'This email is used by another account.';
 }
