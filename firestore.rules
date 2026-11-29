@@ -833,8 +833,9 @@ service cloud.firestore {
       let c = u.get('companyUID', '');
       return (r in staffRoleListGlobal())
         || (o != '' && o in orgId && r in staffRoleListOrg()
-          // TAS-484: company-bound marketing edits its own company's copy only.
-          && (!(r in marketingRoles()) || c == '' || c in compId)
+          // TAS-484: company-bound marketing edits its own company's copy
+          // only. A null / missing companyUID is chain marketing.
+          && (!(r in marketingRoles()) || !(c is string) || c == '' || c in compId)
           && staffProfileFieldsOk(r))
         || (c != '' && c in compId && (!companyNeedsOrg || o in orgId) && r in [
           'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
@@ -1495,11 +1496,15 @@ service cloud.firestore {
             let uCo = u.get('companyUID', '');
             let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', '');
             let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
+            // TAS-484: marketing's company comes from users.companyUID only
+            // (no claim fallback), the same source as the app
+            // (marketingCompanyScope) and the write helpers.
+            let mCo = uCo is string ? uCo : '';
             return r in staffRoleListGlobal()
-              || (co != '' && co == compId
-                && (r in staffRoleListCompany() || r in marketingRoles()))
+              || (co != '' && co == compId && r in staffRoleListCompany())
+              || (mCo != '' && mCo == compId && r in marketingRoles())
               || (org != '' && org == orgId
-                && (r in orgAdminRoleList() || (r in marketingRoles() && co == '')));
+                && (r in orgAdminRoleList() || (r in marketingRoles() && mCo == '')));
           }
 
           function canReadNestedDelegate(orgId, compId, delegateId) {
@@ -2243,15 +2248,17 @@ service cloud.firestore {
         let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
         let bm = ['branches_marketing', 'branches_marketing_manager', 'branchesMarketingManager',
           'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager'];
-        // TAS-484: marketing bound to a company (co set) takes the company
-        // branch below, like the TAS-266 branches-marketing split.
+        // TAS-484: marketing bound to a company (users.companyUID set, no
+        // claim fallback, same as the app) takes the company branch below,
+        // like the TAS-266 branches-marketing split.
+        let mCo = uCo is string ? uCo : '';
         return r in staffRoleListGlobal()
-          || ((r in orgAdminRoleList() || (r in marketingRoles() && co == ''))
+          || ((r in orgAdminRoleList() || (r in marketingRoles() && mCo == ''))
             && org != '' && resource.data.organizationUID == org)
           // TAS-266: org-wide branches-marketing manager (no companyUID).
           || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
-          || ((r in staffRoleListCompany() || r in marketingRoles())
-            && co != '' && resource.data.companyUID == co);
+          || (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co)
+          || (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
       }
 
       // TAS-108: a nested delete is decided by the nested match; the

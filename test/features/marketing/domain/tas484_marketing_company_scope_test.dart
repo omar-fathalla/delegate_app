@@ -27,13 +27,15 @@ Future<FakeFirebaseFirestore> seed() async {
   for (final (co, tag) in [(coA, 'a'), (coB, 'b')]) {
     await db.doc('organizations/$org/companies/$co').set({'name': 'co-$tag'});
     for (final n in [1, 2]) {
-      await db.doc('organizations/$org/companies/$co/delegates/del-$tag$n').set({
-        'fullName': 'مندوب $tag$n',
-        'phoneNumber': '0150000${tag == 'a' ? 1 : 2}00$n',
-        'organizationUID': org,
-        'companyUID': co,
-        'status': 'active',
-      });
+      await db
+          .doc('organizations/$org/companies/$co/delegates/del-$tag$n')
+          .set({
+            'fullName': 'مندوب $tag$n',
+            'phoneNumber': '0150000${tag == 'a' ? 1 : 2}00$n',
+            'organizationUID': org,
+            'companyUID': co,
+            'status': 'active',
+          });
     }
   }
   return db;
@@ -50,7 +52,10 @@ void main() {
     });
     test('chain marketing and global staff keep the chain', () {
       expect(marketingCompanyScope(user('marketing')), isNull);
-      expect(marketingCompanyScope(user('super_admin', companyUID: coA)), isNull);
+      expect(
+        marketingCompanyScope(user('super_admin', companyUID: coA)),
+        isNull,
+      );
       expect(
         marketingCompanyScope(user('organization_admin', companyUID: coA)),
         isNull,
@@ -68,52 +73,70 @@ void main() {
   });
 
   group('marketing delegates queries (TAS-484)', () {
-    test('company-bound getDelegates without a company lists its own only',
-        () async {
-      final db = await seed();
-      final ds = MarketingRemoteDataSourceImpl(
-        firestore: db,
-        companyScope: () => coA,
-      );
-      final list = await ds.getDelegates(org, null);
-      expect(list.map((d) => d.companyUID).toSet(), {coA});
-      expect(list, hasLength(2));
-      expect(await ds.getDelegates(org, coB), isEmpty);
-    });
+    test(
+      'company-bound getDelegates without a company lists its own only',
+      () async {
+        final db = await seed();
+        final ds = MarketingRemoteDataSourceImpl(
+          firestore: db,
+          companyScope: () => coA,
+        );
+        final list = await ds.getDelegates(org, null);
+        expect(list.map((d) => d.companyUID).toSet(), {coA});
+        expect(list, hasLength(2));
+        expect(await ds.getDelegates(org, coB), isEmpty);
+      },
+    );
     test('chain marketing getDelegates still lists the whole chain', () async {
       final db = await seed();
       final ds = MarketingRemoteDataSourceImpl(firestore: db);
       expect(await ds.getDelegates(org, null), hasLength(4));
     });
-    test('company-bound search by phone and name stays on its company',
-        () async {
+    test('company-bound company lists show its own company only', () async {
       final db = await seed();
-      final ds = MarketingSearchRemoteDataSourceImpl(
+      final ds = MarketingRemoteDataSourceImpl(
         firestore: db,
         companyScope: () => coA,
       );
-      final own = await ds.searchDelegateByPhone(
-        organizationUID: org,
-        phoneNumber: '01500001001',
-      );
-      expect(own.items, hasLength(1));
-      final sister = await ds.searchDelegateByPhone(
-        organizationUID: org,
-        phoneNumber: '01500002001',
-      );
-      expect(sister.items, isEmpty);
-      final byName = await ds.searchDelegateByName(
-        organizationUID: org,
-        name: 'مندوب',
-      );
-      expect(byName.items.map((d) => d.companyUID).toSet(), {coA});
+      final all = await ds.getCompanies(org);
+      expect(all.map((c) => c['uid']), [coA]);
+      final page = await ds.getCompaniesPaginated(org);
+      expect((page['companies'] as List).map((c) => c['uid']), [coA]);
+      expect(page['hasMore'], isFalse);
+      final chain = MarketingRemoteDataSourceImpl(firestore: db);
+      expect(await chain.getCompanies(org), hasLength(2));
     });
+    test(
+      'company-bound search by phone and name stays on its company',
+      () async {
+        final db = await seed();
+        final ds = MarketingSearchRemoteDataSourceImpl(
+          firestore: db,
+          companyScope: () => coA,
+        );
+        final own = await ds.searchDelegateByPhone(
+          organizationUID: org,
+          phoneNumber: '01500001001',
+        );
+        expect(own.items, hasLength(1));
+        final sister = await ds.searchDelegateByPhone(
+          organizationUID: org,
+          phoneNumber: '01500002001',
+        );
+        expect(sister.items, isEmpty);
+        final byName = await ds.searchDelegateByName(
+          organizationUID: org,
+          name: 'مندوب',
+        );
+        expect(byName.items.map((d) => d.companyUID).toSet(), {coA});
+      },
+    );
     test('company-bound company search shows its own company only', () async {
       final db = await seed();
       for (final (co, code) in [(coA, '11'), (coB, '12')]) {
-        await db
-            .doc('organizations/$org/companies/$co')
-            .update({'companyCodeInOrg': code});
+        await db.doc('organizations/$org/companies/$co').update({
+          'companyCodeInOrg': code,
+        });
       }
       final ds = MarketingSearchRemoteDataSourceImpl(
         firestore: db,

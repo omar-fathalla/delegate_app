@@ -99,6 +99,11 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
 
   /// TAS-484: a company-bound account queries its own company only; another
   /// company is blocked (empty list) instead of a permission-denied query.
+  String? get _scope {
+    final s = companyScope?.call()?.trim();
+    return s == null || s.isEmpty ? null : s;
+  }
+
   DelegateQueryTarget _delegateTarget(String? companyUID) =>
       DelegateQueryTarget.resolve(
         requested: companyUID,
@@ -165,7 +170,10 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       // Get list of companies with their data, deduplicated by uid
       final seenIds = <String>{};
       final companies = <Map<String, dynamic>>[];
+      // TAS-484: a company-bound account lists its own company only.
+      final scope = _scope;
       for (final doc in snapshot.docs) {
+        if (scope != null && doc.id != scope) continue;
         if (seenIds.add(doc.id)) {
           companies.add({'uid': doc.id, ...doc.data()});
         }
@@ -211,6 +219,26 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     int limit = 20,
   }) async {
     try {
+      // TAS-484: a company-bound account sees one page with its own company.
+      final scoped = _scope;
+      if (scoped != null) {
+        if (lastDocument != null) {
+          return {'companies': const [], 'hasMore': false, 'lastDocument': null};
+        }
+        final own = await firestore
+            .collection('organizations')
+            .doc(organizationUID)
+            .collection('companies')
+            .doc(scoped)
+            .get();
+        return {
+          'companies': [
+            if (own.exists) {'uid': own.id, ...?own.data()},
+          ],
+          'hasMore': false,
+          'lastDocument': null,
+        };
+      }
       // Build query with pagination
       Query query = firestore
           .collection('organizations')

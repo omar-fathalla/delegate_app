@@ -508,7 +508,7 @@ let o = u.get('organizationUID', '');
 let c = u.get('companyUID', '');
 return (r in staffRoleListGlobal())
 || (o != '' && o in orgId && r in staffRoleListOrg()
-&& (!(r in marketingRoles()) || c == '' || c in compId)
+&& (!(r in marketingRoles()) || !(c is string) || c == '' || c in compId)
 && staffProfileFieldsOk(r))
 || (c != '' && c in compId && (!companyNeedsOrg || o in orgId) && r in [
 'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
@@ -900,11 +900,12 @@ let uOrg = u.get('organizationUID', '');
 let uCo = u.get('companyUID', '');
 let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', '');
 let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
+let mCo = uCo is string ? uCo : '';
 return r in staffRoleListGlobal()
-|| (co != '' && co == compId
-&& (r in staffRoleListCompany() || r in marketingRoles()))
+|| (co != '' && co == compId && r in staffRoleListCompany())
+|| (mCo != '' && mCo == compId && r in marketingRoles())
 || (org != '' && org == orgId
-&& (r in orgAdminRoleList() || (r in marketingRoles() && co == '')));
+&& (r in orgAdminRoleList() || (r in marketingRoles() && mCo == '')));
 }
 function canReadNestedDelegate(orgId, compId, delegateId) {
 return signedIn() && (
@@ -1457,12 +1458,13 @@ let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', 
 let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
 let bm = ['branches_marketing', 'branches_marketing_manager', 'branchesMarketingManager',
 'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager'];
+let mCo = uCo is string ? uCo : '';
 return r in staffRoleListGlobal()
-|| ((r in orgAdminRoleList() || (r in marketingRoles() && co == ''))
+|| ((r in orgAdminRoleList() || (r in marketingRoles() && mCo == ''))
 && org != '' && resource.data.organizationUID == org)
 || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
-|| ((r in staffRoleListCompany() || r in marketingRoles())
-&& co != '' && resource.data.companyUID == co);
+|| (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co)
+|| (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
 }
 function cgDelegateDeleteOk() {
 return onNestedDelegate() ? false : canManageDelegate();

@@ -26,10 +26,16 @@ const users = {
   prOrg: {role: "marketing_promotion", organizationUID: ORG},
   oa: {role: "organization-admin", organizationUID: ORG},
   hrA: {role: "hr", organizationUID: ORG, companyUID: CO_A},
+  // Grok review 2: companyUID stored as null is chain marketing.
+  mkNull: {role: "marketing", organizationUID: ORG, companyUID: null},
+  // Grok review 2: a companyId claim with an empty users.companyUID is
+  // chain marketing too (one source: users.companyUID, like the app).
+  mkClaim: {role: "marketing", organizationUID: ORG, companyUID: ""},
 };
 
 let env;
-const as = (uid) => env.authenticatedContext(uid, STAFF).firestore();
+const as = (uid) => env.authenticatedContext(uid,
+  uid === "mkClaim" ? {...STAFF, companyId: CO_A, orgId: ORG} : STAFF).firestore();
 const nested = (co, id) => `organizations/${ORG}/companies/${co}/delegates/${id}`;
 const stats = (co) => `organizations/${ORG}/companies/${co}/stats/summary`;
 
@@ -117,5 +123,20 @@ describe("company-bound marketing in its own company (TAS-484)", () => {
   });
   test("chain marketing still deletes in any company of the chain", async () => {
     await assertSucceeds(deleteDoc(doc(as("mkOrg"), nested(CO_B, "del-b2"))));
+  });
+});
+
+describe("company source is users.companyUID only (TAS-484, review 2)", () => {
+  test("marketing with companyUID: null edits, deletes and reads in any company", async () => {
+    const db = as("mkNull");
+    await assertSucceeds(getDoc(doc(db, nested(CO_B, "del-b1"))));
+    await assertSucceeds(updateDoc(doc(db, nested(CO_B, "del-b1")), {notes: "ok"}));
+    await assertSucceeds(cgOrg(db));
+  });
+  test("a companyId claim without users.companyUID stays chain marketing", async () => {
+    const db = as("mkClaim");
+    await assertSucceeds(getDoc(doc(db, nested(CO_B, "del-b1"))));
+    await assertSucceeds(cgOrg(db));
+    await assertSucceeds(getDoc(doc(db, stats(CO_B))));
   });
 });
