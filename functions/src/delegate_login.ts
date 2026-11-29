@@ -1,4 +1,5 @@
 import * as admin from "firebase-admin";
+import {logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
 import {moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
 import {
@@ -74,6 +75,7 @@ export const delegateLoginV2 = functions
   .region("us-central1")
   .runWith({ timeoutSeconds: 30, memory: "256MB" })
   .https.onCall(async (data: unknown, context) => {
+    logAppCheck("delegateLoginV2", context);
     try {
       const req = context.rawRequest;
       await enforceLoginIpWindow(callerIp(req?.headers as Record<string, unknown> | undefined));

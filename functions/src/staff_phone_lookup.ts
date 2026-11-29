@@ -1,4 +1,5 @@
 import * as admin from "firebase-admin";
+import {logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
 import {
   clearedRateLimit,
@@ -47,6 +48,7 @@ export const staffPhoneLookup = functions
   .region("us-central1")
   .runWith({ timeoutSeconds: 30, memory: "256MB" })
   .https.onCall(async (data: unknown, context) => {
+    logAppCheck("staffPhoneLookup", context);
     try {
       const req = context.rawRequest;
       const ip = callerIp(req?.headers as Record<string, unknown> | undefined);
