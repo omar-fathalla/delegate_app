@@ -224,7 +224,7 @@ test("ghost cleanup on the emulator: dry run deletes nothing, apply backs up the
   await db.doc("delegates/top-ghost").set({boundDeviceId: "d"});
 
   const dry = await ghostCleanup.cleanup(db, {apply: false});
-  assert.ok(dry.ghost >= 2);
+  assert.ok(dry.toDelete >= 2);
   assert.equal(dry.deleted, 0);
   assert.ok((await db.doc(`${base}/g-1`).get()).exists);
   await assert.rejects(ghostCleanup.cleanup(db, {apply: true}), /backup/);
@@ -232,7 +232,7 @@ test("ghost cleanup on the emulator: dry run deletes nothing, apply backs up the
 
   const file = require("path").join(require("os").tmpdir(), `ghost-backup-${Date.now()}.json`);
   const run = await ghostCleanup.cleanup(db, {apply: true, backup: file, project: "demo"});
-  assert.equal(run.deleted, dry.ghost);
+  assert.equal(run.deleted, dry.toDelete);
   const saved = JSON.parse(require("fs").readFileSync(file, "utf8"));
   assert.equal(saved.docs.length, run.deleted);
   assert.ok(saved.docs.some((d) => d.path === `${base}/g-1` && d.data.boundDeviceId === "dev1"));
@@ -241,7 +241,7 @@ test("ghost cleanup on the emulator: dry run deletes nothing, apply backs up the
   assert.ok((await db.doc(`${base}/real`).get()).exists);
   assert.ok((await db.doc(`${base}/state`).get()).exists);
   assert.ok((await db.doc("delegates/top-ghost").get()).exists);
-  assert.equal((await ghostCleanup.cleanup(db, {apply: false})).ghost, 0, "nothing left");
+  assert.equal((await ghostCleanup.cleanup(db, {apply: false})).toDelete, 0, "nothing left");
   require("fs").unlinkSync(file);
 });
 
@@ -347,4 +347,81 @@ test("roleless users cleanup on the emulator: dry run, backup, delete only safe 
   assert.equal(back.get("photoURL"), "https://x/a");
   assert.equal(back.get("updatedAt").toMillis(), now.toMillis(), "timestamp restored as a Timestamp");
   fs.unlinkSync(file);
+});
+
+// TAS-440 review: a live copy without `uid` keeps its ghost; deleted log; --expect.
+test("ghost classification by live copies: none, live with uid, live without uid", () => {
+  const g = ghostCleanup.classifyGhost;
+  assert.equal(g("d1", []), "ghost");
+  assert.equal(g("d1", [{id: "d1", data: {fullName: "x", status: "deleted"}}]), "ghost", "deleted copy is not live");
+  assert.equal(g("d1", [{id: "d1", data: {boundDeviceId: "x"}}]), "ghost", "another ghost is not live");
+  assert.equal(g("d1", [{id: "d1", data: {fullName: "x", uid: "d1"}}]), "ghostLiveByUid");
+  assert.equal(g("d1", [{id: "d1", data: {fullName: "x"}}]), "ghostLiveNoUid");
+  assert.equal(g("d1", [{id: "d1", data: {fullName: "x"}}, {id: "d1", data: {phone: "0", uid: "d1"}}]), "ghostLiveByUid");
+  assert.doesNotThrow(() => docBackup.checkExpect({apply: true, project: "tashil-dev", count: 3}));
+  assert.throws(() => docBackup.checkExpect({apply: true, project: "practice-firebase-72df1", count: 3}), /needs --expect/);
+  assert.throws(() => docBackup.checkExpect({apply: true, project: "tashil-dev", expect: "2", count: 3}), /does not match/);
+  assert.throws(() => docBackup.checkExpect({apply: true, project: "tashil-dev", expect: "3x", count: 3}), /does not match/);
+  assert.doesNotThrow(() => docBackup.checkExpect({apply: true, project: "practice-firebase-72df1", expect: "3", count: 3}));
+});
+
+test("ghost cleanup on the emulator: live copy without uid is kept; related docs backed up; rollback only what this run deleted", {skip: !live}, async () => {
+  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = admin.firestore();
+  const fs = require("fs"); const p = require("path"); const os = require("os");
+  const A = "organizations/oL/companies/cA/delegates"; const B = "organizations/oL/companies/cB/delegates";
+  await db.doc(`${A}/moved`).set({fullName: "Moved", phoneNumber: "010", status: "active"}); // live, no uid
+  await db.doc(`${B}/moved`).set({boundDeviceId: "old"}); // ghost of it
+  await db.doc(`${A}/byuid`).set({fullName: "By uid", uid: "byuid", status: "active"});
+  await db.doc(`${B}/byuid`).set({boundDeviceId: "old"});
+  await db.doc(`${B}/alone`).set({boundDeviceId: "old"});
+  await db.doc("users/alone").set({role: "delegate", fcmToken: "t"});
+  await db.doc("deviceBindings/alone").set({deviceId: "aid_x"});
+
+  const dry = await ghostCleanup.cleanup(db, {apply: false, listKept: true});
+  assert.deepEqual(dry.keptLiveNoUid, [`${B}/moved`]);
+  assert.ok(dry.ghostLiveNoUid >= 1 && dry.ghostLiveByUid >= 1);
+  const file = p.join(os.tmpdir(), `ghost-live-${Date.now()}.json`);
+  await assert.rejects(ghostCleanup.cleanup(db, {apply: true, backup: file, project: "demo", expect: String(dry.toDelete + 1)}), /does not match/);
+  assert.equal(fs.existsSync(file), false, "a wrong --expect writes nothing");
+  assert.ok((await db.doc(`${B}/alone`).get()).exists);
+
+  const run = await ghostCleanup.cleanup(db, {apply: true, backup: file, project: "demo", expect: String(dry.toDelete)});
+  assert.equal(run.deleted, dry.toDelete);
+  assert.ok((await db.doc(`${B}/moved`).get()).exists, "ghost of a live copy without uid is kept");
+  assert.equal((await db.doc(`${B}/byuid`).get()).exists, false);
+  assert.equal((await db.doc(`${B}/alone`).get()).exists, false);
+  const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.deepEqual(saved.related.map((r) => r.path).filter((x) => x.endsWith("/alone")).sort(), ["deviceBindings/alone", "users/alone"]);
+  const log = fs.readFileSync(`${file}.deleted`, "utf8").split("\n").filter(Boolean);
+  assert.equal(log.length, run.deleted);
+
+  // What the trigger would do on dev; then rollback with --include-related.
+  await db.doc("users/alone").delete(); await db.doc("deviceBindings/alone").delete();
+  const rb = await ghostCleanup.rollback(db, {file, apply: true, project: "demo", includeRelated: true});
+  assert.equal(rb.failed, 0);
+  assert.ok((await db.doc(`${B}/alone`).get()).exists);
+  assert.equal((await db.doc("users/alone").get()).get("fcmToken"), "t");
+  assert.equal((await db.doc("deviceBindings/alone").get()).get("deviceId"), "aid_x");
+  fs.unlinkSync(file); fs.unlinkSync(`${file}.deleted`);
+});
+
+test("guarded delete: a doc someone else deleted first is alreadyGone and rollback does not bring it back", {skip: !live}, async () => {
+  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = admin.firestore();
+  const fs = require("fs"); const p = require("path"); const os = require("os");
+  const base = "organizations/oN/companies/cN/delegates";
+  await db.doc(`${base}/n-1`).set({boundDeviceId: "a"});
+  await db.doc(`${base}/n-2`).set({boundDeviceId: "b"});
+  const snaps = await Promise.all([db.doc(`${base}/n-1`).get(), db.doc(`${base}/n-2`).get()]);
+  const file = p.join(os.tmpdir(), `gone-${Date.now()}.json`);
+  const abs = docBackup.writeBackup(file, {project: "demo", script: "cleanup-ghost-delegate-docs", docs: snaps});
+  await db.doc(`${base}/n-2`).delete(); // HR delete before the script got to it
+  const del = await docBackup.deleteGuarded(db, snaps, abs);
+  assert.deepEqual([del.deleted, del.alreadyGone, del.skippedChanged, del.failed], [1, 1, 0, 0]);
+  const rb = await ghostCleanup.rollback(db, {file, apply: true, project: "demo"});
+  assert.deepEqual([rb.deletedByScript, rb.notDeletedByScript, rb.restored], [1, 1, 1]);
+  assert.ok((await db.doc(`${base}/n-1`).get()).exists);
+  assert.equal((await db.doc(`${base}/n-2`).get()).exists, false, "not restored: this run did not delete it");
+  fs.unlinkSync(file); fs.unlinkSync(`${file}.deleted`);
 });

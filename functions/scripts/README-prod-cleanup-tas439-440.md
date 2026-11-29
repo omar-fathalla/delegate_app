@@ -18,13 +18,17 @@
   - فيه المسار والبيانات كاملة لكل مستند هيتمسح، والـ Timestamp والـ GeoPoint والـ reference بعلامات بترجع زي ما كانت.
 - **مسح كل مستند لوحده:**
   - كل مستند بيتمسح لوحده، وبشرط إن `updateTime` بتاعه ماتغيرش من ساعة ما اتقرا.
-  - التقرير بيعدّ اللي حصل فعلًا: `deleted` و`skippedChanged` و`failed`.
+  - التقرير بيعدّ اللي حصل فعلًا: `deleted` و`skippedChanged` و`alreadyGone` (اتمسح من حد تاني) و`failed`.
   - ولو فيه `failed`، السكريبت بيخرج بكود 2.
+- **سجل المسح:** كل مسار بيتمسح فعلًا بيتكتب في `<backup>.deleted` أول ما يتمسح.
+- **`--expect=N`:**
+  - إجباري مع `--apply` على الإنتاج، وN هو `toDelete` من الـ dry-run اللي المستخدم وافق عليه.
+  - ولو العدد اتغير، السكريبت بيقف من غير ما يكتب حاجة، ولا حتى الـ backup.
 - **rollback:**
-  - `--rollback=<file.json>` بيرجّع المستندات من الـ backup.
+  - `--rollback=<file.json>` بيرجّع **اللي السكريبت مسحه بس**، يعني المسارات اللي في `<backup>.deleted`. أما المستند اللي اتمسح من حد تاني فمابيرجعش.
   - من غير `--apply` بيعرض العدد بس.
   - عمره ما بيكتب فوق مستند رجع اتعمل تاني، لأنه بيستعمل `create()`.
-  - بيرفض لو الـ backup من سكريبت تاني أو من مشروع تاني.
+  - بيرفض لو الـ backup من سكريبت تاني أو من مشروع تاني، أو لو ملف `.deleted` مش موجود.
 
 ## TAS-439: مستندات `users` اللي من غير role
 
@@ -50,20 +54,36 @@
 1. `node scripts/cleanup-roleless-users-docs.js --project practice-firebase-72df1 --allow-prod-project=practice-firebase-72df1 --list-kept`
    - ده قراية بس. العدد بكل قسم يتكتب على التيكت.
 2. بموافقة المستخدم:
-   `... --apply --backup=/Users/fathalla/Tashil-Employee/prod/tas439-roleless-users-<YYYY-MM-DD>.json`
+   `... --apply --expect=<toDelete> --backup=/Users/fathalla/Tashil-Employee/prod/tas439-roleless-users-<YYYY-MM-DD>.json`
 3. على الـ M31: نفتح بروفايل مندوب اتمسح مستنده، ونتأكد إن الصورة لسه ظاهرة.
 4. بعد أسبوع: dry-run تاني علشان نشوف هل فيه مستندات رجعت اتعملت.
 5. لو حصلت مشكلة:
    - `... --rollback=<نفس الملف>`، وده بيعرض العدد.
    - وبعده `... --rollback=<نفس الملف> --apply`.
 
-**TAS-440** (بعد نشر القواعد TAS-226 على الإنتاج):
-1. `node scripts/cleanup-ghost-delegate-docs.js --project practice-firebase-72df1 --allow-prod-project=practice-firebase-72df1`
-   - ده قراية بس. العدد يتكتب على التيكت.
-2. لو `ghost > 0`، بموافقة المستخدم:
-   `... --apply --backup=/Users/fathalla/Tashil-Employee/prod/tas440-ghost-delegates-<YYYY-MM-DD>.json`
-3. الـ rollback زي اللي فوق.
-4. **خد بالك:**
-   - مسح مستند مندوب بيشغّل `onDelegateLinkDeleted`، وده بيفك الجهاز ويلغي الجلسات للـ id ده لو مالوش مستند تاني.
-   - والـ rollback مش بيرجّع ده.
+**TAS-440** (بعد نشر القواعد TAS-226 على الإنتاج، **وبعد** dry-run بتاع TAS-439 ما يتعمل ويتسجل، علشان المسح هنا ممكن يغيّر أعداد TAS-439):
+
+0. **قبل أي حاجة:** حدد نسخة `onDelegateLinkDeleted` اللي شغالة على الإنتاج (`FUNCTIONS-LEDGER.md`)، واكتبها على التيكت.
+   - يوم 29 نوفمبر كانت من `deploy/ghost-fix-on-live-73269fd`.
+   - النسخة دي بتمسح `deviceBindings/{id}`، وبتلغي طلبات فك الربط المفتوحة والجلسات والـ claims.
+   - **مابتمسحش** `users/{id}`. أما نسخة `dev` فبتمسحه (TAS-217).
+   - والاتنين بيدوّروا على النسخ الحية بحقل `uid` بس (أو بتليفون المستند اللي اتمسح، والـ ghost مفيهوش تليفون).
+1. **الـ dry-run** (قراية بس، والعدد بكل قسم يتكتب على التيكت):
+   `node scripts/cleanup-ghost-delegate-docs.js --project practice-firebase-72df1 --allow-prod-project=practice-firebase-72df1 --list-kept`
+
+   | القسم | المعنى | بيحصل إيه |
+   | --- | --- | --- |
+   | `ghost` | مفيش نسخة حية للـ id ده | يتمسح |
+   | `ghostLiveByUid` | فيه نسخة حية فيها `uid` == id، فالـ trigger هيشوفها | يتمسح |
+   | `ghostLiveNoUid` | فيه نسخة حية **من غير** `uid` | **يتساب** |
+
+   - **ليه `ghostLiveNoUid` بيتساب:** مسحه هيخلي الـ trigger يفك ربط مندوب شغال، ويلغي جلساته (اتثبت على tashil-dev). ومساراته بتطلع في `keptLiveNoUid`، ومحتاج backfill لـ `uid` الأول.
+2. **الـ apply**، لو `toDelete > 0` وبموافقة المستخدم:
+   `... --apply --expect=<toDelete> --backup=/Users/fathalla/Tashil-Employee/prod/tas440-ghost-delegates-<YYYY-MM-DD>.json`
+   - الـ backup فيه كمان `users/{id}` و`deviceBindings/{id}` لكل ghost هيتمسح (`related`).
+3. **الـ rollback:**
+   - `... --rollback=<نفس الملف> --include-related`، وده بيعرض العدد.
+   - وبعده نفس الأمر بـ `--apply`.
+   - طلبات فك الربط اللي الـ trigger لغاها، والجلسات والـ claims اللي اتلغت، **مابترجعش**.
    - ولو الـ rollback اتعمل، الـ triggers بتاعة الإنشاء (`auditDelegateCreateOrgs` و`stampDelegateSource` و...) هتشتغل تاني.
+4. **بعد الـ apply:** على الـ M31، مندوب حقيقي كان ليه ghost اتمسح لازم يفضل داخل وشغال.

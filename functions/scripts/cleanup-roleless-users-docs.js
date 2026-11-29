@@ -24,12 +24,13 @@
  *   node scripts/cleanup-roleless-users-docs.js --project tashil-dev
  *   node scripts/cleanup-roleless-users-docs.js --project tashil-dev --apply --backup=/tmp/roleless.json
  *   node scripts/cleanup-roleless-users-docs.js --project tashil-dev --rollback=/tmp/roleless.json [--apply]
- * Prod needs --allow-prod-project=<id> and the user's written approval, and
+ * Prod needs --allow-prod-project=<id>, --expect=<toDelete from the dry run>
+ * and the user's written approval, and
  * only after the forced update (TAS-66) is on (see README-roleless-users-cleanup.md).
  */
 const admin = require("firebase-admin");
 const {parseArgs, assertTarget} = require("./p0-common");
-const {writeBackup, deleteGuarded, restoreBackup, flagValue} = require("./doc-backup");
+const {writeBackup, deleteGuarded, restoreBackup, checkExpect, flagValue} = require("./doc-backup");
 
 const SCRIPT = "cleanup-roleless-users-docs";
 const PHOTO_KEYS = ["photoURL", "profileImageUrl", "personalPhotoURL"];
@@ -111,15 +112,16 @@ async function scan(db) {
 
 /**
  * @param {FirebaseFirestore.Firestore} db
- * @param {{apply: boolean, backup?: string, project?: string, listKept?: boolean}} opts
+ * @param {{apply: boolean, backup?: string, project?: string, listKept?: boolean, expect?: string}} opts
  */
 async function cleanup(db, opts) {
   const {counts, toDelete, kept} = await scan(db);
   const out = {...counts, deleted: 0};
   if (opts.listKept) out.kept = kept;
   if (!opts.apply) return out;
+  checkExpect({apply: true, project: opts.project, expect: opts.expect, count: toDelete.length});
   out.backup = writeBackup(opts.backup, {project: opts.project, script: SCRIPT, docs: toDelete});
-  Object.assign(out, await deleteGuarded(db, toDelete));
+  Object.assign(out, await deleteGuarded(db, toDelete, out.backup));
   return out;
 }
 
@@ -141,7 +143,7 @@ async function main() {
   }
   const c = await cleanup(db, {
     apply: args.apply, backup: flagValue(args.rest, "backup"), project,
-    listKept: args.rest.includes("--list-kept"),
+    listKept: args.rest.includes("--list-kept"), expect: flagValue(args.rest, "expect"),
   });
   console.log(JSON.stringify({mode: args.apply ? "apply" : "dry-run", project, ...c}, null, 2));
   if (c.failed) process.exitCode = 2;

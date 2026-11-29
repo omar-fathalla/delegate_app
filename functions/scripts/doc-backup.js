@@ -3,7 +3,8 @@
  * one-off Firestore cleanup scripts. Not imported by index.js, not deployed.
  *
  * Backup file (JSON, mode 0600, never overwritten):
- *   {project, takenAt, script, docs: [{path, createTime, updateTime, data}]}
+ *   {project, takenAt, script, docs: [{path, createTime, updateTime, data}], related: [...]}
+ * plus <backup>.deleted: one path per line, appended as each delete succeeds.
  * Values that JSON cannot hold are tagged so rollback can rebuild them:
  *   Timestamp -> {_ts: ISO}, GeoPoint -> {_geo: [lat, lng]},
  *   DocumentReference -> {_ref: path}, Bytes -> {_bytes: base64}.
@@ -11,6 +12,7 @@
 const fs = require("fs");
 const path = require("path");
 const admin = require("firebase-admin");
+const {PROD_PROJECTS} = require("./p0-common");
 
 const TAGS = ["_ts", "_geo", "_ref", "_bytes"];
 
@@ -53,10 +55,29 @@ function fromJson(v, db) {
   return v;
 }
 
+/** @param {FirebaseFirestore.DocumentSnapshot} d */
+function snapJson(d) {
+  return {
+    path: d.ref.path,
+    createTime: d.createTime.toDate().toISOString(),
+    updateTime: d.updateTime.toDate().toISOString(),
+    data: toJson(d.data()),
+  };
+}
+
+/** @param {string} backupAbs @return {string} the deleted-paths log next to the backup */
+function deletedLogPath(backupAbs) {
+  return `${backupAbs}.deleted`;
+}
+
 /**
- * Writes the backup BEFORE any delete. Refuses an existing file.
+ * Writes the backup BEFORE any delete, and creates the empty deleted-paths
+ * log next to it. Refuses an existing file for either.
+ * `related` (TAS-440) are docs a trigger may delete or change because of
+ * these deletes (users/{id}, deviceBindings/{id}); only existing ones are kept.
  * @param {string} file
- * @param {{project?: string, script: string, docs: FirebaseFirestore.QueryDocumentSnapshot[]}} what
+ * @param {{project?: string, script: string, docs: FirebaseFirestore.QueryDocumentSnapshot[],
+ *   related?: FirebaseFirestore.DocumentSnapshot[]}} what
  * @return {string} absolute path
  */
 function writeBackup(file, what) {
@@ -64,38 +85,40 @@ function writeBackup(file, what) {
   const abs = path.resolve(file);
   const body = JSON.stringify({
     project: what.project || "", script: what.script, takenAt: new Date().toISOString(),
-    docs: what.docs.map((d) => ({
-      path: d.ref.path,
-      createTime: d.createTime.toDate().toISOString(),
-      updateTime: d.updateTime.toDate().toISOString(),
-      data: toJson(d.data()),
-    })),
+    docs: what.docs.map(snapJson),
+    related: (what.related || []).filter((d) => d.exists).map(snapJson),
   }, null, 2);
-  try {
-    fs.writeFileSync(abs, body, {flag: "wx", mode: 0o600});
-  } catch (e) {
-    if (e && e.code === "EEXIST") throw new Error(`Refusing to overwrite existing backup file: ${abs}`);
-    throw e;
+  for (const f of [abs, deletedLogPath(abs)]) {
+    if (fs.existsSync(f)) throw new Error(`Refusing to overwrite existing backup file: ${f}`);
   }
+  fs.writeFileSync(abs, body, {flag: "wx", mode: 0o600});
+  fs.writeFileSync(deletedLogPath(abs), "", {flag: "wx", mode: 0o600});
   return abs;
 }
 
 /**
  * Deletes each doc on its own, only if it has not changed since it was read.
- * Counts only what really happened.
+ * Counts only what really happened, and appends every path it really deleted
+ * to the backup's deleted-paths log (rollback restores only those).
  * @param {FirebaseFirestore.Firestore} db
  * @param {FirebaseFirestore.QueryDocumentSnapshot[]} docs
- * @return {Promise<{deleted: number, skippedChanged: number, failed: number, failedPaths: string[]}>}
+ * @param {string} [backupAbs] backup written by writeBackup
+ * @return {Promise<{deleted: number, skippedChanged: number, alreadyGone: number, failed: number, failedPaths: string[]}>}
  */
-async function deleteGuarded(db, docs) {
-  const out = {deleted: 0, skippedChanged: 0, failed: 0, failedPaths: []};
+async function deleteGuarded(db, docs, backupAbs) {
+  const out = {deleted: 0, skippedChanged: 0, alreadyGone: 0, failed: 0, failedPaths: []};
   for (const d of docs) {
     try {
       await d.ref.delete({lastUpdateTime: d.updateTime});
       out.deleted++;
+      if (backupAbs) fs.appendFileSync(deletedLogPath(backupAbs), `${d.ref.path}\n`);
     } catch (e) {
-      // 9 = FAILED_PRECONDITION (changed since read), 5 = NOT_FOUND (already gone).
-      if (e && (e.code === 9 || e.code === 5)) out.skippedChanged++;
+      // 9 = FAILED_PRECONDITION: changed since read, or deleted by someone
+      // else (a missing doc fails the updateTime precondition too). 5 = NOT_FOUND.
+      if (e && e.code === 9) {
+        if ((await d.ref.get()).exists) out.skippedChanged++;
+        else out.alreadyGone++;
+      } else if (e && e.code === 5) out.alreadyGone++;
       else { out.failed++; out.failedPaths.push(d.ref.path); }
     }
   }
@@ -103,21 +126,31 @@ async function deleteGuarded(db, docs) {
 }
 
 /**
- * Restores docs from a backup. Never overwrites: a doc that exists again is
- * left as it is and counted. Dry run by default.
+ * Restores the docs this script really deleted (the deleted-paths log), never
+ * others in the backup. Never overwrites: a doc that exists again is left as
+ * it is and counted. With includeRelated, missing related docs come back too.
+ * Dry run by default.
  * @param {FirebaseFirestore.Firestore} db
- * @param {{file: string, apply: boolean, project: string, script: string}} opts
+ * @param {{file: string, apply: boolean, project: string, script: string, includeRelated?: boolean}} opts
  */
 async function restoreBackup(db, opts) {
-  const saved = JSON.parse(fs.readFileSync(path.resolve(opts.file), "utf8"));
+  const abs = path.resolve(opts.file);
+  const saved = JSON.parse(fs.readFileSync(abs, "utf8"));
   if (saved.script !== opts.script) {
     throw new Error(`Backup was written by "${saved.script}", not "${opts.script}".`);
   }
   if (saved.project && saved.project !== opts.project) {
     throw new Error(`Backup is from project "${saved.project}", not "${opts.project}".`);
   }
-  const out = {inBackup: saved.docs.length, missing: 0, existsNow: 0, restored: 0, failed: 0};
-  for (const entry of saved.docs) {
+  if (!fs.existsSync(deletedLogPath(abs))) {
+    throw new Error(`No deleted-paths log next to the backup (${deletedLogPath(abs)}); nothing is known to be deleted.`);
+  }
+  const deleted = new Set(fs.readFileSync(deletedLogPath(abs), "utf8").split("\n").filter(Boolean));
+  const entries = saved.docs.filter((e) => deleted.has(e.path));
+  const related = opts.includeRelated ? (saved.related || []) : [];
+  const out = {inBackup: saved.docs.length, deletedByScript: entries.length, notDeletedByScript: saved.docs.length - entries.length,
+    relatedInBackup: (saved.related || []).length, missing: 0, existsNow: 0, restored: 0, failed: 0};
+  for (const entry of [...entries, ...related]) {
     const ref = db.doc(entry.path);
     if ((await ref.get()).exists) { out.existsNow++; continue; }
     out.missing++;
@@ -133,10 +166,26 @@ async function restoreBackup(db, opts) {
   return out;
 }
 
+/**
+ * TAS-440: --apply on production must name the count the user approved from
+ * the dry run (--expect=N); any --expect must match.
+ * @param {{apply: boolean, project?: string, expect?: string, count: number}} o
+ */
+function checkExpect(o) {
+  if (!o.apply) return;
+  if (o.expect === undefined) {
+    if (PROD_PROJECTS.has(o.project || "")) throw new Error("--apply on production needs --expect=<count from the dry run>.");
+    return;
+  }
+  if (!/^\d+$/.test(o.expect) || Number(o.expect) !== o.count) {
+    throw new Error(`--expect=${o.expect} does not match ${o.count} doc(s) to delete now; nothing was written.`);
+  }
+}
+
 /** @param {string[]} rest @param {string} name @return {string|undefined} */
 function flagValue(rest, name) {
   const hit = rest.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : undefined;
 }
 
-module.exports = {toJson, fromJson, writeBackup, deleteGuarded, restoreBackup, flagValue};
+module.exports = {toJson, fromJson, writeBackup, deleteGuarded, restoreBackup, checkExpect, flagValue, deletedLogPath};
