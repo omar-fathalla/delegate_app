@@ -33,4 +33,17 @@ void main() {
     await _pump(tester, _req({'autoApproveBlockedText': 'يوجد مندوب نشط بنفس الرقم القومي من طلب آخر.'}));
     expect(find.text('مدفوع — يحتاج مراجعة: يوجد مندوب نشط بنفس الرقم القومي من طلب آخر.'), findsOneWidget);
   });
+
+  test('refunded / voided parse with Arabic labels and are not settled (Grok review 4)', () {
+    final r = _req({'paymentStatus': 'refunded'});
+    expect(r.paymentStatus, SubscriptionPaymentStatus.refunded);
+    expect(r.paymentStatus.arabicLabel, 'تم استرداد الدفع');
+    expect(r.isPaymentSettled, isFalse);
+    expect(_req({'paymentStatus': 'voided'}).paymentStatus.arabicLabel, 'تم إلغاء الدفع');
+  });
+
+  testWidgets('a refunded Paymob request shows the refund, not "waiting for payment"', (tester) async {
+    await _pump(tester, _req({'paymentStatus': 'refunded'}));
+    expect(find.text('تم استرداد الدفع'), findsOneWidget);
+  });
 }

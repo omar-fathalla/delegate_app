@@ -2329,7 +2329,8 @@ function orgCompanyCheckKeys() {
 return ['orgCompanyCheck', 'orgCompanyCheckReason',
 'orgCompanyCheckMissing', 'orgCompanyCheckAt',
 'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
-'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension'];
+'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
+'repeatedReversal'];
 }
 function orgCompanyCheckKeysLocked() {
 return request.method == 'create'

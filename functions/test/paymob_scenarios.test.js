@@ -221,6 +221,27 @@ describe("paymob scenario matrix (fake HMAC, no real keys)", () => {
     assert.equal((await req(db)).paymentStatus, "refunded");
   });
 
+  // Grok review 4: the same refund reported twice, in both orders.
+  for (const order of ["child-then-parent", "parent-then-child"]) {
+    it(`a refund reported twice (${order}) unpays once and keeps the paid record`, async () => {
+      await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+      const payId = order === "child-then-parent" ? 3010 : 3011;
+      assert.equal((await webhook(db, {success: true, id: payId})).outcome, "paid");
+      const child = {success: true, id: payId + 2000, is_refund: true, has_parent_transaction: true,
+        parent_transaction: payId};
+      const parent = {success: true, id: payId, is_refunded: true, refunded_amount_cents: CENTS};
+      const [first, second] = order === "child-then-parent" ? [child, parent] : [parent, child];
+      assert.equal((await webhook(db, first)).outcome, "reversed_after_paid");
+      assert.equal((await webhook(db, second)).outcome, "already_reversed");
+      const r = await req(db);
+      assert.equal(r.paymentStatus, "refunded");
+      assert.equal(r.paymob.transactionId, String(payId), "the paying transaction is kept");
+      assert.equal(r.repeatedReversal.ofTransaction, String(payId));
+      // An approved (renewal) request is never paid again: a new renewal is.
+      await assert.rejects(jobs.quoteSubscriptionRequest(db, "ren1", AT), (e) => e.reason === "not_payable");
+    });
+  }
+
   it("a void child transaction unpays the request as voided", async () => {
     await jobs.quoteSubscriptionRequest(db, "ren1", AT);
     assert.equal((await webhook(db, {success: true, id: 3007})).outcome, "paid");

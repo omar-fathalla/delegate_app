@@ -299,6 +299,9 @@ test("point 5: a refund before the approval suspends nothing and the request is 
   const d = (await db.doc(del("o1", "c1", rid)).get()).data();
   assert.equal(d.status, "pending");
   assert.equal(d.holds, undefined);
+  // Grok review 4 point 2: a pending refunded request may be paid again
+  // (coverage released): the quote passes the status check.
+  await assert.rejects(jobs.quoteSubscriptionRequest(db, rid, new Date()), (e) => e.reason !== "not_payable");
   // Even if orgCompanyCheck turns ok, nothing approves it any more.
   await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "ok"});
   await auto.sweepPaymobAutoApprovals(db);
@@ -341,4 +344,16 @@ test("point 4: the sweep empties the queue of requests it may not approve", asyn
     paidAt: admin.firestore.Timestamp.fromDate(new Date())});
   await auto.sweepPaymobAutoApprovals(db);
   assert.equal((await db.doc(`delegate_requests/${fresh}`).get()).get("autoApproveQueue"), "pending");
+});
+
+test("Grok review 4 point 3: follow-ups after a refund do not reactivate the login record", async () => {
+  const rid = "tas586-followup-race";
+  await seedRequest(rid);
+  await seedPlaceholder("o1", rid);
+  await auto.autoApprovePaidNewDelegate(db, rid);
+  await db.doc(`users/${rid}`).set({status: "suspended"}, {merge: true});
+  // A refund landed and the follow-ups are run again (e.g. by the sweep).
+  await db.doc(`delegate_requests/${rid}`).update({paymentStatus: "refunded", autoApproveFollowUps: "pending"});
+  await auto.runAutoApproveFollowUps(db, rid);
+  assert.equal((await db.doc(`users/${rid}`).get()).get("status"), "suspended");
 });

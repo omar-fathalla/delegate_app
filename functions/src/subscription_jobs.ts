@@ -423,8 +423,12 @@ export async function quoteSubscriptionRequest(db: Db, requestId: string, at: Da
   if (status === "paid") throw new QuoteError("already_paid");
   const requestStatus = str(data.status);
   if (requestStatus === "rejected" || requestStatus === "cancelled") throw new QuoteError("not_payable");
-  // failed / expired: coverage was released; the same request may be retried.
-  if (status !== "pending" && status !== "failed" && status !== "expired") throw new QuoteError("not_payable");
+  // TAS-586 (Grok review 4): an approved request is never paid again (after a
+  // refund the delegate pays through a new renewal).
+  if (requestStatus === "approved") throw new QuoteError("not_payable");
+  // failed / expired / refunded / voided: coverage was released; the same
+  // (still pending) request may be paid again.
+  if (!["pending", "failed", "expired", "refunded", "voided"].includes(status)) throw new QuoteError("not_payable");
   const type = str(data.requestType || REQUEST_TYPE_NEW);
   if (type !== REQUEST_TYPE_NEW && type !== REQUEST_TYPE_RENEWAL) throw new QuoteError("not_payable");
   const publicCfg = await loadPublicSubscriptionConfig(db);
@@ -1167,7 +1171,7 @@ export interface VerifiedPayment {
 
 export type ApplyOutcome =
   | "duplicate" | "not_found" | "already_paid" | "ignored_after_paid"
-  | "reversed_after_paid" | "failed" | "rejected" | "paid";
+  | "reversed_after_paid" | "already_reversed" | "failed" | "rejected" | "paid";
 
 /**
  * Hook for Engineering's Paymob webhook. Call ONLY after the Paymob HMAC has
@@ -1220,6 +1224,18 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       isVoided: !!p.isVoided, isRefunded: !!p.isRefunded,
     });
     if (!req.exists) return "not_found";
+    // TAS-586 (Grok review 4): the same refund / void can come twice (the
+    // child transaction and a callback on the original): the second one is
+    // recorded and changes nothing (paymentStatus, paymob, coverage stay).
+    const currentPay = str(req.get("paymentStatus"));
+    if (isReversal && (currentPay === "refunded" || currentPay === "voided")) {
+      tx.update(reqRef, {
+        repeatedReversal: {transactionId: txId, kind: reversalKind, ofTransaction: str(p.reversalOf) || txId,
+          receivedAt: ts},
+        updatedAt: ts,
+      });
+      return "already_reversed";
+    }
     if (str(req.get("paymentStatus")) === "paid") {
       // TAS-586 (user decision 30 Nov, Grok review 3): a FULL refund / void of
       // the very payment that paid this request unpays it: paymentStatus

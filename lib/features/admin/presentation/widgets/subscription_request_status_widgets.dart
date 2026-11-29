@@ -275,6 +275,15 @@ class SubscriptionRequestStatusBadge extends StatelessWidget {
       label = 'بانتظار الدفع الإلكتروني';
       icon = Symbols.hourglass_top_rounded;
     } else if (request.paymentMethod == SubscriptionPaymentMethod.paymob &&
+        (request.paymentStatus == SubscriptionPaymentStatus.refunded ||
+            request.paymentStatus == SubscriptionPaymentStatus.voided)) {
+      // TAS-586: the money came back; the request can be paid again (pending)
+      // or needs a new renewal (approved).
+      bg = colorScheme.errorContainer;
+      fg = colorScheme.onErrorContainer;
+      label = request.paymentStatus.arabicLabel;
+      icon = Symbols.undo_rounded;
+    } else if (request.paymentMethod == SubscriptionPaymentMethod.paymob &&
         request.paymentStatus == SubscriptionPaymentStatus.failed) {
       bg = colorScheme.errorContainer;
       fg = colorScheme.onErrorContainer;

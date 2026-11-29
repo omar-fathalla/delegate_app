@@ -243,11 +243,22 @@ export async function runAutoApproveFollowUps(db: Db, requestId: string, now = n
     await ref.set({...callableFollowUpFields(t.full), updatedAt: FieldValue.serverTimestamp()}, {merge: true});
   }
   const user = delegateUserRecord(req, requestId);
-  await db.collection("users").doc(requestId).set({
-    ...user,
-    organizationNames: FieldValue.arrayUnion(...(user.organizationNames as string[])),
-    updatedAt: FieldValue.serverTimestamp(),
-  }, {merge: true});
+  // Grok review 4 point 3: a refund may land meanwhile (suspension). The
+  // login record turns active only while the request is still paid.
+  const stillPaid = await db.runTransaction(async (tx) => {
+    const now = (await tx.get(reqRef)).data() || {};
+    if (str(now.paymentStatus) !== "paid" || now.status !== "approved") return false;
+    tx.set(db.collection("users").doc(requestId), {
+      ...user,
+      organizationNames: FieldValue.arrayUnion(...(user.organizationNames as string[])),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, {merge: true});
+    return true;
+  });
+  if (!stillPaid) {
+    await reqRef.update({autoApproveFollowUps: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp()});
+    return;
+  }
   const receipt = str(req.receiptCode);
   if (receipt && !receipt.includes("/")) {
     await db.collection("used_receipt_codes").doc(receipt).set({
