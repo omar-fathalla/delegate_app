@@ -101,9 +101,9 @@ void main() {
     },
   );
 
-  test('check-in label says «من امبارح» only for another day', () {
+  test('check-in label says «من الأمس» only for another day', () {
     final t = DateTime(2026, 11, 28, 20);
-    expect(hrCheckInLabel(t, yesterday), isNot(contains('امبارح')));
-    expect(hrCheckInLabel(t, today), startsWith('من امبارح'));
+    expect(hrCheckInLabel(t, yesterday), isNot(contains('الأمس')));
+    expect(hrCheckInLabel(t, today), startsWith('من الأمس'));
   });
 }

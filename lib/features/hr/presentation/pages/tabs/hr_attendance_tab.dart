@@ -39,7 +39,7 @@ bool hrSameDay(DateTime a, DateTime b) =>
 /// from the day before says so, so "8:00 م" under today is not misread.
 String hrCheckInLabel(DateTime checkIn, DateTime selectedDay) {
   final time = DateFormat('hh:mm a', 'ar').format(checkIn);
-  return hrSameDay(checkIn, selectedDay) ? time : 'من امبارح $time';
+  return hrSameDay(checkIn, selectedDay) ? time : 'من الأمس $time';
 }
 
 /// TAS-576: the logs of one delegate that belong to [day] in the HR
