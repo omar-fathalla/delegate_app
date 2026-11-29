@@ -87,3 +87,18 @@ describe("companySupervisorDocs", () => {
       email: "s@example.test", photoUrl: ""}]);
   });
 });
+
+// TAS-490: staff accounts are "approved" on tashil-dev / prod; they must show.
+describe("cardsFrom with staff statuses", () => {
+  test("approved / active / no status show; stopped ones do not", () => {
+    const cards = cardsFrom("me", [
+      {id: "ok-approved", data: {fullName: "أ", phoneNumber: "01000000021", status: "approved"}},
+      {id: "ok-active", data: {fullName: "ب", phoneNumber: "01000000022", status: "active"}},
+      {id: "ok-none", data: {fullName: "ج", phoneNumber: "01000000023"}},
+      {id: "off-suspended", data: {fullName: "د", phoneNumber: "01000000024", status: "suspended"}},
+      {id: "off-rejected", data: {fullName: "ه", phoneNumber: "01000000025", status: "rejected"}},
+      {id: "off-flag", data: {fullName: "و", phoneNumber: "01000000026", status: "approved", isActive: false}},
+    ]);
+    assert.deepEqual(cards.map((c) => c.uid), ["ok-approved", "ok-active", "ok-none"]);
+  });
+});
