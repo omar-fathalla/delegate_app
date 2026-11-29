@@ -195,7 +195,6 @@ export const onNotificationCreated = functions.firestore
             notification: {
               channelId: "task_notifications",
               sound: "default",
-              clickAction: "FLUTTER_NOTIFICATION_CLICK",
             },
           },
           apns: {
@@ -227,7 +226,7 @@ export const onNotificationCreated = functions.firestore
             notification: {title, body},
             android: {
               priority: "high",
-              notification: {channelId: "task_notifications", sound: "default", clickAction: "FLUTTER_NOTIFICATION_CLICK"},
+              notification: {channelId: "task_notifications", sound: "default"},
             },
             apns: {payload: {aps: {sound: "default", badge: 1}}},
             data: {
@@ -281,7 +280,6 @@ export const onNotificationCreated = functions.firestore
               notification: {
                 channelId: "task_notifications",
                 sound: "default",
-                clickAction: "FLUTTER_NOTIFICATION_CLICK",
               },
             },
             apns: {

@@ -55,7 +55,6 @@ async function sendFcmTokenPush(
       notification: {
         channelId: "task_notifications",
         sound: "default",
-        clickAction: "FLUTTER_NOTIFICATION_CLICK",
       },
     },
     apns: {
