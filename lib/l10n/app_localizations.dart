@@ -2696,11 +2696,11 @@ abstract class AppLocalizations {
   /// **'{count} photos failed to upload, tap to retry'**
   String photoSyncFailedRetry(int count);
 
-  /// No description provided for @logoutFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t log out: {error}'**
-  String logoutFailed(Object error);
+  /// **'Couldn\'t log out. If it keeps happening, call support and give them the number {code}'**
+  String logoutFailed(String code);
 
   /// No description provided for @backAction.
   ///
@@ -3630,11 +3630,11 @@ abstract class AppLocalizations {
   /// **'Profile photo updated'**
   String get profilePhotoUpdated;
 
-  /// No description provided for @photoUploadFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t upload the photo: {error}'**
-  String photoUploadFailed(Object error);
+  /// **'Couldn\'t upload the photo. If it keeps happening, call support and give them the number {code}'**
+  String photoUploadFailed(String code);
 
   /// No description provided for @profilePhotoDeleted.
   ///
@@ -3642,11 +3642,11 @@ abstract class AppLocalizations {
   /// **'Profile photo deleted'**
   String get profilePhotoDeleted;
 
-  /// No description provided for @photoDeleteFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t remove the photo: {error}'**
-  String photoDeleteFailed(Object error);
+  /// **'Couldn\'t remove the photo. If it keeps happening, call support and give them the number {code}'**
+  String photoDeleteFailed(String code);
 
   /// No description provided for @profilePhoto.
   ///
@@ -4158,11 +4158,11 @@ abstract class AppLocalizations {
   /// **'Task deleted'**
   String get taskDeleted;
 
-  /// No description provided for @taskDeleteFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t delete the task: {error}'**
-  String taskDeleteFailed(Object error);
+  /// **'Couldn\'t delete the task. If it keeps happening, call support and give them the number {code}'**
+  String taskDeleteFailed(String code);
 
   /// No description provided for @timeAgoDays.
   ///
@@ -4344,11 +4344,11 @@ abstract class AppLocalizations {
   /// **'Allow photo access in your phone settings.'**
   String get grantPhotosPermission;
 
-  /// No description provided for @photoSaveFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t save the photo: {error}'**
-  String photoSaveFailed(Object error);
+  /// **'Couldn\'t save the photo. If it keeps happening, call support and give them the number {code}'**
+  String photoSaveFailed(String code);
 
   /// No description provided for @savingPhoto.
   ///
@@ -4392,11 +4392,11 @@ abstract class AppLocalizations {
   /// **'Delegate\'s comment'**
   String get delegateCommentField;
 
-  /// No description provided for @cameraOpenFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t open the camera: {error}'**
-  String cameraOpenFailed(Object error);
+  /// **'Couldn\'t open the camera. If it keeps happening, call support and give them the number {code}'**
+  String cameraOpenFailed(String code);
 
   /// No description provided for @photoRemovedFromSession.
   ///
@@ -4956,11 +4956,11 @@ abstract class AppLocalizations {
   /// **'{count} h'**
   String hoursCount(Object count);
 
-  /// No description provided for @cancelRequestFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t cancel the request: {error}'**
-  String cancelRequestFailed(Object error);
+  /// **'Couldn\'t cancel the request. If it keeps happening, call support and give them the number {code}'**
+  String cancelRequestFailed(String code);
 
   /// No description provided for @requestAttachment.
   ///
@@ -5094,11 +5094,11 @@ abstract class AppLocalizations {
   /// **'Your request was sent to your supervisor and is pending review.'**
   String get requestSent;
 
-  /// No description provided for @sendRequestFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send the request: {error}'**
-  String sendRequestFailed(Object error);
+  /// **'Couldn\'t send the request. If it keeps happening, call support and give them the number {code}'**
+  String sendRequestFailed(String code);
 
   /// No description provided for @sendingEllipsis.
   ///

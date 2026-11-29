@@ -1,8 +1,7 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
-import 'package:delegate_app/core/services/crashlytics_service.dart';
-import 'package:flutter/foundation.dart';
 
 /// A refusal the delegate can act on, with its message (TAS-451).
 ///
@@ -33,13 +32,7 @@ DelegateProblemFailure attendanceUnexpected(
   StackTrace stack,
   String message,
 ) {
-  final code = newProblemCode();
-  debugPrint('[attendance] problem $code: $error');
-  CrashlyticsService.recordError(
-    error,
-    stack,
-    reason: 'attendance (problem $code)',
-  ).ignore();
+  final code = reportProblemCode(error, stack, 'attendance');
   return DelegateProblemFailure(
     message,
     DelegateMessage.attendanceFailed,

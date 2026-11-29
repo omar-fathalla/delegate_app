@@ -3,44 +3,11 @@ import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:flutter/foundation.dart';
 
-/// An error the delegate cannot do anything about (10.2, TAS-449): the raw
-/// error goes to Crashlytics with a short problem number, and the delegate
-/// only sees «حصلت مشكلة» with that number for support. The failure's
-/// message is the number; its code is `unexpected`.
-AuthFailure reportUnexpected(Object error, StackTrace stack, String where) {
-  final code = newProblemCode();
-  debugPrint('[$where] problem $code: $error');
-  CrashlyticsService.recordError(
-    error,
-    stack,
-    reason: '$where (problem $code)',
-  ).ignore();
-  return AuthFailure(code, 'unexpected');
-}
-
-/// TAS-451 (10.2) outside sign-in: the raw error goes to Crashlytics with a
-/// short problem number, and the person sees one Arabic line with that number.
-String unexpectedProblemText(Object error, StackTrace stack, String where) {
-  final code = newProblemCode();
-  debugPrint('[$where] problem $code: $error');
-  CrashlyticsService.recordError(
-    error,
-    stack,
-    reason: '$where (problem $code)',
-  ).ignore();
-  return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
-}
-
-/// [unexpectedProblemText] as a [ServerFailure] for repositories.
-ServerFailure unexpectedServerFailure(
-  Object error,
-  StackTrace stack,
-  String where,
-) => ServerFailure(unexpectedProblemText(error, stack, where));
-
-/// TAS-467: for an ARB message that takes a placeholder (`photoSaveFailed`,
-/// `cameraOpenFailed`…): the raw error goes to Crashlytics and the message
-/// gets only the short problem number, never the exception text.
+/// The one place that records an error the person cannot act on (TAS-449,
+/// TAS-451, TAS-467): the raw error and its stack go to Crashlytics under a
+/// short problem number, and only that number is returned for the message.
+/// Every other helper here builds on it, so the log and the Crashlytics
+/// reason look the same everywhere.
 String reportProblemCode(Object error, StackTrace stack, String where) {
   final code = newProblemCode();
   debugPrint('[$where] problem $code: $error');
@@ -51,3 +18,21 @@ String reportProblemCode(Object error, StackTrace stack, String where) {
   ).ignore();
   return code;
 }
+
+/// Sign-in (10.2, TAS-449): the failure's message is the number; its code
+/// is `unexpected`.
+AuthFailure reportUnexpected(Object error, StackTrace stack, String where) =>
+    AuthFailure(reportProblemCode(error, stack, where), 'unexpected');
+
+/// TAS-451 (10.2) outside sign-in: one Arabic line with the number.
+String unexpectedProblemText(Object error, StackTrace stack, String where) {
+  final code = reportProblemCode(error, stack, where);
+  return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+}
+
+/// [unexpectedProblemText] as a [ServerFailure] for repositories.
+ServerFailure unexpectedServerFailure(
+  Object error,
+  StackTrace stack,
+  String where,
+) => ServerFailure(unexpectedProblemText(error, stack, where));

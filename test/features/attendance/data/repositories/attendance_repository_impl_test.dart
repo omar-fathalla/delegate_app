@@ -714,6 +714,36 @@ void main() {
         expect(mockQueue.pendingCount('u1'), 0);
       });
 
+      test('check-out: AttendanceOfflineFailure with a user -> saved on the phone', () async {
+        online = true;
+        mockRemote.checkOutStub = (a, o, lat, long) async =>
+            throw const AttendanceOfflineFailure(kCheckOutOfflineMessage);
+        final out = await offlineRepo.checkOut(
+          'att-x',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        expect(out.isRight(), isTrue, reason: '$out');
+        expect(mockQueue.pending('u1').map((x) => x.id), contains('att-x_out'));
+      });
+
+      test('check-out: the same text as a plain ServerFailure is NOT queued', () async {
+        online = true;
+        mockRemote.checkOutStub = (a, o, lat, long) async =>
+            throw const ServerFailure(kCheckOutOfflineMessage);
+        final out = await offlineRepo.checkOut(
+          'att-x',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        expect(out.isLeft(), isTrue);
+        expect(mockQueue.pendingCount('u1'), 0);
+      });
+
       test('check-out offline with no user id is refused, not queued', () async {
         online = true;
         mockRemote.checkOutStub = (a, o, lat, long) async =>

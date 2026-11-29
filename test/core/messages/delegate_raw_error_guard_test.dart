@@ -42,6 +42,36 @@ final _forbidden = <RegExp>[
   RegExp(r'[?:]\s*(e|err|error|ex)\.message'),
 ];
 
+/// Whether line [i] shows a raw error to the person.
+///
+/// A line that throws or builds a Failure is judged on its own: a debugPrint
+/// just above must not excuse it (TAS-467). The same holds for a line inside
+/// a throw / Failure( statement that did not end yet (dart format splits
+/// long texts onto the next line).
+bool violates(List<String> lines, int i) {
+  final line = lines[i];
+  if (line.trimLeft().startsWith('//') ||
+      line.contains('// own text') ||
+      line.contains('// classified')) {
+    return false;
+  }
+  if (!_forbidden.any((r) => r.hasMatch(line))) return false;
+  final opensStatement = [
+    for (var j = i - 2; j < i; j++)
+      if (j >= 0) lines[j],
+  ].any((l) =>
+      (l.contains('throw') || l.contains('Failure(')) && !l.contains(';'));
+  final judgesAlone =
+      line.contains('throw') || line.contains('Failure(') || opensStatement;
+  if (judgesAlone) return !_isLog(line);
+  // Comment lines do not count as a log call (TAS-451 review).
+  final around = [
+    for (var j = i - 2; j <= i; j++)
+      if (j >= 0 && !lines[j].trimLeft().startsWith('//')) lines[j],
+  ].join(' ');
+  return !_isLog(around);
+}
+
 bool _isLog(String line) => RegExp(
   r'debugPrint|print\(|log\(|logOps|Crashlytics|recordError|reason:\s|_log\(',
 ).hasMatch(line);
@@ -63,28 +93,8 @@ void main() {
     for (final f in files) {
       final lines = f.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        // A log call may wrap its text onto the next lines.
-        // Comment lines do not count as a log call (TAS-451 review). A line
-        // that throws or builds a Failure is judged on its own: a debugPrint
-        // just above it must not excuse it (TAS-467 review).
-        final judgesAlone =
-            line.contains('throw') || line.contains('Failure(');
-        final around = judgesAlone
-            ? line
-            : [
-                for (var j = i - 2; j <= i; j++)
-                  if (j >= 0 && !lines[j].trimLeft().startsWith('//'))
-                    lines[j],
-              ].join(' ');
-        if (_isLog(around) ||
-            line.trimLeft().startsWith('//') ||
-            line.contains('// own text') ||
-            line.contains('// classified')) {
-          continue;
-        }
-        if (_forbidden.any((r) => r.hasMatch(line))) {
-          hits.add('${f.path}:${i + 1}: ${line.trim()}');
+        if (violates(lines, i)) {
+          hits.add('${f.path}:${i + 1}: ${lines[i].trim()}');
         }
       }
     }
@@ -102,5 +112,25 @@ void main() {
     expect(hit("      throw ServerFailure('حدث خطأ غير متوقع: \$e');"), isTrue);
     // TAS-451 review: the ternary form is caught too.
     expect(hit('            ? e.message!.trim()'), isTrue);
+  });
+
+  test('TAS-467 review: a split throw right after a debugPrint is caught', () {
+    expect(
+      violates([
+        "      debugPrint('x: \$e');",
+        '      throw ServerFailure(',
+        "        'حدث خطأ: \$e',",
+      ], 2),
+      isTrue,
+    );
+    expect(
+      violates([
+        "      debugPrint('x: \$e');",
+        "      throw ServerFailure('حدث خطأ: \$e');",
+      ], 1),
+      isTrue,
+    );
+    // A real log line stays allowed.
+    expect(violates(["      debugPrint('x: \$e');"], 0), isFalse);
   });
 }

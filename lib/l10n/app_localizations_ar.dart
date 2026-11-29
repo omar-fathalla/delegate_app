@@ -1440,8 +1440,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String logoutFailed(Object error) {
-    return 'تعذّر تسجيل الخروج: $error';
+  String logoutFailed(String code) {
+    return 'تعذّر تسجيل الخروج. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2021,16 +2021,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profilePhotoUpdated => 'تم تحديث الصورة الشخصية';
 
   @override
-  String photoUploadFailed(Object error) {
-    return 'تعذّر رفع الصورة: $error';
+  String photoUploadFailed(String code) {
+    return 'تعذّر رفع الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
   String get profilePhotoDeleted => 'تم حذف الصورة الشخصية';
 
   @override
-  String photoDeleteFailed(Object error) {
-    return 'تعذّر حذف الصورة: $error';
+  String photoDeleteFailed(String code) {
+    return 'تعذّر حذف الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2306,8 +2306,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get taskDeleted => 'تم حذف المهمة';
 
   @override
-  String taskDeleteFailed(Object error) {
-    return 'تعذّر حذف المهمة: $error';
+  String taskDeleteFailed(String code) {
+    return 'تعذّر حذف المهمة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2453,8 +2453,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'اسمح بالوصول إلى الصور من إعدادات الهاتف.';
 
   @override
-  String photoSaveFailed(Object error) {
-    return 'تعذّر حفظ الصورة: $error';
+  String photoSaveFailed(String code) {
+    return 'تعذّر حفظ الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2479,8 +2479,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delegateCommentField => 'تعليق المندوب';
 
   @override
-  String cameraOpenFailed(Object error) {
-    return 'تعذّر فتح الكاميرا: $error';
+  String cameraOpenFailed(String code) {
+    return 'تعذّر فتح الكاميرا. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2815,8 +2815,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String cancelRequestFailed(Object error) {
-    return 'تعذّر إلغاء الطلب: $error';
+  String cancelRequestFailed(String code) {
+    return 'تعذّر إلغاء الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2889,8 +2889,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get requestSent => 'أُرسل طلبك إلى المشرف وهو قيد المراجعة.';
 
   @override
-  String sendRequestFailed(Object error) {
-    return 'تعذّر إرسال الطلب: $error';
+  String sendRequestFailed(String code) {
+    return 'تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override

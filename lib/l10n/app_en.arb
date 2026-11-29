@@ -1534,12 +1534,8 @@
   "logoutAnyway": "Sign out anyway",
   "photoSyncFailedRetry": "{count} photos failed to upload, tap to retry",
   "@photoSyncFailedRetry": {"placeholders": {"count": {"type": "int"}}},
-  "logoutFailed": "Couldn't log out: {error}",
-  "@logoutFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "logoutFailed": "Couldn't log out. If it keeps happening, call support and give them the number {code}",
+  "@logoutFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "backAction": "Back",
   "sendFeedback": "Send feedback",
   "rateTheApp": "Rate the app",
@@ -1810,19 +1806,11 @@
   "userNotFound": "User not found",
   "accountNotIdentified": "Couldn't identify the account",
   "profilePhotoUpdated": "Profile photo updated",
-  "photoUploadFailed": "Couldn't upload the photo: {error}",
-  "@photoUploadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoUploadFailed": "Couldn't upload the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoUploadFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "profilePhotoDeleted": "Profile photo deleted",
-  "photoDeleteFailed": "Couldn't remove the photo: {error}",
-  "@photoDeleteFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoDeleteFailed": "Couldn't remove the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "profilePhoto": "Profile photo",
   "takePhotoCamera": "Take a photo",
   "chooseFromGallery": "Choose from gallery",
@@ -1944,12 +1932,8 @@
   "noTasksNow": "No tasks right now",
   "tasksAppearHere": "Tasks will appear here as soon as they are assigned to you.",
   "taskDeleted": "Task deleted",
-  "taskDeleteFailed": "Couldn't delete the task: {error}",
-  "@taskDeleteFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "taskDeleteFailed": "Couldn't delete the task. If it keeps happening, call support and give them the number {code}",
+  "@taskDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "timeAgoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
   "@timeAgoDays": {
     "placeholders": {
@@ -2019,12 +2003,8 @@
   "deletePhoto": "Delete photo",
   "photoSavedToGallery": "Photo saved to your gallery.",
   "grantPhotosPermission": "Allow photo access in your phone settings.",
-  "photoSaveFailed": "Couldn't save the photo: {error}",
-  "@photoSaveFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoSaveFailed": "Couldn't save the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoSaveFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "savingPhoto": "Saving photo…",
   "savedToPhone": "Saved to phone",
   "savePhoto": "Save photo",
@@ -2032,12 +2012,8 @@
   "capturedAtField": "Captured at",
   "delegateField": "Delegate",
   "delegateCommentField": "Delegate's comment",
-  "cameraOpenFailed": "Couldn't open the camera: {error}",
-  "@cameraOpenFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "cameraOpenFailed": "Couldn't open the camera. If it keeps happening, call support and give them the number {code}",
+  "@cameraOpenFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "photoRemovedFromSession": "Photo deleted",
   "photoStampFailed": "Couldn't add the date and branch to the photo. It will be uploaded without them.",
   "offerPhotosSupervisor": "Offer photos (supervisor)",
@@ -2242,12 +2218,8 @@
       "count": {}
     }
   },
-  "cancelRequestFailed": "Couldn't cancel the request: {error}",
-  "@cancelRequestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "cancelRequestFailed": "Couldn't cancel the request. If it keeps happening, call support and give them the number {code}",
+  "@cancelRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "requestAttachment": "Attachment",
   "attachmentLoadFailed": "Couldn't load the attachment image",
   "annualLeaveFromBalance": "Annual leave (from annual balance)",
@@ -2276,12 +2248,8 @@
   "enterLeaveReason": "Enter the reason for the leave or excuse",
   "annualNotActive": "Annual leave isn't active on your account yet. Choose another type.",
   "requestSent": "Your request was sent to your supervisor and is pending review.",
-  "sendRequestFailed": "Couldn't send the request: {error}",
-  "@sendRequestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "sendRequestFailed": "Couldn't send the request. If it keeps happening, call support and give them the number {code}",
+  "@sendRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "sendingEllipsis": "Sending…",
   "durationLabel": "Duration: {duration}",
   "@durationLabel": {

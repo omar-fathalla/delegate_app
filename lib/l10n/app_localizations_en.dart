@@ -1438,8 +1438,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String logoutFailed(Object error) {
-    return 'Couldn\'t log out: $error';
+  String logoutFailed(String code) {
+    return 'Couldn\'t log out. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2013,16 +2013,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profilePhotoUpdated => 'Profile photo updated';
 
   @override
-  String photoUploadFailed(Object error) {
-    return 'Couldn\'t upload the photo: $error';
+  String photoUploadFailed(String code) {
+    return 'Couldn\'t upload the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
   String get profilePhotoDeleted => 'Profile photo deleted';
 
   @override
-  String photoDeleteFailed(Object error) {
-    return 'Couldn\'t remove the photo: $error';
+  String photoDeleteFailed(String code) {
+    return 'Couldn\'t remove the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2300,8 +2300,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskDeleted => 'Task deleted';
 
   @override
-  String taskDeleteFailed(Object error) {
-    return 'Couldn\'t delete the task: $error';
+  String taskDeleteFailed(String code) {
+    return 'Couldn\'t delete the task. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2436,8 +2436,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow photo access in your phone settings.';
 
   @override
-  String photoSaveFailed(Object error) {
-    return 'Couldn\'t save the photo: $error';
+  String photoSaveFailed(String code) {
+    return 'Couldn\'t save the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2462,8 +2462,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delegateCommentField => 'Delegate\'s comment';
 
   @override
-  String cameraOpenFailed(Object error) {
-    return 'Couldn\'t open the camera: $error';
+  String cameraOpenFailed(String code) {
+    return 'Couldn\'t open the camera. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2800,8 +2800,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String cancelRequestFailed(Object error) {
-    return 'Couldn\'t cancel the request: $error';
+  String cancelRequestFailed(String code) {
+    return 'Couldn\'t cancel the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2876,8 +2876,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your request was sent to your supervisor and is pending review.';
 
   @override
-  String sendRequestFailed(Object error) {
-    return 'Couldn\'t send the request: $error';
+  String sendRequestFailed(String code) {
+    return 'Couldn\'t send the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
