@@ -449,7 +449,10 @@ describe("firestore tightened rules", () => {
       companyId: "c1",
       type: "check_in",
     };
-    for (const extra of [{deviceIntegrity: "verified"}, {qrCheck: "signed"}, {qrVersion: 3}]) {
+    // TAS-422: the new review marks are server-only too.
+    for (const extra of [{deviceIntegrity: "verified"}, {qrCheck: "signed"}, {qrVersion: 3},
+      {qrCheck: "signed_stale"}, {qrCheck: "none_on_qr_branch"}, {qrCheck: "qr_old_offline"},
+      {qrCheck: "qr_invalid_offline"}, {qrCheck: "none_offline_qr_mode"}]) {
       await assertFails(delegate.collection("attendance_logs").add({...base, ...extra}));
       await assertFails(delegate.collection("organizations/o1/attendance_logs").add({...base, ...extra}));
     }
@@ -460,6 +463,8 @@ describe("firestore tightened rules", () => {
     const comp = dbFor("comp");
     await assertSucceeds(comp.doc("attendance_logs/a1").update({adjustmentNotes: "ok"}));
     await assertFails(comp.doc("attendance_logs/a1").update({qrCheck: "signed"}));
+    // TAS-422: staff cannot clear a review mark either.
+    await assertFails(comp.doc("attendance_logs/a1").update({qrCheck: "none"}));
     await assertFails(comp.collection("attendance_logs").add({
       delegateId: "del-1", organizationId: "o1", companyId: "c1", deviceIntegrity: "verified",
     }));
