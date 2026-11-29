@@ -12,7 +12,7 @@
  * ones (sk_live_, pk_live_, egy_sk_live_, egy_pk_live_).
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {
   QuoteError,
   applyVerifiedSubscriptionPayment,

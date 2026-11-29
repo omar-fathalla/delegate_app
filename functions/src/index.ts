@@ -1,4 +1,4 @@
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
 import {photoPermissionNotifyUserIds} from "./photo_permission_notify_logic";
 import {pushDataFor} from "./notification_push_logic";
