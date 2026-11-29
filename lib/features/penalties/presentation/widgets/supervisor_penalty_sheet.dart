@@ -3,6 +3,7 @@ import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 /// TAS-320 / TAS-424: the company supervisor (= the company's HR admin)
 /// records a penalty on a delegate of its company. There is no "supervisor
@@ -13,14 +14,17 @@ import 'package:material_ui/material_ui.dart';
 /// TAS-567: the text shown in the sheet for a failed createSupervisorPenalty.
 /// Only the codes the callable throws with its own Arabic message show that
 /// message. A raw Firebase message ("UNAVAILABLE", "Sign in required.") is
-/// never shown. A slow or broken reply does not say "try again": the penalty
-/// may already be written (no idempotency yet, TAS-580).
+/// never shown. A slow or broken reply does not say "try again" blindly:
+/// the penalty may already be written. A retry from the same open sheet is
+/// safe (same `requestId`, TAS-580); reopening the sheet is a new request.
 @visibleForTesting
 String supervisorPenaltyErrorMessage(FirebaseFunctionsException e) {
   switch (e.code) {
     case 'permission-denied':
     case 'invalid-argument':
     case 'not-found':
+    // TAS-580: request_conflict (same request, different data), Arabic text.
+    case 'failed-precondition':
       final m = e.message?.trim() ?? '';
       return m.isNotEmpty ? m : 'تعذر تسجيل الجزاء.';
     case 'unauthenticated':
@@ -111,6 +115,12 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
   /// the modal sheet where nobody sees it.
   String? _error;
 
+  /// TAS-580: one id per request. A retry of the same data (slow reply,
+  /// timeout) sends the same id, so the server writes one penalty. Any edit
+  /// after a failed try is a new request with a new id.
+  String _requestId = const Uuid().v4();
+  String? _lastSentKey;
+
   @override
   void dispose() {
     _title.dispose();
@@ -134,6 +144,12 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
       'incidentDescription': _description.text.trim(),
       'fineAmount': double.parse(_amount.text.trim()),
     };
+    final key = payload.values.join('|');
+    if (_lastSentKey != null && _lastSentKey != key) {
+      _requestId = const Uuid().v4();
+    }
+    _lastSentKey = key;
+    payload['requestId'] = _requestId;
     try {
       if (widget.submitOverride != null) {
         await widget.submitOverride!(payload);
