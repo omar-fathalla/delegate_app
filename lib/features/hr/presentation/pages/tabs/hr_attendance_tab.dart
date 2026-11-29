@@ -30,6 +30,83 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_c
 import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 
 /// Model representing a delegate's attendance record on a specific date for HR
+
+/// TAS-576: same calendar day.
+bool hrSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// TAS-576: check-in time on the HR card / table. A session carried over
+/// from the day before says so, so "8:00 م" under today is not misread.
+String hrCheckInLabel(DateTime checkIn, DateTime selectedDay) {
+  final time = DateFormat('hh:mm a', 'ar').format(checkIn);
+  return hrSameDay(checkIn, selectedDay) ? time : 'من امبارح $time';
+}
+
+/// TAS-576: the logs of one delegate that belong to [day] in the HR
+/// attendance tab, from all of the delegate's logs.
+///
+/// * The day's own logs (timestamp inside the day; a log with no timestamp
+///   stays, as before).
+/// * A check-out after midnight paired with a check-in of [day] (by
+///   `relatedCheckInId` / `checkOutDocId`, or the old same-day fallback):
+///   kept, so the past day is not auto-closed by mistake.
+/// * A check-out of [day] whose check-in is from the day before: dropped, so
+///   it does not stand alone on the next day.
+/// * A check-in from the day before with no check-out that is still running
+///   (`MissingCheckOutRule.isRunning`): added, so the delegate shows present.
+List<Map<String, dynamic>> logsForHrDay(
+  Iterable<Map<String, dynamic>> logs,
+  DateTime day,
+  DateTime now,
+) {
+  final start = DateTime(day.year, day.month, day.day);
+  final end = DateTime(day.year, day.month, day.day, 23, 59, 59);
+  final prevStart = start.subtract(const Duration(days: 1));
+  final lateEnd = end.add(kAttendanceAutoCloseAfter);
+
+  DateTime? at(Map<String, dynamic> log) {
+    final ts = log['timestamp'];
+    return ts is Timestamp ? ts.toDate() : null;
+  }
+
+  bool inDay(DateTime t) => !t.isBefore(start) && !t.isAfter(end);
+
+  final window = <Map<String, dynamic>>[];
+  final out = <Map<String, dynamic>>[];
+  for (final log in logs) {
+    final t = at(log);
+    if (t == null) {
+      out.add(log);
+      continue;
+    }
+    if (!t.isBefore(prevStart) && !t.isAfter(lateEnd)) window.add(log);
+  }
+
+  final add = <Map<String, dynamic>>{};
+  final drop = <Map<String, dynamic>>{};
+  for (final s in pairAttendanceSessions(window)) {
+    final inT = s.checkInTime;
+    final outLog = s.checkOut;
+    final outT = s.checkOutTime;
+    if (inDay(inT)) {
+      if (outLog != null && outT != null && outT.isAfter(end)) add.add(outLog);
+    } else if (inT.isBefore(start)) {
+      if (outLog != null && outT != null && inDay(outT)) drop.add(outLog);
+      if (outT == null &&
+          MissingCheckOutRule.isRunning(checkIn: inT, now: now)) {
+        add.add(s.checkIn);
+      }
+    }
+  }
+
+  for (final log in window) {
+    final t = at(log)!;
+    if (drop.contains(log)) continue;
+    if (inDay(t) || add.contains(log)) out.add(log);
+  }
+  return out;
+}
+
 class HRAttendanceRecord {
   final Delegate delegate;
   final DateTime? checkInTime;
@@ -545,29 +622,30 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final Map<String, List<Map<String, dynamic>>> logsByDelegate = {};
       final Set<String> branchNames = {};
 
+      // TAS-576: keep every log of the delegate, then pick the selected
+      // day's logs with logsForHrDay (a session still running from the day
+      // before counts today, a check-out after midnight stays on its day).
+      final Map<String, List<Map<String, dynamic>>> allLogsByDelegate = {};
       for (final doc in snapshot.docs) {
         final data = doc.data();
-        final ts = data['timestamp'];
-        if (ts is Timestamp) {
-          final date = ts.toDate();
-          if (date.isBefore(startOfDay) || date.isAfter(endOfDay)) {
-            continue;
-          }
-        }
-
         final delegateId =
             (data['delegateId'] ?? data['userId'] ?? '').toString();
         if (delegateId.isNotEmpty) {
-          logsByDelegate
+          allLogsByDelegate
               .putIfAbsent(delegateId, () => [])
               .add({...data, kAttendanceDocIdKey: doc.id}); // TAS-574
         }
-
-        final bName = (data['branchName'] ?? '').toString().trim();
-        if (bName.isNotEmpty) {
-          branchNames.add(bName);
-        }
       }
+      final nowForDay = DateTime.now();
+      allLogsByDelegate.forEach((delegateId, all) {
+        final dayLogs = logsForHrDay(all, _selectedDate, nowForDay);
+        if (dayLogs.isEmpty) return;
+        logsByDelegate[delegateId] = dayLogs;
+        for (final log in dayLogs) {
+          final bName = (log['branchName'] ?? '').toString().trim();
+          if (bName.isNotEmpty) branchNames.add(bName);
+        }
+      });
 
       // Build attendance records for each delegate
       final List<HRAttendanceRecord> list = [];
@@ -986,8 +1064,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final csvRows = filtered.map((r) {
         final name = r.delegate.fullName.replaceAll(',', ' ');
         final phone = r.delegate.phoneNumber;
+        // TAS-576: a session carried over from the day before shows its date.
         final checkIn = r.checkInTime != null
-            ? DateFormat('HH:mm:ss').format(r.checkInTime!)
+            ? DateFormat(hrSameDay(r.checkInTime!, _selectedDate)
+                    ? 'HH:mm:ss'
+                    : 'yyyy-MM-dd HH:mm:ss')
+                .format(r.checkInTime!)
             : 'لم يسجل';
         final checkOut = r.checkOutTime != null
             ? DateFormat('HH:mm:ss').format(r.checkOutTime!)
@@ -3454,7 +3536,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     Directionality(
                       textDirection: TextDirection.ltr,
                       child: Text(
-                        DateFormat('hh:mm a', 'ar').format(record.checkInTime!),
+                        hrCheckInLabel(record.checkInTime!, _selectedDate),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: HrStatusColors.of(context).success,
@@ -3786,7 +3868,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
     final hasLocation = record.latitude != null && record.longitude != null;
 
     final checkInStr = record.checkInTime != null
-        ? DateFormat('hh:mm a', 'ar').format(record.checkInTime!)
+        ? hrCheckInLabel(record.checkInTime!, widget.selectedDate)
         : '—';
 
     final checkOutStr = record.checkOutTime != null
