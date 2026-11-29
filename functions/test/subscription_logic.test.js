@@ -218,13 +218,20 @@ test("expires an awaiting request after the 60-minute checkout TTL", () => {
   assert.equal(L.isAwaitingPaymentExpired(withCheckout, new Date("2027-02-10T11:30:00.000Z")), true);
 });
 
-test("subscription grace blocks suspension 1–14 Jan and 1–14 Jul (Cairo)", () => {
+test("subscription grace blocks suspension 1–15 Jan and 1–15 Jul (Cairo, TAS-558)", () => {
   assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 1)), true);
   assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 14)), true);
-  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 15)), false);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 15)), true);
+  // Last grace minute and the job's run time on the 15th / 16th.
+  assert.equal(L.isWithinSubscriptionGrace(new Date(L.cairoMidnight(2027, 1, 16).getTime() - 1000)), true);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 16)), false);
+  assert.equal(L.isWithinSubscriptionGrace(new Date(L.cairoMidnight(2027, 1, 16).getTime() + 5 * 60 * 1000)), false);
   assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 1)), true);
-  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 14)), true);
-  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 15)), false);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 15)), true);
+  // July is summer time in Cairo (UTC+3).
+  assert.equal(L.isWithinSubscriptionGrace(new Date(L.cairoMidnight(2027, 7, 16).getTime() - 1000)), true);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 16)), false);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 2, 1)), false);
   assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 3, 1)), false);
 });
 

@@ -78,8 +78,8 @@ request and are never suspended.
   `tashil-mobile-notifications`): from 2027, suspends every app-added delegate (all its
   chain docs + `users/{uid}`) not covered by a paid request for the current period;
   `status: suspended`, `statusReason: subscription_expired`. After each period end,
-  **15 Cairo calendar days of grace** apply (1–14 Jan and 1–14 Jul); suspension for
-  the new half runs from **15 Jan** and **15 Jul**, not the 1st. Idempotent, batched
+  **15 Cairo calendar days of grace** apply (1–15 Jan and 1–15 Jul, TAS-558); suspension for
+  the new half runs from **16 Jan** and **16 Jul**, not the 1st. Idempotent, batched
   (400), logged to `subscription_suspension_runs/{period}_{date}`. Never touches docs
   already suspended for another reason.
 - `remindSupervisorsBeforeSubscriptionPeriodEnd` (00:08 Africa/Cairo daily): on the

@@ -6,23 +6,16 @@ void main() {
     setUp(SubscriptionCycleHelper.resetConfigForTest);
     tearDown(SubscriptionCycleHelper.resetConfigForTest);
 
-    test('isWithinSubscriptionGrace matches server Jan/Jul 1–14 rule', () {
-      expect(
-        SubscriptionCycleHelper.isWithinSubscriptionGrace(DateTime(2027, 1, 10)),
-        isTrue,
-      );
-      expect(
-        SubscriptionCycleHelper.isWithinSubscriptionGrace(DateTime(2027, 1, 15)),
-        isFalse,
-      );
-      expect(
-        SubscriptionCycleHelper.isWithinSubscriptionGrace(DateTime(2027, 7, 14)),
-        isTrue,
-      );
-      expect(
-        SubscriptionCycleHelper.isWithinSubscriptionGrace(DateTime(2027, 7, 15)),
-        isFalse,
-      );
+    test('isWithinSubscriptionGrace matches server Jan/Jul 1–15 rule (TAS-558)', () {
+      bool g(int m, int d) =>
+          SubscriptionCycleHelper.isWithinSubscriptionGrace(DateTime(2027, m, d, 12));
+      expect(g(1, 1), isTrue);
+      expect(g(1, 15), isTrue);
+      expect(g(1, 16), isFalse);
+      expect(g(7, 1), isTrue);
+      expect(g(7, 15), isTrue);
+      expect(g(7, 16), isFalse);
+      expect(g(3, 1), isFalse);
     });
 
     test('getCycleCode returns correct H1 and H2 codes', () {

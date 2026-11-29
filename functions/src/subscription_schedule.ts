@@ -12,8 +12,8 @@ if (admin.apps.length === 0) admin.initializeApp();
 
 /**
  * 00:05 Cairo every day. After each period end, unpaid app-added delegates
- * suspend on 15 Jan and 15 Jul (Africa/Cairo), not on 1 Jan / 1 Jul; the
- * first 14 days of January and July are grace. On other days this is a cheap
+ * suspend on 16 Jan and 16 Jul (Africa/Cairo), not on 1 Jan / 1 Jul; the
+ * first 15 days of January and July are grace (TAS-558). On other days this is a cheap
  * re-check (idempotent).
  *
  * Not deployed to prod or tashil-dev from Phase 2 item 3. The job now uses

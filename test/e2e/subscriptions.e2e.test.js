@@ -14,8 +14,10 @@ if (admin.apps.length === 0) admin.initializeApp({projectId: process.env.GCLOUD_
 const db = admin.firestore();
 
 const JAN1_2027 = L.cairoMidnight(2027, 1, 1); // first paid period starts
-const JAN15_2027 = L.cairoMidnight(2027, 1, 15); // grace ends → suspension day
+const JAN15_2027 = L.cairoMidnight(2027, 1, 15); // last grace day (TAS-558)
+const JAN16_2027 = L.cairoMidnight(2027, 1, 16); // grace ends → suspension day
 const JUL15_2027 = L.cairoMidnight(2027, 7, 15);
+const JUL16_2027 = L.cairoMidnight(2027, 7, 16);
 const FEB_2027 = new Date(Date.UTC(2027, 1, 10, 10));
 const delegatePath = (org, uid) => `organizations/${org}/companies/c1/delegates/${uid}`;
 
@@ -65,7 +67,7 @@ test("no suspension during the free promotion (2026)", async () => {
   assert.equal(await status("o1", "app1"), "active");
 });
 
-test("grace: no new suspension during 1–14 Jan after period end", async () => {
+test("grace: no new suspension during 1–15 Jan after period end", async () => {
   const res = await J.runSubscriptionSuspension(db, new Date(JAN1_2027.getTime() + 5 * 60 * 1000));
   assert.equal(res.skipped, "grace_period");
   assert.equal(res.suspendedDocs, 0);
@@ -73,8 +75,15 @@ test("grace: no new suspension during 1–14 Jan after period end", async () => 
   assert.equal(await expiryHold("o1", "app1"), null);
 });
 
-test("period end: app-added delegates get an expiry hold in every chain; web and pending untouched", async () => {
+test("grace: 15 Jan 00:05 Cairo is still grace, no hold (TAS-558)", async () => {
   const res = await J.runSubscriptionSuspension(db, new Date(JAN15_2027.getTime() + 5 * 60 * 1000));
+  assert.equal(res.skipped, "grace_period");
+  assert.equal(res.suspendedDocs, 0);
+  assert.equal(await expiryHold("o1", "app1"), null);
+});
+
+test("period end: app-added delegates get an expiry hold in every chain; web and pending untouched", async () => {
+  const res = await J.runSubscriptionSuspension(db, new Date(JAN16_2027.getTime() + 5 * 60 * 1000));
   assert.equal(res.periodCode, "2027_H1");
   // app1 x2, app2, app3, other (c2), plus stacking on the manual suspension.
   assert.equal(res.suspendedDocs, 6);
@@ -107,7 +116,7 @@ test("period end: app-added delegates get an expiry hold in every chain; web and
 });
 
 test("idempotent: a second run changes nothing", async () => {
-  const res = await J.runSubscriptionSuspension(db, new Date(JAN15_2027.getTime() + 60 * 60 * 1000));
+  const res = await J.runSubscriptionSuspension(db, new Date(JAN16_2027.getTime() + 60 * 60 * 1000));
   assert.equal(res.suspendedDocs, 0);
   assert.equal(res.suspendedUsers, 0);
   assert.equal(res.alreadySuspended, 6); // 5 app-added chains + the stacked manual
@@ -364,7 +373,7 @@ test("adding a chain does not itself grant coverage to an unpaid delegate", asyn
   await db.doc(delegatePath("o3", "app9")).set({
     uid: "app9", status: "active", companyUID: "c1",
   });
-  const res = await J.runSubscriptionSuspension(db, new Date(JAN15_2027.getTime() + 60 * 60 * 1000));
+  const res = await J.runSubscriptionSuspension(db, new Date(JAN16_2027.getTime() + 60 * 60 * 1000));
   assert.ok(res.suspendedDocs >= 1); // o3 was written active without coverage
   assert.ok(await expiryHold("o1", "app9"));
   assert.ok(await expiryHold("o3", "app9"));
@@ -747,13 +756,16 @@ test("subscription reminder uses replacement supervisor when request creator uid
   assert.ok(repl.size >= 1);
 });
 
-test("July grace then suspension on the 15th for H2", async () => {
+test("July grace through the 15th, then suspension on the 16th for H2 (TAS-558)", async () => {
   const jul1 = L.cairoMidnight(2027, 7, 1);
   const grace = await J.runSubscriptionSuspension(db, new Date(jul1.getTime() + 60 * 60 * 1000));
   assert.equal(grace.skipped, "grace_period");
-  const jul15 = await J.runSubscriptionSuspension(db, new Date(JUL15_2027.getTime() + 60 * 60 * 1000));
-  assert.equal(jul15.periodCode, "2027_H2");
-  assert.ok(jul15.suspendedDocs >= 1);
+  const jul15 = await J.runSubscriptionSuspension(db, new Date(JUL15_2027.getTime() + 5 * 60 * 1000));
+  assert.equal(jul15.skipped, "grace_period");
+  assert.equal(jul15.suspendedDocs, 0);
+  const jul16 = await J.runSubscriptionSuspension(db, new Date(JUL16_2027.getTime() + 5 * 60 * 1000));
+  assert.equal(jul16.periodCode, "2027_H2");
+  assert.ok(jul16.suspendedDocs >= 1);
 });
 
 test("supervisor reminder on 16 Jun for H1 end (default 14 days)", async () => {
