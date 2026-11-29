@@ -216,6 +216,13 @@ void main() {
       expect(pendingPhotoCapturedAt({'timestamp': 5, 'capturedAtMs': null}).millisecondsSinceEpoch, 5);
       expect(pendingPhotoCapturedAt({'timestamp': 5}).isUtc, isTrue);
     });
+
+    // TAS-555: a row with neither time does not throw.
+    test('pendingPhotoCapturedAt without any time falls back to now', () {
+      final before = DateTime.now().millisecondsSinceEpoch;
+      final t = pendingPhotoCapturedAt({'capturedAtMs': null, 'timestamp': null});
+      expect(t.millisecondsSinceEpoch, greaterThanOrEqualTo(before));
+    });
   });
 
   test('network errors do not count', () {

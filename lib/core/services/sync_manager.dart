@@ -58,9 +58,12 @@ bool photoSyncErrorCounts(Object error) {
 
 /// TAS-537: when a queued photo was taken. Rows saved before the capture
 /// time was kept (`capturedAtMs` null) fall back to the time they were
-/// queued (`timestamp`, device clock).
+/// queued (`timestamp`, device clock). TAS-555: a row with neither (should
+/// not happen, `timestamp` is NOT NULL) uses now instead of throwing.
 DateTime pendingPhotoCapturedAt(Map<String, dynamic> row) {
-  final ms = (row['capturedAtMs'] as int?) ?? (row['timestamp'] as int);
+  final ms = (row['capturedAtMs'] as int?) ??
+      (row['timestamp'] as int?) ??
+      DateTime.now().millisecondsSinceEpoch;
   return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
 }
 
