@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class SuperAdminPaymentReceiptsReportScreen extends StatefulWidget {
   final Delegate delegate;
 
@@ -194,16 +195,7 @@ class _SuperAdminPaymentReceiptsReportScreenState
       }
     } catch (e) {
       if (mounted) {
-        final colorScheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.',
-              style: TextStyle(color: colorScheme.onError),
-            ),
-            backgroundColor: colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, 'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.');
       }
     }
   }

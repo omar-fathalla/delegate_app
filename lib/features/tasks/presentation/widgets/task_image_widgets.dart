@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Rounded thumbnail of a task image. Tapping opens [TaskImageViewer].
 ///
 /// Bytes are loaded through [TaskImageFetcher] (getTaskImage). A stored
@@ -348,9 +349,7 @@ class _TaskImagePickerFieldState extends State<TaskImagePickerField> {
     final file = File(picked.path);
     if (await file.length() > TaskImageStorage.maxBytes) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.taskImageTooLarge)));
+      showTashilSnackBar(context, l10n.taskImageTooLarge);
       return;
     }
     setState(() => _localFile = file);

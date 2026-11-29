@@ -23,6 +23,7 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// The two views of the «الصور» page.
 enum HrPhotosView { photos, permissions }
 
@@ -162,15 +163,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       });
 
       if (hasActiveOrPending) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.',
-            ),
-            backgroundColor: HrStatusColors.of(context).warning,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, '⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.');
         return;
       }
     }
@@ -565,31 +558,13 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       child: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: HrStatusColors.of(context).success,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
             _refreshData();
           } else if (state is PhotoPermissionActionSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: HrStatusColors.of(context).success,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
             _refreshData();
           } else if (state is PhotoPermissionError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: HrStatusColors.of(context).danger,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
           }
         },
         builder: (context, state) {

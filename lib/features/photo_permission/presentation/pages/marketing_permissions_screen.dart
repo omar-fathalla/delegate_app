@@ -191,24 +191,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         setState(() {
           _isPinned = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم إلغاء تثبيت الفلتر'),
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 2),
-          ),
-        );
+        showTashilSnackBar(context, 'تم إلغاء تثبيت الفلتر');
       }
     } else {
       if (_selectedDepartments.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي'),
-              behavior: SnackBarBehavior.floating,
-              duration: Duration(seconds: 2),
-            ),
-          );
+          showTashilSnackBar(context, 'يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي');
         }
         return;
       }

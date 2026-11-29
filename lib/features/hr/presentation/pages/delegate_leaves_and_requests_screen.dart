@@ -913,11 +913,9 @@ class _DelegateLeavesAndRequestsScreenState
           .doc(docId)
           .delete();
 
-      messenger.showSnackBar(SnackBar(content: Text(l10n.requestCancelled)));
+      showTashilSnackBarOn(messenger, l10n.requestCancelled);
     } catch (e, st) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.cancelRequestFailed(reportProblemCode(e, st, 'cancelRequest')))),
-      );
+      showTashilSnackBarOn(messenger, l10n.cancelRequestFailed(reportProblemCode(e, st, 'cancelRequest')));
     }
   }
 
@@ -1218,9 +1216,7 @@ class _DelegateLeavesAndRequestsScreenState
               if (ctx.mounted) Navigator.pop(ctx);
               if (messenger.mounted) {
                 messenger.removeCurrentSnackBar();
-                messenger.showSnackBar(
-                  SnackBar(content: Text(l10n.requestSent)),
-                );
+                showTashilSnackBarOn(messenger, l10n.requestSent);
               }
             } catch (e, st) {
               setDlgState(() => isSubmitting = false);

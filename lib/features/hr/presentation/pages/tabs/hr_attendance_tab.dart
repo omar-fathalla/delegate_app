@@ -29,6 +29,7 @@ import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_colors.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Model representing a delegate's attendance record on a specific date for HR
 
 /// TAS-576: same calendar day.
@@ -1050,9 +1051,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   Future<void> _exportDailyToExcel() async {
     final filtered = _filteredRecords;
     if (filtered.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد سجلات لتصديرها.')),
-      );
+      showTashilSnackBar(context, 'لا توجد سجلات لتصديرها.');
       return;
     }
 
@@ -1130,18 +1129,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم تصدير كشف الحضور اليومي بنجاح'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تم تصدير كشف الحضور اليومي بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في تصدير التقرير اليومي: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في تصدير التقرير اليومي: $e');
       }
     }
   }
@@ -1149,24 +1141,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   // ── 2. تصدير التقرير الشهري التجميعي للشركة إلى Excel ──
   Future<void> _exportMonthlyConsolidatedToExcel() async {
     try {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Row(
-            children: [
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              ),
-              SizedBox(width: 12),
-              Text('جاري تجميع وإعداد التقرير الشهري للشركة...'),
-            ],
-          ),
-          duration: Duration(seconds: 4),
-        ),
+      showTashilSnackBar(
+        context,
+        'جاري تجميع وإعداد التقرير الشهري للشركة...',
       );
 
       final monthStart =
@@ -1344,18 +1321,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم تصدير التقرير الشهري التجميعي بنجاح'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تم تصدير التقرير الشهري التجميعي بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في تصدير التقرير الشهري: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في تصدير التقرير الشهري: $e');
       }
     }
   }

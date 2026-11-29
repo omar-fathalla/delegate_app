@@ -12,6 +12,7 @@ import 'package:delegate_app/features/hr/presentation/device_unbind_labels.dart'
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_colors.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// شاشة إدارة واعتماد طلبات فك وربط أجهزة المناديب لمسؤولي الموارد البشرية (HR)
 class HRDeviceUnbindRequestsScreen extends StatefulWidget {
   final Delegate hrDelegate;
@@ -897,18 +898,11 @@ class _HRDeviceUnbindRequestsScreenState
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ أثناء فك الارتباط: $e')),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء فك الارتباط: $e');
       }
     }
   }
@@ -1107,17 +1101,11 @@ class _HRDeviceUnbindRequestsScreenState
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم رفض طلب فك ارتباط جهاز "$delegateName"'),
-          ),
-        );
+        showTashilSnackBar(context, 'تم رفض طلب فك ارتباط جهاز "$delegateName"');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ أثناء رفض الطلب: $e')),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء رفض الطلب: $e');
       }
     } finally {
       reasonController.dispose();

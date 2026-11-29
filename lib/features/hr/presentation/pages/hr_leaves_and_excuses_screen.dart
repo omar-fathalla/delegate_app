@@ -21,6 +21,7 @@ import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Max height of the web create-dialog dropdown menus. Keeps the open menu
 /// inside the dialog; longer lists scroll (TAS-151).
 const double kHrLeaveDialogMenuHeight = 240;
@@ -324,9 +325,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                               payload: payload,
                                             );
                                           } catch (e) {
-                                            messenger.showSnackBar(
-                                              SnackBar(content: Text('فشل حفظ التعديل: $e')),
-                                            );
+                                            showTashilSnackBarOn(messenger, 'فشل حفظ التعديل: $e');
                                           }
                                         },
                                       ),
@@ -1857,7 +1856,6 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               onPressed: () async {
                                 if (selectedDelegate == null) return;
                                 final messenger = ScaffoldMessenger.of(context);
-                                final successColor = HrStatusColors.of(context).success;
                                 final days = endDate.difference(startDate).inDays + 1;
                                 final mayRecord = await _leaveOverlapGate(
                                   delegateUid: selectedDelegate!.uid,
@@ -1896,12 +1894,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
 
                                 if (ctx.mounted) Navigator.pop(ctx);
                                 if (mounted) {
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text('تم تسجيل واعتماد الإجازة بنجاح'),
-                                      backgroundColor: successColor,
-                                    ),
-                                  );
+                                  showTashilSnackBarOn(messenger, 'تم تسجيل واعتماد الإجازة بنجاح');
                                 }
                               },
                               icon: const Icon(Icons.check_rounded, size: 16),
@@ -1962,13 +1955,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
     final to = Bidi.ltr(fmt.format(conflict.end));
     final label = _hrLeaveTypeLabel(conflict.type);
     if (conflict.isApproved) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'لا يمكن الاعتماد: توجد $label معتمدة لنفس المندوب من $from إلى $to.',
-          ),
-        ),
-      );
+      showTashilSnackBar(context, 'لا يمكن الاعتماد: توجد $label معتمدة لنفس المندوب من $from إلى $to.');
       return false;
     }
     final go = await showTashilDialog<bool>(
@@ -2023,18 +2010,11 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم اعتماد طلب الإجازة لـ "$delegateName" بنجاح'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تم اعتماد طلب الإجازة لـ "$delegateName" بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في اعتماد الإجازة: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في اعتماد الإجازة: $e');
       }
     }
   }
@@ -2095,15 +2075,11 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تم رفض طلب إجازة "$delegateName"')),
-        );
+        showTashilSnackBar(context, 'تم رفض طلب إجازة "$delegateName"');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في رفض الطلب: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في رفض الطلب: $e');
       }
     }
   }
