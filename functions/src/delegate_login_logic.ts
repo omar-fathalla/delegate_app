@@ -351,6 +351,69 @@ export function stableDelegateAuthUid(delegateDocId: string): string {
   return crypto.createHash("sha256").update(delegateDocId).digest("hex");
 }
 
+/** TAS-541: the only uid scheme a build can ask for besides the legacy one. */
+export const DLG_UID_SCHEME = "dlg";
+
+/** The uid scheme the login request asked for: "dlg", or "" (legacy builds). */
+export function requestedUidScheme(raw: unknown): string {
+  return typeof raw === "string" && raw.trim().toLowerCase() === DLG_UID_SCHEME ? DLG_UID_SCHEME : "";
+}
+
+/**
+ * TAS-541: Auth uid for a delegate doc. A build that sends uidScheme "dlg"
+ * gets "dlg_" + sha256(doc id) (68 chars, never equal to a doc or staff uid).
+ * Older builds compare the Auth uid to the delegate doc id
+ * (v1.14.2 universal_app_header / profile_screen), so they keep
+ * stableDelegateAuthUid (uid == doc id).
+ */
+export function delegateAuthUid(delegateDocId: string, scheme: string): string {
+  if (scheme === DLG_UID_SCHEME) {
+    return `dlg_${crypto.createHash("sha256").update(delegateDocId).digest("hex")}`;
+  }
+  return stableDelegateAuthUid(delegateDocId);
+}
+
+/** Every Auth uid a delegate doc id may have signed in with (legacy, then dlg). */
+export function delegateAuthUids(delegateDocId: string): string[] {
+  return [stableDelegateAuthUid(delegateDocId), delegateAuthUid(delegateDocId, DLG_UID_SCHEME)];
+}
+
+/**
+ * TAS-541 (Grok note 3): another delegate doc with the same id belongs to the
+ * same person only when its national ID matches the login's, or (when it has
+ * no national ID) its phone does. A company can create a nested doc with any
+ * id, so a doc carrying someone else's id with another identity must not let
+ * the login take that id's claims.
+ */
+export function isSamePersonDoc(
+  data: Record<string, unknown>,
+  login: {phone: string; nationalId: string},
+): boolean {
+  const storedId = extractNationalId(data);
+  if (storedId) return nationalIdsMatch(storedId, login.nationalId);
+  const storedPhone = normalizePhone(extractPhone(data));
+  return storedPhone !== "" && storedPhone === login.phone;
+}
+
+/**
+ * The ids to drop from a login decision: ids that another live delegate doc
+ * (same doc id, different path) holds for a different person.
+ */
+export function collidingDelegateIds(
+  ids: string[],
+  others: Array<{id: string; path: string; data: Record<string, unknown>}>,
+  ownPaths: Set<string>,
+  login: {phone: string; nationalId: string},
+): string[] {
+  const out = new Set<string>();
+  for (const o of others) {
+    if (ids.indexOf(o.id) === -1 || ownPaths.has(o.path)) continue;
+    if (isDeletedDelegateStatus(o.data.status)) continue;
+    if (!isSamePersonDoc(o.data, login)) out.add(o.id);
+  }
+  return Array.from(out);
+}
+
 export function selectPrimaryDelegate(candidates: DelegateCandidate[]): DelegateCandidate {
   const ordered = candidates.slice();
   ordered.sort((a, b) => {

@@ -37,3 +37,44 @@ export async function storeDelegateClaims(
   await auth.setCustomUserClaims(uid, claims);
   return created ? "created_and_stored" : "stored";
 }
+
+/**
+ * TAS-541: an Auth phone number can sit on one account only. On the first
+ * dlg_ login of a delegate whose legacy account (uid == doc id) has the phone
+ * linked (TAS-112 OTP), move it to the new account so the app's OTP link does
+ * not fail with credential-already-in-use. Only a delegate-claims legacy
+ * account is touched; the legacy account itself is kept (rollback).
+ */
+export interface PhoneAuthLike {
+  getUser(uid: string): Promise<{phoneNumber?: string | null; customClaims?: Record<string, unknown> | null}>;
+  updateUser(uid: string, props: {phoneNumber: string | null}): Promise<unknown>;
+}
+
+export async function moveLegacyDelegatePhone(
+  auth: PhoneAuthLike,
+  legacyUid: string,
+  uid: string,
+): Promise<"moved" | "none" | "skipped"> {
+  if (!legacyUid || legacyUid === uid) return "none";
+  let legacy: {phoneNumber?: string | null; customClaims?: Record<string, unknown> | null};
+  try {
+    legacy = await auth.getUser(legacyUid);
+  } catch (error) {
+    if (codeOf(error) === "auth/user-not-found") return "none";
+    throw error;
+  }
+  const phone = legacy.phoneNumber || "";
+  if (!phone) return "none";
+  if (legacy.customClaims?.role !== "delegate") return "skipped";
+  const target = await auth.getUser(uid);
+  if (target.phoneNumber) return "none";
+  await auth.updateUser(legacyUid, {phoneNumber: null});
+  try {
+    await auth.updateUser(uid, {phoneNumber: phone});
+  } catch (error) {
+    // Put it back so the delegate keeps a linked phone somewhere.
+    await auth.updateUser(legacyUid, {phoneNumber: phone});
+    throw error;
+  }
+  return "moved";
+}

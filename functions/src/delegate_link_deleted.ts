@@ -1,7 +1,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import {hasDelegateIdentity, isDeletedDelegateStatus, planDeletedLinkCleanup} from "./delegate_identity";
-import {stableDelegateAuthUid} from "./delegate_login_logic";
+import {delegateAuthUids} from "./delegate_login_logic";
 
 const DEVICE_BINDINGS = "deviceBindings";
 const UNBIND_REQUESTS = "device_unbind_requests";
@@ -34,9 +34,13 @@ export const onDelegateLinkDeleted = functions.firestore
       });
       if (plan.reason !== "no_links_left") return null;
 
-      const authUid = stableDelegateAuthUid(delegateId);
+      // TAS-541: the delegate may have signed in with the legacy uid (doc id)
+      // and with dlg_<sha256>; clear both.
+      const authUids = delegateAuthUids(delegateId);
       if (plan.clearDeviceBinding) {
-        await db.collection(DEVICE_BINDINGS).doc(authUid).delete();
+        for (const authUid of authUids) {
+          await db.collection(DEVICE_BINDINGS).doc(authUid).delete();
+        }
       }
       if (plan.cancelUnbindRequests) {
         const open = await db.collection(UNBIND_REQUESTS)
@@ -66,7 +70,7 @@ export const onDelegateLinkDeleted = functions.firestore
           if (again.deleteUsersDoc) tx.delete(ref);
         });
       }
-      if (plan.revokeSessions) {
+      for (const authUid of plan.revokeSessions ? authUids : []) {
         try {
           // Only undo what delegateLoginV2 set: never touch an auth user
           // whose claims are not delegate claims (staff/admin accounts,

@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
-import {storeDelegateClaims} from "./ensure_auth_user";
+import {moveLegacyDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
 import {
   DelegateCandidate,
   OTP_ENFORCEMENT_DOC,
@@ -25,6 +25,9 @@ import {
   readString,
   recordFailedAttempt,
   stableDelegateAuthUid,
+  delegateAuthUid,
+  requestedUidScheme,
+  collidingDelegateIds,
   validateDeviceId,
   validateLoginInput,
   isStaffAccountRecord,
@@ -166,10 +169,30 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     );
   }
 
+  // TAS-541 (Grok note 3): an id another live doc holds for someone else
+  // never reaches the claims. A colliding primary refuses the login.
+  const colliding = await collidingIdsFor(decision.ids, candidates, validated);
+  if (colliding.indexOf(decision.primary.id) !== -1) {
+    await writeFailure(phoneKey);
+    console.error("delegateLoginV2 refused: delegate_id_collision", decision.primary.id);
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "This delegate account cannot sign in.",
+      { reason: "account_inactive" },
+    );
+  }
+  if (colliding.length > 0) {
+    console.error("delegateLoginV2 dropped ids: delegate_id_collision", colliding);
+  }
+  const ids = decision.ids.filter((id) => colliding.indexOf(id) === -1);
   const profiles = candidates.filter(
-    (candidate) => decision.ids.indexOf(candidate.id) !== -1,
+    (candidate) => ids.indexOf(candidate.id) !== -1,
   );
-  const uid = stableDelegateAuthUid(decision.primary.id);
+  // TAS-541: dlg_ uid only for builds that ask for it (older builds compare
+  // the Auth uid to the delegate doc id).
+  const uidScheme = requestedUidScheme(payload.uidScheme);
+  const legacyUid = stableDelegateAuthUid(decision.primary.id);
+  const uid = delegateAuthUid(decision.primary.id, uidScheme);
   // TAS-22 (hotfix live on prod since 2026-11-20): never mint a token for,
   // or overwrite the claims of, a staff account whose uid was planted as a
   // delegate doc id. TAS-476: checked before the device binding, so a refused
@@ -186,6 +209,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   }
   const deviceDecision = await enforceDeviceBinding({
     uid,
+    legacyUid,
     primary: decision.primary,
     profiles,
     deviceId: device.deviceId,
@@ -218,7 +242,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   const baseClaims = buildCustomClaimsForProfiles(
     profiles,
     decision.primary,
-    decision.ids,
+    ids,
     deviceDecision.deviceId,
   );
   const otpEnforcement = await readOtpEnforcementEnabled();
@@ -231,18 +255,26 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   } catch (error) {
     console.error("delegateLoginV2 claims update failed", decision.primary.id);
   }
+  if (uid !== legacyUid) {
+    try {
+      await moveLegacyDelegatePhone(admin.auth(), legacyUid, uid);
+    } catch (error) {
+      console.error("delegateLoginV2 legacy phone move failed", decision.primary.id);
+    }
+  }
 
   const token = await admin.auth().createCustomToken(uid, claims);
   await clearFailures(phoneKey);
   console.log("delegateLoginV2 success", {
     delegateId: decision.primary.id,
-    profiles: decision.ids.length,
+    profiles: ids.length,
+    uidScheme: uidScheme || "legacy",
     otpRequired: otpEnforcement,
   });
 
   return {
     token,
-    delegateIds: decision.ids,
+    delegateIds: ids,
     otpRequired: otpEnforcement,
   };
 }
@@ -292,6 +324,27 @@ async function readOtpEnforcementEnabled(): Promise<boolean> {
     console.error("delegateLoginV2 otp enforcement read failed");
     return false;
   }
+}
+
+/**
+ * TAS-541: ids in this login that another live delegate doc (same doc id,
+ * other path) holds for a different person. Found by the `uid` field
+ * (collection-group index); a copy with no `uid` field is not seen until the
+ * TAS-540 backfill.
+ */
+async function collidingIdsFor(
+  ids: string[],
+  candidates: DelegateCandidate[],
+  login: { phone: string; nationalId: string },
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const snap = await admin.firestore().collectionGroup("delegates")
+    .where("uid", "in", ids.slice(0, 10)).get();
+  const others = snap.docs
+    .filter((doc) => ids.indexOf(doc.id) !== -1)
+    .map((doc) => ({ id: doc.id, path: doc.ref.path, data: doc.data() as Record<string, unknown> }));
+  const ownPaths = new Set(candidates.map((c) => c.path).filter((p): p is string => !!p));
+  return collidingDelegateIds(ids, others, ownPaths, login);
 }
 
 async function isStaffAccount(uid: string): Promise<boolean> {
@@ -402,6 +455,8 @@ function millisOf(value: unknown): number {
 
 async function enforceDeviceBinding(input: {
   uid: string;
+  /** TAS-541: the legacy uid (doc id) whose binding a dlg_ uid inherits once. */
+  legacyUid?: string;
   primary: DelegateCandidate;
   profiles: DelegateCandidate[];
   deviceId: string;
@@ -422,6 +477,11 @@ async function enforceDeviceBinding(input: {
   const primaryRef = input.primary.path ? db.doc(input.primary.path) : null;
   const outcome = await db.runTransaction(async (tx) => {
     const snap = await tx.get(bindingRef);
+    // TAS-541: first dlg_ login of a delegate bound under the legacy uid. Read
+    // in the same transaction, so two logins at once inherit the same device.
+    const legacySnap = !snap.exists && input.legacyUid && input.legacyUid !== input.uid
+      ? await tx.get(db.collection(DEVICE_BINDINGS).doc(input.legacyUid))
+      : null;
     const fixedSnap = await tx.get(fixedRequestRef);
     const fixedData = fixedSnap.exists ? fixedSnap.data() || {} : null;
     const requests = resolveUnbindRequests({
@@ -444,7 +504,9 @@ async function enforceDeviceBinding(input: {
         return { action: "profile_missing" as const };
       }
     }
-    const serverId = snap.exists ? readString(snap.data() || {}, ["deviceId"]) : "";
+    const serverId = snap.exists
+      ? readString(snap.data() || {}, ["deviceId"])
+      : legacySnap && legacySnap.exists ? readString(legacySnap.data() || {}, ["deviceId"]) : "";
     const legacyId = input.primary.boundDeviceId || "";
     const decision = decideDeviceBinding({
       storedDeviceId: serverId || legacyId,
@@ -489,6 +551,12 @@ async function enforceDeviceBinding(input: {
       payload.boundAt = now;
     }
     if (input.deviceModel) payload.deviceModel = input.deviceModel;
+    if (legacySnap && legacySnap.exists) {
+      // Keep the legacy doc as it is (rollback, older builds).
+      payload.inheritedFromUid = input.legacyUid;
+      const legacyBoundAt = legacySnap.get("boundAt");
+      if (legacyBoundAt && decision.action !== "bind") payload.boundAt = legacyBoundAt;
+    }
     tx.set(bindingRef, payload, { merge: true });
     if (decision.action === "bind" && decision.consumeRequestId) {
       tx.update(db.collection(UNBIND_REQUESTS).doc(decision.consumeRequestId), {
