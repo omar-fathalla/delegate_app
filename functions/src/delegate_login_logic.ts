@@ -621,6 +621,12 @@ export function decideDeviceBinding(input: {
   pendingRequestId: string | null;
   /** TAS-261: the app's old Android Build.ID (TAS-409: or the iOS IDFV), sent next to the new id. */
   legacyDeviceId?: string;
+  /**
+   * TAS-520: an approved request exists for another device. With nothing
+   * bound, that device counts as the bound one, so this device gets a
+   * mismatch instead of taking the binding.
+   */
+  otherApprovedDeviceId?: string;
 }): DeviceBindingAction {
   const stored = input.storedDeviceId.trim();
   const requested = input.requestedDeviceId.trim();
@@ -649,6 +655,17 @@ export function decideDeviceBinding(input: {
     return {action: "allow", deviceId: stored};
   }
   if (!stored) {
+    const otherApproved = (input.otherApprovedDeviceId || "").trim();
+    // TAS-520: approveUnbindRequest clears boundDeviceId, so a delegate with
+    // no deviceBindings doc has nothing stored right after an approval. Only
+    // the approved device (or any device after an admin reset) binds then.
+    if (!input.approvedRequestId && otherApproved && otherApproved !== requested) {
+      return {
+        action: "mismatch",
+        boundDeviceId: otherApproved,
+        pendingRequestId: input.pendingRequestId,
+      };
+    }
     return {
       action: "bind",
       deviceId: requested,
@@ -853,7 +870,14 @@ export interface UnbindRequestRef {
   id: string;
   status: string;
   createdAtMs: number | null;
+  /** TAS-520: the device the request is for ("" for an admin reset). */
+  requestedDeviceId: string;
+  /** TAS-520: tells an admin reset apart from other requests. */
+  reason: string;
 }
+
+/** TAS-520: the reason resetDelegateDeviceBinding writes (device_binding_service.dart). */
+export const ADMIN_RESET_REASON = "فك الربط من الإدارة";
 
 /**
  * TAS-507: the fixed id of the unbind request a login makes for (uid,
@@ -866,28 +890,76 @@ export function loginUnbindRequestId(uid: string, deviceId: string): string {
 }
 
 /**
- * TAS-507: merge the open requests the query found (any id, old random ids
- * too) with the fixed-id doc read inside the binding transaction, and say
- * where a mismatch writes its pending request:
- * - "update": an open pending request exists (query or fixed doc);
- * - "create_fixed": no pending request and the fixed doc does not exist;
- * - "create_random": the fixed doc exists but is closed (completed or
- *   rejected): keep its history and make a new doc so onCreate notifies.
+ * TAS-520: an admin reset ("فك الربط من الإدارة") is the only approved
+ * request that lets any device bind. Any other request with no device opens
+ * nothing; the supervisor resets the binding instead.
+ */
+export function isAdminResetRequest(request: UnbindRequestRef): boolean {
+  return request.requestedDeviceId.trim() === "" && request.reason.trim() === ADMIN_RESET_REASON;
+}
+
+/**
+ * TAS-520: is this request for the device logging in? The same id, or an id
+ * from an old build of the same phone under the moves decideDeviceBinding
+ * allows: Build.ID to aid_ (TAS-261), IDFV to ikc_ (TAS-409).
+ */
+export function unbindRequestIsForDevice(
+  requestedDeviceId: string,
+  deviceId: string,
+  legacyDeviceId = "",
+): boolean {
+  const asked = requestedDeviceId.trim();
+  const current = deviceId.trim();
+  const legacy = legacyDeviceId.trim();
+  if (!asked || !current) return false;
+  if (asked === current) return true;
+  if (legacy && asked === legacy && !asked.startsWith(ANDROID_ID_PREFIX) &&
+      current.startsWith(ANDROID_ID_PREFIX)) {
+    return true;
+  }
+  return isIdfv(asked) && current.startsWith(IOS_KEYCHAIN_PREFIX) &&
+    (asked === legacy || current === IOS_KEYCHAIN_PREFIX + asked);
+}
+
+/**
+ * TAS-507 / TAS-520: merge the open requests the query found (any id, old
+ * random ids too) with the fixed-id doc read inside the binding transaction.
+ * - approved: one this device may consume: approved for this device first,
+ *   then an admin reset. An approved request for another device stays open.
+ * - otherApprovedDeviceId: the device of an approved request this device may
+ *   not take (used as the bound device when nothing is bound yet).
+ * - pending: this device's own pending request; another device's pending
+ *   request is never touched.
+ * - write: where a mismatch writes this device's pending request:
+ *   "update" (its pending request exists), "create_fixed" (the fixed doc does
+ *   not exist), or "create_random" (the fixed doc is closed: completed,
+ *   rejected or cancelled. Keep its history and make a new doc so onCreate
+ *   notifies).
  */
 export function resolveUnbindRequests(input: {
   queried: UnbindRequestRef[];
   fixed: UnbindRequestRef | null;
+  deviceId: string;
+  legacyDeviceId?: string;
 }): {
   approved: UnbindRequestRef | null;
+  otherApprovedDeviceId: string;
   pending: UnbindRequestRef | null;
   write: "update" | "create_fixed" | "create_random";
 } {
-  const open = input.queried.filter((r) => r.status === "pending" || r.status === "approved");
   const fixed = input.fixed;
-  const approved = open.find((r) => r.status === "approved") ||
-    (fixed && fixed.status === "approved" ? fixed : null);
-  const pending = open.find((r) => r.status === "pending") ||
-    (fixed && fixed.status === "pending" ? fixed : null);
+  const seen = new Set<string>();
+  const open = [...input.queried, ...(fixed ? [fixed] : [])].filter((r) => {
+    if (seen.has(r.id) || (r.status !== "pending" && r.status !== "approved")) return false;
+    seen.add(r.id);
+    return true;
+  });
+  const forThisDevice = (r: UnbindRequestRef) =>
+    unbindRequestIsForDevice(r.requestedDeviceId, input.deviceId, input.legacyDeviceId);
+  const approvedAll = open.filter((r) => r.status === "approved");
+  const approved = approvedAll.find(forThisDevice) || approvedAll.find(isAdminResetRequest) || null;
+  const other = approved ? null : approvedAll.find((r) => r.requestedDeviceId.trim() !== "");
+  const pending = open.find((r) => r.status === "pending" && r.requestedDeviceId.trim() === input.deviceId.trim()) || null;
   const write = pending ? "update" : fixed ? "create_random" : "create_fixed";
-  return {approved, pending, write};
+  return {approved, otherApprovedDeviceId: other ? other.requestedDeviceId.trim() : "", pending, write};
 }
