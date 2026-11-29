@@ -174,7 +174,8 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = 'تعذر تسجيل الجزاء. حاول تاني.';
+        // TAS-580: a retry from this open sheet reuses the requestId.
+        _error = 'تعذر تسجيل الجزاء. حاول تاني من غير ما تقفل الشاشة.';
       });
     }
   }
