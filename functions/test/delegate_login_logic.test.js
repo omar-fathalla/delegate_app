@@ -434,3 +434,29 @@ test("TAS-450: shadow holds on an active profile still sign in (no reason)", () 
   assert.equal(decision.outcome, "ok");
   assert.equal(decision.inactiveReason, undefined);
 });
+
+test("describeQueryError keeps the code and never the message (TAS-466)", () => {
+  const phone = "01234567890";
+  const nationalId = "29001011234567";
+  const indexMissing = Object.assign(
+    new Error(`9 FAILED_PRECONDITION: query on ${nationalId} / ${phone} requires an index`),
+    { code: 9 },
+  );
+  const out = logic.describeQueryError(indexMissing);
+  assert.deepEqual(out, { code: "failed-precondition", reason: "missing index or failed precondition" });
+  const logged = JSON.stringify(out);
+  assert.ok(!logged.includes(phone));
+  assert.ok(!logged.includes(nationalId));
+
+  assert.equal(logic.describeQueryError({ code: "permission-denied" }).code, "permission-denied");
+  assert.equal(logic.describeQueryError({ code: "UNAVAILABLE" }).code, "unavailable");
+  assert.equal(logic.describeQueryError({ code: 42 }).code, "grpc-42");
+  assert.deepEqual(logic.describeQueryError(new Error(`bad ${phone}`)), { code: "none", reason: "unexpected error" });
+  // A code that is not a plain status name is not echoed either.
+  const odd = logic.describeQueryError({ code: `x ${nationalId}` });
+  assert.equal(odd.code, "unrecognized");
+  assert.ok(!JSON.stringify(odd).includes(nationalId));
+  assert.equal(logic.describeQueryError(null).code, "none");
+  assert.equal(logic.describeQueryError("boom").code, "none");
+  assert.equal(logic.describeQueryError(undefined).code, "none");
+});
