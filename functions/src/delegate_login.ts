@@ -33,6 +33,8 @@ import {
 import {describeQueryError} from "./delegate_login_logic";
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
+// TAS-486: fail-closed delegate lookups.
+import {DelegateLookupFailedError, delegateLookupPlan, runDelegateLookups} from "./delegate_login_logic";
 
 const RATE_LIMIT_COLLECTION = "delegate_login_rate_limits";
 const DEVICE_BINDINGS = "deviceBindings";
@@ -71,7 +73,11 @@ export const delegateLoginV2 = functions
       return await handleDelegateLogin(data);
     } catch (error) {
       if (error instanceof functions.https.HttpsError) throw error;
-      console.error("delegateLoginV2 failed");
+      // TAS-486: a failed lookup was already logged with its code; other
+      // errors log only the code (never error.message).
+      if (!(error instanceof DelegateLookupFailedError)) {
+        console.error("delegateLoginV2 failed", describeQueryError(error));
+      }
       throw new functions.https.HttpsError(
         "internal",
         "Sign-in is temporarily unavailable.",
@@ -570,69 +576,28 @@ async function findCandidates(
   return candidates;
 }
 
+// TAS-486: any failed lookup throws DelegateLookupFailedError (fail closed).
+// It is thrown inside findCandidates, before writeFailure, so a server fault
+// never counts as a wrong attempt, and the catch in delegateLoginV2 answers
+// internal + reason "unavailable" ("try again"), not bad_credentials.
 async function queryDelegates(
   variants: string[],
   nationalId: string,
 ): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const normalizedNationalId = normalizeNationalId(nationalId);
-  const merged = await mergeDelegateLookupDocs([
-    ...(await paginatedDelegatesPhoneField("phoneNumber", variants)),
-    ...(await paginatedDelegatesPhoneField("phone", variants)),
-    ...(await paginatedDelegatesEqual("nationalityID", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("nationalId", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("nationalID", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("nationalityId", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("national_id", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("idNumber", normalizedNationalId)),
-  ]);
-  return merged;
-}
-
-async function mergeDelegateLookupDocs(
-  docs: admin.firestore.QueryDocumentSnapshot[],
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const byPath = new Map<string, admin.firestore.QueryDocumentSnapshot>();
-  for (const doc of docs) {
-    byPath.set(doc.ref.path, doc);
-  }
-  return Array.from(byPath.values());
-}
-
-async function paginatedDelegatesPhoneField(
-  field: string,
-  values: string[],
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const out: admin.firestore.QueryDocumentSnapshot[] = [];
-  for (const value of new Set(values.filter((entry) => entry))) {
-    out.push(...(await paginatedDelegatesEqual(field, value)));
-  }
-  return out;
-}
-
-async function paginatedDelegatesEqual(
-  field: string,
-  value: string,
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  if (!value) return [];
-  const out: admin.firestore.QueryDocumentSnapshot[] = [];
   const db = admin.firestore();
-  try {
-    let last: admin.firestore.QueryDocumentSnapshot | undefined;
-    for (;;) {
+  const docs = await runDelegateLookups<admin.firestore.QueryDocumentSnapshot>(
+    delegateLookupPlan(variants, normalizeNationalId(nationalId)),
+    async (field, value, startAfter) => {
       let query: admin.firestore.Query = db.collectionGroup("delegates")
         .where(field, "==", value)
         .orderBy(admin.firestore.FieldPath.documentId())
         .limit(DELEGATE_LOGIN_LOOKUP_PAGE_SIZE);
-      if (last) query = query.startAfter(last);
-      const snap = await query.get();
-      out.push(...snap.docs);
-      if (snap.empty || snap.size < DELEGATE_LOGIN_LOOKUP_PAGE_SIZE) break;
-      last = snap.docs[snap.docs.length - 1];
-    }
-  } catch (error) {
-    // TAS-466: code + a fixed reason only, never error.message (it may
-    // echo the phone or national ID being searched).
-    console.error("delegateLoginV2 query failed", field, describeQueryError(error));
-  }
-  return out;
+      if (startAfter) query = query.startAfter(startAfter);
+      return (await query.get()).docs;
+    },
+    DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
+  );
+  const byPath = new Map<string, admin.firestore.QueryDocumentSnapshot>();
+  for (const doc of docs) byPath.set(doc.ref.path, doc);
+  return Array.from(byPath.values());
 }

@@ -781,3 +781,69 @@ export function describeQueryError(error: unknown): { code: string; reason: stri
   }
   return { code, reason: QUERY_ERROR_REASONS[code] ?? "unexpected error" };
 }
+
+/**
+ * TAS-486: thrown when one of the delegate lookup queries fails. Login must
+ * stop here (fail closed) instead of deciding on a partial candidate list,
+ * because a missing suspended profile in another company would let the
+ * delegate in. It carries no phone or national ID.
+ */
+export class DelegateLookupFailedError extends Error {
+  constructor(readonly field: string, readonly detail: { code: string; reason: string }) {
+    super("delegate lookup failed");
+    this.name = "DelegateLookupFailedError";
+  }
+}
+
+export type DelegateLookupPageFetcher<T> = (
+  field: string,
+  value: string,
+  startAfter: T | undefined,
+) => Promise<T[]>;
+
+/**
+ * TAS-486: runs every lookup (field == value), page by page, one after the
+ * other. Any failure, on the first page or a later one, is logged with
+ * describeQueryError and rethrown as DelegateLookupFailedError; nothing found
+ * before the failure is returned.
+ */
+export async function runDelegateLookups<T>(
+  plan: Array<{ field: string; value: string }>,
+  fetchPage: DelegateLookupPageFetcher<T>,
+  pageSize: number = DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
+  log: (...args: unknown[]) => void = console.error,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (const { field, value } of plan) {
+    if (!value) continue;
+    try {
+      let last: T | undefined;
+      for (;;) {
+        const page = await fetchPage(field, value, last);
+        out.push(...page);
+        if (page.length < pageSize) break;
+        last = page[page.length - 1];
+      }
+    } catch (error) {
+      const detail = describeQueryError(error);
+      // TAS-466: code + a fixed reason only, never error.message.
+      log("delegateLoginV2 query failed", field, detail);
+      throw new DelegateLookupFailedError(field, detail);
+    }
+  }
+  return out;
+}
+
+/** TAS-486: the lookups delegateLoginV2 runs, in order. */
+export function delegateLookupPlan(
+  phoneVariants: string[],
+  normalizedNationalId: string,
+): Array<{ field: string; value: string }> {
+  const phones = Array.from(new Set(phoneVariants.filter((entry) => entry)));
+  return [
+    ...phones.map((value) => ({ field: "phoneNumber", value })),
+    ...phones.map((value) => ({ field: "phone", value })),
+    ...["nationalityID", "nationalId", "nationalID", "nationalityId", "national_id", "idNumber"]
+      .map((field) => ({ field, value: normalizedNationalId })),
+  ];
+}
