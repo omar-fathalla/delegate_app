@@ -37,3 +37,17 @@ ServerFailure unexpectedServerFailure(
   StackTrace stack,
   String where,
 ) => ServerFailure(unexpectedProblemText(error, stack, where));
+
+/// TAS-467: for an ARB message that takes a placeholder (`photoSaveFailed`,
+/// `cameraOpenFailed`…): the raw error goes to Crashlytics and the message
+/// gets only the short problem number, never the exception text.
+String reportProblemCode(Object error, StackTrace stack, String where) {
+  final code = newProblemCode();
+  debugPrint('[$where] problem $code: $error');
+  CrashlyticsService.recordError(
+    error,
+    stack,
+    reason: '$where (problem $code)',
+  ).ignore();
+  return code;
+}

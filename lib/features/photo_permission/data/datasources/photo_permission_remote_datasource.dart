@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -517,12 +519,17 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
 
       docs.sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
       return docs;
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
       debugPrint('Firestore Error in getDelegateCapturedPhotos: $e');
-      throw ServerFailure('فشل في جلب تقرير صور المندوب: [${e.code}] ${e.message}');
-    } catch (e) {
+      // TAS-467: a known code gets its message, anything else a problem
+      // number; never the raw `[code] message`.
+      if (isClassifiedFirestoreCode(e.code)) {
+        throwFirestoreFailure(e, 'فشل في جلب تقرير صور المندوب.');
+      }
+      throw unexpectedServerFailure(e, st, 'getDelegateCapturedPhotos');
+    } catch (e, st) {
       debugPrint('Unexpected Error in getDelegateCapturedPhotos: $e');
-      throw ServerFailure('حدث خطأ غير متوقع: $e');
+      throw unexpectedServerFailure(e, st, 'getDelegateCapturedPhotos');
     }
   }
 
@@ -591,12 +598,17 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         }
         rethrow;
       }
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
       debugPrint('Firestore Error in getCompanyCapturedPhotos: $e');
-      throw ServerFailure('فشل في جلب صور الشركة: [${e.code}] ${e.message}');
-    } catch (e) {
+      // TAS-467: a known code gets its message, anything else a problem
+      // number; never the raw `[code] message`.
+      if (isClassifiedFirestoreCode(e.code)) {
+        throwFirestoreFailure(e, 'فشل في جلب صور الشركة.');
+      }
+      throw unexpectedServerFailure(e, st, 'getCompanyCapturedPhotos');
+    } catch (e, st) {
       debugPrint('Unexpected Error in getCompanyCapturedPhotos: $e');
-      throw ServerFailure('حدث خطأ غير متوقع: $e');
+      throw unexpectedServerFailure(e, st, 'getCompanyCapturedPhotos');
     }
   }
 
@@ -697,12 +709,17 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
           }
         }
       }
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
       debugPrint('Firestore Error in deleteCapturedPhoto: $e');
-      throw ServerFailure('فشل في حذف الصورة: [${e.code}] ${e.message}');
-    } catch (e) {
+      // TAS-467: a known code gets its message, anything else a problem
+      // number; never the raw `[code] message`.
+      if (isClassifiedFirestoreCode(e.code)) {
+        throwFirestoreFailure(e, 'فشل في حذف الصورة.');
+      }
+      throw unexpectedServerFailure(e, st, 'deleteCapturedPhoto');
+    } catch (e, st) {
       debugPrint('Unexpected Error in deleteCapturedPhoto: $e');
-      throw ServerFailure('حدث خطأ غير متوقع: $e');
+      throw unexpectedServerFailure(e, st, 'deleteCapturedPhoto');
     }
   }
 
@@ -769,9 +786,9 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     } on FirebaseException catch (e) {
       debugPrint('Firestore Error in deletePermission: $e');
       throwFirestoreFailure(e, 'فشل في حذف إذن التصوير.');
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Unexpected Error in deletePermission: $e');
-      throw ServerFailure('حدث خطأ غير متوقع أثناء حذف إذن التصوير: $e');
+      throw unexpectedServerFailure(e, st, 'deletePermission');
     }
   }
 
@@ -799,9 +816,9 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       });
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في تعديل فروع إذن التصوير.');
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Unexpected Error in updatePermissionBranches: $e');
-      throw ServerFailure('حدث خطأ غير متوقع أثناء التعديل: $e');
+      throw unexpectedServerFailure(e, st, 'updatePermissionBranches');
     }
   }
 
@@ -846,9 +863,9 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       }
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في تعديل تاريخ صلاحية إذن التصوير.');
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Unexpected Error in updatePermissionDates: $e');
-      throw ServerFailure('حدث خطأ غير متوقع أثناء تعديل التاريخ: $e');
+      throw unexpectedServerFailure(e, st, 'updatePermissionDates');
     }
   }
 }

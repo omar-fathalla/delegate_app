@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/date_time_fields.dart';
@@ -1376,12 +1377,12 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                             showTashilSnackBar(context, l10n.taskDeleted);
                           },
                         );
-                      } catch (e) {
+                      } catch (e, st) {
                         if (modalContext.mounted) {
                           setModalState(() => isDeleting = false);
                           showTashilSnackBar(
                             context,
-                            l10n.taskDeleteFailed(e),
+                            l10n.taskDeleteFailed(reportProblemCode(e, st, 'taskDelete')),
                           );
                         }
                       }

@@ -183,7 +183,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         ).timeout(const Duration(seconds: 8));
       } catch (e) {
         debugPrint('Active check-in verification failed: $e');
-        throw const ServerFailure(kCheckInOfflineMessage);
+        throw const AttendanceOfflineFailure(kCheckInOfflineMessage);
       }
 
       if (existingActive != null) {
@@ -395,7 +395,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
             .timeout(const Duration(seconds: 8));
       } catch (e) {
         debugPrint('Check-out server read failed: $e');
-        throw const ServerFailure(kCheckOutOfflineMessage);
+        throw const AttendanceOfflineFailure(kCheckOutOfflineMessage);
       }
 
       if (!lastCheckInSnapshot.exists) {
@@ -542,11 +542,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       // TAS-451 review (Codex 2): the check-out is already saved here, so
       // an old log with a missing field must not turn into «attendance
       // failed». Read what is there; fall back for the rest.
-      final checkInLocation = lastData['location'];
-      double coord(String key, double fallback) {
-        final v = checkInLocation is Map ? checkInLocation[key] : null;
-        return v is num ? v.toDouble() : fallback;
-      }
+      double coord(String key, double fallback) =>
+          checkInCoord(lastData, key) ?? fallback;
       final checkInStamp = lastData['timestamp'];
       return AttendanceModel(
         id: attendanceId,
@@ -1103,8 +1100,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       organizationId: organizationId,
       checkInTime: inStamp is Timestamp ? inStamp.toDate() : checkOutTime,
       checkOutTime: checkOutTime,
-      latitude: (data['location']?['latitude'] as num?)?.toDouble() ?? 0.0,
-      longitude: (data['location']?['longitude'] as num?)?.toDouble() ?? 0.0,
+      // TAS-467: the same safe read as the normal path (a GeoPoint or any
+      // other shape must not throw after the check-out landed).
+      latitude: checkInCoord(data, 'latitude') ?? 0.0,
+      longitude: checkInCoord(data, 'longitude') ?? 0.0,
       branchName: data['branchName'],
       branchId: data['branchId'] as String?,
       branchOrganizationUID:
@@ -1689,4 +1688,14 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       );
     }
   }
+}
+
+/// A check-in log's `location.latitude` / `.longitude`, or null when the
+/// field is missing or not a map of numbers (old logs, TAS-451 / TAS-467).
+@visibleForTesting
+double? checkInCoord(Map<String, dynamic> log, String key) {
+  final location = log['location'];
+  if (location is! Map) return null;
+  final v = location[key];
+  return v is num ? v.toDouble() : null;
 }

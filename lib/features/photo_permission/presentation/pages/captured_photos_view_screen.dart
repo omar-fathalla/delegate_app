@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
@@ -813,14 +814,14 @@ class _CapturedPhotosViewContentState
                                               )!.grantPhotosPermission;
                                       });
                                     }
-                                  } catch (e) {
+                                  } catch (e, st) {
                                     if (dialogContext.mounted) {
                                       setDialogState(() {
                                         isSaving = false;
                                         saveSuccess = false;
                                         statusText = AppLocalizations.of(
                                           context,
-                                        )!.photoSaveFailed(e);
+                                        )!.photoSaveFailed(reportProblemCode(e, st, 'capturedPhotoSave'));
                                       });
                                     }
                                   }

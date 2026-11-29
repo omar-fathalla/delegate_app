@@ -42,6 +42,15 @@ class GeofenceOutsideFailure extends ServerFailure {
   ];
 }
 
+/// TAS-467: the server could not be reached before anything was written,
+/// so the attendance action is saved on the phone (TAS-363 offline queue).
+/// The repository picks the queue by this type, never by comparing text.
+/// Still a [ServerFailure] with the same Arabic message, so existing
+/// `is ServerFailure` paths keep working.
+class AttendanceOfflineFailure extends ServerFailure {
+  const AttendanceOfflineFailure(super.message);
+}
+
 class CacheFailure extends Failure {
   const CacheFailure([super.message]);
 }

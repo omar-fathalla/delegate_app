@@ -17,6 +17,10 @@ const scope = [
   'lib/features/photo_permission',
   'lib/features/profile',
   'lib/features/tasks',
+  // TAS-467: photo cache, logout and the HR leave screen show `l10n.xxx(e)`.
+  'lib/core/services/photo_cache_manager.dart',
+  'lib/core/widgets/app_logout_modal.dart',
+  'lib/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart',
 ];
 
 final _forbidden = <RegExp>[
@@ -32,6 +36,8 @@ final _forbidden = <RegExp>[
   RegExp(
     r'(return|=)\s*(e|err|error|ex)\.(message|toString\(\))(?!\.(toLowerCase|contains))',
   ),
+  // TAS-467: an ARB message filled with the exception: `l10n.xxxFailed(e)`.
+  RegExp(r'(l10n|\)!)\s*\.\w+\(\s*(e|err|error|ex)\s*\)|\.\w+Failed\(\s*(e|err|error|ex)\s*\)'),
   // TAS-451 review: the ternary form `? e.message!.trim()`.
   RegExp(r'[?:]\s*(e|err|error|ex)\.message'),
 ];
@@ -59,11 +65,18 @@ void main() {
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
         // A log call may wrap its text onto the next lines.
-        // Comment lines do not count as a log call (TAS-451 review).
-        final around = [
-          for (var j = i - 2; j <= i; j++)
-            if (j >= 0 && !lines[j].trimLeft().startsWith('//')) lines[j],
-        ].join(' ');
+        // Comment lines do not count as a log call (TAS-451 review). A line
+        // that throws or builds a Failure is judged on its own: a debugPrint
+        // just above it must not excuse it (TAS-467 review).
+        final judgesAlone =
+            line.contains('throw') || line.contains('Failure(');
+        final around = judgesAlone
+            ? line
+            : [
+                for (var j = i - 2; j <= i; j++)
+                  if (j >= 0 && !lines[j].trimLeft().startsWith('//'))
+                    lines[j],
+              ].join(' ');
         if (_isLog(around) ||
             line.trimLeft().startsWith('//') ||
             line.contains('// own text') ||
@@ -84,6 +97,9 @@ void main() {
     expect(hit('  final text = error.toString().replaceAll(\'Exception: \', \'\');'), isTrue);
     expect(hit('    return e.message;'), isTrue);
     expect(hit('  final errStr = e.toString().toLowerCase();'), isFalse);
+    // TAS-467: `l10n.xxx(e)` and a throw right after a debugPrint.
+    expect(hit("      message = l10n.photoSaveFailed(e);"), isTrue);
+    expect(hit("      throw ServerFailure('حدث خطأ غير متوقع: \$e');"), isTrue);
     // TAS-451 review: the ternary form is caught too.
     expect(hit('            ? e.message!.trim()'), isTrue);
   });
