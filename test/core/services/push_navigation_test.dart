@@ -8,6 +8,7 @@ import 'package:delegate_app/features/photo_permission/domain/entities/photo_per
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -204,6 +205,35 @@ void main() {
         isFalse,
       );
     });
+  });
+
+  testWidgets('topPagePath reads the pushed page, not the base route', (
+    t,
+  ) async {
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        GoRoute(path: '/home', builder: (_, _) => const Text('home')),
+        GoRoute(
+          path: '/photo-permissions/delegate',
+          builder: (_, _) => const Text('camera'),
+        ),
+      ],
+    );
+    await t.pumpWidget(MaterialApp.router(routerConfig: router));
+    expect(topPagePath(router), '/home');
+    router.push('/photo-permissions/delegate');
+    await t.pumpAndSettle();
+    expect(topPagePath(router), '/photo-permissions/delegate');
+    // A second alert on the open page replaces it: one page, one back.
+    const second = PushTarget('/photo-permissions/delegate', push: true);
+    expect(replacesCurrentPage(topPagePath(router), second), isTrue);
+    router.pushReplacement(second.location);
+    await t.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.matches.length, 2);
+    router.pop();
+    await t.pumpAndSettle();
+    expect(topPagePath(router), '/home');
   });
 
   group('TAS-597: read timeout flag', () {

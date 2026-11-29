@@ -10,6 +10,7 @@ import 'package:delegate_app/features/photo_permission/domain/entities/photo_per
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 /// The signed-in user from the AuthBloc in the widget tree (TAS-584).
 ///
@@ -147,6 +148,14 @@ class PushTapGuard {
     if (ticket._seq != _seq) return false;
     return _clock().difference(ticket._at) <= maxAge;
   }
+}
+
+/// The path of the page on top of [router]. After `push`, the match list's
+/// `uri` still reports the base route, so the last match is read instead.
+String topPagePath(GoRouter router) {
+  final config = router.routerDelegate.currentConfiguration;
+  if (config.matches.isEmpty) return config.uri.path;
+  return Uri.parse(config.last.matchedLocation).path;
 }
 
 /// TAS-597: when the page on top is already [target]'s page (a second

@@ -201,8 +201,8 @@ void main() async {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
         if (target.push) {
-          final current =
-              appRouter.routerDelegate.currentConfiguration.uri.path;
+          // The top page: after `push`, `uri` still reports the base route.
+          final current = topPagePath(appRouter);
           if (replacesCurrentPage(current, target)) {
             appRouter.pushReplacement(target.location, extra: target.extra);
           } else {
