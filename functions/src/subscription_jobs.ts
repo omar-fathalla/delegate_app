@@ -32,7 +32,7 @@ import {
   MAX_DELEGATES_PER_RENEWAL,
   type AdvanceRenewalConfig,
 } from "./subscription_logic";
-import {holdsMode, HOLDS_MODE_AUTHORITATIVE} from "./holds";
+import {holdsMode, HOLDS_MODE_AUTHORITATIVE, isActionableStatus} from "./holds";
 import {freeChainIds, mirrorUserStatusPlan} from "./company_chain_autolink_logic";
 import {M1_SOURCE, M2_SOURCE, planExpiryHoldWrite, shouldShadowReactivateAfterExpiryClear} from "./subscription_holds";
 import {
@@ -579,6 +579,9 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
   const billable = new Set<string>();
   for (const doc of await delegateDocsFor(db, uncovered)) {
     if (freeChains.has(chainOfDelegateDoc(doc.ref))) continue;
+    // Pending / rejected copies get no hold in runSubscriptionSuspension
+    // (status_not_actionable), so they must not trigger a suspension warning.
+    if (!isActionableStatus(doc.get("status"))) continue;
     billable.add(str(doc.get("uid")) || doc.ref.id);
   }
   const skippedFreeChainDelegates = uncovered.length - uncovered.filter((u) => billable.has(u)).length;

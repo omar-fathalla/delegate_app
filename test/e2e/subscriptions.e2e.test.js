@@ -896,6 +896,12 @@ test("grace reminders on 10 and 15 Jan (TAS-560): current-period coverage, free 
   await appAdded("g_paid", "cg_paid", "o1");
   await appAdded("g_unpaid", "cg_unpaid", "o1");
   await appAdded("g_free", "cg_free", "o_free");
+  // Its only paid-chain copy is rejected: the suspension job skips it
+  // (status_not_actionable), so no reminder either (TAS-560 review note 1).
+  await db.doc("users/sup_gr").set({role: "supervisor", organizationUID: "o1", companyUID: "cg_rej", status: "active"});
+  sups.cg_rej = "sup_gr";
+  await appAdded("g_rej", "cg_rej", "o1");
+  await db.doc("organizations/o1/companies/cg_rej/delegates/g_rej").update({status: "rejected"});
   await db.doc("delegate_requests/ren_g_paid").set({
     requestType: "renewal", status: "approved", paymentStatus: "paid",
     supervisorUid: "sup_gp", companyUID: "cg_paid", organizationUID: "o1",
@@ -925,6 +931,7 @@ test("grace reminders on 10 and 15 Jan (TAS-560): current-period coverage, free 
   assert.equal(unpaid[0].get("uncoveredDelegateCount"), 1);
   assert.equal((await forSup("sup_gp", "2027-01-10")).length, 0, "paid for 2027_H1");
   assert.equal((await forSup("sup_gf", "2027-01-10")).length, 0, "free chain only");
+  assert.equal((await forSup("sup_gr", "2027-01-10")).length, 0, "only copy is rejected");
 
   // A rerun after a partial failure (run doc missing) does not send twice.
   await db.doc("subscription_reminder_runs/2027_H1_grace_2027-01-10").delete();
