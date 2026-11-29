@@ -411,6 +411,71 @@ export function alreadyApplied(
     && typeof d.status === "string" && d.status.toLowerCase() === "active");
 }
 
+/**
+ * TAS-492: the chains of the request itself (never the client's list, never
+ * the supervisor-copy chain): organizationUID, plus organizationUIDs for
+ * new_delegate (orgAllowed accepts nothing else for add_organization).
+ */
+export function requestChains(req: Record<string, unknown>): string[] {
+  const ty = str(req.requestType) || "new_delegate";
+  const out: string[] = [];
+  const add = (v: unknown) => {
+    const id = str(v);
+    if (id && !id.includes("/") && !out.includes(id)) out.push(id);
+  };
+  add(req.organizationUID);
+  if (ty === "new_delegate" && Array.isArray(req.organizationUIDs)) {
+    for (const v of req.organizationUIDs) add(v);
+  }
+  return out;
+}
+
+/** The chain's name as the app writes it (Request.nameForOrganization). */
+export function requestChainName(req: Record<string, unknown>, orgId: string): string {
+  const ids = Array.isArray(req.organizationUIDs) ? req.organizationUIDs.map(str) : [];
+  const names = Array.isArray(req.organizationNames) ? req.organizationNames : [];
+  const i = ids.indexOf(orgId);
+  if (i >= 0 && i < names.length && str(names[i])) return str(names[i]);
+  if (orgId === str(req.organizationUID) && str(req.organizationName)) return str(req.organizationName);
+  return orgId;
+}
+
+/**
+ * TAS-492 (review point 3): the server writes admins/{supUid} only for the
+ * request's own supervisor, a users doc of the same company. Returns the
+ * reason to skip ("" = write it). A skip never blocks the approval.
+ */
+export function supervisorAdminSkip(
+  supUid: string,
+  supDoc: Record<string, unknown> | null,
+  companyUID: string,
+): string {
+  if (!supUid) return "no_supervisor";
+  if (!supDoc) return "supervisor_not_found";
+  const co = str(supDoc.companyUID) || str(supDoc.companyId);
+  if (!co || co !== companyUID) return "supervisor_not_in_company";
+  return "";
+}
+
+/** The admins/{supUid} record (same fields ensureCompanyInChains wrote from the app). */
+export function supervisorAdminRecord(
+  req: Record<string, unknown>,
+  orgId: string,
+  supUid: string,
+  companyUID: string,
+): Record<string, string> {
+  return {
+    uid: supUid,
+    name: str(req.supervisorName),
+    phone: str(req.supervisorPhone),
+    role: "company-admin",
+    companyUID,
+    companyName: str(req.companyName),
+    organizationUID: orgId,
+    organizationName: requestChainName(req, orgId),
+  };
+}
+
 /** Arabic message per reason (shown in the app). */
 export function reasonMessage(reason: string): string {
   switch (reason) {
@@ -433,6 +498,8 @@ export function reasonMessage(reason: string): string {
     case "delegate_out_of_scope": return "سجل المندوب لا يخص شركة أو سلسلة هذا الطلب.";
     case "too_many_documents": return "عدد مستندات المندوب أكبر من المسموح.";
     case "document_url_mismatch": return "أحد المستندات قيد المراجعة لا يطابق ملفات الطلب.";
+    case "company_not_in_chain":
+      return "الشركة غير مسجّلة في إحدى سلاسل الطلب. أعد المحاولة، وإن تكرر تواصل مع السوبر أدمن.";
     default: return "تعذر اعتماد الطلب.";
   }
 }

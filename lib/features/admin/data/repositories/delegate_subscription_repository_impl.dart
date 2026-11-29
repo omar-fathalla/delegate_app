@@ -1307,6 +1307,9 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       // as admin, BEFORE the batch: nested delegate creates require the
       // company record, and auditDelegateCreateOrgs deletes delegates
       // under a missing company. Idempotent, never overwrites.
+      // TAS-492: technical support writes the company records only; the
+      // supervisor becomes an admin on the server (approveDelegateDocuments,
+      // in the approval transaction). The rules deny it `admins`.
       if (request.companyUID.trim().isNotEmpty) {
         try {
           await ensureCompanyInChains(
@@ -1323,6 +1326,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               ?supOrg,
             ],
             requestId: request.id,
+            addSupervisorAdmin: !isTechSupportReviewer(reviewerRole),
           );
         } on FirebaseException catch (e) {
           if (e.code == 'permission-denied') {

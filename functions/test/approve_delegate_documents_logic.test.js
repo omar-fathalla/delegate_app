@@ -260,3 +260,35 @@ test("TAS-491: the stamp does not start an autoLink reconcile", () => {
   const after = {...before, approvedRequestId: "r1", reviewedBy: "TS", reviewedAt: "t"};
   assert.equal(AL.delegateWriteNeedsReconcile(before, after), false);
 });
+
+test("TAS-492: requestChains comes from the request, add_organization = organizationUID only", () => {
+  assert.deepEqual(L.requestChains(req({organizationUIDs: ["o1", "o2", " ", "o2", "a/b"]})), ["o1", "o2"]);
+  assert.deepEqual(L.requestChains(req({organizationUID: "", organizationUIDs: ["o2"]})), ["o2"]);
+  assert.deepEqual(L.requestChains(req({requestType: "add_organization", organizationUIDs: ["o1", "o9"]})), ["o1"]);
+  assert.deepEqual(L.requestChains({}), []);
+});
+
+test("TAS-492: requestChainName by index, then organizationName, then the id", () => {
+  const r = req({organizationName: "اسم 1", organizationNames: ["", "اسم 2"]});
+  assert.equal(L.requestChainName(r, "o2"), "اسم 2");
+  assert.equal(L.requestChainName(r, "o1"), "اسم 1");
+  assert.equal(L.requestChainName(r, "o9"), "o9");
+});
+
+test("TAS-492: supervisorAdminSkip: same company only", () => {
+  assert.equal(L.supervisorAdminSkip("", {companyUID: "c1"}, "c1"), "no_supervisor");
+  assert.equal(L.supervisorAdminSkip("sup", null, "c1"), "supervisor_not_found");
+  assert.equal(L.supervisorAdminSkip("sup", {companyUID: "c2"}, "c1"), "supervisor_not_in_company");
+  assert.equal(L.supervisorAdminSkip("sup", {}, "c1"), "supervisor_not_in_company");
+  assert.equal(L.supervisorAdminSkip("sup", {companyId: "c1"}, "c1"), "");
+  assert.equal(L.supervisorAdminSkip("sup", {companyUID: "c1"}, "c1"), "");
+});
+
+test("TAS-492: supervisorAdminRecord has the app's fields", () => {
+  const r = req({supervisorName: " م ", supervisorPhone: "015", companyName: "ش", organizationNames: ["س1", "س2"]});
+  assert.deepEqual(L.supervisorAdminRecord(r, "o2", "sup", "c1"), {
+    uid: "sup", name: "م", phone: "015", role: "company-admin", companyUID: "c1",
+    companyName: "ش", organizationUID: "o2", organizationName: "س2",
+  });
+  assert.ok(L.reasonMessage("company_not_in_chain").includes("غير مسجّلة"));
+});
