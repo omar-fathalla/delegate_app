@@ -18,10 +18,11 @@ void main() {
             identifier: 'permission_menu_seed-fake-tas392-pp1',
             label: 'خيارات الإذن',
             button: true,
-            child: IconButton(
-              icon: const Icon(Icons.more_vert_rounded),
-              tooltip: 'خيارات الإذن',
-              onPressed: () {},
+            // No tooltip or text of its own: the label must come from the
+            // wrapper.
+            child: InkWell(
+              onTap: () {},
+              child: const Icon(Icons.more_vert_rounded),
             ),
           ),
         ),
@@ -31,9 +32,9 @@ void main() {
     final node = tester.getSemantics(find.bySemanticsLabel('خيارات الإذن'));
     expect(node.label, 'خيارات الإذن');
     expect(node.flagsCollection.isButton, isTrue);
-    if (AppEnv.isDev) {
-      expect(node.identifier, 'permission_menu_seed-fake-tas392-pp1');
-    }
+    // flutter test runs as dev (AppEnv defaults to dev).
+    expect(AppEnv.isDev, isTrue);
+    expect(node.identifier, 'permission_menu_seed-fake-tas392-pp1');
     handle.dispose();
   });
 }
