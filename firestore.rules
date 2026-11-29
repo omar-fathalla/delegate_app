@@ -1443,8 +1443,17 @@ service cloud.firestore {
         allow create, update, delete: if staffToken() && companyDocWriteOk(orgId, compId);
 
         match /admins/{adminId} {
+          // TAS-523: the supervisor's name and phone stay inside the company.
+          // Not every user of the chain: only global staff, this chain's
+          // admin, this company's staff, a delegate of this company (claims
+          // cover a delegate in several companies / chains) and the admin.
+          // Chain-wide marketing is denied (nothing reads admins for it).
           allow read: if signedIn() && (
-            isGlobalStaff() || callerOrg() == orgId || request.auth.uid == adminId
+            request.auth.uid == adminId
+            || (delegateInCompany(compId) && delegateInOrg(orgId))
+            || isGlobalStaff()
+            || (callerOrg() == orgId && (isOrgAdmin()
+              || (isCompanyScopedStaff() && callerCompany() == compId)))
           );
           allow create, update, delete: if isSuperAdmin()
             || (isOrgAdmin() && callerOrg() == orgId)
