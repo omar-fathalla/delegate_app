@@ -175,12 +175,14 @@ export async function approveRequestTx(
     reviewedAt,
     // N-9: the live national ID the add_organization approval used.
     ...(isAddOrg && nationalId ? {nationalId, nationalityID: nationalId} : {}),
+    // Grok review 3 point 4: any approval takes the request out of the
+    // Paymob auto-approval queue (a manual one too).
+    autoApproveQueue: FieldValue.delete(),
     ...(actor.kind === "paymob" ? {
       autoApprovedBy: "paymob",
       // The server follow-ups (users/{uid}, profile merge, notifications)
       // run after the transaction; the sweep finishes a "pending" one.
       autoApproveFollowUps: "pending",
-      autoApproveQueue: FieldValue.delete(),
       autoApproveBlocked: FieldValue.delete(),
       autoApproveBlockedText: FieldValue.delete(),
       // Grok review 2 point 3: the only needsReview a paymob approval can meet

@@ -2327,7 +2327,9 @@ return (reviewKeysOnly || addOrgLiveIdHeal)
 }
 function orgCompanyCheckKeys() {
 return ['orgCompanyCheck', 'orgCompanyCheckReason',
-'orgCompanyCheckMissing', 'orgCompanyCheckAt'];
+'orgCompanyCheckMissing', 'orgCompanyCheckAt',
+'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
+'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension'];
 }
 function orgCompanyCheckKeysLocked() {
 return request.method == 'create'

@@ -26,6 +26,13 @@ function strList(v: unknown): string[] {
 /** The only block the sweep retries by itself (orgCompanyCheck turns ok later). */
 export const RETRYABLE_BLOCK = "org_company_check_not_ok";
 
+/** Still waiting for a late orgCompanyCheck (stays in the queue for a while). */
+export function waitingForOrgCheck(req: Data | null): boolean {
+  return !!req && autoApproveEligible(req) && str(req.autoApproveQueue) === "pending" &&
+    !req.paymentError && !req.laterPaymobEvent &&
+    str(req.autoApproveBlocked) === RETRYABLE_BLOCK && req.orgCompanyCheck !== "ok";
+}
+
 export const AUTO_APPROVE_REASONS: Record<string, string> = {
   org_company_check_not_ok: "لم يتم التحقق من السلسلة والشركة بعد.",
   chain_unavailable: "إحدى السلاسل المطلوبة غير متاحة.",

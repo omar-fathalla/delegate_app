@@ -24,7 +24,6 @@ import {ApprovalError, approveRequestTx} from "./delegate_approval_tx";
 import {enforceSinglePublicId} from "./delegate_public_id";
 import {
   Data,
-  RETRYABLE_BLOCK,
   approvalNotifications,
   autoApproveReasonText,
   autoApproveRetryable,
@@ -36,11 +35,15 @@ import {
   isHiddenChain,
   pendingPlaceholderData,
   requestOrgUids,
+  waitingForOrgCheck,
 } from "./paymob_auto_approve_logic";
 
 type Db = admin.firestore.Firestore;
 
 export const PAYMOB_REVIEWER = "Paymob";
+
+/** How long a paid request waits for orgCompanyCheck before it is left to staff. */
+export const ORG_CHECK_WAIT_MS = 60 * 60 * 1000;
 
 export type AutoApproveOutcome =
   | {outcome: "skipped"}
@@ -65,7 +68,7 @@ async function block(db: Db, requestId: string, reason: string): Promise<AutoApp
     autoApproveBlockedText: autoApproveReasonText(reason),
     // Only a late orgCompanyCheck stays queued for the sweep; any other
     // block is the staff's (Grok review 2 point 4: the queue never fills).
-    autoApproveQueue: reason === RETRYABLE_BLOCK ? "pending" : FieldValue.delete(),
+    autoApproveQueue: reason === "org_company_check_not_ok" ? "pending" : FieldValue.delete(),
     updatedAt: FieldValue.serverTimestamp(),
   });
   console.log(JSON.stringify({event: "paymob_auto_approve_blocked", requestId, reason}));
@@ -320,7 +323,21 @@ export async function sweepPaymobAutoApprovals(db: Db, now = new Date()): Promis
     .where("autoApproveQueue", "==", "pending").limit(100).get();
   let tried = 0;
   for (const d of pending.docs) {
-    if (!autoApproveRetryable(d.data())) continue;
+    const data = d.data();
+    if (!autoApproveRetryable(data) && !waitingForOrgCheck(data)) {
+      // Grok review 3 point 4: rejected / approved by hand / paymentError /
+      // refunded: out of the queue so it never fills up.
+      await d.ref.update({autoApproveQueue: FieldValue.delete()});
+      continue;
+    }
+    if (waitingForOrgCheck(data)) {
+      // A late orgCompanyCheck gets an hour after the payment, then it is staff's.
+      const paidAt = data.paidAt && typeof data.paidAt.toDate === "function" ? data.paidAt.toDate() as Date : null;
+      if (!paidAt || now.getTime() - paidAt.getTime() > ORG_CHECK_WAIT_MS) {
+        await d.ref.update({autoApproveQueue: FieldValue.delete()});
+      }
+      continue;
+    }
     tried++;
     try {
       await autoApprovePaidNewDelegate(db, d.id, now);

@@ -190,6 +190,74 @@ describe("paymob scenario matrix (fake HMAC, no real keys)", () => {
     assert.equal((await req(db)).paymentStatus, "paid");
   });
 
+  // TAS-586 (Grok review 3): Paymob's real refund shapes.
+  // A refund is a NEW child transaction reporting success: true, with
+  // has_parent_transaction and parent_transaction = the paid one.
+  it("a full refund child transaction unpays the request and releases its coverage", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3005})).outcome, "paid");
+    const child = {success: true, id: 5101, is_refund: true, has_parent_transaction: true,
+      parent_transaction: 3005};
+    assert.equal((await webhook(db, child)).outcome, "reversed_after_paid");
+    const r = await req(db);
+    assert.equal(r.paymentStatus, "refunded");
+    assert.equal(r.laterPaymobEvent.ofTransaction, "3005");
+    assert.equal(r.needsReview, true);
+    // Coverage released and the request no longer covers the period, so the
+    // M1 job does not lift the refund suspension and a new renewal can pay.
+    const cov = (await db.collection("subscription_coverage").doc(`${r.periodCode}_d1`).get()).data();
+    assert.equal(cov.status, "failed");
+    const logic = require(path.join(__dirname, "../lib/subscription_logic.js"));
+    assert.equal(logic.requestCoversPeriod(r, r.periodCode), false);
+    // The same child callback again is a duplicate (one suspension only).
+    assert.equal((await webhook(db, child)).outcome, "duplicate");
+  });
+
+  it("a refund callback on the original transaction (same id) is not a duplicate", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3006})).outcome, "paid");
+    const parent = {success: true, id: 3006, is_refunded: true, refunded_amount_cents: CENTS};
+    assert.equal((await webhook(db, parent)).outcome, "reversed_after_paid");
+    assert.equal((await req(db)).paymentStatus, "refunded");
+  });
+
+  it("a void child transaction unpays the request as voided", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3007})).outcome, "paid");
+    const child = {success: true, id: 5102, is_void: true, has_parent_transaction: true,
+      parent_transaction: {id: 3007}};
+    assert.equal((await webhook(db, child)).outcome, "reversed_after_paid");
+    assert.equal((await req(db)).paymentStatus, "voided");
+  });
+
+  it("a partial refund, or a refund of another payment, only flags the request", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3008})).outcome, "paid");
+    const partial = {success: true, id: 5103, amount_cents: 100, is_refund: true,
+      has_parent_transaction: true, parent_transaction: 3008};
+    assert.equal((await webhook(db, partial)).outcome, "ignored_after_paid");
+    let r = await req(db);
+    assert.equal(r.paymentStatus, "paid");
+    assert.equal(r.laterPaymobEvent.partial, true);
+    const other = {success: true, id: 5104, is_refund: true, has_parent_transaction: true,
+      parent_transaction: 999999};
+    assert.equal((await webhook(db, other)).outcome, "ignored_after_paid");
+    r = await req(db);
+    assert.equal(r.paymentStatus, "paid");
+  });
+
+  it("paymobReversal reads the child and the parent shapes, and nothing else", () => {
+    assert.deepEqual(paymob.paymobReversal(sampleObj({id: 9, is_refund: true, has_parent_transaction: true,
+      parent_transaction: 8, amount_cents: 500})), {kind: "refund", parentTxId: "8", cents: 500});
+    assert.deepEqual(paymob.paymobReversal(sampleObj({id: 9, is_void: true, has_parent_transaction: true,
+      parent_transaction: {id: 7}})), {kind: "void", parentTxId: "7", cents: CENTS});
+    assert.deepEqual(paymob.paymobReversal(sampleObj({id: 6, is_refunded: true, refunded_amount_cents: 300})),
+      {kind: "refund", parentTxId: "6", cents: 300});
+    assert.equal(paymob.paymobReversal(sampleObj({id: 5})), null);
+    // A child without is_refund / is_void (e.g. a capture) is not a reversal.
+    assert.equal(paymob.paymobReversal(sampleObj({id: 4, has_parent_transaction: true, parent_transaction: 3})), null);
+  });
+
   it("void of a still-pending transaction marks the request failed", async () => {
     await jobs.quoteSubscriptionRequest(db, "ren1", AT);
     const result = await webhook(db, {success: true, is_voided: true, id: 4003});

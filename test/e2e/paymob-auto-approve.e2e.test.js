@@ -32,7 +32,8 @@ async function seedRequest(rid, over = {}) {
     firstName: "Fake", secondName: "Paymob", thirdName: "Delegate", fullName: "Fake Paymob Delegate",
     phoneNumber: "01500058601", nationalId: nidFor(rid), profileImageUrl: "p0", nationalIdFrontUrl: "f0",
     nationalIdBackUrl: "b0", subscriptionCycle: "2026_H2", cycleStartDate: "2026-07-01T00:00:00.000Z",
-    fee: 166.67, orgCompanyCheck: "ok", autoApproveQueue: "pending", ...over,
+    fee: 166.67, orgCompanyCheck: "ok", autoApproveQueue: "pending",
+    paymob: {transactionId: `pay-${rid}`, amountCents: 16667, currency: "EGP", success: true}, ...over,
   });
 }
 
@@ -190,9 +191,10 @@ test("refund after the auto-approval suspends the delegate at once and tells the
   await seedRequest(rid);
   await seedPlaceholder("o1", rid);
   assert.equal((await auto.autoApprovePaidNewDelegate(db, rid)).outcome, "approved");
-  const refund = {requestId: rid, paymobTransactionId: "tas586-refund-tx", success: true, isRefunded: true,
-    amountCents: 16667, currency: "EGP", paidAt: new Date()};
-  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, refund), "ignored_after_paid");
+  // Paymob's refund: a new child transaction of the paid one (pay-<rid>).
+  const refund = {requestId: rid, paymobTransactionId: "tas586-refund-tx", success: false, isRefunded: true,
+    reversalOf: `pay-${rid}`, reversalCents: 16667, amountCents: 16667, currency: "EGP", paidAt: new Date()};
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, refund), "reversed_after_paid");
   for (const o of ["o1", "o5"]) {
     const d = (await db.doc(del(o, "c1", rid)).get()).data();
     assert.equal(d.status, "suspended", o);
@@ -201,11 +203,13 @@ test("refund after the auto-approval suspends the delegate at once and tells the
     assert.equal(d.subscription.paymentStatus, "refunded", o);
   }
   const r = (await db.doc(`delegate_requests/${rid}`).get()).data();
-  assert.equal(r.paymentStatus, "paid", "the payment record is not rewritten");
+  assert.equal(r.paymentStatus, "refunded", "unpaid: coverage released, a new payment can come");
   assert.equal(r.refundSuspension.reason, "payment_refunded");
   assert.equal(r.refundSuspension.suspended, 2);
   assert.equal(r.laterPaymobEvent.kind, "refund");
-  assert.equal((await db.doc(`users/${rid}`).get()).get("status"), "suspended");
+  // users/{uid} follows holdsMode() (shadow here), like the reactivation does;
+  // the delegate docs (status suspended) already refuse the login.
+  assert.equal((await db.doc(`users/${rid}`).get()).get("status"), "active");
   const n = await db.doc(`notifications/paymob_refund_${rid}_tas586-refund-tx`).get();
   assert.ok(n.exists);
   assert.equal(n.get("delegateUid"), "sup");
@@ -277,4 +281,64 @@ test("point 5: a doc the transaction would refuse blocks before any new chain is
   assert.deepEqual(res, {outcome: "blocked", reason: "delegate_marked_for_delete"});
   assert.equal((await db.doc("organizations/o6/companies/c1").get()).exists, false);
   assert.equal((await db.doc(`delegate_requests/${rid}`).get()).get("autoApproveQueue"), undefined);
+});
+
+// Grok review 3 (TAS-586).
+test("point 5: a refund before the approval suspends nothing and the request is no longer paid", async () => {
+  const rid = "tas586-refund-pending";
+  await seedRequest(rid, {orgCompanyCheck: "pending"});
+  await seedPlaceholder("o1", rid);
+  assert.equal((await auto.autoApprovePaidNewDelegate(db, rid)).outcome, "blocked");
+  const refund = {requestId: rid, paymobTransactionId: "tas586-refund-pending-tx", success: false, isRefunded: true,
+    reversalOf: `pay-${rid}`, reversalCents: 16667, amountCents: 16667, currency: "EGP", paidAt: new Date()};
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, refund), "reversed_after_paid");
+  const r = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  assert.equal(r.paymentStatus, "refunded");
+  assert.equal(r.autoApproveQueue, undefined);
+  assert.equal(r.refundSuspension.reason, "payment_refunded_before_approval");
+  const d = (await db.doc(del("o1", "c1", rid)).get()).data();
+  assert.equal(d.status, "pending");
+  assert.equal(d.holds, undefined);
+  // Even if orgCompanyCheck turns ok, nothing approves it any more.
+  await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "ok"});
+  await auto.sweepPaymobAutoApprovals(db);
+  assert.equal((await db.doc(`delegate_requests/${rid}`).get()).get("status"), "pending");
+});
+
+test("point 4: a manual approval takes the request out of the queue", async () => {
+  const rid = "tas586-manual";
+  await seedRequest(rid, {orgCompanyCheck: "pending"});
+  await seedPlaceholder("o1", rid);
+  await auto.autoApprovePaidNewDelegate(db, rid); // blocked, stays queued (late check)
+  await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "ok"});
+  const txmod = require("../../functions/lib/delegate_approval_tx.js");
+  await db.runTransaction((tx) => txmod.approveRequestTx(db, tx, {requestId: rid, organizationUIDs: ["o1", "o5"],
+    reviewerName: "Fake TS", actor: {kind: "staff", role: "tech_support", uid: "ts"}})).catch(() => null);
+  // o5 has no placeholder: approve o1 only if the full set is refused.
+  let r = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  if (r.status !== "approved") {
+    await db.runTransaction((tx) => txmod.approveRequestTx(db, tx, {requestId: rid, organizationUIDs: ["o1"],
+      reviewerName: "Fake TS", actor: {kind: "staff", role: "tech_support", uid: "ts"}}));
+    r = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  }
+  assert.equal(r.status, "approved");
+  assert.equal(r.autoApproveQueue, undefined);
+});
+
+test("point 4: the sweep empties the queue of requests it may not approve", async () => {
+  const rid = "tas586-queue-junk";
+  await seedRequest(rid, {status: "rejected"});
+  await auto.sweepPaymobAutoApprovals(db);
+  assert.equal((await db.doc(`delegate_requests/${rid}`).get()).get("autoApproveQueue"), undefined);
+  // A late orgCompanyCheck older than an hour leaves the queue too.
+  const old = "tas586-queue-old";
+  await seedRequest(old, {orgCompanyCheck: "pending", needsReview: true, autoApproveBlocked: "org_company_check_not_ok",
+    paidAt: admin.firestore.Timestamp.fromDate(new Date(Date.now() - 2 * 60 * 60 * 1000))});
+  await auto.sweepPaymobAutoApprovals(db);
+  assert.equal((await db.doc(`delegate_requests/${old}`).get()).get("autoApproveQueue"), undefined);
+  const fresh = "tas586-queue-fresh";
+  await seedRequest(fresh, {orgCompanyCheck: "pending", needsReview: true, autoApproveBlocked: "org_company_check_not_ok",
+    paidAt: admin.firestore.Timestamp.fromDate(new Date())});
+  await auto.sweepPaymobAutoApprovals(db);
+  assert.equal((await db.doc(`delegate_requests/${fresh}`).get()).get("autoApproveQueue"), "pending");
 });
