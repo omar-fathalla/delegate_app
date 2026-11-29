@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
@@ -34,6 +37,12 @@ class _FakeQueue extends PhotoOfflineDataSource {
 
   @override
   Future<void> deletePendingPhoto(int id) async => rows.removeWhere((r) => r['id'] == id);
+
+  @override
+  Future<String> ensurePhotoId(int id, String candidate) async {
+    final r = rows.firstWhere((r) => r['id'] == id);
+    return (r['photoId'] as String?) ?? (r['photoId'] = candidate);
+  }
 }
 
 /// TAS-369: the photo queue belongs to the delegate who took the photos.
@@ -90,6 +99,7 @@ void main() {
         longitude: any(named: 'longitude'),
         capturedAt: any(named: 'capturedAt'),
         watermarkFailed: any(named: 'watermarkFailed'),
+        photoId: any(named: 'photoId'),
       )).thenAnswer((_) async => _FakePhoto());
 
   test('uploads only the signed-in delegate rows; a colleague rows stay', () async {
@@ -122,6 +132,7 @@ void main() {
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
           watermarkFailed: any(named: 'watermarkFailed'),
+          photoId: any(named: 'photoId'),
         ));
   });
 
@@ -143,6 +154,7 @@ void main() {
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
           watermarkFailed: any(named: 'watermarkFailed'),
+          photoId: any(named: 'photoId'),
         )).thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
     final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
         selfIds: () => {'del-1'});
@@ -178,6 +190,7 @@ void main() {
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
           watermarkFailed: any(named: 'watermarkFailed'),
+          photoId: any(named: 'photoId'),
         )).thenAnswer((inv) async {
           sentAt = inv.namedArguments[#capturedAt] as DateTime;
           sentFlag = inv.namedArguments[#watermarkFailed] as bool;
@@ -225,6 +238,140 @@ void main() {
     });
   });
 
+  // TAS-554: every try of a queued photo uses one fixed id.
+  group('fixed photo id (TAS-554)', () {
+    final sentIds = <String>[];
+    void recordIds({Object? error}) => when(() => remote.uploadPhoto(
+          organizationUID: any(named: 'organizationUID'),
+          companyUID: any(named: 'companyUID'),
+          companyName: any(named: 'companyName'),
+          companyCode: any(named: 'companyCode'),
+          permissionId: any(named: 'permissionId'),
+          branchId: any(named: 'branchId'),
+          branchName: any(named: 'branchName'),
+          delegateUID: any(named: 'delegateUID'),
+          delegateName: any(named: 'delegateName'),
+          imageFile: any(named: 'imageFile'),
+          comment: any(named: 'comment'),
+          latitude: any(named: 'latitude'),
+          longitude: any(named: 'longitude'),
+          capturedAt: any(named: 'capturedAt'),
+          watermarkFailed: any(named: 'watermarkFailed'),
+          photoId: any(named: 'photoId'),
+        )).thenAnswer((inv) async {
+          sentIds.add(inv.namedArguments[#photoId] as String);
+          if (error != null) throw error;
+          return _FakePhoto();
+        });
+
+    setUp(sentIds.clear);
+
+    test('a row with photoId sends that id', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'uuid-a'});
+      recordIds();
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'}, newPhotoId: () => fail('no new id for a row that has one'))
+          .syncPendingPhotos();
+      expect(sentIds, ['uuid-a']);
+    });
+
+    test('an old row (v3, no photoId) gets one id, stored before the first try and kept', () async {
+      queue.rows.add(row(1, 'del-1'));
+      var made = 0;
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => {'del-1'}, newPhotoId: () => 'uuid-${++made}');
+      recordIds(error: const SocketException('offline'));
+      await sync.syncPendingPhotos();
+      expect(queue.rows.single['photoId'], 'uuid-1', reason: 'saved in the row');
+      recordIds();
+      await sync.syncPendingPhotos();
+      expect(sentIds, ['uuid-1', 'uuid-1'], reason: 'the retry reuses the id');
+      expect(queue.rows, isEmpty);
+    });
+
+    test('two syncs at the same moment upload a row once', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'uuid-a'});
+      final gate = Completer<void>();
+      when(() => remote.uploadPhoto(
+            organizationUID: any(named: 'organizationUID'),
+            companyUID: any(named: 'companyUID'),
+            companyName: any(named: 'companyName'),
+            companyCode: any(named: 'companyCode'),
+            permissionId: any(named: 'permissionId'),
+            branchId: any(named: 'branchId'),
+            branchName: any(named: 'branchName'),
+            delegateUID: any(named: 'delegateUID'),
+            delegateName: any(named: 'delegateName'),
+            imageFile: any(named: 'imageFile'),
+            comment: any(named: 'comment'),
+            latitude: any(named: 'latitude'),
+            longitude: any(named: 'longitude'),
+            capturedAt: any(named: 'capturedAt'),
+            watermarkFailed: any(named: 'watermarkFailed'),
+            photoId: any(named: 'photoId'),
+          )).thenAnswer((inv) async {
+        sentIds.add(inv.namedArguments[#photoId] as String);
+        await gate.future;
+        return _FakePhoto();
+      });
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => {'del-1'});
+      // Connection back + «مزامنة الآن»: both calls start before any await.
+      final first = sync.syncPendingPhotos();
+      final second = sync.syncPendingPhotos();
+      gate.complete();
+      await Future.wait([first, second]);
+      expect(sentIds, ['uuid-a'], reason: 'the second call returns at once');
+      expect(queue.rows, isEmpty);
+    });
+  });
+
+  // TAS-554 review: uploadPhoto turns a FirebaseException into a failure;
+  // the code must survive, or a refused row retries forever.
+  group('refusals from uploadPhoto count (TAS-554)', () {
+    test('throwFirestoreFailure keeps the code', () {
+      expect(
+        () => throwFirestoreFailure(FirebaseException(plugin: 'x', code: 'invalid-argument'), 'm'),
+        throwsA(isA<CodedServerFailure>().having((f) => f.code, 'code', 'invalid-argument')),
+      );
+    });
+
+    test('a coded refusal counts; a plain or network failure does not', () {
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'permission-denied')), isTrue);
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'unavailable')), isFalse);
+      expect(photoSyncErrorCounts(const ServerFailure('m')), isFalse);
+    });
+
+    test('a row the rules refuse stops at the limit', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'uuid-a'});
+      when(() => remote.uploadPhoto(
+            organizationUID: any(named: 'organizationUID'),
+            companyUID: any(named: 'companyUID'),
+            companyName: any(named: 'companyName'),
+            companyCode: any(named: 'companyCode'),
+            permissionId: any(named: 'permissionId'),
+            branchId: any(named: 'branchId'),
+            branchName: any(named: 'branchName'),
+            delegateUID: any(named: 'delegateUID'),
+            delegateName: any(named: 'delegateName'),
+            imageFile: any(named: 'imageFile'),
+            comment: any(named: 'comment'),
+            latitude: any(named: 'latitude'),
+            longitude: any(named: 'longitude'),
+            capturedAt: any(named: 'capturedAt'),
+            watermarkFailed: any(named: 'watermarkFailed'),
+            photoId: any(named: 'photoId'),
+          )).thenThrow(const CodedServerFailure('m (خطأ في الصلاحيات)', 'permission-denied'));
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => {'del-1'});
+      for (var i = 0; i < kPhotoSyncMaxAttempts + 2; i++) {
+        await sync.syncPendingPhotos();
+      }
+      expect(queue.failures[1], kPhotoSyncMaxAttempts);
+      expect(sync.statusNotifier.value.failedCount, 1);
+    });
+  });
+
   test('network errors do not count', () {
     expect(photoSyncErrorCounts(FirebaseException(plugin: 'x', code: 'unavailable')), isFalse);
     expect(photoSyncErrorCounts(const SocketException('offline')), isFalse);
@@ -232,13 +379,19 @@ void main() {
   });
 
   test('queue migration v2 -> v3 adds the new columns and keeps the rows', () {
-    final v2 = PhotoOfflineDataSource.upgradeStatements(2);
-    expect(v2, hasLength(4));
+    final v2 = PhotoOfflineDataSource.upgradeStatements(2).take(4).toList();
     expect(v2.every((s) => s.startsWith('ALTER TABLE pending_photos ADD COLUMN')), isTrue);
     expect(v2.join(), allOf(contains('capturedAtMs'), contains('watermarkFailed'), contains('attempts'), contains('lastError')));
-    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(6));
-    expect(PhotoOfflineDataSource.upgradeStatements(3), isEmpty);
-    expect(PhotoOfflineDataSource.schemaVersion, 3);
+    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(7));
+    expect(PhotoOfflineDataSource.upgradeStatements(4), isEmpty);
+  });
+
+  // TAS-554: v3 -> v4 adds the photo's fixed id, nothing else.
+  test('queue migration v3 -> v4 adds photoId only', () {
+    expect(PhotoOfflineDataSource.upgradeStatements(3),
+        ['ALTER TABLE pending_photos ADD COLUMN photoId TEXT']);
+    expect(PhotoOfflineDataSource.upgradeStatements(2), hasLength(5));
+    expect(PhotoOfflineDataSource.schemaVersion, 4);
   });
 }
 

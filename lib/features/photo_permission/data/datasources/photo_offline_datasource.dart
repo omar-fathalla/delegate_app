@@ -9,8 +9,9 @@ class PhotoOfflineDataSource {
 
   /// TAS-369: v3 adds the capture time, the watermark flag and the retry
   /// bookkeeping. Existing rows keep their data (columns are nullable or
-  /// have defaults).
-  static const int schemaVersion = 3;
+  /// have defaults). TAS-554: v4 adds the photo's fixed id (`photoId`);
+  /// older rows get one from the SyncManager before their first try.
+  static const int schemaVersion = 4;
 
   /// SQL run by [_onUpgrade] from [oldVersion] (pure, unit-tested).
   static List<String> upgradeStatements(int oldVersion) => [
@@ -24,6 +25,7 @@ class PhotoOfflineDataSource {
           'ALTER TABLE $tableName ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0',
           'ALTER TABLE $tableName ADD COLUMN lastError TEXT',
         ],
+        if (oldVersion < 4) 'ALTER TABLE $tableName ADD COLUMN photoId TEXT',
       ];
 
   Future<Database> get database async {
@@ -65,7 +67,8 @@ class PhotoOfflineDataSource {
         capturedAtMs INTEGER,
         watermarkFailed INTEGER NOT NULL DEFAULT 0,
         attempts INTEGER NOT NULL DEFAULT 0,
-        lastError TEXT
+        lastError TEXT,
+        photoId TEXT
       )
     ''');
   }
@@ -154,6 +157,25 @@ class PhotoOfflineDataSource {
       'UPDATE $tableName SET attempts = 0 WHERE delegateUID IN ($marks)',
       ids.toList(),
     );
+  }
+
+  /// TAS-554: gives a row saved before v4 its fixed id, once, and returns
+  /// the id the row holds (the stored one wins if another sync set it
+  /// first), so every later try uses the same Storage name and doc id.
+  Future<String> ensurePhotoId(int id, String candidate) async {
+    final db = await database;
+    await db.rawUpdate(
+      'UPDATE $tableName SET photoId = ? WHERE id = ? AND photoId IS NULL',
+      [candidate, id],
+    );
+    final rows = await db.query(
+      tableName,
+      columns: ['photoId'],
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    final stored = rows.isEmpty ? null : rows.first['photoId'] as String?;
+    return (stored == null || stored.isEmpty) ? candidate : stored;
   }
 
   Future<void> deletePendingPhoto(int id) async {
