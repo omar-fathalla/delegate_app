@@ -212,9 +212,25 @@ void main() {
         heldDelegateMessage({'status': 'rejected'}),
         DelegateMessage.rejected,
       );
+      // TAS-450 review: like the server (admin_suspend for an unknown reason).
       expect(
         heldDelegateMessage({'status': 'suspended'}),
-        DelegateMessage.accountStopped,
+        DelegateMessage.suspended,
+      );
+      expect(
+        heldDelegateMessage({
+          'status': 'suspended',
+          'statusReason': 'activate',
+        }),
+        DelegateMessage.suspended,
+      );
+      // Rejected wins over a hold, like the server.
+      expect(
+        heldDelegateMessage({
+          'status': 'rejected',
+          'holds': {'subscription_expired': {}},
+        }),
+        DelegateMessage.rejected,
       );
       expect(heldDelegateMessage(null), DelegateMessage.accountStopped);
     });
