@@ -1,4 +1,5 @@
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
@@ -552,7 +553,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         final delegateId =
             (data['delegateId'] ?? data['userId'] ?? '').toString();
         if (delegateId.isNotEmpty) {
-          logsByDelegate.putIfAbsent(delegateId, () => []).add(data);
+          logsByDelegate
+              .putIfAbsent(delegateId, () => [])
+              .add({...data, kAttendanceDocIdKey: doc.id}); // TAS-574
         }
 
         final bName = (data['branchName'] ?? '').toString().trim();
@@ -649,14 +652,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
         // TAS-362: from the rule date, a forgotten session counts zero until
         // HR sets the check-out.
+        // TAS-574: per session, so a day where HR fixed one session and
+        // another is still forgotten keeps showing «انصراف غير مسجل».
         final bool isMissingCheckOut = checkIn != null &&
-            MissingCheckOutRule.isUnpaid(
-              checkIn: checkIn,
-              checkOut: checkOut,
-              flagged: MissingCheckOutRule.flaggedIn(logs),
-              manuallyAdjusted: MissingCheckOutRule.adjustedIn(logs),
-              now: DateTime.now(),
-            );
+            pairAttendanceSessions(logs)
+                .any((session) => session.isUnpaid(DateTime.now()));
         if (isMissingCheckOut) {
           checkOut = null;
           isAutoCheckOut = false;
