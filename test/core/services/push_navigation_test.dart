@@ -145,21 +145,12 @@ void main() {
   });
 
   group('PushTapGuard (TAS-597)', () {
-    PushTarget camera(String id) => PushTarget(
-      '/photo-permissions/delegate',
-      extra: DelegateCameraArgs(
-        _viewer(UserRole.delegate),
-        initialPermission: _approved(id),
-      ),
-      push: true,
-    );
-
     test('a newer tap drops the older one still resolving', () {
       final guard = PushTapGuard();
       final older = guard.begin();
       final newer = guard.begin();
-      expect(guard.shouldOpen(older, camera('a')), isFalse);
-      expect(guard.shouldOpen(newer, camera('b')), isTrue);
+      expect(guard.shouldOpen(older), isFalse);
+      expect(guard.shouldOpen(newer), isTrue);
     });
 
     test('a tap resolved after maxAge is dropped', () {
@@ -167,19 +158,70 @@ void main() {
       final guard = PushTapGuard(clock: () => now);
       final ticket = guard.begin();
       now = now.add(const Duration(seconds: 11));
-      expect(guard.shouldOpen(ticket, camera('a')), isFalse);
+      expect(guard.shouldOpen(ticket), isFalse);
     });
 
-    test('the same target is opened once, another one is not blocked', () {
+    test('an old alert opens: time counts from the tap, not sent time', () {
       var now = DateTime(2026, 11, 30, 1);
       final guard = PushTapGuard(clock: () => now);
-      expect(guard.shouldOpen(guard.begin(), camera('a')), isTrue);
-      now = now.add(const Duration(seconds: 1));
-      // getInitialMessage and onMessageOpenedApp for the same tap.
-      expect(guard.shouldOpen(guard.begin(), camera('a')), isFalse);
-      expect(guard.shouldOpen(guard.begin(), camera('b')), isTrue);
+      // The alert was sent an hour ago; the tap starts now.
+      final ticket = guard.begin();
+      now = now.add(const Duration(milliseconds: 600));
+      expect(guard.shouldOpen(ticket), isTrue);
+    });
+
+    test('the same request after 6 s still opens (no time window)', () {
+      var now = DateTime(2026, 11, 30, 1);
+      final guard = PushTapGuard(clock: () => now);
+      expect(guard.shouldOpen(guard.begin()), isTrue);
       now = now.add(const Duration(seconds: 6));
-      expect(guard.shouldOpen(guard.begin(), camera('b')), isTrue);
+      expect(guard.shouldOpen(guard.begin()), isTrue);
+    });
+  });
+
+  group('replacesCurrentPage (TAS-597)', () {
+    const camera = PushTarget('/photo-permissions/delegate', push: true);
+    const marketing = PushTarget(
+      '/photo-permissions/marketing?permissionId=b',
+      push: true,
+    );
+
+    test('a second alert on the open capture page replaces it', () {
+      expect(
+        replacesCurrentPage('/photo-permissions/delegate', camera),
+        isTrue,
+      );
+      expect(
+        replacesCurrentPage('/photo-permissions/marketing', marketing),
+        isTrue,
+      );
+    });
+
+    test('from home or another page it is pushed', () {
+      expect(replacesCurrentPage('/home', camera), isFalse);
+      expect(
+        replacesCurrentPage('/photo-permissions/delegate', marketing),
+        isFalse,
+      );
+    });
+  });
+
+  group('TAS-597: read timeout flag', () {
+    test('a timed-out read is flagged for the snackbar', () async {
+      final t = await resolvePushTarget(
+        _photo,
+        viewer: () => _viewer(UserRole.delegate),
+        loadPermission: (_) => Completer<PhotoPermission?>().future,
+        readTimeout: const Duration(milliseconds: 10),
+      );
+      expect(t!.permissionNotLoaded, isTrue);
+      final ok = await resolvePushTarget(
+        _photo,
+        viewer: () => _viewer(UserRole.delegate),
+        loadPermission: (_) async => _approved(),
+        now: () => DateTime(2026, 11, 29, 12),
+      );
+      expect(ok!.permissionNotLoaded, isFalse);
     });
   });
 

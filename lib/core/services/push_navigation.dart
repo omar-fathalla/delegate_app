@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/services/push_route.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/photo_permission/data/models/photo_permission_model.dart';
@@ -103,10 +104,12 @@ Future<PushTarget?> resolvePushTarget(
       permission = await loadPermission(data).timeout(readTimeout);
     } on TimeoutException {
       debugPrint('Push: photo permission read timed out');
+      CrashlyticsService.log('push_permission_read_timeout').ignore();
       return PushTarget(
         '/photo-permissions/delegate',
         extra: DelegateCameraArgs(who!),
         push: true,
+        permissionNotLoaded: true,
       );
     }
   }
@@ -118,52 +121,39 @@ Future<PushTarget?> resolvePushTarget(
   );
 }
 
-/// TAS-597: keeps a tapped push from opening late or twice.
+/// TAS-597: keeps a tapped push from opening late.
 ///
-/// - Each tap takes a ticket ([begin]); its target is dropped when a newer
-///   tap started meanwhile, or when resolving took longer than [maxAge].
-/// - The same target (location + permissionId) is not opened again within
-///   [sameTargetWindow] (FCM can report one tap through both
-///   `getInitialMessage` and `onMessageOpenedApp`).
+/// Each tap takes a ticket ([begin]) when the handler starts (not the
+/// message's sent time, so an old alert in the tray still opens); its target
+/// is dropped when a newer tap started meanwhile, or when resolving took
+/// longer than [maxAge]. Two pages on top of each other are avoided by
+/// [replacesCurrentPage], not by a time window.
 class PushTapGuard {
   PushTapGuard({
     DateTime Function()? clock,
     this.maxAge = const Duration(seconds: 10),
-    this.sameTargetWindow = const Duration(seconds: 5),
   }) : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
   final Duration maxAge;
-  final Duration sameTargetWindow;
 
   int _seq = 0;
-  String? _lastKey;
-  DateTime? _lastAt;
 
   /// Starts a tap; pass the ticket to [shouldOpen] once resolved.
   PushTapTicket begin() => PushTapTicket._(++_seq, _clock());
 
-  /// Whether the resolved [target] of [ticket] should be opened now. When it
-  /// returns true the target is remembered as the last one opened.
-  bool shouldOpen(PushTapTicket ticket, PushTarget target) {
-    final now = _clock();
+  /// Whether the resolved target of [ticket] should still be opened.
+  bool shouldOpen(PushTapTicket ticket) {
     if (ticket._seq != _seq) return false;
-    if (now.difference(ticket._at) > maxAge) return false;
-    final extra = target.extra;
-    final key = extra is DelegateCameraArgs
-        ? '${target.location}#${extra.initialPermission?.uid ?? ''}'
-        : target.location;
-    final last = _lastAt;
-    if (key == _lastKey &&
-        last != null &&
-        now.difference(last) < sameTargetWindow) {
-      return false;
-    }
-    _lastKey = key;
-    _lastAt = now;
-    return true;
+    return _clock().difference(ticket._at) <= maxAge;
   }
 }
+
+/// TAS-597: when the page on top is already [target]'s page (a second
+/// alert tapped while the first one's page is open), it is replaced instead
+/// of stacking a second copy.
+bool replacesCurrentPage(String currentPath, PushTarget target) =>
+    Uri.parse(target.location).path == currentPath;
 
 /// One tap's place in [PushTapGuard].
 class PushTapTicket {

@@ -193,7 +193,7 @@ void main() async {
       loadPermission: loadPhotoPermissionForPush,
     );
     if (target == null) return;
-    if (!pushTapGuard.shouldOpen(ticket, target)) {
+    if (!pushTapGuard.shouldOpen(ticket)) {
       debugPrint('Notification tapped: dropped (late or repeated)');
       return;
     }
@@ -201,7 +201,20 @@ void main() async {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
         if (target.push) {
-          appRouter.push(target.location, extra: target.extra);
+          final current =
+              appRouter.routerDelegate.currentConfiguration.uri.path;
+          if (replacesCurrentPage(current, target)) {
+            appRouter.pushReplacement(target.location, extra: target.extra);
+          } else {
+            appRouter.push(target.location, extra: target.extra);
+          }
+          if (target.permissionNotLoaded) {
+            final ctx = appRouter.routerDelegate.navigatorKey.currentContext;
+            final l10n = ctx == null ? null : AppLocalizations.of(ctx);
+            if (ctx != null && l10n != null) {
+              showTashilSnackBar(ctx, l10n.photoRequestNotLoaded);
+            }
+          }
         } else {
           appRouter.go(target.location, extra: target.extra);
         }
