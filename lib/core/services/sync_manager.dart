@@ -56,6 +56,14 @@ bool photoSyncErrorCounts(Object error) {
   return false;
 }
 
+/// TAS-537: when a queued photo was taken. Rows saved before the capture
+/// time was kept (`capturedAtMs` null) fall back to the time they were
+/// queued (`timestamp`, device clock).
+DateTime pendingPhotoCapturedAt(Map<String, dynamic> row) {
+  final ms = (row['capturedAtMs'] as int?) ?? (row['timestamp'] as int);
+  return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+}
+
 class SyncManager {
   final PhotoOfflineDataSource offlineDataSource;
   final PhotoPermissionRemoteDataSource remoteDataSource;
@@ -167,6 +175,8 @@ class SyncManager {
             comment: photoData['comment'] ?? '',
             latitude: photoData['latitude'] ?? 0.0,
             longitude: photoData['longitude'] ?? 0.0,
+            capturedAt: pendingPhotoCapturedAt(photoData),
+            watermarkFailed: ((photoData['watermarkFailed'] as int?) ?? 0) != 0,
           ).timeout(const Duration(seconds: 12));
 
           // If upload succeeds, delete the local record and the local file

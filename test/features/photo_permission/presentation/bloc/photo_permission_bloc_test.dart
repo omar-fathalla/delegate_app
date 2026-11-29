@@ -533,7 +533,9 @@ void main() {
       branchName: 'B',
       delegateUID: 'd',
       delegateName: 'D',
-      imageFiles: files,
+      shots: [
+        for (final f in files) PhotoShot(file: f, capturedAt: DateTime.utc(2026, 11, 29)),
+      ],
       comment: '',
       latitude: 0,
       longitude: 0,
@@ -566,6 +568,80 @@ void main() {
       expect(s.problem?.args['code'], isNot('-'));
     });
   });
+
+  // TAS-537: each photo carries the moment it was taken and whether its
+  // stamp failed, on the direct upload and in the offline queue.
+  group('batch upload keeps capture time and watermark flag (TAS-537)', () {
+    late _RecordingOfflineSource queue;
+    final t1 = DateTime.utc(2026, 11, 29, 21, 50);
+    final t2 = DateTime.utc(2026, 11, 29, 21, 55);
+
+    setUp(() {
+      queue = _RecordingOfflineSource();
+      if (GetIt.I.isRegistered<PhotoOfflineDataSource>()) {
+        GetIt.I.unregister<PhotoOfflineDataSource>();
+      }
+      GetIt.I.registerSingleton<PhotoOfflineDataSource>(queue);
+    });
+    tearDown(() => GetIt.I.unregister<PhotoOfflineDataSource>());
+
+    UploadBatchPhotosRequested batch() => UploadBatchPhotosRequested(
+          organizationUID: 'org',
+          companyUID: 'co',
+          permissionId: 'p',
+          branchId: 'b',
+          branchName: 'B',
+          delegateUID: 'd',
+          delegateName: 'D',
+          shots: [
+            PhotoShot(file: File('a.jpg'), capturedAt: t1),
+            PhotoShot(file: File('b.jpg'), capturedAt: t2, watermarkFailed: true),
+          ],
+          comment: '',
+          latitude: 0,
+          longitude: 0,
+        );
+
+    test('online: each upload gets its own capture time and flag', () async {
+      final sent = <UploadCapturedPhotoParams>[];
+      when(() => mockUploadCapturedPhoto(any())).thenAnswer((inv) async {
+        sent.add(inv.positionalArguments.first as UploadCapturedPhotoParams);
+        return Right(_FakePhoto());
+      });
+      final done = bloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
+      bloc.add(batch());
+      await done;
+      expect(sent.map((p) => p.capturedAt), [t1, t2]);
+      expect(sent.map((p) => p.watermarkFailed), [false, true]);
+      expect(queue.rows, isEmpty);
+    });
+
+    test('offline: each queued row keeps capturedAtMs and watermarkFailed', () async {
+      when(() => mockUploadCapturedPhoto(any())).thenThrow(const SocketException('offline'));
+      final done = bloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
+      bloc.add(batch());
+      final s = await done as PhotoBatchUploadSuccess;
+      expect(s.isOffline, isTrue);
+      expect(queue.rows.map((r) => r['capturedAtMs']),
+          [t1.millisecondsSinceEpoch, t2.millisecondsSinceEpoch]);
+      expect(queue.rows.map((r) => r['watermarkFailed']), [0, 1]);
+      expect(queue.rows.every((r) => r['timestamp'] is int), isTrue,
+          reason: 'queue time is still kept for ordering');
+    });
+  });
+}
+
+class _RecordingOfflineSource implements PhotoOfflineDataSource {
+  final rows = <Map<String, dynamic>>[];
+
+  @override
+  Future<String> saveImageToPersistentDirectory(File imageFile) async => imageFile.path;
+
+  @override
+  Future<void> savePendingPhoto(Map<String, dynamic> photoData) async => rows.add(photoData);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FailingOfflineSource implements PhotoOfflineDataSource {
