@@ -11,7 +11,7 @@ import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/services/app_bloc_observer.dart';
 import 'package:delegate_app/core/services/firestore_client_health.dart';
 import 'package:delegate_app/core/services/push_notification_service.dart';
-import 'package:delegate_app/core/services/task_push_route.dart';
+import 'package:delegate_app/core/services/push_navigation.dart';
 import 'package:delegate_app/core/services/web_path_to_hash.dart';
 import 'package:delegate_app/core/config/app_env.dart';
 import 'package:delegate_app/core/time/cairo_clock.dart';
@@ -179,13 +179,25 @@ void main() async {
   }
 
   // Set up notification tap handler for navigation
-  PushNotificationService.onNotificationTap = (data) {
-    final route = taskPushRoute(data);
-    if (route == null) return;
-    debugPrint('Notification tapped: opening $route');
+  // TAS-584: tasks open /tasks/<id> (go); a photo-permission push opens the
+  // screen the signed-in role reviews it on (push, so back returns home).
+  PushNotificationService.onNotificationTap = (data) async {
+    final target = await resolvePushTarget(
+      data,
+      viewer: () => viewerFromContext(
+        appRouter.routerDelegate.navigatorKey.currentContext,
+      ),
+      loadPermission: loadPhotoPermissionForPush,
+    );
+    if (target == null) return;
+    debugPrint('Notification tapped: opening $target');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
-        appRouter.go(route);
+        if (target.push) {
+          appRouter.push(target.location, extra: target.extra);
+        } else {
+          appRouter.go(target.location, extra: target.extra);
+        }
       } catch (e) {
         debugPrint('Notification tap navigation error: $e');
       }

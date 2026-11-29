@@ -2285,6 +2285,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get viewTask => 'عرض المهمة';
 
   @override
+  String get viewPhotoRequest => 'عرض الطلب';
+
+  @override
+  String get photoRequestNotOpen => 'لا يمكن فتح هذا الطلب للتصوير الآن.';
+
+  @override
   String get updateAppNow => 'حدّث الآن';
 
   @override

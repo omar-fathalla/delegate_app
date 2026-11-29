@@ -4116,6 +4116,18 @@ abstract class AppLocalizations {
   /// **'View task'**
   String get viewTask;
 
+  /// Notification list button that opens the photo-permission request (TAS-584)
+  ///
+  /// In en, this message translates to:
+  /// **'View request'**
+  String get viewPhotoRequest;
+
+  /// No description provided for @photoRequestNotOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'This request cannot be opened for photos now.'**
+  String get photoRequestNotOpen;
+
   /// No description provided for @updateAppNow.
   ///
   /// In en, this message translates to:

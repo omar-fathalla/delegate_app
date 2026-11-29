@@ -1670,6 +1670,8 @@
   "senderLine": "المرسل: {name} ({role})",
   "markAsRead": "تحديد كمقروء",
   "viewTask": "عرض المهمة",
+  "viewPhotoRequest": "عرض الطلب",
+  "photoRequestNotOpen": "لا يمكن فتح هذا الطلب للتصوير الآن.",
   "updateAppNow": "حدّث الآن",
   "justNow": "الآن",
   "taskCompletedConfirmed": "تم تأكيد إنجاز المهمة",

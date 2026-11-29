@@ -2278,6 +2278,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewTask => 'View task';
 
   @override
+  String get viewPhotoRequest => 'View request';
+
+  @override
+  String get photoRequestNotOpen =>
+      'This request cannot be opened for photos now.';
+
+  @override
   String get updateAppNow => 'Update now';
 
   @override
