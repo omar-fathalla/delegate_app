@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
@@ -2650,20 +2651,30 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               Icons.storefront_rounded,
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: InkWell(
-                  onTap: () => _showBranchesDialog(
-                    context,
-                    permission.companyName,
-                    permission.branchNames,
-                  ),
-                  child: Text(
-                    permission.branchNames.length == 1
-                        ? permission.branchNames.first
-                        : '${permission.branchNames.length} فروع',
-                    style: factStyle?.copyWith(
-                      color: colorScheme.primary,
-                      decoration: TextDecoration.underline,
-                      decorationColor: colorScheme.primary,
+                // TAS-552: ids (dev only) on the buttons of each permission, so
+                // Maestro taps the journey's permission, not the newest one;
+                // label = the visible text.
+                child: tashilMaestroDevSemantics(
+                  identifier: 'permission_branches_${permission.uid}',
+                  label: permission.branchNames.length == 1
+                      ? permission.branchNames.first
+                      : '${permission.branchNames.length} فروع',
+                  button: true,
+                  child: InkWell(
+                    onTap: () => _showBranchesDialog(
+                      context,
+                      permission.companyName,
+                      permission.branchNames,
+                    ),
+                    child: Text(
+                      permission.branchNames.length == 1
+                          ? permission.branchNames.first
+                          : '${permission.branchNames.length} فروع',
+                      style: factStyle?.copyWith(
+                        color: colorScheme.primary,
+                        decoration: TextDecoration.underline,
+                        decorationColor: colorScheme.primary,
+                      ),
                     ),
                   ),
                 ),
@@ -2752,34 +2763,44 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     child: const Text('موافقة'),
                   ),
                 ] else
-                  FilledButton.tonalIcon(
-                    key: ValueKey('permission_photos_${permission.uid}'),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (routeContext) => BlocProvider(
-                            create: (_) => di.sl<PhotoPermissionBloc>(),
-                            child: CapturedPhotosViewScreen(
-                              photoPermission: permission,
-                              // TAS-402: branch marketing may not delete field photos.
-                              canDeletePhotos:
-                                  widget.marketingDelegate.role !=
-                                  UserRole.marketing,
+                  tashilMaestroDevSemantics(
+                    identifier: 'permission_photos_${permission.uid}',
+                    label: 'الصور الميدانية',
+                    button: true,
+                    child: FilledButton.tonalIcon(
+                      key: ValueKey('permission_photos_${permission.uid}'),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (routeContext) => BlocProvider(
+                              create: (_) => di.sl<PhotoPermissionBloc>(),
+                              child: CapturedPhotosViewScreen(
+                                photoPermission: permission,
+                                // TAS-402: branch marketing may not delete field photos.
+                                canDeletePhotos:
+                                    widget.marketingDelegate.role !=
+                                    UserRole.marketing,
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.collections_rounded),
-                    label: const Text('الصور الميدانية'),
+                        );
+                      },
+                      icon: const Icon(Icons.collections_rounded),
+                      label: const Text('الصور الميدانية'),
+                    ),
                   ),
                 const Spacer(),
-                IconButton.filled(
-                  key: ValueKey('permission_call_${permission.uid}'),
-                  onPressed: () => _showSupervisorDialog(context, permission),
-                  icon: const Icon(Icons.phone_in_talk_rounded),
-                  tooltip: 'تواصل مع مشرف الشركة',
+                tashilMaestroDevSemantics(
+                  identifier: 'permission_call_${permission.uid}',
+                  label: 'تواصل مع مشرف الشركة',
+                  button: true,
+                  child: IconButton.filled(
+                    key: ValueKey('permission_call_${permission.uid}'),
+                    onPressed: () => _showSupervisorDialog(context, permission),
+                    icon: const Icon(Icons.phone_in_talk_rounded),
+                    tooltip: 'تواصل مع مشرف الشركة',
+                  ),
                 ),
                 if (canEditDates || canDelete || isPendingReview)
                   MenuAnchor(
@@ -2827,14 +2848,20 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                           ),
                         ),
                     ],
-                    builder: (context, controller, _) => IconButton(
-                      key: ValueKey('permission_menu_${permission.uid}'),
-                      icon: const Icon(Icons.more_vert_rounded),
-                      tooltip: 'خيارات الإذن',
-                      onPressed: () => controller.isOpen
-                          ? controller.close()
-                          : controller.open(),
-                    ),
+                    builder: (context, controller, _) =>
+                        tashilMaestroDevSemantics(
+                          identifier: 'permission_menu_${permission.uid}',
+                          label: 'خيارات الإذن',
+                          button: true,
+                          child: IconButton(
+                            key: ValueKey('permission_menu_${permission.uid}'),
+                            icon: const Icon(Icons.more_vert_rounded),
+                            tooltip: 'خيارات الإذن',
+                            onPressed: () => controller.isOpen
+                                ? controller.close()
+                                : controller.open(),
+                          ),
+                        ),
                   ),
               ],
             ),

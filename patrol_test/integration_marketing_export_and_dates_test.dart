@@ -150,10 +150,25 @@ void main() {
 
       await $.tester.tap(find.text('أذونات التصوير').last);
       await $.tester.pump(const Duration(seconds: 1));
-      final options = find.byTooltip('خيارات الإذن');
-      await _pumpUntil($, () => $.tester.any(options), what: 'permission card');
+      // TAS-552: the seed permission's own menu. The list shows the newest
+      // first, and another approved permission (a sweep's) can come before
+      // pp1; its dates must not be touched.
+      final options = find.byKey(
+        const ValueKey('permission_menu_seed-fake-tas392-pp1'),
+      );
+      await _pumpUntil(
+        $,
+        () => $.tester.any(find.byTooltip('خيارات الإذن')),
+        what: 'permission card',
+      );
+      await $.tester.scrollUntilVisible(
+        options,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await $.tester.pump(const Duration(milliseconds: 300));
 
-      await $.tester.tap(options.first);
+      await $.tester.tap(options);
       await $.tester.pump(const Duration(milliseconds: 600));
       await $.tester.tap(find.text('تعديل المدة'));
       await $.tester.pump(const Duration(seconds: 1));
