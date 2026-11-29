@@ -331,16 +331,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         await cacheDelegateUseCase(delegate);
       }
 
-      final deviceCheck = await DeviceBindingService.verifyOrBindDevice(
-        delegate: delegate,
-      );
-      if (deviceCheck.isMismatched) {
+      final device = await deviceCheck(delegate);
+      if (device.isMismatched) {
         emit(
           AuthDeviceMismatchState(
             delegate: delegate,
-            boundDeviceModel: deviceCheck.boundDeviceModel,
-            currentDeviceModel: deviceCheck.currentDeviceModel,
-            message: deviceCheck.message ?? 'هذا الحساب مقترن بجهاز آخر',
+            boundDeviceModel: device.boundDeviceModel,
+            currentDeviceModel: device.currentDeviceModel,
+            message: device.message ?? 'هذا الحساب مقترن بجهاز آخر',
           ),
         );
         return;
@@ -571,16 +569,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     final delegate = event.delegate;
     // التحقق من بصمة الجهاز عند اختيار المنظمة
-    final deviceCheck = await DeviceBindingService.verifyOrBindDevice(
-      delegate: delegate,
-    );
-    if (deviceCheck.isMismatched) {
+    final device = await deviceCheck(delegate);
+    if (device.isMismatched) {
       emit(
         AuthDeviceMismatchState(
           delegate: delegate,
-          boundDeviceModel: deviceCheck.boundDeviceModel,
-          currentDeviceModel: deviceCheck.currentDeviceModel,
-          message: deviceCheck.message ?? 'هذا الحساب مقترن بجهاز آخر',
+          boundDeviceModel: device.boundDeviceModel,
+          currentDeviceModel: device.currentDeviceModel,
+          message: device.message ?? 'هذا الحساب مقترن بجهاز آخر',
         ),
       );
       return;
