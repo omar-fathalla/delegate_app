@@ -86,12 +86,14 @@ class PushNotificationService {
     try {
       final initialMessage = await _messaging
           .getInitialMessage()
-          .timeout(const Duration(seconds: 3));
+          // TAS-597: the first seconds of a cold start are the busiest; a
+          // short timeout here dropped the tap silently.
+          .timeout(const Duration(seconds: 10));
       if (initialMessage != null) {
         _handleNotificationTap(initialMessage);
       }
     } catch (e) {
-      debugPrint('FCM: getInitialMessage error: $e');
+      debugPrint('FCM: getInitialMessage error: ${e.runtimeType}');
     }
 
     // 4. Request permission (firebase_messaging 16.7+: read settings first).

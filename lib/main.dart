@@ -181,7 +181,10 @@ void main() async {
   // Set up notification tap handler for navigation
   // TAS-584: tasks open /tasks/<id> (go); a photo-permission push opens the
   // screen the signed-in role reviews it on (push, so back returns home).
+  // TAS-597: a late or repeated tap must not open over a newer one.
+  final pushTapGuard = PushTapGuard();
   PushNotificationService.onNotificationTap = (data) async {
+    final ticket = pushTapGuard.begin();
     final target = await resolvePushTarget(
       data,
       viewer: () => viewerFromContext(
@@ -190,6 +193,10 @@ void main() async {
       loadPermission: loadPhotoPermissionForPush,
     );
     if (target == null) return;
+    if (!pushTapGuard.shouldOpen(ticket, target)) {
+      debugPrint('Notification tapped: dropped (late or repeated)');
+      return;
+    }
     debugPrint('Notification tapped: opening $target');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {

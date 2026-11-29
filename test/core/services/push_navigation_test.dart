@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:delegate_app/core/services/push_navigation.dart';
 import 'package:delegate_app/core/services/push_route.dart';
@@ -45,8 +47,8 @@ Delegate _viewer(UserRole role) => Delegate(
   role: role,
 );
 
-PhotoPermission _approved() => PhotoPermission(
-  uid: 'pp1',
+PhotoPermission _approved([String uid = 'pp1']) => PhotoPermission(
+  uid: uid,
   organizationUID: 'org',
   companyUID: 'co',
   companyName: 'Co',
@@ -124,6 +126,60 @@ void main() {
         'pp1',
       );
       expect(reads, 1);
+    });
+  });
+
+  group('TAS-597: slow permission read', () {
+    test('a read over the timeout still opens the capture screen', () async {
+      final slow = Completer<PhotoPermission?>();
+      final t = await resolvePushTarget(
+        _photo,
+        viewer: () => _viewer(UserRole.delegate),
+        loadPermission: (_) => slow.future,
+        now: () => DateTime(2026, 11, 29, 12),
+        readTimeout: const Duration(milliseconds: 20),
+      );
+      expect(t!.location, '/photo-permissions/delegate');
+      expect((t.extra as DelegateCameraArgs).initialPermission, isNull);
+    });
+  });
+
+  group('PushTapGuard (TAS-597)', () {
+    PushTarget camera(String id) => PushTarget(
+      '/photo-permissions/delegate',
+      extra: DelegateCameraArgs(
+        _viewer(UserRole.delegate),
+        initialPermission: _approved(id),
+      ),
+      push: true,
+    );
+
+    test('a newer tap drops the older one still resolving', () {
+      final guard = PushTapGuard();
+      final older = guard.begin();
+      final newer = guard.begin();
+      expect(guard.shouldOpen(older, camera('a')), isFalse);
+      expect(guard.shouldOpen(newer, camera('b')), isTrue);
+    });
+
+    test('a tap resolved after maxAge is dropped', () {
+      var now = DateTime(2026, 11, 30, 1);
+      final guard = PushTapGuard(clock: () => now);
+      final ticket = guard.begin();
+      now = now.add(const Duration(seconds: 11));
+      expect(guard.shouldOpen(ticket, camera('a')), isFalse);
+    });
+
+    test('the same target is opened once, another one is not blocked', () {
+      var now = DateTime(2026, 11, 30, 1);
+      final guard = PushTapGuard(clock: () => now);
+      expect(guard.shouldOpen(guard.begin(), camera('a')), isTrue);
+      now = now.add(const Duration(seconds: 1));
+      // getInitialMessage and onMessageOpenedApp for the same tap.
+      expect(guard.shouldOpen(guard.begin(), camera('a')), isFalse);
+      expect(guard.shouldOpen(guard.begin(), camera('b')), isTrue);
+      now = now.add(const Duration(seconds: 6));
+      expect(guard.shouldOpen(guard.begin(), camera('b')), isTrue);
     });
   });
 
