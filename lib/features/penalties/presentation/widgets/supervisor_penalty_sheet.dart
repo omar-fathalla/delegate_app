@@ -9,6 +9,29 @@ import 'package:material_ui/material_ui.dart';
 /// delegate" (user decision 2026-11-28): a delegate never sees this sheet.
 /// The server (`createSupervisorPenalty`) checks the role and the company,
 /// issues the penalty at once and the payroll deducts it.
+
+/// TAS-567: the text shown in the sheet for a failed createSupervisorPenalty.
+/// Only the codes the callable throws with its own Arabic message show that
+/// message. A raw Firebase message ("UNAVAILABLE", "Sign in required.") is
+/// never shown. A slow or broken reply does not say "try again": the penalty
+/// may already be written (no idempotency yet, TAS-580).
+@visibleForTesting
+String supervisorPenaltyErrorMessage(FirebaseFunctionsException e) {
+  switch (e.code) {
+    case 'permission-denied':
+    case 'invalid-argument':
+    case 'not-found':
+      final m = e.message?.trim() ?? '';
+      return m.isNotEmpty ? m : 'تعذر تسجيل الجزاء.';
+    case 'unauthenticated':
+      return 'جلستك انتهت. سجّل الخروج وادخل تاني.';
+    case 'unavailable':
+      return 'مفيش اتصال بالإنترنت. اتأكد من النت وحاول تاني.';
+    default:
+      return 'مش متأكدين إن الجزاء اتسجل. راجع جزاءات المندوب قبل ما تسجله تاني.';
+  }
+}
+
 class SupervisorPenaltySheet extends StatefulWidget {
   final Delegate delegate;
   final Delegate supervisor;
@@ -129,7 +152,7 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = e.message ?? 'تعذر تسجيل الجزاء.';
+        _error = supervisorPenaltyErrorMessage(e);
       });
     } catch (_) {
       if (!mounted) return;
@@ -239,10 +262,9 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
             Text(
               _error!,
               key: const Key('supervisor_penalty_error'),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: cs.error),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: cs.error),
             ),
             const SizedBox(height: 8),
           ],
