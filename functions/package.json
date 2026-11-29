@@ -3,7 +3,7 @@
   "description": "Cloud Functions for Tasheel Delegate App",
   "scripts": {
     "lint": "eslint --ext .js,.ts .",
-    "build": "tsc",
+    "build": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\" && tsc",
     "test": "npm run build && node --test test/*.test.js test/**/*.test.js",
     "build:watch": "tsc --watch",
     "serve": "npm run build && firebase emulators:start --only functions",
