@@ -101,6 +101,11 @@ String chainRecordStatus(Map<String, dynamic>? template) {
 /// (orgId -> chain name) and that the supervisor is an admin there, like
 /// mobile 1.14.3 approvals did. Idempotent: existing records are never
 /// overwritten. Returns the chains where a record was created.
+///
+/// TAS-492: [addSupervisorAdmin] false writes the company records only.
+/// Technical support passes false: the rules let only the super-admin / the
+/// chain's admin write `admins`, so approveDelegateDocuments adds the
+/// supervisor as admin on the server, in the approval transaction.
 Future<List<String>> ensureCompanyInChains({
   required FirebaseFirestore firestore,
   required String companyUID,
@@ -111,6 +116,7 @@ Future<List<String>> ensureCompanyInChains({
   required String supervisorPhone,
   Iterable<String> preferredTemplateOrgs = const [],
   String? requestId,
+  bool addSupervisorAdmin = true,
 }) async {
   final co = companyUID.trim();
   if (co.isEmpty || chains.isEmpty) return const [];
@@ -191,7 +197,7 @@ Future<List<String>> ensureCompanyInChains({
     }
 
     final sup = supervisorUid.trim();
-    if (sup.isEmpty) continue;
+    if (!addSupervisorAdmin || sup.isEmpty) continue;
     final adminRef = ref.collection('admins').doc(sup);
     final adminSnap = await adminRef.get();
     if (!adminSnap.exists) {

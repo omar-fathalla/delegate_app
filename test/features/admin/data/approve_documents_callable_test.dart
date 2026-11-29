@@ -109,6 +109,8 @@ void main() {
     // Profile follow-up merge and the login record still run.
     expect(d['fullName'], 'Fake Test User');
     expect((await db.doc('users/r1').get()).data()!['role'], 'delegate');
+    // TAS-492: technical support never writes admins (the callable adds the supervisor).
+    expect((await db.doc('organizations/o1/companies/c1/admins/sup').get()).exists, isFalse);
   });
 
   test('callable error: server message shown, follow-ups skipped', () async {
@@ -162,6 +164,8 @@ void main() {
     verifyNever(() => functions.httpsCallable(any()));
     expect((await db.doc('delegate_requests/r1').get()).data()!['status'], 'approved');
     expect((await db.doc(_path).get()).data()!['status'], 'active');
+    // TAS-492: the super-admin still adds the supervisor as admin from the app.
+    expect((await db.doc('organizations/o1/companies/c1/admins/sup').get()).exists, isTrue);
   });
 
   Future<dynamic> approveAsTech(FakeFirebaseFirestore db, [Map<String, dynamic> req = _req]) {

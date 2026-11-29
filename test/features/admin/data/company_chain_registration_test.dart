@@ -28,6 +28,27 @@ void main() {
     expect((await db.doc('organizations/o1/companies/c1/admins/sup').get()).exists, isTrue);
   });
 
+  test('TAS-492: addSupervisorAdmin false writes the company records, no admins', () async {
+    final db = FakeFirebaseFirestore();
+    await db.doc('organizations/o1').set({'name': 'A'});
+    await db.doc('organizations/o2').set({'name': 'B'});
+    await db.doc('organizations/o1/companies/c1').set({'name': 'C'});
+    final created = await ensureCompanyInChains(
+      firestore: db,
+      companyUID: 'c1',
+      companyName: 'C',
+      chains: const {'o1': 'A', 'o2': 'B'},
+      supervisorUid: 'sup',
+      supervisorName: 'S',
+      supervisorPhone: '01000000000',
+      addSupervisorAdmin: false,
+    );
+    expect(created, ['o2']);
+    expect((await db.doc('organizations/o2/companies/c1').get()).exists, isTrue);
+    expect((await db.doc('organizations/o1/companies/c1/admins/sup').get()).exists, isFalse);
+    expect((await db.doc('organizations/o2/companies/c1/admins/sup').get()).exists, isFalse);
+  });
+
   test('no template: minimal record with code pending', () async {
     final db = FakeFirebaseFirestore();
     await db.doc('organizations/o2').set({'name': 'B', 'code': 'B1'});
