@@ -460,3 +460,41 @@ test("describeQueryError keeps the code and never the message (TAS-466)", () => 
   assert.equal(logic.describeQueryError("boom").code, "none");
   assert.equal(logic.describeQueryError(undefined).code, "none");
 });
+
+// TAS-541: dlg_ uid scheme and delegate id collisions.
+{
+  const L = require("../lib/delegate_login_logic");
+  const t = require("node:test");
+  const a = require("node:assert/strict");
+  t.test("TAS-541: uidScheme only 'dlg' (any case) switches; anything else is legacy", () => {
+    a.equal(L.requestedUidScheme("dlg"), "dlg");
+    a.equal(L.requestedUidScheme(" DLG "), "dlg");
+    for (const v of [undefined, null, "", "v2", 1, {}]) a.equal(L.requestedUidScheme(v), "");
+  });
+  t.test("TAS-541: dlg_ uid is 68 chars, stable, never the doc id; legacy unchanged", () => {
+    const u = L.delegateAuthUid("abc", "dlg");
+    a.match(u, /^dlg_[0-9a-f]{64}$/);
+    a.equal(u, L.delegateAuthUid("abc", "dlg"));
+    a.notEqual(u, L.delegateAuthUid("abd", "dlg"));
+    a.equal(L.delegateAuthUid("abc", ""), "abc");
+    a.deepEqual(L.delegateAuthUids("abc"), ["abc", u]);
+  });
+  t.test("TAS-541: same person = same national ID, or same phone when the doc has none", () => {
+    const login = {phone: L.normalizePhone("01011112222"), nationalId: "29001011234567"};
+    a.equal(L.isSamePersonDoc({nationalityID: "٢٩٠٠١٠١١٢٣٤٥٦٧"}, login), true);
+    a.equal(L.isSamePersonDoc({nationalityID: "29009999999999", phoneNumber: "01011112222"}, login), false);
+    a.equal(L.isSamePersonDoc({mobile: "+201011112222"}, login), true);
+    a.equal(L.isSamePersonDoc({}, login), false);
+  });
+  t.test("TAS-541: colliding ids: other path, other person, not deleted", () => {
+    const login = {phone: L.normalizePhone("01011112222"), nationalId: "29001011234567"};
+    const others = [
+      {id: "x", path: "a/x", data: {nationalityID: "29001011234567"}},
+      {id: "x", path: "b/x", data: {nationalityID: "29009999999999"}},
+      {id: "y", path: "b/y", data: {nationalityID: "29009999999999", status: "deleted"}},
+      {id: "z", path: "own/z", data: {nationalityID: "29009999999999"}},
+      {id: "q", path: "b/q", data: {nationalityID: "29009999999999"}},
+    ];
+    a.deepEqual(L.collidingDelegateIds(["x", "y", "z"], others, new Set(["own/z"]), login), ["x"]);
+  });
+}
