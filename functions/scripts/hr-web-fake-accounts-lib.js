@@ -595,7 +595,9 @@ function buildPlan() {
           motherName: "Fake Mother",
           city: "Fake City",
           gender: i === 2 ? "Female" : "Male",
-          position: i === 4 ? "Supervisor" : "Promoter",
+          // TAS-434 (user decision 2026-11-28): no "supervisor delegate";
+          // every fake delegate is a plain Promoter (beta-4 included).
+          position: "Promoter",
           birthDate: "1990-01-01T00:00:00.000Z",
           delegatePublicId: `FAKE-${slug.toUpperCase()}-${i}`,
           allReceiptCodes: [],
@@ -814,6 +816,7 @@ function formatApplySummary(summary) {
     `auth created: ${summary.created}`,
     `auth unchanged: ${summary.unchanged}`,
     `auth rotated: ${summary.rotated}`,
+    `delegate role claims set: ${summary.claimsSet ?? 0}`,
     `passwords file: ${summary.passwordFile} (contents not shown)`,
   ].join("\n");
 }
@@ -895,7 +898,7 @@ function readPasswordLedger(filePath) {
  * @param {{
  *   plan: ReturnType<typeof buildPlan>,
  *   db: {get: (path: string) => Promise<Record<string, unknown>|null>, set: (path: string, data: Record<string, unknown>, opts: {merge: boolean}) => Promise<void>},
- *   auth: {getUser: (uid: string) => Promise<{email?: string}|null>, createUser: (user: object) => Promise<void>, updateUser: (uid: string, patch: object) => Promise<void>},
+ *   auth: {getUser: (uid: string) => Promise<{email?: string, customClaims?: Record<string, unknown>}|null>, createUser: (user: object) => Promise<void>, updateUser: (uid: string, patch: object) => Promise<void>, setCustomUserClaims: (uid: string, claims: Record<string, unknown>) => Promise<void>},
  *   rotatePasswords: boolean,
  *   generatePassword: () => string,
  *   previousLedger: unknown,
@@ -903,6 +906,7 @@ function readPasswordLedger(filePath) {
  * }} deps
  */
 async function applySeed(deps) {
+  let claimsSet = 0;
   let created = 0;
   let unchanged = 0;
   let rotated = 0;
@@ -972,11 +976,39 @@ async function applySeed(deps) {
     if (typeof deps.onProgress === "function") {
       deps.onProgress(mergePasswordLedger(deps.previousLedger, updates));
     }
+    // TAS-473: after the ledger has the password, so a failed claim write
+    // can simply be re-run (the account is then "unchanged").
+    if (await ensureFakeDelegateClaim(deps.auth, account)) claimsSet += 1;
   }
   return {
-    summary: {created, unchanged, rotated},
+    summary: {created, unchanged, rotated, claimsSet},
     ledger: mergePasswordLedger(deps.previousLedger, updates),
   };
+}
+
+/**
+ * TAS-473: a fake delegate has an email/password Auth user (real delegates
+ * have none), so delegateLoginV2's staff guard (TAS-22) refuses it unless
+ * its custom claims say role "delegate". Merge that role into the claims
+ * the login already stored (delegateIds, companyId, deviceId…); never touch
+ * a user whose role is something else, and only seed-fake-del-* uids.
+ * @param {{getUser: Function, setCustomUserClaims?: Function}} auth
+ * @param {{uid: string, role: string}} account
+ * @return {Promise<boolean>} true when claims were written
+ */
+async function ensureFakeDelegateClaim(auth, account) {
+  if (account.role !== "delegate" || !String(account.uid).startsWith("seed-fake-del-")) return false;
+  if (typeof auth.setCustomUserClaims !== "function") {
+    throw new Error("auth.setCustomUserClaims is required to give fake delegates their role claim.");
+  }
+  const user = await auth.getUser(account.uid);
+  const current = user && user.customClaims && typeof user.customClaims === "object" ? user.customClaims : {};
+  if (current.role === "delegate") return false;
+  if (current.role != null && current.role !== "") {
+    throw new Error(`uid ${account.uid} has role claim "${current.role}"; refusing to change it to delegate.`);
+  }
+  await auth.setCustomUserClaims(account.uid, {...current, role: "delegate"});
+  return true;
 }
 
 /** @param {{email: string, uid: string, role: string, phoneNumber: string}} account */
@@ -1113,6 +1145,7 @@ async function resetDeviceBindings({plan, db, apply}) {
 }
 
 module.exports = {
+  ensureFakeDelegateClaim,
   ALLOWED_PROJECT,
   PROD_PROJECT,
   SEED_TAG,

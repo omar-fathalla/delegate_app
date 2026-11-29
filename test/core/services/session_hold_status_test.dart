@@ -45,7 +45,14 @@ void main() {
       expect(msg({'status': 'suspended', 'holds': {'billing_cycle_reset': {}}}), contains('دورة الفوترة'));
       expect(msg({'status': 'suspended', 'holds': {'admin_suspend': {}}}), contains('الإدارة أوقفت'));
       expect(msg({'status': 'rejected'}), contains('اترفض'));
-      expect(msg({'status': 'suspended'}), SessionManagementService.heldSessionMessage);
+      // TAS-450 review: no known reason = admin suspension, like the server.
+      expect(msg({'status': 'suspended'}), contains('الإدارة أوقفت'));
+      expect(msg({'status': 'rejected', 'holds': {'subscription_expired': {}}}), contains('اترفض'));
+      // TAS-450 review: admin suspend wins over the subscription, like the server.
+      expect(
+        msg({'status': 'suspended', 'holds': {'subscription_expired': {}, 'admin_suspend': {}}}),
+        contains('الإدارة أوقفت'),
+      );
     });
 
     test('active with empty or missing holds is not held', () {

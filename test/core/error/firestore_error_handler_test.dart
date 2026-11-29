@@ -93,4 +93,19 @@ void main() {
       );
     });
   });
+
+  // TAS-451 review: one list of codes with their own message; attendance
+  // gives a problem number to every other code.
+  test('every code in kFirestoreCodesWithMessage has its own message', () {
+    for (final code in kFirestoreCodesWithMessage) {
+      try {
+        throwFirestoreFailure(
+          FirebaseException(plugin: 'cloud_firestore', code: code),
+          'x',
+        );
+      } on ServerFailure catch (f) {
+        expect(f.message, isNot(contains('رمز الخطأ')), reason: code);
+      }
+    }
+  });
 }

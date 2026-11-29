@@ -81,7 +81,8 @@ class _BranchHomeView extends StatefulWidget {
   State<_BranchHomeView> createState() => _BranchHomeViewState();
 }
 
-class _BranchHomeViewState extends State<_BranchHomeView> {
+class _BranchHomeViewState extends State<_BranchHomeView>
+    with WidgetsBindingObserver {
   List<String> _favoriteBranches = [];
   bool _prefsLoaded = false;
   DateTime _selectedDate = DateTime.now();
@@ -119,9 +120,22 @@ class _BranchHomeViewState extends State<_BranchHomeView> {
   /// Timestamp of the last successful sync with server
   DateTime? _lastSyncTime;
 
+  /// TAS-403: the add-branch FAB hides while the keyboard is open. Read from
+  /// the window, because the Scaffold body's MediaQuery has the keyboard
+  /// inset removed.
+  bool _keyboardOpen = false;
+
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    final open = View.of(context).viewInsets.bottom > 0;
+    if (open != _keyboardOpen) setState(() => _keyboardOpen = open);
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     try {
       _floorService = di.sl<FloorVerificationService>();
       final prefService = di.sl<BranchPreferenceService>();
@@ -177,6 +191,7 @@ class _BranchHomeViewState extends State<_BranchHomeView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _stopLive();
     _lifecycleListener?.dispose();
     _searchController.dispose();
@@ -641,15 +656,40 @@ class _BranchHomeViewState extends State<_BranchHomeView> {
           children: [
             body,
             // ─── FAB: إضافة فرع ───────────────────────────────────────────
+            // TAS-403: hidden while the keyboard is open, so it never sits
+            // on the row actions («فحص»، اتصال، الضغطة الطويلة على الحالة).
+            // The 100dp gap at the end of the list keeps the last row clear
+            // of it once the keyboard closes.
             Positioned(
               bottom: 16,
               left: 16,
-              child: FloatingActionButton.extended(
-                heroTag: null,
-                onPressed: () => _showBranchPicker(context),
-                icon: const Icon(Icons.add_location_alt_rounded),
-                label: const Text('إضافة فرع'),
-                elevation: 3,
+              child: Builder(
+                builder: (context) {
+                  final keyboardOpen = _keyboardOpen;
+                  return IgnorePointer(
+                    ignoring: keyboardOpen,
+                    child: AnimatedScale(
+                      key: const Key('branch_home_add_fab_scale'),
+                      scale: keyboardOpen ? 0 : 1,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : (keyboardOpen
+                              ? AppMotionDurations.short3
+                              : AppMotionDurations.short4),
+                      curve: keyboardOpen
+                          ? AppMotionCurves.emphasizedAccelerate
+                          : AppMotionCurves.emphasizedDecelerate,
+                      child: FloatingActionButton.extended(
+                        key: const Key('branch_home_add_fab'),
+                        heroTag: null,
+                        onPressed: () => _showBranchPicker(context),
+                        icon: const Icon(Icons.add_location_alt_rounded),
+                        label: const Text('إضافة فرع'),
+                        elevation: 3,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -915,11 +955,18 @@ class _BranchHomeViewState extends State<_BranchHomeView> {
                       icon: const Icon(Icons.close_rounded),
                       tooltip: 'مسح البحث',
                       onPressed: () {
+                        // TAS-403: drop the focus too, or the keyboard comes
+                        // back when the next dialog or sheet closes.
+                        FocusManager.instance.primaryFocus?.unfocus();
                         _searchController.clear();
                         setState(() => _searchQuery = '');
                       },
                     ),
                 ],
+                // TAS-403: a tap anywhere else (a row button that opens a
+                // dialog, a long press) ends the search focus first.
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
                 onChanged: (val) => setState(() => _searchQuery = val.trim()),
               ),
             ),

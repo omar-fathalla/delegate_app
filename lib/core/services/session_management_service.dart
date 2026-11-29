@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:async';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
@@ -9,6 +10,15 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 class SessionVerificationResult {
   final bool isValid;
   final String? reason;
+
+  /// What the delegate is told (TAS-449). [reason] stays the admin's own
+  /// words for a forced sign-out (shown under the fixed title), or the old
+  /// Arabic text for callers that still read it.
+  final DelegateMessage? messageKind;
+
+  /// The administration's own reason for a forced sign-out, when it wrote
+  /// one (no default text: the app's own words come from the ARB).
+  final String? adminReason;
   final bool companyChanged;
   final String? newCompanyUID;
   final String? newCompanyName;
@@ -16,6 +26,8 @@ class SessionVerificationResult {
   const SessionVerificationResult({
     required this.isValid,
     this.reason,
+    this.messageKind,
+    this.adminReason,
     this.companyChanged = false,
     this.newCompanyUID,
     this.newCompanyName,
@@ -24,12 +36,16 @@ class SessionVerificationResult {
   const SessionVerificationResult.valid()
       : isValid = true,
         reason = null,
+        messageKind = null,
+        adminReason = null,
         companyChanged = false,
         newCompanyUID = null,
         newCompanyName = null;
 
   const SessionVerificationResult.invalid({
     required this.reason,
+    this.messageKind,
+    this.adminReason,
     this.companyChanged = false,
     this.newCompanyUID,
     this.newCompanyName,
@@ -67,23 +83,22 @@ class SessionManagementService {
   /// The reason the delegate sees when [isHeldSnapshot] is true, picked from
   /// the holds (or the legacy statusReason).
   static String heldMessageFor(Map<String, dynamic>? data) {
-    final holds = data?['holds'];
-    final keys = holds is Map ? holds.keys.map((k) => '$k').toSet() : <String>{};
-    final reason = (data?['statusReason'] ?? '').toString();
-    if (keys.contains('subscription_expired') || reason == 'subscription_expired') {
-      return 'اشتراك شركتك خلص، فحسابك واقف لحد ما الشركة تجدد. كلّم المشرف.';
+    // TAS-450 review: one choice for both texts (heldDelegateMessage), in
+    // the server's order.
+    switch (heldDelegateMessage(data)) {
+      case DelegateMessage.suspended:
+        return 'الإدارة أوقفت حسابك. كلّم المشرف علشان تعرف السبب.';
+      case DelegateMessage.subscriptionExpired:
+        return 'اشتراك شركتك خلص، فحسابك واقف لحد ما الشركة تجدد. كلّم المشرف.';
+      case DelegateMessage.billingCycleReset:
+        return 'حسابك واقف لحد ما دورة الفوترة الجديدة تتدفع. كلّم المشرف.';
+      case DelegateMessage.rejected:
+        return 'طلب حسابك اترفض. كلّم المشرف علشان تعرف السبب.';
+      default:
+        return heldSessionMessage;
     }
-    if (keys.contains('billing_cycle_reset') || reason == 'billing_cycle_reset') {
-      return 'حسابك واقف لحد ما دورة الفوترة الجديدة تتدفع. كلّم المشرف.';
-    }
-    if ((data?['status'] ?? '').toString().trim().toLowerCase() == 'rejected') {
-      return 'طلب حسابك اترفض. كلّم المشرف علشان تعرف السبب.';
-    }
-    if (keys.contains('admin_suspend') || reason == 'suspend') {
-      return 'الإدارة أوقفت حسابك. كلّم المشرف علشان تعرف السبب.';
-    }
-    return heldSessionMessage;
   }
+
 
   /// Live listener: signs the delegate out when the document becomes held.
   /// Registered under [FirestoreSessionSubscriptions] so AuthBloc can cancel
@@ -91,7 +106,7 @@ class SessionManagementService {
   static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
       watchDelegateStatus({
     required Delegate delegate,
-    required void Function(String reason) onHeld,
+    required void Function(String reason, DelegateMessage kind) onHeld,
     FirebaseFirestore? firestore,
   }) {
     if (delegate.role != UserRole.delegate) return null;
@@ -118,7 +133,7 @@ class SessionManagementService {
       final data = snap.data();
       if (data == null) return;
       if (isHeldSnapshot(data)) {
-        onHeld(heldMessageFor(data));
+        onHeld(heldMessageFor(data), heldDelegateMessage(data));
       }
     }, onError: (_) {});
     FirestoreSessionSubscriptions.instance
@@ -185,6 +200,8 @@ class SessionManagementService {
               return SessionVerificationResult.invalid(
                 reason: gData['reason'] as String? ??
                     'تم إنهاء الجلسة بواسطة الإدارة لتحديث عام في النظام. يُرجى تسجيل الدخول مجدداً.',
+                messageKind: DelegateMessage.signInAgain,
+                adminReason: gData['reason'] as String?,
               );
             }
           }
@@ -208,6 +225,7 @@ class SessionManagementService {
           if (isHeldSnapshot(data)) {
             return SessionVerificationResult.invalid(
               reason: heldMessageFor(data),
+              messageKind: heldDelegateMessage(data),
             );
           }
 
@@ -215,7 +233,11 @@ class SessionManagementService {
           if (requireReLogin) {
             final reason = data['forceLogoutReason'] as String? ??
                 'تم إنهاء جلستك من الإدارة لتحديث بيانات الشركة. يُرجى إعادة تسجيل الدخول برقم الهاتف والرقم القومي.';
-            return SessionVerificationResult.invalid(reason: reason);
+            return SessionVerificationResult.invalid(
+              reason: reason,
+              messageKind: DelegateMessage.signInAgain,
+              adminReason: data['forceLogoutReason'] as String?,
+            );
           }
 
           // تحقق إضافي: هل تم تفعيل خروج جماعي لشركته؟
@@ -234,6 +256,8 @@ class SessionManagementService {
                 return SessionVerificationResult.invalid(
                   reason: compData['forceLogoutReason'] as String? ??
                       'تم إنهاء جلسات مناديب الشركة لتحديث البيانات. يُرجى تسجيل الدخول برقم الهاتف والرقم القومي.',
+                  messageKind: DelegateMessage.signInAgain,
+                  adminReason: compData['forceLogoutReason'] as String?,
                 );
               }
             }

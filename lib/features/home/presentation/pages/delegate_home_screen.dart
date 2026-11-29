@@ -13,7 +13,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/photo_permission/presentation/widgets/sync_status_banner.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,15 +28,22 @@ import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:delegate_app/features/home/data/supervisor_cards_api.dart';
+import 'package:delegate_app/features/home/presentation/widgets/chain_branches_sheet.dart';
 
 class DelegateHomeScreen extends StatefulWidget {
   final Delegate delegate;
   final VoidCallback? onNavigateToAttendance;
 
+  /// The delegate's copy in every chain (`MainScreen._allDelegates`, keyed
+  /// by `organizationUID`): the source of the «chains and branches» sheet
+  /// on the welcome card (TAS-416).
+  final List<Delegate> memberships;
+
   const DelegateHomeScreen({
     super.key,
     required this.delegate,
     this.onNavigateToAttendance,
+    this.memberships = const [],
   });
 
   @override
@@ -64,8 +70,10 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
   /// التحميل», TAS-387), so the card never flashes «0» first.
   bool _statsLoaded = false;
   bool _recentLoaded = false;
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
-  DocumentSnapshot<Map<String, dynamic>>? _userDoc;
+  /// Follows [DelegateHomeScreen.memberships], so an open chains sheet
+  /// updates when the server refresh lands (TAS-416).
+  late final ValueNotifier<List<Delegate>> _memberships =
+      ValueNotifier(widget.memberships);
   static final Map<String, String> _orgNamesCache = {
     'PiioBFgxaHAeuRdjlDgj': 'فتح الله ماركت',
     '5DE6702w6hFwycJfZyqM': 'جملة ماركت',
@@ -85,33 +93,20 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     _fetchSupervisors();
     _loadAttendanceData();
     _loadRecentActivity();
-    _listenToUserDoc();
-  }
-
-  String get _userSubKey => 'home.users.${widget.delegate.uid}';
-
-  void _listenToUserDoc() {
-    _userSub?.cancel();
-    _userSub = FirebaseFirestore.instance
-        .collection('users')
-        .doc(widget.delegate.uid)
-        .snapshots()
-        .listen((doc) {
-      if (!mounted) return;
-      setState(() => _userDoc = doc);
-    });
-    FirestoreSessionSubscriptions.instance.register(_userSubKey, _userSub!);
   }
 
   @override
   void dispose() {
-    _userSub?.cancel();
+    _memberships.dispose();
     super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant DelegateHomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.memberships, widget.memberships)) {
+      _memberships.value = widget.memberships;
+    }
     if (oldWidget.delegate.organizationUID != widget.delegate.organizationUID ||
         oldWidget.delegate.companyUID != widget.delegate.companyUID) {
       final cacheKey = '${widget.delegate.organizationUID}_${widget.delegate.companyUID}';
@@ -317,19 +312,19 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         } // skip company-users list for delegates
       } catch (_) {}
 
-      // 3. Query delegates subcollection for supervisors
+      // 3. Delegates: the company's staff supervisors from the callable
       if (fetchedSupervisors.isEmpty ||
           fetchedSupervisors.every(
             (s) => (s['displayName'] as String? ?? '').isEmpty,
           )) {
         try {
-          // TAS-55: a plain delegate cannot read other delegate documents;
-          // it gets the supervisors' name / phone / email / photo from the
-          // getMySupervisorCards callable. A supervisor and staff keep the
-          // direct query (the rules allow them the whole company).
-          final isPlainDelegate = isDelegateViewer &&
-              widget.delegate.position != DelegatePosition.supervisor;
-          if (isPlainDelegate) {
+          // TAS-55 / TAS-434: a delegate (any position: there is no
+          // "supervisor delegate", user decision 2026-11-28) gets the
+          // company's staff supervisors' name / phone / email / photo from
+          // the getMySupervisorCards callable. Staff already listed the
+          // company's supervisor accounts in step 2 and never query the
+          // delegates by position.
+          if (isDelegateViewer) {
             final cards = await _supervisorCardsApi.fetch(
               organizationUID: orgId,
               companyUID: compId,
@@ -353,38 +348,6 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 'profileImageUrl': card.photoUrl,
                 'companyName': companyName,
               });
-            }
-          } else {
-            final delSnapshot = await FirebaseFirestore.instance
-                .collection('organizations')
-                .doc(orgId)
-                .collection('companies')
-                .doc(compId)
-                .collection('delegates')
-                .where('position', whereIn: ['supervisor', 'Supervisor', 'مشرف'])
-                .getResilient(forceServer: forceRefresh);
-
-            for (final doc in delSnapshot.docs) {
-              final delData = doc.data();
-              final phone = (delData['phoneNumber'] as String?)?.trim() ?? '';
-              final name = _extractPersonName(delData, companyName);
-
-              final exists = fetchedSupervisors.any(
-                (s) =>
-                    (s['phoneNumber'] as String? ?? '') == phone &&
-                    phone.isNotEmpty,
-              );
-
-              if (!exists) {
-                fetchedSupervisors.add({
-                  ...delData,
-                  'displayName':
-                      name.isNotEmpty ? name : companySupervisorName,
-                  'phoneNumber': phone.isNotEmpty ? phone : companyPhone,
-                  'email': (delData['email'] as String?)?.trim() ?? companyEmail,
-                  'companyName': companyName,
-                });
-              }
             }
           }
         } catch (_) {}
@@ -595,7 +558,6 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
   Widget _buildWelcomeHeroCard(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     return Container(
       padding: const EdgeInsets.all(TashilSpacing.xl),
@@ -640,8 +602,12 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                     const SizedBox(height: TashilSpacing.sm),
                     Builder(
                       builder: (context) {
-                        final userData = _userDoc?.data();
-                        final positionLabel = widget.delegate.position ==
+                        // TAS-434: a delegate is «مندوب» whatever its
+                        // position (no "supervisor delegate"); only a staff
+                        // model (position supervisor) keeps its old label.
+                        final positionLabel = widget.delegate.role ==
+                                    UserRole.delegate ||
+                                widget.delegate.position ==
                                     DelegatePosition.promoter ||
                                 widget.delegate.role ==
                                     UserRole.marketingPromotion
@@ -651,68 +617,21 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                                 ? AppLocalizations.of(context)!.roleFieldSupervisor
                                 : AppLocalizations.of(context)!.roleDelegate;
 
-                        final activeOrg = widget.delegate.organizationName.trim();
-                        final affiliatedOrgs = <String>{};
-
-                        if (activeOrg.isNotEmpty) {
-                          affiliatedOrgs.add(activeOrg);
-                        }
-
-                        if (userData != null) {
-                          final rawList = userData['organizationNames'] ??
-                              userData['organizations'];
-                          if (rawList is List) {
-                            for (final item in rawList) {
-                              if (item is String && item.trim().isNotEmpty) {
-                                affiliatedOrgs.add(item.trim());
-                              }
-                            }
-                          }
-                        }
-
-                        for (final name in widget.delegate.allOrganizationNames) {
-                          if (name.trim().isNotEmpty) {
-                            affiliatedOrgs.add(name.trim());
-                          }
-                        }
-
-                        final orgsList = affiliatedOrgs.toList();
-
-                        if (orgsList.length <= 1) {
-                          return Wrap(
-                            spacing: TashilSpacing.sm,
-                            runSpacing: TashilSpacing.xs,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _buildPositionChip(positionLabel),
-                              if (orgsList.isNotEmpty)
-                                _buildWelcomeOrgChip(
-                                  orgName: orgsList.first,
-                                  isActive: true,
-                                  isArabic: isArabic,
-                                ),
-                            ],
-                          );
-                        }
-
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        // TAS-416: only the chain open now; the others and
+                        // their branches are in the sheet behind the chip.
+                        return Wrap(
+                          spacing: TashilSpacing.sm,
+                          runSpacing: TashilSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             _buildPositionChip(positionLabel),
-                            const SizedBox(height: TashilSpacing.xs),
-                            Wrap(
-                              spacing: TashilSpacing.sm,
-                              runSpacing: TashilSpacing.xs,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                for (final org in orgsList)
-                                  _buildWelcomeOrgChip(
-                                    orgName: org,
-                                    isActive: org == activeOrg,
-                                    isArabic: isArabic,
-                                  ),
-                              ],
-                            ),
+                            if (widget.delegate.organizationName
+                                .trim()
+                                .isNotEmpty)
+                              HomeChainChip(
+                                current: widget.delegate,
+                                memberships: _memberships,
+                              ),
                           ],
                         );
                       },
@@ -838,31 +757,6 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
 
   Widget _buildPositionChip(String label) {
     return _buildHeroChip(icon: Symbols.badge_rounded, label: label);
-  }
-
-  Widget _buildWelcomeOrgChip({
-    required String orgName,
-    required bool isActive,
-    required bool isArabic,
-  }) {
-    final label = localizeChainName(orgName, AppLocalizations.of(context));
-    if (isActive) {
-      return _buildHeroChip(
-        icon: Symbols.domain_rounded,
-        label: label,
-        fontWeight: FontWeight.w700,
-        trailing: Container(
-          width: 5.5,
-          height: 5.5,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Theme.of(context).colorScheme.onSecondaryContainer,
-          ),
-        ),
-      );
-    }
-
-    return _buildHeroChip(icon: Symbols.storefront_rounded, label: label);
   }
 
   List<Widget> _buildSupervisorsList(BuildContext context) {

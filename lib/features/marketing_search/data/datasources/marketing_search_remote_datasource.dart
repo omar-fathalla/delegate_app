@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/models/pagination_response.dart';
 import '../../../../core/services/firestore_resilience_helper.dart';
 import '../../../admin/data/models/company_model.dart';
+import '../../../marketing/domain/marketing_company_scope.dart';
 import '../../../profile/data/models/delegate_model.dart';
 
 /// Remote data source for marketing search operations
@@ -47,7 +48,35 @@ class MarketingSearchRemoteDataSourceImpl
   static final Map<String, DateTime> _orgDelegatesCacheTime = {};
   static const Duration _cacheTtl = Duration(minutes: 2);
 
-  MarketingSearchRemoteDataSourceImpl({required this.firestore});
+  /// TAS-484: [marketingCompanyScope] of the signed-in user (null = chain).
+  final String? Function()? companyScope;
+
+  MarketingSearchRemoteDataSourceImpl({
+    required this.firestore,
+    this.companyScope,
+  });
+
+  String? get _scope {
+    final s = companyScope?.call()?.trim();
+    return s == null || s.isEmpty ? null : s;
+  }
+
+  /// TAS-484: a company-bound account queries its own company's delegates
+  /// (the rules deny the chain-wide collection group for it).
+  Query<Map<String, dynamic>> _delegatesQuery(String organizationUID) {
+    final scope = _scope;
+    if (scope != null) {
+      return firestore
+          .collection('organizations')
+          .doc(organizationUID)
+          .collection('companies')
+          .doc(scope)
+          .collection('delegates');
+    }
+    return firestore
+        .collectionGroup('delegates')
+        .where('organizationUID', isEqualTo: organizationUID);
+  }
 
   @override
   Future<PaginationResponse<CompanyModel>> searchCompanyByName({
@@ -117,7 +146,11 @@ class MarketingSearchRemoteDataSourceImpl
         uniqueDocsMap[doc.id] = doc;
       }
 
-      final uniqueDocs = uniqueDocsMap.values.toList();
+      // TAS-484: a company-bound account sees its own company only.
+      final scope = _scope;
+      final uniqueDocs = uniqueDocsMap.values
+          .where((d) => scope == null || d.id == scope)
+          .toList();
 
       // Check if we have more items than the limit
       final hasMore = uniqueDocs.length > limit;
@@ -182,9 +215,7 @@ class MarketingSearchRemoteDataSourceImpl
       // البحث في كل المندوبين باستخدام collectionGroup
       developer.log('🔍 البحث في collectionGroup(delegates)...');
 
-      Query query = firestore
-          .collectionGroup('delegates')
-          .where('organizationUID', isEqualTo: organizationUID)
+      Query query = _delegatesQuery(organizationUID)
           .where('phoneNumber', isEqualTo: normalizedPhone)
           .limit(limit + 1); // +1 to check if there are more items
 
@@ -300,17 +331,18 @@ class MarketingSearchRemoteDataSourceImpl
 
       // Use 2-minute in-memory cache per organizationUID so repeated searches / pagination don't re-download all delegates
       final now = DateTime.now();
-      final cachedAt = _orgDelegatesCacheTime[organizationUID];
+      // TAS-484: the cache key carries the company scope.
+      final cacheKey = '$organizationUID|${_scope ?? ''}';
+      final cachedAt = _orgDelegatesCacheTime[cacheKey];
       List<QueryDocumentSnapshot<Map<String, dynamic>>> orgDocs;
-      if (_orgDelegatesCache.containsKey(organizationUID) &&
+      if (_orgDelegatesCache.containsKey(cacheKey) &&
           cachedAt != null &&
           now.difference(cachedAt) < _cacheTtl) {
-        orgDocs = _orgDelegatesCache[organizationUID]!;
+        orgDocs = _orgDelegatesCache[cacheKey]!;
       } else {
-        final snapshot = await firestore
-            .collectionGroup('delegates')
-            .where('organizationUID', isEqualTo: organizationUID)
-            .getResilient(forceServer: true);
+        final snapshot = await _delegatesQuery(
+          organizationUID,
+        ).getResilient(forceServer: true);
         final seenKeys = <String>{};
         orgDocs = [];
         for (final doc in snapshot.docs) {
@@ -320,8 +352,8 @@ class MarketingSearchRemoteDataSourceImpl
             orgDocs.add(doc);
           }
         }
-        _orgDelegatesCache[organizationUID] = orgDocs;
-        _orgDelegatesCacheTime[organizationUID] = now;
+        _orgDelegatesCache[cacheKey] = orgDocs;
+        _orgDelegatesCacheTime[cacheKey] = now;
       }
 
       // مطابقة الأسماء ذكياً باللغة العربية مع دعم المقاطع المختلفة

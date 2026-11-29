@@ -1,5 +1,11 @@
 import * as crypto from "crypto";
 import {isDeletedDelegateStatus} from "./delegate_identity";
+import {
+  canonicalStatus,
+  inferHoldsFromStatusReason,
+  parseHolds,
+  statusReasonFromHolds,
+} from "./holds";
 
 /**
  * Pure helpers for delegateLoginV2.
@@ -75,11 +81,58 @@ export interface DelegateCandidate {
   hasIdentity?: boolean;
 }
 
+/**
+ * TAS-450: why a delegate cannot sign in. Sent as `details.inactiveReason`
+ * next to `reason: "account_inactive"` (kept for older app builds).
+ * Highest priority first.
+ */
+export const INACTIVE_REASON_PRIORITY = [
+  "admin_suspend",
+  "subscription_expired",
+  "billing_cycle_reset",
+  "rejected",
+  "pending_review",
+  "other",
+] as const;
+
+export type InactiveReason = typeof INACTIVE_REASON_PRIORITY[number];
+
+/**
+ * One profile's reason. Holds first, then the legacy statusReason: the app
+ * picks its message the same way (heldDelegateMessage), so both agree even
+ * when a shadow hold and statusReason differ.
+ */
+export function inactiveReasonForCandidate(candidate: DelegateCandidate): InactiveReason {
+  const status = canonicalStatus(candidate.status);
+  if (status === "suspended") {
+    const fromHolds = statusReasonFromHolds(parseHolds(candidate.holds));
+    const key = fromHolds ??
+      statusReasonFromHolds(inferHoldsFromStatusReason(status, candidate.statusReason, "", ""));
+    if (key && (INACTIVE_REASON_PRIORITY as readonly string[]).includes(key)) {
+      return key as InactiveReason;
+    }
+    return "admin_suspend";
+  }
+  if (status === "rejected") return "rejected";
+  if (status === "pending") return "pending_review";
+  return "other";
+}
+
+/** The most important reason among the profiles that block sign-in. */
+export function pickInactiveReason(candidates: DelegateCandidate[]): InactiveReason {
+  let best = INACTIVE_REASON_PRIORITY.length - 1;
+  for (const candidate of candidates) {
+    const rank = INACTIVE_REASON_PRIORITY.indexOf(inactiveReasonForCandidate(candidate));
+    if (rank >= 0 && rank < best) best = rank;
+  }
+  return INACTIVE_REASON_PRIORITY[best];
+}
+
 export type CandidateDecision =
   | { outcome: "ok"; primary: DelegateCandidate; ids: string[] }
   | { outcome: "not_found" }
   | { outcome: "bad_credentials" }
-  | { outcome: "inactive"; idReview?: boolean }
+  | { outcome: "inactive"; idReview?: boolean; inactiveReason: InactiveReason }
   /** Only ghost docs matched: the profile no longer exists. */
   | { outcome: "profile_missing" }
   /** Every real match has a deleted status. */
@@ -327,8 +380,12 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
   // delegate was deleted) is never a sign-in profile.
   const real = matched.filter((candidate) => candidate.hasIdentity !== false);
   if (real.length === 0) return { outcome: "profile_missing" };
-  if (real.some((candidate) => isGlobalLoginBlockedProfile(candidate))) {
-    return { outcome: "inactive" };
+  const globalBlocks = real.filter((candidate) => isGlobalLoginBlockedProfile(candidate));
+  if (globalBlocks.length > 0) {
+    // A suspended profile on another phone blocks sign-in but gives no
+    // reason: holding the national ID alone must not reveal why (review).
+    const samePhone = globalBlocks.filter((candidate) => candidate.phoneMatchesLogin !== false);
+    return { outcome: "inactive", inactiveReason: pickInactiveReason(samePhone) };
   }
   const live = real.filter((candidate) => !isDeletedDelegateStatus(candidate.status));
   if (live.length === 0) return { outcome: "deleted" };
@@ -341,7 +398,15 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
     const idReview = live.some((candidate) =>
       String(candidate.status ?? "").trim().toLowerCase() === "pending" &&
       candidate.statusReason === "supervisor_id_reupload");
-    return idReview ? { outcome: "inactive", idReview: true } : { outcome: "inactive" };
+    // Only profiles on the login phone explain the refusal; a profile found
+    // by national ID on another phone gives no reason ("other").
+    const denied = live.filter(
+      (candidate) => candidate.phoneMatchesLogin !== false && isLoginDenied(candidate.status),
+    );
+    const inactiveReason = pickInactiveReason(denied);
+    return idReview ?
+      { outcome: "inactive", idReview: true, inactiveReason } :
+      { outcome: "inactive", inactiveReason };
   }
   const primary = selectPrimaryDelegate(allowed);
   const ids = allowed.map((candidate) => candidate.id).sort();
@@ -539,12 +604,22 @@ export type DeviceBindingAction =
 /** TAS-261: prefix of the new Android id (Settings.Secure.ANDROID_ID). */
 export const ANDROID_ID_PREFIX = "aid_";
 
+/** TAS-409: prefix of the iOS id kept in the Keychain (`ikc_` + first IDFV). */
+export const IOS_KEYCHAIN_PREFIX = "ikc_";
+
+/** An iOS identifierForVendor: a plain UUID with no prefix. */
+const IDFV_PATTERN = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i;
+
+export function isIdfv(id: string): boolean {
+  return IDFV_PATTERN.test(id);
+}
+
 export function decideDeviceBinding(input: {
   storedDeviceId: string;
   requestedDeviceId: string;
   approvedRequestId: string | null;
   pendingRequestId: string | null;
-  /** TAS-261: the app's old Android Build.ID, sent next to the new id. */
+  /** TAS-261: the app's old Android Build.ID (TAS-409: or the iOS IDFV), sent next to the new id. */
   legacyDeviceId?: string;
 }): DeviceBindingAction {
   const stored = input.storedDeviceId.trim();
@@ -557,6 +632,21 @@ export function decideDeviceBinding(input: {
   if (stored && stored !== requested && legacy && stored === legacy &&
       !stored.startsWith(ANDROID_ID_PREFIX) && requested.startsWith(ANDROID_ID_PREFIX)) {
     return {action: "bind", deviceId: requested, consumeRequestId: null};
+  }
+  // TAS-409: an iOS binding on the IDFV moves once to the Keychain id. Only a
+  // plain IDFV moves (never aid_, ikc_, uuid_ or a Build.ID), and only when the
+  // app proves it is that install: the same IDFV as legacy, or an ikc_ id made
+  // from the bound IDFV (made on an earlier install of the same phone).
+  if (stored && stored !== requested && isIdfv(stored) &&
+      requested.startsWith(IOS_KEYCHAIN_PREFIX) &&
+      (stored === legacy || requested === IOS_KEYCHAIN_PREFIX + stored)) {
+    return {action: "bind", deviceId: requested, consumeRequestId: null};
+  }
+  // TAS-409: an old build (or a Keychain error) on the same install sends the
+  // IDFV the bound ikc_ id was made from. Allow it and keep the ikc_ binding.
+  if (stored.startsWith(IOS_KEYCHAIN_PREFIX) && isIdfv(requested) &&
+      stored === IOS_KEYCHAIN_PREFIX + requested) {
+    return {action: "allow", deviceId: stored};
   }
   if (!stored) {
     return {
@@ -636,4 +726,124 @@ export function deviceMismatchDetails(
   if (phone) out.supervisorPhone = phone;
   if (requestCreatedAtMs != null) out.requestCreatedAtMs = requestCreatedAtMs;
   return out;
+}
+
+/**
+ * gRPC status names, by number, for the Firestore errors a login lookup can
+ * hit. The Admin SDK puts the number in error.code; the client SDKs put the
+ * kebab-case name. Both map to the same name here.
+ */
+const QUERY_ERROR_CODES: Record<number, string> = {
+  1: "cancelled",
+  2: "unknown",
+  3: "invalid-argument",
+  4: "deadline-exceeded",
+  5: "not-found",
+  7: "permission-denied",
+  8: "resource-exhausted",
+  9: "failed-precondition",
+  10: "aborted",
+  13: "internal",
+  14: "unavailable",
+  16: "unauthenticated",
+};
+
+const QUERY_ERROR_REASONS: Record<string, string> = {
+  "failed-precondition": "missing index or failed precondition",
+  "permission-denied": "service account lacks permission",
+  "resource-exhausted": "quota exceeded",
+  "deadline-exceeded": "query timed out",
+  "unavailable": "Firestore unavailable",
+  "invalid-argument": "invalid query",
+  "internal": "Firestore internal error",
+  "aborted": "query aborted",
+  "cancelled": "query cancelled",
+  "unauthenticated": "credentials rejected",
+  "not-found": "database or collection not found",
+};
+
+/**
+ * TAS-466: what a failed lookup query writes to the log. Only the status code
+ * and a fixed reason from the table above; error.message is never read,
+ * because it can echo the phone or national ID being searched.
+ */
+export function describeQueryError(error: unknown): { code: string; reason: string } {
+  const raw = error !== null && typeof error === "object" ?
+    (error as { code?: unknown }).code :
+    undefined;
+  let code = "none";
+  if (typeof raw === "number" && Number.isInteger(raw)) {
+    code = QUERY_ERROR_CODES[raw] ?? `grpc-${raw}`;
+  } else if (typeof raw === "string" && /^[a-z][a-z-]{0,39}$/.test(raw.trim().toLowerCase())) {
+    code = raw.trim().toLowerCase();
+  } else if (typeof raw === "string" && raw.trim()) {
+    code = "unrecognized";
+  }
+  return { code, reason: QUERY_ERROR_REASONS[code] ?? "unexpected error" };
+}
+
+/**
+ * TAS-486: thrown when one of the delegate lookup queries fails. Login must
+ * stop here (fail closed) instead of deciding on a partial candidate list,
+ * because a missing suspended profile in another company would let the
+ * delegate in. It carries no phone or national ID.
+ */
+export class DelegateLookupFailedError extends Error {
+  constructor(readonly field: string, readonly detail: { code: string; reason: string }) {
+    super("delegate lookup failed");
+    this.name = "DelegateLookupFailedError";
+  }
+}
+
+export type DelegateLookupPageFetcher<T> = (
+  field: string,
+  value: string,
+  startAfter: T | undefined,
+) => Promise<T[]>;
+
+/**
+ * TAS-486: runs every lookup (field == value), page by page, one after the
+ * other. Any failure, on the first page or a later one, is logged with
+ * describeQueryError and rethrown as DelegateLookupFailedError; nothing found
+ * before the failure is returned.
+ */
+export async function runDelegateLookups<T>(
+  plan: Array<{ field: string; value: string }>,
+  fetchPage: DelegateLookupPageFetcher<T>,
+  pageSize: number = DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
+  log: (...args: unknown[]) => void = console.error,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (const { field, value } of plan) {
+    if (!value) continue;
+    try {
+      let last: T | undefined;
+      for (;;) {
+        const page = await fetchPage(field, value, last);
+        out.push(...page);
+        if (page.length < pageSize) break;
+        last = page[page.length - 1];
+      }
+    } catch (error) {
+      const detail = describeQueryError(error);
+      // TAS-466: code + a fixed reason only, never error.message.
+      log("delegateLoginV2 query failed", field, detail);
+      throw new DelegateLookupFailedError(field, detail);
+    }
+  }
+  return out;
+}
+
+/** TAS-486: the lookups delegateLoginV2 runs, in order. */
+export function delegateLookupPlan(
+  phoneVariants: string[],
+  normalizedNationalId: string,
+): Array<{ field: string; value: string }> {
+  const phones = Array.from(new Set(phoneVariants.filter((entry) => entry)));
+  return [
+    ...phones.map((value) => ({ field: "phoneNumber", value })),
+    ...phones.map((value) => ({ field: "phone", value })),
+    ...["nationalityID", "nationalId", "nationalID", "nationalityId", "national_id", "idNumber"]
+      .map((field) => ({ field, value: normalizedNationalId })),
+  ];
 }

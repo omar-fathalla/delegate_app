@@ -3,6 +3,7 @@
 // home screen gets the supervisors' name, phone, email and photo from the
 // getMySupervisorCards callable instead.
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:delegate_app/core/messages/supervisor_contact_cache.dart';
 
 class SupervisorCard {
   const SupervisorCard({
@@ -58,10 +59,15 @@ class SupervisorCardsApi {
       if (data is! Map) return const [];
       final list = data['supervisors'];
       if (list is! List) return const [];
-      return [
+      final cards = [
         for (final item in list)
           if (item is Map) SupervisorCard.fromMap(item),
       ];
+      // TAS-449: «كلّم المشرف» after a refused sign-in uses these.
+      SupervisorContactCache.save([
+        for (final c in cards) c.phoneNumber,
+      ]).ignore();
+      return cards;
     } catch (_) {
       return const [];
     }

@@ -2,10 +2,12 @@ import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import {normalizePhone} from "./delegate_login_logic";
 import {
-  Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail, nextRate,
-  normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole,
+  Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail,
+  normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
+  inviteScope,
 } from "./staff_accounts_logic";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
+import {takeStaffRate as takeRate} from "./staff_rate";
 
 /**
  * Staff (admin) accounts only. Delegate login and delegate account creation
@@ -14,7 +16,6 @@ import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
  * Flutter has no App Check yet, so createStaffUser / resendStaffSetupLink do
  * not enforce it (flagged in the plan). claimInvite (Angular) does.
  */
-const RATE_COLLECTION = "staff_setup_rate_limits"; // default-deny in rules
 const opts = {timeoutSeconds: 30, memory: "256MB" as const};
 
 function fail(code: functions.https.FunctionsErrorCode, reason: string): never {
@@ -47,17 +48,6 @@ function requireEnabled(): void {
   if (!staffCreateEnabled(process.env)) fail("failed-precondition", "staff_create_disabled");
 }
 
-async function takeRate(key: string): Promise<void> {
-  const ref = admin.firestore().collection(RATE_COLLECTION).doc(key);
-  const ok = await admin.firestore().runTransaction(async (tx) => {
-    const s = await tx.get(ref);
-    const next = nextRate(s.data(), Date.now());
-    if (!next) return false;
-    tx.set(ref, next);
-    return true;
-  });
-  if (!ok) fail("resource-exhausted", "rate_limited");
-}
 
 async function queueSetupEmail(email: string, displayName: string): Promise<void> {
   // Firebase reset links expire in about 1 hour (see plan §createStaffUser).
@@ -133,9 +123,33 @@ export const createStaffUser = functions.region("us-central1").runWith(opts).htt
       const claims = staffClaimsFor(target.role, target.organizationUID, target.companyUID);
       if (claims) await admin.auth().setCustomUserClaims(user.uid, {...claims});
       // Uniqueness re-checked inside the transaction; create() never overwrites.
+      // TAS-471: an organization / company admin adds one to that scope's
+      // `admins` counter in the same transaction (cleanupUserData removes it
+      // on delete). A scope document that is gone is left alone.
+      // TAS-471 (review): the organization / company is re-read inside the
+      // transaction, and an account is never created in one being deleted
+      // (status "deleting"): the deletion sweep may already have passed its
+      // users. The catch below removes the new Auth account.
+      const counterPath = adminCounterPath(target);
+      const scopePaths = [
+        target.organizationUID ? `organizations/${target.organizationUID}` : "",
+        target.companyUID ? `organizations/${target.organizationUID}/companies/${target.companyUID}` : "",
+      ].filter(Boolean);
       await db.runTransaction(async (tx) => {
         await taken((q) => tx.get(q));
+        const snaps = [];
+        for (const path of scopePaths) {
+          const snap = await tx.get(db.doc(path));
+          snaps.push({exists: snap.exists, status: snap.get("status")});
+        }
+        const blocked = scopeBlockReason(snaps);
+        if (blocked) fail("failed-precondition", blocked);
+        const scope = counterPath ? await tx.get(db.doc(counterPath)) : null;
         tx.create(db.collection("users").doc(user.uid), userDoc);
+        if (scope?.exists) {
+          tx.update(scope.ref, {admins: admin.firestore.FieldValue.increment(1),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()});
+        }
       });
     } catch (e) {
       // No orphaned Auth user when the profile write fails.
@@ -208,9 +222,18 @@ export const claimInvite = functions.region("us-central1")
       const org = String(i.organizationId);
       const co = typeof i.companyId === "string" ? i.companyId : "";
       const isOrg = i.roleToAssign === "org-admin";
-      const scopeRef = isOrg ? db.doc(`organizations/${org}`) : db.doc(`organizations/${org}/companies/${co}`);
-      const scope = await tx.get(scopeRef);
-      if (!scope.exists) fail("failed-precondition", "scope_not_found");
+      const orgRef = db.doc(`organizations/${org}`);
+      const scopeRef = isOrg ? orgRef : db.doc(`organizations/${org}/companies/${co}`);
+      // TAS-511: the organization is checked for a company invite too:
+      // deleteOrganization marks only the organization "deleting" and removes
+      // its companies first. All reads happen before the writes.
+      const orgSnap = await tx.get(orgRef);
+      const scope = isOrg ? orgSnap : await tx.get(scopeRef);
+      const blocked = scopeBlockReason([
+        {exists: orgSnap.exists, status: orgSnap.get("status")},
+        ...(isOrg ? [] : [{exists: scope.exists, status: scope.get("status")}]),
+      ]);
+      if (blocked) fail("failed-precondition", blocked);
       const existing = await tx.get(db.collection("users").doc(uid));
       if (existing.exists && existing.data()?.role) fail("failed-precondition", "account_has_role");
       tx.set(scopeRef.collection("members").doc(uid), {
@@ -280,6 +303,18 @@ export const registerInvitedAdmin = functions.region("us-central1")
       typeof exp?.toMillis === "function" ? exp.toMillis() : null);
     if (!d.ok) fail(d.reason === "weak_password" ? "invalid-argument" : "failed-precondition", d.reason);
     const email = normalizeEmail((inv as Record<string, unknown>).email);
+    // TAS-511 (review): no Auth account for an invite whose organization /
+    // company is gone or being deleted; claimInvite would refuse it and leave
+    // the account without a profile. claimInvite re-checks in its transaction.
+    // TAS-515: decideInviteRegistration already refused ids that are not
+    // usable document ids, so the scope is always checked here.
+    const scope = inviteScope(inv);
+    if (!scope) fail("failed-precondition", "invite_invalid");
+    const paths = [`organizations/${scope.organizationId}`,
+      ...(scope.companyId ? [`organizations/${scope.organizationId}/companies/${scope.companyId}`] : [])];
+    const snaps = await Promise.all(paths.map((path) => admin.firestore().doc(path).get()));
+    const blocked = scopeBlockReason(snaps.map((x) => ({exists: x.exists, status: x.get("status")})));
+    if (blocked) fail("failed-precondition", blocked);
     try {
       await admin.auth().createUser({
         email, password: p.password as string,

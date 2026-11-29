@@ -215,6 +215,21 @@ service cloud.firestore {
         || (allowOrgScoped && org is string && org != '' && org == tOrg && r in staffRoleListOrg())
         || (co is string && co != '' && co == tCo && r in staffRoleListCompany());
     }
+    // TAS-484 (user decision 2026-11-29): a marketing account bound to a
+    // company (companyUID set) reaches that company's delegates only. Same
+    // principals as staffTargetOk(tOrg, tCo, true) otherwise; chain marketing
+    // (no companyUID) and the chain admin keep the whole chain.
+    function staffTargetDelegateOk(tOrg, tCo) {
+      let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let r = u.get('role', '');
+      let org = u.get('organizationUID', '');
+      let co = u.get('companyUID', '');
+      let coSet = co is string && co != '';
+      return r in staffRoleListGlobal()
+        || (org is string && org != '' && org == tOrg && r in staffRoleListOrg()
+          && (!(r in marketingRoles()) || !coSet || co == tCo))
+        || (coSet && co == tCo && r in staffRoleListCompany());
+    }
 
 
     function claimString(key) {
@@ -818,6 +833,9 @@ service cloud.firestore {
       let c = u.get('companyUID', '');
       return (r in staffRoleListGlobal())
         || (o != '' && o in orgId && r in staffRoleListOrg()
+          // TAS-484: company-bound marketing edits its own company's copy
+          // only. A null / missing companyUID is chain marketing.
+          && (!(r in marketingRoles()) || !(c is string) || c == '' || c in compId)
           && staffProfileFieldsOk(r))
         || (c != '' && c in compId && (!companyNeedsOrg || o in orgId) && r in [
           'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
@@ -1299,27 +1317,30 @@ service cloud.firestore {
 
 
 
-      // TAS-324: organizations/{orgId} update in one users/{uid} read. Same
-      // principals as isSuperAdmin() || (isOrgAdmin() && callerOrg() == orgId)
-      // || (callerOrg() == orgId && isStaffWriter() && admins += 1 only).
-      // The isStaffWriter role chain re-read users/{uid} per role, so another
-      // chain's update was denied by the expression budget, not by a rule.
+      // TAS-324: organizations/{orgId} update in one users/{uid} read, so
+      // another chain's update is denied by a rule, not the expression budget.
+      // TAS-503: the admins counter is server-only (claimInvite,
+      // createStaffUser, createAdminUser, cleanupUserData via the Admin SDK).
+      // The old "any staff of the chain may do admins += 1" branch (for the
+      // removed client finish-signup increment, TAS-68) is gone, and the
+      // chain's admin may no longer write admins either (deny-list, so its
+      // other writes such as printing* / updatedAt still pass).
+      // TAS-514: the companies counter is not written by any client either:
+      // the web counts the company documents instead (getCountFromServer).
       function orgUpdateOk(orgId) {
         let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
         let r = u.get('role', '');
         let inOrg = orgOf(u) == orgId;
         return r in superAdminRoleList()
-          || (inOrg && r in orgAdminRoleList())
-          || (inOrg && (r in staffRoleListGlobal() || r in staffRoleListOrg()
-              || r in staffRoleListCompany() || r == 'org-admin')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['admins', 'updatedAt'])
-            && request.resource.data.admins == resource.data.admins + 1);
+          || (inOrg && r in orgAdminRoleList()
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'companies']));
       }
 
       allow read: if knownIdentity();
       allow create: if isSuperAdmin();
       // TAS-324: one users/{uid} read (orgUpdateOk) so another chain's deny
-      // is a rule, not the 1000-expression budget. Same principals as before.
+      // is a rule, not the 1000-expression budget. TAS-503: super admin, or
+      // this chain's admin without touching admins.
       allow update: if signedIn() && orgUpdateOk(orgId);
       allow delete: if isSuperAdmin();
 
@@ -1377,18 +1398,20 @@ service cloud.firestore {
 
 
 
-        // TAS-84: what a company's own admin may change on its company doc:
-        // documents and names, and a resubmit status (Pending / Action
-        // Required). Billing, counters, approval status and the chain link are
-        // written by the org admin, global staff or the server.
+        // TAS-84: what a company's own admin may change on its company doc.
+        // Billing, counters, status and the chain link are written by the org
+        // admin, global staff or the server. TAS-478: never the commercial
+        // register / tax card fields either. TAS-522: those documents are no
+        // longer asked for and a company is Active from creation, so a company
+        // admin never writes `status` (the old Pending / Action Required
+        // resubmit is gone with the company requests).
         function companyAdminEditOk() {
           let ch = request.resource.data.diff(resource.data).affectedKeys();
           return !ch.hasAny(['deferredPayment', 'hasDeferredPayment', 'totalApprovedDelegates',
               'delegates', 'delegatesCount', 'admins', 'organizationUID', 'organizationName',
               'organizationCode', 'companyCodeInOrg', 'companyCodeInOrgPending', 'registeredVia',
-              'uid', 'id', 'delegatesForceLogoutAt', 'forceLogoutReason', 'forceLogoutBy'])
-            && (!ch.hasAny(['status'])
-              || request.resource.data.get('status', '') in ['Pending', 'Action Required']);
+              'uid', 'id', 'delegatesForceLogoutAt', 'forceLogoutReason', 'forceLogoutBy',
+              'documentUrls', 'commercialRegisterNumber', 'taxCardNumber', 'status']);
         }
 
         function companyDocWriteOk(orgId, compId) {
@@ -1396,7 +1419,12 @@ service cloud.firestore {
           let r = u.get('role', '');
           let org = u.get('organizationUID', '');
           return r in staffRoleListGlobal()
-            || (org == orgId && r in orgAdminRoleList())
+            // TAS-522: an org admin creates a company Active (no approval
+            // step). The app's chain-join approval (ensureCompanyInChains)
+            // writes chainRecordStatus: one of these spellings, so all pass.
+            || (org == orgId && r in orgAdminRoleList()
+              && (request.method != 'create' || request.resource.data.get('status', '')
+                in ['Active', 'active', 'ACTIVE', 'Approved', 'approved', 'APPROVED']))
             // TAS-59: only the company's admins edit the company doc (not HR,
             // accountants or branches marketing). TAS-84: and only on update,
             // without the money / counter / identity fields (companyAdminEditOk).
@@ -1458,15 +1486,32 @@ service cloud.firestore {
             let org = u.get('organizationUID', '');
             let co = u.get('companyUID', '');
             return r in staffRoleListGlobal()
-              || (org is string && org != '' && org == orgId && r in staffRoleListOrg())
+              // TAS-484: company-bound marketing deletes in its own company only.
+              || (org is string && org != '' && org == orgId && r in staffRoleListOrg()
+                && (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId))
               || (co is string && co != '' && co == compId && r in companyAdminHrRoles());
           }
 
-          // TAS-55: the caller's own copy in this company says it is a supervisor.
-          // A missing copy makes get() fail, which denies.
-          function delegateIsSupervisorIn(orgId, compId) {
-            return get(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/delegates/$(myDelegateId()))
-              .data.get('position', '') in ['supervisor', 'Supervisor', 'مشرف'];
+          // TAS-484 (user decision 2026-11-29): staff reads of a nested
+          // delegate, one users/{uid} get. Marketing bound to a company
+          // (companyUID set) reads its own company only; chain marketing and
+          // the chain admin read the whole chain; company staff their company.
+          function nestedDelegateStaffReadOk(orgId, compId) {
+            let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+            let r = u.get('role', '');
+            let uOrg = u.get('organizationUID', '');
+            let uCo = u.get('companyUID', '');
+            let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', '');
+            let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
+            // TAS-484: marketing's company comes from users.companyUID only
+            // (no claim fallback), the same source as the app
+            // (marketingCompanyScope) and the write helpers.
+            let mCo = uCo is string ? uCo : '';
+            return r in staffRoleListGlobal()
+              || (co != '' && co == compId && r in staffRoleListCompany())
+              || (mCo != '' && mCo == compId && r in marketingRoles())
+              || (org != '' && org == orgId
+                && (r in orgAdminRoleList() || (r in marketingRoles() && mCo == '')));
           }
 
           function canReadNestedDelegate(orgId, compId, delegateId) {
@@ -1479,46 +1524,17 @@ service cloud.firestore {
               || (request.auth.token.keys().hasAll(['delegateIds'])
                 && request.auth.token.delegateIds is list
                 && delegateId in request.auth.token.delegateIds)
-              // TAS-55 (user decision 2026-11-24): only a supervisor (its own copy
-              // in this company has position supervisor) reads the other delegates
-              // of the company. A plain delegate reads its own document only; the
-              // supervisor card comes from the getMySupervisorCards callable.
-              || (delegateOtpOk()
-                && request.auth.token.keys().hasAll(['orgId'])
-                && request.auth.token.orgId == orgId
-                && request.auth.token.keys().hasAll(['companyId'])
-                && request.auth.token.companyId == compId
-                && delegateIsSupervisorIn(orgId, compId))
-              // TAS-242: a supervisor in several chains/companies (orgIds/companyIds
-              // claims) reads the delegates of a company it also belongs to there.
-              // Its own copy must exist in that org/company and be a supervisor.
-              || (request.auth.token.get('role', '') == 'delegate'
-                && delegateOtpOk()
-                && delegateInOrg(orgId)
-                && delegateInCompany(compId)
-                && delegateIsSupervisorIn(orgId, compId))
+              // TAS-434 (user decision 2026-11-28): there is no "supervisor
+              // delegate". A delegate token reads its own document only, whatever
+              // its position; the supervisor card comes from getMySupervisorCards
+              // (company staff). The TAS-55 / TAS-242 position-Supervisor branches
+              // were removed.
               // TAS-60: every stored spelling of each staff role is listed here.
               // Staff branches read users/{uid}; a delegate token never walks them,
               // so a delegate's deny comes from a rule, not the 1000-expression
               // budget (TAS-242 / TAS-105).
-              || (staffToken() && (
-                staffRole() in [
-                  'super-admin', 'super_admin', 'superadmin', 'superAdmin',
-                  'technical_support', 'technical-support', 'technicalSupport',
-                  'technicalsupport', 'tech_support', 'techsupport'
-                ]
-                || (callerCompany() != '' && callerCompany() == compId && staffRole() in [
-                  'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
-                  'hr', 'company-hr', 'company_hr', 'human_resources',
-                  'accountant', 'accounting', 'account_admin', 'branches_marketing',
-                  'branches_marketing_manager', 'branchesMarketingManager',
-                  'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager'
-                ])
-                || (callerOrg() == orgId && staffRole() in [
-                  'organization-admin', 'organization_admin', 'organizationAdmin', 'organizationadmin', 'org-admin',
-                  'marketing', 'marketing_promotion', 'marketingPromotion', 'marketingpromotion'
-                ])
-              ))
+              // TAS-484: one users/{uid} get (nestedDelegateStaffReadOk).
+              || (staffToken() && nestedDelegateStaffReadOk(orgId, compId))
             );
           }
 
@@ -1551,7 +1567,8 @@ service cloud.firestore {
         // TAS-87: this company's delegate stats (same writer as above).
         // Global staff, this chain's org-scoped staff, or this company's staff.
         match /stats/{statId} {
-          allow read: if staffToken() && staffTargetOk(orgId, compId, true);
+          // TAS-484: company-bound marketing reads its own company's stats only.
+          allow read: if staffToken() && staffTargetDelegateOk(orgId, compId);
           allow write: if false;
         }
 
@@ -1762,21 +1779,11 @@ service cloud.firestore {
       }
 
       match /companyRequests/{requestId} {
-        allow read: if signedIn() && (isGlobalStaff() || callerOrg() == orgId);
-        // TAS-59: a company admin only touches its own company's request.
-        allow create: if isSuperAdmin()
-          || (isOrgAdmin() && callerOrg() == orgId)
-          || (isCompanyAdmin() && callerOrg() == orgId && callerCompany() != ''
-            && request.resource.data.get('targetCompanyId', '') == callerCompany());
-        allow update: if isSuperAdmin()
-          || (isOrgAdmin() && callerOrg() == orgId)
-          || (isCompanyAdmin() && callerOrg() == orgId && callerCompany() != ''
-            && resource.data.get('targetCompanyId', '') == callerCompany()
-            && request.resource.data.get('targetCompanyId', '') == callerCompany());
-        allow delete: if isSuperAdmin()
-          || (isOrgAdmin() && callerOrg() == orgId)
-          || (isCompanyAdmin() && callerOrg() == orgId && callerCompany() != ''
-            && resource.data.get('targetCompanyId', '') == callerCompany());
+        // TAS-522: company requests are gone (no documents, a company is Active
+        // from creation). Old requests stay for the record: the chain's admins
+        // and global staff read them, and no client writes them any more.
+        allow read: if signedIn() && (isGlobalStaff() || (isOrgAdmin() && callerOrg() == orgId));
+        allow create, update, delete: if false;
       }
 
       match /tasks/{taskId} {
@@ -2238,12 +2245,17 @@ service cloud.firestore {
         let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
         let bm = ['branches_marketing', 'branches_marketing_manager', 'branchesMarketingManager',
           'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager'];
+        // TAS-484: marketing bound to a company (users.companyUID set, no
+        // claim fallback, same as the app) takes the company branch below,
+        // like the TAS-266 branches-marketing split.
+        let mCo = uCo is string ? uCo : '';
         return r in staffRoleListGlobal()
-          || ((r in staffRoleListOrg() || r == 'org-admin')
+          || ((r in orgAdminRoleList() || (r in marketingRoles() && mCo == ''))
             && org != '' && resource.data.organizationUID == org)
           // TAS-266: org-wide branches-marketing manager (no companyUID).
           || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
-          || (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co);
+          || (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co)
+          || (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
       }
 
       // TAS-108: a nested delete is decided by the nested match; the
@@ -2617,9 +2629,19 @@ service cloud.firestore {
       return d.get('companyId', '') != '' ? d.get('companyId', '') : d.get('companyUID', '');
     }
 
-    // TAS-372: written by delegateCheckIn only (QR check, App Check verdict).
+    // Written by the attendance callables only (Admin SDK). TAS-372: QR check
+    // and App Check verdict. TAS-444: `source` and every offline field of
+    // offlineFields() (functions/src/attendance_callables_logic.ts), plain
+    // and with the checkOut prefix; functions/test/attendance_callables_logic.test.js checks
+    // this list against the function. TAS-395: isManualEntry by
+    // hrAddManualAttendance only.
     function attendanceServerKeys() {
-      return ['qrCheck', 'qrVersion', 'deviceIntegrity'];
+      return ['qrCheck', 'qrVersion', 'deviceIntegrity', 'source',
+        'offlineCheckIn', 'offlineCheckOut', 'receivedAt', 'checkOutReceivedAt',
+        'timeTrusted', 'deviceTimeTrusted', 'capturedAt', 'deviceSyncedAt', 'offlineTimeIssue',
+        'checkOutTimeTrusted', 'checkOutDeviceTimeTrusted', 'checkOutCapturedAt',
+        'checkOutDeviceSyncedAt', 'checkOutOfflineTimeIssue',
+        'isManualEntry'];
     }
 
     function canCreateAttendance() {
@@ -2681,10 +2703,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // TAS-395: a `manual_entry` log is written by hrAddManualAttendance only
+    // and never changes or goes away (it is the trace of a paid day). A later
+    // correction of that session is a new adjustment log; the other logs keep
+    // their current rules.
     match /attendance_adjustment_logs/{logId} {
       allow read: if signedIn() && (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()));
-      allow create: if signedIn() && (isGlobalStaff() || (isCompanyScopedStaff() && incomingCompanyScoped()) || (isOrgScopedStaff() && incomingOrgScoped()));
-      allow update, delete: if isGlobalStaff() || (isHR() && companyScoped());
+      allow create: if signedIn() && request.resource.data.get('type', '') != 'manual_entry'
+        && (isGlobalStaff() || (isCompanyScopedStaff() && incomingCompanyScoped()) || (isOrgScopedStaff() && incomingOrgScoped()));
+      allow update: if resource.data.get('type', '') != 'manual_entry'
+        && request.resource.data.get('type', '') != 'manual_entry'
+        && (isGlobalStaff() || (isHR() && companyScoped()));
+      allow delete: if resource.data.get('type', '') != 'manual_entry'
+        && (isGlobalStaff() || (isHR() && companyScoped()));
     }
 
     // ==================== MOBILE: BRANCHES, NOTIFICATIONS, TOKENS ====================
@@ -2754,6 +2785,8 @@ service cloud.firestore {
       }
 
       // Company supervisor: open -> forwarded | rejected (with a reason).
+      // Super admin too, for any company (TAS-428, user decision 28 Nov: it
+      // reviews when a company has no supervisor, which rules cannot test).
       // Chain admin / global staff: forwarded -> fixed | rejected.
       // The delegate's fields never change here (affectedKeys).
       function blrStaffUpdateOk() {
@@ -2771,7 +2804,8 @@ service cloud.firestore {
             && a.get('rejectReason', '').size() > 0
             && a.get('rejectReason', '').size() <= 500);
         return reasonOk && (
-          (r in companyAdminRoles() && co != '' && co == b.get('companyUID', '')
+          (((r in companyAdminRoles() && co != '' && co == b.get('companyUID', ''))
+              || r in superAdminRoleList())
             && from == 'open' && to in ['forwarded', 'rejected']
             && keys.hasOnly(['status', 'reviewedBy', 'reviewedByName',
               'reviewedAt', 'rejectReason', 'updatedAt'])
@@ -3271,6 +3305,40 @@ service cloud.firestore {
           || (inOrg && co == '' && r in branchesMarketingRoles());
       }
 
+      // TAS-421: ACKNOWLEDGED, DISPUTED and the dispute decision belong to
+      // respondToPenalty (Admin SDK, TAS-365). A client write may not set
+      // either status, may not move a DISPUTED penalty to another status
+      // (the decision writes deductionMonth; without it payroll falls back
+      // to createdAt, a month that may be paid already), and may not write
+      // the fields the callable owns. The approval chain (PENDING_* ->
+      // ISSUED / REJECTED_*), HR DEDUCTED / CANCELLED and edits that leave
+      // status alone (e.g. the rule confidentiality sync) are unchanged.
+      function penaltyServerKeys() {
+        return ['deductionMonth', 'statusBeforeDispute', 'disputeReason', 'disputedAt',
+          'disputedBy', 'disputeResolution', 'disputeResolutionReason', 'disputeResolvedBy',
+          'disputeResolvedByName', 'disputeResolvedAt', 'acknowledgedAt', 'acknowledgedBy'];
+      }
+
+      function penaltyServerStatus(s) {
+        return string(s).upper() in ['ACKNOWLEDGED', 'DISPUTED'];
+      }
+
+      function penaltyClientCreateOk() {
+        let d = request.resource.data;
+        return !d.keys().hasAny(penaltyServerKeys()) && !penaltyServerStatus(d.get('status', ''));
+      }
+
+      // TAS-474 (user decision 2026-11-29): while a penalty is DISPUTED the
+      // client also may not change who pays or how much (fineAmount,
+      // targetDelegateId, delegateUid); the decision deducts what was disputed.
+      function penaltyClientUpdateOk() {
+        let keys = request.resource.data.diff(resource.data).affectedKeys();
+        let disputed = string(resource.data.get('status', '')).upper() == 'DISPUTED';
+        return !keys.hasAny(penaltyServerKeys())
+          && (!disputed || !keys.hasAny(['status', 'fineAmount', 'targetDelegateId', 'delegateUid']))
+          && (!keys.hasAny(['status']) || !penaltyServerStatus(request.resource.data.get('status', '')));
+      }
+
       // List/get: delegate vs staff split (1k expr cap — avoid evaluating both paths).
       allow list: if signedIn() && (
         claimString('role') == 'delegate' ? delegatePenaltyListOk() : penaltyStaffListOk()
@@ -3280,8 +3348,10 @@ service cloud.firestore {
       );
       // TAS-73: create checks only the incoming tenant (there is no stored
       // doc), which keeps an org-admin create under the 1000-expression budget.
-      allow create: if signedIn() && penaltyCreateOk();
-      allow update: if signedIn() && penaltyUpdateOk();
+      // TAS-421: the cheap server-field check runs first (ternary), so its
+      // deny comes from the rule, not from the expression budget.
+      allow create: if signedIn() && (penaltyClientCreateOk() ? penaltyCreateOk() : false);
+      allow update: if signedIn() && (penaltyClientUpdateOk() ? penaltyUpdateOk() : false);
       allow delete: if isGlobalStaff() || (isCompanyAdmin() && companyScoped()) || (isOrgAdmin() && orgScoped());
     }
 

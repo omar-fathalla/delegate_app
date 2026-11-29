@@ -37,7 +37,12 @@ export function approverRoleFromClaims(token: unknown): ApproverRole | null {
   return null;
 }
 
-export const MAX_TARGETS = 20;
+/**
+ * TAS-446: technical support now approves every request through this
+ * callable (no client batch fallback), and the app has no chain cap any
+ * more. 100 targets = 101 transaction writes, far below the 500 limit.
+ */
+export const MAX_TARGETS = 100;
 /** techFlipOk: n.size() <= 8. */
 export const MAX_DOCUMENTS = 8;
 
@@ -142,13 +147,119 @@ export function requestUrlMap(req: Record<string, unknown>): Record<string, stri
 }
 
 /**
- * TAS-331 (flipAt / entryOk): an entry's stored path, when it has one, must
- * be the request's path for that key. An entry without the field (older
- * app) passes.
+ * TAS-331 (flipAt / entryOk), strict since TAS-446: when the request has a
+ * path for the key, the entry must carry that same path (a missing field
+ * no longer passes). When the request has none, the entry may only have
+ * no path or ''.
  */
 function pathMatches(entry: Record<string, unknown>, field: string, expected: string | undefined): boolean {
-  if (!Object.prototype.hasOwnProperty.call(entry, field)) return true;
-  return entry[field] === (expected ?? "");
+  const want = expected ?? "";
+  const has = Object.prototype.hasOwnProperty.call(entry, field);
+  if (want === "") return !has || entry[field] === "" || entry[field] === null;
+  return has && entry[field] === want;
+}
+
+function isApprovedEntry(e: Record<string, unknown>): boolean {
+  return typeof e.documentStatus === "string" && e.documentStatus.toLowerCase() === "approved";
+}
+
+function hasContent(e: Record<string, unknown>): boolean {
+  const nonEmpty = (k: string) => typeof e[k] === "string" && (e[k] as string) !== "";
+  return nonEmpty("documentURL") || nonEmpty("secondaryURL")
+    || nonEmpty("documentPath") || nonEmpty("secondaryPath");
+}
+
+/**
+ * An entry bound to the request: its key is a request document key and its
+ * URL and Storage path (and the ID back's) are the request's.
+ */
+export function entryBound(entry: Record<string, unknown>, urls: Record<string, string>): boolean {
+  const key = typeof entry.documentKey === "string" ? entry.documentKey : "";
+  const url = typeof entry.documentURL === "string" ? entry.documentURL : "";
+  const expected = Object.prototype.hasOwnProperty.call(urls, key) && !key.includes("#") ? urls[key] : null;
+  if (expected === null || expected !== url) return false;
+  if (!pathMatches(entry, "documentPath", urls[key + "#p"])) return false;
+  if (key === "nationalityId") {
+    const back = typeof entry.secondaryURL === "string" ? entry.secondaryURL : "";
+    if (back !== urls["#nidBack"]) return false;
+    if (!pathMatches(entry, "secondaryPath", urls["#nidBack#p"])) return false;
+  }
+  return true;
+}
+
+/** Top-level photo / ID / receipt URL and path fields a delegate doc carries. */
+const PATH_FIELDS: Array<[string, string]> = [
+  ["profileImagePath", "personalPhoto#p"],
+  ["nationalIdFrontPath", "nationalityId#p"],
+  ["nationalIdBackPath", "#nidBack#p"],
+  ["receiptImagePath", "paymentReceipt#p"],
+];
+const ALWAYS_URL_FIELDS: Array<[string, string]> = [
+  ["profileImageUrl", "personalPhoto"],
+  ["nationalIdFrontUrl", "nationalityId"],
+  ["nationalIdBackUrl", "#nidBack"],
+];
+const IF_PRESENT_URL_FIELDS: Array<[string, string]> = [
+  ["receiptImageUrl", "paymentReceipt"],
+  ["personalPhotoURL", "personalPhoto"],
+  ["photoURL", "personalPhoto"],
+];
+
+export interface BoundFields {
+  set: Record<string, string>;
+  /** Fields to delete (a path the request does not have). */
+  del: string[];
+}
+
+/**
+ * TAS-446 (Grok review 2, point 1): the step-1 placeholder a technical
+ * support account creates is 'pending' and bound to nothing in the rules.
+ * The approval therefore writes the identity, URL and Storage path fields
+ * from the request itself (what techCreateBound compared), so the active
+ * doc always matches the request whatever the placeholder held. Identity
+ * fields are written only when the request has a value (an older request
+ * without one keeps the doc's).
+ */
+export function boundProfileFields(
+  req: Record<string, unknown>,
+  nationalId: string,
+  doc: Record<string, unknown>,
+  urls: Record<string, string>,
+): BoundFields {
+  const set: Record<string, string> = {};
+  const del: string[] = [];
+  const fullName = str(req.fullName);
+  const phone = str(req.phoneNumber);
+  if (fullName) set.fullName = fullName;
+  if (phone) set.phoneNumber = phone;
+  if (nationalId) {
+    set.nationalId = nationalId;
+    set.nationalityID = nationalId;
+  }
+  for (const [field, key] of ALWAYS_URL_FIELDS) set[field] = urls[key] ?? "";
+  for (const [field, key] of IF_PRESENT_URL_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(doc, field)) set[field] = urls[key] ?? "";
+  }
+  for (const [field, key] of PATH_FIELDS) {
+    const p = urls[key] ?? "";
+    if (p) set[field] = p;
+    else if (Object.prototype.hasOwnProperty.call(doc, field)) del.push(field);
+  }
+  return {set, del};
+}
+
+/**
+ * N-9 on the server: add_organization uses the delegate's live national ID
+ * (an active doc first, then any doc), never a stale copy on the request.
+ * Candidates are the delegate's docs outside the approval targets.
+ */
+export function liveNationalId(candidates: Array<Record<string, unknown>>, fallback: string): string {
+  const id = (d: Record<string, unknown>) => str(d.nationalId) || str(d.nationalityID);
+  const active = candidates.find((d) => typeof d.status === "string"
+    && d.status.toLowerCase() === "active" && id(d) !== "");
+  if (active) return id(active);
+  const any = candidates.find((d) => id(d) !== "");
+  return any ? id(any) : str(fallback);
 }
 
 export interface Activation {
@@ -161,6 +272,10 @@ export interface Activation {
 
 export type ActivationResult =
   | {ok: true; update: Activation; flipped: number}
+  /** TAS-446: already active from this request (an interrupted batch). */
+  | {ok: true; skip: true}
+  /** TAS-446: active by the server's autoLink; only the binding is stamped. */
+  | {ok: true; stamp: {approvedRequestId: string; reviewedBy: string; reviewedAt: string}}
   | {ok: false; reason: string; documentKey?: string};
 
 /**
@@ -168,6 +283,13 @@ export type ActivationResult =
  * entry -> 'approved' with only documentStatus / reviewedBy / reviewedAt
  * changed. Same as the app's buildStatusOnlyActivation, plus the rules'
  * checks (techSignup, techFlipOk, flipAt, techReqOk path binding).
+ *
+ * TAS-446: every entry that is not already 'approved' and carries a URL or
+ * a path must be bound to the request too (not only the pending ones), and
+ * a doc already active from this same request is skipped instead of
+ * failing. Rejected / inactive docs stay denied: technical support cannot
+ * move them back to 'pending' (firestore.rules staffDocsApproveOk), the
+ * super-admin approves those.
  */
 export function planActivation(
   orgId: string,
@@ -177,9 +299,29 @@ export function planActivation(
   urls: Record<string, string>,
   reviewerName: string,
   reviewedAtIso: string,
+  opts: {addOrganization?: boolean} = {},
 ): ActivationResult {
-  if (doc.status !== "pending" && doc.status !== "Pending") return {ok: false, reason: "delegate_not_pending"};
   if (doc.statusReason === "delete") return {ok: false, reason: "delegate_marked_for_delete"};
+  const st = typeof doc.status === "string" ? doc.status.toLowerCase() : "";
+  if (st === "active") {
+    const inScope = doc.companyUID === companyUID && doc.organizationUID === orgId;
+    if (doc.approvedRequestId === requestId && inScope) {
+      return {ok: true, skip: true};
+    }
+    // TAS-491: the server's autoLink (autoLinkOnDelegateWrite /
+    // autoLinkOnCompanyJoin) copies an active delegate into every chain of
+    // its company, so an add_organization target is often already active.
+    // Its approvedRequestId (if any) is copied from the source chain
+    // (AUTO_LINK_COPY_FIELDS) and means nothing here. Nothing to activate
+    // or flip: only the request binding is stamped, so a retry is
+    // idempotent. add_organization only: a new_delegate target must be
+    // created and checked (subscription) by this request.
+    if (opts.addOrganization === true && doc.autoLinked === true && inScope) {
+      return {ok: true, stamp: {approvedRequestId: requestId, reviewedBy: reviewerName, reviewedAt: reviewedAtIso}};
+    }
+    return {ok: false, reason: "delegate_active_other_request"};
+  }
+  if (doc.status !== "pending" && doc.status !== "Pending") return {ok: false, reason: "delegate_not_pending"};
   if (doc.companyUID !== companyUID || doc.organizationUID !== orgId) {
     return {ok: false, reason: "delegate_out_of_scope"};
   }
@@ -195,32 +337,66 @@ export function planActivation(
   let flipped = 0;
   const out: unknown[] = [];
   for (const e of raw) {
-    if (!e || typeof e !== "object" || (e as Record<string, unknown>).documentStatus !== "pending") {
+    if (!e || typeof e !== "object") {
       out.push(e);
       continue;
     }
     const entry = e as Record<string, unknown>;
     const key = typeof entry.documentKey === "string" ? entry.documentKey : "";
-    const url = typeof entry.documentURL === "string" ? entry.documentURL : "";
-    const expected = Object.prototype.hasOwnProperty.call(urls, key) && !key.includes("#") ? urls[key] : null;
-    if (expected === null || expected !== url) {
-      return {ok: false, reason: "document_url_mismatch", documentKey: key};
-    }
-    if (!pathMatches(entry, "documentPath", urls[key + "#p"])) {
-      return {ok: false, reason: "document_url_mismatch", documentKey: key};
-    }
-    if (key === "nationalityId") {
-      const back = typeof entry.secondaryURL === "string" ? entry.secondaryURL : "";
-      if (back !== urls["#nidBack"]) return {ok: false, reason: "document_url_mismatch", documentKey: key};
-      if (!pathMatches(entry, "secondaryPath", urls["#nidBack#p"])) {
+    const pending = entry.documentStatus === "pending";
+    if (!pending) {
+      if (!isApprovedEntry(entry) && hasContent(entry) && !entryBound(entry, urls)) {
         return {ok: false, reason: "document_url_mismatch", documentKey: key};
       }
+      out.push(e);
+      continue;
     }
+    if (!entryBound(entry, urls)) return {ok: false, reason: "document_url_mismatch", documentKey: key};
     out.push({...entry, documentStatus: "approved", reviewedBy: reviewerName, reviewedAt: reviewedAtIso});
     flipped++;
   }
   update.documents = out;
   return {ok: true, update, flipped};
+}
+
+/**
+ * TAS-446: a new_delegate placeholder's subscription mirror, when present,
+ * must be this request's (registrationRequestId). The amount is not a
+ * reason to refuse: the fee can change after registration (a Paymob
+ * re-quote, persistRecomputedQuote), so the activation writes the
+ * request's fee instead (subscriptionAmountFix). Coverage is decided from
+ * delegate_requests either way.
+ */
+export function subscriptionBound(
+  requestId: string,
+  req: Record<string, unknown>,
+  doc: Record<string, unknown>,
+): boolean {
+  const ty = str(req.requestType) || "new_delegate";
+  if (ty !== "new_delegate") return true;
+  const sub = doc.subscription;
+  if (!sub || typeof sub !== "object") return true;
+  return (sub as Record<string, unknown>).registrationRequestId === requestId;
+}
+
+const cents = (v: number) => Math.round(v * 100);
+
+/**
+ * TAS-446 (Grok review 4, point 1): the new_delegate mirror's amountDue
+ * set to the request's fee when they differ (compared in cents). Null =
+ * nothing to write.
+ */
+export function subscriptionAmountFix(
+  req: Record<string, unknown>,
+  doc: Record<string, unknown>,
+): number | null {
+  const ty = str(req.requestType) || "new_delegate";
+  if (ty !== "new_delegate") return null;
+  const sub = doc.subscription;
+  if (!sub || typeof sub !== "object") return null;
+  const fee = typeof req.fee === "number" ? req.fee : 0;
+  const due = (sub as Record<string, unknown>).amountDue;
+  return typeof due === "number" && cents(due) === cents(fee) ? null : fee;
 }
 
 /** Replay: the request is approved and every target already carries the binding. */
@@ -235,10 +411,76 @@ export function alreadyApplied(
     && typeof d.status === "string" && d.status.toLowerCase() === "active");
 }
 
+/**
+ * TAS-492: the chains of the request itself (never the client's list, never
+ * the supervisor-copy chain): organizationUID, plus organizationUIDs for
+ * new_delegate (orgAllowed accepts nothing else for add_organization).
+ */
+export function requestChains(req: Record<string, unknown>): string[] {
+  const ty = str(req.requestType) || "new_delegate";
+  const out: string[] = [];
+  const add = (v: unknown) => {
+    const id = str(v);
+    if (id && !id.includes("/") && !out.includes(id)) out.push(id);
+  };
+  add(req.organizationUID);
+  if (ty === "new_delegate" && Array.isArray(req.organizationUIDs)) {
+    for (const v of req.organizationUIDs) add(v);
+  }
+  return out;
+}
+
+/** The chain's name as the app writes it (Request.nameForOrganization). */
+export function requestChainName(req: Record<string, unknown>, orgId: string): string {
+  const ids = Array.isArray(req.organizationUIDs) ? req.organizationUIDs.map(str) : [];
+  const names = Array.isArray(req.organizationNames) ? req.organizationNames : [];
+  const i = ids.indexOf(orgId);
+  if (i >= 0 && i < names.length && str(names[i])) return str(names[i]);
+  if (orgId === str(req.organizationUID) && str(req.organizationName)) return str(req.organizationName);
+  return orgId;
+}
+
+/**
+ * TAS-492 (review point 3): the server writes admins/{supUid} only for the
+ * request's own supervisor, a users doc of the same company. Returns the
+ * reason to skip ("" = write it). A skip never blocks the approval.
+ */
+export function supervisorAdminSkip(
+  supUid: string,
+  supDoc: Record<string, unknown> | null,
+  companyUID: string,
+): string {
+  if (!supUid) return "no_supervisor";
+  if (!supDoc) return "supervisor_not_found";
+  const co = str(supDoc.companyUID) || str(supDoc.companyId);
+  if (!co || co !== companyUID) return "supervisor_not_in_company";
+  return "";
+}
+
+/** The admins/{supUid} record (same fields ensureCompanyInChains wrote from the app). */
+export function supervisorAdminRecord(
+  req: Record<string, unknown>,
+  orgId: string,
+  supUid: string,
+  companyUID: string,
+): Record<string, string> {
+  return {
+    uid: supUid,
+    name: str(req.supervisorName),
+    phone: str(req.supervisorPhone),
+    role: "company-admin",
+    companyUID,
+    companyName: str(req.companyName),
+    organizationUID: orgId,
+    organizationName: requestChainName(req, orgId),
+  };
+}
+
 /** Arabic message per reason (shown in the app). */
 export function reasonMessage(reason: string): string {
   switch (reason) {
-    case "not_approver": return "ليس لديك صلاحية اعتماد طلبات المناديب.";
+    case "not_approver":
+      return "ليس لديك صلاحية اعتماد طلبات المناديب، أو صلاحية حسابك لم تُحدَّث بعد. سجّل الخروج ثم الدخول، أو تواصل مع السوبر أدمن.";
     case "own_request": return "لا يمكنك اعتماد طلب قمت بإنشائه.";
     case "request_not_found": return "لم يتم العثور على الطلب.";
     case "request_not_pending": return "الطلب لم يعد قيد المراجعة.";
@@ -247,11 +489,17 @@ export function reasonMessage(reason: string): string {
     case "org_company_check_not_ok": return "السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.";
     case "org_not_in_request": return "إحدى السلاسل ليست ضمن هذا الطلب.";
     case "delegate_not_found": return "لم يتم العثور على سجل المندوب المعلق في إحدى السلاسل.";
-    case "delegate_not_pending": return "سجل المندوب في إحدى السلاسل ليس قيد المراجعة.";
+    case "delegate_not_pending":
+      return "سجل المندوب في إحدى السلاسل مرفوض أو غير نشط، فلا يعتمده الدعم الفني. يعتمده السوبر أدمن.";
+    case "subscription_mismatch":
+      return "اشتراك المندوب في إحدى السلاسل مسجّل على طلب آخر. يعتمده السوبر أدمن.";
+    case "delegate_active_other_request": return "المندوب نشط بالفعل في إحدى السلاسل من طلب آخر.";
     case "delegate_marked_for_delete": return "سجل المندوب عليه طلب حذف.";
     case "delegate_out_of_scope": return "سجل المندوب لا يخص شركة أو سلسلة هذا الطلب.";
     case "too_many_documents": return "عدد مستندات المندوب أكبر من المسموح.";
     case "document_url_mismatch": return "أحد المستندات قيد المراجعة لا يطابق ملفات الطلب.";
+    case "company_not_in_chain":
+      return "الشركة غير مسجّلة في إحدى سلاسل الطلب. أعد المحاولة، وإن تكرر تواصل مع السوبر أدمن.";
     default: return "تعذر اعتماد الطلب.";
   }
 }

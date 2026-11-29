@@ -36,7 +36,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
       final jsonString = json.encode(jsonMap);
       await sharedPreferences.setString(cachedDelegateKey, jsonString);
     } catch (e) {
-      throw CacheFailure('فشل في حفظ البيانات محلياً: $e');
+      throw const CacheFailure('فشل في حفظ البيانات محلياً');
     }
   }
 
@@ -59,7 +59,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
       final jsonString = json.encode(jsonList);
       await sharedPreferences.setString(cachedAllDelegatesKey, jsonString);
     } catch (e) {
-      throw CacheFailure('فشل في حفظ بيانات المنظمات: $e');
+      throw const CacheFailure('فشل في حفظ بيانات المنظمات');
     }
   }
 

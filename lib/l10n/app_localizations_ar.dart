@@ -994,6 +994,51 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roleSupervisor => 'مشرف';
 
   @override
+  String get liveTrackingTitle => 'التتبع المباشر';
+
+  @override
+  String departmentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قسم',
+      many: '$count قسمًا',
+      few: '$count أقسام',
+      two: 'قسمين',
+      one: 'قسم واحد',
+      zero: 'لا توجد أقسام',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dutiesGuideOrgAdmin => 'دليل المهام والمسؤوليات للمدير العام:';
+
+  @override
+  String get dutiesGuideCompanySupervisor =>
+      'دليل المهام والمسؤوليات لمشرف الشركة:';
+
+  @override
+  String get routeNotFoundTitle => 'الصفحة مش موجودة';
+
+  @override
+  String get routeNotFoundBody =>
+      'اللينك ده قديم أو غلط. ارجع للرئيسية وكمّل من هناك.';
+
+  @override
+  String get backToHome => 'الرجوع للرئيسية';
+
+  @override
+  String get taskNotFound => 'المهمة دي مش موجودة أو اتمسحت.';
+
+  @override
+  String get prescribedActionLabel => 'الإجراء في اللائحة';
+
+  @override
+  String get incidentDetailsHint =>
+      'اكتب اللي حصل. النص ده بيوصل للمندوب كسبب الجزاء.';
+
+  @override
   String get roleCompanyAdmin => 'مسؤول شركة';
 
   @override
@@ -1395,8 +1440,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String logoutFailed(Object error) {
-    return 'تعذّر تسجيل الخروج: $error';
+  String logoutFailed(String code) {
+    return 'تعذّر تسجيل الخروج. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -1874,6 +1919,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get attEarlyCheckOutCancel => 'لأ، خليني حاضر';
 
   @override
+  String get attOutsideCheckOutTitle => 'إنت بعيد عن الفرع';
+
+  @override
+  String attOutsideCheckOutBody(int meters) {
+    return 'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع ($meters متر).';
+  }
+
+  @override
+  String get attOutsideCheckOutBodyNoDistance =>
+      'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع.';
+
+  @override
+  String get attOutsideCheckOutConfirm => 'انصراف';
+
+  @override
+  String get attOutsideCheckOutCancel => 'إلغاء';
+
+  @override
   String get attLocationUnavailable => 'تعذّر تحديد موقعك. فعّل GPS.';
 
   @override
@@ -1958,16 +2021,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profilePhotoUpdated => 'تم تحديث الصورة الشخصية';
 
   @override
-  String photoUploadFailed(Object error) {
-    return 'تعذّر رفع الصورة: $error';
+  String photoUploadFailed(String code) {
+    return 'تعذّر رفع الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
   String get profilePhotoDeleted => 'تم حذف الصورة الشخصية';
 
   @override
-  String photoDeleteFailed(Object error) {
-    return 'تعذّر حذف الصورة: $error';
+  String photoDeleteFailed(String code) {
+    return 'تعذّر حذف الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2243,8 +2306,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get taskDeleted => 'تم حذف المهمة';
 
   @override
-  String taskDeleteFailed(Object error) {
-    return 'تعذّر حذف المهمة: $error';
+  String taskDeleteFailed(String code) {
+    return 'تعذّر حذف المهمة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2390,8 +2453,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'اسمح بالوصول إلى الصور من إعدادات الهاتف.';
 
   @override
-  String photoSaveFailed(Object error) {
-    return 'تعذّر حفظ الصورة: $error';
+  String photoSaveFailed(String code) {
+    return 'تعذّر حفظ الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2416,8 +2479,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delegateCommentField => 'تعليق المندوب';
 
   @override
-  String cameraOpenFailed(Object error) {
-    return 'تعذّر فتح الكاميرا: $error';
+  String cameraOpenFailed(String code) {
+    return 'تعذّر فتح الكاميرا. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2752,8 +2815,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String cancelRequestFailed(Object error) {
-    return 'تعذّر إلغاء الطلب: $error';
+  String cancelRequestFailed(String code) {
+    return 'تعذّر إلغاء الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2826,8 +2889,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get requestSent => 'أُرسل طلبك إلى المشرف وهو قيد المراجعة.';
 
   @override
-  String sendRequestFailed(Object error) {
-    return 'تعذّر إرسال الطلب: $error';
+  String sendRequestFailed(String code) {
+    return 'تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -3230,6 +3293,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deviceLockTitle => 'تنبيه أمان: الحساب مقترن بجهاز آخر';
 
   @override
+  String deviceLockSupervisorName(String name) {
+    return 'المشرف: $name';
+  }
+
+  @override
+  String deviceLockSupervisorPhone(String phone) {
+    return 'رقمه: $phone';
+  }
+
+  @override
+  String deviceLockWaitingHours(int hours) {
+    return 'الطلب مستني بقاله $hours ساعة';
+  }
+
+  @override
+  String get deviceLockCallSupervisor => 'كلّم المشرف';
+
+  @override
+  String get deviceLockCallSupport => 'كلّم الدعم الفني';
+
+  @override
   String get deviceLockPendingUnbindButton => 'طلب فك ارتباط قيد المراجعة';
 
   @override
@@ -3246,8 +3330,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر تحديد بيانات المندوب لإرسال الطلب';
 
   @override
-  String deviceLockSendError(String error) {
-    return 'حدث خطأ أثناء إرسال الطلب: $error';
+  String deviceLockSendError(String code) {
+    return 'تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -3463,4 +3547,319 @@ class AppLocalizationsAr extends AppLocalizations {
   String logoutPendingAttendanceWarning(int count) {
     return 'استنى! $count حضور/انصراف لسه على الموبايل وماتبعتش. لو خرجت دلوقتي مش هيتبعتوا لحد ما تدخل تاني بنفس الحساب، فاستنى النت يرجع.';
   }
+
+  @override
+  String get homeChainsSheetTitle => 'سلاسلك وفروعها';
+
+  @override
+  String homeChainBranchesTitle(String chain) {
+    return 'فروع $chain';
+  }
+
+  @override
+  String get homeChainChipHint => 'اعرض السلاسل والفروع';
+
+  @override
+  String get homeSearchChains => 'دوّر على سلسلة';
+
+  @override
+  String get homeSearchBranches => 'دوّر على فرع';
+
+  @override
+  String homeBranchesCount(int count) {
+    return '$count فرع';
+  }
+
+  @override
+  String get homeNoBranches => 'مفيش فروع متسجلة للسلسلة دي';
+
+  @override
+  String get homeBranchesLoadFailed =>
+      'الفروع ماتحمّلتش. اتأكد من النت وجرّب تاني';
+
+  @override
+  String get homeNoSearchResults => 'مفيش نتايج';
+
+  @override
+  String get homeCurrentChain => 'السلسلة الحالية';
+
+  @override
+  String get delegateMsgBadCredentialsTitle => 'البيانات مش مظبوطة';
+
+  @override
+  String get delegateMsgBadCredentialsBody =>
+      'اتأكد من رقم الموبايل اللي الشركة سجّلتك بيه، والرقم القومي (14 رقم). لو مش فاكر الرقم، المشرف يعرفه';
+
+  @override
+  String get delegateMsgTooManyAttemptsTitle => 'استنى شوية';
+
+  @override
+  String get delegateMsgTooManyAttemptsBody =>
+      'جرّبت كذا مرة غلط، فالدخول اتقفل شوية علشان حماية حسابك. جرّب تاني بعد 15 دقيقة';
+
+  @override
+  String get delegateMsgNoInternetTitle => 'مفيش نت';
+
+  @override
+  String get delegateMsgNoInternetBody =>
+      'الدخول محتاج نت. شغّل البيانات أو الواي فاي وجرّب تاني';
+
+  @override
+  String get delegateMsgServerDownTitle => 'فيه مشكلة عندنا';
+
+  @override
+  String get delegateMsgServerDownBody => 'المشكلة مش منك. جرّب تاني بعد دقيقة';
+
+  @override
+  String get delegateMsgSlowNetworkTitle => 'النت بطيء';
+
+  @override
+  String get delegateMsgSlowNetworkBody => 'استنى ثواني وجرّب تاني';
+
+  @override
+  String get delegateMsgPendingReviewTitle => 'حسابك لسه بيتراجع';
+
+  @override
+  String get delegateMsgPendingReviewBody =>
+      'الشركة ضافتك، والإدارة لسه بتراجع ورقك. هيوصلك إشعار أول ما يتفعّل';
+
+  @override
+  String get delegateMsgSuspendedTitle => 'حسابك موقوف';
+
+  @override
+  String get delegateMsgSuspendedBody =>
+      'الإدارة وقفت حسابك. كلّم المشرف بتاعك يعرّفك السبب';
+
+  @override
+  String get delegateMsgSubscriptionExpiredTitle => 'اشتراك شركتك خلص';
+
+  @override
+  String get delegateMsgSubscriptionExpiredBody =>
+      'حسابك مش موقوف بسببك. الشركة محتاجة تجدد الاشتراك، وأول ما تدفع هتقدر تدخل على طول';
+
+  @override
+  String get delegateMsgBillingCycleTitle => 'حسابك مستني تجديد';
+
+  @override
+  String get delegateMsgBillingCycleBody =>
+      'السلسلة بدأت فترة جديدة، والشركة لازم تجدد لك. كلّم المشرف';
+
+  @override
+  String get delegateMsgRejectedTitle => 'طلب تسجيلك اترفض';
+
+  @override
+  String get delegateMsgRejectedBody =>
+      'الإدارة رفضت الطلب. المشرف يقدر يعرّفك السبب ويقدّم تاني';
+
+  @override
+  String get delegateMsgAccountStoppedTitle => 'حسابك واقف';
+
+  @override
+  String get delegateMsgAccountStoppedBody =>
+      'حسابك مش شغال دلوقتي. كلّم المشرف بتاعك يعرّفك السبب';
+
+  @override
+  String get delegateMsgSignInAgainTitle => 'محتاج تدخل تاني';
+
+  @override
+  String get delegateMsgSignInAgainBody =>
+      'فيه تحديث في النظام. ادخل بنفس رقم الموبايل والرقم القومي';
+
+  @override
+  String get delegateMsgDeviceUnreadableTitle => 'فيه مشكلة في الموبايل';
+
+  @override
+  String get delegateMsgDeviceUnreadableBody =>
+      'اقفل التطبيق خالص وافتحه تاني. لو فضلت، كلّم الدعم';
+
+  @override
+  String get delegateMsgNotAllowedTitle => 'مش قادرين نفتح ده';
+
+  @override
+  String get delegateMsgNotAllowedBody =>
+      'ممكن حسابك اتغير. اخرج وادخل تاني، ولو فضلت كلّم الدعم';
+
+  @override
+  String get delegateMsgUnexpectedTitle => 'حصلت مشكلة';
+
+  @override
+  String delegateMsgUnexpectedBody(String code) {
+    return 'جرّب تاني. لو فضلت، كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String get delegateMsgActionRetry => 'جرّب تاني';
+
+  @override
+  String get delegateMsgActionContactSupervisor => 'كلّم المشرف';
+
+  @override
+  String get delegateMsgActionContactSupport => 'كلّم الدعم';
+
+  @override
+  String get delegateMsgActionSignInAgain => 'ادخل تاني';
+
+  @override
+  String get delegateMsgActionOk => 'تمام';
+
+  @override
+  String get delegateMsgPhotoUploadFailedTitle => 'الصور ماتحفظتش';
+
+  @override
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'مقدرناش نحفظها على الموبايل. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صور ماتحفظتش',
+      one: 'صورة ماتحفظتش',
+    );
+    return '$_temp0، ولسه قدامك. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String get delegateMsgLocationOffTitle => 'الموقع مقفول';
+
+  @override
+  String get delegateMsgLocationOffBody =>
+      'شغّل «الموقع» من الموبايل علشان نعرف إنك في الفرع';
+
+  @override
+  String get delegateMsgLocationDeniedTitle => 'التطبيق مش مسموحله بالموقع';
+
+  @override
+  String get delegateMsgLocationDeniedBody =>
+      'ادخل الإعدادات ← تسهيل ← الموقع، واختار «دايماً» أو «وقت الاستخدام»';
+
+  @override
+  String get delegateMsgFakeLocationTitle => 'فيه برنامج بيغيّر موقعك';
+
+  @override
+  String get delegateMsgFakeLocationBody =>
+      'لقينا برنامج على الموبايل بيغيّر الموقع، فالحضور ماتسجلش. اقفله أو امسحه وجرّب تاني. (المحاولة اتسجلت عند الإدارة)';
+
+  @override
+  String delegateMsgActiveElsewhereTitle(String branch) {
+    return 'إنت لسه حاضر في $branch';
+  }
+
+  @override
+  String delegateMsgActiveElsewhereBody(String branch) {
+    return 'اعمل انصراف من $branch الأول، وبعدين حضور هنا';
+  }
+
+  @override
+  String get delegateMsgSameBranchTodayTitle => 'حضرت هنا النهارده';
+
+  @override
+  String get delegateMsgSameBranchTodayBody =>
+      'مينفعش تسجل في نفس الفرع مرتين في اليوم. لو ده غلط، كلّم المشرف';
+
+  @override
+  String get delegateMsgAlreadyCheckedInTitle => 'إنت حاضر بالفعل';
+
+  @override
+  String get delegateMsgAlreadyCheckedInBody =>
+      'حضورك في الفرع ده متسجل، والجلسة لسه شغالة';
+
+  @override
+  String get delegateMsgNotBranchCodeTitle => 'الكود ده مش كود فرع';
+
+  @override
+  String get delegateMsgNotBranchCodeBody =>
+      'امسح الكود المتعلّق في الفرع بتاعك';
+
+  @override
+  String get delegateMsgBranchLocationMissingTitle => 'مكان الفرع مش متسجل';
+
+  @override
+  String delegateMsgBranchLocationMissingBody(String branch) {
+    return 'مكان $branch ناقص عندنا، فمش هنقدر نسجّل حضورك. كلّم المشرف يسجلك';
+  }
+
+  @override
+  String get delegateMsgAttendanceFailedTitle => 'الحضور ماتسجلش';
+
+  @override
+  String delegateMsgAttendanceFailedBody(String code) {
+    return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم المشرف يسجلك. (رقم المشكلة: $code)';
+  }
+
+  @override
+  String get delegateMsgTaskUpdateFailedTitle => 'التحديث ماتسجلش';
+
+  @override
+  String get delegateMsgTaskUpdateFailedBody => 'اتأكد من النت وجرّب تاني';
+
+  @override
+  String get delegateMsgDocUploadFailedTitle => 'الصورة ماترفعتش';
+
+  @override
+  String get delegateMsgDocUploadFailedBody => 'اتأكد من النت وجرّب تاني';
+
+  @override
+  String get delegateMsgDocStorageDeniedTitle => 'مش قادرين نحفظ الصورة';
+
+  @override
+  String get delegateMsgDocStorageDeniedBody =>
+      'المشكلة عندنا، مش منك. كلّم الدعم';
+
+  @override
+  String get delegateMsgActionOpenSettings => 'افتح الإعدادات';
+
+  @override
+  String get staffContactPhoneTaken => 'الرقم ده مسجل على حساب تاني.';
+
+  @override
+  String get staffContactBadPhone => 'اكتب رقم موبايل مصري صحيح.';
+
+  @override
+  String get staffContactStaffOnly => 'تغيير الرقم من هنا للموظفين بس.';
+
+  @override
+  String get staffContactNoConnection => 'مفيش اتصال بالسيرفر، جرّب تاني.';
+
+  @override
+  String get staffContactUpdateFailed => 'حصل خطأ أثناء التحديث، جرّب تاني.';
+
+  @override
+  String get staffEmailLinkSentIfFree =>
+      'لو الإيميل ده مش مستعمل في حساب تاني، هيوصلك عليه رابط تأكيد. الإيميل هيتغيّر بعد ما تفتح الرابط.';
+
+  @override
+  String get staffSignInAgain =>
+      'لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.';
+
+  @override
+  String get staffEmailTooManyRequests =>
+      'محاولات كتير. استنى شوية وجرّب تاني.';
+
+  @override
+  String get staffEmailAlreadyInUse => 'الإيميل ده مستعمل في حساب تاني.';
+
+  @override
+  String get staffContactRateLimited => 'محاولات كتير. جرّب تاني بعد ساعة.';
+
+  @override
+  String get changePasswordWrongCurrent => 'كلمة السر الحالية غلط.';
+
+  @override
+  String get changePasswordTooMany =>
+      'محاولات غلط كتير. استنى شوية وجرّب تاني.';
+
+  @override
+  String get changePasswordSignInAgain =>
+      'لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.';
+
+  @override
+  String get changePasswordNoEmail =>
+      'الحساب ده مالوش إيميل، فمش هينفع تغيّر كلمة السر من هنا. كلّم الدعم.';
+
+  @override
+  String get changePasswordMfaUnsupported =>
+      'هذا الحساب مفعّل عليه تحقق بخطوتين بطريقة غير مدعومة في التطبيق. يرجى التواصل مع الدعم الفني.';
 }

@@ -5,7 +5,9 @@
  * supervisor, who do not review these reports: user decision 28 Nov).
  *
  *   opened (new, or reopened after rejected / fixed) → the company's
- *     supervisors (staff accounts, company admin roles);
+ *     supervisors (staff accounts, company admin roles); the super admins
+ *     when the company has no active one (TAS-428, user decision 28 Nov:
+ *     the super admin then forwards or rejects it);
  *   open → forwarded → the chain admins (super admins when the chain has
  *     none) and the delegate;
  *   → rejected / fixed → the delegate.
@@ -14,6 +16,8 @@
  * inbox and onNotificationCreated's push work as for any personal alert.
  * Ids carry the trigger's event id, so a retried event writes nothing new.
  */
+import {isActiveStaff} from "./staff_status";
+
 type Doc = Record<string, unknown> | null | undefined;
 
 export type ReportEvent = "opened" | "forwarded" | "rejected" | "fixed";
@@ -66,7 +70,15 @@ export function audiencesFor(event: ReportEvent): Audience[] {
   }
 }
 
-const INACTIVE = new Set(["suspended", "rejected", "deleted", "inactive", "disabled"]);
+/**
+ * [primary] when it has anyone, else [fallback] (TAS-428). Used for both
+ * fallbacks: company supervisors → super admins on a new report, chain
+ * admins → super admins on a forwarded one. Never both lists, so the super
+ * admins only hear about a report nobody else would.
+ */
+export function withFallback(primary: string[], fallback: string[]): string[] {
+  return primary.length > 0 ? primary : fallback;
+}
 
 /** Active staff uids among [users] whose role is one of [roles]. */
 export function activeStaffUids(
@@ -77,10 +89,25 @@ export function activeStaffUids(
   for (const u of users) {
     if (!u.uid) continue;
     if (!roles.includes(str(u.role))) continue;
-    if (INACTIVE.has(str(u.status).toLowerCase()) || u.isActive === false) continue;
+    if (!isActiveStaff(u)) continue;
     out.add(u.uid);
   }
   return Array.from(out).sort().slice(0, MAX_STAFF_RECIPIENTS);
+}
+
+/**
+ * The staff to tell: the active [primaryRoles] among [primaryUsers], else
+ * the active super admins among [superAdminUsers] (TAS-428).
+ */
+export function staffWithSuperAdminFallback(
+  primaryUsers: Array<{uid: string; role?: unknown; status?: unknown; isActive?: unknown}>,
+  primaryRoles: readonly string[],
+  superAdminUsers: Array<{uid: string; role?: unknown; status?: unknown; isActive?: unknown}>,
+): string[] {
+  return withFallback(
+    activeStaffUids(primaryUsers, primaryRoles),
+    activeStaffUids(superAdminUsers, SUPER_ADMIN_ROLES),
+  );
 }
 
 function branchLabel(a: Record<string, unknown>): string {
@@ -101,14 +128,14 @@ export function textFor(event: ReportEvent, audience: Audience, a: Record<string
   if (audience === "chain_admins") {
     return {
       title: "فرع محتاج تصحيح مكانه",
-      body: `مشرف الشركة حوّل بلاغ عن مكان ${branch}. عدّل الفرع من شاشة الفروع، وبعدين اقفل البلاغ.`,
+      body: `اتحوّل بلاغ عن مكان ${branch}. عدّل الفرع من شاشة الفروع، وبعدين اقفل البلاغ.`,
     };
   }
   switch (event) {
   case "forwarded":
     return {
       title: "بلاغك عن مكان الفرع اتحوّل للتصحيح",
-      body: `المشرف وافق على بلاغك عن ${branch}، واتبعت للي بيعدّل الفروع.`,
+      body: `بلاغك عن ${branch} اتقبل، واتبعت للي بيعدّل الفروع.`,
     };
   case "fixed":
     return {

@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:equatable/equatable.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 
@@ -60,10 +61,22 @@ class DelegateTasksLoaded extends DelegateTasksState {
 class DelegateTasksError extends DelegateTasksState {
   final String message;
 
-  const DelegateTasksError({required this.message, super.statusFilter});
+  /// TAS-467: the delegate's message (6.3) when there is one.
+  final DelegateProblemFailure? problem;
+
+  /// TAS-496: a failed save (the list stays; the screen shows a message).
+  /// A failed load keeps replacing the list with the error and its retry.
+  final bool fromSave;
+
+  const DelegateTasksError({
+    required this.message,
+    this.problem,
+    this.fromSave = false,
+    super.statusFilter,
+  });
 
   @override
-  List<Object?> get props => [message, statusFilter];
+  List<Object?> get props => [message, problem, fromSave, statusFilter];
 }
 
 class TaskStatusUpdateSuccess extends DelegateTasksState {

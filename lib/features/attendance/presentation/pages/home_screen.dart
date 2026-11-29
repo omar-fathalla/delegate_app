@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/features/attendance/presentation/attendance_location_fetcher.dart';
@@ -55,7 +57,19 @@ class _HomeScreenState extends State<HomeScreen> {
         body: BlocConsumer<AttendanceBloc, AttendanceState>(
           listener: (context, state) {
             if (state is AttendanceError) {
-              AppSnackBar.showError(context, state.message);
+              final problem = state.problem;
+              if (problem != null) {
+                // TAS-451: cause, fix and a button instead of the raw text.
+                showDelegateMessage(
+                  context,
+                  problem.problem,
+                  args: problem.args,
+                  problemCode: problem.args['code'],
+                  canRetry: false,
+                );
+              } else {
+                AppSnackBar.showError(context, state.message);
+              }
             } else if (state is AttendanceCheckedIn) {
               AppSnackBar.showSuccess(context, l10n.checkedInSuccessfully);
               if (WebRuntimePolicy.liveTrackingEnabled) {
@@ -232,7 +246,8 @@ class _HomeScreenState extends State<HomeScreen> {
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (!context.mounted) return null;
-      AppSnackBar.showError(context, 'خدمات الموقع معطلة. يرجى تفعيلها.');
+      // TAS-451 (3.3).
+      await showDelegateMessage(context, DelegateMessage.locationOff);
       return null;
     }
 
@@ -248,7 +263,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (permission == LocationPermission.deniedForever) {
       if (!context.mounted) return null;
-      AppSnackBar.showError(context, 'إذن الموقع مرفوض بشكل دائم.');
+      // TAS-451 (3.4).
+      await showDelegateMessage(context, DelegateMessage.locationDenied);
       return null;
     }
 
@@ -280,10 +296,12 @@ class _HomeScreenState extends State<HomeScreen> {
         actionType: 'تسجيل حضور/انصراف',
       );
       if (context.mounted) {
-        AppSnackBar.showError(
-          context,
-          'تم اكتشاف استخدام برنامج لتزييف الموقع الجغرافي (Fake GPS). يرجى إيقاف التطبيق لتسجيل الحضور والانصراف.',
-        );
+        // TAS-451 (3.5).
+        await showDelegateMessage(
+            context,
+            DelegateMessage.fakeLocation,
+            canRetry: false,
+          );
       }
       return null;
     }

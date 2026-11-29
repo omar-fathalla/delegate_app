@@ -265,7 +265,8 @@ void main() {
       await expectLater(
         doCheckIn(ds),
         throwsA(
-          isA<ServerFailure>().having(
+          // TAS-467: the type drives the offline queue.
+          isA<AttendanceOfflineFailure>().having(
             (f) => f.message,
             'message',
             kCheckInOfflineMessage,
@@ -290,7 +291,7 @@ void main() {
       await expectLater(
         ds.checkOut('att-1', 'org1', 30, 31),
         throwsA(
-          isA<ServerFailure>().having(
+          isA<AttendanceOfflineFailure>().having(
             (f) => f.message,
             'message',
             kCheckOutOfflineMessage,

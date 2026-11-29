@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/features/wallet/presentation/pages/delegate_my_salary_screen.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:intl/intl.dart' hide TextDirection, Bidi;
@@ -19,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:delegate_app/features/profile/presentation/utils/document_review.dart';
+import 'package:delegate_app/features/profile/presentation/utils/change_password_errors.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
@@ -42,6 +44,29 @@ import 'package:delegate_app/core/security/delegate_identity.dart';
 /// Delegates cannot change these on their delegate documents (only the
 /// staff-only `editDelegateProfile` callable may), so they ask a supervisor.
 bool profileIdentityEditable(UserRole? role) => role != UserRole.delegate;
+
+/// TAS-360: whether the profile shows the «الأمان» card (change password).
+/// A delegate signs in with phone + national ID through a custom token
+/// (`delegateLoginV2`), so there is no password to change: the card is hidden.
+/// With no role known (empty cache), fall back to the real condition for
+/// `updatePassword`: the signed-in Firebase user has a `password` provider.
+bool profileShowsPasswordChange(
+  UserRole? role, {
+  Iterable<String> Function()? providerIds,
+}) {
+  if (role == UserRole.delegate) return false;
+  if (role != null) return true;
+  Iterable<String> ids;
+  try {
+    ids = providerIds?.call() ??
+        (FirebaseAuth.instance.currentUser?.providerData
+                .map((p) => p.providerId) ??
+            const <String>[]);
+  } catch (_) {
+    ids = const <String>[];
+  }
+  return ids.contains('password');
+}
 
 class UserProfileScreen extends StatefulWidget {
   final Delegate? delegate;
@@ -300,10 +325,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   _buildMySalaryCard(colorScheme, l10n, effectiveDelegate!),
                 ],
 
-                const SizedBox(height: TashilSpacing.xl),
-
-                // Security Card
-                _buildSecurityCard(colorScheme, theme, l10n, effectiveDelegate),
+                // Security Card (TAS-360: staff only; delegates have no
+                // password).
+                if (profileShowsPasswordChange(effectiveDelegate?.role)) ...[
+                  const SizedBox(height: TashilSpacing.xl),
+                  _buildSecurityCard(
+                      colorScheme, theme, l10n, effectiveDelegate),
+                ],
               ],
             ),
           );
@@ -461,9 +489,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoUpdated);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoUploadFailed(e));
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoUploadFailed(reportProblemCode(e, st, 'staffPhotoUpload')));
       }
     } finally {
       if (mounted) {
@@ -553,9 +581,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoDeleted);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoDeleteFailed(e));
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoDeleteFailed(reportProblemCode(e, st, 'staffPhotoDelete')));
       }
     } finally {
       if (mounted) {
@@ -662,7 +690,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     if (delegate?.role == UserRole.marketing || delegate?.role == UserRole.marketingPromotion || roleStr.contains('marketing')) {
       return AppLocalizations.of(context)!.roleMarketing2;
     }
-    if (delegate?.position == DelegatePosition.supervisor) {
+    // TAS-434: «مشرف» only for a staff model (position supervisor), never
+    // for a delegate account whatever its position.
+    if (delegate?.role != UserRole.delegate &&
+        delegate?.position == DelegatePosition.supervisor) {
       return AppLocalizations.of(context)!.roleSupervisor;
     }
     return AppLocalizations.of(context)!.roleDelegate;
@@ -1220,7 +1251,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => _EditInfoBottomSheet(
+      builder: (context) => EditInfoBottomSheet(
         fieldType: fieldType,
         initialValue: initialValue,
         delegate: delegate,
@@ -1274,29 +1305,44 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 // Edit Email / Phone / Name Bottom Sheet
 // ═══════════════════════════════════════════════════════════════════
 
-class _EditInfoBottomSheet extends StatefulWidget {
+/// Public only for widget tests (TAS-483); the profile screen opens it.
+@visibleForTesting
+class EditInfoBottomSheet extends StatefulWidget {
   final String fieldType; // 'name', 'email', or 'phone'
   final String initialValue;
   final Delegate? delegate;
   final Map<String, dynamic>? firestoreData;
   final void Function(String fieldType, String newValue)? onUpdated;
 
-  const _EditInfoBottomSheet({
+  /// Tests pass a fake; the app uses the real callable.
+  final StaffContactApi? staffContactApi;
+
+  /// TAS-510: tests pass a fake; the app uses [requestStaffEmailChange].
+  final Future<void> Function(String email)? requestEmailChange;
+
+  const EditInfoBottomSheet({
+    super.key,
     required this.fieldType,
     required this.initialValue,
     this.delegate,
     this.firestoreData,
     this.onUpdated,
+    this.staffContactApi,
+    this.requestEmailChange,
   });
 
   @override
-  State<_EditInfoBottomSheet> createState() => _EditInfoBottomSheetState();
+  State<EditInfoBottomSheet> createState() => _EditInfoBottomSheetState();
 }
 
-class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
+class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _controller;
   bool _isLoading = false;
+
+  /// TAS-483: the save failure, shown on the field inside the sheet. A
+  /// snackbar from here lands on the screen under the modal and is hidden.
+  String? _serverError;
 
   @override
   void initState() {
@@ -1311,6 +1357,13 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
   }
 
   Future<void> _updateInfo() async {
+    if (_serverError != null) {
+      // forceErrorText skips the validator and fails validate() until the
+      // field rebuilds without it, so clear it first (retry, same value).
+      setState(() => _serverError = null);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
@@ -1319,23 +1372,19 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
       final isName = widget.fieldType == 'name';
       final isEmail = widget.fieldType == 'email';
 
-      final fbUser = FirebaseAuth.instance.currentUser;
       var storedValue = newValue;
 
       if (isEmail) {
         // TAS-49: the email changes in Firebase Auth only after the user
         // confirms it from the link; the profile then copies it into
         // users/{uid} (staffEmailNeedsSync + updateOwnStaffContact).
-        if (fbUser == null) throw Exception('سجّل الدخول من جديد.');
-        await fbUser.verifyBeforeUpdateEmail(newValue);
+        await (widget.requestEmailChange ?? requestStaffEmailChange)(newValue);
         if (mounted) {
+          final sent = AppLocalizations.of(context)!.staffEmailLinkSentIfFree;
           Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('اتبعت رابط تأكيد على الإيميل الجديد. الإيميل هيتغيّر بعد ما تفتح الرابط.'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          // TAS-510: with email enumeration protection a used address gets
+          // no error and no link, so the text does not promise one.
+          showTashilSnackBar(context, sent);
         }
         return;
       }
@@ -1343,7 +1392,7 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
       if (!isName) {
         // TAS-49: phone goes through the server (uniqueness check). Other
         // users' docs and delegate docs are no longer rewritten from here.
-        storedValue = await StaffContactApi().updatePhone(newValue);
+        storedValue = await (widget.staffContactApi ?? StaffContactApi()).updatePhone(newValue);
       } else {
         final db = FirebaseFirestore.instance;
         final fbUser = FirebaseAuth.instance.currentUser;
@@ -1445,10 +1494,6 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
             try {
               await fbUser.updateDisplayName(newValue);
             } catch (_) {}
-          } else if (isEmail) {
-            try {
-              await fbUser.verifyBeforeUpdateEmail(newValue);
-            } catch (_) {}
           }
         }
       }
@@ -1466,11 +1511,18 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
         // Trigger auth reload
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        showTashilSnackBar(context, e is FirebaseFunctionsException
-                ? staffContactErrorMessage(e)
-                : 'حدث خطأ أثناء التحديث: ${e.toString().replaceAll('Exception: ', '')}');
+        final l10n = AppLocalizations.of(context)!;
+        setState(() => _serverError = switch (e) {
+          FirebaseFunctionsException() => staffContactErrorMessage(e, l10n),
+          // TAS-510: known Auth codes (network, sign in again, ...) get
+          // their own text and no Crashlytics problem number.
+          FirebaseAuthException(:final code) =>
+            staffEmailAuthErrorMessage(code, l10n) ??
+                unexpectedProblemText(e, st, 'updateStaffContact'),
+          _ => unexpectedProblemText(e, st, 'updateStaffContact'),
+        });
       }
     } finally {
       if (mounted) {
@@ -1531,7 +1583,14 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
                   labelText: '$label *',
                   prefixIcon: Icon(icon),
                   border: const OutlineInputBorder(),
+                  // TAS-483: the support number at the end of the
+                  // unexpected-problem text must not be cut off.
+                  errorMaxLines: 3,
                 ),
+                forceErrorText: _serverError,
+                onChanged: (_) {
+                  if (_serverError != null) setState(() => _serverError = null);
+                },
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     if (isName) return AppLocalizations.of(context)!.enterName;
@@ -1591,6 +1650,7 @@ void showUserChangePasswordSheet(
   Delegate? delegate,
   Map<String, dynamic>? firestoreData,
   void Function(String newPassword)? onPasswordChanged,
+  Future<bool> Function(String current, String next)? changePasswordAction,
 }) {
   // Wide web windows get a dialog with the buttons in its footer (TAS-158).
   // Mobile and narrow windows keep the original bottom sheet unchanged.
@@ -1600,6 +1660,7 @@ void showUserChangePasswordSheet(
       delegate: delegate,
       firestoreData: firestoreData,
       onPasswordChanged: onPasswordChanged,
+      changePasswordAction: changePasswordAction,
     );
     return;
   }
@@ -1611,6 +1672,7 @@ void showUserChangePasswordSheet(
       delegate: delegate,
       firestoreData: firestoreData,
       onPasswordChanged: onPasswordChanged ?? (_) {},
+      changePasswordAction: changePasswordAction,
     ),
   );
 }
@@ -1620,6 +1682,7 @@ void _showChangePasswordDialog(
   Delegate? delegate,
   Map<String, dynamic>? firestoreData,
   void Function(String newPassword)? onPasswordChanged,
+  Future<bool> Function(String current, String next)? changePasswordAction,
 }) {
   final l10n = AppLocalizations.of(context)!;
   final formKey = GlobalKey<_ChangePasswordBottomSheetState>();
@@ -1635,6 +1698,7 @@ void _showChangePasswordDialog(
       delegate: delegate,
       firestoreData: firestoreData,
       onPasswordChanged: onPasswordChanged ?? (_) {},
+      changePasswordAction: changePasswordAction,
       inDialog: true,
       busy: busy,
     ),
@@ -1678,6 +1742,11 @@ class _ChangePasswordBottomSheet extends StatefulWidget {
   /// Receives the busy state so the dialog footer can disable its buttons.
   final ValueNotifier<bool>? busy;
 
+  /// TAS-505: tests pass a fake. Changes the password from the current one
+  /// and returns false when the person cancels the two-step code. Null in
+  /// the app: Firebase Auth with the two-step check (TAS-207).
+  final Future<bool> Function(String current, String next)? changePasswordAction;
+
   const _ChangePasswordBottomSheet({
     super.key,
     this.delegate,
@@ -1685,6 +1754,7 @@ class _ChangePasswordBottomSheet extends StatefulWidget {
     this.onPasswordChanged,
     this.inDialog = false,
     this.busy,
+    this.changePasswordAction,
   });
 
   @override
@@ -1702,6 +1772,12 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
 
+  /// TAS-505: the save failure, shown inside the sheet / dialog: on the
+  /// current or new password field, or under the fields.
+  String? _currentError;
+  String? _newError;
+  String? _generalError;
+
   @override
   void dispose() {
     _currentPasswordController.dispose();
@@ -1716,6 +1792,17 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
   }
 
   Future<void> _changePassword() async {
+    if (_currentError != null || _newError != null || _generalError != null) {
+      // forceErrorText skips the validator and fails validate() until the
+      // fields rebuild without it, so clear the errors first (retry).
+      setState(() {
+        _currentError = null;
+        _newError = null;
+        _generalError = null;
+      });
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     if (!_formKey.currentState!.validate()) return;
     _setLoading(true);
 
@@ -1723,44 +1810,12 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       final String currentPass = _currentPasswordController.text.trim();
       final String newPass = _newPasswordController.text.trim();
 
-      final fbUser = FirebaseAuth.instance.currentUser;
-      final email = (fbUser?.email ??
-              widget.firestoreData?['email'] ??
-              widget.delegate?.email ??
-              '')
-          .toString()
-          .trim();
-      if (email.isEmpty) {
-        throw Exception('لا يوجد بريد إلكتروني مرتبط بهذا الحساب');
-      }
-
-      User user;
-      if (fbUser != null && fbUser.email == email) {
-        user = fbUser;
-      } else {
-        final signedIn = await _withTwoStep(
-          () => FirebaseAuth.instance.signInWithEmailAndPassword(
-            email: email,
-            password: currentPass,
-          ),
-        );
-        final signedInUser = signedIn?.user;
-        if (signedIn == null) return;
-        if (signedInUser == null) {
-          throw Exception('كلمة المرور الحالية غير صحيحة');
-        }
-        user = signedInUser;
-      }
-
-      final credential = EmailAuthProvider.credential(
-        email: email,
-        password: currentPass,
+      final done = await (widget.changePasswordAction ?? _firebaseChangePassword)(
+        currentPass,
+        newPass,
       );
-      final reauthed = await _withTwoStep(
-        () => user.reauthenticateWithCredential(credential),
-      );
-      if (reauthed == null) return;
-      await user.updatePassword(newPass);
+      // The two-step code was cancelled: no error.
+      if (!done) return;
 
       widget.onPasswordChanged?.call(newPass);
 
@@ -1768,15 +1823,72 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         Navigator.pop(context);
         showTashilSnackBar(context, AppLocalizations.of(context)!.passwordChanged);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        showTashilSnackBar(context, '${e.toString().replaceAll('Exception: ', '')}');
+        final known = changePasswordErrorFor(e, AppLocalizations.of(context)!);
+        setState(() {
+          switch (known?.field) {
+            case ChangePasswordErrorField.current:
+              _currentError = known!.text;
+            case ChangePasswordErrorField.next:
+              _newError = known!.text;
+            case ChangePasswordErrorField.general:
+            case null:
+              _generalError =
+                  known?.text ?? unexpectedProblemText(e, st, 'changePassword');
+          }
+        });
       }
     } finally {
       if (mounted) {
         _setLoading(false);
       }
     }
+  }
+
+  /// The app's password change: re-authenticates with [currentPass] (and the
+  /// two-step code when the account has one), then sets [newPass]. False
+  /// when the person cancels the code step.
+  Future<bool> _firebaseChangePassword(String currentPass, String newPass) async {
+    final fbUser = FirebaseAuth.instance.currentUser;
+    final email = (fbUser?.email ??
+            widget.firestoreData?['email'] ??
+            widget.delegate?.email ??
+            '')
+        .toString()
+        .trim();
+    if (email.isEmpty) {
+      throw const ChangePasswordException(ChangePasswordFailure.noEmail);
+    }
+
+    User user;
+    if (fbUser != null && fbUser.email == email) {
+      user = fbUser;
+    } else {
+      final signedIn = await _withTwoStep(
+        () => FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: currentPass,
+        ),
+      );
+      if (signedIn == null) return false;
+      final signedInUser = signedIn.user;
+      if (signedInUser == null) {
+        throw const ChangePasswordException(ChangePasswordFailure.wrongCurrent);
+      }
+      user = signedInUser;
+    }
+
+    final credential = EmailAuthProvider.credential(
+      email: email,
+      password: currentPass,
+    );
+    final reauthed = await _withTwoStep(
+      () => user.reauthenticateWithCredential(credential),
+    );
+    if (reauthed == null) return false;
+    await user.updatePassword(newPass);
+    return true;
   }
 
   /// Runs [action]. When the account has two-step verification (TAS-207),
@@ -1791,7 +1903,7 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       if (!mounted) return null;
       final resolver = error.resolver;
       if (totpHint(resolver.hints) == null) {
-        throw Exception(mfaUnsupportedMessage);
+        throw const ChangePasswordException(ChangePasswordFailure.mfaUnsupported);
       }
       UserCredential? resolved;
       final ok = await showTotpCodeSheet(
@@ -1812,10 +1924,14 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
     required VoidCallback onToggleVisibility,
     required String? Function(String?) validator,
     required ColorScheme colorScheme,
+    String? forceErrorText,
+    ValueChanged<String>? onChanged,
   }) {
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
+      forceErrorText: forceErrorText,
+      onChanged: onChanged,
       // TAS-355 (C-08): outlined; the eye button has a tooltip.
       decoration: InputDecoration(
         labelText: '$label *',
@@ -1830,6 +1946,8 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
           onPressed: onToggleVisibility,
         ),
         border: const OutlineInputBorder(),
+        // TAS-505: room for a long message.
+        errorMaxLines: 3,
       ),
       validator: validator,
     );
@@ -1844,6 +1962,8 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         label: AppLocalizations.of(context)!.currentPassword,
         obscureText: _obscureCurrentPassword,
         colorScheme: colorScheme,
+        forceErrorText: _currentError,
+        onChanged: (_) => _clearErrors(current: true),
         onToggleVisibility: () {
           setState(() => _obscureCurrentPassword = !_obscureCurrentPassword);
         },
@@ -1863,6 +1983,8 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         label: AppLocalizations.of(context)!.newPassword,
         obscureText: _obscureNewPassword,
         colorScheme: colorScheme,
+        forceErrorText: _newError,
+        onChanged: (_) => _clearErrors(next: true),
         onToggleVisibility: () {
           setState(() => _obscureNewPassword = !_obscureNewPassword);
         },
@@ -1870,7 +1992,8 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
           if (value == null || value.isEmpty) {
             return AppLocalizations.of(context)!.enterNewPassword;
           }
-          if (value.length < 6) {
+          // TAS-505: the trimmed value is what gets sent.
+          if (value.trim().length < 6) {
             return AppLocalizations.of(context)!.passwordMin6;
           }
           return null;
@@ -1885,6 +2008,7 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         label: AppLocalizations.of(context)!.confirmPassword,
         obscureText: _obscureConfirmPassword,
         colorScheme: colorScheme,
+        onChanged: (_) => _clearErrors(),
         onToggleVisibility: () {
           setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
         },
@@ -1898,7 +2022,30 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
           return null;
         },
       ),
+
+      // TAS-505: a failure that is not about one field (no network, too
+      // many tries, a problem number). Here so the dialog shows it too.
+      if (_generalError != null) ...[
+        const SizedBox(height: TashilSpacing.lg),
+        Text(
+          _generalError!,
+          key: const ValueKey('change_password_error'),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.error),
+        ),
+      ],
     ];
+  }
+
+  /// Typing clears the field's own error and the general one.
+  void _clearErrors({bool current = false, bool next = false}) {
+    final clearCurrent = current && _currentError != null;
+    final clearNext = next && _newError != null;
+    if (!clearCurrent && !clearNext && _generalError == null) return;
+    setState(() {
+      if (clearCurrent) _currentError = null;
+      if (clearNext) _newError = null;
+      _generalError = null;
+    });
   }
 
   @override

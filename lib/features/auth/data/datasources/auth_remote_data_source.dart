@@ -159,8 +159,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'رقم الهاتف أو الرقم القومي غير صحيح',
         );
       case 'account_inactive':
-        return const DelegateAccountInactiveFailure(
+        // TAS-450: the server says why (details.inactiveReason); older
+        // servers send no reason and the generic message stays.
+        return DelegateAccountInactiveFailure(
           'هذا الحساب موقوف حاليًا. يرجى التواصل مع إدارة تسهيل.',
+          delegateInactiveCodeFor(error.details['inactiveReason']),
         );
       case 'id_under_review':
         // TAS-373: a supervisor replaced the ID card; review, not suspension.
@@ -172,11 +175,31 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'تم تجاوز عدد المحاولات. يرجى المحاولة لاحقاً.',
         );
       case 'device_mismatch':
-        return AuthFailure(deviceMismatchMessage(error.details), 'device_mismatch');
+        final at = error.details['requestCreatedAtMs'];
+        return DeviceMismatchFailure(
+          deviceMismatchMessage(error.details),
+          supervisorName: (error.details['supervisorName'] ?? '')
+              .toString()
+              .trim(),
+          supervisorPhone: (error.details['supervisorPhone'] ?? '')
+              .toString()
+              .trim(),
+          requestCreatedAtMs: at is num ? at.toInt() : null,
+        );
       case 'invalid_device':
         return const AuthFailure(
           'تعذر قراءة معرّف هذا الجهاز. أعد فتح التطبيق وحاول مرة أخرى.',
           'invalid_device',
+        );
+      case 'no_network':
+        return const AuthFailure(
+          'مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.',
+          'no_network',
+        );
+      case 'slow_network':
+        return const AuthFailure(
+          'النت بطيء. استنى ثواني وجرّب تاني.',
+          'slow_network',
         );
       case 'invalid_phone':
         return const AuthFailure(
@@ -362,17 +385,20 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } on Failure {
       rethrow;
     } on FirebaseException catch (e) {
-      throw ServerFailure(
-        'فشل في الاتصال بقاعدة البيانات. يرجى التحقق من الاتصال والمحاولة مرة أخرى. (${e.code})',
-      );
+      // TAS-449: no raw code in front of the delegate; the code picks the
+      // message (10.1 «مش قادرين نفتح ده» or 3.18 «فيه مشكلة عندنا»).
+      debugPrint('getDelegatesByPhone: ${e.code}');
+      throw e.code == 'permission-denied'
+          ? const AuthFailure('مش قادرين نفتح ده.', 'permission_denied')
+          : const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
     } catch (e) {
       final errStr = e.toString().toLowerCase();
       if (errStr.contains('timeout')) {
-        throw const ServerFailure('انتهت مهلة الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.');
+        throw const AuthFailure('النت بطيء. استنى ثواني وجرّب تاني.', 'slow_network');
       } else if (errStr.contains('socket') || errStr.contains('network') || errStr.contains('unavailable')) {
-        throw const ServerFailure('تعذر الاتصال بالإنترنت. يرجى التأكد من تشغيل البيانات أو الواي فاي والمحاولة ثانية.');
+        throw const AuthFailure('مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.', 'no_network');
       }
-      throw const ServerFailure('تعذر تسجيل الدخول حالياً. يرجى التأكد من صحة رقم الهاتف والمحاولة ثانية.');
+      throw const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
     }
   }
 

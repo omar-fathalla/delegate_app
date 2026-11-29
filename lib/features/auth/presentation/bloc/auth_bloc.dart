@@ -6,6 +6,7 @@ import 'package:equatable/equatable.dart';
 import 'package:delegate_app/core/config/debug_stall.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/usecases/usecase.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
@@ -110,9 +111,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       SessionManagementService.watchDelegateStatus(
         delegate: delegate,
-        onHeld: (reason) {
+        onHeld: (reason, kind) {
           if (isClosed) return;
-          add(HeldSessionDetected(message: reason));
+          add(HeldSessionDetected(message: reason, messageKind: kind));
         },
       );
     } catch (_) {}
@@ -131,6 +132,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       AuthUnauthenticated(
         message: event.message ?? SessionManagementService.heldSessionMessage,
         fromLogout: true,
+        messageKind: event.messageKind ?? DelegateMessage.accountStopped,
       ),
     );
     try {
@@ -177,6 +179,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           AuthError(
             message: failure.message,
             code: failure is AuthFailure ? failure.code : null,
+            deviceMismatch: failure is DeviceMismatchFailure ? failure : null,
           ),
         );
       },
@@ -497,7 +500,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final session = await sessionCheck(delegate);
     if (!session.isValid) {
       return _AutoLoginDecision(
-        AuthUnauthenticated(message: session.reason),
+        AuthUnauthenticated(
+          message: session.reason,
+          messageKind: session.messageKind,
+          detail: session.adminReason,
+        ),
         logout: true,
       );
     }

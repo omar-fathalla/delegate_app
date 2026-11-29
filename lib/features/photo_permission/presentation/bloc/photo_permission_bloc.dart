@@ -1,3 +1,6 @@
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:bloc/bloc.dart';
@@ -608,8 +611,13 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
 
       // Trigger background sync service when connection is restored
       GetIt.I<SyncManager>().syncPendingPhotos();
-    } catch (e) {
-      emit(PhotoPermissionError(message: 'فشل في حفظ الصورة: $e'));
+    } catch (e, st) {
+      // TAS-451: no raw error text (10.2).
+      emit(
+        PhotoPermissionError(
+          message: unexpectedProblemText(e, st, 'savePhotoOffline'),
+        ),
+      );
     }
   }
 
@@ -638,6 +646,10 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
 
     int processedCount = 0;
     int offlineCount = 0;
+    // TAS-467 (5.4): photos neither uploaded nor saved on the phone.
+    final failedFiles = <File>[];
+    // The last problem number, for the delegate to give support.
+    String? lastProblemCode;
 
     for (int i = 0; i < total; i++) {
       final file = event.imageFiles[i];
@@ -700,8 +712,11 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
 
           offlineCount++;
           processedCount++;
-        } catch (_) {
-          // Continue to attempt saving remaining photos
+        } catch (e, st) {
+          // TAS-467 review: not swallowed any more. Recorded with a problem
+          // number; the camera keeps this photo so it can be sent again.
+          lastProblemCode = reportProblemCode(e, st, 'photoBatchSaveOffline');
+          failedFiles.add(file);
         }
       }
     }
@@ -716,12 +731,26 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       emit(PhotoBatchUploadSuccess(
         uploadedCount: processedCount,
         isOffline: offlineCount > 0,
+        failedFiles: failedFiles,
+        problemCode: lastProblemCode,
       ));
       // Camera and reports use separate factory blocs; notify the
       // reports tab so it reloads even if it missed this state.
       PhotoReportsRefresh.request();
     } else {
-      emit(const PhotoPermissionError(message: 'فشل في رفع وحفظ الصور، يرجى المحاولة مرة أخرى.'));
+      // TAS-467 (5.4): the delegate's message; staff keep [message].
+      // Reaching here means saving ON THE PHONE failed (every upload
+      // failure falls back to it): space or files, not the network.
+      emit(
+        PhotoPermissionError(
+          message: 'فشل في رفع وحفظ الصور، يرجى المحاولة مرة أخرى.',
+          problem: DelegateProblemFailure(
+            'فشل في رفع وحفظ الصور، يرجى المحاولة مرة أخرى.',
+            DelegateMessage.photoUploadFailed,
+            args: {'code': lastProblemCode ?? '-'},
+          ),
+        ),
+      );
     }
   }
 

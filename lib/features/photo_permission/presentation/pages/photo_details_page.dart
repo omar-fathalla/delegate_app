@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -159,8 +160,8 @@ class _PhotoDetailsPageState extends State<PhotoDetailsPage> {
         photoUrl: _photo.photoUrl,
       );
       message = ok ? l10n.photoSavedToGallery : l10n.grantPhotosPermission;
-    } catch (e) {
-      message = l10n.photoSaveFailed(e);
+    } catch (e, st) {
+      message = l10n.photoSaveFailed(reportProblemCode(e, st, 'photoDetailsSave'));
     }
     if (!mounted) return;
     setState(() => _saving = false);

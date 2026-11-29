@@ -29,9 +29,13 @@ import {
   validateLoginInput,
   isStaffAccountRecord,
   deviceMismatchDetails,
+  describeQueryError,
 } from "./delegate_login_logic";
+import {SUPERVISOR_CONTACT_ROLE_SPELLINGS, pickSupervisorContact} from "./supervisor_contact_logic";
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
+// TAS-486: fail-closed delegate lookups.
+import {DelegateLookupFailedError, delegateLookupPlan, runDelegateLookups} from "./delegate_login_logic";
 
 const RATE_LIMIT_COLLECTION = "delegate_login_rate_limits";
 const DEVICE_BINDINGS = "deviceBindings";
@@ -70,7 +74,11 @@ export const delegateLoginV2 = functions
       return await handleDelegateLogin(data);
     } catch (error) {
       if (error instanceof functions.https.HttpsError) throw error;
-      console.error("delegateLoginV2 failed");
+      // TAS-486: a failed lookup was already logged with its code; other
+      // errors log only the code (never error.message).
+      if (!(error instanceof DelegateLookupFailedError)) {
+        console.error("delegateLoginV2 failed", describeQueryError(error));
+      }
       throw new functions.https.HttpsError(
         "internal",
         "Sign-in is temporarily unavailable.",
@@ -149,7 +157,10 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     throw new functions.https.HttpsError(
       "permission-denied",
       "This delegate account cannot sign in.",
-      { reason: decision.idReview ? "id_under_review" : "account_inactive" },
+      decision.idReview ?
+        { reason: "id_under_review" } :
+        // TAS-450: reason stays account_inactive for older app builds.
+        { reason: "account_inactive", inactiveReason: decision.inactiveReason },
     );
   }
 
@@ -157,6 +168,20 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     (candidate) => decision.ids.indexOf(candidate.id) !== -1,
   );
   const uid = stableDelegateAuthUid(decision.primary.id);
+  // TAS-22 (hotfix live on prod since 2026-11-20): never mint a token for,
+  // or overwrite the claims of, a staff account whose uid was planted as a
+  // delegate doc id. TAS-476: checked before the device binding, so a refused
+  // attempt writes no binding, files no unbind request, consumes no approved
+  // request and returns no supervisor details. It always counts as a failure.
+  if (await isStaffAccount(uid)) {
+    await writeFailure(phoneKey);
+    console.error("delegateLoginV2 refused: delegate id collides with a staff account", decision.primary.id);
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "This delegate account cannot sign in.",
+      { reason: "account_inactive" },
+    );
+  }
   const deviceDecision = await enforceDeviceBinding({
     uid,
     primary: decision.primary,
@@ -180,7 +205,11 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       "failed-precondition",
       "This account is bound to another device.",
       // TAS-367: who to call and how long the request has waited.
-      deviceMismatchDetails(decision.primary, deviceDecision.requestCreatedAtMs),
+      // TAS-457: the phone comes from the company's supervisor / HR account.
+      deviceMismatchDetails(
+        await mismatchContact(decision.primary),
+        deviceDecision.requestCreatedAtMs,
+      ),
     );
   }
 
@@ -192,19 +221,6 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   );
   const otpEnforcement = await readOtpEnforcementEnabled();
   const claims = applyOtpEnforcementClaims(baseClaims, otpEnforcement);
-
-  // TAS-22 (hotfix live on prod since 2026-11-20): never mint a token for,
-  // or overwrite the claims of, a staff account whose uid was planted as a
-  // delegate doc id.
-  if (await isStaffAccount(uid)) {
-    await writeFailure(phoneKey);
-    console.error("delegateLoginV2 refused: delegate id collides with a staff account", decision.primary.id);
-    throw new functions.https.HttpsError(
-      "permission-denied",
-      "This delegate account cannot sign in.",
-      { reason: "account_inactive" },
-    );
-  }
 
   try {
     // TAS-303: create the Auth user on the first login so the claims are
@@ -227,6 +243,42 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     delegateIds: decision.ids,
     otpRequired: otpEnforcement,
   };
+}
+
+/**
+ * TAS-457: the company supervisor / HR a delegate locked on a new device
+ * should call. Read only on the mismatch path; any error keeps the old
+ * answer (the name on the delegate doc, no phone) so sign-in never breaks.
+ */
+async function mismatchContact(
+  primary: DelegateCandidate,
+): Promise<{supervisorName?: string; supervisorPhone?: string}> {
+  const fallback = {supervisorName: primary.supervisorName, supervisorPhone: primary.supervisorPhone};
+  if (!primary.companyId) return fallback;
+  try {
+    const users = admin.firestore().collection("users");
+    const [byUid, byId] = await Promise.all([
+      // Staff roles only: delegates live in users too, and a big company
+      // would fill the limit with them (Grok review). The limit is a guard.
+      users.where("companyUID", "==", primary.companyId)
+        .where("role", "in", SUPERVISOR_CONTACT_ROLE_SPELLINGS).limit(50).get(),
+      users.where("companyId", "==", primary.companyId)
+        .where("role", "in", SUPERVISOR_CONTACT_ROLE_SPELLINGS).limit(50).get(),
+    ]);
+    const docs = [...byUid.docs, ...byId.docs].map((doc) => ({id: doc.id, data: doc.data()}));
+    const contact = pickSupervisorContact(docs, primary.supervisorName ?? "");
+    if (!contact) {
+      // Grok review on f8fa6269: a stored role spelling outside the list
+      // would fall back silently. Counts only: no names, no phones.
+      console.log("delegateLoginV2 supervisor contact not found", primary.id, {staffDocs: docs.length});
+      return fallback;
+    }
+    return {supervisorName: contact.name || primary.supervisorName, supervisorPhone: contact.phone};
+  } catch (error) {
+    // TAS-466 rule: the code only, never the error text (it can echo the phone or ID).
+    console.error("delegateLoginV2 supervisor contact lookup failed", primary.id, describeQueryError(error));
+    return fallback;
+  }
 }
 
 /** Server switch. Missing doc / read error => false so login stays open. */
@@ -452,8 +504,8 @@ async function loadOpenUnbindRequests(
         createdAtMs: createdAtMillis(doc.data().createdAt),
       }))
       .filter((request) => request.status === "pending" || request.status === "approved");
-  } catch {
-    console.error("delegateLoginV2 unbind lookup failed");
+  } catch (error) {
+    console.error("delegateLoginV2 unbind lookup failed", describeQueryError(error));
     return [];
   }
 }
@@ -566,67 +618,28 @@ async function findCandidates(
   return candidates;
 }
 
+// TAS-486: any failed lookup throws DelegateLookupFailedError (fail closed).
+// It is thrown inside findCandidates, before writeFailure, so a server fault
+// never counts as a wrong attempt, and the catch in delegateLoginV2 answers
+// internal + reason "unavailable" ("try again"), not bad_credentials.
 async function queryDelegates(
   variants: string[],
   nationalId: string,
 ): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const normalizedNationalId = normalizeNationalId(nationalId);
-  const merged = await mergeDelegateLookupDocs([
-    ...(await paginatedDelegatesPhoneField("phoneNumber", variants)),
-    ...(await paginatedDelegatesPhoneField("phone", variants)),
-    ...(await paginatedDelegatesEqual("nationalityID", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("nationalId", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("nationalID", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("nationalityId", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("national_id", normalizedNationalId)),
-    ...(await paginatedDelegatesEqual("idNumber", normalizedNationalId)),
-  ]);
-  return merged;
-}
-
-async function mergeDelegateLookupDocs(
-  docs: admin.firestore.QueryDocumentSnapshot[],
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const byPath = new Map<string, admin.firestore.QueryDocumentSnapshot>();
-  for (const doc of docs) {
-    byPath.set(doc.ref.path, doc);
-  }
-  return Array.from(byPath.values());
-}
-
-async function paginatedDelegatesPhoneField(
-  field: string,
-  values: string[],
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const out: admin.firestore.QueryDocumentSnapshot[] = [];
-  for (const value of new Set(values.filter((entry) => entry))) {
-    out.push(...(await paginatedDelegatesEqual(field, value)));
-  }
-  return out;
-}
-
-async function paginatedDelegatesEqual(
-  field: string,
-  value: string,
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  if (!value) return [];
-  const out: admin.firestore.QueryDocumentSnapshot[] = [];
   const db = admin.firestore();
-  try {
-    let last: admin.firestore.QueryDocumentSnapshot | undefined;
-    for (;;) {
+  const docs = await runDelegateLookups<admin.firestore.QueryDocumentSnapshot>(
+    delegateLookupPlan(variants, normalizeNationalId(nationalId)),
+    async (field, value, startAfter) => {
       let query: admin.firestore.Query = db.collectionGroup("delegates")
         .where(field, "==", value)
         .orderBy(admin.firestore.FieldPath.documentId())
         .limit(DELEGATE_LOGIN_LOOKUP_PAGE_SIZE);
-      if (last) query = query.startAfter(last);
-      const snap = await query.get();
-      out.push(...snap.docs);
-      if (snap.empty || snap.size < DELEGATE_LOGIN_LOOKUP_PAGE_SIZE) break;
-      last = snap.docs[snap.docs.length - 1];
-    }
-  } catch (error) {
-    console.error("delegateLoginV2 query failed", field);
-  }
-  return out;
+      if (startAfter) query = query.startAfter(startAfter);
+      return (await query.get()).docs;
+    },
+    DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
+  );
+  const byPath = new Map<string, admin.firestore.QueryDocumentSnapshot>();
+  for (const doc of docs) byPath.set(doc.ref.path, doc);
+  return Array.from(byPath.values());
 }

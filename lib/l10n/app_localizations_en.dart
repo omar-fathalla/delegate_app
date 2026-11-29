@@ -998,6 +998,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roleSupervisor => 'Supervisor';
 
   @override
+  String get liveTrackingTitle => 'Live Tracking';
+
+  @override
+  String departmentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count departments',
+      one: '1 department',
+      zero: 'No departments',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dutiesGuideOrgAdmin => 'Your core responsibilities:';
+
+  @override
+  String get dutiesGuideCompanySupervisor => 'Your core responsibilities:';
+
+  @override
+  String get routeNotFoundTitle => 'Page not found';
+
+  @override
+  String get routeNotFoundBody =>
+      'This link is old or wrong. Go back to the home page and continue from there.';
+
+  @override
+  String get backToHome => 'Back to home';
+
+  @override
+  String get taskNotFound => 'This task does not exist or was deleted.';
+
+  @override
+  String get prescribedActionLabel => 'Action in the schedule';
+
+  @override
+  String get incidentDetailsHint =>
+      'Describe what happened. The delegate receives this text as the reason for the penalty.';
+
+  @override
   String get roleCompanyAdmin => 'Company admin';
 
   @override
@@ -1397,8 +1438,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String logoutFailed(Object error) {
-    return 'Couldn\'t log out: $error';
+  String logoutFailed(String code) {
+    return 'Couldn\'t log out. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -1869,6 +1910,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attEarlyCheckOutCancel => 'Stay checked in';
 
   @override
+  String get attOutsideCheckOutTitle => 'You are away from the branch';
+
+  @override
+  String attOutsideCheckOutBody(int meters) {
+    return 'Your check-out will be saved, but your supervisor will see it was outside the branch ($meters m).';
+  }
+
+  @override
+  String get attOutsideCheckOutBodyNoDistance =>
+      'Your check-out will be saved, but your supervisor will see it was outside the branch.';
+
+  @override
+  String get attOutsideCheckOutConfirm => 'Check out';
+
+  @override
+  String get attOutsideCheckOutCancel => 'Cancel';
+
+  @override
   String get attLocationUnavailable =>
       'Couldn\'t get your location. Turn on GPS.';
 
@@ -1954,16 +2013,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profilePhotoUpdated => 'Profile photo updated';
 
   @override
-  String photoUploadFailed(Object error) {
-    return 'Couldn\'t upload the photo: $error';
+  String photoUploadFailed(String code) {
+    return 'Couldn\'t upload the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
   String get profilePhotoDeleted => 'Profile photo deleted';
 
   @override
-  String photoDeleteFailed(Object error) {
-    return 'Couldn\'t remove the photo: $error';
+  String photoDeleteFailed(String code) {
+    return 'Couldn\'t remove the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2241,8 +2300,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskDeleted => 'Task deleted';
 
   @override
-  String taskDeleteFailed(Object error) {
-    return 'Couldn\'t delete the task: $error';
+  String taskDeleteFailed(String code) {
+    return 'Couldn\'t delete the task. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2377,8 +2436,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow photo access in your phone settings.';
 
   @override
-  String photoSaveFailed(Object error) {
-    return 'Couldn\'t save the photo: $error';
+  String photoSaveFailed(String code) {
+    return 'Couldn\'t save the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2403,8 +2462,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delegateCommentField => 'Delegate\'s comment';
 
   @override
-  String cameraOpenFailed(Object error) {
-    return 'Couldn\'t open the camera: $error';
+  String cameraOpenFailed(String code) {
+    return 'Couldn\'t open the camera. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2741,8 +2800,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String cancelRequestFailed(Object error) {
-    return 'Couldn\'t cancel the request: $error';
+  String cancelRequestFailed(String code) {
+    return 'Couldn\'t cancel the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2817,8 +2876,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your request was sent to your supervisor and is pending review.';
 
   @override
-  String sendRequestFailed(Object error) {
-    return 'Couldn\'t send the request: $error';
+  String sendRequestFailed(String code) {
+    return 'Couldn\'t send the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -3225,6 +3284,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Security alert: this account is bound to another device';
 
   @override
+  String deviceLockSupervisorName(String name) {
+    return 'Supervisor: $name';
+  }
+
+  @override
+  String deviceLockSupervisorPhone(String phone) {
+    return 'Phone: $phone';
+  }
+
+  @override
+  String deviceLockWaitingHours(int hours) {
+    return 'The request has waited $hours hours';
+  }
+
+  @override
+  String get deviceLockCallSupervisor => 'Call the supervisor';
+
+  @override
+  String get deviceLockCallSupport => 'Call technical support';
+
+  @override
   String get deviceLockPendingUnbindButton => 'Unbind request pending review';
 
   @override
@@ -3241,8 +3321,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not identify the delegate to send the request';
 
   @override
-  String deviceLockSendError(String error) {
-    return 'Could not send the request: $error';
+  String deviceLockSendError(String code) {
+    return 'Could not send the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -3462,4 +3542,330 @@ class AppLocalizationsEn extends AppLocalizations {
   String logoutPendingAttendanceWarning(int count) {
     return 'Wait! $count attendance records are still on this phone and not sent. If you log out now they will only be sent when you log in again with the same account, so wait for the network.';
   }
+
+  @override
+  String get homeChainsSheetTitle => 'Your chains and branches';
+
+  @override
+  String homeChainBranchesTitle(String chain) {
+    return '$chain branches';
+  }
+
+  @override
+  String get homeChainChipHint => 'Show chains and branches';
+
+  @override
+  String get homeSearchChains => 'Search chains';
+
+  @override
+  String get homeSearchBranches => 'Search branches';
+
+  @override
+  String homeBranchesCount(int count) {
+    return '$count branches';
+  }
+
+  @override
+  String get homeNoBranches => 'No branches are registered for this chain';
+
+  @override
+  String get homeBranchesLoadFailed =>
+      'Branches did not load. Check your connection and try again';
+
+  @override
+  String get homeNoSearchResults => 'No results';
+
+  @override
+  String get homeCurrentChain => 'Current chain';
+
+  @override
+  String get delegateMsgBadCredentialsTitle => 'The details don\'t match';
+
+  @override
+  String get delegateMsgBadCredentialsBody =>
+      'Check the mobile number your company registered and your 14-digit national ID. If you don\'t remember the number, your supervisor knows it';
+
+  @override
+  String get delegateMsgTooManyAttemptsTitle => 'Wait a little';
+
+  @override
+  String get delegateMsgTooManyAttemptsBody =>
+      'You tried several times with wrong details, so sign-in is paused to protect your account. Try again in 15 minutes';
+
+  @override
+  String get delegateMsgNoInternetTitle => 'No internet';
+
+  @override
+  String get delegateMsgNoInternetBody =>
+      'Signing in needs the internet. Turn on mobile data or Wi-Fi and try again';
+
+  @override
+  String get delegateMsgServerDownTitle => 'Something is wrong on our side';
+
+  @override
+  String get delegateMsgServerDownBody =>
+      'It\'s not you. Try again in a minute';
+
+  @override
+  String get delegateMsgSlowNetworkTitle => 'Slow connection';
+
+  @override
+  String get delegateMsgSlowNetworkBody => 'Wait a few seconds and try again';
+
+  @override
+  String get delegateMsgPendingReviewTitle =>
+      'Your account is still under review';
+
+  @override
+  String get delegateMsgPendingReviewBody =>
+      'Your company added you and the administration is still reviewing your papers. You will get a notification once it is active';
+
+  @override
+  String get delegateMsgSuspendedTitle => 'Your account is suspended';
+
+  @override
+  String get delegateMsgSuspendedBody =>
+      'The administration suspended your account. Ask your supervisor for the reason';
+
+  @override
+  String get delegateMsgSubscriptionExpiredTitle =>
+      'Your company\'s subscription ended';
+
+  @override
+  String get delegateMsgSubscriptionExpiredBody =>
+      'Your account is not stopped because of you. The company needs to renew; you can sign in as soon as it pays';
+
+  @override
+  String get delegateMsgBillingCycleTitle =>
+      'Your account is waiting for renewal';
+
+  @override
+  String get delegateMsgBillingCycleBody =>
+      'The chain started a new period and your company has to renew you. Talk to your supervisor';
+
+  @override
+  String get delegateMsgRejectedTitle => 'Your registration was rejected';
+
+  @override
+  String get delegateMsgRejectedBody =>
+      'The administration rejected the request. Your supervisor can tell you why and apply again';
+
+  @override
+  String get delegateMsgAccountStoppedTitle => 'Your account is on hold';
+
+  @override
+  String get delegateMsgAccountStoppedBody =>
+      'Your account is not active right now. Ask your supervisor for the reason';
+
+  @override
+  String get delegateMsgSignInAgainTitle => 'You need to sign in again';
+
+  @override
+  String get delegateMsgSignInAgainBody =>
+      'There was a system update. Sign in with the same mobile number and national ID';
+
+  @override
+  String get delegateMsgDeviceUnreadableTitle => 'A problem with this phone';
+
+  @override
+  String get delegateMsgDeviceUnreadableBody =>
+      'Close the app completely and open it again. If it keeps happening, call support';
+
+  @override
+  String get delegateMsgNotAllowedTitle => 'We can\'t open this';
+
+  @override
+  String get delegateMsgNotAllowedBody =>
+      'Your account may have changed. Sign out and in again; if it keeps happening, call support';
+
+  @override
+  String get delegateMsgUnexpectedTitle => 'Something went wrong';
+
+  @override
+  String delegateMsgUnexpectedBody(String code) {
+    return 'Try again. If it keeps happening, call support and give them the number $code';
+  }
+
+  @override
+  String get delegateMsgActionRetry => 'Try again';
+
+  @override
+  String get delegateMsgActionContactSupervisor => 'Call your supervisor';
+
+  @override
+  String get delegateMsgActionContactSupport => 'Call support';
+
+  @override
+  String get delegateMsgActionSignInAgain => 'Sign in again';
+
+  @override
+  String get delegateMsgActionOk => 'OK';
+
+  @override
+  String get delegateMsgPhotoUploadFailedTitle => 'Photos not saved';
+
+  @override
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
+  }
+
+  @override
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos were not saved',
+      one: '1 photo was not saved',
+    );
+    return '$_temp0 and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
+  }
+
+  @override
+  String get delegateMsgLocationOffTitle => 'Location is off';
+
+  @override
+  String get delegateMsgLocationOffBody =>
+      'Turn on Location on your phone so we know you are at the branch';
+
+  @override
+  String get delegateMsgLocationDeniedTitle => 'App location access is off';
+
+  @override
+  String get delegateMsgLocationDeniedBody =>
+      'Open Settings → Tashil → Location and choose “Always” or “While using the app”';
+
+  @override
+  String get delegateMsgFakeLocationTitle => 'An app is changing your location';
+
+  @override
+  String get delegateMsgFakeLocationBody =>
+      'We found an app that changes your location, so attendance was not saved. Close or remove it and try again. (The attempt was logged for the administration)';
+
+  @override
+  String delegateMsgActiveElsewhereTitle(String branch) {
+    return 'Still checked in at $branch';
+  }
+
+  @override
+  String delegateMsgActiveElsewhereBody(String branch) {
+    return 'Check out of $branch first, then check in here';
+  }
+
+  @override
+  String get delegateMsgSameBranchTodayTitle => 'You checked in here today';
+
+  @override
+  String get delegateMsgSameBranchTodayBody =>
+      'You cannot check in at the same branch twice a day. If this is wrong, call your supervisor';
+
+  @override
+  String get delegateMsgAlreadyCheckedInTitle => 'You are already checked in';
+
+  @override
+  String get delegateMsgAlreadyCheckedInBody =>
+      'Your attendance at this branch is saved and the session is still open';
+
+  @override
+  String get delegateMsgNotBranchCodeTitle => 'This is not a branch code';
+
+  @override
+  String get delegateMsgNotBranchCodeBody =>
+      'Scan the code posted at your branch';
+
+  @override
+  String get delegateMsgBranchLocationMissingTitle =>
+      'The branch location is missing';
+
+  @override
+  String delegateMsgBranchLocationMissingBody(String branch) {
+    return 'We do not have the location of $branch, so we cannot save your attendance. Ask your supervisor to record it';
+  }
+
+  @override
+  String get delegateMsgAttendanceFailedTitle => 'Attendance was not saved';
+
+  @override
+  String delegateMsgAttendanceFailedBody(String code) {
+    return 'Something went wrong. Try again; if it keeps happening, ask your supervisor to record it. (Problem number: $code)';
+  }
+
+  @override
+  String get delegateMsgTaskUpdateFailedTitle => 'The update was not saved';
+
+  @override
+  String get delegateMsgTaskUpdateFailedBody =>
+      'Check your internet and try again';
+
+  @override
+  String get delegateMsgDocUploadFailedTitle => 'The photo did not upload';
+
+  @override
+  String get delegateMsgDocUploadFailedBody =>
+      'Check your internet and try again';
+
+  @override
+  String get delegateMsgDocStorageDeniedTitle => 'We cannot save the photo';
+
+  @override
+  String get delegateMsgDocStorageDeniedBody =>
+      'The problem is on our side, not yours. Call support';
+
+  @override
+  String get delegateMsgActionOpenSettings => 'Open settings';
+
+  @override
+  String get staffContactPhoneTaken =>
+      'This number is registered to another account.';
+
+  @override
+  String get staffContactBadPhone => 'Enter a valid Egyptian mobile number.';
+
+  @override
+  String get staffContactStaffOnly => 'Only staff can change the number here.';
+
+  @override
+  String get staffContactNoConnection =>
+      'No connection to the server, try again.';
+
+  @override
+  String get staffContactUpdateFailed =>
+      'Something went wrong while updating, try again.';
+
+  @override
+  String get staffEmailLinkSentIfFree =>
+      'If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.';
+
+  @override
+  String get staffSignInAgain =>
+      'For your account\'s safety, sign out, sign in again, then try again.';
+
+  @override
+  String get staffEmailTooManyRequests =>
+      'Too many attempts. Wait a little and try again.';
+
+  @override
+  String get staffEmailAlreadyInUse => 'This email is used by another account.';
+
+  @override
+  String get staffContactRateLimited =>
+      'Too many attempts. Try again in an hour.';
+
+  @override
+  String get changePasswordWrongCurrent => 'The current password is wrong.';
+
+  @override
+  String get changePasswordTooMany =>
+      'Too many wrong attempts. Wait a little and try again.';
+
+  @override
+  String get changePasswordSignInAgain =>
+      'For your account\'s safety, sign out, sign in again, then try again.';
+
+  @override
+  String get changePasswordNoEmail =>
+      'This account has no email, so its password cannot be changed here. Contact support.';
+
+  @override
+  String get changePasswordMfaUnsupported =>
+      'Two-step verification on this account uses a method the app does not support. Contact support.';
 }

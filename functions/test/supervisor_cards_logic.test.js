@@ -1,7 +1,7 @@
 // TAS-55: a delegate gets only name / phone / email / photo of its supervisors.
 const {describe, test} = require("node:test");
 const assert = require("node:assert/strict");
-const {parseScope, toCard, cardsFrom, isDenial} = require("../lib/supervisor_cards_logic");
+const {parseScope, toCard, cardsFrom, isDenial, companySupervisorDocs} = require("../lib/supervisor_cards_logic");
 
 const tok = {role: "delegate", orgId: "o1", companyId: "c1"};
 
@@ -58,5 +58,47 @@ describe("cardsFrom", () => {
       {id: "s3", data: {fullName: "س3", phoneNumber: "01000000004"}},
     ]);
     assert.deepEqual(cards.map((c) => c.uid), ["s1", "s3"]);
+  });
+});
+
+// TAS-434: the cards come from the company's staff, never from a delegate
+// whose position is Supervisor.
+describe("companySupervisorDocs", () => {
+  test("keeps company supervisor / admin staff, drops delegates and other roles", () => {
+    const docs = companySupervisorDocs([
+      {id: "sup", data: {role: "supervisor", companyUID: "c1"}},
+      {id: "adm", data: {role: "company-admin", companyUID: "c1"}},
+      {id: "adm", data: {role: "company-admin", companyId: "c1"}},
+      {id: "d-pos", data: {role: "delegate", position: "Supervisor"}},
+      {id: "d-noRole", data: {position: "Supervisor"}},
+      {id: "hr", data: {role: "hr"}},
+      {id: "acc", data: {role: "accountant"}},
+      {id: "off", data: {role: "supervisor", isActive: false}},
+    ]);
+    assert.deepEqual(docs.map((d) => d.id), ["sup", "adm"]);
+  });
+  test("cards from staff keep only the allowed fields", () => {
+    const cards = cardsFrom("me", companySupervisorDocs([
+      {id: "sup", data: {role: "supervisor", fullName: "مشرف الشركة", phoneNumber: "01000000010",
+        email: "s@example.test", nationalID: "29001010000000", status: "active"}},
+      {id: "gone", data: {role: "supervisor", fullName: "موقوف", status: "suspended"}},
+    ]));
+    assert.deepEqual(cards, [{uid: "sup", displayName: "مشرف الشركة", phoneNumber: "01000000010",
+      email: "s@example.test", photoUrl: ""}]);
+  });
+});
+
+// TAS-490: staff accounts are "approved" on tashil-dev / prod; they must show.
+describe("cardsFrom with staff statuses", () => {
+  test("approved / active / no status show; stopped ones do not", () => {
+    const cards = cardsFrom("me", [
+      {id: "ok-approved", data: {fullName: "أ", phoneNumber: "01000000021", status: "approved"}},
+      {id: "ok-active", data: {fullName: "ب", phoneNumber: "01000000022", status: "active"}},
+      {id: "ok-none", data: {fullName: "ج", phoneNumber: "01000000023"}},
+      {id: "off-suspended", data: {fullName: "د", phoneNumber: "01000000024", status: "suspended"}},
+      {id: "off-rejected", data: {fullName: "ه", phoneNumber: "01000000025", status: "rejected"}},
+      {id: "off-flag", data: {fullName: "و", phoneNumber: "01000000026", status: "approved", isActive: false}},
+    ]);
+    assert.deepEqual(cards.map((c) => c.uid), ["ok-approved", "ok-active", "ok-none"]);
   });
 });

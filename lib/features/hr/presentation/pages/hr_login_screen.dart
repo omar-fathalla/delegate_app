@@ -91,7 +91,11 @@ class _HrLoginScreenState extends State<HrLoginScreen>
             );
           } else if (state is AuthError) {
             if (state.code == 'device_mismatch') {
-              DeviceLockDialog.show(context, requestAlreadyFiled: true);
+              DeviceLockDialog.show(
+                context,
+                requestAlreadyFiled: true,
+                mismatch: state.deviceMismatch,
+              );
             } else {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -576,16 +580,17 @@ class _HrLoginScreenState extends State<HrLoginScreen>
     showModalBottomSheet(
       context: blocContext,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      // TAS-438: background, corners and clipping from bottomSheetTheme; a
+      // mandatory sheet, so no drag and no handle.
       isDismissible: false,
       enableDrag: false,
+      clipBehavior: Clip.antiAlias,
       builder: (sheetContext) {
         final sorted = sortedByOrganizationName(
           delegates,
           (Delegate d) => d.organizationName,
         );
         return OrganizationSelectorSheet(
-          topRadius: HrRadius.pill,
           itemCount: sorted.length,
           itemBuilder: (_, i) => _buildOrgCard(
             blocContext,
@@ -594,17 +599,6 @@ class _HrLoginScreenState extends State<HrLoginScreen>
             rememberMe: rememberMe,
           ),
           header: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
             Text(
               isArabic ? 'اختر المنظمة' : 'Select Organization',
               style: TextStyle(
@@ -636,68 +630,19 @@ class _HrLoginScreenState extends State<HrLoginScreen>
     required Delegate delegate,
     required bool rememberMe,
   }) {
-    final colorScheme = Theme.of(blocContext).colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(HrRadius.card),
-        onTap: () {
-          Navigator.pop(sheetContext);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            BlocProvider.of<AuthBloc>(blocContext).add(
-              OrganizationSelected(delegate: delegate, rememberMe: rememberMe),
-            );
-          });
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(HrRadius.card),
-                ),
-                child: Icon(
-                  Icons.business_rounded,
-                  color: colorScheme.onPrimaryContainer,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      delegate.organizationName,
-                      style: TextStyle(
-                        fontSize: HrFont.titleMedium,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      delegate.companyName,
-                      style: TextStyle(
-                        fontSize: HrFont.body,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
+    // TAS-438: shared m3-kit card (same as the delegate login).
+    return OrganizationCard(
+      organizationName: delegate.organizationName,
+      companyName: delegate.companyName,
+      onTap: () {
+        Navigator.pop(sheetContext);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          BlocProvider.of<AuthBloc>(blocContext).add(
+            OrganizationSelected(delegate: delegate, rememberMe: rememberMe),
+          );
+        });
+      },
     );
   }
 }

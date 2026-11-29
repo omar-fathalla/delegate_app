@@ -321,4 +321,53 @@ void main() {
       expect(history.single.branchOrganizationUID, 'org_b');
     });
   });
+
+  // TAS-451 review (Codex 2): the check-out is saved; an old check-in log
+  // without location / timestamp must still return a model, not a failure.
+  test('checkOut of an old log without location or timestamp still succeeds', () async {
+    final ref = fakeFirestore.collection(kAttendanceCollection).doc('old-log');
+    await ref.set({
+      'delegateId': 'user1',
+      'organizationId': 'org1',
+      'type': 'check_in',
+      'branchName': 'branchA',
+    });
+    final result = await dataSource.checkOut('old-log', 'org1', 11.0, 21.0);
+    expect(result.id, 'old-log');
+    expect(result.checkOutTime, isNotNull);
+    final saved = await ref.get();
+    expect(saved.data()!['checkOutTime'], isNotNull);
+    final outs = await fakeFirestore
+        .collection(kAttendanceCollection)
+        .where('type', isEqualTo: 'check_out')
+        .get();
+    expect(outs.docs.length, 1);
+  });
+
+  // TAS-467 (Grok on #639): the retry path, a check-out that already landed.
+  test('a landed check-out of an old log without timestamp/location returns a model, no new record', () async {
+    final ref = fakeFirestore.collection(kAttendanceCollection).doc('old-log');
+    await ref.set({
+      'delegateId': 'user1',
+      'organizationId': 'org1',
+      'type': 'check_in',
+      'checkOutTime': Timestamp.now(),
+      'checkOutDocId': 'old-log_out',
+    });
+    final result = await dataSource.checkOut('old-log', 'org1', 11.0, 21.0);
+    expect(result.id, 'old-log');
+    expect(result.checkInTime, result.checkOutTime);
+    final outs = await fakeFirestore
+        .collection(kAttendanceCollection)
+        .where('type', isEqualTo: 'check_out')
+        .get();
+    expect(outs.docs, isEmpty);
+  });
+
+  test('checkInCoord reads only a map of numbers', () {
+    expect(checkInCoord({'location': {'latitude': 30.1}}, 'latitude'), 30.1);
+    expect(checkInCoord({'location': const GeoPoint(30, 31)}, 'latitude'), isNull);
+    expect(checkInCoord({'location': {'latitude': 'x'}}, 'latitude'), isNull);
+    expect(checkInCoord({}, 'latitude'), isNull);
+  });
 }

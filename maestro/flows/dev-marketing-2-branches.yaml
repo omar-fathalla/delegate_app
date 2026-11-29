@@ -31,6 +31,9 @@ appId: com.tashil.delegate.dev
     timeout: 15000
 - assertNotVisible: ".*Fake Delegate alpha 1.*"
 - tapOn: "مسح البحث"
+# TAS-403: one hideKeyboard after the search only. Clearing / tapping
+# outside drops the focus, so no dialog below may bring the keyboard back
+# (the old hideKeyboard before every tap hid that bug).
 - hideKeyboard
 
 # Floor status sheet (long press): mark missing, then reset.
@@ -42,7 +45,6 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "غير متواجد"
     timeout: 15000
-- hideKeyboard
 - longPressOn: "غير متواجد"
 - extendedWaitUntil:
     visible: "إعادة تعيين.*"
@@ -51,27 +53,46 @@ appId: com.tashil.delegate.dev
 - assertNotVisible: "غير متواجد"
 
 # Call the delegate's supervisor: the sheet, copy the number, close.
-- hideKeyboard
 - tapOn: "اتصال بمشرف المندوب"
 - extendedWaitUntil:
     visible: "الاتصال بمشرف المندوب|لا يوجد رقم هاتف مسجل لمشرف هذا المندوب"
     timeout: 30000
+# TAS-431: the sheet with a phone has no «إغلاق» button (only the no-phone
+# sheet does, branch_home_screen.dart). Close it with its own step, not with
+# hideKeyboard's back: on the API 36 emulator that back closed the sheet,
+# Flutter gave focus back to the search field and the keyboard opened again,
+# so hideKeyboard failed. Android: back (what the M31 run always did);
+# iOS has no back, so tap the scrim above the sheet.
 - runFlow:
     when:
       visible: "نسخ الرقم"
     commands:
       - tapOn: "نسخ الرقم"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - back
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn:
+                point: "50%,6%"
+      - extendedWaitUntil:
+          notVisible: "نسخ الرقم"
+          timeout: 10000
 - runFlow:
     when:
       visible: "إغلاق"
     commands:
       - tapOn: "إغلاق"
+- waitForAnimationToEnd
 
 # Delegate row opens the read-only attendance history. TAS-410: a seeded
 # delegate (seed-marketing-journey-data.js checks in alpha-1, alpha-2 and
 # beta-1 every run); beta 2 has no seeded check-in and was only there by
 # chance.
-- hideKeyboard
 - scrollUntilVisible:
     element: ".*Fake Delegate beta 1.*"
     direction: DOWN
@@ -86,7 +107,6 @@ appId: com.tashil.delegate.dev
     timeout: 30000
 
 # Branch menu: Excel export modal (cancel here; the share sheet is Patrol's).
-- hideKeyboard
 - tapOn: "خيارات الفرع"
 - tapOn: "تصدير كشف الفرع \\(Excel\\)"
 - extendedWaitUntil:
@@ -96,7 +116,6 @@ appId: com.tashil.delegate.dev
 - tapOn: "إلغاء"
 
 # Date: pick another day in the picker, then «اليوم» brings today back.
-- hideKeyboard
 - tapOn: ".*نوفمبر|.*ديسمبر|.*يناير|.*فبراير|.*مارس|.*أبريل|.*مايو|.*يونيو|.*يوليو|.*أغسطس|.*سبتمبر|.*أكتوبر"
 - extendedWaitUntil:
     visible: "حسنًا|OK"
@@ -112,7 +131,6 @@ appId: com.tashil.delegate.dev
     timeout: 30000
 
 # Remove the branch, then add it back.
-- hideKeyboard
 - tapOn: "خيارات الفرع"
 - tapOn: "إزالة الفرع من القائمة"
 - extendedWaitUntil:

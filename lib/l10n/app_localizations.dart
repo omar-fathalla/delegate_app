@@ -1952,6 +1952,66 @@ abstract class AppLocalizations {
   /// **'Supervisor'**
   String get roleSupervisor;
 
+  /// TAS-433 title of the live delegate tracking screen and its menu items
+  ///
+  /// In en, this message translates to:
+  /// **'Live Tracking'**
+  String get liveTrackingTitle;
+
+  /// TAS-404 count of selected departments in the photo permissions filter
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No departments} =1{1 department} other{{count} departments}}'**
+  String departmentsCount(int count);
+
+  /// No description provided for @dutiesGuideOrgAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Your core responsibilities:'**
+  String get dutiesGuideOrgAdmin;
+
+  /// No description provided for @dutiesGuideCompanySupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Your core responsibilities:'**
+  String get dutiesGuideCompanySupervisor;
+
+  /// TAS-359 GoRouter errorBuilder page
+  ///
+  /// In en, this message translates to:
+  /// **'Page not found'**
+  String get routeNotFoundTitle;
+
+  /// No description provided for @routeNotFoundBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is old or wrong. Go back to the home page and continue from there.'**
+  String get routeNotFoundBody;
+
+  /// No description provided for @backToHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to home'**
+  String get backToHome;
+
+  /// TAS-359 task opened from a notification is missing
+  ///
+  /// In en, this message translates to:
+  /// **'This task does not exist or was deleted.'**
+  String get taskNotFound;
+
+  /// TAS-404 read-only action of the selected violation
+  ///
+  /// In en, this message translates to:
+  /// **'Action in the schedule'**
+  String get prescribedActionLabel;
+
+  /// No description provided for @incidentDetailsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what happened. The delegate receives this text as the reason for the penalty.'**
+  String get incidentDetailsHint;
+
   /// No description provided for @roleCompanyAdmin.
   ///
   /// In en, this message translates to:
@@ -2636,11 +2696,11 @@ abstract class AppLocalizations {
   /// **'{count} photos failed to upload, tap to retry'**
   String photoSyncFailedRetry(int count);
 
-  /// No description provided for @logoutFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t log out: {error}'**
-  String logoutFailed(Object error);
+  /// **'Couldn\'t log out. If it keeps happening, call support and give them the number {code}'**
+  String logoutFailed(String code);
 
   /// No description provided for @backAction.
   ///
@@ -3410,6 +3470,36 @@ abstract class AppLocalizations {
   /// **'Stay checked in'**
   String get attEarlyCheckOutCancel;
 
+  /// No description provided for @attOutsideCheckOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are away from the branch'**
+  String get attOutsideCheckOutTitle;
+
+  /// No description provided for @attOutsideCheckOutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your check-out will be saved, but your supervisor will see it was outside the branch ({meters} m).'**
+  String attOutsideCheckOutBody(int meters);
+
+  /// No description provided for @attOutsideCheckOutBodyNoDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Your check-out will be saved, but your supervisor will see it was outside the branch.'**
+  String get attOutsideCheckOutBodyNoDistance;
+
+  /// No description provided for @attOutsideCheckOutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Check out'**
+  String get attOutsideCheckOutConfirm;
+
+  /// No description provided for @attOutsideCheckOutCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get attOutsideCheckOutCancel;
+
   /// No description provided for @attLocationUnavailable.
   ///
   /// In en, this message translates to:
@@ -3540,11 +3630,11 @@ abstract class AppLocalizations {
   /// **'Profile photo updated'**
   String get profilePhotoUpdated;
 
-  /// No description provided for @photoUploadFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t upload the photo: {error}'**
-  String photoUploadFailed(Object error);
+  /// **'Couldn\'t upload the photo. If it keeps happening, call support and give them the number {code}'**
+  String photoUploadFailed(String code);
 
   /// No description provided for @profilePhotoDeleted.
   ///
@@ -3552,11 +3642,11 @@ abstract class AppLocalizations {
   /// **'Profile photo deleted'**
   String get profilePhotoDeleted;
 
-  /// No description provided for @photoDeleteFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t remove the photo: {error}'**
-  String photoDeleteFailed(Object error);
+  /// **'Couldn\'t remove the photo. If it keeps happening, call support and give them the number {code}'**
+  String photoDeleteFailed(String code);
 
   /// No description provided for @profilePhoto.
   ///
@@ -4068,11 +4158,11 @@ abstract class AppLocalizations {
   /// **'Task deleted'**
   String get taskDeleted;
 
-  /// No description provided for @taskDeleteFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t delete the task: {error}'**
-  String taskDeleteFailed(Object error);
+  /// **'Couldn\'t delete the task. If it keeps happening, call support and give them the number {code}'**
+  String taskDeleteFailed(String code);
 
   /// No description provided for @timeAgoDays.
   ///
@@ -4254,11 +4344,11 @@ abstract class AppLocalizations {
   /// **'Allow photo access in your phone settings.'**
   String get grantPhotosPermission;
 
-  /// No description provided for @photoSaveFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t save the photo: {error}'**
-  String photoSaveFailed(Object error);
+  /// **'Couldn\'t save the photo. If it keeps happening, call support and give them the number {code}'**
+  String photoSaveFailed(String code);
 
   /// No description provided for @savingPhoto.
   ///
@@ -4302,11 +4392,11 @@ abstract class AppLocalizations {
   /// **'Delegate\'s comment'**
   String get delegateCommentField;
 
-  /// No description provided for @cameraOpenFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t open the camera: {error}'**
-  String cameraOpenFailed(Object error);
+  /// **'Couldn\'t open the camera. If it keeps happening, call support and give them the number {code}'**
+  String cameraOpenFailed(String code);
 
   /// No description provided for @photoRemovedFromSession.
   ///
@@ -4866,11 +4956,11 @@ abstract class AppLocalizations {
   /// **'{count} h'**
   String hoursCount(Object count);
 
-  /// No description provided for @cancelRequestFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t cancel the request: {error}'**
-  String cancelRequestFailed(Object error);
+  /// **'Couldn\'t cancel the request. If it keeps happening, call support and give them the number {code}'**
+  String cancelRequestFailed(String code);
 
   /// No description provided for @requestAttachment.
   ///
@@ -5004,11 +5094,11 @@ abstract class AppLocalizations {
   /// **'Your request was sent to your supervisor and is pending review.'**
   String get requestSent;
 
-  /// No description provided for @sendRequestFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send the request: {error}'**
-  String sendRequestFailed(Object error);
+  /// **'Couldn\'t send the request. If it keeps happening, call support and give them the number {code}'**
+  String sendRequestFailed(String code);
 
   /// No description provided for @sendingEllipsis.
   ///
@@ -5724,6 +5814,36 @@ abstract class AppLocalizations {
   /// **'Security alert: this account is bound to another device'**
   String get deviceLockTitle;
 
+  /// No description provided for @deviceLockSupervisorName.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor: {name}'**
+  String deviceLockSupervisorName(String name);
+
+  /// No description provided for @deviceLockSupervisorPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone: {phone}'**
+  String deviceLockSupervisorPhone(String phone);
+
+  /// No description provided for @deviceLockWaitingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'The request has waited {hours} hours'**
+  String deviceLockWaitingHours(int hours);
+
+  /// No description provided for @deviceLockCallSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Call the supervisor'**
+  String get deviceLockCallSupervisor;
+
+  /// No description provided for @deviceLockCallSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Call technical support'**
+  String get deviceLockCallSupport;
+
   /// Mandatory button when an unbind request is already pending
   ///
   /// In en, this message translates to:
@@ -5754,11 +5874,11 @@ abstract class AppLocalizations {
   /// **'Could not identify the delegate to send the request'**
   String get deviceLockCannotIdentifyDelegate;
 
-  /// Error snackbar when sending the unbind request fails
+  /// TAS-467: {code} is the short problem number, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Could not send the request: {error}'**
-  String deviceLockSendError(String error);
+  /// **'Could not send the request. If it keeps happening, call support and give them the number {code}'**
+  String deviceLockSendError(String code);
 
   /// Label for the multi-select chain picker on the add-delegate form
   ///
@@ -6107,6 +6227,534 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wait! {count} attendance records are still on this phone and not sent. If you log out now they will only be sent when you log in again with the same account, so wait for the network.'**
   String logoutPendingAttendanceWarning(int count);
+
+  /// No description provided for @homeChainsSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your chains and branches'**
+  String get homeChainsSheetTitle;
+
+  /// No description provided for @homeChainBranchesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{chain} branches'**
+  String homeChainBranchesTitle(String chain);
+
+  /// No description provided for @homeChainChipHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show chains and branches'**
+  String get homeChainChipHint;
+
+  /// No description provided for @homeSearchChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chains'**
+  String get homeSearchChains;
+
+  /// No description provided for @homeSearchBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Search branches'**
+  String get homeSearchBranches;
+
+  /// No description provided for @homeBranchesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} branches'**
+  String homeBranchesCount(int count);
+
+  /// No description provided for @homeNoBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'No branches are registered for this chain'**
+  String get homeNoBranches;
+
+  /// No description provided for @homeBranchesLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Branches did not load. Check your connection and try again'**
+  String get homeBranchesLoadFailed;
+
+  /// No description provided for @homeNoSearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get homeNoSearchResults;
+
+  /// No description provided for @homeCurrentChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Current chain'**
+  String get homeCurrentChain;
+
+  /// No description provided for @delegateMsgBadCredentialsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The details don\'t match'**
+  String get delegateMsgBadCredentialsTitle;
+
+  /// No description provided for @delegateMsgBadCredentialsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the mobile number your company registered and your 14-digit national ID. If you don\'t remember the number, your supervisor knows it'**
+  String get delegateMsgBadCredentialsBody;
+
+  /// No description provided for @delegateMsgTooManyAttemptsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a little'**
+  String get delegateMsgTooManyAttemptsTitle;
+
+  /// No description provided for @delegateMsgTooManyAttemptsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You tried several times with wrong details, so sign-in is paused to protect your account. Try again in 15 minutes'**
+  String get delegateMsgTooManyAttemptsBody;
+
+  /// No description provided for @delegateMsgNoInternetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet'**
+  String get delegateMsgNoInternetTitle;
+
+  /// No description provided for @delegateMsgNoInternetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in needs the internet. Turn on mobile data or Wi-Fi and try again'**
+  String get delegateMsgNoInternetBody;
+
+  /// No description provided for @delegateMsgServerDownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Something is wrong on our side'**
+  String get delegateMsgServerDownTitle;
+
+  /// No description provided for @delegateMsgServerDownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s not you. Try again in a minute'**
+  String get delegateMsgServerDownBody;
+
+  /// No description provided for @delegateMsgSlowNetworkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow connection'**
+  String get delegateMsgSlowNetworkTitle;
+
+  /// No description provided for @delegateMsgSlowNetworkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a few seconds and try again'**
+  String get delegateMsgSlowNetworkBody;
+
+  /// No description provided for @delegateMsgPendingReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is still under review'**
+  String get delegateMsgPendingReviewTitle;
+
+  /// No description provided for @delegateMsgPendingReviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your company added you and the administration is still reviewing your papers. You will get a notification once it is active'**
+  String get delegateMsgPendingReviewBody;
+
+  /// No description provided for @delegateMsgSuspendedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is suspended'**
+  String get delegateMsgSuspendedTitle;
+
+  /// No description provided for @delegateMsgSuspendedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The administration suspended your account. Ask your supervisor for the reason'**
+  String get delegateMsgSuspendedBody;
+
+  /// No description provided for @delegateMsgSubscriptionExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your company\'s subscription ended'**
+  String get delegateMsgSubscriptionExpiredTitle;
+
+  /// No description provided for @delegateMsgSubscriptionExpiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is not stopped because of you. The company needs to renew; you can sign in as soon as it pays'**
+  String get delegateMsgSubscriptionExpiredBody;
+
+  /// No description provided for @delegateMsgBillingCycleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is waiting for renewal'**
+  String get delegateMsgBillingCycleTitle;
+
+  /// No description provided for @delegateMsgBillingCycleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The chain started a new period and your company has to renew you. Talk to your supervisor'**
+  String get delegateMsgBillingCycleBody;
+
+  /// No description provided for @delegateMsgRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your registration was rejected'**
+  String get delegateMsgRejectedTitle;
+
+  /// No description provided for @delegateMsgRejectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The administration rejected the request. Your supervisor can tell you why and apply again'**
+  String get delegateMsgRejectedBody;
+
+  /// No description provided for @delegateMsgAccountStoppedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is on hold'**
+  String get delegateMsgAccountStoppedTitle;
+
+  /// No description provided for @delegateMsgAccountStoppedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is not active right now. Ask your supervisor for the reason'**
+  String get delegateMsgAccountStoppedBody;
+
+  /// No description provided for @delegateMsgSignInAgainTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You need to sign in again'**
+  String get delegateMsgSignInAgainTitle;
+
+  /// No description provided for @delegateMsgSignInAgainBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There was a system update. Sign in with the same mobile number and national ID'**
+  String get delegateMsgSignInAgainBody;
+
+  /// No description provided for @delegateMsgDeviceUnreadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A problem with this phone'**
+  String get delegateMsgDeviceUnreadableTitle;
+
+  /// No description provided for @delegateMsgDeviceUnreadableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the app completely and open it again. If it keeps happening, call support'**
+  String get delegateMsgDeviceUnreadableBody;
+
+  /// No description provided for @delegateMsgNotAllowedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We can\'t open this'**
+  String get delegateMsgNotAllowedTitle;
+
+  /// No description provided for @delegateMsgNotAllowedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account may have changed. Sign out and in again; if it keeps happening, call support'**
+  String get delegateMsgNotAllowedBody;
+
+  /// No description provided for @delegateMsgUnexpectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong'**
+  String get delegateMsgUnexpectedTitle;
+
+  /// No description provided for @delegateMsgUnexpectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again. If it keeps happening, call support and give them the number {code}'**
+  String delegateMsgUnexpectedBody(String code);
+
+  /// No description provided for @delegateMsgActionRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get delegateMsgActionRetry;
+
+  /// No description provided for @delegateMsgActionContactSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Call your supervisor'**
+  String get delegateMsgActionContactSupervisor;
+
+  /// No description provided for @delegateMsgActionContactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Call support'**
+  String get delegateMsgActionContactSupport;
+
+  /// No description provided for @delegateMsgActionSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get delegateMsgActionSignInAgain;
+
+  /// No description provided for @delegateMsgActionOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get delegateMsgActionOk;
+
+  /// No description provided for @delegateMsgPhotoUploadFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos not saved'**
+  String get delegateMsgPhotoUploadFailedTitle;
+
+  /// No description provided for @delegateMsgPhotoUploadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}'**
+  String delegateMsgPhotoUploadFailedBody(String code);
+
+  /// No description provided for @photosNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo was not saved} other{{count} photos were not saved}} and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}'**
+  String photosNotSaved(int count, String code);
+
+  /// No description provided for @delegateMsgLocationOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is off'**
+  String get delegateMsgLocationOffTitle;
+
+  /// No description provided for @delegateMsgLocationOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Location on your phone so we know you are at the branch'**
+  String get delegateMsgLocationOffBody;
+
+  /// No description provided for @delegateMsgLocationDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App location access is off'**
+  String get delegateMsgLocationDeniedTitle;
+
+  /// No description provided for @delegateMsgLocationDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings → Tashil → Location and choose “Always” or “While using the app”'**
+  String get delegateMsgLocationDeniedBody;
+
+  /// No description provided for @delegateMsgFakeLocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'An app is changing your location'**
+  String get delegateMsgFakeLocationTitle;
+
+  /// No description provided for @delegateMsgFakeLocationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We found an app that changes your location, so attendance was not saved. Close or remove it and try again. (The attempt was logged for the administration)'**
+  String get delegateMsgFakeLocationBody;
+
+  /// No description provided for @delegateMsgActiveElsewhereTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Still checked in at {branch}'**
+  String delegateMsgActiveElsewhereTitle(String branch);
+
+  /// No description provided for @delegateMsgActiveElsewhereBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check out of {branch} first, then check in here'**
+  String delegateMsgActiveElsewhereBody(String branch);
+
+  /// No description provided for @delegateMsgSameBranchTodayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You checked in here today'**
+  String get delegateMsgSameBranchTodayTitle;
+
+  /// No description provided for @delegateMsgSameBranchTodayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot check in at the same branch twice a day. If this is wrong, call your supervisor'**
+  String get delegateMsgSameBranchTodayBody;
+
+  /// No description provided for @delegateMsgAlreadyCheckedInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are already checked in'**
+  String get delegateMsgAlreadyCheckedInTitle;
+
+  /// No description provided for @delegateMsgAlreadyCheckedInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your attendance at this branch is saved and the session is still open'**
+  String get delegateMsgAlreadyCheckedInBody;
+
+  /// No description provided for @delegateMsgNotBranchCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a branch code'**
+  String get delegateMsgNotBranchCodeTitle;
+
+  /// No description provided for @delegateMsgNotBranchCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the code posted at your branch'**
+  String get delegateMsgNotBranchCodeBody;
+
+  /// No description provided for @delegateMsgBranchLocationMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The branch location is missing'**
+  String get delegateMsgBranchLocationMissingTitle;
+
+  /// No description provided for @delegateMsgBranchLocationMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We do not have the location of {branch}, so we cannot save your attendance. Ask your supervisor to record it'**
+  String delegateMsgBranchLocationMissingBody(String branch);
+
+  /// No description provided for @delegateMsgAttendanceFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance was not saved'**
+  String get delegateMsgAttendanceFailedTitle;
+
+  /// No description provided for @delegateMsgAttendanceFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again; if it keeps happening, ask your supervisor to record it. (Problem number: {code})'**
+  String delegateMsgAttendanceFailedBody(String code);
+
+  /// No description provided for @delegateMsgTaskUpdateFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The update was not saved'**
+  String get delegateMsgTaskUpdateFailedTitle;
+
+  /// No description provided for @delegateMsgTaskUpdateFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your internet and try again'**
+  String get delegateMsgTaskUpdateFailedBody;
+
+  /// No description provided for @delegateMsgDocUploadFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo did not upload'**
+  String get delegateMsgDocUploadFailedTitle;
+
+  /// No description provided for @delegateMsgDocUploadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your internet and try again'**
+  String get delegateMsgDocUploadFailedBody;
+
+  /// No description provided for @delegateMsgDocStorageDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We cannot save the photo'**
+  String get delegateMsgDocStorageDeniedTitle;
+
+  /// No description provided for @delegateMsgDocStorageDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The problem is on our side, not yours. Call support'**
+  String get delegateMsgDocStorageDeniedBody;
+
+  /// No description provided for @delegateMsgActionOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get delegateMsgActionOpenSettings;
+
+  /// No description provided for @staffContactPhoneTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This number is registered to another account.'**
+  String get staffContactPhoneTaken;
+
+  /// No description provided for @staffContactBadPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Egyptian mobile number.'**
+  String get staffContactBadPhone;
+
+  /// No description provided for @staffContactStaffOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only staff can change the number here.'**
+  String get staffContactStaffOnly;
+
+  /// No description provided for @staffContactNoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the server, try again.'**
+  String get staffContactNoConnection;
+
+  /// No description provided for @staffContactUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while updating, try again.'**
+  String get staffContactUpdateFailed;
+
+  /// No description provided for @staffEmailLinkSentIfFree.
+  ///
+  /// In en, this message translates to:
+  /// **'If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.'**
+  String get staffEmailLinkSentIfFree;
+
+  /// No description provided for @staffSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'For your account\'s safety, sign out, sign in again, then try again.'**
+  String get staffSignInAgain;
+
+  /// No description provided for @staffEmailTooManyRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Wait a little and try again.'**
+  String get staffEmailTooManyRequests;
+
+  /// No description provided for @staffEmailAlreadyInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is used by another account.'**
+  String get staffEmailAlreadyInUse;
+
+  /// No description provided for @staffContactRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Try again in an hour.'**
+  String get staffContactRateLimited;
+
+  /// No description provided for @changePasswordWrongCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password is wrong.'**
+  String get changePasswordWrongCurrent;
+
+  /// No description provided for @changePasswordTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong attempts. Wait a little and try again.'**
+  String get changePasswordTooMany;
+
+  /// No description provided for @changePasswordSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'For your account\'s safety, sign out, sign in again, then try again.'**
+  String get changePasswordSignInAgain;
+
+  /// No description provided for @changePasswordNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'This account has no email, so its password cannot be changed here. Contact support.'**
+  String get changePasswordNoEmail;
+
+  /// No description provided for @changePasswordMfaUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification on this account uses a method the app does not support. Contact support.'**
+  String get changePasswordMfaUnsupported;
 }
 
 class _AppLocalizationsDelegate

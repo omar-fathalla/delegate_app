@@ -72,8 +72,11 @@ export const AUTO_LINK_COPY_FIELDS = [
   "profileImagePath", "nationalIdFrontPath", "nationalIdBackPath",
   "documents", "status", "role",
   "isDeductedFromCompany", "receiptCode", "subscription", "nextSubscription",
-  "originOrganizationName", "registeredVia", "approvedRequestId", "email",
+  "originOrganizationName", "registeredVia", "email",
   "holds", "statusReason",
+  // TAS-493: no approvedRequestId. The request that approved the source chain
+  // did not approve this copy; a technical-support add_organization approval
+  // stamps the real one (TAS-491).
 ] as const;
 
 /** Legacy (app 1.14.x) payment methods meaning "free promotion" (= waived). */
@@ -204,15 +207,20 @@ export function eligibility(
 }
 
 /**
- * The `position` to store: only the role ("Promoter" / "Supervisor"), never
- * chain names (TAS-232 / TAS-234). Chains live in `allOrganizationNames`,
- * `originOrganizationName` and `isExternal`. A legacy value such as
- * "Promoter (جملة ماركت + 9 سلاسل)" is cleaned back to "Promoter", and an
- * existing "Supervisor" stays "Supervisor".
+ * The `position` to store on a delegate copy: always "Promoter".
+ *
+ * TAS-489 (user decision 28 Nov 2026, TAS-434): there is no "supervisor
+ * delegate", so no other value is allowed. This also cleans legacy chain
+ * suffixes (TAS-232 / TAS-234: "Promoter (جملة ماركت + 9 سلاسل)") and any
+ * "Supervisor" / "supervisor" / "Supervisor (كارفور)". Chains live in
+ * `allOrganizationNames`, `originOrganizationName` and `isExternal`.
+ *
+ * Note: reconcileCompanyChainLinks only rewrites the existing copies of a
+ * delegate that gets a new copy, so a "Supervisor" left on a fully linked
+ * delegate is found by a read-only check, not by the daily run.
  */
-export function plainPosition(raw: unknown): string {
-  const s = str(raw).replace(/\s*\(.*\)\s*$/s, "").trim();
-  return s !== "" ? s : "Promoter";
+export function plainPosition(): string {
+  return "Promoter";
 }
 
 /** The copy to clone: an active, non-auto-linked copy, newest first. */
@@ -277,7 +285,7 @@ export function buildAutoLinkedCopy(opts: {
   out.organizationName = opts.chain.name;
   out.originOrganizationName = origin;
   out.isExternal = origin.toLowerCase() !== opts.chain.name.toLowerCase();
-  out.position = plainPosition(src.position);
+  out.position = plainPosition();
   if (opts.allNames.length > 1) out.allOrganizationNames = opts.allNames;
   out.autoLinked = true;
   out.autoLinkedFromOrganizationUID = opts.source.orgId;

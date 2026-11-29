@@ -4,9 +4,31 @@
  * User decision 2026-11-24: a delegate sees only its own delegate document.
  * From its company's supervisors it may see the name, phone, email and photo
  * (the supervisor card on the home screen), nothing else.
+ *
+ * TAS-434 (user decision 28 Nov 2026): there is no "supervisor delegate".
+ * The company's supervisors are its staff accounts (users with a company
+ * supervisor / company admin role), never a delegate whose position is
+ * Supervisor.
  */
 
-export const SUPERVISOR_POSITIONS = ["supervisor", "Supervisor", "مشرف"];
+import {COMPANY_SUPERVISOR_ROLES} from "./branch_location_report_notify_logic";
+import {isActiveStaff} from "./staff_status";
+
+/** Staff docs of the company that are its supervisors (role only). */
+export function companySupervisorDocs(
+  docs: Array<{id: string; data: Record<string, unknown>}>,
+): Array<{id: string; data: Record<string, unknown>}> {
+  const seen = new Set<string>();
+  const out: Array<{id: string; data: Record<string, unknown>}> = [];
+  for (const d of docs) {
+    if (seen.has(d.id)) continue;
+    seen.add(d.id);
+    if (!COMPANY_SUPERVISOR_ROLES.includes(str(d.data.role))) continue;
+    if (!isActiveStaff(d.data)) continue;
+    out.push(d);
+  }
+  return out;
+}
 
 export interface Denial {
   code: "unauthenticated" | "permission-denied" | "invalid-argument";
@@ -106,8 +128,9 @@ export function cardsFrom(
   const out: SupervisorCard[] = [];
   for (const {id, data} of docs) {
     if (id === callerUid) continue;
-    const status = str(data.status).toLowerCase();
-    if (status && status !== "active") continue;
+    // TAS-490 / TAS-485: staff accounts (users); only an explicitly stopped
+    // account is dropped, same rule as the supervisor push (staff_status.ts).
+    if (!isActiveStaff(data)) continue;
     const card = toCard(id, data);
     const key = card.phoneNumber || id;
     if (seen.has(key)) continue;

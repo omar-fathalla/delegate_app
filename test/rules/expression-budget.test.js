@@ -284,6 +284,30 @@ describe("expression budget headroom (TAS-105)", () => {
     });
   });
 
+  // TAS-444: HR in scope adjusts the time of a server-written offline record;
+  // the staff update checks the whole attendanceServerKeys() list.
+  const ATTENDANCE_STAFF_PAD = Number(process.env.RULES_BUDGET_PAD_ATTENDANCE_STAFF || 150);
+  test(`attendance_logs update keeps ${ATTENDANCE_STAFF_PAD} spare pad units (HR adjusts an offline record)`, async () => {
+    await assertBudgetHeadroom({
+      rules: RULES,
+      line: "      allow create: if canCreateAttendance();\n      allow update: if canUpdateAttendance();\n      allow delete: if false;\n    }\n\n    match /attendance/{attendanceId} {",
+      pad: ATTENDANCE_STAFF_PAD,
+      projectId: "demo-expression-budget-attendance-staff",
+      seed: async (db) => {
+        await seedDel1(db);
+        await db.doc("users/comp").set({role: "company-admin", organizationUID: "o1", companyUID: "c1"});
+        await db.doc("attendance_logs/off1").set({
+          delegateId: "del-1", userId: "del-1", organizationId: "o1", companyId: "c1", type: "check_in",
+          timestamp: new Date(), source: "server", offlineCheckIn: true, timeTrusted: false,
+          deviceTimeTrusted: true, capturedAt: new Date(), offlineTimeIssue: "in_future", receivedAt: new Date(),
+          qrCheck: "none", deviceIntegrity: "missing",
+        });
+      },
+      request: (e) => e.authenticatedContext("comp").firestore().doc("attendance_logs/off1")
+        .update({timestamp: new Date(), isManuallyAdjusted: true, adjustmentReason: "r"}),
+    });
+  });
+
   // Worst ALLOW in firestore.rules.test.js: assigned delegate completes a task.
   test(`tasks update keeps ${TASKS_PAD} spare pad units (delegate completes a task)`, async () => {
     await assertBudgetHeadroom({

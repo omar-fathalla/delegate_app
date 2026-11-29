@@ -259,22 +259,76 @@ service firebase.storage {
     }
 
     // ==================== TAS-331: DELEGATE DOCUMENT PATHS ====================
-    // Delegate documents now store the Storage path (profileImagePath,
-    // documents[].documentPath, ...). Two Firestore readers of the delegate
-    // doc (canReadNestedDelegate) were missing here; both are scoped by the
-    // folder's company from storage_upload_intents/{folderId} (two reads at
-    // most: the intent plus users/{uid} or the caller's own delegate copy):
-    // - accountant and branches-marketing staff of that company;
-    // - a delegate token whose own copy in that company is a supervisor.
-    // Known gaps (the app falls back to the legacy URL while
-    // write_legacy_storage_urls is on): org-level staff without a company,
-    // a folder with no intent, and a delegate added to a second company
-    // (the intent names the first one).
+    // Delegate documents store the Storage path (profileImagePath,
+    // documents[].documentPath, ...); whoever reads the delegate doc (or the
+    // request, for delegate_documents/{requestId}) in Firestore reads the
+    // file, and nobody else.
+    // TAS-447: every staff read here goes through the read lists that
+    // syncDelegateFolderReaders writes on the intent (delegateFolderReaderListRead).
+    // The intent's companyUID (the single write company) no longer grants an
+    // accountant / branches-marketing read: for a request folder it named the
+    // request's company, so they saw a pending request's ID images that
+    // Firestore (delegateRequestReadOk) does not show them (TAS-338 review).
+    // Left (the app falls back to the legacy URL while
+    // write_legacy_storage_urls is on; pinned in
+    // tas331-storage-delegate-docs.test.js KNOWN_GAP / KNOWN_WIDER): intents
+    // written before the read lists, until
+    // scripts/backfill_storage_folder_readers.js runs.
+    // TAS-434: a delegate token never reads a colleague's folder (there is no
+    // "supervisor delegate"; the position field is ignored).
     function delegateFolderParityRead(folderId) {
       let intentPath = /databases/(default)/documents/storage_upload_intents/$(folderId);
-      return isNonAnonymous() && firestore.exists(intentPath) && (isDelegateToken()
-        ? delegateTokenSupervisesIn(firestore.get(intentPath).data.get('companyUID', ''))
-        : delegateFolderStaffRead(firestore.get(intentPath).data.get('companyUID', '')));
+      return isNonAnonymous() && !isDelegateToken() && firestore.exists(intentPath)
+        && delegateFolderReaderListRead(firestore.get(intentPath).data);
+    }
+    // TAS-447: the read lists syncDelegateFolderReaders keeps on the intent
+    // (Admin SDK only; firestore.rules denies every client write there):
+    // - readOrganizationUIDs (chains of the delegate's copies): chain admin
+    //   and chain marketing, as canReadNestedDelegate (callerOrg() == orgId);
+    // - readCompanyUIDs (companies of the copies): that company's staff, the
+    //   firestore.rules company list (no org-admin, no marketing there);
+    // - requestOrganizationUIDs (the request's chain, free chains left out):
+    //   chain admin, as delegateRequestReadOk.
+    // An intent without the lists (older ones until the backfill) reads [].
+    // Same two reads: the intent and users/{uid}.
+    function delegateFolderReaderListRead(intent) {
+      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      let r = u.get('role', '');
+      // Grok review: same caller scope as firestore.rules callerOrg() /
+      // callerCompany(): users/{uid}, else the orgId / companyId claim.
+      let uOrg = u.get('organizationUID', '');
+      let uCo = u.get('companyUID', '');
+      let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', '');
+      let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
+      // Codex review (TAS-447, company isolation in AGENTS.md): marketing
+      // bound to a company reads only folders that also have a copy in its
+      // company; chain-wide marketing (no companyUID) keeps the chain read.
+      // Narrower than firestore.rules canReadNestedDelegate (chain-wide for
+      // every marketing account); that one is a separate ticket.
+      return (org != '' && org in intent.get('readOrganizationUIDs', [])
+          && (storageOrgAdminRole(r)
+            || (storageMarketingRole(r) && (co == '' || co in intent.get('readCompanyUIDs', [])))))
+        || (org != '' && org in intent.get('requestOrganizationUIDs', []) && storageRequestChainAdminRole(r))
+        || (co != '' && co in intent.get('readCompanyUIDs', []) && r in [
+          'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
+          'hr', 'company-hr', 'company_hr', 'human_resources',
+          'accountant', 'accounting', 'account_admin',
+          'branches_marketing', 'branches_marketing_manager', 'branchesMarketingManager',
+          'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager']);
+    }
+    // firestore.rules orgAdminCoreRoles (delegateRequestReadOk has no 'org-admin').
+    function storageRequestChainAdminRole(role) {
+      return role in ['organization-admin', 'organization_admin', 'organizationadmin', 'organizationAdmin'];
+    }
+    // TAS-447: the request's chain admin reads its receipt (Firestore
+    // delegateRequestReadOk). Request chain only: a chain where the delegate
+    // merely has a copy does not read the request.
+    function requestChainAdminRead(requestId) {
+      let intentPath = /databases/(default)/documents/storage_upload_intents/$(requestId);
+      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      return isNonAnonymous() && !isDelegateToken() && firestore.exists(intentPath)
+        && storageRequestChainAdminRole(u.get('role', '')) && u.get('organizationUID', '') != ''
+        && u.get('organizationUID', '') in firestore.get(intentPath).data.get('requestOrganizationUIDs', []);
     }
     // The request's supervisorUid reads delegate_requests/{id} (and its
     // photo / ID / receipt paths, stored under the request id).
@@ -282,18 +336,6 @@ service firebase.storage {
       return isNonAnonymous()
         && firestore.get(/databases/(default)/documents/delegate_requests/$(requestId)).data
           .get('supervisorUid', '') == request.auth.uid;
-    }
-    function delegateFolderStaffRead(co) {
-      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
-      return co != '' && u.get('companyUID', '') == co
-        && (u.get('role', '') in ['accountant', 'accounting', 'account_admin']
-          || storageBranchesMarketingRole(u.get('role', '')));
-    }
-    function delegateTokenSupervisesIn(co) {
-      let orgId = request.auth.token.get('orgId', '');
-      return storageDelegateOtpOk() && delegateTokenOwnsCompany(co) && orgId != ''
-        && firestore.get(/databases/(default)/documents/organizations/$(orgId)/companies/$(co)/delegates/$(request.auth.uid))
-          .data.get('position', '') in ['supervisor', 'Supervisor', 'مشرف'];
     }
 
     // ==================== FEEDBACK SCREENSHOTS ====================
@@ -339,9 +381,14 @@ service firebase.storage {
         );
     }
     // TAS-62: every client upload has a size cap and a safe content type
-    // (no HTML, SVG or script served from the bucket domain). Reads and
-    // deletes have no request.resource and pass. Uploads with no type arrive
-    // as application/octet-stream, which browsers download, not render.
+    // (no HTML, SVG or script served from the bucket domain). Uploads with
+    // no type arrive as application/octet-stream, which browsers download,
+    // not render.
+    // TAS-455 / TAS-460: use it in `allow create, update` ONLY. The real
+    // Storage engine has no request.resource on get/list (evaluation error
+    // "Property resource is undefined"), so a read rule that calls it denies
+    // everyone; the emulator passes null and hides that. Reads and deletes
+    // get their own allow without it (test/rules/storage_upload_ok_scope.test.js).
     function uploadOk(maxMb, typeRe) {
       return request.resource == null
         || (request.resource.size < maxMb * 1024 * 1024
@@ -475,15 +522,23 @@ service firebase.storage {
     // Tenant-scope by the company segment so those paths stay usable
     // without an intent (the web repo is not changed in this PR).
     match /organizations/{orgId}/companies/{compId}/delegates/{delegateUid}/{allPaths=**} {
-      allow read, write: if (canAccessWebIdDocs(compId)
+      allow read, delete: if (canAccessWebIdDocs(compId)
+        || (isNonAnonymous() && storageIsSelf(delegateUid)));
+      allow create, update: if (canAccessWebIdDocs(compId)
         || (isNonAnonymous() && storageIsSelf(delegateUid)))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
     // Storage ORs overlapping matches, so this residual must not also
     // match .../delegates/{uid}/** or canAccessWebIdDocs is undone and
     // accountant/marketing would regain ID-doc access.
+    // TAS-522: the commercial register / tax card are no longer asked for.
+    // The files already in documents/ stay readable, but no client uploads,
+    // overwrites or deletes there any more (Storage ORs matches, so the
+    // block lives in this one match, not in a second one).
     match /organizations/{orgId}/companies/{compId}/{segment}/{rest=**} {
-      allow read, write: if (segment != 'delegates' && canAccessCompanyFiles(compId))
+      allow read: if (segment != 'delegates' && canAccessCompanyFiles(compId));
+      allow delete: if (segment != 'delegates' && segment != 'documents' && canAccessCompanyFiles(compId));
+      allow create, update: if (segment != 'delegates' && segment != 'documents' && canAccessCompanyFiles(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
@@ -509,7 +564,11 @@ service firebase.storage {
     // Must not also match .../companies/{compId}/** or the company
     // tenant rule above is undone by this OR.
     match /organizations/{orgId}/{segment}/{rest=**} {
-      allow read, write: if (segment != 'companies'
+      allow read, delete: if (segment != 'companies'
+        && segment != 'task_images'
+        && segment != 'task_proof'
+        && canAccessOrganization(orgId));
+      allow create, update: if (segment != 'companies'
         && segment != 'task_images'
         && segment != 'task_proof'
         && canAccessOrganization(orgId))
@@ -529,18 +588,25 @@ service firebase.storage {
     // ==================== COMPANY FILES ====================
     // Tenant-scoped when the path is the company id.
     match /companies/{compId}/{allPaths=**} {
-      allow read, write: if (canAccessCompanyFiles(compId))
+      allow read, delete: if (canAccessCompanyFiles(compId));
+      allow create, update: if (canAccessCompanyFiles(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
     match /companies/{fileName} {
-      allow read, write: if (isStorageStaff())
+      // TAS-455: listing companies/{compId} lands here too (the folder name is
+      // {fileName}), so list stays with global staff; company staff list their
+      // own company through companies/{compId}/{allPaths=**} above.
+      allow get, delete: if (isStorageStaff());
+      allow list: if isStorageGlobalStaff();
+      allow create, update: if (isStorageStaff())
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
     // ==================== DELEGATE FILES ====================
     match /delegates/{delegateId}/{allPaths=**} {
-      allow read, write: if (canAccessDelegateDocuments(delegateId))
+      allow read, delete: if (canAccessDelegateDocuments(delegateId));
+      allow create, update: if (canAccessDelegateDocuments(delegateId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
@@ -556,7 +622,8 @@ service firebase.storage {
       allow read: if isDelegateToken()
         ? delegatePenaltyEvidenceRead(compId, penaltyId)
         : (canAccessCompanyFiles(compId) || penaltyOrgStaffRead(compId));
-      allow write: if (canAccessCompanyFiles(compId) || orgStaffOwnsCompany(compId))
+      allow delete: if (canAccessCompanyFiles(compId) || orgStaffOwnsCompany(compId));
+      allow create, update: if (canAccessCompanyFiles(compId) || orgStaffOwnsCompany(compId))
         && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
     }
     match /penalties/evidence/{allPaths=**} {
@@ -578,7 +645,11 @@ service firebase.storage {
         ? ((delegateTokenOwnsCompany(compId) && storageIsSelf(uid))
           || delegateTokenIsDelegate(uid))
         : (canAccessCompanyFiles(compId) || leaveOrgStaffRead(compId));
-      allow write: if (canAccessWebIdDocs(compId)
+      allow delete: if (canAccessWebIdDocs(compId)
+        || (delegateTokenOwnsCompany(compId)
+          && storageIsSelf(uid)
+          && callerDelegateMayWriteStorage()));
+      allow create, update: if (canAccessWebIdDocs(compId)
         || (delegateTokenOwnsCompany(compId)
           && storageIsSelf(uid)
           && callerDelegateMayWriteStorage()))
@@ -605,7 +676,8 @@ service firebase.storage {
     // or these gets deny and staff uploads fail. Granted on tashil-dev;
     // prod is a separate, owner-approved change.
     match /delegate_documents/{delegateUid}/{allPaths=**} {
-      allow read, write: if (canAccessDelegateDocuments(delegateUid))
+      allow read, delete: if (canAccessDelegateDocuments(delegateUid));
+      allow create, update: if (canAccessDelegateDocuments(delegateUid))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
       // TAS-331: read parity for the stored paths (profileImagePath, ...).
       allow read: if delegateFolderParityRead(delegateUid) || requestSupervisorRead(delegateUid);
@@ -614,17 +686,20 @@ service firebase.storage {
     // Same tenant check as documents when an intent exists for the request id
     // (registration writes the intent first). Anonymous is denied.
     match /delegate_subscription_receipts/{requestId}/{allPaths=**} {
-      allow read, write: if (canAccessDelegateDocuments(requestId))
+      allow read, delete: if (canAccessDelegateDocuments(requestId));
+      allow create, update: if (canAccessDelegateDocuments(requestId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
       // TAS-331: the supervisor who filed the request reads it in Firestore
       // (delegateRequestReadOk: supervisorUid), so it reads its receipt.
       allow read: if requestSupervisorRead(requestId);
+      allow read: if requestChainAdminRead(requestId);
     }
 
     // ==================== PUBLIC FILES ====================
     match /public/{allPaths=**} {
       allow read: if true;
-      allow write: if (isStorageStaff())
+      allow delete: if (isStorageStaff());
+      allow create, update: if (isStorageStaff())
         && uploadOk(5, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream');
     }
 
@@ -633,19 +708,22 @@ service firebase.storage {
     // tenant-scope it like delegate_documents (intent or folder owner).
     // Other staging prefixes are staff-only.
     match /staging/requests/{requestId}/{allPaths=**} {
-      allow read, write: if (canAccessDelegateDocuments(requestId))
+      allow read, delete: if (canAccessDelegateDocuments(requestId));
+      allow create, update: if (canAccessDelegateDocuments(requestId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
     // Storage ORs overlapping matches, so this residual must not
     // also match staging/requests/{id} or the intent check above is undone.
     match /staging/{segment}/{rest=**} {
-      allow read, write: if (segment != 'requests' && isStorageStaff())
+      allow read, delete: if (segment != 'requests' && isStorageStaff());
+      allow create, update: if (segment != 'requests' && isStorageStaff())
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
     // ==================== GUIDE VIDEOS PATH ====================
     match /guide-videos/{fileName} {
-      allow read, write: if (isStorageStaff())
+      allow read, delete: if (isStorageStaff());
+      allow create, update: if (isStorageStaff())
         && uploadOk(500, 'video/.*|image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream');
     }
 
@@ -667,11 +745,23 @@ service firebase.storage {
         && firstSegment != 'feedback_screenshots'
         && firstSegment != 'public'
         && firstSegment != 'task_images'
-        && firstSegment != 'task_proof')
-        && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
+        && firstSegment != 'task_proof');
       // TAS-62: unknown top-level prefixes are not tenant scoped, so only
       // global staff may write them (company staff keep reading).
-      allow write: if isStorageGlobalStaff()
+      allow delete: if isStorageGlobalStaff()
+        && firstSegment != 'delegate_documents'
+        && firstSegment != 'delegate_subscription_receipts'
+        && firstSegment != 'companies'
+        && firstSegment != 'organizations'
+        && firstSegment != 'delegates'
+        && firstSegment != 'staging'
+        && firstSegment != 'penalties'
+        && firstSegment != 'leave_attachments'
+        && firstSegment != 'feedback_screenshots'
+        && firstSegment != 'public'
+        && firstSegment != 'task_images'
+        && firstSegment != 'task_proof';
+      allow create, update: if isStorageGlobalStaff()
         && firstSegment != 'delegate_documents'
         && firstSegment != 'delegate_subscription_receipts'
         && firstSegment != 'companies'
@@ -687,8 +777,12 @@ service firebase.storage {
         && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
     }
     match /{singleFile} {
-      allow read: if isStorageStaff();
-      allow write: if (isStorageGlobalStaff())
+      // TAS-455: listing a top-level prefix (delegate_documents, companies,
+      // ...) would show every tenant's folder ids, so list is global staff only.
+      allow get: if isStorageStaff();
+      allow list: if isStorageGlobalStaff();
+      allow delete: if (isStorageGlobalStaff());
+      allow create, update: if (isStorageGlobalStaff())
         && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
     }
   }

@@ -42,6 +42,15 @@ class GeofenceOutsideFailure extends ServerFailure {
   ];
 }
 
+/// TAS-467: the server could not be reached before anything was written,
+/// so the attendance action is saved on the phone (TAS-363 offline queue).
+/// The repository picks the queue by this type, never by comparing text.
+/// Still a [ServerFailure] with the same Arabic message, so existing
+/// `is ServerFailure` paths keep working.
+class AttendanceOfflineFailure extends ServerFailure {
+  const AttendanceOfflineFailure(super.message);
+}
+
 class CacheFailure extends Failure {
   const CacheFailure([super.message]);
 }
@@ -56,6 +65,31 @@ class AuthFailure extends Failure {
   List<Object> get props => <Object>[message, code ?? ''];
 }
 
+/// TAS-457: the account is bound to another phone. [supervisorName],
+/// [supervisorPhone] and [requestCreatedAtMs] come from delegateLoginV2 so
+/// the lock dialog can say who to call and since when (the delegate is not
+/// signed in and cannot read Firestore).
+class DeviceMismatchFailure extends AuthFailure {
+  const DeviceMismatchFailure(
+    String message, {
+    this.supervisorName = '',
+    this.supervisorPhone = '',
+    this.requestCreatedAtMs,
+  }) : super(message, 'device_mismatch');
+
+  final String supervisorName;
+  final String supervisorPhone;
+  final int? requestCreatedAtMs;
+
+  @override
+  List<Object> get props => <Object>[
+    message,
+    supervisorName,
+    supervisorPhone,
+    requestCreatedAtMs ?? 0,
+  ];
+}
+
 /// Phone and national ID did not match a delegate. Staff login may continue.
 class DelegateCredentialsFailure extends AuthFailure {
   const DelegateCredentialsFailure([String message = ''])
@@ -63,9 +97,33 @@ class DelegateCredentialsFailure extends AuthFailure {
 }
 
 /// The delegate exists but is pending, blocked, suspended, or rejected.
+///
+/// [code] is `account_inactive` when the reason is unknown, or one of the
+/// codes from [delegateInactiveCodeFor] (TAS-450).
 class DelegateAccountInactiveFailure extends AuthFailure {
-  const DelegateAccountInactiveFailure([String message = ''])
-    : super(message, 'account_inactive');
+  const DelegateAccountInactiveFailure([
+    super.message = '',
+    super.code = 'account_inactive',
+  ]);
+}
+
+/// TAS-450: `details.inactiveReason` from `delegateLoginV2` to a stable
+/// failure code. Unknown or missing reasons keep `account_inactive`.
+String delegateInactiveCodeFor(Object? inactiveReason) {
+  switch (inactiveReason) {
+    case 'admin_suspend':
+      return 'account_suspended';
+    case 'subscription_expired':
+      return 'subscription_expired';
+    case 'billing_cycle_reset':
+      return 'billing_cycle_reset';
+    case 'rejected':
+      return 'account_rejected';
+    case 'pending_review':
+      return 'account_pending';
+    default:
+      return 'account_inactive';
+  }
 }
 
 class DelegateRateLimitFailure extends AuthFailure {

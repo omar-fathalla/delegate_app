@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
@@ -196,9 +198,9 @@ class _DelegateCameraCaptureScreenState
           }
         });
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) setState(() => _isStamping = false);
-      _showErrorSnackBar(l10n.cameraOpenFailed(e));
+      _showErrorSnackBar(l10n.cameraOpenFailed(reportProblemCode(e, st, 'cameraOpen')));
     }
   }
 
@@ -310,14 +312,37 @@ class _DelegateCameraCaptureScreenState
                         : l10n.photosUploaded(state.uploadedCount))
                   : (offline ? l10n.photoSavedOffline : l10n.photoUploaded),
             );
+            // TAS-467 (5.4): photos that were not saved stay on screen.
+            final failed = state is PhotoBatchUploadSuccess
+                ? state.failedFiles.map((f) => f.path).toSet()
+                : const <String>{};
             setState(() {
-              _shots.clear();
+              _shots.removeWhere((s) => !failed.contains(s.stamped.path));
               _selectedPhotoIndex = 0;
-              _commentController.clear();
+              if (failed.isEmpty) _commentController.clear();
             });
+            if (failed.isNotEmpty) {
+              _showErrorSnackBar(
+                l10n.photosNotSaved(
+                  failed.length,
+                  (state as PhotoBatchUploadSuccess).problemCode ?? '-',
+                ),
+              );
+            }
             _loadOngoingPermissions();
           } else if (state is PhotoPermissionError) {
-            _showErrorSnackBar(state.message);
+            final problem = state.problem;
+            if (problem != null) {
+              // TAS-467: the delegate's message, nothing retries here.
+              showDelegateMessage(
+                context,
+                problem.problem,
+                args: problem.args,
+                canRetry: false,
+              );
+            } else {
+              _showErrorSnackBar(state.message);
+            }
           }
         },
         builder: (context, state) {

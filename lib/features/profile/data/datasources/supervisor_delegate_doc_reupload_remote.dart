@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 
@@ -56,13 +57,16 @@ Future<String> resolveDelegateDocumentFolder(String profileUid) async {
     final claims = (await user.getIdTokenResult()).claims ?? const {};
     final ids = claims['delegateIds'];
     // TAS-28: the caller's own folder is its delegate id (claim).
-    final me = DelegateIdentity.fromClaims(uid: user.uid, claims: claims) ?? user.uid;
+    final me =
+        DelegateIdentity.fromClaims(uid: user.uid, claims: claims) ?? user.uid;
     if (me == profileUid) return profileUid;
     return chooseDelegateDocumentFolder(
       profileUid: profileUid,
       callerUid: me,
       callerRole: (claims['role'] ?? '').toString(),
-      callerDelegateIds: ids is List ? ids.map((e) => e.toString()).toList() : const [],
+      callerDelegateIds: ids is List
+          ? ids.map((e) => e.toString()).toList()
+          : const [],
     );
   } catch (_) {
     return profileUid;
@@ -78,34 +82,66 @@ class SupervisorDocReuploadException implements Exception {
 }
 
 /// User-facing message for profile document replace failures (intent / Storage / callable).
-String supervisorDocReplaceErrorMessage(Object error) {
-  if (error is SupervisorDocReuploadException) return error.message;
+String supervisorDocReplaceErrorMessage(Object error, [StackTrace? stack]) {
+  if (error is SupervisorDocReuploadException) {
+    return error.message; // own text: built by this file
+  }
   if (error is FirebaseException && error.plugin == 'firebase_storage') {
-    switch (error.code) {
-      case 'unauthorized':
-        return 'تعذر رفع المستند: صلاحية التخزين مرفوضة. '
-            'تأكد من تسجيل الدخول ثم أعد المحاولة.';
-      case 'canceled':
-        return 'تم إلغاء رفع المستند.';
-      case 'retry-limit-exceeded':
-        return 'تعذر رفع المستند بعد عدة محاولات. تحقق من الاتصال وأعد المحاولة.';
-      case 'unknown':
-        return 'تعذر رفع المستند إلى التخزين. أعد المحاولة.';
-      default:
-        return 'تعذر رفع المستند (${error.code}). أعد المحاولة.';
-    }
+    return storageUploadErrorMessage(error, stack);
   }
+  // TAS-451 review: the server's own Arabic reason is shown; English or
+  // raw text goes to Crashlytics with a problem number (10.2).
   if (error is FirebaseFunctionsException) {
-    final raw = error.message?.trim();
-    if (raw != null && raw.isNotEmpty) return raw;
-    return 'تعذر تحديث المستند على الخادم. حاول مرة أخرى.';
+    return supervisorDocCallableMessage(error, stack);
   }
-  final text = error.toString().replaceAll('Exception: ', '').trim();
-  if (text.isNotEmpty && text != error.runtimeType.toString()) {
-    return text;
-  }
-  return 'فشل تحديث المستند. حاول مرة أخرى.';
+  return unexpectedProblemText(
+    error,
+    stack ?? StackTrace.current,
+    'supervisorDocReplace',
+  );
 }
+
+final _arabic = RegExp(r'[\u0600-\u06FF]');
+
+/// Reasons the reupload / review callables send, in Arabic (TAS-451 review).
+const _callableReasons = {
+  'caller_not_staff': 'حسابك مش مسموحله يبدّل مستندات المناديب.',
+  'out_of_scope': 'المندوب ده مش في نطاق شركتك، فمش هتقدر تبدّل مستنداته.',
+  'delegate_not_found': 'المندوب ده مش موجود، أو اتمسح.',
+  'sign_in_required': 'محتاج تسجّل دخول تاني.',
+  'missing_fields': 'فيه بيانات ناقصة في الطلب. اقفل الشاشة وجرّب تاني.',
+  'invalid_storage_path': 'الصورة اترفعت في مكان غلط. صوّرها وارفعها تاني.',
+  'unknown_doc_type': 'نوع المستند ده مش معروف. حدّث التطبيق وجرّب تاني.',
+  // TAS-451 review: decideSupervisorDocReupload reasons (decision.reason).
+  'caller_not_supervisor': 'حسابك مش مسموحله يبدّل مستندات المناديب.',
+  'delegate_not_active':
+      'المندوب ده مش شغال دلوقتي (مستني مراجعة أو موقوف)، فمش هتقدر تبدّل مستنداته.',
+  'self': 'مش هتقدر تبدّل مستنداتك من هنا.',
+};
+
+/// The text for a reupload / review callable error: the server's Arabic
+/// text, a known reason in Arabic, or a problem number.
+String supervisorDocCallableMessage(
+  FirebaseFunctionsException e, [
+  StackTrace? stack,
+]) {
+  final serverText = (e.message ?? '').trim();
+  final known = _callableReasons[serverText];
+  if (known != null) return known;
+  if (_arabic.hasMatch(serverText)) return serverText;
+  return unexpectedProblemText(
+    e,
+    stack ?? StackTrace.current,
+    'supervisorDocReupload',
+  );
+}
+
+/// Storage codes that mean the network, not us (9.1).
+const _networkStorageCodes = {
+  'retry-limit-exceeded',
+  'network-request-failed',
+  'unavailable',
+};
 
 /// Storage path for a supervisor/delegate document JPEG under [delegateUid].
 String delegateDocumentStoragePath({
@@ -134,7 +170,8 @@ Future<String> uploadDelegateDocumentFile({
     required String folderId,
     required String companyUID,
     FirebaseFunctions? functions,
-  })? ensureIntent,
+  })?
+  ensureIntent,
   String? callerUid,
 }) async {
   if (!callerOwnsDocumentFolder(folderId, callerUid: callerUid)) {
@@ -149,28 +186,28 @@ Future<String> uploadDelegateDocumentFile({
   }
   try {
     final ref = (storage ?? FirebaseStorage.instance).ref(storagePath);
-    final task = await ref.putFile(file, SettableMetadata(contentType: 'image/jpeg'));
+    final task = await ref.putFile(
+      file,
+      SettableMetadata(contentType: 'image/jpeg'),
+    );
     return await LegacyStorageUrls.urlFor(task.ref) ?? '';
-  } on FirebaseException catch (e) {
-    throw SupervisorDocReuploadException(storageUploadErrorMessage(e));
+  } on FirebaseException catch (e, st) {
+    throw SupervisorDocReuploadException(storageUploadErrorMessage(e, st));
   }
 }
 
-String storageUploadErrorMessage(FirebaseException e) {
+String storageUploadErrorMessage(FirebaseException e, [StackTrace? stack]) {
   if (e.plugin != 'firebase_storage') {
-    return supervisorDocReplaceErrorMessage(e);
+    return supervisorDocReplaceErrorMessage(e, stack);
   }
-  switch (e.code) {
-    case 'unauthorized':
-      return 'تعذر رفع المستند: صلاحية التخزين مرفوضة. '
-          'تأكد من تسجيل الدخول ثم أعد المحاولة.';
-    case 'canceled':
-      return 'تم إلغاء رفع المستند.';
-    case 'retry-limit-exceeded':
-      return 'تعذر رفع المستند بعد عدة محاولات. تحقق من الاتصال وأعد المحاولة.';
-    default:
-      return 'تعذر رفع المستند (${e.code}). أعد المحاولة.';
+  if (e.code == 'canceled') return 'تم إلغاء رفع المستند.';
+  // TAS-451 (9.1): only real network codes say «check the internet».
+  if (_networkStorageCodes.contains(e.code)) {
+    return 'الصورة ماترفعتش. اتأكد من النت وجرّب تاني';
   }
+  // TAS-451 (9.2) and any other code: our side. The code goes to
+  // Crashlytics with a problem number so support can find it.
+  return unexpectedProblemText(e, stack ?? StackTrace.current, 'storageUpload');
 }
 
 Future<String> _uploadAfterIntent({
@@ -183,7 +220,8 @@ Future<String> _uploadAfterIntent({
     required String folderId,
     required String companyUID,
     FirebaseFunctions? functions,
-  })? ensureIntent,
+  })?
+  ensureIntent,
 }) async {
   final intentError = await (ensureIntent ?? _defaultEnsureIntent)(
     folderId: folderId,
@@ -199,21 +237,20 @@ Future<String?> _defaultEnsureIntent({
   required String folderId,
   required String companyUID,
   FirebaseFunctions? functions,
-}) =>
-    ensureStorageUploadIntent(
-      folderId: folderId,
-      companyUID: companyUID,
-      functions: functions,
-    );
+}) => ensureStorageUploadIntent(
+  folderId: folderId,
+  companyUID: companyUID,
+  functions: functions,
+);
 
 /// Server-side supervisor active→pending document replace (Mohamed 2026-11-15).
 class SupervisorDelegateDocReuploadRemote {
   SupervisorDelegateDocReuploadRemote({
     FirebaseFunctions? functions,
     FirebaseStorage? storage,
-  })  : _functions =
-            functions ?? FirebaseFunctions.instanceFor(region: 'us-central1'),
-        _storage = storage;
+  }) : _functions =
+           functions ?? FirebaseFunctions.instanceFor(region: 'us-central1'),
+       _storage = storage;
 
   final FirebaseFunctions _functions;
   final FirebaseStorage? _storage;
@@ -227,19 +264,21 @@ class SupervisorDelegateDocReuploadRemote {
     String? newPath,
   }) async {
     try {
-      await _functions.httpsCallable('supervisorReuploadDelegateDocument').call({
-        'uid': uid,
-        'organizationUID': organizationUID,
-        'companyUID': companyUID,
-        'docType': docType,
-        'newUrl': newUrl,
-        if (newPath != null && newPath.isNotEmpty) 'newPath': newPath,
-      });
-    } on FirebaseFunctionsException catch (e) {
+      await _functions
+          .httpsCallable('supervisorReuploadDelegateDocument')
+          .call({
+            'uid': uid,
+            'organizationUID': organizationUID,
+            'companyUID': companyUID,
+            'docType': docType,
+            'newUrl': newUrl,
+            if (newPath != null && newPath.isNotEmpty) 'newPath': newPath,
+          });
+    } on FirebaseFunctionsException catch (e, st) {
+      // TAS-451 review: known server reasons become Arabic text; anything
+      // else (English) gets a problem number. Never the raw code.
       throw SupervisorDocReuploadException(
-        e.message?.trim().isNotEmpty == true
-            ? e.message!.trim()
-            : 'تعذر تحديث المستند على الخادم. حاول مرة أخرى.',
+        supervisorDocCallableMessage(e, st),
       );
     } catch (_) {
       throw SupervisorDocReuploadException(
@@ -259,10 +298,14 @@ class SupervisorDelegateDocReuploadRemote {
       required String folderId,
       required String companyUID,
       FirebaseFunctions? functions,
-    })? ensureIntent,
+    })?
+    ensureIntent,
     Future<String> Function(String path, File file)? uploadFile,
   }) async {
-    final path = delegateDocumentStoragePath(delegateUid: uid, docType: docType);
+    final path = delegateDocumentStoragePath(
+      delegateUid: uid,
+      docType: docType,
+    );
     final newUrl = uploadFile != null
         ? await _uploadAfterIntent(
             folderId: uid,
@@ -297,9 +340,9 @@ class PrivilegedDelegateDocReuploadRemote {
   PrivilegedDelegateDocReuploadRemote({
     FirebaseFunctions? functions,
     FirebaseStorage? storage,
-  })  : _functions =
-            functions ?? FirebaseFunctions.instanceFor(region: 'us-central1'),
-        _storage = storage;
+  }) : _functions =
+           functions ?? FirebaseFunctions.instanceFor(region: 'us-central1'),
+       _storage = storage;
 
   final FirebaseFunctions _functions;
   final FirebaseStorage? _storage;
@@ -313,20 +356,22 @@ class PrivilegedDelegateDocReuploadRemote {
     String? rejectionReason,
   }) async {
     try {
-      await _functions.httpsCallable('privilegedReuploadDelegateDocument').call({
-        'uid': uid,
-        'organizationUID': organizationUID,
-        'companyUID': companyUID,
-        'docType': docType,
-        'approve': approve,
-        if (rejectionReason != null && rejectionReason.isNotEmpty)
-          'rejectionReason': rejectionReason,
-      });
-    } on FirebaseFunctionsException catch (e) {
+      await _functions
+          .httpsCallable('privilegedReuploadDelegateDocument')
+          .call({
+            'uid': uid,
+            'organizationUID': organizationUID,
+            'companyUID': companyUID,
+            'docType': docType,
+            'approve': approve,
+            if (rejectionReason != null && rejectionReason.isNotEmpty)
+              'rejectionReason': rejectionReason,
+          });
+    } on FirebaseFunctionsException catch (e, st) {
+      // TAS-451 review: known server reasons become Arabic text; anything
+      // else (English) gets a problem number. Never the raw code.
       throw SupervisorDocReuploadException(
-        e.message?.trim().isNotEmpty == true
-            ? e.message!.trim()
-            : 'تعذر تحديث حالة المستند على الخادم. حاول مرة أخرى.',
+        supervisorDocCallableMessage(e, st),
       );
     } catch (_) {
       throw SupervisorDocReuploadException(
@@ -344,19 +389,21 @@ class PrivilegedDelegateDocReuploadRemote {
     String? newPath,
   }) async {
     try {
-      await _functions.httpsCallable('privilegedReuploadDelegateDocument').call({
-        'uid': uid,
-        'organizationUID': organizationUID,
-        'companyUID': companyUID,
-        'docType': docType,
-        'newUrl': newUrl,
-        if (newPath != null && newPath.isNotEmpty) 'newPath': newPath,
-      });
-    } on FirebaseFunctionsException catch (e) {
+      await _functions
+          .httpsCallable('privilegedReuploadDelegateDocument')
+          .call({
+            'uid': uid,
+            'organizationUID': organizationUID,
+            'companyUID': companyUID,
+            'docType': docType,
+            'newUrl': newUrl,
+            if (newPath != null && newPath.isNotEmpty) 'newPath': newPath,
+          });
+    } on FirebaseFunctionsException catch (e, st) {
+      // TAS-451 review: known server reasons become Arabic text; anything
+      // else (English) gets a problem number. Never the raw code.
       throw SupervisorDocReuploadException(
-        e.message?.trim().isNotEmpty == true
-            ? e.message!.trim()
-            : 'تعذر تحديث المستند على الخادم. حاول مرة أخرى.',
+        supervisorDocCallableMessage(e, st),
       );
     } catch (_) {
       throw SupervisorDocReuploadException(
@@ -375,10 +422,14 @@ class PrivilegedDelegateDocReuploadRemote {
       required String folderId,
       required String companyUID,
       FirebaseFunctions? functions,
-    })? ensureIntent,
+    })?
+    ensureIntent,
     Future<String> Function(String path, File file)? uploadFile,
   }) async {
-    final path = delegateDocumentStoragePath(delegateUid: uid, docType: docType);
+    final path = delegateDocumentStoragePath(
+      delegateUid: uid,
+      docType: docType,
+    );
     final newUrl = uploadFile != null
         ? await _uploadAfterIntent(
             folderId: uid,

@@ -1288,6 +1288,21 @@
   "navPhotoReports": "Photos",
   "roleDelegate": "Delegate",
   "roleSupervisor": "Supervisor",
+  "liveTrackingTitle": "Live Tracking",
+  "@liveTrackingTitle": {"description": "TAS-433 title of the live delegate tracking screen and its menu items"},
+  "departmentsCount": "{count, plural, =0{No departments} =1{1 department} other{{count} departments}}",
+  "@departmentsCount": {"description": "TAS-404 count of selected departments in the photo permissions filter", "placeholders": {"count": {"type": "int"}}},
+  "dutiesGuideOrgAdmin": "Your core responsibilities:",
+  "dutiesGuideCompanySupervisor": "Your core responsibilities:",
+  "routeNotFoundTitle": "Page not found",
+  "@routeNotFoundTitle": {"description": "TAS-359 GoRouter errorBuilder page"},
+  "routeNotFoundBody": "This link is old or wrong. Go back to the home page and continue from there.",
+  "backToHome": "Back to home",
+  "taskNotFound": "This task does not exist or was deleted.",
+  "@taskNotFound": {"description": "TAS-359 task opened from a notification is missing"},
+  "prescribedActionLabel": "Action in the schedule",
+  "@prescribedActionLabel": {"description": "TAS-404 read-only action of the selected violation"},
+  "incidentDetailsHint": "Describe what happened. The delegate receives this text as the reason for the penalty.",
   "roleCompanyAdmin": "Company admin",
   "roleSuperAdmin": "Super admin",
   "roleOrgAdmin": "Organization admin",
@@ -1519,12 +1534,8 @@
   "logoutAnyway": "Sign out anyway",
   "photoSyncFailedRetry": "{count} photos failed to upload, tap to retry",
   "@photoSyncFailedRetry": {"placeholders": {"count": {"type": "int"}}},
-  "logoutFailed": "Couldn't log out: {error}",
-  "@logoutFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "logoutFailed": "Couldn't log out. If it keeps happening, call support and give them the number {code}",
+  "@logoutFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "backAction": "Back",
   "sendFeedback": "Send feedback",
   "rateTheApp": "Rate the app",
@@ -1721,6 +1732,18 @@
   },
   "attEarlyCheckOutConfirm": "Yes, check out",
   "attEarlyCheckOutCancel": "Stay checked in",
+  "attOutsideCheckOutTitle": "You are away from the branch",
+  "attOutsideCheckOutBody": "Your check-out will be saved, but your supervisor will see it was outside the branch ({meters} m).",
+  "@attOutsideCheckOutBody": {
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "attOutsideCheckOutBodyNoDistance": "Your check-out will be saved, but your supervisor will see it was outside the branch.",
+  "attOutsideCheckOutConfirm": "Check out",
+  "attOutsideCheckOutCancel": "Cancel",
   "attLocationUnavailable": "Couldn't get your location. Turn on GPS.",
   "attInsideBranchWithDistance": "You are within range of {branch} ({meters} m)",
   "@attInsideBranchWithDistance": {
@@ -1783,19 +1806,11 @@
   "userNotFound": "User not found",
   "accountNotIdentified": "Couldn't identify the account",
   "profilePhotoUpdated": "Profile photo updated",
-  "photoUploadFailed": "Couldn't upload the photo: {error}",
-  "@photoUploadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoUploadFailed": "Couldn't upload the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoUploadFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "profilePhotoDeleted": "Profile photo deleted",
-  "photoDeleteFailed": "Couldn't remove the photo: {error}",
-  "@photoDeleteFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoDeleteFailed": "Couldn't remove the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "profilePhoto": "Profile photo",
   "takePhotoCamera": "Take a photo",
   "chooseFromGallery": "Choose from gallery",
@@ -1917,12 +1932,8 @@
   "noTasksNow": "No tasks right now",
   "tasksAppearHere": "Tasks will appear here as soon as they are assigned to you.",
   "taskDeleted": "Task deleted",
-  "taskDeleteFailed": "Couldn't delete the task: {error}",
-  "@taskDeleteFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "taskDeleteFailed": "Couldn't delete the task. If it keeps happening, call support and give them the number {code}",
+  "@taskDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "timeAgoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
   "@timeAgoDays": {
     "placeholders": {
@@ -1992,12 +2003,8 @@
   "deletePhoto": "Delete photo",
   "photoSavedToGallery": "Photo saved to your gallery.",
   "grantPhotosPermission": "Allow photo access in your phone settings.",
-  "photoSaveFailed": "Couldn't save the photo: {error}",
-  "@photoSaveFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoSaveFailed": "Couldn't save the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoSaveFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "savingPhoto": "Saving photo…",
   "savedToPhone": "Saved to phone",
   "savePhoto": "Save photo",
@@ -2005,12 +2012,8 @@
   "capturedAtField": "Captured at",
   "delegateField": "Delegate",
   "delegateCommentField": "Delegate's comment",
-  "cameraOpenFailed": "Couldn't open the camera: {error}",
-  "@cameraOpenFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "cameraOpenFailed": "Couldn't open the camera. If it keeps happening, call support and give them the number {code}",
+  "@cameraOpenFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "photoRemovedFromSession": "Photo deleted",
   "photoStampFailed": "Couldn't add the date and branch to the photo. It will be uploaded without them.",
   "offerPhotosSupervisor": "Offer photos (supervisor)",
@@ -2215,12 +2218,8 @@
       "count": {}
     }
   },
-  "cancelRequestFailed": "Couldn't cancel the request: {error}",
-  "@cancelRequestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "cancelRequestFailed": "Couldn't cancel the request. If it keeps happening, call support and give them the number {code}",
+  "@cancelRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "requestAttachment": "Attachment",
   "attachmentLoadFailed": "Couldn't load the attachment image",
   "annualLeaveFromBalance": "Annual leave (from annual balance)",
@@ -2249,12 +2248,8 @@
   "enterLeaveReason": "Enter the reason for the leave or excuse",
   "annualNotActive": "Annual leave isn't active on your account yet. Choose another type.",
   "requestSent": "Your request was sent to your supervisor and is pending review.",
-  "sendRequestFailed": "Couldn't send the request: {error}",
-  "@sendRequestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "sendRequestFailed": "Couldn't send the request. If it keeps happening, call support and give them the number {code}",
+  "@sendRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "sendingEllipsis": "Sending…",
   "durationLabel": "Duration: {duration}",
   "@durationLabel": {
@@ -2486,6 +2481,14 @@
     "description": "Map gate retry button"
   },
   "deviceLockTitle": "Security alert: this account is bound to another device",
+  "deviceLockSupervisorName": "Supervisor: {name}",
+  "@deviceLockSupervisorName": {"placeholders": {"name": {"type": "String"}}},
+  "deviceLockSupervisorPhone": "Phone: {phone}",
+  "@deviceLockSupervisorPhone": {"placeholders": {"phone": {"type": "String"}}},
+  "deviceLockWaitingHours": "The request has waited {hours} hours",
+  "@deviceLockWaitingHours": {"placeholders": {"hours": {"type": "int"}}},
+  "deviceLockCallSupervisor": "Call the supervisor",
+  "deviceLockCallSupport": "Call technical support",
   "@deviceLockTitle": {
     "description": "Title of the device-binding security dialog"
   },
@@ -2509,15 +2512,8 @@
   "@deviceLockCannotIdentifyDelegate": {
     "description": "Error when the dialog has no delegate to attach the unbind request to"
   },
-  "deviceLockSendError": "Could not send the request: {error}",
-  "@deviceLockSendError": {
-    "description": "Error snackbar when sending the unbind request fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "deviceLockSendError": "Could not send the request. If it keeps happening, call support and give them the number {code}",
+  "@deviceLockSendError": {"description": "TAS-467: {code} is the short problem number, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "chainPickerTitle": "Target organization / retail chain",
   "@chainPickerTitle": {
     "description": "Label for the multi-select chain picker on the add-delegate form"
@@ -2737,5 +2733,102 @@
   "attPendingOfflineCount": "{count} attendance records waiting to send",
   "@attPendingOfflineCount": {"placeholders": {"count": {"type": "int"}}},
   "logoutPendingAttendanceWarning": "Wait! {count} attendance records are still on this phone and not sent. If you log out now they will only be sent when you log in again with the same account, so wait for the network.",
-  "@logoutPendingAttendanceWarning": {"placeholders": {"count": {"type": "int"}}}
+  "@logoutPendingAttendanceWarning": {"placeholders": {"count": {"type": "int"}}},
+  "homeChainsSheetTitle": "Your chains and branches",
+  "homeChainBranchesTitle": "{chain} branches",
+  "@homeChainBranchesTitle": {"placeholders": {"chain": {"type": "String"}}},
+  "homeChainChipHint": "Show chains and branches",
+  "homeSearchChains": "Search chains",
+  "homeSearchBranches": "Search branches",
+  "homeBranchesCount": "{count} branches",
+  "@homeBranchesCount": {"placeholders": {"count": {"type": "int"}}},
+  "homeNoBranches": "No branches are registered for this chain",
+  "homeBranchesLoadFailed": "Branches did not load. Check your connection and try again",
+  "homeNoSearchResults": "No results",
+  "homeCurrentChain": "Current chain",
+  "delegateMsgBadCredentialsTitle": "The details don't match",
+  "delegateMsgBadCredentialsBody": "Check the mobile number your company registered and your 14-digit national ID. If you don't remember the number, your supervisor knows it",
+  "delegateMsgTooManyAttemptsTitle": "Wait a little",
+  "delegateMsgTooManyAttemptsBody": "You tried several times with wrong details, so sign-in is paused to protect your account. Try again in 15 minutes",
+  "delegateMsgNoInternetTitle": "No internet",
+  "delegateMsgNoInternetBody": "Signing in needs the internet. Turn on mobile data or Wi-Fi and try again",
+  "delegateMsgServerDownTitle": "Something is wrong on our side",
+  "delegateMsgServerDownBody": "It's not you. Try again in a minute",
+  "delegateMsgSlowNetworkTitle": "Slow connection",
+  "delegateMsgSlowNetworkBody": "Wait a few seconds and try again",
+  "delegateMsgPendingReviewTitle": "Your account is still under review",
+  "delegateMsgPendingReviewBody": "Your company added you and the administration is still reviewing your papers. You will get a notification once it is active",
+  "delegateMsgSuspendedTitle": "Your account is suspended",
+  "delegateMsgSuspendedBody": "The administration suspended your account. Ask your supervisor for the reason",
+  "delegateMsgSubscriptionExpiredTitle": "Your company's subscription ended",
+  "delegateMsgSubscriptionExpiredBody": "Your account is not stopped because of you. The company needs to renew; you can sign in as soon as it pays",
+  "delegateMsgBillingCycleTitle": "Your account is waiting for renewal",
+  "delegateMsgBillingCycleBody": "The chain started a new period and your company has to renew you. Talk to your supervisor",
+  "delegateMsgRejectedTitle": "Your registration was rejected",
+  "delegateMsgRejectedBody": "The administration rejected the request. Your supervisor can tell you why and apply again",
+  "delegateMsgAccountStoppedTitle": "Your account is on hold",
+  "delegateMsgAccountStoppedBody": "Your account is not active right now. Ask your supervisor for the reason",
+  "delegateMsgSignInAgainTitle": "You need to sign in again",
+  "delegateMsgSignInAgainBody": "There was a system update. Sign in with the same mobile number and national ID",
+  "delegateMsgDeviceUnreadableTitle": "A problem with this phone",
+  "delegateMsgDeviceUnreadableBody": "Close the app completely and open it again. If it keeps happening, call support",
+  "delegateMsgNotAllowedTitle": "We can't open this",
+  "delegateMsgNotAllowedBody": "Your account may have changed. Sign out and in again; if it keeps happening, call support",
+  "delegateMsgUnexpectedTitle": "Something went wrong",
+  "delegateMsgUnexpectedBody": "Try again. If it keeps happening, call support and give them the number {code}",
+  "@delegateMsgUnexpectedBody": {"placeholders": {"code": {"type": "String"}}},
+  "delegateMsgActionRetry": "Try again",
+  "delegateMsgActionContactSupervisor": "Call your supervisor",
+  "delegateMsgActionContactSupport": "Call support",
+  "delegateMsgActionSignInAgain": "Sign in again",
+  "delegateMsgActionOk": "OK",
+  "delegateMsgPhotoUploadFailedTitle": "Photos not saved",
+  "delegateMsgPhotoUploadFailedBody": "We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
+  "@delegateMsgPhotoUploadFailedBody": {"placeholders": {"code": {"type": "String"}}},
+  "photosNotSaved": "{count, plural, =1{1 photo was not saved} other{{count} photos were not saved}} and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
+  "@photosNotSaved": {"placeholders": {"count": {"type": "int"}, "code": {"type": "String"}}},
+  "delegateMsgLocationOffTitle": "Location is off",
+  "delegateMsgLocationOffBody": "Turn on Location on your phone so we know you are at the branch",
+  "delegateMsgLocationDeniedTitle": "App location access is off",
+  "delegateMsgLocationDeniedBody": "Open Settings → Tashil → Location and choose “Always” or “While using the app”",
+  "delegateMsgFakeLocationTitle": "An app is changing your location",
+  "delegateMsgFakeLocationBody": "We found an app that changes your location, so attendance was not saved. Close or remove it and try again. (The attempt was logged for the administration)",
+  "delegateMsgActiveElsewhereTitle": "Still checked in at {branch}",
+  "@delegateMsgActiveElsewhereTitle": {"placeholders": {"branch": {"type": "String"}}},
+  "delegateMsgActiveElsewhereBody": "Check out of {branch} first, then check in here",
+  "@delegateMsgActiveElsewhereBody": {"placeholders": {"branch": {"type": "String"}}},
+  "delegateMsgSameBranchTodayTitle": "You checked in here today",
+  "delegateMsgSameBranchTodayBody": "You cannot check in at the same branch twice a day. If this is wrong, call your supervisor",
+  "delegateMsgAlreadyCheckedInTitle": "You are already checked in",
+  "delegateMsgAlreadyCheckedInBody": "Your attendance at this branch is saved and the session is still open",
+  "delegateMsgNotBranchCodeTitle": "This is not a branch code",
+  "delegateMsgNotBranchCodeBody": "Scan the code posted at your branch",
+  "delegateMsgBranchLocationMissingTitle": "The branch location is missing",
+  "delegateMsgBranchLocationMissingBody": "We do not have the location of {branch}, so we cannot save your attendance. Ask your supervisor to record it",
+  "@delegateMsgBranchLocationMissingBody": {"placeholders": {"branch": {"type": "String"}}},
+  "delegateMsgAttendanceFailedTitle": "Attendance was not saved",
+  "delegateMsgAttendanceFailedBody": "Something went wrong. Try again; if it keeps happening, ask your supervisor to record it. (Problem number: {code})",
+  "@delegateMsgAttendanceFailedBody": {"placeholders": {"code": {"type": "String"}}},
+  "delegateMsgTaskUpdateFailedTitle": "The update was not saved",
+  "delegateMsgTaskUpdateFailedBody": "Check your internet and try again",
+  "delegateMsgDocUploadFailedTitle": "The photo did not upload",
+  "delegateMsgDocUploadFailedBody": "Check your internet and try again",
+  "delegateMsgDocStorageDeniedTitle": "We cannot save the photo",
+  "delegateMsgDocStorageDeniedBody": "The problem is on our side, not yours. Call support",
+  "delegateMsgActionOpenSettings": "Open settings",
+  "staffContactPhoneTaken": "This number is registered to another account.",
+  "staffContactBadPhone": "Enter a valid Egyptian mobile number.",
+  "staffContactStaffOnly": "Only staff can change the number here.",
+  "staffContactNoConnection": "No connection to the server, try again.",
+  "staffContactUpdateFailed": "Something went wrong while updating, try again.",
+  "staffEmailLinkSentIfFree": "If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.",
+  "staffSignInAgain": "For your account's safety, sign out, sign in again, then try again.",
+  "staffEmailTooManyRequests": "Too many attempts. Wait a little and try again.",
+  "staffEmailAlreadyInUse": "This email is used by another account.",
+  "staffContactRateLimited": "Too many attempts. Try again in an hour.",
+  "changePasswordWrongCurrent": "The current password is wrong.",
+  "changePasswordTooMany": "Too many wrong attempts. Wait a little and try again.",
+  "changePasswordSignInAgain": "For your account's safety, sign out, sign in again, then try again.",
+  "changePasswordNoEmail": "This account has no email, so its password cannot be changed here. Contact support.",
+  "changePasswordMfaUnsupported": "Two-step verification on this account uses a method the app does not support. Contact support."
 }

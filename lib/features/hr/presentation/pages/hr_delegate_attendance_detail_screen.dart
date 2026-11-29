@@ -24,6 +24,8 @@ import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_manual_attendance.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/web/hr_system/hr_shell_link.dart';
 
 /// Model representing a single attendance session for a delegate
@@ -60,6 +62,11 @@ class DelegateAttendanceSession {
   /// sent later. A flag for HR review only: the hours already count.
   final OfflineAttendanceFlag offline;
 
+  /// TAS-445: the QR verdict needs HR review (tooltip text), or null.
+  final String? qrReview;
+  /// TAS-395: a full session HR added by hand (hrAddManualAttendance).
+  final bool isManualEntry;
+
   const DelegateAttendanceSession({
     required this.id,
     required this.checkInTime,
@@ -84,6 +91,8 @@ class DelegateAttendanceSession {
     this.checkOutDistanceMeters,
     this.isMissingCheckOut = false,
     this.offline = OfflineAttendanceFlag.none,
+    this.qrReview,
+    this.isManualEntry = false,
   });
 
   /// Duration worked in this session (if check-out exists)
@@ -379,7 +388,11 @@ class OfflineAttendanceFlag {
   const OfflineAttendanceFlag({
     this.checkIn = false,
     this.checkOut = false,
-    this.timeUntrusted = false,
+    this.checkInUntrusted = false,
+    this.checkOutUntrusted = false,
+    this.checkInIssue,
+    this.checkOutIssue,
+    this.adjusted = false,
   });
 
   static const none = OfflineAttendanceFlag();
@@ -387,16 +400,47 @@ class OfflineAttendanceFlag {
   final bool checkIn;
   final bool checkOut;
 
-  /// The phone's time could not be trusted (restart, no sync, out of the
-  /// limits): the hours count from when the record reached the server.
-  final bool timeUntrusted;
+  /// The phone's time of this event could not be trusted (restart, no
+  /// sync, out of the limits): it counts from when it reached the server.
+  final bool checkInUntrusted;
+  final bool checkOutUntrusted;
+
+  /// TAS-445: why the server did not trust the time (`offlineTimeIssue`),
+  /// only when the record was written by the server (`source == "server"`,
+  /// server-only since TAS-444). Null when unknown or not verifiable.
+  final String? checkInIssue;
+  final String? checkOutIssue;
+
+  /// HR changed the time afterwards (`isManuallyAdjusted`).
+  final bool adjusted;
+
+  bool get timeUntrusted => checkInUntrusted || checkOutUntrusted;
 
   bool get any => checkIn || checkOut;
 }
 
+/// The server's `offlineTimeIssue` values (decideOfflineTime) in Arabic.
+const Map<String, String> kOfflineTimeIssueText = {
+  'device_untrusted': 'ساعة الهاتف غير موثوقة (أُعيد تشغيله أو تغيّرت ساعته)',
+  'no_captured_time': 'لم يُرسل الهاتف وقت التسجيل',
+  'in_future': 'وقت الهاتف كان في المستقبل',
+  'too_old': 'وصل التسجيل بعد أكثر من 24 ساعة',
+  'before_last_sync': 'وقت الهاتف أقدم من آخر مزامنة له',
+  'before_last_session': 'وقت التسجيل يسبق تسجيلًا سابقًا له',
+};
+
+/// The issue of one record, only when the server wrote that record.
+String? _serverIssue(Map<String, dynamic>? record, String field) {
+  if (record == null || record['source'] != 'server') return null;
+  final v = record[field];
+  return v is String && v.isNotEmpty ? v : null;
+}
+
 /// Reads the offline flags of a session from its check-in and check-out
 /// records (`offlineCheckIn`, `offlineCheckOut`, `timeTrusted`,
-/// `checkOutTimeTrusted`).
+/// `checkOutTimeTrusted`, `offlineTimeIssue`, `checkOutOfflineTimeIssue`).
+/// The check-out's values come from the check-in record (written there by
+/// delegateCheckOut) or from the check-out record linked to this session.
 @visibleForTesting
 OfflineAttendanceFlag offlineAttendanceFlag(
   Map<String, dynamic> checkIn,
@@ -405,15 +449,77 @@ OfflineAttendanceFlag offlineAttendanceFlag(
   final inOffline = checkIn['offlineCheckIn'] == true;
   final outOffline =
       checkIn['offlineCheckOut'] == true || checkOut?['offlineCheckOut'] == true;
-  final untrusted = (inOffline && checkIn['timeTrusted'] == false) ||
-      (outOffline &&
-          (checkIn['checkOutTimeTrusted'] == false ||
-              checkOut?['timeTrusted'] == false));
+  final inUntrusted = inOffline && checkIn['timeTrusted'] == false;
+  final outUntrusted = outOffline &&
+      (checkIn['checkOutTimeTrusted'] == false ||
+          checkOut?['timeTrusted'] == false);
   return OfflineAttendanceFlag(
     checkIn: inOffline,
     checkOut: outOffline,
-    timeUntrusted: untrusted,
+    checkInUntrusted: inUntrusted,
+    checkOutUntrusted: outUntrusted,
+    checkInIssue: inUntrusted ? _serverIssue(checkIn, 'offlineTimeIssue') : null,
+    checkOutIssue: outUntrusted
+        ? (_serverIssue(checkIn, 'checkOutOfflineTimeIssue') ??
+            _serverIssue(checkOut, 'offlineTimeIssue'))
+        : null,
+    adjusted: checkIn['isManuallyAdjusted'] == true ||
+        checkOut?['isManuallyAdjusted'] == true,
   );
+}
+
+/// The tooltip of the offline label: one line per offline event with its
+/// own state and reason. It says where the time came from, never how long
+/// the session is (HR may have changed the time since).
+@visibleForTesting
+String offlineAttendanceTooltip(OfflineAttendanceFlag f) {
+  // After an HR adjustment the original source of the time is history.
+  final basis = f.adjusted ? 'وكان الوقت المعتمد' : 'والوقت المعتمد';
+  String line(String what, bool untrusted, String? issue) {
+    if (!untrusted) {
+      return '$what: سُجّل على الهاتف بدون إنترنت وأُرسل لاحقًا، $basis هو وقت التسجيل على الهاتف.';
+    }
+    final why = issue == null ? null : kOfflineTimeIssueText[issue];
+    final reason = why == null ? '' : ' (السبب: $why)';
+    return '$what: سُجّل على الهاتف بدون إنترنت، ووقت الهاتف غير مؤكد$reason، $basis هو وقت وصوله إلى الخادم.';
+  }
+
+  return [
+    if (f.checkIn) line('الحضور', f.checkInUntrusted, f.checkInIssue),
+    if (f.checkOut) line('الانصراف', f.checkOutUntrusted, f.checkOutIssue),
+    if (f.adjusted) 'ثم عدّل الـ HR الوقت، والوقت المعتمد الآن هو تعديل الـ HR.',
+    if (f.timeUntrusted && !f.adjusted) 'يمكنك تعديل الوقت.',
+  ].join('\n');
+}
+
+/// TAS-445: the server's QR verdict (`qrCheck`, server-only since TAS-372)
+/// as a note for HR review, or null when there is nothing to look at.
+/// `signed` / `legacy` / `none` are normal. A missing field or a non-text
+/// value proves nothing. Any other text is shown as unknown, never as a
+/// failed QR.
+@visibleForTesting
+String? qrReviewNote(Map<String, dynamic> checkIn) {
+  final v = checkIn['qrCheck'];
+  if (v is! String || v.isEmpty) return null;
+  switch (v) {
+    case 'signed':
+    case 'legacy':
+    case 'none':
+      return null;
+    case 'none_on_qr_branch':
+      return 'لا يحتوي السجل على قراءة QR، والفرع لديه QR.';
+    case 'none_offline_qr_mode':
+      // TAS-458: an offline check-in without a QR in a QR-mode chain.
+      return 'سُجّل بدون إنترنت بدون قراءة QR، والحضور في هذه السلسلة بالـ QR.';
+    case 'signed_stale':
+      return 'سُجّل بدون إنترنت برمز QR مُسح قبل أن يُصدر للفرع رمز جديد.';
+    case 'qr_old_offline':
+      return 'سُجّل بدون إنترنت برمز QR قديم.';
+    case 'qr_invalid_offline':
+      return 'سُجّل بدون إنترنت برمز QR غير صالح لهذا الفرع.';
+    default:
+      return 'قيمة QR غير معروفة.';
+  }
 }
 
 /// Label «بدون إنترنت» on a session for HR to look at (warning role, not an
@@ -425,37 +531,14 @@ class AttendanceOfflineLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = HrStatusColors.of(context);
     final what = flag.checkIn && flag.checkOut
         ? 'حضور وانصراف بدون إنترنت'
         : (flag.checkIn ? 'حضور بدون إنترنت' : 'انصراف بدون إنترنت');
     final label = flag.timeUntrusted ? '$what (الوقت غير مؤكد)' : what;
-    final tip = flag.timeUntrusted
-        ? 'سُجّل على الهاتف بدون إنترنت، ووقت الهاتف غير موثوق، لذا تُحسب الساعات من وقت وصوله إلى الخادم. يمكنك تعديل الوقت.'
-        : 'سُجّل على الهاتف بدون إنترنت وأُرسل لاحقًا. تُحسب الساعات من وقت التسجيل على الهاتف.';
-    return Tooltip(
-      message: tip,
-      child: Container(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: status.warningContainer,
-          borderRadius: BorderRadius.circular(HrRadius.card),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.cloud_off_rounded, size: 14, color: status.onWarningContainer),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: status.onWarningContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ],
-        ),
-      ),
+    return HrAttendanceWarningLabel(
+      icon: Icons.cloud_off_rounded,
+      label: label,
+      tooltip: offlineAttendanceTooltip(flag),
     );
   }
 }
@@ -469,11 +552,53 @@ class AttendanceOutsideCheckOutLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = HrStatusColors.of(context);
     final meters = distanceMeters == null ? '' : ' (${distanceMeters!.round()} م)';
-    final label = 'انصراف من برّه الفرع$meters';
+    return HrAttendanceWarningLabel(
+      icon: Icons.wrong_location_rounded,
+      label: 'انصراف من برّه الفرع$meters',
+      tooltip: 'السيرفر حسب مكان الانصراف بعيد عن الفرع أكتر من النطاق + 50 م',
+    );
+  }
+}
+
+/// TAS-445: «QR للمراجعة» on a session whose QR verdict needs a look.
+class AttendanceQrReviewLabel extends StatelessWidget {
+  const AttendanceQrReviewLabel({super.key, required this.note});
+
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    return HrAttendanceWarningLabel(
+      icon: Icons.qr_code_rounded,
+      label: 'QR للمراجعة',
+      tooltip: note,
+    );
+  }
+}
+
+/// Warning label (icon + text) on a session for HR. TAS-443: the text wraps
+/// inside the narrow «الحالة» column of the desktop table (about 100dp at
+/// 840dp) instead of overflowing, and is never cut: «(الوقت غير مؤكد)» is
+/// the part HR needs, so no maxLines and no ellipsis.
+@visibleForTesting
+class HrAttendanceWarningLabel extends StatelessWidget {
+  const HrAttendanceWarningLabel({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+  });
+
+  final IconData icon;
+  final String label;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = HrStatusColors.of(context);
     return Tooltip(
-      message: 'السيرفر حسب مكان الانصراف بعيد عن الفرع أكتر من النطاق + 50 م',
+      message: tooltip,
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
@@ -483,14 +608,17 @@ class AttendanceOutsideCheckOutLabel extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.wrong_location_rounded, size: 14, color: status.onWarningContainer),
+            Icon(icon, size: 14, color: status.onWarningContainer),
             const SizedBox(width: 4),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: status.onWarningContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
+            Flexible(
+              child: Text(
+                label,
+                softWrap: true,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: status.onWarningContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
             ),
           ],
         ),
@@ -871,6 +999,8 @@ class _HRDelegateAttendanceDetailScreenState
           checkOutDistanceMeters: serverOut.distanceMeters,
           isMissingCheckOut: isMissingCheckOut,
           offline: offlineAttendanceFlag(checkInData, checkOutData),
+          qrReview: qrReviewNote(checkInData),
+          isManualEntry: checkInData['isManualEntry'] == true,
         ),
       );
     }
@@ -1560,6 +1690,13 @@ class _HRDelegateAttendanceDetailScreenState
         ),
         centerTitle: false,
         actions: [
+          if (mayAddManualAttendance(widget.hrDelegate))
+            IconButton(
+              key: const Key('hr_attendance_add_manual'),
+              tooltip: HrManualAttendanceTexts.button,
+              onPressed: _addManualAttendance,
+              icon: const Icon(Icons.edit_calendar_rounded),
+            ),
           IconButton(
             tooltip: 'سجل التعديلات الإدارية',
             onPressed: _navigateToAdjustments,
@@ -1577,6 +1714,30 @@ class _HRDelegateAttendanceDetailScreenState
     );
   }
 
+  /// TAS-395: the delegate's chain branches, once each, for the form.
+  List<Branch> get _delegateBranches {
+    final org = widget.delegate.organizationUID.trim();
+    final byId = <String, Branch>{};
+    for (final b in _branchesByName.values) {
+      if (org.isNotEmpty && (b.organizationUID ?? '') != org) continue;
+      byId[b.id] = b;
+    }
+    return byId.values.toList()
+      ..sort((a, b) => a.branchName.compareTo(b.branchName));
+  }
+
+  /// TAS-395: HR adds a full session (server callable), then reloads.
+  Future<void> _addManualAttendance() async {
+    final added = await showHrManualAttendanceDialog(
+      context,
+      delegate: widget.delegate,
+      branches: _delegateBranches,
+    );
+    if (!added || !mounted) return;
+    showTashilSnackBar(context, HrManualAttendanceTexts.added);
+    await _refreshLogs();
+  }
+
   /// Actions of the page inside the web shell, where there is no app bar.
   Widget _buildShellToolbar() {
     return Padding(
@@ -1587,6 +1748,13 @@ class _HRDelegateAttendanceDetailScreenState
         spacing: 8,
         runSpacing: 8,
         children: [
+          if (mayAddManualAttendance(widget.hrDelegate))
+            FilledButton.tonalIcon(
+              key: const Key('hr_attendance_add_manual'),
+              onPressed: _addManualAttendance,
+              icon: const Icon(Icons.edit_calendar_rounded, size: 18),
+              label: const Text(HrManualAttendanceTexts.button),
+            ),
           OutlinedButton.icon(
             key: const Key('hr_attendance_detail_open_edits'),
             onPressed: _navigateToAdjustments,
@@ -2382,6 +2550,16 @@ class _HRDelegateAttendanceDetailScreenState
                         key: Key('hr_attendance_offline_${s.id}'),
                         flag: s.offline,
                       ),
+                    if (s.qrReview != null)
+                      AttendanceQrReviewLabel(
+                        key: Key('hr_attendance_qr_${s.id}'),
+                        note: s.qrReview!,
+                      ),
+                    if (s.isManualEntry)
+                      AttendanceManualLabel(
+                        key: Key('hr_attendance_manual_${s.id}'),
+                        reason: s.adjustmentReason,
+                      ),
                   ],
                 ),
               ),
@@ -2705,6 +2883,16 @@ class _HRDelegateAttendanceDetailScreenState
                                           AttendanceOfflineLabel(
                                             key: Key('hr_attendance_offline_${s.id}'),
                                             flag: s.offline,
+                                          ),
+                                        if (s.qrReview != null)
+                                          AttendanceQrReviewLabel(
+                                            key: Key('hr_attendance_qr_${s.id}'),
+                                            note: s.qrReview!,
+                                          ),
+                                        if (s.isManualEntry)
+                                          AttendanceManualLabel(
+                                            key: Key('hr_attendance_manual_${s.id}'),
+                                            reason: s.adjustmentReason,
                                           ),
                                       ],
                                     ),

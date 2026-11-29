@@ -1,6 +1,8 @@
 // TAS-49: a staff member's phone and email in users/{uid} are set by the
 // updateOwnStaffContact callable, not by the client (the rules refuse it).
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 class StaffContactApi {
   StaffContactApi({FirebaseFunctions? functions})
@@ -32,23 +34,60 @@ bool staffEmailNeedsSync(String? authEmail, Object? storedEmail) {
   return auth != stored;
 }
 
-/// Arabic message for an updateOwnStaffContact failure.
-String staffContactErrorMessage(Object error) {
+/// Message for an updateOwnStaffContact failure (texts in the ARB files).
+String staffContactErrorMessage(Object error, AppLocalizations l10n) {
   if (error is FirebaseFunctionsException) {
     final details = error.details;
     final reason = details is Map ? details['reason']?.toString() : null;
     switch (reason) {
       case 'phone_taken':
-        return 'الرقم ده مسجل على حساب تاني.';
+        return l10n.staffContactPhoneTaken;
       case 'bad_phone':
-        return 'اكتب رقم موبايل مصري صحيح.';
+        return l10n.staffContactBadPhone;
       case 'not_staff':
       case 'delegate_token':
-        return 'تغيير الرقم من هنا للموظفين بس.';
+        return l10n.staffContactStaffOnly;
+      case 'rate_limited': // TAS-504: 5 number attempts per hour
+        return l10n.staffContactRateLimited;
     }
     if (error.code == 'unavailable' || error.code == 'deadline-exceeded') {
-      return 'مفيش اتصال بالسيرفر، جرّب تاني.';
+      return l10n.staffContactNoConnection;
     }
   }
-  return 'حصل خطأ أثناء التحديث، جرّب تاني.';
+  return l10n.staffContactUpdateFailed;
+}
+
+/// TAS-510: message for a Firebase Auth error while asking to change the
+/// staff email (verifyBeforeUpdateEmail), or null for a code we do not know
+/// (the caller shows a problem number then). With email enumeration
+/// protection on, email-already-in-use may never arrive: the success text
+/// does not promise a link.
+String? staffEmailAuthErrorMessage(String code, AppLocalizations l10n) {
+  switch (code) {
+    case 'network-request-failed':
+      return l10n.staffContactNoConnection;
+    case 'too-many-requests':
+      return l10n.staffEmailTooManyRequests;
+    case 'requires-recent-login':
+    case 'user-token-expired':
+    case 'user-disabled':
+    case 'user-not-found':
+    case 'no-current-user':
+      return l10n.staffSignInAgain;
+    case 'email-already-in-use':
+      return l10n.staffEmailAlreadyInUse;
+    case 'invalid-email':
+      return l10n.invalidEmail2;
+  }
+  return null;
+}
+
+/// Asks Firebase Auth to send the confirmation link to [email] for the
+/// signed-in user. 'no-current-user' when nobody is signed in.
+Future<void> requestStaffEmailChange(String email) async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) {
+    throw FirebaseAuthException(code: 'no-current-user');
+  }
+  await user.verifyBeforeUpdateEmail(email);
 }
