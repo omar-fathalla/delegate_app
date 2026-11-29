@@ -1422,6 +1422,17 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           reviewerUid: reviewerUid,
         );
         if (blocked != null) return Left(ServerFailure(blocked));
+        // TAS-491 (Grok review 3): an add_organization target already
+        // active by the server's autoLink only gets the request binding
+        // stamped by the callable; the profile merge below must skip it
+        // (it would rewrite name / subscription / position from the request
+        // and can start an autoLink reconcile).
+        final stampOnly = <String>{
+          for (var i = 0; i < activations.length; i++)
+            if (snaps[i].exists && isAutoLinkedStampTarget(snaps[i].data(), request.id,
+                addOrganization: request.isAddOrganizationRequest))
+              activations[i].$1.path,
+        };
         final creates = <(DocumentReference<Map<String, dynamic>>, Map<String, dynamic>)>[
           for (var i = 0; i < activations.length; i++)
             if (!snaps[i].exists) (activations[i].$1, pendingPlaceholderData(activations[i].$2)),
@@ -1450,8 +1461,12 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
                   }
                   rethrow;
                 }
-              } else if (!techPlaceholderUsable(again.data(), request.id)) {
+              } else if (!techPlaceholderUsable(again.data(), request.id,
+                  addOrganization: request.isAddOrganizationRequest)) {
                 return const Left(ServerFailure(approvalBatchDeniedMessage));
+              } else if (isAutoLinkedStampTarget(again.data(), request.id,
+                  addOrganization: request.isAddOrganizationRequest)) {
+                stampOnly.add(ref.path);
               }
             }
           }
@@ -1470,6 +1485,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           return Left(ServerFailure(approveDocumentsCallableMessage(e)));
         }
         for (final a in activations) {
+          if (stampOnly.contains(a.$1.path)) continue;
           followUps[a.$1] = callableFollowUpFields(a.$2);
         }
       }
@@ -2103,15 +2119,39 @@ Map<String, dynamic> pendingPlaceholderData(Map<String, dynamic> full) {
   return copy;
 }
 
-/// TAS-446: an existing doc approveDelegateDocuments accepts: 'pending', or
-/// already active from this same request (an interrupted earlier approval).
+/// TAS-446: an existing doc approveDelegateDocuments accepts: 'pending',
+/// already active from this same request (an interrupted earlier approval),
+/// or (add_organization only) active by the server's autoLink.
 @visibleForTesting
-bool techPlaceholderUsable(Map<String, dynamic>? d, String requestId) {
+bool techPlaceholderUsable(
+  Map<String, dynamic>? d,
+  String requestId, {
+  bool addOrganization = false,
+}) {
   if (d == null || d['statusReason'] == 'delete') return false;
   final st = (d['status'] ?? '').toString();
   if (st == 'pending' || st == 'Pending') return true;
-  return st.toLowerCase() == 'active' && d['approvedRequestId'] == requestId;
+  if (st.toLowerCase() != 'active') return false;
+  if (d['approvedRequestId'] == requestId) return true;
+  // TAS-491: an add_organization target made active by the server's
+  // autoLink: the callable only stamps the binding on it. Its
+  // approvedRequestId, if any, was copied from the source chain.
+  return addOrganization && d['autoLinked'] == true;
 }
+
+/// TAS-491: an add_organization target the callable only stamps: active,
+/// made by the server's autoLink, and not yet bound to this request.
+@visibleForTesting
+bool isAutoLinkedStampTarget(
+  Map<String, dynamic>? d,
+  String requestId, {
+  required bool addOrganization,
+}) =>
+    addOrganization &&
+    d != null &&
+    d['autoLinked'] == true &&
+    (d['status'] ?? '').toString().toLowerCase() == 'active' &&
+    d['approvedRequestId'] != requestId;
 
 /// TAS-446: N-9 live national ID, the same choice as the server's
 /// liveNationalId: an active doc first, then any doc, then [fallback].
@@ -2166,7 +2206,7 @@ String? techApprovalPrecheck({
   }
   if (request['orgCompanyCheck'] != 'ok') return 'السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.';
   for (final d in existing) {
-    if (d == null || techPlaceholderUsable(d, requestId)) continue;
+    if (d == null || techPlaceholderUsable(d, requestId, addOrganization: type == 'add_organization')) continue;
     if (d['statusReason'] == 'delete') return 'سجل المندوب عليه طلب حذف.';
     if ((d['status'] ?? '').toString().toLowerCase() == 'active') {
       return 'المندوب نشط بالفعل في إحدى السلاسل من طلب آخر.';

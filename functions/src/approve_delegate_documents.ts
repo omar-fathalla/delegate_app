@@ -102,7 +102,7 @@ export const approveDelegateDocuments = functions
       const docs = docSnaps.map((s) => (s.exists ? (s.data() || {}) : null));
 
       if (alreadyApplied(requestId, req, docs)) {
-        return {ok: true, alreadyApproved: true, activated: 0, flipped: 0};
+        return {ok: true, alreadyApproved: true, activated: 0, flipped: 0, stamped: 0};
       }
       const reqOk = checkRequest(role, callerUid, requestId, req);
       if (!reqOk.ok) fail(reqOk.reason);
@@ -119,14 +119,21 @@ export const approveDelegateDocuments = functions
         : requestNid;
       const updates: Array<[admin.firestore.DocumentReference, admin.firestore.UpdateData<admin.firestore.DocumentData>]> = [];
       let flipped = 0;
+      let stamped = 0;
       for (let i = 0; i < refs.length; i++) {
         const org = organizationUIDs[i];
         if (!orgAllowed(org, req, supOrg)) fail("org_not_in_request", {organizationUID: org});
         const d = docs[i];
         if (!d) fail("delegate_not_found", {organizationUID: org});
-        const plan = planActivation(org, companyUID, requestId, d, urls, reviewerName, reviewedAt);
+        const plan = planActivation(org, companyUID, requestId, d, urls, reviewerName, reviewedAt,
+          {addOrganization: isAddOrg});
         if (!plan.ok) fail(plan.reason, {organizationUID: org, documentKey: plan.documentKey ?? null});
         if ("skip" in plan) continue;
+        if ("stamp" in plan) {
+          updates.push([refs[i], {...plan.stamp, updatedAt: FieldValue.serverTimestamp()}]);
+          stamped++;
+          continue;
+        }
         if (!subscriptionBound(requestId, req, d)) fail("subscription_mismatch", {organizationUID: org});
         flipped += plan.flipped;
         const bound = boundProfileFields(req, nationalId, d, urls);
@@ -149,7 +156,9 @@ export const approveDelegateDocuments = functions
         ...(isAddOrg && nationalId ? {nationalId, nationalityID: nationalId} : {}),
         updatedAt: FieldValue.serverTimestamp(),
       });
-      console.log("approveDelegateDocuments", {requestId, role, activated: updates.length, flipped});
-      return {ok: true, alreadyApproved: false, activated: updates.length, flipped};
+      // TAS-491: autoLinked targets only get the binding stamped (not activated).
+      const activated = updates.length - stamped;
+      console.log("approveDelegateDocuments", {requestId, role, activated, flipped, stamped});
+      return {ok: true, alreadyApproved: false, activated, flipped, stamped};
     });
   });

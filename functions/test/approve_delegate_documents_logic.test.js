@@ -235,3 +235,28 @@ test("TAS-446: subscriptionAmountFix writes the request fee when it changed (cen
   assert.equal(L.subscriptionAmountFix(req({fee: 150}), {}), null);
   assert.equal(L.subscriptionAmountFix(req({requestType: "add_organization", fee: 150}), sub(1)), null);
 });
+
+test("TAS-491: add_organization target active by autoLink is stamped, not refused", () => {
+  const urls = L.requestUrlMap(req());
+  const add = {addOrganization: true};
+  const auto = doc([pend("personalPhoto", "p0")], {status: "active", autoLinked: true});
+  const stamp = {ok: true, stamp: {approvedRequestId: "r1", reviewedBy: "TS", reviewedAt: "t"}};
+  assert.deepEqual(L.planActivation("o1", "c1", "r1", auto, urls, "TS", "t", add), stamp);
+  // approvedRequestId copied from the source chain by autoLink: stamped too.
+  assert.deepEqual(L.planActivation("o1", "c1", "r1", {...auto, approvedRequestId: "old-registration"}, urls, "TS", "t", add), stamp);
+  // Not autoLinked from another request, another chain, a string flag: refused.
+  assert.equal(L.planActivation("o1", "c1", "r1", doc([], {status: "active", approvedRequestId: "r9"}), urls, "", "t", add).reason,
+    "delegate_active_other_request");
+  assert.equal(L.planActivation("o2", "c1", "r1", auto, urls, "", "t", add).reason, "delegate_active_other_request");
+  assert.equal(L.planActivation("o1", "c1", "r1", {...auto, autoLinked: "true"}, urls, "", "t", add).reason,
+    "delegate_active_other_request");
+  // new_delegate (the default): an autoLinked active doc is refused.
+  assert.equal(L.planActivation("o1", "c1", "r1", auto, urls, "", "t").reason, "delegate_active_other_request");
+});
+
+test("TAS-491: the stamp does not start an autoLink reconcile", () => {
+  const AL = require("../lib/company_chain_autolink_logic");
+  const before = {status: "active", companyUID: "c1", autoLinked: true, subscription: {periodCode: "2026-11"}};
+  const after = {...before, approvedRequestId: "r1", reviewedBy: "TS", reviewedAt: "t"};
+  assert.equal(AL.delegateWriteNeedsReconcile(before, after), false);
+});
