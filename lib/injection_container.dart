@@ -59,6 +59,7 @@ import 'package:delegate_app/features/marketing_search/domain/usecases/search_de
 import 'package:delegate_app/features/marketing_search/domain/usecases/search_delegate_by_name.dart';
 import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart';
@@ -542,8 +543,12 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       firestore: sl(),
       profileCache: sl(),
       // TAS-484: company-bound marketing stays on its company.
+      // TAS-548: the current session first; the saved copy only exists
+      // with «تذكرني».
       companyScope: () => marketingCompanyScope(
-        sl<AuthLocalDataSource>().getCachedDelegateData(),
+        CurrentSession.orFallback(
+          () => sl<AuthLocalDataSource>().getCachedDelegateData(),
+        ),
       ),
     ),
   );
@@ -573,8 +578,12 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => MarketingSearchRemoteDataSourceImpl(
       firestore: sl(),
       // TAS-484: company-bound marketing stays on its company.
+      // TAS-548: the current session first; the saved copy only exists
+      // with «تذكرني».
       companyScope: () => marketingCompanyScope(
-        sl<AuthLocalDataSource>().getCachedDelegateData(),
+        CurrentSession.orFallback(
+          () => sl<AuthLocalDataSource>().getCachedDelegateData(),
+        ),
       ),
     ),
   );
