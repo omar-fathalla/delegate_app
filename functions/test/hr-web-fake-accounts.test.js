@@ -676,3 +676,61 @@ test("TAS-473: a failed claim write after create keeps the password in the ledge
   }
   assert.equal(res.summary.claimsSet, delegates.length);
 });
+
+// TAS-531: --only-uid / --only-phone limit the device reset to one delegate.
+test("TAS-531: parseArgs reads --only-uid / --only-phone (both forms, repeatable) and refuses misuse", () => {
+  const base = ["--project", "tashil-dev", "--reset-device-bindings"];
+  const a = lib.parseArgs([...base, "--only-uid", "seed-fake-del-beta-4", "--only-uid=seed-fake-del-alpha-1",
+    "--only-phone=01000000018", "--apply"]);
+  assert.deepEqual(a.onlyUids, ["seed-fake-del-beta-4", "seed-fake-del-alpha-1"]);
+  assert.deepEqual(a.onlyPhones, ["01000000018"]);
+  assert.deepEqual(lib.parseArgs(base).onlyUids, []);
+  assert.throws(() => lib.parseArgs([...base, "--only-uid"]), /needs a value/);
+  assert.throws(() => lib.parseArgs([...base, "--only-uid", "--apply"]), /needs a value/);
+  assert.throws(() => lib.parseArgs([...base, "--only-phone="]), /needs a value/);
+  assert.throws(() => lib.parseArgs(["--project", "tashil-dev", "--only-uid", "seed-fake-del-beta-4", "--apply"]),
+    /only valid with --reset-device-bindings/);
+});
+
+test("TAS-531: deviceResetTargets filters to the named delegates and refuses anything else", () => {
+  const plan = lib.buildPlan();
+  assert.equal(lib.deviceResetTargets(plan).length, 10, "no filter: every seed delegate");
+  const one = lib.deviceResetTargets(plan, {onlyUids: ["seed-fake-del-beta-4"]});
+  assert.equal(one.length, 1);
+  assert.equal(one[0].uid, "seed-fake-del-beta-4");
+  for (const p of [...one[0].deletes, ...one[0].updates]) assert.match(p, /seed-fake-del-beta-4$/);
+  const byPhone = lib.deviceResetTargets(plan, {onlyPhones: ["01000000018"]});
+  assert.deepEqual(byPhone.map((t) => t.uid), ["seed-fake-del-beta-1"]);
+  const both = lib.deviceResetTargets(plan, {onlyUids: ["seed-fake-del-beta-4"], onlyPhones: ["01000000009"]});
+  assert.deepEqual(both.map((t) => t.uid).sort(), ["seed-fake-del-alpha-1", "seed-fake-del-beta-4"]);
+  for (const bad of ["seed-fake-supervisor-alpha", "dlg_dev_test_1", "seed-fake-del-gamma-1"]) {
+    assert.throws(() => lib.deviceResetTargets(plan, {onlyUids: [bad]}), /not a seed-fake-del/, bad);
+  }
+  assert.throws(() => lib.deviceResetTargets(plan, {onlyPhones: ["01500000003"]}), /not a seed-fake-del/);
+  assert.throws(() => lib.deviceResetTargets(plan, {onlyPhones: ["01000000005"]}), /not a seed-fake-del/, "supervisor phone");
+});
+
+test("TAS-531: resetDeviceBindings with --only-uid clears beta-4 only; a bad uid writes nothing", async () => {
+  const plan = lib.buildPlan();
+  const store = new Map();
+  for (const t of lib.deviceResetTargets(plan)) {
+    store.set(`deviceBindings/${t.uid}`, {deviceId: `dev-${t.uid}`});
+    for (const p of t.updates) store.set(p, {seedTag: lib.SEED_TAG, fake: true, boundDeviceId: `dev-${t.uid}`});
+  }
+  const writes = [];
+  const db = {
+    get: async (p) => store.get(p) || null,
+    set: async (p, data) => { writes.push(p); store.set(p, {...(store.get(p) || {}), ...data}); },
+    delete: async (p) => { writes.push(p); store.delete(p); },
+  };
+  await assert.rejects(lib.resetDeviceBindings({plan, db, apply: true, onlyUids: ["seed-fake-del-beta-4", "nope"]}),
+    /not a seed-fake-del/);
+  assert.equal(writes.length, 0, "validated before any write");
+  const run = await lib.resetDeviceBindings({plan, db, apply: true, onlyUids: ["seed-fake-del-beta-4"]});
+  assert.deepEqual(run.cleared, ["seed-fake-del-beta-4"]);
+  assert.equal(store.has("deviceBindings/seed-fake-del-beta-4"), false);
+  assert.equal(store.get("deviceBindings/seed-fake-del-beta-1").deviceId, "dev-seed-fake-del-beta-1");
+  assert.equal(store.get("users/seed-fake-del-beta-1").boundDeviceId, "dev-seed-fake-del-beta-1");
+  assert.equal(store.get("users/seed-fake-del-beta-4").boundDeviceId, "");
+  assert.ok(writes.every((p) => p.endsWith("seed-fake-del-beta-4")));
+});

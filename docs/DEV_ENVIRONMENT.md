@@ -89,10 +89,17 @@ stops at «الحساب مقترن بجهاز آخر». So each device type gets
   each fake company, delegates 1-3 are Promoters, 4 is a Supervisor and 5 is
   suspended. The national ID is `0000000000` + company code (`01` alpha,
   `02` beta) + the two-digit index (`fakeNationalId`).
-- Free every seed delegate's device binding (tashil-dev only). The Mac gate
-  runs this before each device step:
+- Free a seed delegate's device binding (tashil-dev only). Name the account
+  you are about to log in with, so a journey running on another device keeps
+  its binding (TAS-531). `--only-uid` / `--only-phone` can be repeated; any
+  value that is not a seed delegate stops the run before it writes:
   ```bash
-  cd functions && node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --apply
+  cd functions && node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --only-phone 01000000018 --apply
   ```
+  The Maestro runner frees only the delegate of each journey (beta-1 or the
+  gate's alpha account before journey 5, beta-4 before the beta-4 journey).
+  The Mac gate frees alpha-1..alpha-4 before each device step. Without
+  `--only-*` the command frees every seed delegate; use that only when no
+  other device is running a journey.
 - Keep 01500000003 for the M31. If you log it in somewhere else, the M31
   needs its binding cleared before it can log in again.

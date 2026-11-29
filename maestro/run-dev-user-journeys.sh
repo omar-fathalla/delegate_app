@@ -77,6 +77,10 @@ run_marketing() {
 run_delegate() {
   local flow
   if [[ "${MAESTRO_DEVICE_ID:-}" != "$M31_SERIAL" ]]; then
+    # TAS-531: free only the seed delegate this journey logs in with (beta-1,
+    # or the gate's alpha account), right before it, so it can log in here
+    # and other devices' bindings are left alone.
+    reset_seed_delegate --only-phone "$DELEGATE_PHONE"
     run_one "$@" "${MAESTRO_ARGS[@]}" maestro/flows/dev-delegate-5-profile-settings-logout.yaml
     return 0
   fi
@@ -105,20 +109,34 @@ run_delegate() {
   done < <(ls maestro/flows/dev-delegate-[0-9]*-*.yaml | sort -t- -k3,3n)
 }
 
+# TAS-531: clear the device binding of one seed delegate (tashil-dev only).
+# A phone outside the seed block (01000000xxx) is not a seed account: left
+# alone. A failed reset only warns; the journey then shows the real error.
+reset_seed_delegate() {
+  local value="${*: -1}"
+  if [[ "$1" == "--only-phone" && "$value" != 01000000??? ]]; then
+    return 0
+  fi
+  (cd functions && node scripts/hr-web-fake-accounts.js --project tashil-dev \
+    --reset-device-bindings "$@" --apply) 2>&1 | tee -a "$LOG" \
+    || echo "maestro: warning: could not reset the device binding ($*)" | tee -a "$LOG"
+}
+
 # TAS-415 / TAS-434: seed beta-4 journey, on the M31 (or an Android emulator
 # where one is allowed; docs/DEV_ENVIRONMENT.md). beta-4 used to be a
 # "supervisor delegate"; since TAS-434 it is a plain delegate (Promoter) and
-# the journey checks it is treated as one. Seed bindings are reset
-# first so beta-4 can log in on this emulator; the M31's account is not a
-# seed account and is not touched.
+# the journey checks it is treated as one. Only beta-4's binding is reset
+# first (TAS-531) so it can log in on this device; other seed delegates and
+# the M31's account (not a seed account) are not touched.
 run_supervisor_delegate() {
   # User decision 2026-11-28: no Android emulator on the Mac, M31 only. The
-  # beta-4 journey runs on the M31 too (seed bindings are reset first, so
-  # beta-4 can log in there; 01500000003 is not a seed account and is kept).
+  # beta-4 journey runs on the M31 too (beta-4's binding is reset first, so
+  # it can log in there; 01500000003 is not a seed account and is kept).
   if [[ "${MAESTRO_DEVICE_ID:-}" != emulator-* && "${MAESTRO_DEVICE_ID:-}" != "$M31_SERIAL" ]]; then
     return 0
   fi
-  if ! (cd functions && node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --apply \
+  if ! (cd functions && node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings \
+        --only-uid seed-fake-del-beta-4 --apply \
       && node scripts/seed-supervisor-delegate-journey-data.js --project tashil-dev --apply) 2>&1 | tee -a "$LOG"; then
     FAILED_FLOWS+=("seed-supervisor-delegate-journey-data.js")
     return 0
