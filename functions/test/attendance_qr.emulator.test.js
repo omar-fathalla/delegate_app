@@ -80,6 +80,22 @@ test("signed QR, regenerate makes the old print void, integrity marked", {skip: 
   // Reading without regenerate returns the same current QR.
   const again = await branchAttendanceQr.run({branchId: "b2", organizationUID: ORG}, orgAdmin);
   assert.deepEqual(again.qr, b2v2.qr);
+
+  // TAS-422: offline with the QR printed just before a regenerate is kept
+  // and marked signed_stale (not refused); the scan time is trusted.
+  await db.doc(`organizations/${ORG}/branches/b3`)
+    .set({branchName: "Fake Gamma", location: {latitude: 30.0444, longitude: 31.2357}, geofenceRadius: 100});
+  const b3v1 = await branchAttendanceQr.run({branchId: "b3", organizationUID: ORG, regenerate: true}, orgAdmin);
+  await new Promise((r) => setTimeout(r, 50));
+  const scannedAt = Date.now();
+  await new Promise((r) => setTimeout(r, 50));
+  await branchAttendanceQr.run({branchId: "b3", organizationUID: ORG, regenerate: true}, orgAdmin);
+  await delegateCheckIn.run(req("tas422-stale", {branchId: "b3", branchName: "Fake Gamma", qr: b3v1.qr,
+    offline: true, capturedAtMs: scannedAt, timeTrusted: true}), dctx());
+  rec = (await db.doc("attendance_logs/tas422-stale").get()).data();
+  assert.equal(rec.qrCheck, "signed_stale");
+  assert.equal(rec.qrVersion, 1);
+  assert.equal(rec.offlineCheckIn, true);
 });
 
 // TAS-458: a check-in without a QR. The chain doc decides (same rule as the app).

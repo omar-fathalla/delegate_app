@@ -181,6 +181,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       phoneNumber: phoneNumber,
       companyName: companyName,
       personalPhotoURL: personalPhotoURL,
+      qrProof: qrProof,
     );
     try {
       // TAS-363: without network the check-in is saved on the phone and
@@ -316,6 +317,9 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
           'phoneNumber': ?trimmed(a.phoneNumber),
           'companyName': ?trimmed(a.companyName),
           'personalPhotoURL': ?trimmed(a.personalPhotoURL),
+          // TAS-422: the scanned QR goes with the queued check-in, so the
+          // server checks it when it is sent (spread by toCallableData).
+          'qr': ?a.qrProof,
         },
       ),
     );
@@ -803,6 +807,7 @@ class _OfflineCheckInArgs {
     this.phoneNumber,
     this.companyName,
     this.personalPhotoURL,
+    this.qrProof,
   });
 
   final String userId;
@@ -818,4 +823,7 @@ class _OfflineCheckInArgs {
   final String? phoneNumber;
   final String? companyName;
   final String? personalPhotoURL;
+
+  /// The scanned branch QR (QR mode), null in geofence mode (TAS-422).
+  final Map<String, dynamic>? qrProof;
 }

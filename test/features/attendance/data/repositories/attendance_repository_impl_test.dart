@@ -583,6 +583,8 @@ void main() {
     Future<Either<Failure, Attendance>> checkIn({
       double lat = 30.0449,
       String? branchId = 'b1',
+      String? branchName = 'فرع تجريبي',
+      Map<String, dynamic>? qrProof,
     }) => offlineRepo.checkIn(
       'u1',
       lat,
@@ -590,9 +592,85 @@ void main() {
       companyId: 'c1',
       organizationId: 'org1',
       deviceInfo: 'test',
-      branchName: 'فرع تجريبي',
+      branchName: branchName,
       branchId: branchId,
       branchOrganizationUID: 'org1',
+      qrProof: qrProof,
+    );
+
+    // --- TAS-422: the scanned QR is kept on every offline path ---
+    const qr = {
+      'v': 2,
+      'branchId': 'b1',
+      'organizationUID': 'org1',
+      'qrVersion': 3,
+      'sig': 'fake-sig',
+    };
+
+    test('QR mode, no network: the queued check-in sends the QR', () async {
+      expect((await checkIn(qrProof: qr)).isRight(), isTrue);
+      expect(mockQueue.pending('u1').single.toCallableData()['qr'], qr);
+    });
+
+    test('geofence mode, no network: no qr is sent', () async {
+      expect((await checkIn()).isRight(), isTrue);
+      expect(
+        mockQueue.pending('u1').single.toCallableData().containsKey('qr'),
+        isFalse,
+      );
+    });
+
+    test(
+      'QR mode, network but a check-in still queued: the new one keeps the QR',
+      () async {
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        online = true;
+        mockRemote.sendOfflineActionStub = (a) async =>
+            throw const AttendanceServerUncertain();
+        expect((await checkIn(qrProof: qr)).isRight(), isTrue);
+        final queued = mockQueue.pending('u1');
+        expect(queued.map((a) => a.id), [
+          'key-1-0000',
+          'key-1-0000_out',
+          'key-2-0000',
+        ]);
+        expect(queued.last.toCallableData()['qr'], qr);
+      },
+    );
+
+    test(
+      'QR mode, server not reached (kCheckInOfflineMessage): saved with the QR',
+      () async {
+        online = true;
+        mockRemote.checkInStub =
+            (
+              userId,
+              lat,
+              long, {
+              required companyId,
+              required organizationId,
+              required deviceInfo,
+              branchName,
+              branchId,
+              branchOrganizationUID,
+              delegateName,
+              phoneNumber,
+              companyName,
+              personalPhotoURL,
+            }) async => throw const ServerFailure(kCheckInOfflineMessage);
+        // No branch name: skips the online geofence lookup (QR mode sends
+        // the branch id), so the remote call is what fails.
+        final result = await checkIn(branchName: null, qrProof: qr);
+        expect(result.isRight(), isTrue, reason: '$result');
+        expect(mockQueue.pending('u1').single.toCallableData()['qr'], qr);
+      },
     );
 
     test(
