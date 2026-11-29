@@ -132,6 +132,17 @@ void main() {
       MissingCheckOutRule.debugSet(null);
       expect(session().effectiveCheckOutTime, isNotNull);
     });
+
+    // TAS-575: «أُغلق تلقائيًا (11.5 س)» only where the session really closed
+    // after 11.5 h, never next to «انصراف مش متسجل».
+    test('auto-closed badge: hidden for a forgotten session, shown when the rule is off', () {
+      MissingCheckOutRule.debugSet(DateTime(2020));
+      expect(session().showsAutoClosedBadge, isFalse);
+      MissingCheckOutRule.debugSet(null);
+      expect(session().showsAutoClosedBadge, isTrue);
+      MissingCheckOutRule.debugSet(DateTime.now().add(const Duration(days: 1)));
+      expect(session().showsAutoClosedBadge, isTrue); // before the rule date
+    });
   });
 
   test('ensureLoaded reads system_config/attendance_rules once; missing doc = off', () async {

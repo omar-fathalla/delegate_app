@@ -1398,8 +1398,11 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 branchName: session.branchName,
                 isArabic: isArabic,
               );
-              final out = session.checkOutTime;
-              String duration = l10n.onShift;
+              // TAS-575: a forgotten session is 00:00 with its reason, not
+              // «في الوردية» (same rule as the attendance tab).
+              final out = session.effectiveCheckOutTime;
+              String duration =
+                  session.isMissingCheckOut ? Bidi.ltr('00:00') : l10n.onShift;
               if (out != null) {
                 final diff = out.difference(session.checkInTime);
                 duration = Bidi.ltr(
@@ -1418,6 +1421,14 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 trailingCaption: l10n.attDurationLabel,
                 trailingIcon: Symbols.timer_rounded,
                 trailingMuted: out == null,
+                labels: [
+                  if (session.isMissingCheckOut)
+                    SummaryLabel(
+                      l10n.missingCheckOut,
+                      container: colorScheme.surfaceContainerHighest,
+                      onContainer: colorScheme.onSurfaceVariant,
+                    ),
+                ],
                 facts: [
                   SummaryFact(
                     icon: Symbols.login_rounded,
@@ -1430,7 +1441,7 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                     label: l10n.attCheckOutLabel,
                     value: out != null
                         ? DateFormat('h:mm a', locale).format(out)
-                        : l10n.onShift,
+                        : (session.isMissingCheckOut ? '--:--' : l10n.onShift),
                   ),
                 ],
               );
