@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
@@ -106,13 +108,17 @@ void main() {
     when(() => logout(any())).thenAnswer((_) async => const Right(null));
   });
 
-  AuthBloc build({Future<bool> Function()? hasAuthUser}) => AuthBloc(
+  AuthBloc build({
+    Future<bool> Function()? hasAuthUser,
+    Stream<bool>? authUserPresent,
+  }) => AuthBloc(
         loginUseCase: MockLogin(),
         checkAutoLoginUseCase: checkAutoLogin,
         logoutUseCase: logout,
         cacheDelegateUseCase: MockCacheDelegate(),
         cacheAllDelegatesUseCase: MockCacheAllDelegates(),
         hasAuthUser: hasAuthUser,
+        authUserPresent: authUserPresent,
         sessionCheck: (_) async => const SessionVerificationResult.valid(),
         deviceCheck: (_) async => _ok,
       );
@@ -178,6 +184,108 @@ void main() {
           .thenAnswer((_) async => Right(tDelegate));
       final states = await run(build());
       expect(states.last, AuthAuthenticated(delegate: tDelegate));
+    });
+  });
+
+  // TAS-583: the Firebase user goes away while the app is signed in.
+  group('user lost while signed in (TAS-583)', () {
+    late StreamController<bool> present;
+    late bool hasUser;
+
+    setUp(() {
+      present = StreamController<bool>.broadcast();
+      hasUser = true;
+      AuthBloc.sessionLostGrace = Duration.zero;
+    });
+    tearDown(() async {
+      AuthBloc.sessionLostGrace = const Duration(seconds: 2);
+      await present.close();
+    });
+
+    Future<(AuthBloc, List<AuthState>)> signedIn(Delegate who) async {
+      when(() => checkAutoLogin(any())).thenAnswer((_) async => Right(who));
+      final bloc = build(
+        hasAuthUser: () async => hasUser,
+        authUserPresent: present.stream,
+      );
+      final states = <AuthState>[];
+      bloc.stream.listen(states.add);
+      bloc.add(CheckAutoLoginRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(states.last, AuthAuthenticated(delegate: who));
+      return (bloc, states);
+    }
+
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 50));
+
+    test('staff: back to login once, with the staff text', () async {
+      final (bloc, states) = await signedIn(tStaff);
+      hasUser = false;
+      present.add(false);
+      present.add(false); // a repeat must not emit twice
+      await settle();
+      final lost = states.whereType<AuthUnauthenticated>().toList();
+      expect(lost, [
+        const AuthUnauthenticated(
+          message: AuthBloc.staffSessionLostMessage,
+          fromLogout: true,
+        ),
+      ]);
+      verify(() => logout(any())).called(1);
+      await bloc.close();
+    });
+
+    test('delegate: back to login with the delegate text', () async {
+      final (bloc, states) = await signedIn(tDelegate);
+      hasUser = false;
+      present.add(false);
+      await settle();
+      expect(
+        states.last,
+        const AuthUnauthenticated(
+          message: AuthBloc.sessionLostMessage,
+          fromLogout: true,
+        ),
+      );
+      await bloc.close();
+    });
+
+    test('a user that comes back before the check keeps the session',
+        () async {
+      final (bloc, states) = await signedIn(tStaff);
+      present.add(false); // hasUser stays true: e.g. a re-sign-in
+      await settle();
+      expect(states.last, AuthAuthenticated(delegate: tStaff));
+      verifyNever(() => logout(any()));
+      await bloc.close();
+    });
+
+    test('explicit logout passing through null shows no session-lost text',
+        () async {
+      final (bloc, states) = await signedIn(tStaff);
+      bloc.add(const LogoutRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      hasUser = false;
+      present.add(false);
+      await settle();
+      final lost = states.whereType<AuthUnauthenticated>().toList();
+      expect(lost, [const AuthUnauthenticated(fromLogout: true)]);
+      await bloc.close();
+    });
+
+    test('null before sign-in (startup, login, OTP) is ignored', () async {
+      final bloc = build(
+        hasAuthUser: () async => false,
+        authUserPresent: present.stream,
+      );
+      final states = <AuthState>[];
+      bloc.stream.listen(states.add);
+      present.add(false);
+      await settle();
+      expect(states, isEmpty);
+      verifyNever(() => logout(any()));
+      await bloc.close();
     });
   });
 }

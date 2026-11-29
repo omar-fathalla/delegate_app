@@ -204,6 +204,11 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       anonymousSessionRestored: sl<FirebaseAuth>().authStateChanges().map(
         (user) => user?.isAnonymous == true,
       ),
+      // TAS-583: a lost user while signed in sends the app back to login.
+      authUserPresent: sl<FirebaseAuth>()
+          .authStateChanges()
+          .map((user) => user != null)
+          .distinct(),
     ),
   );
 

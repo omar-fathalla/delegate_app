@@ -55,6 +55,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final Future<void> Function()? signOutAuth;
   final Stream<bool>? anonymousSessionRestored;
 
+  /// TAS-583: whether Firebase Auth has a user, distinct. A null user while
+  /// signed in means the session is gone (revoked, disabled, deleted).
+  final Stream<bool>? authUserPresent;
+
+  /// Time to let Firebase settle before acting on a lost user (a re-sign-in,
+  /// e.g. changing the password, may pass through null). Tests set zero.
+  static Duration sessionLostGrace = const Duration(seconds: 2);
+
   /// Resolves whether Firebase Auth has a signed-in user on this device.
   /// Null skips the check (older tests). Wired to FirebaseAuth in DI.
   final Future<bool> Function()? hasAuthUser;
@@ -66,6 +74,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       deviceCheck;
 
   StreamSubscription<bool>? _anonymousAuthSub;
+  StreamSubscription<bool>? _authUserSub;
 
   /// True after the user confirms logout, until the next successful sign-in.
   /// Blocks cache restore and the anonymous-session handler from navigating
@@ -85,6 +94,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this.isAnonymousSession,
     this.signOutAuth,
     this.anonymousSessionRestored,
+    this.authUserPresent,
     this.hasAuthUser,
     Future<SessionVerificationResult> Function(Delegate delegate)?
         sessionCheck,
@@ -103,6 +113,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<OrganizationSelected>(_onOrganizationSelected);
     on<AnonymousSessionDetected>(_onAnonymousSessionDetected);
     on<HeldSessionDetected>(_onHeldSessionDetected);
+    on<SessionLostDetected>(_onSessionLostDetected);
     on<PhoneOtpVerified>(_onPhoneOtpVerified);
     on<PhoneOtpCancelled>(_onPhoneOtpCancelled);
     on<MfaVerified>(_onMfaVerified);
@@ -112,6 +123,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     if (restored != null) {
       _anonymousAuthSub = restored.listen((isAnonymous) {
         if (isAnonymous) add(const AnonymousSessionDetected());
+      }, onError: (_) {});
+    }
+    final present = authUserPresent;
+    if (present != null) {
+      _authUserSub = present.listen((hasUser) {
+        if (!hasUser && !isClosed) add(const SessionLostDetected());
       }, onError: (_) {});
     }
   }
@@ -153,6 +170,40 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } catch (_) {}
   }
 
+  /// TAS-583: the Firebase user went away while signed in. Only a signed-in
+  /// state reacts (login, OTP, MFA, auto-login and explicit logout pass
+  /// through null on purpose), after a short grace and a second check.
+  Future<void> _onSessionLostDetected(
+    SessionLostDetected event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (state is! AuthAuthenticated || _explicitLogout) return;
+    if (sessionLostGrace > Duration.zero) {
+      await Future<void>.delayed(sessionLostGrace);
+    }
+    final current = state;
+    if (current is! AuthAuthenticated || _explicitLogout) return;
+    final check = hasAuthUser;
+    if (check == null || await check()) return;
+    if (state is! AuthAuthenticated || _explicitLogout) return;
+    _explicitLogout = true;
+    try {
+      await FirestoreSessionSubscriptions.instance.cancelAll();
+    } catch (_) {}
+    emit(
+      AuthUnauthenticated(
+        message: sessionLostMessageFor(current.delegate.role),
+        fromLogout: true,
+      ),
+    );
+    // The token docs cannot be deleted without a user (rules need
+    // signedIn()); the reads are guarded and deleteToken still drops this
+    // device's FCM token, so the old account's pushes stop arriving.
+    try {
+      await logoutUseCase(LogoutParams(userId: current.delegate.uid));
+    } catch (_) {}
+  }
+
   /// TAS-548: keep the signed-in user in memory for this run, whether or
   /// not «تذكرني» saved it (the marketing company scope reads it).
   @override
@@ -169,6 +220,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   @override
   Future<void> close() {
     _anonymousAuthSub?.cancel();
+    _authUserSub?.cancel();
     return super.close();
   }
 
