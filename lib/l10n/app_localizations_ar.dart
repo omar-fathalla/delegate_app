@@ -2288,7 +2288,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get viewPhotoRequest => 'عرض الطلب';
 
   @override
-  String get photoRequestNotOpen => 'الطلب ده مش متاح للتصوير النهارده.';
+  String get photoRequestNotOpen => 'لا يمكن فتح هذا الطلب للتصوير الآن.';
 
   @override
   String get updateAppNow => 'حدّث الآن';

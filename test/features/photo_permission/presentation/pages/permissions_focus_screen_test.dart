@@ -190,6 +190,44 @@ void main() {
     expect(find.textContaining('Co Alpha').hitTestable(), findsNothing);
   });
 
+  testWidgets('chain admin: a pending request is shown first, read-only', (
+    t,
+  ) async {
+    // A chain admin has no pending tab and sees active requests only, but
+    // the new-request push opens the screen on a pending one.
+    await pump(
+      t,
+      role: UserRole.organizationAdmin,
+      permissions: [
+        _p('a', 'Co Alpha', status: 'approved'),
+        _p('b', 'Co Beta'),
+      ],
+      focus: 'b',
+    );
+    expect(find.byType(TabBar), findsNothing);
+    expect(order(t, ['Co Alpha', 'Co Beta']).first, 'Co Beta');
+    final card = t.widget<Card>(
+      find.byKey(const ValueKey('permission_card_b')),
+    );
+    expect((card.shape! as RoundedRectangleBorder).side.width, 2);
+    // No approve / reject for a chain admin.
+    expect(find.text('موافقة'), findsNothing);
+    expect(find.text('رفض'), findsNothing);
+  });
+
+  testWidgets('chain admin without a focus: active requests only', (t) async {
+    await pump(
+      t,
+      role: UserRole.organizationAdmin,
+      permissions: [
+        _p('a', 'Co Alpha', status: 'approved'),
+        _p('b', 'Co Beta'),
+      ],
+    );
+    expect(find.textContaining('Co Alpha').hitTestable(), findsWidgets);
+    expect(find.textContaining('Co Beta').hitTestable(), findsNothing);
+  });
+
   group('supervisor list (company admin)', () {
     Future<void> pumpSupervisor(WidgetTester t, String? focus) async {
       t.view.physicalSize = const Size(1080, 2400);

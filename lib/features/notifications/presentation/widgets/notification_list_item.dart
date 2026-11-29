@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/core/services/review_service.dart';
 import 'package:delegate_app/core/services/push_navigation.dart';
+import 'package:delegate_app/core/services/push_route.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 
 class NotificationListItem extends StatefulWidget {
@@ -114,7 +115,8 @@ class _NotificationListItemState extends State<NotificationListItem> {
     final permissionId = widget.notification.permissionId?.trim() ?? '';
     final isPhotoRequest = widget.notification.type == 'photo_permission' &&
         permissionId.isNotEmpty &&
-        permissionId != 'null';
+        permissionId != 'null' &&
+        roleOpensPhotoRequest(widget.delegate.role);
     final isUpdate = widget.notification.type == 'update' ||
         widget.notification.title.contains('تحديث') ||
         widget.notification.body.contains('تحديث التطبيق');

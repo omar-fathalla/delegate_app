@@ -46,6 +46,14 @@ const Set<UserRole> _marketingScreenRoles = {
   UserRole.technicalSupport,
 };
 
+/// Whether a photo-permission alert can open a screen for [role] at all
+/// (super admin, HR and accountant have none: the in-app list hides the
+/// «عرض الطلب» button for them).
+bool roleOpensPhotoRequest(UserRole? role) =>
+    role == UserRole.delegate ||
+    role == UserRole.admin ||
+    _marketingScreenRoles.contains(role);
+
 /// True when a delegate's `photo_permission` push needs the permission doc
 /// read first (only an approved permission running today opens a screen).
 bool pushNeedsPermission(Map<String, dynamic> data, Delegate? viewer) =>

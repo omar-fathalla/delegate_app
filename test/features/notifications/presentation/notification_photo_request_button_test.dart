@@ -155,8 +155,13 @@ void main() {
     await pump(t, viewer: _viewer(UserRole.delegate), permission: _rejected());
     await t.tap(button);
     await t.pumpAndSettle();
-    expect(find.text('الطلب ده مش متاح للتصوير النهارده.'), findsOneWidget);
+    expect(find.text('لا يمكن فتح هذا الطلب للتصوير الآن.'), findsOneWidget);
     expect(find.textContaining('supervisor'), findsNothing);
+  });
+
+  testWidgets('super admin: no screen for the role, so no button', (t) async {
+    await pump(t, viewer: _viewer(UserRole.superAdmin));
+    expect(button, findsNothing);
   });
 
   testWidgets('an alert without permissionId has no button', (t) async {

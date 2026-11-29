@@ -1994,8 +1994,15 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
           return matchName || matchCode || matchBranch || matchDept;
         }).toList();
       }
-      // TAS-584: the request a push opened the screen on comes first.
-      filtered = focusPermissionFirst(filtered, _focusId);
+      // TAS-584: the request a push opened the screen on is always shown,
+      // first: a chain admin (no pending tab, active list only) gets the new
+      // pending request too, read-only (_canReview is false for them).
+      final focusId = _focusId;
+      if (focusId != null && !filtered.any((p) => p.uid == focusId)) {
+        final focused = permissions.where((p) => p.uid == focusId);
+        if (focused.isNotEmpty) filtered = [focused.first, ...filtered];
+      }
+      filtered = focusPermissionFirst(filtered, focusId);
 
       return Column(
         children: [

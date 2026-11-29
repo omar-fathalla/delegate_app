@@ -140,6 +140,13 @@ void main() {
           expect(t.push, isTrue, reason: '$role opens with push');
           expect(t.extra, same(viewer), reason: '$role extra is the viewer');
         }
+        // The in-app «عرض الطلب» button shows exactly for roles with a screen
+        // (the delegate's screen depends on the permission doc).
+        expect(
+          roleOpensPhotoRequest(role),
+          expected[role] != null || role == UserRole.delegate,
+          reason: '$role button',
+        );
       }
     });
 

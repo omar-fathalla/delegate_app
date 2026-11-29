@@ -4125,7 +4125,7 @@ abstract class AppLocalizations {
   /// No description provided for @photoRequestNotOpen.
   ///
   /// In en, this message translates to:
-  /// **'This request is not open for photos today.'**
+  /// **'This request cannot be opened for photos now.'**
   String get photoRequestNotOpen;
 
   /// No description provided for @updateAppNow.

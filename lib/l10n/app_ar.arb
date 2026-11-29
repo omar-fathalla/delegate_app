@@ -1671,7 +1671,7 @@
   "markAsRead": "تحديد كمقروء",
   "viewTask": "عرض المهمة",
   "viewPhotoRequest": "عرض الطلب",
-  "photoRequestNotOpen": "الطلب ده مش متاح للتصوير النهارده.",
+  "photoRequestNotOpen": "لا يمكن فتح هذا الطلب للتصوير الآن.",
   "updateAppNow": "حدّث الآن",
   "justNow": "الآن",
   "taskCompletedConfirmed": "تم تأكيد إنجاز المهمة",
