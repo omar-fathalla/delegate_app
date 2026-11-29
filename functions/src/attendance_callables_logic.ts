@@ -379,6 +379,10 @@ export function buildCheckInDoc(input: CheckInInput, delegateId: string): Record
  * TAS-363: fields that flag an offline record for HR (a flag only, not a
  * condition for pay). `capturedAt` is what the phone claimed, `timeTrusted`
  * is the server's verdict after the limits.
+ *
+ * TAS-444: every field written here (plain and with the checkOut prefix) is
+ * server-only. Add a new one to attendanceServerKeys() in firestore.rules;
+ * test/rules/firestore.rules.test.js compares the two lists.
  */
 export function offlineFields(
   prefix: "" | "checkOut",

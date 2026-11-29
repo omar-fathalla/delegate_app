@@ -172,3 +172,25 @@ test("an offline check-in is judged at its captured time", () => {
   assert.equal(decide({recent: open, nowMs: NOW}).ok, true);
   assert.equal(decide({recent: open, nowMs: NOW - 2 * HOUR}).reason, "open_session_other_branch");
 });
+
+// TAS-444: every field offlineFields writes (plain and checkOut prefix), plus
+// the offline flags, receivedAt and source, is server-only in firestore.rules.
+test("TAS-444: attendanceServerKeys() in firestore.rules covers every server-written field", () => {
+  const {readFileSync} = require("fs");
+  const {resolve} = require("path");
+  const rules = readFileSync(resolve(__dirname, "../../firestore.rules"), "utf8");
+  const m = rules.match(/function attendanceServerKeys\(\) \{\s*return \[([^\]]*)\];/);
+  assert.ok(m, "attendanceServerKeys() not found");
+  const reserved = new Set([...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]));
+  const meta = {timeTrusted: true, capturedAtMs: 1, syncedAtMs: 2};
+  const time = {trusted: false, atMs: 1, issue: "in_future"};
+  const written = [
+    ...Object.keys(L.offlineFields("", meta, time)),
+    ...Object.keys(L.offlineFields("checkOut", meta, time)),
+    "offlineCheckIn", "offlineCheckOut", "receivedAt", "checkOutReceivedAt", "source",
+    "qrCheck", "qrVersion", "deviceIntegrity",
+  ];
+  const missing = written.filter((k) => !reserved.has(k));
+  assert.deepEqual(missing, [], `add to attendanceServerKeys(): ${missing.join(", ")}`);
+  assert.equal(written.length, 18);
+});
