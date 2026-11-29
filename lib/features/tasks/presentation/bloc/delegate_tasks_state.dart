@@ -64,14 +64,19 @@ class DelegateTasksError extends DelegateTasksState {
   /// TAS-467: the delegate's message (6.3) when there is one.
   final DelegateProblemFailure? problem;
 
+  /// TAS-496: a failed save (the list stays; the screen shows a message).
+  /// A failed load keeps replacing the list with the error and its retry.
+  final bool fromSave;
+
   const DelegateTasksError({
     required this.message,
     this.problem,
+    this.fromSave = false,
     super.statusFilter,
   });
 
   @override
-  List<Object?> get props => [message, problem, statusFilter];
+  List<Object?> get props => [message, problem, fromSave, statusFilter];
 }
 
 class TaskStatusUpdateSuccess extends DelegateTasksState {

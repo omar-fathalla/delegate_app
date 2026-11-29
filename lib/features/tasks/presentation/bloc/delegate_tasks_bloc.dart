@@ -100,6 +100,15 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       (_) async => null,
       (tasks) => _withMine(event.organizationId, tasks),
     );
+    // TAS-496: the handlers run concurrently. Build on the list as it is
+    // now (a save may have changed a task meanwhile), and drop this page if
+    // a refresh or a filter change replaced the list while it loaded.
+    final now = state;
+    if (now is! DelegateTasksLoaded ||
+        !now.isLoadingMore ||
+        now.statusFilter != currentState.statusFilter) {
+      return;
+    }
     result.fold(
       (failure) => emit(
         DelegateTasksError(
@@ -108,11 +117,9 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
         ),
       ),
       (newTasks) => emit(
-        currentState.copyWith(
-          tasks: List.of(currentState.tasks)..addAll(shownMore ?? newTasks),
-          lastDoc: newTasks.isNotEmpty
-              ? newTasks.last.uid
-              : currentState.lastDoc,
+        now.copyWith(
+          tasks: List.of(now.tasks)..addAll(shownMore ?? newTasks),
+          lastDoc: newTasks.isNotEmpty ? newTasks.last.uid : now.lastDoc,
           hasReachedMax: newTasks.length < 20,
           isLoadingMore: false,
         ),
@@ -229,26 +236,35 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
     });
   }
 
-  /// A failed save: the error (the screen shows its message), then the list
-  /// as it was, so the counter, paging and the shared-task check keep
-  /// working (TAS-467 review).
+  /// A failed save: the error (the screen shows its message and keeps the
+  /// list), then the list, so the counter, paging and the shared-task check
+  /// keep working (TAS-467 review). TAS-496: the list as it is now, not the
+  /// one from before the save started:
+  /// - now a list: that list (a page may have loaded meanwhile);
+  /// - now loading (a refresh): nothing, the load brings its own state;
+  /// - now a success or another failed save: the list from before;
+  /// - anything else (a failed load): left as it is.
   void _saveFailed(
     Emitter<DelegateTasksState> emit,
     Failure failure,
     DelegateTasksState before,
   ) {
+    final now = state;
     emit(
       DelegateTasksError(
         message: failure.message,
         problem: failure is DelegateProblemFailure ? failure : null,
-        statusFilter: before is DelegateTasksLoaded
-            ? before.statusFilter
-            : before is DelegateTasksLoading
-            ? before.statusFilter
-            : null,
+        fromSave: true,
+        statusFilter: now.statusFilter ?? before.statusFilter,
       ),
     );
-    if (before is DelegateTasksLoaded) emit(before);
+    if (now is DelegateTasksLoaded) {
+      emit(now);
+    } else if (before is DelegateTasksLoaded &&
+        (now is TaskStatusUpdateSuccess ||
+            (now is DelegateTasksError && now.fromSave))) {
+      emit(before);
+    }
   }
 
   TaskCompletions get _comp =>
