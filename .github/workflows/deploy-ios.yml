@@ -79,9 +79,27 @@ jobs:
       - name: 📱 Import provisioning profile
         env:
           PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        # TAS-418: the profile is renewed whenever a capability changes (App
+        # Attest gave it a new UUID), so never hard-code the UUID: read it from
+        # the profile itself. Xcode 16+ reads UserData/Provisioning Profiles,
+        # older Xcode reads MobileDevice/Provisioning Profiles: install in both.
+        # Stop early if the profile is not Tashil_Delegates or lacks App Attest
+        # (the value is a string on a store profile, an array on some others).
         run: |
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          echo -n "$PROVISIONING_PROFILE_BASE64" | base64 -D > ~/Library/MobileDevice/Provisioning\ Profiles/6be83d36-3d5c-40c2-afe3-6fb10c29699a.mobileprovision
+          set -euo pipefail
+          PROFILE="$RUNNER_TEMP/profile.mobileprovision"
+          echo -n "$PROVISIONING_PROFILE_BASE64" | base64 -D > "$PROFILE"
+          security cms -D -i "$PROFILE" > "$RUNNER_TEMP/profile.plist"
+          UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")"
+          NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")"
+          ATTEST="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.devicecheck.appattest-environment' "$RUNNER_TEMP/profile.plist" 2>/dev/null || true)"
+          echo "Provisioning profile: name=$NAME uuid=$UUID appattest=${ATTEST:-<missing>}"
+          [[ "$NAME" == "Tashil_Delegates" ]] || { echo "❌ profile name is not Tashil_Delegates"; exit 1; }
+          [[ "$ATTEST" == *production* ]] || { echo "❌ profile has no App Attest (production) entitlement"; exit 1; }
+          for DIR in ~/Library/MobileDevice/Provisioning\ Profiles ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles; do
+            mkdir -p "$DIR"
+            cp "$PROFILE" "$DIR/$UUID.mobileprovision"
+          done
 
       - name: 🔨 Build iOS
         run: |
