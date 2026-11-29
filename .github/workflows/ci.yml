@@ -281,7 +281,8 @@ jobs:
     # out), then both e2e suites ~2 min each, so 35 min cut off the last
     # one. Mac: 50 min (~36 min measured + headroom); hosted: 20 min.
     # TAS-255: every test:rules* suite now runs (8 more), so Mac 90 / hosted 30.
-    timeout-minutes: ${{ github.event.repository.private && 90 || 30 }}
+    # TAS-538: every test:e2e:* suite (7 more, ~30-60 s each hosted): hosted 40.
+    timeout-minutes: ${{ github.event.repository.private && 90 || 40 }}
     steps:
       - uses: actions/checkout@v4
       - name: Sanitize PATH for delegate-ci
@@ -315,9 +316,16 @@ jobs:
             npm run "$s"
             echo "::endgroup::"
           done
-      - name: Subscriptions e2e (suspension job + Paymob hook on emulator)
-        run: npm run test:e2e:subscriptions
-      - name: Delegate login e2e (delegateLoginV2 -> custom token -> 1.14.3 query)
-        run: npm run test:e2e:delegate
-      - name: Ghost delegate e2e (login rejects deleted, onDelegateLinkDeleted cleanup)
-        run: npm run test:e2e:ghost
+      - name: Functions e2e (every test:e2e:* but staff)
+        # TAS-538: the same list scripts/ci/jobs.sh (ci_rules_e2e_scripts)
+        # runs locally, read from package.json. The hand-written list here
+        # (subscriptions, delegate, ghost) had drifted: approve-docs broke
+        # 14/19 after TAS-492 and no PR check saw it.
+        run: |
+          set -e
+          source scripts/ci/jobs.sh
+          for s in $(ci_rules_e2e_scripts); do
+            echo "::group::npm run $s"
+            npm run "$s"
+            echo "::endgroup::"
+          done
