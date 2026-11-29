@@ -1071,19 +1071,8 @@ allow delete: if canManageNestedDelegate(orgId, compId)
 }
 match /companyRequests/{requestId} {
 allow read: if signedIn() && (isGlobalStaff() || callerOrg() == orgId);
-allow create: if isSuperAdmin()
-|| (isOrgAdmin() && callerOrg() == orgId)
-|| (isCompanyAdmin() && callerOrg() == orgId && callerCompany() != ''
-&& request.resource.data.get('targetCompanyId', '') == callerCompany());
-allow update: if isSuperAdmin()
-|| (isOrgAdmin() && callerOrg() == orgId)
-|| (isCompanyAdmin() && callerOrg() == orgId && callerCompany() != ''
-&& resource.data.get('targetCompanyId', '') == callerCompany()
-&& request.resource.data.get('targetCompanyId', '') == callerCompany());
-allow delete: if isSuperAdmin()
-|| (isOrgAdmin() && callerOrg() == orgId)
-|| (isCompanyAdmin() && callerOrg() == orgId && callerCompany() != ''
-&& resource.data.get('targetCompanyId', '') == callerCompany());
+allow create, update, delete: if isSuperAdmin()
+|| (isOrgAdmin() && callerOrg() == orgId);
 }
 match /tasks/{taskId} {
 function taskStaffLevel(role) {

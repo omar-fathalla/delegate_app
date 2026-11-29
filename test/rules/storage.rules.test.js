@@ -177,6 +177,29 @@ describe("storage.rules", () => {
     await assertFails(uploadBytes(path(storage("mkA"), "leave_attachments/coA/dlgA/mk.jpg"), bytes));
   });
 
+  // TAS-481: company documents are create-only, so the file a reviewer opened
+  // cannot be swapped under the same URL; only global roles delete them.
+  test("company documents: create once, never overwrite; delete for global roles only", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users/saX"), {role: "super-admin"});
+    });
+    const supA = storage("supA");
+    const docPath = "organizations/o1/companies/coA/documents/taxCard/1700000000000_tax.png";
+    await assertSucceeds(uploadBytes(path(supA, docPath), bytes));
+    await assertFails(uploadBytes(path(supA, docPath), bytes));
+    await assertFails(uploadBytes(path(storage("hrA"), docPath), bytes));
+    await assertFails(deleteObject(path(supA, docPath)));
+    await assertSucceeds(getBytes(path(supA, docPath)));
+    await assertFails(uploadBytes(path(storage("hrB"), "organizations/o1/companies/coA/documents/taxCard/x.png"), bytes));
+    // A fresh name still uploads (the web names every upload with a timestamp).
+    await assertSucceeds(uploadBytes(path(supA, "organizations/o1/companies/coA/documents/taxCard/1700000000001_tax.png"), bytes));
+    // Other company folders keep overwrite and delete.
+    await assertSucceeds(uploadBytes(path(supA, "organizations/o1/companies/coA/other/n.txt"), bytes));
+    await assertSucceeds(uploadBytes(path(supA, "organizations/o1/companies/coA/other/n.txt"), bytes));
+    await assertSucceeds(deleteObject(path(supA, "organizations/o1/companies/coA/other/n.txt")));
+    await assertSucceeds(deleteObject(path(storage("saX"), docPath)));
+  });
+
   test("other-company staff and delegates cannot use leftover private paths", async () => {
     const hrB = storage("hrB");
     const dlg = storage("dlgA");

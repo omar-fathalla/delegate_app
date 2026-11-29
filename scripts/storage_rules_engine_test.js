@@ -72,6 +72,9 @@ function add(label, expectation, uid, path, method, reqResource) {
   if (reqResource) request.resource = reqResource;
   const c = {expectation, request, functionMocks: mocks};
   if (!["create", "list"].includes(method)) c.resource = res;
+  // TAS-481: a create of a new object has resource == null in the real
+  // service (feedback_screenshots relies on it); the API needs it explicit.
+  if (method === "create") c.resource = null;
   cases.push({label, c});
 }
 
@@ -88,9 +91,19 @@ for (const [folder, allowed] of Object.entries(folders)) {
     const exp = allowed.includes(uid) ? "ALLOW" : "DENY";
     for (const method of ["get", "list", "delete", "create"]) {
       const p = method === "list" ? folder : `${folder}/x.png`;
-      add(`${method} ${uid} ${p}`, exp, uid, p, method, method === "create" ? res : null);
+      // TAS-481: company documents are deleted by the Admin SDK; only the
+      // global roles keep a client delete (web organization deletion).
+      const e = method === "delete" && folder.endsWith("/documents") && uid !== "sa" ? "DENY" : exp;
+      add(`${method} ${uid} ${p}`, e, uid, p, method, method === "create" ? res : null);
     }
   }
+}
+// TAS-481: overwriting an existing company document is a create with a
+// resource; it is denied for everyone, so a reviewed file cannot be swapped.
+for (const uid of ["caA", "sa"]) {
+  const p = "organizations/o1/companies/coA/documents/taxCard/x.png";
+  add(`overwrite ${uid} ${p}`, "DENY", uid, p, "create", res);
+  cases[cases.length - 1].c.resource = res;
 }
 // TAS-447 on the real engine: the request chain's admin reads the delegate
 // photo and the receipt through the intent's read lists; another chain's

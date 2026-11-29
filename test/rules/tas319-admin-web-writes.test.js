@@ -648,7 +648,9 @@ for (const ca of COMPANY_ADMINS) {
       requestedAt: serverTimestamp(), createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra,
     });
 
-    test("company-request.service.ts:444+445 batch: new company request + company status (com-profile documents)", async () => {
+    // TAS-481: the three batches below are what the web wrote before the
+    // submitCompanyRequest callable; company admins are now denied all of them.
+    test("BLOCK [TAS-481]: company admin creates its own company request from the browser", async () => {
       await seed(coPath(ORG_A, CO_A), companyData(ORG_A, CO_A));
       const u = db(ca);
       const ref = doc(collection(u, `organizations/${ORG_A}/companyRequests`));
@@ -660,10 +662,10 @@ for (const ca of COMPANY_ADMINS) {
           summary: {total: 1, pending: 1, approved: 0, rejected: 0}},
       })});
       b.update(doc(u, coPath(ORG_A, CO_A)), {status: "Action Required", updatedAt: serverTimestamp()});
-      await assertSucceeds(b.commit());
+      await assertDeniedByRule(b.commit());
     });
 
-    test("company-request.service.ts:430+431 batch: update existing company request + company Action Required", async () => {
+    test("BLOCK [TAS-481]: company admin updates its own company request from the browser", async () => {
       await seed(coPath(ORG_A, CO_A), companyData(ORG_A, CO_A));
       const r = id("creq");
       await seed(`organizations/${ORG_A}/companyRequests/${r}`, {...companyReq(CO_A, {
@@ -684,17 +686,32 @@ for (const ca of COMPANY_ADMINS) {
         changesRequestedReason: deleteField(), updatedAt: serverTimestamp(),
       });
       b.update(doc(u, coPath(ORG_A, CO_A)), {status: "Action Required", updatedAt: serverTimestamp()});
-      await assertSucceeds(b.commit());
+      await assertDeniedByRule(b.commit());
     });
 
-    test("company-request.service.ts:509+510 batch: initial company request + company Pending (finish-signup)", async () => {
+    test("BLOCK [TAS-481]: company admin opens the initial company request from the browser", async () => {
       await seed(coPath(ORG_A, CO_A), companyData(ORG_A, CO_A, {status: "Pending"}));
       const u = db(ca);
       const ref = doc(collection(u, `organizations/${ORG_A}/companyRequests`));
       const b = writeBatch(u);
       b.set(ref, {...companyReq(CO_A), uid: ref.id});
       b.update(doc(u, coPath(ORG_A, CO_A)), {status: "Pending", updatedAt: serverTimestamp()});
-      await assertSucceeds(b.commit());
+      await assertDeniedByRule(b.commit());
+    });
+
+    test("BLOCK [TAS-481]: company admin approves its request, marks a document approved, or deletes it", async () => {
+      const r = id("creq");
+      await seed(`organizations/${ORG_A}/companyRequests/${r}`, {...companyReq(CO_A, {
+        requestedAt: since, createdAt: since, updatedAt: since,
+        requestedData: {documentUrls: {taxCard: "https://tc1"}},
+        review: {documents: [{documentKey: "taxCard", documentStatus: "pending"}]},
+      }), uid: r});
+      const ref = doc(db(ca), `organizations/${ORG_A}/companyRequests/${r}`);
+      await assertDeniedByRule(updateDoc(ref, {status: "approved"}));
+      await assertDeniedByRule(updateDoc(ref, {review: {documents: [{documentKey: "taxCard", documentStatus: "approved"}]}}));
+      await assertDeniedByRule(updateDoc(ref, {"requestedData.documentUrls.taxCard": "https://swapped", updatedAt: since}));
+      await assertDeniedByRule(updateDoc(ref, {reviewedBy: ca, reviewedByName: "CA"}));
+      await assertDeniedByRule(deleteDoc(ref));
     });
 
     test("BLOCK: company-request.service.ts:444 company request for another company", async () => {

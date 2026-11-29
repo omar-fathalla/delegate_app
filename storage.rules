@@ -531,10 +531,29 @@ service firebase.storage {
     // Storage ORs overlapping matches, so this residual must not also
     // match .../delegates/{uid}/** or canAccessWebIdDocs is undone and
     // accountant/marketing would regain ID-doc access.
+    // TAS-481: documents/ is excluded from create/update/delete here and has its
+    // own match below, so this OR cannot reopen an overwrite there.
     match /organizations/{orgId}/companies/{compId}/{segment}/{rest=**} {
-      allow read, delete: if (segment != 'delegates' && canAccessCompanyFiles(compId));
-      allow create, update: if (segment != 'delegates' && canAccessCompanyFiles(compId))
+      allow read: if (segment != 'delegates' && canAccessCompanyFiles(compId));
+      allow delete: if (segment != 'delegates' && segment != 'documents' && canAccessCompanyFiles(compId));
+      allow create, update: if (segment != 'delegates' && segment != 'documents' && canAccessCompanyFiles(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
+    }
+    // TAS-481: company documents (commercial register, tax card) are
+    // create-only. A reviewer opens the file a request points at, so nobody may
+    // overwrite it afterwards (the web names every upload with a timestamp).
+    // Replaced files are deleted by approveCompanyRequest (Admin SDK); only the
+    // global roles keep delete, for the web's organization deletion.
+    match /organizations/{orgId}/companies/{compId}/documents/{rest=**} {
+      // Overwriting an existing object is evaluated as create, not update, so
+      // resource == null (no object there yet) is what makes this create-only.
+      allow create: if resource == null
+        && canAccessCompanyFiles(compId)
+        && request.resource != null
+        && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
+      allow update: if false;
+      allow delete: if isNonAnonymous() && isStorageGlobalRole(
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('role', ''));
     }
 
     // ==================== ORGANIZATION FILES ====================
