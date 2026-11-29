@@ -30,6 +30,7 @@ import {
   isStaffAccountRecord,
   deviceMismatchDetails,
 } from "./delegate_login_logic";
+import {describeQueryError} from "./delegate_login_logic";
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 
@@ -455,8 +456,8 @@ async function loadOpenUnbindRequests(
         createdAtMs: createdAtMillis(doc.data().createdAt),
       }))
       .filter((request) => request.status === "pending" || request.status === "approved");
-  } catch {
-    console.error("delegateLoginV2 unbind lookup failed");
+  } catch (error) {
+    console.error("delegateLoginV2 unbind lookup failed", describeQueryError(error));
     return [];
   }
 }
@@ -629,7 +630,9 @@ async function paginatedDelegatesEqual(
       last = snap.docs[snap.docs.length - 1];
     }
   } catch (error) {
-    console.error("delegateLoginV2 query failed", field);
+    // TAS-466: code + a fixed reason only, never error.message (it may
+    // echo the phone or national ID being searched).
+    console.error("delegateLoginV2 query failed", field, describeQueryError(error));
   }
   return out;
 }
