@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/date_time_fields.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
@@ -90,9 +91,11 @@ class ManualAttendanceRequest {
   };
 }
 
-/// The form's error, or null when it can be sent. Same rules as the server,
-/// which decides in Cairo time and also checks the delegate's other records;
-/// [now] here is the device clock, so the server has the last word.
+/// The form's error, or null when it can be sent. Same rules as the server:
+/// [day] and the times are a Cairo calendar day and Cairo wall times, so
+/// "future" compares them with [now] read in Africa/Cairo, whatever the
+/// browser's time zone (Codex review, 29 Nov). The server also checks the
+/// delegate's other records and has the last word.
 String? validateManualAttendance({
   required DateTime? day,
   required TimeOfDay? checkIn,
@@ -104,18 +107,27 @@ String? validateManualAttendance({
   if (checkIn == null || checkOut == null) {
     return HrManualAttendanceTexts.needTimes;
   }
-  final inAt = _at(day, checkIn);
-  final outAt = _at(day, checkOut);
-  if (!outAt.isAfter(inAt)) return HrManualAttendanceTexts.outBeforeIn;
-  if (outAt.isAfter(now)) return HrManualAttendanceTexts.future;
+  final inMin = checkIn.hour * 60 + checkIn.minute;
+  final outMin = checkOut.hour * 60 + checkOut.minute;
+  if (outMin <= inMin) return HrManualAttendanceTexts.outBeforeIn;
+  final today = cairoToday(now);
+  final picked = DateTime(day.year, day.month, day.day);
+  final c = CairoClock.toCairo(now);
+  if (picked.isAfter(today) ||
+      (picked == today && outMin > c.hour * 60 + c.minute)) {
+    return HrManualAttendanceTexts.future;
+  }
   if (reason == null || reason.trim().isEmpty) {
     return HrManualAttendanceTexts.needReason;
   }
   return null;
 }
 
-DateTime _at(DateTime day, TimeOfDay t) =>
-    DateTime(day.year, day.month, day.day, t.hour, t.minute);
+/// The Cairo calendar day of [now], as a date (no time).
+DateTime cairoToday(DateTime now) {
+  final c = CairoClock.toCairo(now);
+  return DateTime(c.year, c.month, c.day);
+}
 
 /// Sends the request. Errors carry the server's Arabic message.
 abstract class HrManualAttendanceApi {
@@ -281,7 +293,7 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final today = widget.now();
+    final today = cairoToday(widget.now());
     return FormDialog(
       title: HrManualAttendanceTexts.title,
       saveLabel: HrManualAttendanceTexts.save,

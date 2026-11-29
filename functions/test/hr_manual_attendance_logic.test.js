@@ -7,11 +7,16 @@ const assert = require("node:assert/strict");
 const {
   buildManualDocs,
   cairoDayStartMs,
+  cairoLocalMs,
   cairoMidnightMs,
+  cairoNextDayStartMs,
+  delegateIds,
   isManualRefusal,
   manualConflict,
   mayAddManual,
+  membershipActive,
   parseManual,
+  toExistingRecord,
 } = require("../lib/hr_manual_attendance_logic");
 const {cairoDay} = require("../lib/attendance_callables_logic");
 
@@ -52,6 +57,9 @@ test("who: HR / company admin / supervisor of the company, or a super admin", ()
     assert.equal(mayAddManual(role, {companyUID: "c9", organizationUID: "o1"}, "o1", "c1"), false, role);
     assert.equal(mayAddManual(role, {companyUID: "c1", organizationUID: "o9"}, "o1", "c1"), false, role);
     assert.equal(mayAddManual(role, {}, "o1", "c1"), false, role);
+    // A users doc without its organization does not take the request's one.
+    assert.equal(mayAddManual(role, {companyUID: "c1"}, "o1", "c1"), false, role);
+    assert.equal(mayAddManual(role, {companyId: "c1", organizationId: "o1"}, "o1", "c1"), true, role);
   }
   assert.equal(mayAddManual("super-admin", {}, "o1", "c1"), true);
   for (const role of ["accountant", "branches_marketing", "organization-admin", "technical_support", "", "marketing"]) {
@@ -67,6 +75,57 @@ test("Cairo midnight, winter and summer", () => {
   assert.equal(cairoDay(cairoMidnightMs("2026-11-28") - 1), "2026-11-27");
 });
 
+test("Cairo summer-time switches: skipped and repeated hours", () => {
+  // 24 Apr 2026: 00:00 jumps to 01:00 (UTC+2 -> UTC+3).
+  assert.equal(cairoMidnightMs("2026-04-24"), Date.UTC(2026, 3, 23, 22));
+  assert.equal(cairoLocalMs("2026-04-24", 30).gap, true);
+  assert.equal(cairoLocalMs("2026-04-24", 60).ms, Date.UTC(2026, 3, 23, 22));
+  assert.equal(reasonOf(parseManual(ok({day: "2026-04-24", checkInMinutes: 30}), NOW)), "time_not_exist");
+  const spring = parseManual(ok({day: "2026-04-24", checkInMinutes: 60, checkOutMinutes: 9 * 60}), NOW);
+  assert.equal(spring.outMs - spring.inMs, 8 * H);
+  // 29 Oct 2026: 24:00 goes back to 23:00 (UTC+3 -> UTC+2), 23:00-24:00 twice.
+  assert.equal(cairoLocalMs("2026-10-29", 23 * 60 + 30).ms, Date.UTC(2026, 9, 29, 20, 30), "first occurrence");
+  assert.equal(cairoNextDayStartMs("2026-10-29"), Date.UTC(2026, 9, 29, 22));
+  const fall = parseManual(ok({day: "2026-10-29", checkInMinutes: 22 * 60, checkOutMinutes: 1440}), NOW);
+  assert.equal(fall.outMs - fall.inMs, 3 * H, "22:00 to midnight is 3 h that night");
+  assert.equal(cairoDay(fall.outMs), "2026-10-30");
+});
+
+test("membership and ids", () => {
+  assert.equal(membershipActive(null), false);
+  assert.equal(membershipActive({}), true);
+  assert.equal(membershipActive({status: "active"}), true);
+  for (const st of ["removed", "Archived", "deleted"]) assert.equal(membershipActive({status: st}), false, st);
+  assert.deepEqual(delegateIds("u1", {uid: "u1", userId: "legacy", delegateId: "dlg_1"}), ["u1", "legacy", "dlg_1"]);
+  assert.deepEqual(delegateIds("u1", null), ["u1"]);
+});
+
+test("conflicts: whole session spans, linked check-outs, auto check-out", () => {
+  const inMs = Date.UTC(2026, 10, 27, 23); // 01:00 Cairo 28 Nov
+  const outMs = inMs + 2 * H; // 03:00
+  const shiftIn = Date.UTC(2026, 10, 27, 20); // 22:00 Cairo 27 Nov
+  const shiftOut = Date.UTC(2026, 10, 28, 4); // 06:00 Cairo 28 Nov
+  // Night shift with checkOutTime on the check-in.
+  assert.equal(manualConflict([{type: "check_in", atMs: shiftIn, endMs: shiftOut, closed: true}], inMs, outMs),
+    "overlap");
+  // Older record: no checkOutTime, the end comes from the linked check-out doc.
+  const legacy = [
+    {id: "ci", type: "check_in", atMs: shiftIn, checkOutDocId: "co", closed: true},
+    {id: "co", type: "check_out", atMs: shiftOut, relatedCheckInId: "ci"},
+  ];
+  assert.equal(manualConflict(legacy, inMs, outMs), "overlap");
+  assert.equal(manualConflict([legacy[0], {...legacy[1], id: "x"}], inMs, outMs), "overlap", "by relatedCheckInId");
+  // Auto check-out with no time: closed, not "open".
+  assert.equal(manualConflict([{type: "check_in", atMs: inMs - 12 * H, closed: true}], inMs + 10 * H,
+    outMs + 10 * H), null);
+  // toExistingRecord reads the stored fields.
+  const r = toExistingRecord("ci", {type: "check_in", timestamp: 5, checkOutTime: 9, isAutoCheckOut: false},
+    (v) => (typeof v === "number" ? v : null));
+  assert.deepEqual([r.atMs, r.endMs, r.closed], [5, 9, true]);
+  assert.equal(toExistingRecord("a", {type: "check_in", timestamp: 5, isAutoCheckOut: true}, () => 1).closed, true);
+  assert.equal(toExistingRecord("a", {type: "check_in", timestamp: 5}, () => null).closed, false);
+});
+
 test("conflicts: same-day check-in, overlap, open session from the day before", () => {
   const inMs = Date.UTC(2026, 10, 27, 7); // 09:00 Cairo 27 Nov
   const outMs = inMs + 8 * H;
@@ -77,11 +136,11 @@ test("conflicts: same-day check-in, overlap, open session from the day before", 
   // A check-out of the day before that ends inside the manual session.
   assert.equal(manualConflict([{type: "check_out", atMs: inMs + H}], inMs, outMs), "overlap");
   // An open check-in from yesterday evening.
-  assert.equal(manualConflict([{type: "check_in", atMs: inMs - 12 * H, open: true}], inMs, outMs), "open_session");
+  assert.equal(manualConflict([{type: "check_in", atMs: inMs - 12 * H}], inMs, outMs), "open_session");
   // Closed sessions the day before, or a check-out outside the window: fine.
-  assert.equal(manualConflict([{type: "check_in", atMs: inMs - 14 * H, open: false},
+  assert.equal(manualConflict([{type: "check_in", atMs: inMs - 14 * H, closed: true},
     {type: "check_out", atMs: inMs - 6 * H}], inMs, outMs), null);
-  assert.equal(manualConflict([{type: "check_in", atMs: null, open: true}], inMs, outMs), null);
+  assert.equal(manualConflict([{type: "check_in", atMs: null}], inMs, outMs), null);
 });
 
 test("docs: normal session shape, server marks, audit in the adjustments-screen shape", () => {

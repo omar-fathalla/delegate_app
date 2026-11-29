@@ -2671,10 +2671,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // TAS-395: a `manual_entry` log is written by hrAddManualAttendance only
+    // and never changes or goes away (it is the trace of a paid day). A later
+    // correction of that session is a new adjustment log; the other logs keep
+    // their current rules.
     match /attendance_adjustment_logs/{logId} {
       allow read: if signedIn() && (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()));
-      allow create: if signedIn() && (isGlobalStaff() || (isCompanyScopedStaff() && incomingCompanyScoped()) || (isOrgScopedStaff() && incomingOrgScoped()));
-      allow update, delete: if isGlobalStaff() || (isHR() && companyScoped());
+      allow create: if signedIn() && request.resource.data.get('type', '') != 'manual_entry'
+        && (isGlobalStaff() || (isCompanyScopedStaff() && incomingCompanyScoped()) || (isOrgScopedStaff() && incomingOrgScoped()));
+      allow update: if resource.data.get('type', '') != 'manual_entry'
+        && request.resource.data.get('type', '') != 'manual_entry'
+        && (isGlobalStaff() || (isHR() && companyScoped()));
+      allow delete: if resource.data.get('type', '') != 'manual_entry'
+        && (isGlobalStaff() || (isHR() && companyScoped()));
     }
 
     // ==================== MOBILE: BRANCHES, NOTIFICATIONS, TOKENS ====================

@@ -5,11 +5,15 @@
  * (or a super admin) adds a full session for a delegate who could not record
  * one (e.g. a new phone waiting for approval, TAS-367), so payroll does not
  * count the day absent. Checks (hr_manual_attendance_logic.ts): the caller's
- * role and company from its users doc, the delegate's membership in that
- * company, no future time, check-out after check-in, at most 24 h, a reason,
- * and no check-in of the delegate on the same Cairo day. Writes the check-in,
- * the check-out and an attendance_adjustment_logs record (type manual_entry)
- * in one transaction. `isManualEntry` is server-only (firestore.rules).
+ * role, company and organization from its users doc, the delegate's current
+ * membership in that company (not removed / archived), no future time,
+ * check-out after check-in on the same Cairo day, a reason, and no clash with
+ * the delegate's records in the company under any of its ids (same Cairo day,
+ * overlap with a session span, open session). Writes the check-in, the
+ * check-out and an attendance_adjustment_logs record (type manual_entry) in
+ * one transaction. The check-in id is fixed per delegate and day, so two
+ * requests at once cannot both write. `isManualEntry` and `manual_entry` logs
+ * are server-only (firestore.rules).
  *
  * Deploy (named only, tashil-dev first, prod with the release):
  *   functions:tashil-mobile-notifications:hrAddManualAttendance
@@ -18,18 +22,18 @@ import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import {
   buildManualDocs,
-  cairoDayStartMs,
+  delegateIds,
   isManualRefusal,
   manualConflict,
   ManualRefusal,
   mayAddManual,
+  membershipActive,
   parseManual,
+  toExistingRecord,
 } from "./hr_manual_attendance_logic";
 import {canonicalStaffRole} from "./staff_claims_sync_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function fail(r: ManualRefusal): never {
   throw new functions.https.HttpsError(r.code, r.message, {reason: r.reason, message: r.message});
@@ -43,6 +47,15 @@ async function branchName(db: FirebaseFirestore.Firestore, org: string, branchId
   const bOrg = String(b.organizationUID || b.organizationId || org);
   if (!nested.exists && bOrg !== org) return null;
   return String(b.branchName || b.name || "").trim();
+}
+
+function conflictRefusal(conflict: string): ManualRefusal {
+  return {ok: false, code: "failed-precondition", reason: conflict,
+    message: conflict === "day_has_session" ?
+      "للمندوب حضور في هذا اليوم. عدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة." :
+      conflict === "open_session" ?
+        "للمندوب جلسة مفتوحة قبل هذا الوقت. سجّل انصرافها أولًا." :
+        "يتداخل هذا الوقت مع جلسة حضور أخرى للمندوب."};
 }
 
 export const hrAddManualAttendance = functions
@@ -65,8 +78,9 @@ export const hrAddManualAttendance = functions
     }
     const member = await db.collection("organizations").doc(input.organizationId)
       .collection("companies").doc(input.companyId).collection("delegates").doc(input.delegateId).get();
-    if (!member.exists) {
-      fail({ok: false, code: "failed-precondition", reason: "not_member", message: "المندوب ليس ضمن هذه الشركة."});
+    if (!member.exists || !membershipActive(member.data())) {
+      fail({ok: false, code: "failed-precondition", reason: "not_member",
+        message: "المندوب ليس عضوًا حاليًا في هذه الشركة."});
     }
     if (input.branchId) {
       const name = await branchName(db, input.organizationId, input.branchId);
@@ -89,43 +103,41 @@ export const hrAddManualAttendance = functions
     };
 
     const col = db.collection("attendance_logs");
-    const inRef = col.doc();
+    // One manual session per delegate and Cairo day: a fixed id, so a second
+    // request at the same time fails on create (ALREADY_EXISTS).
+    const inRef = col.doc(`manual_${input.delegateId}_${input.day}`);
     const outRef = col.doc(`${inRef.id}_out`);
     const auditRef = db.collection("attendance_adjustment_logs").doc();
-    const dayStart = cairoDayStartMs(input.inMs);
-    // TAS-28: attendance is keyed by the delegate's id. HR sends the uid it
-    // lists (delegate.uid), the same id payroll groups by; when TAS-28 makes
-    // the delegateId claim differ from the uid, query both here.
+    // Every id the delegate's attendance may carry (the requested uid and the
+    // ids on the membership doc), under delegateId or the legacy userId, in
+    // this company only: the records payroll and the HR screen count
+    // (hr_delegate_attendance_detail_screen fetch by companyId + both keys).
+    const ids = delegateIds(input.delegateId, m);
+    const toMs = (v: unknown) => v instanceof admin.firestore.Timestamp ? v.toMillis() : null;
 
-    await db.runTransaction(async (tx) => {
-      // Same index as delegateCheckIn's recent logs (delegateId, timestamp desc).
-      const sameDay = await tx.get(col.where("delegateId", "==", input.delegateId)
-        .where("timestamp", "<", admin.firestore.Timestamp.fromMillis(dayStart + DAY_MS))
-        .orderBy("timestamp", "desc").limit(50));
-      const records = sameDay.docs.map((d) => {
-        const t = d.get("timestamp");
-        return {
-          type: d.get("type"),
-          atMs: t instanceof admin.firestore.Timestamp ? t.toMillis() : null,
-          open: d.get("checkOutTime") == null && !d.get("checkOutDocId") && d.get("missingCheckOut") !== true,
-        };
+    try {
+      await db.runTransaction(async (tx) => {
+        const [byDelegate, byUser] = await Promise.all([
+          tx.get(col.where("companyId", "==", input.companyId).where("delegateId", "in", ids)),
+          tx.get(col.where("companyId", "==", input.companyId).where("userId", "in", ids)),
+        ]);
+        const seen = new Map<string, FirebaseFirestore.DocumentData>();
+        for (const d of [...byDelegate.docs, ...byUser.docs]) seen.set(d.id, d.data());
+        const records = [...seen].map(([id, data]) => toExistingRecord(id, data, toMs));
+        const conflict = manualConflict(records, input.inMs, input.outMs);
+        if (conflict) fail(conflictRefusal(conflict));
+        const docs = buildManualDocs(input, {checkInId: inRef.id, checkOutId: outRef.id, auditId: auditRef.id},
+          {uid, name: byName, role: String(caller.role || "HR")}, delegateInfo,
+          (ms) => admin.firestore.Timestamp.fromMillis(ms), admin.firestore.FieldValue.serverTimestamp());
+        tx.create(inRef, docs.checkIn);
+        tx.create(outRef, docs.checkOut);
+        tx.create(auditRef, docs.audit);
       });
-      const conflict = manualConflict(records, input.inMs, input.outMs);
-      if (conflict) {
-        fail({ok: false, code: "failed-precondition", reason: conflict,
-          message: conflict === "day_has_session" ?
-            "للمندوب حضور في هذا اليوم. عدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة." :
-            conflict === "open_session" ?
-              "للمندوب جلسة مفتوحة قبل هذا الوقت. سجّل انصرافها أولًا." :
-              "يتداخل هذا الوقت مع سجل حضور أو انصراف آخر للمندوب."});
-      }
-      const docs = buildManualDocs(input, {checkInId: inRef.id, checkOutId: outRef.id, auditId: auditRef.id},
-        {uid, name: byName, role: String(caller.role || "HR")}, delegateInfo,
-        (ms) => admin.firestore.Timestamp.fromMillis(ms), admin.firestore.FieldValue.serverTimestamp());
-      tx.create(inRef, docs.checkIn);
-      tx.create(outRef, docs.checkOut);
-      tx.create(auditRef, docs.audit);
-    });
+    } catch (e) {
+      // 6 = ALREADY_EXISTS: another manual session of that day was written first.
+      if ((e as {code?: unknown}).code === 6) fail(conflictRefusal("day_has_session"));
+      throw e;
+    }
 
     functions.logger.info("hrAddManualAttendance", {delegateId: input.delegateId, companyId: input.companyId,
       attendanceId: inRef.id, by: uid});

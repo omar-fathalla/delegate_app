@@ -553,6 +553,28 @@ describe("firestore tightened rules", () => {
     await assertSucceeds(comp.collection("attendance_logs").add(base));
   });
 
+  test("TAS-395: manual_entry adjustment logs are server-only and immutable", async () => {
+    const hr = dbFor("hr");
+    const delegate = dbFor("del-1", DELEGATE);
+    const log = {companyUID: "c1", organizationUID: "o1", delegateUID: "del-1", reason: "r"};
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendance_adjustment_logs/man1").set({...log, type: "manual_entry"});
+      await ctx.firestore().doc("attendance_adjustment_logs/adj1").set(log);
+    });
+    // A normal HR adjustment log (no type) is still created and edited as before.
+    await assertSucceeds(hr.collection("attendance_adjustment_logs").add(log));
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/adj1").update({notes: "n"}));
+    // Nobody but the server writes a manual_entry log, or turns one into it.
+    await assertFails(hr.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(delegate.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/adj1").update({type: "manual_entry"}));
+    // The manual_entry log stays as written.
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({reason: "changed"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({type: "edit"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").delete());
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/man1").get());
+  });
+
   test("tasks stay inside the delegate organization", async () => {
     const delegate = dbFor("del-1", DELEGATE);
     await assertSucceeds(

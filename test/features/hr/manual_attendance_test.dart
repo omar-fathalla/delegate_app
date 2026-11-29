@@ -1,5 +1,6 @@
 // TAS-395: HR manual attendance (form rules, the «يدوي» label, payroll).
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
@@ -30,9 +31,12 @@ Widget _app(Widget child) => MaterialApp(
   home: Directionality(textDirection: TextDirection.rtl, child: child),
 );
 
-final _now = DateTime(2026, 11, 28, 14);
+// 14:00 in Cairo (UTC+2), whatever the test machine's time zone.
+final _now = DateTime.utc(2026, 11, 28, 12);
 
 void main() {
+  setUpAll(CairoClock.ensureInitialized);
+
   group('form rules (same as the server)', () {
     const nine = TimeOfDay(hour: 9, minute: 0);
     const five = TimeOfDay(hour: 17, minute: 0);
@@ -63,6 +67,52 @@ void main() {
         reason: 'today 17:00 is after 14:00',
       );
       expect(v(day: yesterday, r: '  '), HrManualAttendanceTexts.needReason);
+    });
+    test('"today" and "future" are read in Cairo, not on the browser clock', () {
+      // 14:00 Cairo = 12:00 on a UTC browser: today 13:00 has passed in Cairo.
+      expect(
+        v(day: DateTime(2026, 11, 28), o: const TimeOfDay(hour: 13, minute: 0)),
+        isNull,
+      );
+      expect(cairoToday(_now), DateTime(2026, 11, 28));
+      // 22:30 UTC = 00:30 Cairo on 29 Nov: a UTC browser is still on the 28th.
+      final lateNow = DateTime.utc(2026, 11, 28, 22, 30);
+      expect(cairoToday(lateNow), DateTime(2026, 11, 29));
+      String? at(DateTime day, TimeOfDay i, TimeOfDay o) =>
+          validateManualAttendance(
+            day: day,
+            checkIn: i,
+            checkOut: o,
+            reason: 'x',
+            now: lateNow,
+          );
+      expect(
+        at(
+          DateTime(2026, 11, 29),
+          const TimeOfDay(hour: 0, minute: 5),
+          const TimeOfDay(hour: 0, minute: 20),
+        ),
+        isNull,
+      );
+      expect(
+        at(
+          DateTime(2026, 11, 29),
+          const TimeOfDay(hour: 0, minute: 5),
+          const TimeOfDay(hour: 1, minute: 0),
+        ),
+        HrManualAttendanceTexts.future,
+      );
+      // Summer time (UTC+3): 12:00 UTC on 15 Jul = 15:00 Cairo.
+      expect(
+        validateManualAttendance(
+          day: DateTime(2026, 7, 15),
+          checkIn: const TimeOfDay(hour: 9, minute: 0),
+          checkOut: const TimeOfDay(hour: 14, minute: 30),
+          reason: 'x',
+          now: DateTime.utc(2026, 7, 15, 12),
+        ),
+        isNull,
+      );
     });
   });
 

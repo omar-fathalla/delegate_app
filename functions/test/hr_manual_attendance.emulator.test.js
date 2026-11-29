@@ -20,12 +20,14 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
 
   await db.doc(`organizations/${ORG}/branches/b1`).set({name: "Fake Alpha", organizationUID: ORG});
   await db.doc(`organizations/${ORG}/companies/${CO}/delegates/d1`).set({status: "active"});
+  await db.doc(`organizations/${ORG}/companies/${CO}/delegates/d2`).set({status: "archived"});
   const users = {
     hr1: {role: "hr", companyUID: CO, organizationUID: ORG, fullName: "HR Fake"},
     adm1: {role: "admin", companyUID: CO, organizationUID: ORG, fullName: "Admin Fake"},
     acc1: {role: "accountant", companyUID: CO, organizationUID: ORG},
     bm1: {role: "branches_marketing", companyUID: CO, organizationUID: ORG},
     hr9: {role: "hr", companyUID: "seed-fake-other-co", organizationUID: ORG},
+    hr0: {role: "hr", companyUID: CO}, // legacy doc without its organization
     sa1: {role: "super_admin"},
     d1: {role: "delegate", companyUID: CO, organizationUID: ORG, fullName: "مندوب تجريبي", phoneNumber: "01000000009"},
   };
@@ -46,13 +48,15 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
     return "accepted";
   };
 
-  for (const uid of ["acc1", "bm1", "hr9", "d1"]) {
+  for (const uid of ["acc1", "bm1", "hr9", "hr0", "d1"]) {
     assert.equal(await reasonOf(hrAddManualAttendance.run(req(), ctx(uid))), "not_allowed", uid);
   }
   assert.equal(await reasonOf(hrAddManualAttendance.run(req(), {})), "unauthenticated");
   assert.equal(await reasonOf(hrAddManualAttendance.run(req({day: "2099-01-01"}), ctx("hr1"))), "future");
   assert.equal(await reasonOf(hrAddManualAttendance.run(req({reason: ""}), ctx("hr1"))), "no_reason");
   assert.equal(await reasonOf(hrAddManualAttendance.run(req({delegateId: "d9"}), ctx("hr1"))), "not_member");
+  assert.equal(await reasonOf(hrAddManualAttendance.run(req({delegateId: "d2"}), ctx("hr1"))), "not_member",
+    "archived membership");
   assert.equal(await reasonOf(hrAddManualAttendance.run(req({branchId: "nope"}), ctx("hr1"))), "branch_not_found");
   assert.equal((await db.collection("attendance_logs").where("delegateId", "==", "d1").get()).size, 0);
 
@@ -104,4 +108,34 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
     ctx("adm1"))).ok, true);
   assert.equal((await hrAddManualAttendance.run(req({day: "2026-11-14", branchId: ""}), ctx("sa1"))).ok, true);
   assert.equal((await db.collection("attendance_logs").where("delegateId", "==", "d1").get()).size, 7);
+
+  const ts = (ms) => admin.firestore.Timestamp.fromMillis(ms);
+  // A legacy record keyed by userId only, in this company (payroll counts it): refused.
+  await db.doc("attendance_logs/tas395-legacy").set({userId: "d1", type: "check_in", companyId: CO,
+    timestamp: ts(Date.UTC(2026, 10, 16, 6)), checkOutTime: ts(Date.UTC(2026, 10, 16, 9))});
+  assert.equal(await reasonOf(hrAddManualAttendance.run(req({day: "2026-11-16"}), ctx("hr1"))), "day_has_session");
+  // The same id in another company does not block this company's day.
+  await db.doc("attendance_logs/tas395-other-co").set({delegateId: "d1", type: "check_in",
+    companyId: "seed-fake-other-co", timestamp: ts(Date.UTC(2026, 10, 17, 7)),
+    checkOutTime: ts(Date.UTC(2026, 10, 17, 15))});
+  assert.equal((await hrAddManualAttendance.run(req({day: "2026-11-17"}), ctx("hr1"))).ok, true);
+  // A night shift 22:00 (18 Nov) - 06:00 (19 Nov) Cairo, old shape: the end is only on the check-out doc.
+  await db.doc("attendance_logs/tas395-night").set({delegateId: "d1", type: "check_in", companyId: CO,
+    timestamp: ts(Date.UTC(2026, 10, 18, 20)), checkOutDocId: "tas395-night_out"});
+  await db.doc("attendance_logs/tas395-night_out").set({delegateId: "d1", type: "check_out", companyId: CO,
+    timestamp: ts(Date.UTC(2026, 10, 19, 4)), relatedCheckInId: "tas395-night"});
+  assert.equal(await reasonOf(hrAddManualAttendance.run(req({day: "2026-11-19", checkInMinutes: 60,
+    checkOutMinutes: 180}), ctx("hr1"))), "overlap");
+  // Two requests for the same day at once: one session only.
+  const both = await Promise.all([
+    reasonOf(hrAddManualAttendance.run(req({day: "2026-11-20"}), ctx("hr1"))),
+    reasonOf(hrAddManualAttendance.run(req({day: "2026-11-20", checkInMinutes: 10 * 60}), ctx("adm1"))),
+  ]);
+  assert.deepEqual(both.sort(), ["accepted", "day_has_session"]);
+  const day20 = await db.collection("attendance_logs").where("delegateId", "==", "d1")
+    .where("isManualEntry", "==", true).get();
+  assert.equal(day20.docs.filter((d) => d.id.endsWith("_2026-11-20")).length, 1);
+  assert.equal((await db.collection("attendance_logs").where("delegateId", "==", "d1").get()).size, 14);
+  const logs = await db.collection("attendance_adjustment_logs").where("delegateUID", "==", "d1").get();
+  assert.equal(logs.size, 5);
 });

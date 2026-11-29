@@ -1743,8 +1743,13 @@ allow delete: if false;
 }
 match /attendance_adjustment_logs/{logId} {
 allow read: if signedIn() && (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()));
-allow create: if signedIn() && (isGlobalStaff() || (isCompanyScopedStaff() && incomingCompanyScoped()) || (isOrgScopedStaff() && incomingOrgScoped()));
-allow update, delete: if isGlobalStaff() || (isHR() && companyScoped());
+allow create: if signedIn() && request.resource.data.get('type', '') != 'manual_entry'
+&& (isGlobalStaff() || (isCompanyScopedStaff() && incomingCompanyScoped()) || (isOrgScopedStaff() && incomingOrgScoped()));
+allow update: if resource.data.get('type', '') != 'manual_entry'
+&& request.resource.data.get('type', '') != 'manual_entry'
+&& (isGlobalStaff() || (isHR() && companyScoped()));
+allow delete: if resource.data.get('type', '') != 'manual_entry'
+&& (isGlobalStaff() || (isHR() && companyScoped()));
 }
 match /branches/{branchId} {
 allow read: if knownIdentity();

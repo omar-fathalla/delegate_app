@@ -11,7 +11,10 @@
  * Times are a Cairo calendar day + minutes from its midnight (review of 28
  * Nov): the server builds the instants in Africa/Cairo, so an HR browser on
  * another time zone cannot shift the session, and a session never crosses
- * midnight.
+ * midnight. Each chosen wall time is converted on its own (Codex review of
+ * 29 Nov): a time that does not exist on the spring-forward day is refused,
+ * and a time of the repeated hour on the fall-back day is its first
+ * occurrence.
  */
 import {cairoDay} from "./attendance_callables_logic";
 
@@ -55,22 +58,55 @@ export function isManualRefusal(x: unknown): x is ManualRefusal {
   return !!x && typeof x === "object" && (x as {ok?: unknown}).ok === false;
 }
 
-/** Cairo UTC offset in hours (2, or 3 in summer time) on that calendar day. */
-function cairoOffsetHours(y: number, m: number, d: number): number {
-  const noonUtc = Date.UTC(y, m - 1, d, 12);
-  const h = parseInt(new Intl.DateTimeFormat("en-GB", {timeZone: "Africa/Cairo", hour: "2-digit",
-    hourCycle: "h23"}).format(new Date(noonUtc)), 10);
-  return h - 12;
+/** Wall clock in Africa/Cairo of an instant: calendar day and minutes from its midnight. */
+function cairoWall(ms: number): {day: string; minutes: number} {
+  const parts = new Intl.DateTimeFormat("en-CA", {timeZone: "Africa/Cairo", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(new Date(ms));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+  return {day: `${get("year")}-${get("month")}-${get("day")}`,
+    minutes: parseInt(get("hour"), 10) * 60 + parseInt(get("minute"), 10)};
 }
 
-/** Midnight (ms) of the Cairo calendar day "YYYY-MM-DD", or null when invalid. */
-export function cairoMidnightMs(day: string): number | null {
+function parseDay(day: string): [number, number, number] | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!m) return null;
   const [y, mo, d] = [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
   const probe = new Date(Date.UTC(y, mo - 1, d));
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) return null;
-  return Date.UTC(y, mo - 1, d) - cairoOffsetHours(y, mo, d) * HOUR_MS;
+  return [y, mo, d];
+}
+
+/**
+ * The instant of Cairo wall time [minutes] (0..1440) on [day], or null when
+ * the day is invalid. Cairo is UTC+2, or UTC+3 in summer time. `gap` is true
+ * when that wall time does not exist (the skipped hour of the spring-forward
+ * day); `ms` is then the switch instant. On the fall-back day the repeated
+ * hour maps to its first occurrence. 1440 is the start of the next day.
+ */
+export function cairoLocalMs(day: string, minutes: number): {ms: number; gap: boolean} | null {
+  const ymd = parseDay(day);
+  if (!ymd) return null;
+  const base = Date.UTC(ymd[0], ymd[1] - 1, ymd[2]) + minutes * 60000;
+  const u = new Date(base); // its UTC fields = the requested Cairo wall time
+  const want = {day: `${u.getUTCFullYear()}-${String(u.getUTCMonth() + 1).padStart(2, "0")}-` +
+    `${String(u.getUTCDate()).padStart(2, "0")}`, minutes: u.getUTCHours() * 60 + u.getUTCMinutes()};
+  const hits = [2, 3].map((o) => base - o * HOUR_MS).filter((t) => {
+    const w = cairoWall(t);
+    return w.day === want.day && w.minutes === want.minutes;
+  });
+  if (hits.length === 0) return {ms: base - 2 * HOUR_MS, gap: true};
+  return {ms: Math.min(...hits), gap: false};
+}
+
+/** Start (ms) of the Cairo calendar day "YYYY-MM-DD", or null when invalid. */
+export function cairoMidnightMs(day: string): number | null {
+  const r = cairoLocalMs(day, 0);
+  return r ? r.ms : null;
+}
+
+/** Start (ms) of the Cairo calendar day after "YYYY-MM-DD". */
+export function cairoNextDayStartMs(day: string): number {
+  return (cairoLocalMs(day, MINUTES_PER_DAY) as {ms: number}).ms;
 }
 
 /** Start (ms) of the Cairo calendar day that contains [ms]. */
@@ -99,8 +135,18 @@ export function parseManual(data: unknown, nowMs: number): ManualInput | ManualR
     return refuse("invalid-argument", "out_before_in",
       "يجب أن يكون وقت الانصراف بعد وقت الحضور في اليوم نفسه.");
   }
-  const inMs = midnight + inMin * 60000;
-  const outMs = midnight + outMin * 60000;
+  const inAt = cairoLocalMs(day, inMin) as {ms: number; gap: boolean};
+  const outAt = cairoLocalMs(day, outMin) as {ms: number; gap: boolean};
+  if (inAt.gap || (outAt.gap && outMin !== MINUTES_PER_DAY)) {
+    return refuse("invalid-argument", "time_not_exist",
+      "هذا الوقت غير موجود في هذا اليوم بسبب تغيير الساعة.");
+  }
+  const inMs = inAt.ms;
+  const outMs = outAt.ms;
+  if (outMs <= inMs) {
+    return refuse("invalid-argument", "out_before_in",
+      "يجب أن يكون وقت الانصراف بعد وقت الحضور في اليوم نفسه.");
+  }
   if (outMs > nowMs) {
     return refuse("invalid-argument", "future", "لا يمكن إضافة حضور لوقت لم يأتِ بعد.");
   }
@@ -118,7 +164,10 @@ export function parseManual(data: unknown, nowMs: number): ManualInput | ManualR
  * admin and the company supervisor (one role: user decision 28 Nov) only in
  * their own company. Not the accountant, branches marketing, the chain
  * admin, technical support or a delegate. [canonRole] is
- * canonicalStaffRole(users.role) of the caller's users doc.
+ * canonicalStaffRole(users.role) of the caller's users doc. A company role
+ * needs both its company and its organization on that doc (same as
+ * staff_claims_sync_logic desiredClaims): a doc without the organization is
+ * refused instead of trusting the organization the request names.
  */
 export function mayAddManual(canonRole: string, caller: Doc, organizationId: string, companyId: string): boolean {
   if (canonRole === "super-admin") return true;
@@ -126,31 +175,96 @@ export function mayAddManual(canonRole: string, caller: Doc, organizationId: str
   const c = caller || {};
   const co = str(c.companyUID) || str(c.companyId);
   const org = str(c.organizationUID) || str(c.organizationId);
-  return !!co && co === companyId && (!org || org === organizationId);
+  return !!co && !!org && co === companyId && org === organizationId;
+}
+
+/**
+ * The delegate's membership doc is a current member: it exists and is not
+ * deleted, removed or archived (same rule as decideCheckIn). Adding a day
+ * for a delegate who has left the company is refused.
+ */
+export function membershipActive(membership: Doc): boolean {
+  if (!membership) return false;
+  const status = str(membership.status).toLowerCase();
+  return !["deleted", "removed", "archived"].includes(status);
+}
+
+/**
+ * The ids the delegate's attendance may be keyed by: the requested id and
+ * the ids on the server's membership doc (uid / userId / delegateId), at
+ * most 10 (Firestore `in`).
+ */
+export function delegateIds(delegateId: string, membership: Doc): string[] {
+  const m = membership || {};
+  const ids = [delegateId, str(m.uid), str(m.userId), str(m.delegateId)].filter((v) => !!v);
+  return [...new Set(ids)].slice(0, 10);
 }
 
 /** One of the delegate's attendance records, as the conflict check needs it. */
 export interface ExistingRecord {
+  id?: string;
   type?: unknown;
   atMs: number | null;
-  /** A check-in with no check-out yet (no checkOutTime / checkOutDocId). */
-  open?: boolean;
+  /** Check-out time stored on the check-in (checkOutTime), if any. */
+  endMs?: number | null;
+  /** The check-in is closed (check-out, auto check-out or missing check-out). */
+  closed?: boolean;
+  /** On a check-in: the id of its check-out doc. */
+  checkOutDocId?: string;
+  /** On a check-out: the id of its check-in doc. */
+  relatedCheckInId?: string;
+}
+
+/** Reduces a stored attendance doc to an ExistingRecord. */
+export function toExistingRecord(id: string, data: Doc, toMs: (v: unknown) => number | null): ExistingRecord {
+  const d = data || {};
+  return {
+    id,
+    type: d.type,
+    atMs: toMs(d.timestamp),
+    endMs: toMs(d.checkOutTime),
+    closed: d.checkOutTime != null || !!str(d.checkOutDocId) || d.isAutoCheckOut === true ||
+      d.missingCheckOut === true,
+    checkOutDocId: str(d.checkOutDocId),
+    relatedCheckInId: str(d.relatedCheckInId),
+  };
 }
 
 /**
- * Why the manual session would clash with the delegate's records, or null:
- *  - a check-in on the same Cairo day (HR then edits that session instead);
- *  - any record (check-in or check-out) inside [inMs, outMs];
- *  - a check-in still open from the previous 24 h.
+ * Why the manual session [inMs, outMs] would clash with the delegate's
+ * records (all of them in the company, by every id), or null:
+ *  - day_has_session: a check-in on the same Cairo day (HR edits that
+ *    session instead);
+ *  - overlap: a record inside the period, or a session whose span (check-in
+ *    to its check-out, read from checkOutTime or the linked check-out doc)
+ *    covers part of it, e.g. a night shift 22:00-06:00 around 01:00-03:00;
+ *  - open_session: a check-in with no check-out from the previous 24 h.
  */
 export function manualConflict(records: ExistingRecord[], inMs: number, outMs: number): string | null {
   const day = cairoDay(inMs);
+  const outById = new Map<string, number>();
+  const outByCheckIn = new Map<string, number>();
+  for (const r of records) {
+    if (str(r.type) !== "check_out" || r.atMs == null) continue;
+    if (r.id) outById.set(r.id, r.atMs);
+    if (r.relatedCheckInId) outByCheckIn.set(r.relatedCheckInId, r.atMs);
+  }
   for (const r of records) {
     if (r.atMs == null) continue;
-    const isOut = str(r.type) === "check_out";
-    if (!isOut && cairoDay(r.atMs) === day) return "day_has_session";
-    if (r.atMs >= inMs && r.atMs <= outMs) return "overlap";
-    if (!isOut && r.open === true && r.atMs < inMs && r.atMs >= inMs - 24 * HOUR_MS) return "open_session";
+    if (str(r.type) === "check_out") {
+      if (r.atMs >= inMs && r.atMs <= outMs) return "overlap";
+      continue;
+    }
+    if (cairoDay(r.atMs) === day) return "day_has_session";
+    const end = r.endMs ?? (r.checkOutDocId ? outById.get(r.checkOutDocId) : undefined) ??
+      (r.id ? outByCheckIn.get(r.id) : undefined) ?? null;
+    if (end != null) {
+      if (r.atMs <= outMs && end >= inMs) return "overlap";
+    } else if (r.closed === true) {
+      if (r.atMs >= inMs && r.atMs <= outMs) return "overlap";
+    } else if (r.atMs <= outMs && r.atMs >= inMs - 24 * HOUR_MS) {
+      return r.atMs >= inMs ? "overlap" : "open_session";
+    }
   }
   return null;
 }
