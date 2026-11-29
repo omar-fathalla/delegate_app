@@ -235,7 +235,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     } on Failure catch (e) {
       // The server could not be reached before anything was written: save
       // it on the phone instead (TAS-363).
-      if (e.message == kCheckInOfflineMessage) {
+      // TAS-467: by type, never by text.
+      if (e is AttendanceOfflineFailure) {
         try {
           return Right(await _saveOfflineCheckIn(offlineArgs));
         } on Failure catch (offlineFailure) {
@@ -522,7 +523,9 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       await localDataSource.updateAttendance(result, organizationId, userId);
       return Right(result);
     } catch (e) {
-      if (e is Failure && e.message == kCheckOutOfflineMessage) {
+      // TAS-467: by type, never by text. `:346` (no user id) stays a plain
+      // ServerFailure, so it never loops back into the queue.
+      if (e is AttendanceOfflineFailure) {
         try {
           return Right(
             await _saveOfflineCheckOut(

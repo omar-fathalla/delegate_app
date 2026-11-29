@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
@@ -196,9 +197,9 @@ class _DelegateCameraCaptureScreenState
           }
         });
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) setState(() => _isStamping = false);
-      _showErrorSnackBar(l10n.cameraOpenFailed(e));
+      _showErrorSnackBar(l10n.cameraOpenFailed(reportProblemCode(e, st, 'cameraOpen')));
     }
   }
 

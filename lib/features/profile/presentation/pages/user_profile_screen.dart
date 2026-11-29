@@ -488,9 +488,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoUpdated);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoUploadFailed(e));
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoUploadFailed(reportProblemCode(e, st, 'staffPhotoUpload')));
       }
     } finally {
       if (mounted) {
@@ -580,9 +580,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoDeleted);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoDeleteFailed(e));
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoDeleteFailed(reportProblemCode(e, st, 'staffPhotoDelete')));
       }
     } finally {
       if (mounted) {
