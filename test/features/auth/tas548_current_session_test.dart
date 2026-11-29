@@ -79,7 +79,13 @@ void main() {
   setUpAll(() {
     registerFallbackValue(_FakeNoParams());
     registerFallbackValue(const LogoutParams());
+    registerFallbackValue(const LoginParams(phoneNumber: '', password: ''));
+    registerFallbackValue(user('marketing'));
+    registerFallbackValue(<DelegateModel>[]);
   });
+
+  // CurrentSession is a static: never leak a session into the next test.
+  tearDown(CurrentSession.reset);
 
   setUp(() async {
     CurrentSession.reset();
@@ -89,12 +95,18 @@ void main() {
     );
   });
 
-  AuthBloc bloc(CheckAutoLogin check, Logout logout) => AuthBloc(
-    loginUseCase: _MockLogin(),
+  AuthBloc bloc(
+    CheckAutoLogin check,
+    Logout logout, {
+    Login? login,
+    CacheDelegate? cache,
+    CacheAllDelegates? cacheAll,
+  }) => AuthBloc(
+    loginUseCase: login ?? _MockLogin(),
     checkAutoLoginUseCase: check,
     logoutUseCase: logout,
-    cacheDelegateUseCase: _MockCacheDelegate(),
-    cacheAllDelegatesUseCase: _MockCacheAllDelegates(),
+    cacheDelegateUseCase: cache ?? _MockCacheDelegate(),
+    cacheAllDelegatesUseCase: cacheAll ?? _MockCacheAllDelegates(),
     hasAuthUser: () async => true,
     sessionCheck: (_) async => const SessionVerificationResult.valid(),
     deviceCheck: (_) async => const DeviceVerificationResult(
@@ -125,6 +137,58 @@ void main() {
         await b.close();
       },
     );
+
+    // Grok note 1: the exact path that broke the Maestro journey
+    // (`_continueAfterCredentials` with rememberMe false).
+    test('LoginRequested(rememberMe: false): no cache, scope is the company',
+        () async {
+      final mk = user('marketing', companyUID: coA);
+      final login = _MockLogin();
+      final cache = _MockCacheDelegate();
+      final cacheAll = _MockCacheAllDelegates();
+      when(() => login(any())).thenAnswer((_) async => Right([mk]));
+      when(() => cacheAll(any())).thenAnswer((_) async => const Right(null));
+      final b = bloc(
+        _MockCheckAutoLogin(),
+        _MockLogout(),
+        login: login,
+        cache: cache,
+        cacheAll: cacheAll,
+      );
+      b.add(const LoginRequested(
+        phoneNumber: '01000000007',
+        password: 'fake-not-a-secret',
+      ));
+      final state = await b.stream.firstWhere(
+        (s) => s is AuthAuthenticated || s is AuthError,
+      );
+
+      expect(state, isA<AuthAuthenticated>());
+      verify(() => login(any(
+            that: isA<LoginParams>()
+                .having((p) => p.rememberMe, 'rememberMe', isFalse),
+          ))).called(1);
+      verifyNever(() => cache(any()));
+      expect(local.getCachedDelegateData(), isNull);
+      expect(scope(), coA);
+      await b.close();
+    });
+
+    test('OrganizationSelected(rememberMe: false): scope is that company',
+        () async {
+      final cache = _MockCacheDelegate();
+      final b = bloc(_MockCheckAutoLogin(), _MockLogout(), cache: cache);
+      b.add(OrganizationSelected(
+        delegate: user('marketing', companyUID: coB),
+        rememberMe: false,
+      ));
+      await b.stream.firstWhere((s) => s is AuthAuthenticated);
+
+      verifyNever(() => cache(any()));
+      expect(local.getCachedDelegateData(), isNull);
+      expect(scope(), coB);
+      await b.close();
+    });
 
     test('a chain switch (cacheDelegateData) moves the session too', () async {
       CurrentSession.set(user('marketing', companyUID: coA));
