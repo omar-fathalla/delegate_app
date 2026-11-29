@@ -49,8 +49,73 @@ test("legacy QR: accepted and marked, unless the branch has a signed QR or mode 
 });
 
 test("no QR (geofence mode) is marked none", () => {
-  assert.deepEqual(decide(undefined), {ok: true, qrCheck: "none"});
-  assert.deepEqual(decide({}), {ok: true, qrCheck: "none"});
+  assert.deepEqual(decide(undefined, {branch: {}}), {ok: true, qrCheck: "none"});
+  assert.deepEqual(decide({}, {branch: {}}), {ok: true, qrCheck: "none"});
+});
+
+// TAS-458: no QR sent.
+test("location chain, branch with a signed QR: accepted and marked none_on_qr_branch", () => {
+  assert.deepEqual(decide(undefined), {ok: true, qrCheck: "none_on_qr_branch"});
+  assert.deepEqual(decide(undefined, {qrChain: false}), {ok: true, qrCheck: "none_on_qr_branch"});
+  assert.deepEqual(decide(undefined, {qrChain: false, offline: true}), {ok: true, qrCheck: "none_on_qr_branch"});
+});
+
+test("QR chain online without a QR is refused qr_missing (Arabic message)", () => {
+  const r = decide(undefined, {qrChain: true});
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "qr_missing");
+  assert.match(r.message, /بالـ QR/);
+  // Even when the branch never had a signed QR.
+  assert.equal(decide(undefined, {qrChain: true, branch: {}}).reason, "qr_missing");
+  assert.equal(decide({}, {qrChain: true, offline: false}).reason, "qr_missing");
+});
+
+test("QR chain offline without a QR: accepted, own mark (not none_on_qr_branch)", () => {
+  assert.deepEqual(decide(undefined, {qrChain: true, offline: true}), {ok: true, qrCheck: "none_offline_qr_mode"});
+  assert.deepEqual(decide(undefined, {qrChain: true, offline: true, branch: {}}),
+    {ok: true, qrCheck: "none_offline_qr_mode"});
+});
+
+test("QR chain with a QR: unchanged", () => {
+  assert.deepEqual(decide(signed(), {qrChain: true}), {ok: true, qrCheck: "signed", qrVersion: 2});
+  assert.deepEqual(decide({legacy: true}, {qrChain: true, branch: {}}), {ok: true, qrCheck: "legacy"});
+  assert.equal(decide({legacy: true}, {qrChain: true}).reason, "qr_old");
+});
+
+test("isQrAttendanceChain mirrors the app's isGeofenceAttendanceMode", () => {
+  const qr = (org, delegateName) => Q.isQrAttendanceChain(org, delegateName === undefined && org ?
+    org.name : delegateName);
+  // geofence_helpers_test.dart: attendanceMode wins when set (the delegate's name does not matter).
+  assert.equal(Q.isQrAttendanceChain({attendanceMode: "geofence", name: "فتح الله"}, "فتح الله"), false);
+  assert.equal(Q.isQrAttendanceChain({attendanceMode: "gps", name: "x"}), false);
+  assert.equal(Q.isQrAttendanceChain({attendanceMode: "qr", name: "زهران"}), true);
+  assert.equal(Q.isQrAttendanceChain({attendanceMode: "qr", name: "زهران"}, ""), true);
+  // Without a mode, every chain except فتح الله is location (same name on both docs).
+  assert.equal(qr({name: "زهران"}), false);
+  assert.equal(qr({name: "شركة فتح الله"}), true);
+  assert.equal(qr({name: "Fathalla Market"}), true);
+  // Odd values, the same as Dart: case-sensitive, "" is QR, a non-string is dropped.
+  assert.equal(Q.isQrAttendanceChain({attendanceMode: "QR", name: "زهران"}), true);
+  assert.equal(Q.isQrAttendanceChain({attendanceMode: "GPS", name: "زهران"}), true);
+  assert.equal(Q.isQrAttendanceChain({attendanceMode: "", name: "زهران"}), true);
+  assert.equal(qr({attendanceMode: 1, name: "زهران"}), false);
+  assert.equal(qr({attendanceMode: 1, name: "فتح الله"}), true);
+  assert.equal(qr({attendanceMode: null, name: "فتح الله"}), true);
+  // No chain doc: no name, so location (never refuses on missing data).
+  assert.equal(Q.isQrAttendanceChain(null, "فتح الله"), false);
+  assert.equal(Q.isQrAttendanceChain({}, "فتح الله"), false);
+  assert.equal(Q.isQrAttendanceChain({name: 5}, "فتح الله"), false);
+});
+
+test("name fallback: QR only when the chain doc and the delegate's name both say فتح الله", () => {
+  // The app takes its own chain's name from the delegate doc: if that one is
+  // empty or different the app is in location mode, so the server must not refuse.
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله"}, ""), false);
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله"}, undefined), false);
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله"}, null), false);
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله"}, "زهران"), false);
+  assert.equal(Q.isQrAttendanceChain({name: "زهران"}, "فتح الله"), false);
+  assert.equal(Q.isQrAttendanceChain({name: "فتح الله ماركت"}, "Fathalla"), true);
 });
 
 test("branchQrVersion ignores bad values", () => {

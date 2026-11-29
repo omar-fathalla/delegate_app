@@ -1,9 +1,10 @@
 appId: com.tashil.delegate.dev
 ---
-# TAS-415 supervisor delegate journey 3/3: penalties, profile, logout.
+# TAS-415 / TAS-434 journey 3/3 (seed beta-4): penalties, profile, logout.
 # «مخالفاتي» is the delegate's own record and has no add button: only the
 # company supervisor / HR adds a penalty (user decision 2026-11-28,
-# TAS-424). The profile shows the «مشرف» role label (user_profile_screen).
+# TAS-424). TAS-434: no "supervisor delegate", so the profile shows the
+# «مندوب» role label, never «مشرف» (user_profile_screen).
 
 - runFlow:
     file: ../subflows/start-delegate-journey.yaml
@@ -35,8 +36,9 @@ appId: com.tashil.delegate.dev
     file: ../subflows/open-main-menu.yaml
 - tapOn: "الملف الشخصي(\\n.*)?"
 - extendedWaitUntil:
-    visible: ".*Fake Delegate beta 4.*مشرف.*Fake Company Beta.*"
+    visible: ".*Fake Delegate beta 4.*مندوب.*Fake Company Beta.*"
     timeout: 60000
+- assertNotVisible: ".*Fake Delegate beta 4.*مشرف.*"
 - assertVisible: "FAKE-BETA-4.*"
 - runFlow:
     file: ../subflows/pop-from-user-profile.yaml

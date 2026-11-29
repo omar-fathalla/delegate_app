@@ -2,7 +2,8 @@ import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// TAS-375: `timezone` moved from 0.10.1 (tzdb 2025b) to 0.11.2 (tzdb 2026e)
-/// together with flutter_local_notifications 23. Egypt's rules must stay:
+/// with the flutter_local_notifications upgrade (22 in TAS-375, 23 in TAS-468),
+/// which needs timezone 0.11. Egypt's rules must stay:
 /// summer time (UTC+3) from the last Friday of April to the last Thursday of
 /// October, UTC+2 the rest of the year.
 void main() {

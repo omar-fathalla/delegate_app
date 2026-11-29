@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/core/widgets/m3/m3_expressive.dart';
@@ -31,6 +33,7 @@ import 'package:delegate_app/features/attendance/presentation/attendance_action_
 import 'package:delegate_app/features/attendance/presentation/attendance_location_fetcher.dart';
 import 'package:delegate_app/features/attendance/presentation/scanner/close_range_lens.dart';
 import 'package:delegate_app/features/attendance/presentation/widgets/early_checkout_confirm_sheet.dart';
+import 'package:delegate_app/features/attendance/presentation/widgets/outside_checkout_confirm_sheet.dart';
 import 'package:delegate_app/features/attendance/presentation/widgets/location_help_card.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
@@ -730,8 +733,19 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               ),
             );
           } else if (state is AttendanceError) {
+            final problem = state.problem;
             if (state.outsideGeofence) {
               _showOutsideGeofence(context, state.message);
+            } else if (problem != null) {
+              // TAS-451: cause, fix and a button instead of the raw text.
+              showDelegateMessage(
+                context,
+                problem.problem,
+                args: problem.args,
+                problemCode: problem.args['code'],
+                // Nothing here re-runs the scan or the check-in (review).
+                canRetry: false,
+              );
             } else {
               AppSnackBar.showError(context, state.message);
             }
@@ -2385,6 +2399,75 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
+  /// The open check-in, read from the bloc / history at tap time (the
+  /// closure's value can be stale).
+  Attendance? _resolveActiveAttendance(Attendance? fromBuild) {
+    final currentState = _attendanceBloc.state;
+    if (currentState is AttendanceHistoryLoaded &&
+        currentState.activeAttendance != null) {
+      return currentState.activeAttendance;
+    }
+    if (_rawHistory.isNotEmpty) {
+      return _rawHistory.cast<Attendance?>().firstWhere(
+        (a) => a?.checkOutTime == null,
+        orElse: () => null,
+      );
+    }
+    return fromBuild;
+  }
+
+  /// Distance to the branch of the open check-in (the server measures the
+  /// same); falls back to the nearest branch when it is not in the list.
+  double? _distanceToActiveBranch(Attendance active, Position position) {
+    final id = active.branchId;
+    final name = active.branchName?.trim();
+    for (final b in _orgBranches) {
+      final sameId = id != null && id.isNotEmpty && b.id == id;
+      final sameName =
+          (id == null || id.isEmpty) && name != null && b.branchName == name;
+      if (!sameId && !sameName) continue;
+      if (b.latitude == 0.0 && b.longitude == 0.0) break;
+      return Geolocator.distanceBetween(
+        position.latitude,
+        position.longitude,
+        b.latitude,
+        b.longitude,
+      );
+    }
+    return _distanceToNearest;
+  }
+
+  Future<void> _checkOutOutsideBranch(
+    BuildContext parentContext,
+    Attendance active,
+    Position position,
+    AttendanceBloc attendanceBloc,
+  ) async {
+    if (!await confirmCheckOutOutsideBranch(
+      parentContext,
+      distanceMeters: _distanceToActiveBranch(active, position),
+    )) {
+      return;
+    }
+    if (!parentContext.mounted) return;
+    if (!await confirmEarlyCheckOutIfNeeded(
+      parentContext,
+      checkInTime: active.checkInTime,
+      now: _getTrustedNow(),
+    )) {
+      return;
+    }
+    attendanceBloc.add(
+      CheckOutRequested(
+        attendanceId: active.id,
+        userId: widget.delegate.uid,
+        organizationId: widget.delegate.organizationUID,
+        lat: position.latitude,
+        long: position.longitude,
+      ),
+    );
+  }
+
   Future<void> _handleGeofenceAction({
     required bool isCheckedIn,
     required Attendance? activeAttendance,
@@ -2404,6 +2487,19 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
     final branchToUse = _matchedBranch ?? _nearestBranch;
     if (!_isInsideGeofence || branchToUse == null) {
+      // TAS-456 (message 3.16): a check-out away from the branch is never
+      // refused. The delegate confirms, delegateCheckOut records it and marks
+      // it checkOutOutsideBranch for the supervisor. Check-in stays refused.
+      final activeToClose = _resolveActiveAttendance(activeAttendance);
+      if (activeToClose != null) {
+        await _checkOutOutsideBranch(
+          parentContext,
+          activeToClose,
+          _currentPosition!,
+          attendanceBloc,
+        );
+        return;
+      }
       final nearestName = BranchDisplayCache.instance
           .displayName((_nearestBranch ?? _matchedBranch)?.branchName)
           .trim();
@@ -2448,20 +2544,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final position = _currentPosition!;
 
     // Dynamically resolve latest active attendance to prevent stale closure state
-    Attendance? currentActive = activeAttendance;
-    final currentState = attendanceBloc.state;
-    if (currentState is AttendanceHistoryLoaded &&
-        currentState.activeAttendance != null) {
-      currentActive = currentState.activeAttendance;
-    } else if (_rawHistory.isNotEmpty) {
-      currentActive = _rawHistory.cast<Attendance?>().firstWhere(
-        (a) => a?.checkOutTime == null,
-        orElse: () => null,
-      );
-    }
-    final bool currentlyCheckedIn = isCheckedIn || currentActive != null;
+    final Attendance? currentActive = _resolveActiveAttendance(
+      activeAttendance,
+    );
 
-    if (currentlyCheckedIn && currentActive != null) {
+    if (currentActive != null) {
       final now = _getTrustedNow();
       final isPreviousDay =
           currentActive.checkInTime.year != now.year ||
@@ -2688,9 +2775,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (!serviceEnabled) {
       if (!context.mounted) return null;
       if (!silent) {
+        // TAS-451 (3.3): the help card below has «افتح الإعدادات».
         AppSnackBar.showError(
           context,
-          AppLocalizations.of(context)!.locationServicesOff,
+          delegateMessageLine(
+            AppLocalizations.of(context)!,
+            DelegateMessage.locationOff,
+          ),
         );
         _reportLocationFailure(context, LocationFailureKind.serviceOff);
       }
@@ -2716,9 +2807,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (permission == LocationPermission.deniedForever) {
       if (!context.mounted) return null;
       if (!silent) {
+        // TAS-451 (3.4).
         AppSnackBar.showError(
           context,
-          AppLocalizations.of(context)!.locationPermissionDeniedForever,
+          delegateMessageLine(
+            AppLocalizations.of(context)!,
+            DelegateMessage.locationDenied,
+          ),
         );
         _reportLocationFailure(
           context,
@@ -2764,9 +2859,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           actionType: actionType,
         );
         if (context.mounted && !silent) {
-          AppSnackBar.showError(
+          // TAS-451 (3.5).
+          showDelegateMessage(
             context,
-            AppLocalizations.of(context)!.fakeGpsDetected,
+            DelegateMessage.fakeLocation,
+            canRetry: false,
           );
         }
         return null;

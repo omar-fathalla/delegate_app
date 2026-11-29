@@ -30,6 +30,7 @@ import {
   isStaffAccountRecord,
   deviceMismatchDetails,
 } from "./delegate_login_logic";
+import {describeQueryError} from "./delegate_login_logic";
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 
@@ -149,7 +150,10 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     throw new functions.https.HttpsError(
       "permission-denied",
       "This delegate account cannot sign in.",
-      { reason: decision.idReview ? "id_under_review" : "account_inactive" },
+      decision.idReview ?
+        { reason: "id_under_review" } :
+        // TAS-450: reason stays account_inactive for older app builds.
+        { reason: "account_inactive", inactiveReason: decision.inactiveReason },
     );
   }
 
@@ -452,8 +456,8 @@ async function loadOpenUnbindRequests(
         createdAtMs: createdAtMillis(doc.data().createdAt),
       }))
       .filter((request) => request.status === "pending" || request.status === "approved");
-  } catch {
-    console.error("delegateLoginV2 unbind lookup failed");
+  } catch (error) {
+    console.error("delegateLoginV2 unbind lookup failed", describeQueryError(error));
     return [];
   }
 }
@@ -626,7 +630,9 @@ async function paginatedDelegatesEqual(
       last = snap.docs[snap.docs.length - 1];
     }
   } catch (error) {
-    console.error("delegateLoginV2 query failed", field);
+    // TAS-466: code + a fixed reason only, never error.message (it may
+    // echo the phone or national ID being searched).
+    console.error("delegateLoginV2 query failed", field, describeQueryError(error));
   }
   return out;
 }

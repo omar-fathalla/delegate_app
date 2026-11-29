@@ -474,6 +474,51 @@ void main() {
       expect(auth.currentUser, isNull);
     });
 
+    // TAS-450: details.inactiveReason picks the delegate's message; an old
+    // server with no reason keeps account_inactive.
+    for (final entry in const {
+      'subscription_expired': 'subscription_expired',
+      'admin_suspend': 'account_suspended',
+      'billing_cycle_reset': 'billing_cycle_reset',
+      'rejected': 'account_rejected',
+      'pending_review': 'account_pending',
+      'other': 'account_inactive',
+      null: 'account_inactive',
+    }.entries) {
+      test('account_inactive with inactiveReason ${entry.key}', () async {
+        final auth = _NoAnonymousAuth();
+        final api = _FakeDelegateLoginApi(
+          const DelegateLoginResponse(token: 'unused', delegateIds: []),
+          error: DelegateLoginException(
+            'account_inactive',
+            null,
+            entry.key == null ? const {} : {'inactiveReason': entry.key},
+          ),
+        );
+        final source = AuthRemoteDataSourceImpl(
+          firestore: fakeFirestore,
+          firebaseAuth: auth,
+          delegateLoginApi: api,
+          currentDeviceDetails: () async => {'deviceId': 'install-device-1'},
+        );
+
+        expect(
+          () => source.loginDelegate(
+            phoneNumber: '01000000000',
+            nationalId: '12345678901234',
+          ),
+          throwsA(
+            isA<DelegateAccountInactiveFailure>().having(
+              (failure) => failure.code,
+              'code',
+              entry.value,
+            ),
+          ),
+        );
+        expect(auth.currentUser, isNull);
+      });
+    }
+
     test('does not sign in when the server rejects the device', () async {
       final auth = _NoAnonymousAuth();
       final api = _FakeDelegateLoginApi(

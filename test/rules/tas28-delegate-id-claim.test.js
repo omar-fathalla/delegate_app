@@ -97,10 +97,10 @@ describe("TAS-28 phase 0: delegate id from the claim, old uid equality kept", ()
       await assertDeniedByRule(getDoc(doc(fs("ATTACKER"), "organizations/o1/companies/c1/delegates/d3")));
     });
 
-    test("supervisor reads its company's delegates: own copy looked up by the claim", async () => {
-      // PHASE1 / CLAIM_ONLY have no doc at delegates/<uid>; only the claim finds d1.
+    test("TAS-434: position Supervisor gives no read of a colleague (no supervisor delegate)", async () => {
+      // d1's own copy says position supervisor; it is still a plain delegate.
       for (const who of OWNERS) {
-        await assertSucceeds(getDoc(doc(fs(who), "organizations/o1/companies/c1/delegates/d3")));
+        await assertDeniedByRule(getDoc(doc(fs(who), "organizations/o1/companies/c1/delegates/d3")));
       }
     });
 
@@ -226,7 +226,7 @@ describe("TAS-28 expression budget headroom", () => {
     });
   });
 
-  test(`nested delegate read keeps ${NESTED_PAD} spare pad units (phase-1 supervisor reads a colleague)`, async () => {
+  test(`nested delegate read keeps ${NESTED_PAD} spare pad units (phase-1 token reads its own doc by the claim)`, async () => {
     const line = "allow read: if signedIn() && canReadNestedDelegate(orgId, compId, delegateId);";
     await assertBudgetHeadroom({
       rules: FS_RULES,
@@ -235,7 +235,7 @@ describe("TAS-28 expression budget headroom", () => {
       projectId: "demo-tas28-budget-nested",
       seed,
       request: (e) => e.authenticatedContext(TOKENS.PHASE1.uid, TOKENS.PHASE1.claims).firestore()
-        .doc("organizations/o1/companies/c1/delegates/d3").get(),
+        .doc("organizations/o1/companies/c1/delegates/d1").get(),
     });
   });
 });

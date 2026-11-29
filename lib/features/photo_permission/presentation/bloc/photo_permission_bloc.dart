@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:bloc/bloc.dart';
@@ -608,8 +609,13 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
 
       // Trigger background sync service when connection is restored
       GetIt.I<SyncManager>().syncPendingPhotos();
-    } catch (e) {
-      emit(PhotoPermissionError(message: 'فشل في حفظ الصورة: $e'));
+    } catch (e, st) {
+      // TAS-451: no raw error text (10.2).
+      emit(
+        PhotoPermissionError(
+          message: unexpectedProblemText(e, st, 'savePhotoOffline'),
+        ),
+      );
     }
   }
 

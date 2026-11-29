@@ -465,6 +465,73 @@ describe("firestore tightened rules", () => {
     }));
   });
 
+  test("TAS-444: offline fields and source are server-only on the three attendance paths", async () => {
+    const delegate = dbFor("del-1", DELEGATE);
+    const comp = dbFor("comp");
+    const base = {
+      timestamp: SERVER_TS(),
+      delegateId: "del-1",
+      userId: "del-1",
+      organizationId: "o1",
+      companyId: "c1",
+      type: "check_in",
+    };
+    const RESERVED = {
+      source: "server", offlineCheckIn: true, offlineCheckOut: true,
+      receivedAt: new Date(), checkOutReceivedAt: new Date(),
+      timeTrusted: true, deviceTimeTrusted: true, capturedAt: new Date(), deviceSyncedAt: new Date(),
+      offlineTimeIssue: "in_future", checkOutTimeTrusted: true, checkOutDeviceTimeTrusted: true,
+      checkOutCapturedAt: new Date(), checkOutDeviceSyncedAt: new Date(), checkOutOfflineTimeIssue: "too_old",
+    };
+    const paths = ["attendance_logs", "organizations/o1/attendance_logs", "attendance"];
+    const staffBase = {...base, delegateId: "del-1", userId: "del-1"};
+    for (const p of paths) {
+      // The old app's online check-in (none of these fields) still passes,
+      // and the same staff payload passes: the refusals below come from the
+      // reserved field, not from something else in the payload.
+      await assertSucceeds(delegate.collection(p).add(base));
+      await assertSucceeds(comp.collection(p).add({
+        delegateId: "del-1", organizationId: "o1", companyId: "c1",
+      }));
+      // Old app's automatic check-out (past time, isAutoCheckOut) still passes.
+      await assertSucceeds(delegate.collection(p).add({
+        ...staffBase, type: "check_out", isAutoCheckOut: true,
+        timestamp: new Date(Date.now() - 60 * 60 * 1000),
+      }));
+      for (const [k, v] of Object.entries(RESERVED)) {
+        await assertFails(delegate.collection(p).add({...base, [k]: v}));
+        await assertFails(comp.collection(p).add({
+          delegateId: "del-1", organizationId: "o1", companyId: "c1", [k]: v,
+        }));
+      }
+    }
+    // A server-written offline record (Admin SDK).
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendance_logs/off1").set({
+        ...base, timestamp: new Date(), source: "server", offlineCheckIn: true,
+        timeTrusted: false, offlineTimeIssue: "in_future", capturedAt: new Date(),
+      });
+    });
+    // Owner closes the session (old app check-out) without touching the marks.
+    await assertSucceeds(delegate.doc("attendance_logs/off1").update({
+      checkOutTime: SERVER_TS(), checkOutDocId: "off1_out",
+    }));
+    // HR in scope adjusts the time, the marks stay; it may not set, change or remove them.
+    await assertSucceeds(comp.doc("attendance_logs/off1").update({
+      timestamp: new Date(), isManuallyAdjusted: true, adjustmentReason: "r",
+    }));
+    // HR of another company may not adjust it.
+    await assertFails(dbFor("comp2").doc("attendance_logs/off1").update({
+      timestamp: new Date(), isManuallyAdjusted: true, adjustmentReason: "r",
+    }));
+    await assertFails(comp.doc("attendance_logs/off1").update({timeTrusted: true}));
+    await assertFails(comp.doc("attendance_logs/off1").update({source: "hr"}));
+    await assertFails(comp.doc("attendance_logs/off1").update({
+      offlineTimeIssue: firebase.firestore.FieldValue.delete(),
+    }));
+    await assertFails(delegate.doc("attendance_logs/off1").update({timeTrusted: true}));
+  });
+
   test("tasks stay inside the delegate organization", async () => {
     const delegate = dbFor("del-1", DELEGATE);
     await assertSucceeds(

@@ -1919,6 +1919,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get attEarlyCheckOutCancel => 'لأ، خليني حاضر';
 
   @override
+  String get attOutsideCheckOutTitle => 'إنت بعيد عن الفرع';
+
+  @override
+  String attOutsideCheckOutBody(int meters) {
+    return 'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع ($meters متر).';
+  }
+
+  @override
+  String get attOutsideCheckOutBodyNoDistance =>
+      'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع.';
+
+  @override
+  String get attOutsideCheckOutConfirm => 'انصراف';
+
+  @override
+  String get attOutsideCheckOutCancel => 'إلغاء';
+
+  @override
   String get attLocationUnavailable => 'تعذّر تحديد موقعك. فعّل GPS.';
 
   @override
@@ -3578,6 +3596,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delegateMsgSlowNetworkBody => 'استنى ثواني وجرّب تاني';
 
   @override
+  String get delegateMsgPendingReviewTitle => 'حسابك لسه بيتراجع';
+
+  @override
+  String get delegateMsgPendingReviewBody =>
+      'الشركة ضافتك، والإدارة لسه بتراجع ورقك. هيوصلك إشعار أول ما يتفعّل';
+
+  @override
   String get delegateMsgSuspendedTitle => 'حسابك موقوف';
 
   @override
@@ -3655,4 +3680,94 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get delegateMsgActionOk => 'تمام';
+
+  @override
+  String get delegateMsgLocationOffTitle => 'الموقع مقفول';
+
+  @override
+  String get delegateMsgLocationOffBody =>
+      'شغّل «الموقع» من الموبايل علشان نعرف إنك في الفرع';
+
+  @override
+  String get delegateMsgLocationDeniedTitle => 'التطبيق مش مسموحله بالموقع';
+
+  @override
+  String get delegateMsgLocationDeniedBody =>
+      'ادخل الإعدادات ← تسهيل ← الموقع، واختار «دايماً» أو «وقت الاستخدام»';
+
+  @override
+  String get delegateMsgFakeLocationTitle => 'فيه برنامج بيغيّر موقعك';
+
+  @override
+  String get delegateMsgFakeLocationBody =>
+      'لقينا برنامج على الموبايل بيغيّر الموقع، فالحضور ماتسجلش. اقفله أو امسحه وجرّب تاني. (المحاولة اتسجلت عند الإدارة)';
+
+  @override
+  String delegateMsgActiveElsewhereTitle(String branch) {
+    return 'إنت لسه حاضر في $branch';
+  }
+
+  @override
+  String delegateMsgActiveElsewhereBody(String branch) {
+    return 'اعمل انصراف من $branch الأول، وبعدين حضور هنا';
+  }
+
+  @override
+  String get delegateMsgSameBranchTodayTitle => 'حضرت هنا النهارده';
+
+  @override
+  String get delegateMsgSameBranchTodayBody =>
+      'مينفعش تسجل في نفس الفرع مرتين في اليوم. لو ده غلط، كلّم المشرف';
+
+  @override
+  String get delegateMsgAlreadyCheckedInTitle => 'إنت حاضر بالفعل';
+
+  @override
+  String get delegateMsgAlreadyCheckedInBody =>
+      'حضورك في الفرع ده متسجل، والجلسة لسه شغالة';
+
+  @override
+  String get delegateMsgNotBranchCodeTitle => 'الكود ده مش كود فرع';
+
+  @override
+  String get delegateMsgNotBranchCodeBody =>
+      'امسح الكود المتعلّق في الفرع بتاعك';
+
+  @override
+  String get delegateMsgBranchLocationMissingTitle => 'مكان الفرع مش متسجل';
+
+  @override
+  String delegateMsgBranchLocationMissingBody(String branch) {
+    return 'مكان $branch ناقص عندنا، فمش هنقدر نسجّل حضورك. كلّم المشرف يسجلك';
+  }
+
+  @override
+  String get delegateMsgAttendanceFailedTitle => 'الحضور ماتسجلش';
+
+  @override
+  String delegateMsgAttendanceFailedBody(String code) {
+    return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم المشرف يسجلك. (رقم المشكلة: $code)';
+  }
+
+  @override
+  String get delegateMsgTaskUpdateFailedTitle => 'التحديث ماتسجلش';
+
+  @override
+  String get delegateMsgTaskUpdateFailedBody => 'اتأكد من النت وجرّب تاني';
+
+  @override
+  String get delegateMsgDocUploadFailedTitle => 'الصورة ماترفعتش';
+
+  @override
+  String get delegateMsgDocUploadFailedBody => 'اتأكد من النت وجرّب تاني';
+
+  @override
+  String get delegateMsgDocStorageDeniedTitle => 'مش قادرين نحفظ الصورة';
+
+  @override
+  String get delegateMsgDocStorageDeniedBody =>
+      'المشكلة عندنا، مش منك. كلّم الدعم';
+
+  @override
+  String get delegateMsgActionOpenSettings => 'افتح الإعدادات';
 }

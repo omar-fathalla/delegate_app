@@ -83,7 +83,7 @@ stops at «الحساب مقترن بجهاز آخر». So each device type gets
 | Real Android device (M31) | shared dev delegate | 01500000003 | 29901015740919 |
 | Local Mac gate (Maestro, Patrol) | seed `alpha` delegates | set in `~/.tashil-ci.env` | — |
 | Manual emulator / simulator, delegate | seed `beta-1` (Promoter) | 01000000018 | 00000000000201 |
-| Manual emulator / simulator, supervisor | seed `beta-4` (Supervisor) | 01000000021 | 00000000000204 |
+| Manual emulator / simulator, delegate (TAS-434: no supervisor delegate) | seed `beta-4` (Promoter) | 01000000021 | 00000000000204 |
 
 - Seed delegates come from `functions/scripts/hr-web-fake-accounts.js`. In
   each fake company, delegates 1-3 are Promoters, 4 is a Supervisor and 5 is
