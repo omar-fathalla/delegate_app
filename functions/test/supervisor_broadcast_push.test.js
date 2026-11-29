@@ -21,20 +21,20 @@ test("company supervisor/admin roles only", () => {
   }
 });
 
-test("recipients: unique, active, staff + supervisor delegates", () => {
+test("recipients: unique, active company staff only (TAS-434: no supervisor delegates)", () => {
   const uids = S.supervisorRecipientUids({
     staffUsers: [
       {uid: "a1", role: "company-admin"},
       {uid: "s1", role: "supervisor"},
       {uid: "h1", role: "hr"},
       {uid: "x1", role: "supervisor", status: "suspended"},
+      {uid: "d-sup", role: "delegate"},
     ],
-    supervisorDelegates: [{uid: "d-sup"}, {uid: "s1"}, {uid: "d-off", status: "rejected"}],
   });
-  assert.deepEqual(uids.sort(), ["a1", "d-sup", "s1"]);
+  assert.deepEqual(uids.sort(), ["a1", "s1"]);
 });
 
-test("loadSupervisorSources reads users by company and the org path delegates", async () => {
+test("loadSupervisorSources reads users by company and never the delegates", async () => {
   const calls = [];
   const snap = (docs) => ({docs: docs.map(([id, data]) => ({id, get: (k) => data[k]}))});
   const db = {
@@ -48,8 +48,8 @@ test("loadSupervisorSources reads users by company and the org path delegates", 
       },
     }),
   };
-  const src = await S.loadSupervisorSources(db, "co1", "org1");
+  const src = await S.loadSupervisorSources(db, "co1");
   assert.deepEqual(src.staffUsers.map((u) => u.uid).sort(), ["a1", "s1"]);
-  assert.deepEqual(src.supervisorDelegates.map((d) => d.uid), ["d1"]);
-  assert.ok(calls.some(([p]) => p === "organizations/org1/companies/co1/delegates"));
+  assert.equal(src.supervisorDelegates, undefined);
+  assert.ok(!calls.some(([p]) => p.endsWith("/delegates")));
 });

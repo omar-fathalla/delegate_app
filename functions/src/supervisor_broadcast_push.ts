@@ -7,12 +7,14 @@
  * This resolves the company's supervisors and company admins on the server
  * and returns their uids, so the caller can push to their own tokens.
  * Push only: no extra notification docs are written.
+ *
+ * TAS-434 (user decision 28 Nov 2026): there is no "supervisor delegate".
+ * A delegate whose position is Supervisor is a plain delegate and is not a
+ * recipient; only company staff (supervisor / company admin roles) are.
  */
 import type * as admin from "firebase-admin";
 
 export const SUPERVISOR_BROADCAST_PREFIX = "supervisor_";
-
-const SUPERVISOR_POSITIONS = ["supervisor", "Supervisor", "مشرف"];
 
 /** Company id of a supervisor broadcast target, or "" when it is not one. */
 export function supervisorBroadcastCompany(delegateUid: unknown): string {
@@ -32,29 +34,24 @@ export function isCompanySupervisorRole(role: unknown): boolean {
 
 export interface SupervisorSources {
   staffUsers: Array<{uid: string; role?: unknown; status?: unknown}>;
-  supervisorDelegates: Array<{uid: string; status?: unknown}>;
 }
 
 const INACTIVE = new Set(["suspended", "rejected", "deleted", "inactive", "disabled"]);
 const active = (status: unknown) => !INACTIVE.has(String(status ?? "").trim().toLowerCase());
 
-/** Unique recipient uids: company supervisor/admin staff + supervisor delegates. */
+/** Unique recipient uids: active company supervisor/admin staff only. */
 export function supervisorRecipientUids(src: SupervisorSources): string[] {
   const out = new Set<string>();
   for (const u of src.staffUsers) {
     if (u.uid && isCompanySupervisorRole(u.role) && active(u.status)) out.add(u.uid);
   }
-  for (const d of src.supervisorDelegates) {
-    if (d.uid && active(d.status)) out.add(d.uid);
-  }
   return Array.from(out);
 }
 
-/** Loads the sources for [companyId] (and the org path when known). */
+/** Loads the company's staff users for [companyId]. */
 export async function loadSupervisorSources(
   db: admin.firestore.Firestore,
   companyId: string,
-  organizationId: string,
 ): Promise<SupervisorSources> {
   const users = db.collection("users");
   const [byUid, byId] = await Promise.all([
@@ -65,15 +62,5 @@ export async function loadSupervisorSources(
   for (const snap of [byUid, byId]) {
     for (const doc of snap.docs) staffUsers.set(doc.id, {uid: doc.id, role: doc.get("role"), status: doc.get("status")});
   }
-  const supervisorDelegates: Array<{uid: string; status?: unknown}> = [];
-  if (organizationId) {
-    const snap = await db
-      .collection(`organizations/${organizationId}/companies/${companyId}/delegates`)
-      .where("position", "in", SUPERVISOR_POSITIONS)
-      .get();
-    for (const doc of snap.docs) {
-      supervisorDelegates.push({uid: String(doc.get("uid") || doc.id), status: doc.get("status")});
-    }
-  }
-  return {staffUsers: Array.from(staffUsers.values()), supervisorDelegates};
+  return {staffUsers: Array.from(staffUsers.values())};
 }

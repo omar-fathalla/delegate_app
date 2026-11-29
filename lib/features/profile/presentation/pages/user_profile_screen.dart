@@ -688,7 +688,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     if (delegate?.role == UserRole.marketing || delegate?.role == UserRole.marketingPromotion || roleStr.contains('marketing')) {
       return AppLocalizations.of(context)!.roleMarketing2;
     }
-    if (delegate?.position == DelegatePosition.supervisor) {
+    // TAS-434: «مشرف» only for a staff model (position supervisor), never
+    // for a delegate account whatever its position.
+    if (delegate?.role != UserRole.delegate &&
+        delegate?.position == DelegatePosition.supervisor) {
       return AppLocalizations.of(context)!.roleSupervisor;
     }
     return AppLocalizations.of(context)!.roleDelegate;

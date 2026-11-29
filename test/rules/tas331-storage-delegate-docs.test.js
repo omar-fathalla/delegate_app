@@ -93,7 +93,6 @@ const KNOWN_GAP = new Set([
   "no intent: delegates.profileImagePath|mkA",
   "no intent: delegates.profileImagePath|mkA2",
   "no intent: delegates.profileImagePath|orgAdm",
-  "no intent: delegates.profileImagePath|supCoA",
   "second company: delegates.profileImagePath|hrA2",
   "second company: delegates.profileImagePath|accA2",
   "second company: delegates.profileImagePath|mkA",
@@ -109,8 +108,6 @@ const KNOWN_GAP = new Set([
 const KNOWN_WIDER = new Set([
   "pending request folder: delegate_requests national ID|accA",
   "pending request folder: delegate_requests national ID|bmA",
-  // The delegate-token "supervisor" read; TAS-434 (PR #609) removes it.
-  "pending request folder: delegate_requests national ID|supCoA",
 ]);
 
 describe("TAS-331 storage read parity for delegate document paths", () => {
@@ -145,7 +142,7 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       await setDoc(doc(db, "organizations/o2/companies/coB/delegates/supB"),
         {organizationUID: "o2", companyUID: "coB", status: "active", uid: "supB", position: "supervisor"});
       await setDoc(doc(db, "delegate_requests/dlgT"), {organizationUID: "o1", companyUID: "coA",
-        status: "pending", requestType: "new_delegate", supervisorUid: "supD", receiptImagePath: "x"});
+        status: "pending", requestType: "new_delegate", supervisorUid: "supA", receiptImagePath: "x"});
       await setDoc(doc(db, "storage_upload_intents/dlgT"), {companyUID: "coA"});
       await setDoc(doc(db, "delegate_requests/reqP"), {organizationUID: "o1", companyUID: "coA",
         status: "pending", requestType: "new_delegate", supervisorUid: "someoneElse", orgCompanyCheck: "ok"});
@@ -207,6 +204,17 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       assert.deepEqual(stale, [], `${field}: KNOWN_GAP / KNOWN_WIDER entries that no longer hold: ${stale.join(", ")}`);
     });
   }
+
+  // TAS-434 (user decision 2026-11-28): no "supervisor delegate". A delegate
+  // whose own copy says position supervisor reads neither the colleague's doc
+  // nor the colleague's files in its own company.
+  test("TAS-434: a delegate with position supervisor cannot read a colleague's doc or folder", async () => {
+    // (The request's supervisorUid is the company's staff supervisor supA.)
+    const ctx = ctxFor("supCoA");
+    const f = FIELDS["delegates.profileImagePath / documents[].documentPath"];
+    assert.equal(await allowed(getDoc(doc(ctx.firestore(), f.doc))), false, f.doc);
+    assert.equal(await allowed(getBytes(ref(ctx.storage(), f.obj))), false, f.obj);
+  });
 
   test("a supervisor of another company cannot read the folder", async () => {
     const st = await allowed(getBytes(ref(ctxFor("supCoB").storage(), FIELDS[Object.keys(FIELDS)[0]].obj)));

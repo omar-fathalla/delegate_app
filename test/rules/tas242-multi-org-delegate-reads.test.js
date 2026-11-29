@@ -1,9 +1,10 @@
 /**
  * TAS-242 + TAS-55: reads of other delegate documents by delegate tokens.
  *
- * TAS-55 (user decision 2026-11-24): a supervisor (its own copy in the
- * company has position supervisor) reads every delegate of that company; a
- * plain delegate (promoter) reads only its own document. The supervisor card
+ * TAS-55: a plain delegate (promoter) reads only its own document.
+ * TAS-434 (user decision 2026-11-28): the same holds for a delegate whose
+ * position is Supervisor (there is no "supervisor delegate"); the old
+ * TAS-55 / TAS-242 supervisor reads are gone. The supervisor card
  * of a plain delegate comes from the getMySupervisorCards callable.
  *
  * TAS-242: a supervisor registered in two chains (orgIds/companyIds claims)
@@ -71,22 +72,33 @@ describe("TAS-55 plain delegate (promoter)", () => {
     assertDeniedByRule(getDocs(supervisors(as("dm", MULTI), "o2", "c1"))));
 });
 
-describe("TAS-55 supervisor", () => {
-  test("lists every delegate of its company", () =>
-    assertSucceeds(getDocs(delegatesOf(as("ss"), "o1", "c1"))));
-  test("reads a delegate's full document", () =>
-    assertSucceeds(getDoc(doc(as("ss"), "organizations/o1/companies/c1/delegates/peer"))));
+// TAS-434 (user decision 2026-11-28): there is no "supervisor delegate".
+// A delegate whose own copy has position Supervisor is a plain delegate and
+// reads its own document only, in every chain.
+describe("TAS-434 delegate with position Supervisor is a plain delegate", () => {
+  test("reads its own document", () =>
+    assertSucceeds(getDoc(doc(as("ss"), "organizations/o1/companies/c1/delegates/ss"))));
+  test("cannot list the delegates of its company", () =>
+    assertDeniedByRule(getDocs(delegatesOf(as("ss"), "o1", "c1"))));
+  test("cannot read a colleague's document", () =>
+    assertDeniedByRule(getDoc(doc(as("ss"), "organizations/o1/companies/c1/delegates/peer"))));
+  test("cannot list the company's supervisors", () =>
+    assertDeniedByRule(getDocs(supervisors(as("ss"), "o1", "c1"))));
   test("another chain it is not in stays denied", () =>
     assertDeniedByRule(getDocs(supervisors(as("ss"), "o2", "c1"))));
 });
 
-describe("TAS-242 multi-chain supervisor", () => {
-  test("lists supervisors in the second chain's company it belongs to", () =>
-    assertSucceeds(getDocs(supervisors(as("sm", MULTI), "o2", "c1"))));
-  test("reads a delegate doc there", () =>
-    assertSucceeds(getDoc(doc(as("sm", MULTI), "organizations/o2/companies/c1/delegates/dm"))));
+describe("TAS-434 multi-chain delegate with position Supervisor", () => {
+  test("cannot list supervisors in the second chain's company", () =>
+    assertDeniedByRule(getDocs(supervisors(as("sm", MULTI), "o2", "c1"))));
+  test("cannot read a colleague's doc there", () =>
+    assertDeniedByRule(getDoc(doc(as("sm", MULTI), "organizations/o2/companies/c1/delegates/dm"))));
   test("org x company pair it is not in stays denied", () =>
     assertDeniedByRule(getDocs(supervisors(as("sm", MULTI), "o2", "c2"))));
-  test("first chain still works", () =>
-    assertSucceeds(getDocs(supervisors(as("sm", MULTI), "o1", "c1"))));
+  test("first chain is denied too", () =>
+    assertDeniedByRule(getDocs(supervisors(as("sm", MULTI), "o1", "c1"))));
+  test("reads its own document in both chains", async () => {
+    await assertSucceeds(getDoc(doc(as("sm", MULTI), "organizations/o1/companies/c1/delegates/sm")));
+    await assertSucceeds(getDoc(doc(as("sm", MULTI), "organizations/o2/companies/c1/delegates/sm")));
+  });
 });

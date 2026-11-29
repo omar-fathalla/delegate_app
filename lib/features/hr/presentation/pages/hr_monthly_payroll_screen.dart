@@ -255,7 +255,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       final csvRows = list.map((item) {
         final name = item.delegate.fullName.replaceAll(',', ' ');
         final phone = item.delegate.phoneNumber;
-        final pos = item.delegate.position == DelegatePosition.supervisor ? 'مشرف' : 'مندوب / مروج';
+        final pos = 'مندوب / مروج';
         final attended = item.attendedDays;
         final leaves = item.approvedLeaveDays;
         final unpaidLeaves = item.unpaidLeaveDays;
@@ -1235,7 +1235,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
 
     Widget row(DelegatePayrollItem item) {
       final d = item.delegate;
-      final position = d.position == DelegatePosition.supervisor ? 'مشرف' : 'مندوب / مروج';
+      final position = 'مندوب / مروج';
       final hasDeductions = item.totalDeductions > 0;
       final deductionsText = Text(
         hasDeductions ? '-${_webMoney(item.totalDeductions)}' : _webMoney(0),
@@ -2803,9 +2803,7 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            item.delegate.position == DelegatePosition.supervisor
-                                ? 'مشرف ميداني'
-                                : 'مندوب / مروج',
+                            'مندوب / مروج',
                             style: TextStyle(
                               fontSize: HrFont.labelSmall,
                               fontWeight: FontWeight.w600,
