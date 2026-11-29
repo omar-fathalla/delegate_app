@@ -181,6 +181,10 @@ class DelegateSubscriptionRequest extends Equatable {
   final String? paymobTransactionId;
   final String? paymentError;
 
+  /// TAS-586: why the server's Paymob auto-approval stopped (Arabic), so
+  /// staff see it on the paid request it left pending for review.
+  final String? autoApproveBlockedText;
+
   const DelegateSubscriptionRequest({
     required this.id,
     required this.supervisorUid,
@@ -228,6 +232,7 @@ class DelegateSubscriptionRequest extends Equatable {
     this.items = const [],
     this.paymobTransactionId,
     this.paymentError,
+    this.autoApproveBlockedText,
   });
 
   /// Amount this request charges (server re-computes it before Paymob).
@@ -380,6 +385,7 @@ class DelegateSubscriptionRequest extends Equatable {
           const [],
       paymobTransactionId: (map['paymob'] is Map) ? (map['paymob']['transactionId'])?.toString() : null,
       paymentError: map['paymentError'] as String?,
+      autoApproveBlockedText: (map['autoApproveBlockedText'] as String?)?.trim(),
     );
   }
 
@@ -476,6 +482,7 @@ class DelegateSubscriptionRequest extends Equatable {
       items: items ?? this.items,
       paymobTransactionId: paymobTransactionId,
       paymentError: paymentError,
+      autoApproveBlockedText: autoApproveBlockedText,
     );
   }
 

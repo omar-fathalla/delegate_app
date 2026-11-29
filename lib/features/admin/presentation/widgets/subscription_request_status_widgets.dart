@@ -283,9 +283,14 @@ class SubscriptionRequestStatusBadge extends StatelessWidget {
     } else if (request.paymentMethod == SubscriptionPaymentMethod.paymob &&
         request.paymentStatus == SubscriptionPaymentStatus.paid &&
         status == SubscriptionRequestStatus.pending) {
+      // TAS-586: a paid Paymob new_delegate is approved by the server; one
+      // still pending here is one the server left for review, with its reason.
+      final blocked = request.autoApproveBlockedText ?? '';
       bg = colorScheme.primaryContainer;
       fg = colorScheme.onPrimaryContainer;
-      label = 'مدفوع — بانتظار الاعتماد';
+      label = blocked.isEmpty
+          ? 'مدفوع — بانتظار الاعتماد'
+          : 'مدفوع — يحتاج مراجعة: $blocked';
       icon = Symbols.verified_rounded;
     } else {
       switch (status) {

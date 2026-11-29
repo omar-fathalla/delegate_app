@@ -1,4 +1,5 @@
 import * as admin from "firebase-admin";
+import {autoApprovePaidNewDelegate} from "./paymob_auto_approve";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {
   PaymentStatus,
@@ -1109,7 +1110,8 @@ export type ApplyOutcome =
  * - success=false: request -> failed, nobody is (re)activated.
  * - amount/period/delegate mismatch: request -> failed + needsReview, nobody is activated.
  * - success: request -> paid; renewal delegates are reactivated for the period;
- *   a new_delegate stays pending until staff approve the documents.
+ *   a Paymob new_delegate is then approved on the server (TAS-586,
+ *   paymob_auto_approve.ts), or left pending + needsReview when a check fails.
  */
 export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPayment): Promise<ApplyOutcome> {
   const txId = str(p.paymobTransactionId);
@@ -1200,6 +1202,17 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
   });
 
   if (outcome === "paid") await applyPaidRequest(db, p.requestId, p.paidAt);
+  // TAS-586: a paid Paymob new_delegate is approved on the server right away
+  // (also on a replayed webhook, already_paid). A failure here never fails
+  // the payment: the 15-minute sweep tries again.
+  if (outcome === "paid" || outcome === "already_paid") {
+    try {
+      await autoApprovePaidNewDelegate(db, p.requestId);
+    } catch (e) {
+      console.error(JSON.stringify({event: "paymob_auto_approve_error", requestId: p.requestId,
+        error: e instanceof Error ? e.message : String(e)}));
+    }
+  }
   console.log(JSON.stringify({event: "subscription_payment", requestId: p.requestId, txId, outcome, rejectReason}));
   return outcome;
 }

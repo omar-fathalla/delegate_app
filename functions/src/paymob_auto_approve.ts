@@ -1,0 +1,322 @@
+/**
+ * TAS-586: Paymob auto-approval of a paid new_delegate (user decision
+ * 29 Nov: «يبقى اكتف على طول»). A company_deduction request is never
+ * touched: it stays a manual approval.
+ *
+ * Runs after applyPaidRequest (webhook, paid / already_paid) and from the
+ * 15-minute sweep (reconcileSubscriptionPaymentsScheduled). Steps:
+ * 1. checks that need no caller (checkRequestState), chains available,
+ *    no active delegate with the same national ID from another request;
+ * 2. targets from the request itself: its chains + the supervisor's chain
+ *    copy. The company is registered in a chain it is not in, and a missing
+ *    delegate doc is created as a 'pending' placeholder (what the technical
+ *    support app does before the callable);
+ * 3. approveRequestTx (the callable's own transaction, actor paymob);
+ * 4. follow-ups the app did after the callable: profile merge, users/{uid},
+ *    receipt code, delegatePublicId, notifications.
+ * Any refusal leaves the request paid + pending with needsReview and
+ * autoApproveBlocked: nothing is activated (no partial approval).
+ */
+import * as admin from "firebase-admin";
+import {FieldValue} from "firebase-admin/firestore";
+import {checkRequestState, requestChains} from "./approve_delegate_documents_logic";
+import {ApprovalError, approveRequestTx} from "./delegate_approval_tx";
+import {enforceSinglePublicId} from "./delegate_public_id";
+import {
+  Data,
+  approvalNotifications,
+  autoApproveEligible,
+  autoApproveReasonText,
+  autoApproveRetryable,
+  callableFollowUpFields,
+  chainCompanyRecord,
+  chainName,
+  delegateUserRecord,
+  fullDelegateData,
+  isHiddenChain,
+  pendingPlaceholderData,
+  requestOrgUids,
+} from "./paymob_auto_approve_logic";
+
+type Db = admin.firestore.Firestore;
+
+export const PAYMOB_REVIEWER = "Paymob";
+
+export type AutoApproveOutcome =
+  | {outcome: "skipped"}
+  | {outcome: "approved"; activated: number}
+  | {outcome: "already_approved"}
+  | {outcome: "blocked"; reason: string};
+
+class Blocked extends Error {
+  constructor(public readonly reason: string) {
+    super(reason);
+  }
+}
+
+function str(v: unknown): string {
+  return typeof v === "string" ? v.trim() : "";
+}
+
+async function block(db: Db, requestId: string, reason: string): Promise<AutoApproveOutcome> {
+  await db.collection("delegate_requests").doc(requestId).update({
+    needsReview: true,
+    autoApproveBlocked: reason,
+    autoApproveBlockedText: autoApproveReasonText(reason),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  console.log(JSON.stringify({event: "paymob_auto_approve_blocked", requestId, reason}));
+  return {outcome: "blocked", reason};
+}
+
+async function freeChainIds(db: Db): Promise<Set<string>> {
+  const cfg = await db.doc("config/subscriptions").get();
+  const raw = cfg.exists ? cfg.get("freeChainOrgUids") : null;
+  return new Set(Array.isArray(raw) ? raw.map(str).filter(Boolean) : []);
+}
+
+/** firstInvalidRequestChain: every chain exists; hidden only when the company is in it or it is the base chain. */
+async function assertChainsAvailable(db: Db, companyUID: string, orgIds: string[]): Promise<void> {
+  const free = await freeChainIds(db);
+  for (const orgId of orgIds) {
+    const org = await db.collection("organizations").doc(orgId).get();
+    if (!org.exists) throw new Blocked("chain_unavailable");
+    if (free.has(orgId)) continue;
+    const name = str(org.get("name")) || str(org.get("title")) || orgId;
+    if (!isHiddenChain(orgId, name)) continue;
+    const inChain = (await org.ref.collection("companies").doc(companyUID).get()).exists;
+    if (!inChain) throw new Blocked("chain_unavailable");
+  }
+}
+
+/** No active delegate with this national ID bound to another request / uid. */
+async function assertNoDuplicateNationalId(db: Db, requestId: string, nid: string): Promise<void> {
+  if (!nid) return;
+  const snap = await db.collectionGroup("delegates").where("nationalId", "==", nid).limit(25).get();
+  for (const d of snap.docs) {
+    if (!d.ref.path.startsWith("organizations/")) continue;
+    const st = str(d.get("status")).toLowerCase();
+    if (st !== "active") continue;
+    const uid = str(d.get("uid")) || d.id;
+    if (uid !== requestId) throw new Blocked("duplicate_national_id");
+  }
+}
+
+/** _freeCompanyCode: the company's code from its other chain, if free in `orgId`. */
+async function freeCompanyCode(db: Db, orgId: string, companyUID: string, code: string): Promise<string | null> {
+  if (!code) return null;
+  const snap = await db.collection("organizations").doc(orgId).collection("companies")
+    .where("companyCodeInOrg", "==", code).limit(2).get();
+  return snap.docs.some((d) => d.id !== companyUID) ? null : code;
+}
+
+/** ensureCompanyInChains (records only: approveRequestTx makes the supervisor an admin). */
+async function ensureCompanyInChains(
+  db: Db, req: Data, requestId: string, chains: Array<{orgId: string; orgName: string}>, preferred: string[],
+): Promise<void> {
+  const companyUID = str(req.companyUID);
+  let template: Data | null = null;
+  let templateOrgId = "";
+  let searched = false;
+  const findTemplate = async () => {
+    if (searched) return;
+    searched = true;
+    const tried = new Set<string>();
+    const tryOrg = async (orgId: string) => {
+      if (!orgId || tried.has(orgId)) return false;
+      tried.add(orgId);
+      const s = await db.doc(`organizations/${orgId}/companies/${companyUID}`).get();
+      if (!s.exists) return false;
+      template = s.data() || {};
+      templateOrgId = orgId;
+      return true;
+    };
+    for (const id of [...preferred, ...chains.map((c) => c.orgId)]) if (await tryOrg(id)) return;
+    const orgs = await db.collection("organizations").select().get();
+    for (const o of orgs.docs) if (await tryOrg(o.id)) return;
+  };
+  for (const {orgId, orgName} of chains) {
+    const ref = db.doc(`organizations/${orgId}/companies/${companyUID}`);
+    if ((await ref.get()).exists) continue;
+    await findTemplate();
+    const org = (await db.collection("organizations").doc(orgId).get()).data() || {};
+    const t = template as Data | null;
+    const record = chainCompanyRecord({
+      template: t,
+      companyUID,
+      companyName: str(req.companyName),
+      orgId,
+      orgName: orgName || str(org.name) || str(org.title) || orgId,
+      orgCode: str(org.code) || str(org.organizationCode),
+      companyCode: await freeCompanyCode(db, orgId, companyUID, str(t?.companyCodeInOrg)),
+      templateOrgId,
+      requestId,
+    });
+    await db.runTransaction(async (tx) => {
+      if ((await tx.get(ref)).exists) return;
+      tx.set(ref, {...record, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+    });
+  }
+}
+
+interface Target {
+  orgId: string;
+  orgName: string;
+  full: Data;
+}
+
+/** The request's chains plus the supervisor's chain copy, with the full doc for each. */
+async function planTargets(db: Db, req: Data, requestId: string, now: Date): Promise<{targets: Target[]; supOrg: string}> {
+  const orgUids = requestOrgUids(req);
+  const supUid = str(req.supervisorUid);
+  const sup = supUid ? (await db.collection("users").doc(supUid).get()).data() || {} : {};
+  const supOrg = str(sup.organizationUID);
+  const supOrgName = str(sup.organizationName);
+  const opts = {now, reviewerName: PAYMOB_REVIEWER};
+  const targets: Target[] = orgUids.map((orgId) => {
+    const orgName = chainName(req, orgId);
+    return {orgId, orgName, full: fullDelegateData(req, requestId, orgId, orgName, opts)};
+  });
+  if (supOrg && !orgUids.includes(supOrg)) {
+    const full = fullDelegateData(req, requestId, supOrg, supOrgName, {...opts, supervisorCopy: true});
+    if (!supOrgName) full.organizationName = str(req.organizationName);
+    targets.push({orgId: supOrg, orgName: supOrgName, full});
+  }
+  return {targets, supOrg};
+}
+
+function delegateRef(db: Db, orgId: string, companyUID: string, uid: string) {
+  return db.doc(`organizations/${orgId}/companies/${companyUID}/delegates/${uid}`);
+}
+
+/** Missing delegate docs become 'pending' placeholders (never overwrites). */
+async function createMissingPlaceholders(db: Db, companyUID: string, uid: string, targets: Target[]): Promise<void> {
+  for (const t of targets) {
+    const ref = delegateRef(db, t.orgId, companyUID, uid);
+    if ((await ref.get()).exists) continue;
+    try {
+      await ref.create({...pendingPlaceholderData(t.full), createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()});
+    } catch (e) {
+      // Created meanwhile (ALREADY_EXISTS): approveRequestTx checks it.
+      if ((e as {code?: number}).code !== 6) throw e;
+    }
+  }
+}
+
+/** Step 4: what the app's criticalFollowUps / 3a / 3b / 4 did. Idempotent. */
+export async function runAutoApproveFollowUps(db: Db, requestId: string, now = new Date()): Promise<void> {
+  const reqRef = db.collection("delegate_requests").doc(requestId);
+  const req = (await reqRef.get()).data() || {};
+  if (req.status !== "approved" || str(req.autoApprovedBy) !== "paymob") return;
+  if (str(req.autoApproveFollowUps) === "done") return;
+  const companyUID = str(req.companyUID);
+  const {targets} = await planTargets(db, req, requestId, now);
+  for (const t of targets) {
+    const ref = delegateRef(db, t.orgId, companyUID, requestId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.get("approvedRequestId") !== requestId) continue;
+    await ref.set({...callableFollowUpFields(t.full), updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+  }
+  const user = delegateUserRecord(req, requestId);
+  await db.collection("users").doc(requestId).set({
+    ...user,
+    organizationNames: FieldValue.arrayUnion(...(user.organizationNames as string[])),
+    updatedAt: FieldValue.serverTimestamp(),
+  }, {merge: true});
+  const receipt = str(req.receiptCode);
+  if (receipt && !receipt.includes("/")) {
+    await db.collection("used_receipt_codes").doc(receipt).set({
+      status: "approved", approvedAt: FieldValue.serverTimestamp(), approvedBy: PAYMOB_REVIEWER,
+    }, {merge: true});
+  }
+  await enforceSinglePublicId(db, requestId);
+  // Notifications once: the flag below flips in the same batch.
+  const batch = db.batch();
+  for (const n of approvalNotifications(req, requestId)) {
+    batch.set(db.collection("notifications").doc(`paymob_approved_${requestId}_${str(n.delegateUid)}`),
+      {...n, requestId, createdAt: FieldValue.serverTimestamp()});
+  }
+  batch.update(reqRef, {autoApproveFollowUps: "done", updatedAt: FieldValue.serverTimestamp()});
+  await batch.commit();
+}
+
+/**
+ * Auto-approves a paid Paymob new_delegate. Never throws for a refusal (it
+ * marks the request for review); an unexpected error is rethrown so the
+ * sweep logs it and tries again.
+ */
+export async function autoApprovePaidNewDelegate(db: Db, requestId: string, now = new Date()): Promise<AutoApproveOutcome> {
+  const reqRef = db.collection("delegate_requests").doc(requestId);
+  const snap = await reqRef.get();
+  const req = snap.exists ? (snap.data() || {}) : null;
+  if (req && req.status === "approved" && str(req.autoApprovedBy) === "paymob") {
+    await runAutoApproveFollowUps(db, requestId, now);
+    return {outcome: "already_approved"};
+  }
+  if (!autoApproveEligible(req)) return {outcome: "skipped"};
+  const r = req as Data;
+  const state = checkRequestState(requestId, r);
+  if (!state.ok) return block(db, requestId, state.reason);
+  const companyUID = str(r.companyUID);
+  try {
+    await assertChainsAvailable(db, companyUID, requestChains(r));
+    await assertNoDuplicateNationalId(db, requestId, str(r.nationalId));
+    const {targets, supOrg} = await planTargets(db, r, requestId, now);
+    try {
+      await ensureCompanyInChains(db, r, requestId, targets, supOrg ? [supOrg] : []);
+      await createMissingPlaceholders(db, companyUID, requestId, targets);
+    } catch (e) {
+      console.error(JSON.stringify({event: "paymob_auto_approve_setup_failed", requestId,
+        error: e instanceof Error ? e.message : String(e)}));
+      throw new Blocked("setup_failed");
+    }
+    const result = await db.runTransaction((tx) => approveRequestTx(db, tx, {
+      requestId,
+      organizationUIDs: targets.map((t) => t.orgId),
+      reviewerName: PAYMOB_REVIEWER,
+      actor: {kind: "paymob"},
+    }));
+    console.log(JSON.stringify({event: "paymob_auto_approved", requestId, activated: result.activated,
+      alreadyApproved: result.alreadyApproved, adminsCreated: result.adminsCreated}));
+    await runAutoApproveFollowUps(db, requestId, now);
+    return result.alreadyApproved ? {outcome: "already_approved"} : {outcome: "approved", activated: result.activated};
+  } catch (e) {
+    if (e instanceof Blocked) return block(db, requestId, e.reason);
+    if (e instanceof ApprovalError) return block(db, requestId, e.reason);
+    throw e;
+  }
+}
+
+/**
+ * 15-minute sweep: paid Paymob new_delegate requests still pending (crash
+ * after payment, orgCompanyCheck that turned ok later), and approvals whose
+ * follow-ups did not finish.
+ */
+export async function sweepPaymobAutoApprovals(db: Db, now = new Date()): Promise<{tried: number; followUps: number}> {
+  const pending = await db.collection("delegate_requests")
+    .where("paymentStatus", "==", "paid").where("status", "==", "pending")
+    .where("paymentMethod", "==", "paymob").limit(100).get();
+  let tried = 0;
+  for (const d of pending.docs) {
+    if (!autoApproveRetryable(d.data())) continue;
+    tried++;
+    try {
+      await autoApprovePaidNewDelegate(db, d.id, now);
+    } catch (e) {
+      console.error(JSON.stringify({event: "paymob_auto_approve_sweep_error", requestId: d.id,
+        error: e instanceof Error ? e.message : String(e)}));
+    }
+  }
+  const unfinished = await db.collection("delegate_requests")
+    .where("autoApprovedBy", "==", "paymob").where("autoApproveFollowUps", "==", "pending").limit(100).get();
+  for (const d of unfinished.docs) {
+    try {
+      await runAutoApproveFollowUps(db, d.id, now);
+    } catch (e) {
+      console.error(JSON.stringify({event: "paymob_auto_approve_followups_error", requestId: d.id,
+        error: e instanceof Error ? e.message : String(e)}));
+    }
+  }
+  return {tried, followUps: unfinished.size};
+}
