@@ -742,6 +742,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 problem.problem,
                 args: problem.args,
                 problemCode: problem.args['code'],
+                // Nothing here re-runs the scan or the check-in (review).
+                canRetry: false,
               );
             } else {
               AppSnackBar.showError(context, state.message);

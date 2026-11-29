@@ -84,10 +84,10 @@ class TaskCompletions {
     required String organizationId,
     required String taskId,
   }) async {
-    final agg = await _col(
-      organizationId,
-      taskId,
-    ).where('status', isEqualTo: TaskStatus.completed.name).count().get();
+    final agg = await _col(organizationId, taskId)
+        .where('status', isEqualTo: TaskStatus.completed.name)
+        .count()
+        .get();
     return agg.count ?? 0;
   }
 
@@ -98,22 +98,16 @@ class TaskCompletions {
     required String selfId,
     required List<TaskEntity> tasks,
   }) {
-    return Future.wait(
-      tasks.map((t) async {
-        if (!isShared(t.assignedTo)) return t;
-        final m = await mine(
-          organizationId: organizationId,
-          taskId: t.uid,
-          selfId: selfId,
-        );
-        // The sender cancelled it: that stays visible to everyone.
-        if (t.status == TaskStatus.cancelled) return t;
-        return t.copyWith(
-          status: m?.status ?? TaskStatus.pending,
-          notes: m?.notes ?? '',
-          completedAt: m?.completedAt,
-        );
-      }),
-    );
+    return Future.wait(tasks.map((t) async {
+      if (!isShared(t.assignedTo)) return t;
+      final m = await mine(organizationId: organizationId, taskId: t.uid, selfId: selfId);
+      // The sender cancelled it: that stays visible to everyone.
+      if (t.status == TaskStatus.cancelled) return t;
+      return t.copyWith(
+        status: m?.status ?? TaskStatus.pending,
+        notes: m?.notes ?? '',
+        completedAt: m?.completedAt,
+      );
+    }));
   }
 }

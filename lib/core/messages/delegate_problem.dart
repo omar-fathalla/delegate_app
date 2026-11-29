@@ -45,3 +45,18 @@ DelegateProblemFailure attendanceUnexpected(
     args: {'code': code},
   );
 }
+
+/// Codes [throwFirestoreFailure] already turns into a clear message
+/// (permissions, no network, slow network). Any other code would show the
+/// raw `[رمز الخطأ: …]` text, so attendance gives a problem number instead
+/// (TAS-451 review, Codex 1).
+const _classifiedFirestoreCodes = {
+  'permission-denied',
+  'unavailable',
+  'network-request-failed',
+  'deadline-exceeded',
+};
+
+/// True when [code] has its own message in throwFirestoreFailure.
+bool isClassifiedFirestoreCode(String code) =>
+    _classifiedFirestoreCodes.contains(code);

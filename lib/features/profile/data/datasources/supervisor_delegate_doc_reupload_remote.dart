@@ -92,8 +92,7 @@ String supervisorDocReplaceErrorMessage(Object error, [StackTrace? stack]) {
   // TAS-451 review: the server's own Arabic reason is shown; English or
   // raw text goes to Crashlytics with a problem number (10.2).
   if (error is FirebaseFunctionsException) {
-    final serverText = (error.message ?? '').trim();
-    if (_arabic.hasMatch(serverText)) return serverText;
+    return supervisorDocCallableMessage(error, stack);
   }
   return unexpectedProblemText(
     error,
@@ -103,6 +102,34 @@ String supervisorDocReplaceErrorMessage(Object error, [StackTrace? stack]) {
 }
 
 final _arabic = RegExp(r'[\u0600-\u06FF]');
+
+/// Reasons the reupload / review callables send, in Arabic (TAS-451 review).
+const _callableReasons = {
+  'caller_not_staff': 'حسابك مش مسموحله يبدّل مستندات المناديب.',
+  'out_of_scope': 'المندوب ده مش في نطاق شركتك، فمش هتقدر تبدّل مستنداته.',
+  'delegate_not_found': 'المندوب ده مش موجود، أو اتمسح.',
+  'sign_in_required': 'محتاج تسجّل دخول تاني.',
+  'missing_fields': 'فيه بيانات ناقصة في الطلب. اقفل الشاشة وجرّب تاني.',
+  'invalid_storage_path': 'الصورة اترفعت في مكان غلط. صوّرها وارفعها تاني.',
+  'unknown_doc_type': 'نوع المستند ده مش معروف. حدّث التطبيق وجرّب تاني.',
+};
+
+/// The text for a reupload / review callable error: the server's Arabic
+/// text, a known reason in Arabic, or a problem number.
+String supervisorDocCallableMessage(
+  FirebaseFunctionsException e, [
+  StackTrace? stack,
+]) {
+  final serverText = (e.message ?? '').trim();
+  final known = _callableReasons[serverText];
+  if (known != null) return known;
+  if (_arabic.hasMatch(serverText)) return serverText;
+  return unexpectedProblemText(
+    e,
+    stack ?? StackTrace.current,
+    'supervisorDocReupload',
+  );
+}
 
 /// Storage codes that mean the network, not us (9.1).
 const _networkStorageCodes = {
@@ -242,11 +269,11 @@ class SupervisorDelegateDocReuploadRemote {
             'newUrl': newUrl,
             if (newPath != null && newPath.isNotEmpty) 'newPath': newPath,
           });
-    } on FirebaseFunctionsException catch (e) {
+    } on FirebaseFunctionsException catch (e, st) {
+      // TAS-451 review: known server reasons become Arabic text; anything
+      // else (English) gets a problem number. Never the raw code.
       throw SupervisorDocReuploadException(
-        e.message?.trim().isNotEmpty == true
-            ? e.message!.trim()
-            : 'تعذر تحديث المستند على الخادم. حاول مرة أخرى.',
+        supervisorDocCallableMessage(e, st),
       );
     } catch (_) {
       throw SupervisorDocReuploadException(
@@ -335,11 +362,11 @@ class PrivilegedDelegateDocReuploadRemote {
             if (rejectionReason != null && rejectionReason.isNotEmpty)
               'rejectionReason': rejectionReason,
           });
-    } on FirebaseFunctionsException catch (e) {
+    } on FirebaseFunctionsException catch (e, st) {
+      // TAS-451 review: known server reasons become Arabic text; anything
+      // else (English) gets a problem number. Never the raw code.
       throw SupervisorDocReuploadException(
-        e.message?.trim().isNotEmpty == true
-            ? e.message!.trim()
-            : 'تعذر تحديث حالة المستند على الخادم. حاول مرة أخرى.',
+        supervisorDocCallableMessage(e, st),
       );
     } catch (_) {
       throw SupervisorDocReuploadException(
@@ -367,11 +394,11 @@ class PrivilegedDelegateDocReuploadRemote {
             'newUrl': newUrl,
             if (newPath != null && newPath.isNotEmpty) 'newPath': newPath,
           });
-    } on FirebaseFunctionsException catch (e) {
+    } on FirebaseFunctionsException catch (e, st) {
+      // TAS-451 review: known server reasons become Arabic text; anything
+      // else (English) gets a problem number. Never the raw code.
       throw SupervisorDocReuploadException(
-        e.message?.trim().isNotEmpty == true
-            ? e.message!.trim()
-            : 'تعذر تحديث المستند على الخادم. حاول مرة أخرى.',
+        supervisorDocCallableMessage(e, st),
       );
     } catch (_) {
       throw SupervisorDocReuploadException(

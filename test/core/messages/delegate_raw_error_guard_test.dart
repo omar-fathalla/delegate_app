@@ -32,6 +32,8 @@ final _forbidden = <RegExp>[
   RegExp(
     r'(return|=)\s*(e|err|error|ex)\.(message|toString\(\))(?!\.(toLowerCase|contains))',
   ),
+  // TAS-451 review: the ternary form `? e.message!.trim()`.
+  RegExp(r'[?:]\s*(e|err|error|ex)\.message'),
 ];
 
 bool _isLog(String line) => RegExp(
@@ -57,13 +59,15 @@ void main() {
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
         // A log call may wrap its text onto the next lines.
+        // Comment lines do not count as a log call (TAS-451 review).
         final around = [
           for (var j = i - 2; j <= i; j++)
-            if (j >= 0) lines[j],
+            if (j >= 0 && !lines[j].trimLeft().startsWith('//')) lines[j],
         ].join(' ');
         if (_isLog(around) ||
             line.trimLeft().startsWith('//') ||
-            line.contains('// own text')) {
+            line.contains('// own text') ||
+            line.contains('// classified')) {
           continue;
         }
         if (_forbidden.any((r) => r.hasMatch(line))) {
@@ -80,5 +84,7 @@ void main() {
     expect(hit('  final text = error.toString().replaceAll(\'Exception: \', \'\');'), isTrue);
     expect(hit('    return e.message;'), isTrue);
     expect(hit('  final errStr = e.toString().toLowerCase();'), isFalse);
+    // TAS-451 review: the ternary form is caught too.
+    expect(hit('            ? e.message!.trim()'), isTrue);
   });
 }

@@ -349,7 +349,12 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         branchId: branchId,
         branchOrganizationUID: branchOrganizationUID ?? organizationId,
       );
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
+      // TAS-451 review: an unclassified code gets a problem number, never
+      // the raw «رمز الخطأ» text.
+      if (!isClassifiedFirestoreCode(e.code)) {
+        throw attendanceUnexpected(e, st, 'فشل في تسجيل الحضور. حاول مرة أخرى.');
+      }
       throwFirestoreFailure(e, 'فشل في تسجيل الحضور. حاول مرة أخرى.');
     } on TimeoutException {
       throwTimeoutFailure();
@@ -534,17 +539,33 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
 
       unawaited(_syncDelegateTrackingCheckOut(userId: userId));
 
+      // TAS-451 review (Codex 2): the check-out is already saved here, so
+      // an old log with a missing field must not turn into «attendance
+      // failed». Read what is there; fall back for the rest.
+      final checkInLocation = lastData['location'];
+      double coord(String key, double fallback) {
+        final v = checkInLocation is Map ? checkInLocation[key] : null;
+        return v is num ? v.toDouble() : fallback;
+      }
+      final checkInStamp = lastData['timestamp'];
       return AttendanceModel(
         id: attendanceId,
         userId: userId,
         organizationId: organizationId,
-        checkInTime: (lastData['timestamp'] as Timestamp).toDate(),
+        checkInTime: checkInStamp is Timestamp
+            ? checkInStamp.toDate()
+            : currentOutTime,
         checkOutTime: currentOutTime,
-        latitude: (lastData['location']['latitude'] as num).toDouble(),
-        longitude: (lastData['location']['longitude'] as num).toDouble(),
-        branchName: lastData['branchName'],
+        latitude: coord('latitude', lat),
+        longitude: coord('longitude', long),
+        branchName: lastData['branchName'] as String?,
       );
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
+      // TAS-451 review: an unclassified code gets a problem number, never
+      // the raw «رمز الخطأ» text.
+      if (!isClassifiedFirestoreCode(e.code)) {
+        throw attendanceUnexpected(e, st, 'فشل في تسجيل الانصراف. حاول مرة أخرى.');
+      }
       throwFirestoreFailure(e, 'فشل في تسجيل الانصراف. حاول مرة أخرى.');
     } on TimeoutException {
       throwTimeoutFailure();

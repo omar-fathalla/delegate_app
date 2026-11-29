@@ -46,22 +46,20 @@ class PhoneChangeException implements Exception {
   String toString() => 'PhoneChangeException($failure)';
 }
 
-typedef PhoneChangeCall =
-    Future<Object?> Function(String name, Map<String, dynamic> data);
+typedef PhoneChangeCall = Future<Object?> Function(
+  String name,
+  Map<String, dynamic> data,
+);
 
 class DelegatePhoneChangeApi {
-  DelegatePhoneChangeApi({PhoneChangeCall? call})
-    : _call = call ?? _defaultCall;
+  DelegatePhoneChangeApi({PhoneChangeCall? call}) : _call = call ?? _defaultCall;
 
   final PhoneChangeCall _call;
 
-  static Future<Object?> _defaultCall(
-    String name,
-    Map<String, dynamic> data,
-  ) async {
-    final result = await FirebaseFunctions.instanceFor(
-      region: 'us-central1',
-    ).httpsCallable(name).call<Object?>(data);
+  static Future<Object?> _defaultCall(String name, Map<String, dynamic> data) async {
+    final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
+        .httpsCallable(name)
+        .call<Object?>(data);
     return result.data;
   }
 
@@ -80,10 +78,7 @@ class DelegatePhoneChangeApi {
   }
 
   /// Returns the new number in E.164 (+201xxxxxxxxx) to send the code to.
-  Future<String> request({
-    required String newPhone,
-    required String nationalId,
-  }) async {
+  Future<String> request({required String newPhone, required String nationalId}) async {
     final data = await _run('requestDelegatePhoneChange', {
       'newPhone': newPhone.trim(),
       'nationalId': nationalId.trim(),

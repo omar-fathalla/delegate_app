@@ -63,17 +63,13 @@ class PhoneChangeOtpClient {
     if (id == null) {
       throw FirebaseAuthException(code: 'missing-verification-id');
     }
-    await _apply(
-      PhoneAuthProvider.credential(verificationId: id, smsCode: smsCode.trim()),
-    );
+    await _apply(PhoneAuthProvider.credential(verificationId: id, smsCode: smsCode.trim()));
   }
 
   Future<void> _apply(PhoneAuthCredential credential) async {
     final user = auth.currentUser;
     if (user == null) throw FirebaseAuthException(code: 'user-not-found');
-    final hasPhone = user.providerData.any(
-      (p) => p.providerId == PhoneAuthProvider.PROVIDER_ID,
-    );
+    final hasPhone = user.providerData.any((p) => p.providerId == PhoneAuthProvider.PROVIDER_ID);
     if (hasPhone) {
       await user.updatePhoneNumber(credential);
     } else {

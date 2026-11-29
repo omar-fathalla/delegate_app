@@ -140,7 +140,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
             _sending = false;
             _error = error.failure == PhoneOtpLinkFailure.other
                 ? phoneOtpSendFailedMessage
-                : error.message;
+                : error.message; // own text: PhoneOtpLinkException (phone_otp.dart)
           });
           if (error.failure == PhoneOtpLinkFailure.expired) {
             _ticker?.cancel();

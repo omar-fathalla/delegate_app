@@ -323,4 +323,19 @@ void main() {
       expect(plain, isNot(contains('boom')));
     });
   });
+
+  // TAS-451 review (Grok 1 / Codex 3): the callables' reason codes.
+  test('callable reason codes become Arabic, English text gets a number', () {
+    String m(String? msg) => supervisorDocCallableMessage(
+      FirebaseFunctionsException(code: 'permission-denied', message: msg ?? ''),
+    );
+    expect(m('out_of_scope'), contains('نطاق شركتك'));
+    expect(m('caller_not_staff'), isNot(contains('caller_not_staff')));
+    expect(m('delegate_not_found'), contains('مش موجود'));
+    expect(m('المستند اتراجع خلاص'), 'المستند اتراجع خلاص');
+    final en = m('Something exploded');
+    expect(en, contains('حصلت مشكلة'));
+    expect(en, isNot(contains('Something')));
+    expect(m(null), contains('حصلت مشكلة'));
+  });
 }

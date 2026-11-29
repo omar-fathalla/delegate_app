@@ -4,8 +4,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 
 class StaffContactApi {
   StaffContactApi({FirebaseFunctions? functions})
-    : _functions =
-          functions ?? FirebaseFunctions.instanceFor(region: 'us-central1');
+      : _functions = functions ?? FirebaseFunctions.instanceFor(region: 'us-central1');
 
   final FirebaseFunctions _functions;
 
@@ -20,9 +19,7 @@ class StaffContactApi {
 
   /// Copies the confirmed Firebase Auth email into users/{uid}.email.
   Future<void> syncEmail() async {
-    await _functions
-        .httpsCallable('updateOwnStaffContact')
-        .call<Map<String, dynamic>>({'field': 'email'});
+    await _functions.httpsCallable('updateOwnStaffContact').call<Map<String, dynamic>>({'field': 'email'});
   }
 }
 
