@@ -40,6 +40,7 @@ import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/attendance/domain/geofence_helpers.dart';
 import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
+import 'package:delegate_app/features/attendance/data/offline_branch_prefetch.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_branch_chain_guard.dart';
 import 'package:delegate_app/features/attendance/domain/branch_auto_locator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -470,6 +471,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             if (_isGeofenceMode) {
               _loadBranches();
             } else {
+              _cacheBranchesForOffline();
               _autoLocateAcrossChains(null);
             }
           });
@@ -556,6 +558,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           if (_isGeofenceMode) {
             _loadBranches();
           } else {
+            _cacheBranchesForOffline();
             _autoLocateAcrossChains(null);
           }
         });
@@ -1991,6 +1994,18 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     } catch (_) {}
   }
 
+  /// TAS-589: in a QR chain the branch list is not loaded, but its
+  /// coordinates are still needed for a check-in without network.
+  void _cacheBranchesForOffline() {
+    cacheChainBranchesForOffline(
+      widget.delegate.organizationUID,
+      load: (org) => ChainBranchesLoader().load(org),
+      cache: sl.isRegistered<OfflineBranchCache>()
+          ? sl<OfflineBranchCache>()
+          : null,
+    ).ignore();
+  }
+
   Future<void> _loadBranches() async {
     if (!_isGeofenceMode) return;
     if (_isLoadingBranches) return;
@@ -2240,8 +2255,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
 
     final all = <Branch>[];
+    // TAS-589: keep the other chains' coordinates too, for a check-in
+    // without network after switching chain (no extra reads).
+    final branchCache = sl.isRegistered<OfflineBranchCache>()
+        ? sl<OfflineBranchCache>()
+        : null;
     for (final org in orgIds) {
-      all.addAll(mergeOrgBranches(const [], byOrg[org] ?? const []));
+      final merged = mergeOrgBranches(const [], byOrg[org] ?? const []);
+      all.addAll(merged);
+      if (merged.isNotEmpty) branchCache?.saveAll(org, merged).ignore();
     }
     _otherGeofenceOrgIds
       ..clear()

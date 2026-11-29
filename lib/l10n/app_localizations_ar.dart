@@ -3788,6 +3788,22 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get delegateMsgOfflineBranchUnknownTitle =>
+      'مكان الفرع مش متحفظ على الموبايل';
+
+  @override
+  String get delegateMsgOfflineBranchUnknownBody =>
+      'مفيش نت، ومكان الفرع ده مش متحفظ على الموبايل. افتح شاشة الحضور مرة وإنت على النت، أو كلّم المشرف يسجلك';
+
+  @override
+  String get delegateMsgOfflineOpenSessionTitle =>
+      'عندك حضور مفتوح على الموبايل';
+
+  @override
+  String get delegateMsgOfflineOpenSessionBody =>
+      'فيه حضور متحفظ على الموبايل لسه مفتوح. سجّل انصراف الأول، والاتنين هيتبعتوا لما النت يرجع';
+
+  @override
   String get delegateMsgAttendanceFailedTitle => 'الحضور ماتسجلش';
 
   @override
