@@ -83,16 +83,11 @@ test("built copy: chain fields, plain position, autoLinked, no device binding", 
   assert.equal(d.fullName, "مندوب تجريبي");
 });
 
-test("plain position (TAS-234): role only, legacy chain suffix stripped, Supervisor kept", () => {
-  assert.equal(L.plainPosition("Promoter"), "Promoter");
-  assert.equal(L.plainPosition("Promoter (جملة ماركت + 9 سلاسل)"), "Promoter");
-  assert.equal(L.plainPosition("Promoter (مشترك - 10 سلاسل)"), "Promoter");
-  assert.equal(L.plainPosition("Supervisor (كارفور)"), "Supervisor");
-  assert.equal(L.plainPosition("Supervisor"), "Supervisor");
-  assert.equal(L.plainPosition(undefined), "Promoter");
-  assert.equal(L.plainPosition(""), "Promoter");
+test("plain position (TAS-234 / TAS-489): always Promoter, never Supervisor", () => {
+  assert.equal(L.plainPosition(), "Promoter");
+  // A new copy cloned from a Supervisor source is written as Promoter.
   const sup = copy("A", {status: "active", position: "Supervisor (سلسلة أ)", originOrganizationName: "سلسلة أ"});
-  assert.equal(L.buildAutoLinkedCopy({source: sup, chain: chains[1], allNames: ["سلسلة أ", "سلسلة ب"]}).position, "Supervisor");
+  assert.equal(L.buildAutoLinkedCopy({source: sup, chain: chains[1], allNames: ["سلسلة أ", "سلسلة ب"]}).position, "Promoter");
 });
 
 test("delegate write filter: skips our own creates and plain field edits", () => {
