@@ -132,6 +132,10 @@ describe("company source is users.companyUID only (TAS-484, review 2)", () => {
     await assertSucceeds(getDoc(doc(db, nested(CO_B, "del-b1"))));
     await assertSucceeds(updateDoc(doc(db, nested(CO_B, "del-b1")), {notes: "ok"}));
     await assertSucceeds(cgOrg(db));
+    // Grok review 3: the !(co is string) path of nestedDelegateDeleteOk.
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), nested(CO_B, "del-null")),
+      {organizationUID: ORG, companyUID: CO_B, fake: true}));
+    await assertSucceeds(deleteDoc(doc(db, nested(CO_B, "del-null"))));
   });
   test("a companyId claim without users.companyUID stays chain marketing", async () => {
     const db = as("mkClaim");

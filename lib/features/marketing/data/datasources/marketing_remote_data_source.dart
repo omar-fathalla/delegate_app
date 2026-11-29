@@ -161,21 +161,24 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     String organizationUID,
   ) async {
     try {
-      final snapshot = await firestore
+      final companiesRef = firestore
           .collection('organizations')
           .doc(organizationUID)
-          .collection('companies')
-          .getResilient(forceServer: true);
-
-      // Get list of companies with their data, deduplicated by uid
+          .collection('companies');
       final seenIds = <String>{};
       final companies = <Map<String, dynamic>>[];
-      // TAS-484: a company-bound account lists its own company only.
+      // TAS-484: a company-bound account reads its own company doc only.
       final scope = _scope;
-      for (final doc in snapshot.docs) {
-        if (scope != null && doc.id != scope) continue;
-        if (seenIds.add(doc.id)) {
-          companies.add({'uid': doc.id, ...doc.data()});
+      if (scope != null) {
+        final own = await companiesRef.doc(scope).get();
+        if (own.exists) companies.add({'uid': own.id, ...?own.data()});
+      } else {
+        final snapshot = await companiesRef.getResilient(forceServer: true);
+        // Get list of companies with their data, deduplicated by uid
+        for (final doc in snapshot.docs) {
+          if (seenIds.add(doc.id)) {
+            companies.add({'uid': doc.id, ...doc.data()});
+          }
         }
       }
 
