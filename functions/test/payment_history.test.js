@@ -1,0 +1,292 @@
+"use strict";
+
+/**
+ * TAS-591: company payment history (company_payment_history).
+ * In-memory Firestore + HMAC-signed fake webhooks; no real Paymob keys.
+ */
+const {describe, it, beforeEach} = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("crypto");
+const path = require("path");
+const {MemoryFirestore, Timestamp} = require("./helpers/memory_firestore");
+
+process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "test-project";
+process.env.HOLDS_AUTHORITY_MODE = process.env.HOLDS_AUTHORITY_MODE || "shadow";
+
+const hmac = require(path.join(__dirname, "../lib/paymob_hmac.js"));
+const paymob = require(path.join(__dirname, "../lib/paymob_subscription.js"));
+const jobs = require(path.join(__dirname, "../lib/subscription_jobs.js"));
+const history = require(path.join(__dirname, "../lib/payment_history.js"));
+
+const SECRET = "test-hmac-secret-not-real";
+const AT = new Date("2027-02-10T10:00:00.000Z"); // 5 months left, 416.67 per delegate
+const CENTS = 41667;
+const REQ = "ren1";
+const A1 = "1798000000000_aaa111";
+const A2 = "1798000060000_bbb222";
+
+function ref(attemptId) {
+  return attemptId ? `${REQ}${paymob.PAYMOB_SPECIAL_REF_DELIMITER}${attemptId}` : REQ;
+}
+
+function sampleObj(overrides = {}, attemptId = A1) {
+  return {
+    amount_cents: CENTS,
+    created_at: "2027-02-10T10:00:00.000000",
+    currency: "EGP",
+    error_occured: false,
+    has_parent_transaction: false,
+    id: 1001,
+    integration_id: paymob.TASHIL_DEV_PAYMOB_INTEGRATION_ID,
+    is_3d_secure: true,
+    is_auth: false,
+    is_capture: false,
+    is_refunded: false,
+    is_standalone_payment: true,
+    is_voided: false,
+    order: {id: 5001, merchant_order_id: ref(attemptId)},
+    owner: 302852,
+    pending: false,
+    source_data: {pan: "2346", sub_type: "MasterCard", type: "card"},
+    success: true,
+    ...overrides,
+  };
+}
+
+function sign(obj) {
+  return crypto.createHmac("sha512", SECRET)
+    .update(hmac.transactionPostHmacPayload(obj))
+    .digest("hex");
+}
+
+async function webhook(db, overrides = {}, attemptId = A1) {
+  const obj = sampleObj(overrides, attemptId);
+  return paymob.handlePaymobWebhook({obj, hmac: sign(obj), hmacSecret: SECRET, db, now: AT});
+}
+
+async function seed(db, {companyUID = "co1", currentAttempt = A1} = {}) {
+  await db.doc("users/sup1").set({role: "supervisor", name: "مشرف واحد", companyUID, organizationUID: "org1"});
+  await db.doc("users/sup2").set({role: "supervisor", name: "مشرف تاني", companyUID, organizationUID: "org1"});
+  await db.collection("delegate_requests").doc("d1").set({
+    requestType: "new_delegate", status: "approved", supervisorUid: "sup1",
+    companyUID, organizationUID: "org1",
+  });
+  await db.doc(`organizations/org1/companies/${companyUID}/delegates/d1`).set({
+    uid: "d1", fullName: "مندوب واحد", status: "active",
+  });
+  await db.collection("delegate_requests").doc(REQ).set({
+    requestType: "renewal",
+    status: "pending",
+    paymentStatus: "pending",
+    companyUID,
+    companyName: "شركة تجربة",
+    organizationUID: "org1",
+    supervisorUid: "sup1",
+    periodCode: "2027_H1",
+    coveredDelegateUids: ["d1"],
+    items: [{uid: "d1", fee: 416.67, fullName: "مندوب واحد"}],
+    amountDue: 416.67,
+    fee: 416.67,
+    remainingMonths: 5,
+    quotedAt: Timestamp.fromDate(AT),
+    createdAt: Timestamp.fromDate(AT),
+    paymobCheckout: {attemptId: currentAttempt, createdAt: Timestamp.fromDate(AT), amountCents: CENTS},
+  });
+  for (const a of [A1, A2]) {
+    await db.collection("delegate_requests").doc(REQ).collection("paymob_checkout_attempts").doc(a).set({
+      attemptId: a, specialReference: ref(a), amountCents: CENTS,
+    });
+  }
+}
+
+async function entry(db, attemptId = A1) {
+  return (await db.collection(history.PAYMENT_HISTORY).doc(`${REQ}_${attemptId}`).get()).data();
+}
+
+async function checkout(db, attemptId, callerUid = "sup1") {
+  const req = (await db.collection("delegate_requests").doc(REQ).get()).data();
+  await history.recordCheckoutAttempt(db, {
+    requestId: REQ, attemptId, req, callerUid, amountCents: CENTS,
+    remainingMonths: 5, periodCode: "2027_H1", now: AT,
+  });
+  await db.collection("delegate_requests").doc(REQ).update({
+    paymobCheckout: {attemptId, createdAt: Timestamp.fromDate(AT), amountCents: CENTS},
+  });
+}
+
+describe("nextHistoryStatus", () => {
+  const tx = (o) => ({kind: "transaction", txId: "t", amountCents: 1, currency: "EGP", at: AT, success: false, ...o});
+  it("success pays an open attempt", () => {
+    assert.equal(history.nextHistoryStatus("pending", tx({success: true})), "paid");
+    assert.equal(history.nextHistoryStatus("", tx({success: true})), "paid");
+    assert.equal(history.nextHistoryStatus("failed", tx({success: true})), "paid");
+  });
+  it("a failure never overwrites money that moved", () => {
+    for (const s of ["paid", "superseded", "refunded", "voided"]) {
+      assert.equal(history.nextHistoryStatus(s, tx({success: false})), s);
+    }
+    assert.equal(history.nextHistoryStatus("pending", tx({success: false})), "failed");
+  });
+  it("only a real refund / void reverses a payment", () => {
+    assert.equal(history.nextHistoryStatus("paid", tx({isRefunded: true})), "refunded");
+    assert.equal(history.nextHistoryStatus("paid", tx({isVoided: true})), "voided");
+    assert.equal(history.nextHistoryStatus("superseded", tx({isRefunded: true})), "refunded");
+    assert.equal(history.nextHistoryStatus("pending", tx({isVoided: true})), "failed");
+  });
+  it("a late success does not undo a refund that arrived first", () => {
+    assert.equal(history.nextHistoryStatus("refunded", tx({success: true})), "refunded");
+  });
+  it("terminal reasons and replaced close only an open attempt", () => {
+    assert.equal(history.nextHistoryStatus("pending", {kind: "terminal", reason: "staff_rejected"}), "rejected");
+    assert.equal(history.nextHistoryStatus("pending", {kind: "terminal", reason: "expired"}), "expired");
+    assert.equal(history.nextHistoryStatus("paid", {kind: "terminal", reason: "expired"}), "paid");
+    assert.equal(history.nextHistoryStatus("pending", {kind: "replaced"}), "replaced");
+    assert.equal(history.nextHistoryStatus("failed", {kind: "replaced"}), "failed");
+  });
+});
+
+describe("company payment history (webhook + checkout)", () => {
+  let db;
+  beforeEach(async () => {
+    db = new MemoryFirestore();
+    db._now = () => AT;
+    await seed(db);
+  });
+
+  it("checkout writes a pending entry owned by the company, with who started it", async () => {
+    await checkout(db, A1);
+    const e = await entry(db);
+    assert.equal(e.status, "pending");
+    assert.equal(e.companyUID, "co1");
+    assert.equal(e.organizationUID, "org1");
+    assert.equal(e.requestType, "renewal");
+    assert.equal(e.amountCents, CENTS);
+    assert.equal(e.periodCode, "2027_H1");
+    assert.deepEqual(e.delegateUids, ["d1"]);
+    assert.deepEqual(e.delegateNames, ["مندوب واحد"]);
+    assert.equal(e.delegateCount, 1);
+    assert.deepEqual(e.initiatedBy, {uid: "sup1", name: "مشرف واحد", role: "supervisor"});
+  });
+
+  it("a second checkout on the same request marks the earlier attempt replaced", async () => {
+    await checkout(db, A1);
+    await checkout(db, A2, "sup2");
+    assert.equal((await entry(db, A1)).status, "replaced");
+    const e2 = await entry(db, A2);
+    assert.equal(e2.status, "pending");
+    assert.equal(e2.initiatedBy.uid, "sup2");
+  });
+
+  it("paid webhook marks the entry paid, inside the payment transaction", async () => {
+    await checkout(db, A1);
+    assert.equal((await webhook(db, {id: 3001})).outcome, "paid");
+    const e = await entry(db);
+    assert.equal(e.status, "paid");
+    assert.equal(e.paymobTransactionId, "3001");
+    assert.equal(e.paymobOrderId, "5001");
+    assert.equal(e.transactions["3001"].kind, "payment");
+    assert.ok(e.paidAt);
+  });
+
+  it("the entry is complete even when the checkout write never landed", async () => {
+    assert.equal((await webhook(db, {id: 3002})).outcome, "paid");
+    const e = await entry(db);
+    assert.equal(e.status, "paid");
+    assert.equal(e.companyUID, "co1");
+    assert.equal(e.delegateCount, 1);
+  });
+
+  it("failed then paid on the same attempt ends paid", async () => {
+    await checkout(db, A1);
+    assert.equal((await webhook(db, {id: 3101, success: false})).outcome, "failed");
+    assert.equal((await entry(db)).status, "failed");
+    // The request is failed now; Paymob's page lets the card be retried on the same attempt.
+    await db.collection("delegate_requests").doc(REQ).update({paymentStatus: "pending"});
+    assert.equal((await webhook(db, {id: 3102})).outcome, "paid");
+    const e = await entry(db);
+    assert.equal(e.status, "paid");
+    assert.deepEqual(Object.keys(e.transactions).sort(), ["3101", "3102"]);
+  });
+
+  it("a plain failure after paid (ignored_after_paid, kind failed) keeps it paid", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3201});
+    assert.equal((await webhook(db, {id: 3202, success: false})).outcome, "ignored_after_paid");
+    const e = await entry(db);
+    assert.equal(e.status, "paid");
+    assert.equal(e.transactions["3202"].kind, "failed");
+    assert.equal(e.refundedAt, undefined);
+  });
+
+  it("a real refund after paid marks it refunded", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3301});
+    assert.equal((await webhook(db, {id: 3302, is_refunded: true})).outcome, "ignored_after_paid");
+    const e = await entry(db);
+    assert.equal(e.status, "refunded");
+    assert.ok(e.refundedAt);
+    assert.equal(e.paymobTransactionId, "3301");
+  });
+
+  it("a replayed webhook does not change the entry", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3401});
+    const before = await entry(db);
+    assert.equal((await webhook(db, {id: 3401})).outcome, "duplicate");
+    assert.deepEqual(await entry(db), before);
+  });
+
+  it("amount mismatch is recorded as failed with its reason", async () => {
+    await checkout(db, A1);
+    assert.equal((await webhook(db, {id: 3501, amount_cents: 100})).outcome, "rejected");
+    const e = await entry(db);
+    assert.equal(e.status, "failed");
+    assert.equal(e.failureReason, "amount_mismatch");
+  });
+
+  it("a success on an older attempt is superseded, and its refund updates it", async () => {
+    await checkout(db, A1);
+    await checkout(db, A2);
+    assert.equal((await webhook(db, {id: 3601}, A1)).outcome, "superseded_needs_refund");
+    assert.equal((await entry(db, A1)).status, "superseded");
+    assert.equal((await webhook(db, {id: 3602, success: false, is_refunded: true}, A1)).outcome, "ignored_stale_attempt");
+    assert.equal((await entry(db, A1)).status, "refunded");
+    assert.equal((await entry(db, A2)).status, "pending");
+  });
+
+  it("a failure on an older attempt is written on that attempt", async () => {
+    await checkout(db, A1);
+    await checkout(db, A2);
+    await webhook(db, {id: 3701, success: false}, A1);
+    // A real card try on the old page is shown as a failure, not hidden as replaced.
+    assert.equal((await entry(db, A1)).status, "failed");
+    assert.equal((await entry(db, A1)).transactions["3701"].kind, "failed");
+  });
+
+  it("legacy reference without an attempt gets a tx-keyed entry", async () => {
+    assert.equal((await webhook(db, {id: 3801}, "")).outcome, "paid");
+    const e = (await db.collection(history.PAYMENT_HISTORY).doc(`${REQ}_tx_3801`).get()).data();
+    assert.equal(e.status, "paid");
+    assert.equal(e.companyUID, "co1");
+  });
+
+  it("staff rejection and expiry close the open attempt", async () => {
+    await checkout(db, A1);
+    await jobs.finalizeTerminalRenewal(db, REQ, "staff_rejected");
+    const e = await entry(db);
+    assert.equal(e.status, "rejected");
+    assert.equal(e.closedReason, "staff_rejected");
+  });
+
+  it("expireAbandonedRenewals closes the attempt as expired", async () => {
+    await checkout(db, A1);
+    await jobs.expireAbandonedRenewals(db, new Date("2027-04-01T10:00:00.000Z"));
+    assert.equal((await entry(db)).status, "expired");
+  });
+
+  it("no entry without a company (nobody could read it)", async () => {
+    await db.collection("delegate_requests").doc(REQ).update({companyUID: ""});
+    await webhook(db, {id: 3901});
+    assert.equal((await db.collection(history.PAYMENT_HISTORY).get()).size, 0);
+  });
+});

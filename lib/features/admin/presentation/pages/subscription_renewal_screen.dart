@@ -10,6 +10,7 @@ import 'package:delegate_app/features/admin/domain/entities/subscription_renewal
 import 'package:delegate_app/features/admin/domain/services/subscription_payment_gateway.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/features/admin/presentation/pages/company_payment_history_page.dart';
 import 'package:delegate_app/features/admin/presentation/pages/subscription_renewal_receipt_page.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:material_ui/material_ui.dart';
@@ -338,6 +339,19 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
     });
   }
 
+  /// TAS-591: the company's payment history (all supervisors see the same).
+  void _openPaymentHistory() {
+    final s = widget.supervisor;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CompanyPaymentHistoryPage(
+          companyUID: s.companyUID,
+          companyName: s.companyName,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openPaidReceipts() async {
     final s = widget.supervisor;
     final result = await _repo.loadPaidRenewals(
@@ -452,6 +466,12 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                 title: const Text(SubscriptionRenewalScreen.title),
                 actions: [
                   IconButton(
+                    tooltip: CompanyPaymentHistoryPage.title,
+                    key: const Key('payment_history_button'),
+                    icon: const Icon(Icons.history_rounded),
+                    onPressed: _openPaymentHistory,
+                  ),
+                  IconButton(
                     tooltip: 'إيصالات التجديد',
                     key: const Key('renewal_receipts_button'),
                     icon: const Icon(Icons.receipt_long_rounded),
@@ -473,6 +493,13 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    OutlinedButton.icon(
+                      key: const Key('payment_history_button'),
+                      icon: const Icon(Icons.history_rounded, size: 18),
+                      label: const Text(CompanyPaymentHistoryPage.title),
+                      onPressed: _openPaymentHistory,
+                    ),
+                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       key: const Key('renewal_receipts_button'),
                       icon: const Icon(Icons.receipt_long_rounded, size: 18),

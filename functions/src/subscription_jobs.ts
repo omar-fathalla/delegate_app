@@ -33,6 +33,7 @@ import {
   type AdvanceRenewalConfig,
 } from "./subscription_logic";
 import {holdsMode, HOLDS_MODE_AUTHORITATIVE} from "./holds";
+import {applyHistoryEventTx, baseFieldsFromRequest, closeCurrentAttemptTx, historyRef} from "./payment_history";
 import {freeChainIds, mirrorUserStatusPlan} from "./company_chain_autolink_logic";
 import {M1_SOURCE, M2_SOURCE, planExpiryHoldWrite, shouldShadowReactivateAfterExpiryClear} from "./subscription_holds";
 import {
@@ -872,6 +873,8 @@ function applyTerminalUpdate(
   if (reason === "cancelled" && str(data.status) !== "cancelled") update.status = "cancelled";
   if (reason === "expired" && str(data.status) !== "expired") update.status = "expired";
   tx.update(db.collection(REQUESTS).doc(requestId), update);
+  // TAS-591: close the current checkout attempt in the company's payment history.
+  closeCurrentAttemptTx(tx, db, requestId, data, reason);
 }
 
 async function readCoverageSnaps(
@@ -1154,6 +1157,8 @@ export interface VerifiedPayment {
   paidAt: Date;
   isVoided?: boolean;
   isRefunded?: boolean;
+  /** Checkout attempt from the Paymob special reference ("" for legacy refs). TAS-591. */
+  attemptId?: string;
 }
 
 export type ApplyOutcome =
@@ -1194,8 +1199,10 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     }
   }
 
+  const attemptId = str(p.attemptId);
+  const histRef = historyRef(db, p.requestId, attemptId, txId);
   const outcome = await db.runTransaction(async (tx): Promise<ApplyOutcome> => {
-    const [event, req] = await Promise.all([tx.get(eventRef), tx.get(reqRef)]);
+    const [event, req, histSnap] = await Promise.all([tx.get(eventRef), tx.get(reqRef), tx.get(histRef)]);
     const data = (req.exists ? (req.data() || {}) : {}) as Data;
     const periodCode = str(data.periodCode);
     const uids = req.exists ? coveredUids(p.requestId, data) : [];
@@ -1207,7 +1214,15 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     });
     if (!req.exists) return "not_found";
     const isReversal = !!p.isVoided || !!p.isRefunded;
+    // TAS-591: the company's payment history, in this same transaction.
+    const history = (success: boolean, failureReason?: string) => applyHistoryEventTx(
+      tx, histRef, histSnap, baseFieldsFromRequest(p.requestId, attemptId, data), {
+        kind: "transaction", txId, orderId: str(p.paymobOrderId), success,
+        isRefunded: !!p.isRefunded, isVoided: !!p.isVoided,
+        amountCents: p.amountCents, currency: p.currency, at: p.paidAt, failureReason,
+      });
     if (str(req.get("paymentStatus")) === "paid") {
+      history(!isReversal && p.success);
       // A later failed / void / refund webhook must not unpay a success.
       if (isReversal || !p.success) {
         tx.update(reqRef, {
@@ -1226,11 +1241,13 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     }
     if (isReversal || !p.success) {
       const paymentError = p.isRefunded ? "refunded" : p.isVoided ? "voided" : "payment_failed";
+      history(false, paymentError);
       tx.update(reqRef, {paymentStatus: "failed", paymob, paymentError, updatedAt: ts});
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "failed";
     }
     if (rejectReason !== "" && rejectReason !== "already_paid") {
+      history(false, rejectReason);
       tx.update(reqRef, {
         paymentStatus: "failed", paymob, paymentError: rejectReason, needsReview: true, updatedAt: ts,
       });
@@ -1239,6 +1256,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     }
     const isRenewal = str(req.get("requestType")) === REQUEST_TYPE_RENEWAL;
     const stealsCoverage = periodCode && uids.length && covs.some((s) => !canClaimCoverage(s, p.requestId));
+    history(true);
     tx.update(reqRef, {
       paymentStatus: "paid",
       paymob,

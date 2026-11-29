@@ -11,6 +11,7 @@ import 'package:delegate_app/core/services/browser_history_stub.dart'
 import 'package:delegate_app/core/widgets/universal_app_header.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/core/widgets/app_logout_modal.dart';
+import 'package:delegate_app/features/admin/presentation/pages/company_payment_history_page.dart';
 import 'package:delegate_app/features/admin/presentation/pages/subscription_renewal_screen.dart';
 import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
 import 'package:delegate_app/features/hr/presentation/hr_account_pages.dart';
@@ -662,6 +663,16 @@ class _HRMainScreenState extends State<HRMainScreen> {
           ),
         );
         break;
+      case 'company_payment_history':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CompanyPaymentHistoryPage(
+              companyUID: delegate.companyUID,
+              companyName: delegate.companyName,
+            ),
+          ),
+        );
+        break;
       case 'logout':
         _showLogoutDialog(context);
         break;
@@ -830,6 +841,19 @@ class _HRMainScreenState extends State<HRMainScreen> {
             size: 20,
           ),
           title: SubscriptionRenewalScreen.title,
+        ),
+      if (canCreateSubscriptionRenewal(
+        role: widget.delegate.role,
+        companyUID: widget.delegate.companyUID,
+      ))
+        buildMenuItem(
+          value: 'company_payment_history',
+          icon: Icon(
+            Icons.history_rounded,
+            color: colorScheme.tertiary,
+            size: 20,
+          ),
+          title: CompanyPaymentHistoryPage.title,
         ),
       const PopupMenuDivider(),
       // Rule: Settings MUST ALWAYS BE THE LAST ITEM in the menu

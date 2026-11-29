@@ -33,6 +33,7 @@ import {CHECKOUT_IN_PROGRESS_SECONDS, isAwaitingPaymentExpired, payScopeDecision
 import {verifyTransactionPostHmac} from "./paymob_hmac";
 import {notifyPaymobSupersededPaymentRefund, PaymobMessaging} from "./paymob_superseded_alert";
 import {claimBackedCaller} from "./staff_claims";
+import {recordCheckoutAttempt, recordStaleAttemptTransaction} from "./payment_history";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
@@ -500,6 +501,18 @@ export const createSubscriptionCheckout = functions
       amountCents: intention.amountCents,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     };
+    // TAS-591: the company's payment history entry first, so the previous
+    // attempt (still on req.paymobCheckout) is marked replaced.
+    await recordCheckoutAttempt(db, {
+      requestId,
+      attemptId,
+      req,
+      callerUid: context.auth!.uid,
+      amountCents: intention.amountCents,
+      remainingMonths: quote.remainingMonths,
+      periodCode: quote.periodCode,
+      now,
+    });
     await Promise.all([
       snap.ref.update({
         paymobCheckout: attemptPayload,
@@ -792,9 +805,29 @@ export async function handlePaymobWebhook(opts: {
     paidAt,
     messaging: opts.messaging,
   });
+  if (route === "superseded_needs_refund" || route === "ignored_stale_attempt") {
+    // TAS-591: the outcome belongs to the old attempt's history entry.
+    await recordStaleAttemptTransaction(opts.db, {
+      requestId,
+      attemptId: webhookAttemptId,
+      event: {
+        kind: "transaction",
+        txId,
+        orderId: idStr(order.id),
+        success,
+        superseded: success,
+        isRefunded,
+        isVoided,
+        amountCents: Number.isFinite(amountCents) ? amountCents : 0,
+        currency,
+        at: paidAt,
+      },
+    });
+  }
   if (route !== "apply") return {status: 200, outcome: route};
   const outcome = await applyVerifiedSubscriptionPayment(opts.db, {
     requestId,
+    attemptId: webhookAttemptId,
     paymobTransactionId: txId,
     paymobOrderId: idStr(order.id),
     success,

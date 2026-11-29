@@ -2763,6 +2763,15 @@ match /admin_alerts/{alertId} {
 allow read: if isSuperAdmin() || isTechnicalSupport();
 allow create, update, delete: if false;
 }
+match /company_payment_history/{entryId} {
+allow read: if signedIn() && (
+rawClaim('role') in superAdminRoleList()
+|| rawClaim('role') in techRoleList()
+|| ((rawClaim('role') in companyAdminRoles() || rawClaim('role') in hrRoles())
+&& rawClaim('companyId') != ''
+&& rawClaim('companyId') == resource.data.companyUID));
+allow create, update, delete: if false;
+}
 match /_system_metadata/{docId} {
 allow get: if signedIn() && docId == 'time_probe';
 allow create, update: if signedIn()
