@@ -161,6 +161,20 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     (candidate) => decision.ids.indexOf(candidate.id) !== -1,
   );
   const uid = stableDelegateAuthUid(decision.primary.id);
+  // TAS-22 (hotfix live on prod since 2026-11-20): never mint a token for,
+  // or overwrite the claims of, a staff account whose uid was planted as a
+  // delegate doc id. TAS-476: checked before the device binding, so a refused
+  // attempt writes no binding, files no unbind request, consumes no approved
+  // request and returns no supervisor details. It always counts as a failure.
+  if (await isStaffAccount(uid)) {
+    await writeFailure(phoneKey);
+    console.error("delegateLoginV2 refused: delegate id collides with a staff account", decision.primary.id);
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "This delegate account cannot sign in.",
+      { reason: "account_inactive" },
+    );
+  }
   const deviceDecision = await enforceDeviceBinding({
     uid,
     primary: decision.primary,
@@ -196,19 +210,6 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   );
   const otpEnforcement = await readOtpEnforcementEnabled();
   const claims = applyOtpEnforcementClaims(baseClaims, otpEnforcement);
-
-  // TAS-22 (hotfix live on prod since 2026-11-20): never mint a token for,
-  // or overwrite the claims of, a staff account whose uid was planted as a
-  // delegate doc id.
-  if (await isStaffAccount(uid)) {
-    await writeFailure(phoneKey);
-    console.error("delegateLoginV2 refused: delegate id collides with a staff account", decision.primary.id);
-    throw new functions.https.HttpsError(
-      "permission-denied",
-      "This delegate account cannot sign in.",
-      { reason: "account_inactive" },
-    );
-  }
 
   try {
     // TAS-303: create the Auth user on the first login so the claims are
