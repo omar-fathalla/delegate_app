@@ -2600,7 +2600,7 @@ service cloud.firestore {
     // Written by the attendance callables only (Admin SDK). TAS-372: QR check
     // and App Check verdict. TAS-444: `source` and every offline field of
     // offlineFields() (functions/src/attendance_callables_logic.ts), plain
-    // and with the checkOut prefix; test/rules/firestore.rules.test.js checks
+    // and with the checkOut prefix; functions/test/attendance_callables_logic.test.js checks
     // this list against the function.
     function attendanceServerKeys() {
       return ['qrCheck', 'qrVersion', 'deviceIntegrity', 'source',

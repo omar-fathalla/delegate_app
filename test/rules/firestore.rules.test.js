@@ -484,9 +484,20 @@ describe("firestore tightened rules", () => {
       checkOutCapturedAt: new Date(), checkOutDeviceSyncedAt: new Date(), checkOutOfflineTimeIssue: "too_old",
     };
     const paths = ["attendance_logs", "organizations/o1/attendance_logs", "attendance"];
+    const staffBase = {...base, delegateId: "del-1", userId: "del-1"};
     for (const p of paths) {
-      // The old app's online check-in (none of these fields) still passes.
+      // The old app's online check-in (none of these fields) still passes,
+      // and the same staff payload passes: the refusals below come from the
+      // reserved field, not from something else in the payload.
       await assertSucceeds(delegate.collection(p).add(base));
+      await assertSucceeds(comp.collection(p).add({
+        delegateId: "del-1", organizationId: "o1", companyId: "c1",
+      }));
+      // Old app's automatic check-out (past time, isAutoCheckOut) still passes.
+      await assertSucceeds(delegate.collection(p).add({
+        ...staffBase, type: "check_out", isAutoCheckOut: true,
+        timestamp: new Date(Date.now() - 60 * 60 * 1000),
+      }));
       for (const [k, v] of Object.entries(RESERVED)) {
         await assertFails(delegate.collection(p).add({...base, [k]: v}));
         await assertFails(comp.collection(p).add({
@@ -507,6 +518,10 @@ describe("firestore tightened rules", () => {
     }));
     // HR in scope adjusts the time, the marks stay; it may not set, change or remove them.
     await assertSucceeds(comp.doc("attendance_logs/off1").update({
+      timestamp: new Date(), isManuallyAdjusted: true, adjustmentReason: "r",
+    }));
+    // HR of another company may not adjust it.
+    await assertFails(dbFor("comp2").doc("attendance_logs/off1").update({
       timestamp: new Date(), isManuallyAdjusted: true, adjustmentReason: "r",
     }));
     await assertFails(comp.doc("attendance_logs/off1").update({timeTrusted: true}));

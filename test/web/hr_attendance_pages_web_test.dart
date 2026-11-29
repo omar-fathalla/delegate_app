@@ -217,6 +217,9 @@ Future<FakeFirebaseFirestore> _warningsStore() async {
 }
 
 /// The full text is laid out without being cut (no ellipsis, no max lines).
+/// The real guard is the RenderFlex overflow error, which fails the test
+/// (that is how it failed on the old label); these checks keep the label
+/// free of maxLines / ellipsis.
 void _expectWholeText(WidgetTester t, String text) {
   final f = find.text(text);
   expect(f, findsOneWidget, reason: text);
@@ -482,6 +485,15 @@ void main() {
 
         // The table, not the cards.
         expect(find.text('الإجراءات'), findsOneWidget);
+        // In the narrowest table the long label really wraps.
+        if (width == 1148.0) {
+          final p = t.renderObject<RenderParagraph>(find.text(offline));
+          final boxes = p.getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: offline.length),
+          );
+          final lines = boxes.map((b) => b.top.round()).toSet();
+          expect(lines.length, greaterThan(1));
+        }
         expect(find.byKey(const Key('hr_attendance_offline_in-w')), findsOneWidget);
         _expectWholeText(t, offline);
         _expectWholeText(t, outside);

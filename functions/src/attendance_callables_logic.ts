@@ -382,7 +382,7 @@ export function buildCheckInDoc(input: CheckInInput, delegateId: string): Record
  *
  * TAS-444: every field written here (plain and with the checkOut prefix) is
  * server-only. Add a new one to attendanceServerKeys() in firestore.rules;
- * test/rules/firestore.rules.test.js compares the two lists.
+ * functions/test/attendance_callables_logic.test.js compares the two lists.
  */
 export function offlineFields(
   prefix: "" | "checkOut",
