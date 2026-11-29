@@ -9,6 +9,7 @@ import '../../domain/entities/delegate_tracking_session.dart';
 import '../../domain/utils/tracking_geofence_status.dart';
 import 'tracking_mismatch_chip.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class DelegateTrackingCard extends StatefulWidget {
   final DelegateTrackingSession session;
   final ValueChanged<bool> onToggleTracking;
@@ -65,9 +66,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر بدء المكالمة الهاتفية.')),
-      );
+      showTashilSnackBar(context, 'تعذر بدء المكالمة الهاتفية.');
     }
   }
 
@@ -77,9 +76,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر فتح تطبيق واتساب.')),
-      );
+      showTashilSnackBar(context, 'تعذر فتح تطبيق واتساب.');
     }
   }
 
@@ -92,9 +89,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(googleMapsUrl)) {
       await launchUrl(googleMapsUrl, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر فتح تطبيق الخرائط.')),
-      );
+      showTashilSnackBar(context, 'تعذر فتح تطبيق الخرائط.');
     }
   }
 

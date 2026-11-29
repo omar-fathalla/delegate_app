@@ -1141,9 +1141,7 @@ class _HRDelegateAttendanceDetailScreenState
   Future<void> _exportMonthlyReportToCSV() async {
     final sessions = _filteredMonthlySessions;
     if (sessions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد سجلات حضور لتصديرها في هذا الشهر')),
-      );
+      showTashilSnackBar(context, 'لا توجد سجلات حضور لتصديرها في هذا الشهر');
       return;
     }
 
@@ -1205,12 +1203,7 @@ class _HRDelegateAttendanceDetailScreenState
     );
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('تم تصدير التقرير الشهري بنجاح: $fileName'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'تم تصدير التقرير الشهري بنجاح: $fileName');
     }
   }
 
@@ -1533,15 +1526,7 @@ class _HRDelegateAttendanceDetailScreenState
     await _fetchDelegateLogs();
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'تم تعديل توقيت جلسة الحضور بنجاح وتسجيل العملية في سجل التدقيق.',
-          ),
-          backgroundColor: HrStatusColors.of(context).success,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'تم تعديل توقيت جلسة الحضور بنجاح وتسجيل العملية في سجل التدقيق.');
     }
   }
 

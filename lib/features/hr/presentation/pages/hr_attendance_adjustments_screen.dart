@@ -15,6 +15,7 @@ import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// نموذج سجل تعديل الحضور والانصراف الإداري
 class AttendanceAdjustmentRecord {
   final String id;
@@ -307,9 +308,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
 
   Future<void> _exportToCSV(List<AttendanceAdjustmentRecord> records) async {
     if (records.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد سجلات تعديل لتصديرها')),
-      );
+      showTashilSnackBar(context, 'لا توجد سجلات تعديل لتصديرها');
       return;
     }
 
@@ -353,12 +352,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     );
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('تم تصدير $fileName بنجاح'),
-          backgroundColor: HrStatusColors.of(context).success,
-        ),
-      );
+      showTashilSnackBar(context, 'تم تصدير $fileName بنجاح');
     }
   }
 

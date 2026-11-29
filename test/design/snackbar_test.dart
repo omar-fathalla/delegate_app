@@ -38,19 +38,45 @@ Future<void> _app(
 }
 
 void main() {
-  testWidgets('no action: hides by itself after 4 seconds, no close', (
-    t,
-  ) async {
+  testWidgets('no action: stays (TAS-593), has ×, × closes it', (t) async {
     await _app(t, (c) => showTashilSnackBar(c, 'اتبعت للطابعة'));
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
     expect(find.text('اتبعت للطابعة'), findsOneWidget);
-    expect(find.byIcon(Icons.close), findsNothing);
     final bar = t.widget<SnackBar>(find.byType(SnackBar));
     expect(bar.behavior, isNull, reason: 'floating comes from the theme');
-    await t.pump(const Duration(seconds: 5));
+    expect(bar.persist, isTrue);
+    expect(bar.showCloseIcon, isTrue);
+    // No timer: still there long after the old 4 seconds.
+    await t.pump(const Duration(minutes: 2));
     await t.pumpAndSettle();
-    expect(find.text('اتبعت للطابعة'), findsNothing);
+    expect(find.text('اتبعت للطابعة'), findsOneWidget);
+    await t.tap(find.byIcon(Icons.close));
+    await t.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('RTL: × sits at the end (left) of the bar', (t) async {
+    await _app(t, (c) => showTashilSnackBar(c, 'اتحفظ'));
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    final close = t.getRect(find.byIcon(Icons.close));
+    final text = t.getRect(find.text('اتحفظ'));
+    expect(close.right, lessThanOrEqualTo(text.left));
+  });
+
+  testWidgets('showTashilSnackBarOn: a kept messenger, same behaviour', (
+    t,
+  ) async {
+    await _app(
+      t,
+      (c) => showTashilSnackBarOn(ScaffoldMessenger.of(c), 'اتنسخ'),
+    );
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(minutes: 1));
+    expect(find.text('اتنسخ'), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsOneWidget);
   });
 
   testWidgets('with an action: stays, has a close button, action runs', (
@@ -120,7 +146,11 @@ void main() {
     await _app(t, (c) => showTashilSnackBar(c, 'اتحفظ'), width: 1200);
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
-    final r = t.getRect(find.byType(Material).last);
+    final r = t.getRect(
+      find
+          .ancestor(of: find.text('اتحفظ'), matching: find.byType(Material))
+          .first,
+    );
     expect(r.width, lessThanOrEqualTo(560));
     expect(r.center.dx, closeTo(600, 1));
   });

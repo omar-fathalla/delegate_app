@@ -8,6 +8,7 @@ import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.d
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class PenaltyRulesSettingsPage extends StatefulWidget {
   final Delegate adminDelegate;
 
@@ -105,7 +106,6 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
 
   Future<void> _toggleConfidentiality(PenaltyRuleModel rule, bool newValue) async {
     final messenger = ScaffoldMessenger.of(context);
-    final colorScheme = Theme.of(context).colorScheme;
     try {
       HapticFeedback.mediumImpact();
       await _rulesRef.doc(rule.id).update({
@@ -132,47 +132,20 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
       }
 
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(
-                newValue ? Icons.lock_rounded : Icons.lock_open_rounded,
-                color: newValue ? colorScheme.onTertiaryContainer : colorScheme.onPrimaryContainer,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  newValue
-                      ? 'تم تقييد الغرامة (${rule.title}) لتصبح سرية ومحصورة لـ 4 أدوار فقط.'
-                      : 'تم إلغاء تقييد الغرامة (${rule.title}) لتصبح عامة.',
-                  style: TextStyle(
-                    color: newValue ? colorScheme.onTertiaryContainer : colorScheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: newValue ? colorScheme.tertiaryContainer : colorScheme.primaryContainer,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 3),
-        ),
+      showTashilSnackBarOn(
+        messenger,
+        newValue
+            ? 'تم تقييد الغرامة (${rule.title}) لتصبح سرية ومحصورة لـ 4 أدوار فقط.'
+            : 'تم إلغاء تقييد الغرامة (${rule.title}) لتصبح عامة.',
       );
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('فشل في تعديل حالة سرية الغرامة: $e'),
-          backgroundColor: colorScheme.error,
-        ),
-      );
+      showTashilSnackBarOn(messenger, 'فشل في تعديل حالة سرية الغرامة: $e');
     }
   }
 
   Future<void> _showAddEditRuleDialog({PenaltyRuleModel? ruleToEdit}) async {
     final messenger = ScaffoldMessenger.of(context);
-    final errorColor = Theme.of(context).colorScheme.error;
     final isEditing = ruleToEdit != null;
     final titleController = TextEditingController(text: ruleToEdit?.title ?? '');
     final fineController = TextEditingController(
@@ -428,23 +401,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                         await newDoc.set(newRule.toJson());
                       }
 
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            isEditing ? 'تم تحديث بيانات الغرامة بنجاح.' : 'تم إضافة بند الغرامة الجديد بنجاح.',
-                            style: TextStyle(color: colorScheme.onPrimaryContainer),
-                          ),
-                          backgroundColor: colorScheme.primaryContainer,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      showTashilSnackBarOn(messenger, isEditing ? 'تم تحديث بيانات الغرامة بنجاح.' : 'تم إضافة بند الغرامة الجديد بنجاح.');
                     } catch (e) {
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text('فشل في حفظ بند الغرامة: $e'),
-                          backgroundColor: errorColor,
-                        ),
-                      );
+                      showTashilSnackBarOn(messenger, 'فشل في حفظ بند الغرامة: $e');
                     }
                   },
                   icon: const Icon(Icons.check_rounded),
@@ -495,24 +454,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
       try {
         await _rulesRef.doc(rule.id).delete();
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'تم حذف بند الغرامة بنجاح.',
-              style: TextStyle(color: colorScheme.onPrimaryContainer),
-            ),
-            backgroundColor: colorScheme.primaryContainer,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'تم حذف بند الغرامة بنجاح.');
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('فشل في حذف البند: $e'),
-            backgroundColor: colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, 'فشل في حذف البند: $e');
       }
     }
   }
@@ -591,15 +536,7 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
               if (confirm == true) {
                 await _seedDefaultRules();
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'تمت مزامنة اللائحة الرسمية بنجاح.',
-                      style: TextStyle(color: colorScheme.onPrimaryContainer),
-                    ),
-                    backgroundColor: colorScheme.primaryContainer,
-                  ),
-                );
+                showTashilSnackBar(context, 'تمت مزامنة اللائحة الرسمية بنجاح.');
               }
             },
           ),

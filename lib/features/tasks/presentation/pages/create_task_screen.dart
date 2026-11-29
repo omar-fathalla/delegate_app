@@ -11,6 +11,7 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:intl/intl.dart' hide TextDirection;
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class CreateTaskScreen extends StatefulWidget {
   final Delegate adminDelegate;
 
@@ -94,14 +95,10 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
         listener: (context, state) {
           if (state is CreateTaskSuccess) {
             _createSubmitted = true;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.taskCreatedSuccessfully)),
-            );
+            showTashilSnackBar(context, l10n.taskCreatedSuccessfully);
             Navigator.pop(context);
           } else if (state is CreateTaskError) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.message)));
+            showTashilSnackBar(context, state.message);
           }
         },
         child: Builder(

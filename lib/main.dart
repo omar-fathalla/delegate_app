@@ -350,13 +350,7 @@ class _MyAppState extends State<MyApp> {
                     final navContext =
                         appRouter.routerDelegate.navigatorKey.currentContext;
                     if (navContext == null || !navContext.mounted) return;
-                    ScaffoldMessenger.of(navContext).showSnackBar(
-                      SnackBar(
-                        content: Text(message),
-                        duration: const Duration(seconds: 5),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
+                    showTashilSnackBar(navContext, message);
                   });
                 },
                 child: FirestoreClientHealthBanner(child: shown),

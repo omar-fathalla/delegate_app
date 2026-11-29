@@ -18,6 +18,7 @@ import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Logout confirmation (TAS-350, m3-kit C-27): a basic M3 [AlertDialog]
 /// opened with [showTashilDialog] on every window size and for every role.
 ///
@@ -127,12 +128,7 @@ class _LogoutDialogState extends State<_LogoutDialog> {
         setState(() {
           _isLoggingOut = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.logoutFailed(reportProblemCode(e, st, 'logout'))),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, AppLocalizations.of(context)!.logoutFailed(reportProblemCode(e, st, 'logout')));
       }
     }
   }

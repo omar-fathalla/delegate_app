@@ -23,6 +23,7 @@ import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate
 import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_penalty_sheet.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class AdminDelegatesScreen extends StatelessWidget {
   final Delegate adminDelegate;
 
@@ -1047,7 +1048,6 @@ class _CompactDelegateTile extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      final colorScheme = Theme.of(context).colorScheme;
       final success = await SessionManagementService.forceLogoutDelegate(
         delegateUid: delegate.uid,
         organizationUID: delegate.organizationUID,
@@ -1060,23 +1060,10 @@ class _CompactDelegateTile extends StatelessWidget {
 
       if (context.mounted) {
         if (success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'تم تسجيل خروج المندوب "${delegate.fullName}" بنجاح.',
-                style: TextStyle(color: colorScheme.onPrimaryContainer),
-              ),
-              backgroundColor: colorScheme.primaryContainer,
-            ),
-          );
+          showTashilSnackBar(context, 'تم تسجيل خروج المندوب "${delegate.fullName}" بنجاح.');
           onRefresh?.call();
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text('فشل تنفيذ تسجيل الخروج الإجباري'),
-              backgroundColor: colorScheme.error,
-            ),
-          );
+          showTashilSnackBar(context, 'فشل تنفيذ تسجيل الخروج الإجباري');
         }
       }
     }

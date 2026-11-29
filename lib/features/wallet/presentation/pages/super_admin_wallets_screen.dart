@@ -10,6 +10,7 @@ import 'package:delegate_app/features/wallet/data/models/user_wallet_model.dart'
 import 'user_wallet_screen.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class SuperAdminWalletsScreen extends StatefulWidget {
   final Delegate adminDelegate;
   final double? initialRemainingBalance;
@@ -1287,28 +1288,20 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                 ? null
                                 : () async {
                                     if (selectedUser == null) {
-                                      ScaffoldMessenger.of(ctx).showSnackBar(
-                                        const SnackBar(
-                                            content: Text('يرجى اختيار المستخدم أولاً')),
-                                      );
+                                      showTashilSnackBar(ctx, 'يرجى اختيار المستخدم أولاً');
                                       return;
                                     }
 
                                     final amt = double.tryParse(amountController.text.trim()) ?? 0.0;
 
                                     if (amt <= 0) {
-                                      ScaffoldMessenger.of(ctx).showSnackBar(
-                                        const SnackBar(
-                                            content: Text('يرجى إدخال مبلغ صحيح أكبر من صفر')),
-                                      );
+                                      showTashilSnackBar(ctx, 'يرجى إدخال مبلغ صحيح أكبر من صفر');
                                       return;
                                     }
 
                                     final targetUid = selectedUser!['uid'] ?? selectedUser!['id'];
                                     if (targetUid == null || targetUid.isEmpty) {
-                                      ScaffoldMessenger.of(ctx).showSnackBar(
-                                        const SnackBar(content: Text('معرف المستخدم غير صالح')),
-                                      );
+                                      showTashilSnackBar(ctx, 'معرف المستخدم غير صالح');
                                       return;
                                     }
 
@@ -1336,23 +1329,11 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                       Navigator.pop(ctx);
 
                                       if (!context.mounted) return;
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'تم تخصيص ${_formatCurrency(amt)} لمحفظة ${selectedUser!['name']} بنجاح!',
-                                            style: TextStyle(
-                                              color: colorScheme.onPrimaryContainer,
-                                            ),
-                                          ),
-                                          backgroundColor: colorScheme.primaryContainer,
-                                        ),
-                                      );
+                                      showTashilSnackBar(context, 'تم تخصيص ${_formatCurrency(amt)} لمحفظة ${selectedUser!['name']} بنجاح!');
                                     } catch (e) {
                                       setModalState(() => isSubmitting = false);
                                       if (!context.mounted) return;
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('حدث خطأ: $e')),
-                                      );
+                                      showTashilSnackBar(context, 'حدث خطأ: $e');
                                     }
                                   },
                             style: FilledButton.styleFrom(
@@ -1570,13 +1551,7 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                       payoutAmountController.text.trim()) ??
                                   0.0;
                               if (amt <= 0 || amt > wallet.currentBalance) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'المبلغ يجب أن يكون بين 1 و ${_formatAmountOnly(wallet.currentBalance)} ج.م',
-                                    ),
-                                  ),
-                                );
+                                showTashilSnackBar(ctx, 'المبلغ يجب أن يكون بين 1 و ${_formatAmountOnly(wallet.currentBalance)} ج.م');
                                 return;
                               }
 
@@ -1594,22 +1569,10 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                 );
 
                                 if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'تم تسجيل صرف ${_formatCurrency(amt)} وتحديث رصيد المحفظة بنجاح!',
-                                      style: TextStyle(
-                                        color: colorScheme.onPrimaryContainer,
-                                      ),
-                                    ),
-                                    backgroundColor: colorScheme.primaryContainer,
-                                  ),
-                                );
+                                showTashilSnackBar(context, 'تم تسجيل صرف ${_formatCurrency(amt)} وتحديث رصيد المحفظة بنجاح!');
                               } catch (e) {
                                 if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('حدث خطأ: $e')),
-                                );
+                                showTashilSnackBar(context, 'حدث خطأ: $e');
                               }
                             },
                             style: FilledButton.styleFrom(
@@ -1814,21 +1777,15 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                               final amt = double.tryParse(amountController.text.trim()) ?? 0.0;
                               final reason = reasonController.text.trim();
                               if (amt <= 0) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  const SnackBar(content: Text('يرجى إدخال مبلغ صحيح')),
-                                );
+                                showTashilSnackBar(ctx, 'يرجى إدخال مبلغ صحيح');
                                 return;
                               }
                               if (reason.isEmpty) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  const SnackBar(content: Text('يرجى كتابة سبب التعديل')),
-                                );
+                                showTashilSnackBar(ctx, 'يرجى كتابة سبب التعديل');
                                 return;
                               }
                               if (!isAddition && amt > wallet.currentBalance) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  const SnackBar(content: Text('مبلغ الخصم أكبر من الرصيد الحالي للمحفظة')),
-                                );
+                                showTashilSnackBar(ctx, 'مبلغ الخصم أكبر من الرصيد الحالي للمحفظة');
                                 return;
                               }
 
@@ -1845,17 +1802,10 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                       : widget.adminDelegate.firstName,
                                 );
                                 if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('تم تعديل رصيد ${wallet.userName} بمقدار ${_formatCurrency(amt)} بنجاح!'),
-                                    backgroundColor: colorScheme.primaryContainer,
-                                  ),
-                                );
+                                showTashilSnackBar(context, 'تم تعديل رصيد ${wallet.userName} بمقدار ${_formatCurrency(amt)} بنجاح!');
                               } catch (e) {
                                 if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('حدث خطأ: $e')),
-                                );
+                                showTashilSnackBar(context, 'حدث خطأ: $e');
                               }
                             },
                             icon: Icon(
@@ -1931,17 +1881,10 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                 try {
                   await _dataSource.deleteWallet(userId: wallet.userId);
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('تم حذف محفظة ${wallet.userName} بنجاح'),
-                      backgroundColor: colorScheme.error,
-                    ),
-                  );
+                  showTashilSnackBar(context, 'تم حذف محفظة ${wallet.userName} بنجاح');
                 } catch (e) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('حدث خطأ أثناء الحذف: $e')),
-                  );
+                  showTashilSnackBar(context, 'حدث خطأ أثناء الحذف: $e');
                 }
               },
               icon: Icon(Icons.delete_forever_rounded),
@@ -1960,9 +1903,7 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
   // --- Export Wallets CSV ---
   Future<void> _exportWalletsCsv(List<UserWalletModel> wallets) async {
     if (wallets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد بيانات محافظ للتصدير')),
-      );
+      showTashilSnackBar(context, 'لا توجد بيانات محافظ للتصدير');
       return;
     }
 
@@ -1996,9 +1937,7 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ أثناء تصدير الملف: $e')),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء تصدير الملف: $e');
       }
     }
   }

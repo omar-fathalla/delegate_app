@@ -10,8 +10,10 @@ import '../tokens.dart';
 /// * Text only: no icons, no links, no styled text. One line when
 ///   possible, two at most on phones.
 /// * At most one text action (usually "تراجع"); never a filled button.
-///   Without an action it disappears after 4 seconds. With an action it
-///   stays until used or closed, so it also gets a close button.
+/// * User decision (30 Nov 2026, TAS-593): a snackbar never disappears by
+///   itself. It stays until the user closes it with its × button (always
+///   shown), uses its action, or a newer snackbar replaces it. It also
+///   stays when the user moves to another screen.
 /// * One at a time. Newer information replaces an outdated snackbar
 ///   straight away; snackbars never stack.
 /// * Floating (from the theme): above the FAB and the navigation bar,
@@ -19,29 +21,47 @@ import '../tokens.dart';
 ///   fits about 40 to 60 characters, never flush to an edge.
 /// * Also show the result where the action happened (the button says
 ///   "اتحفظ"), so people who miss the snackbar still get it.
+///
+/// This is the only place in `lib/` that builds a [SnackBar] or calls
+/// `showSnackBar` (guarded by test/design/no_direct_snackbar_test.dart).
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBar(
   BuildContext context,
   String message, {
   String? actionLabel,
   VoidCallback? onAction,
   bool replace = true,
+}) => showTashilSnackBarOn(
+  ScaffoldMessenger.of(context),
+  message,
+  actionLabel: actionLabel,
+  onAction: onAction,
+  replace: replace,
+);
+
+/// Same as [showTashilSnackBar], for code that kept the
+/// [ScaffoldMessengerState] before an `await` (its widget may be gone).
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
+  ScaffoldMessengerState messenger,
+  String message, {
+  String? actionLabel,
+  VoidCallback? onAction,
+  bool replace = true,
 }) {
   assert((actionLabel == null) == (onAction == null));
-  final messenger = ScaffoldMessenger.of(context);
   if (replace) messenger.removeCurrentSnackBar();
+  final context = messenger.context;
   final width = MediaQuery.sizeOf(context).width;
-  final hasAction = actionLabel != null;
   final floating =
       Theme.of(context).snackBarTheme.behavior == SnackBarBehavior.floating;
   return messenger.showSnackBar(
     SnackBar(
       content: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
-      action: hasAction
+      action: actionLabel != null
           ? SnackBarAction(label: actionLabel, onPressed: onAction!)
           : null,
-      // M3: with an action it stays until acted on or closed.
-      persist: hasAction,
-      showCloseIcon: hasAction,
+      // TAS-593: never on a timer; the user closes it with ×.
+      persist: true,
+      showCloseIcon: true,
       // `width` only works on a floating snackbar (TAS-352: a screen built
       // without the app theme gets a fixed one, and the width would assert).
       width: width < TashilSizes.compactMax || !floating
