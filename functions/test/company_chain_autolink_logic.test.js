@@ -69,7 +69,8 @@ test("free chains come from config and org flags", () => {
 });
 
 test("built copy: chain fields, plain position, autoLinked, no device binding", () => {
-  const src = copy("A", {status: "active", fullName: "مندوب تجريبي", deviceBinding: {id: "d"}, originOrganizationName: "سلسلة أ"});
+  const src = copy("A", {status: "active", fullName: "مندوب تجريبي", deviceBinding: {id: "d"}, originOrganizationName: "سلسلة أ",
+    approvedRequestId: "src-req"});
   const d = L.buildAutoLinkedCopy({source: src, chain: chains[1], allNames: ["سلسلة أ", "سلسلة ب", "فتح الله"]});
   assert.equal(d.organizationUID, "B");
   assert.equal(d.organizationName, "سلسلة ب");
@@ -77,6 +78,9 @@ test("built copy: chain fields, plain position, autoLinked, no device binding", 
   assert.equal(d.isExternal, true);
   assert.equal(d.deviceBinding, undefined);
   assert.equal(d.position, "Promoter");
+  // TAS-493: the source chain's request did not approve this copy.
+  assert.equal(d.approvedRequestId, undefined);
+  assert.equal(d.fullName, "مندوب تجريبي");
 });
 
 test("plain position (TAS-234): role only, legacy chain suffix stripped, Supervisor kept", () => {

@@ -2139,8 +2139,11 @@ bool techPlaceholderUsable(
   return addOrganization && d['autoLinked'] == true;
 }
 
-/// TAS-491: an add_organization target the callable only stamps: active,
-/// made by the server's autoLink, and not yet bound to this request.
+/// TAS-491: an add_organization target the callable only stamps: active and
+/// made by the server's autoLink. Also when it is already bound to this
+/// request (TAS-493: a retry after a success the app did not see), so the
+/// profile merge never runs on it. The app's own placeholder has no
+/// autoLinked flag.
 @visibleForTesting
 bool isAutoLinkedStampTarget(
   Map<String, dynamic>? d,
@@ -2150,8 +2153,7 @@ bool isAutoLinkedStampTarget(
     addOrganization &&
     d != null &&
     d['autoLinked'] == true &&
-    (d['status'] ?? '').toString().toLowerCase() == 'active' &&
-    d['approvedRequestId'] != requestId;
+    (d['status'] ?? '').toString().toLowerCase() == 'active';
 
 /// TAS-446: N-9 live national ID, the same choice as the server's
 /// liveNationalId: an active doc first, then any doc, then [fallback].

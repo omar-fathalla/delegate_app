@@ -308,6 +308,51 @@ void main() {
     expect((user['organizationNames'] as List).contains('O2'), isTrue);
   });
 
+  test('TAS-493: retry after a success on an autoLinked target: still no profile merge on it', () async {
+    final db = FakeFirebaseFirestore();
+    await _seed(db, delegateDoc: false);
+    await db.doc('organizations/o2').set({'name': 'O2'});
+    await db.doc('organizations/o2/companies/c1').set({'name': 'C1', 'organizationUID': 'o2'});
+    await db.doc('users/sup').set({'role': 'supervisor', 'organizationUID': 'o1', 'companyUID': 'c1'});
+    final sub = {'periodCode': SubscriptionCycleHelper.getCycleCode(), 'paymentStatus': 'paid', 'amountDue': 150};
+    await db.doc('organizations/o1/companies/c1/delegates/d9').set({
+      'uid': 'd9', 'status': 'active', 'companyUID': 'c1', 'organizationUID': 'o1',
+      'fullName': 'Live Name', 'nationalId': '29001010100009', 'subscription': sub,
+    });
+    // The callable already stamped the copy and approved the request; the app
+    // never saw the answer (timeout) and the reviewer presses approve again.
+    const autoPath = 'organizations/o2/companies/c1/delegates/d9';
+    final autoDoc = {
+      'uid': 'd9', 'status': 'active', 'companyUID': 'c1', 'organizationUID': 'o2', 'autoLinked': true,
+      'approvedRequestId': 'r1', 'fullName': 'Live Name', 'phoneNumber': '0100000009',
+      'position': 'Promoter', 'subscription': sub, 'registeredVia': 'web',
+    };
+    await db.doc(autoPath).set(autoDoc);
+    final req = {
+      ..._req,
+      'status': 'approved',
+      'requestType': 'add_organization',
+      'existingDelegateUid': 'd9',
+      'organizationUID': 'o2',
+      'organizationName': 'O2',
+      'organizationUIDs': ['o2'],
+      'firstName': 'Stale',
+      'secondName': 'Request',
+      'thirdName': 'Name',
+    };
+    await db.doc('delegate_requests/r1').set(req);
+    when(() => callable.call<dynamic>(any())).thenAnswer((_) async => _MockResult());
+    final result = await approveAsTech(db, req);
+    expect(result.isRight(), isTrue);
+    final after = (await db.doc(autoPath).get()).data()!;
+    for (final k in autoDoc.keys) {
+      expect(after[k], autoDoc[k], reason: k);
+    }
+    expect(after.containsKey('firstName'), isFalse);
+    final user = (await db.doc('users/d9').get()).data()!;
+    expect((user['organizationNames'] as List).contains('O2'), isTrue);
+  });
+
   test('TAS-446 helpers', () {
     final full = {
       'status': 'active',
@@ -345,8 +390,11 @@ void main() {
     expect(techPlaceholderUsable({'status': 'active'}, 'r1'), isFalse);
     expect(isAutoLinkedStampTarget({'status': 'active', 'autoLinked': true, 'approvedRequestId': 'old'}, 'r1',
         addOrganization: true), isTrue);
+    // TAS-493: already bound to this request (retry after a success) is still stamp-only.
     expect(isAutoLinkedStampTarget({'status': 'active', 'autoLinked': true, 'approvedRequestId': 'r1'}, 'r1',
-        addOrganization: true), isFalse);
+        addOrganization: true), isTrue);
+    expect(isAutoLinkedStampTarget({'status': 'active', 'approvedRequestId': 'r1'}, 'r1', addOrganization: true),
+        isFalse);
     expect(isAutoLinkedStampTarget({'status': 'active', 'autoLinked': true}, 'r1', addOrganization: false), isFalse);
     expect(isAutoLinkedStampTarget({'status': 'pending', 'autoLinked': true}, 'r1', addOrganization: true), isFalse);
     expect(
