@@ -1299,27 +1299,28 @@ service cloud.firestore {
 
 
 
-      // TAS-324: organizations/{orgId} update in one users/{uid} read. Same
-      // principals as isSuperAdmin() || (isOrgAdmin() && callerOrg() == orgId)
-      // || (callerOrg() == orgId && isStaffWriter() && admins += 1 only).
-      // The isStaffWriter role chain re-read users/{uid} per role, so another
-      // chain's update was denied by the expression budget, not by a rule.
+      // TAS-324: organizations/{orgId} update in one users/{uid} read, so
+      // another chain's update is denied by a rule, not the expression budget.
+      // TAS-503: the admins counter is server-only (claimInvite,
+      // createStaffUser, createAdminUser, cleanupUserData via the Admin SDK).
+      // The old "any staff of the chain may do admins += 1" branch (for the
+      // removed client finish-signup increment, TAS-68) is gone, and the
+      // chain's admin may no longer write admins either (deny-list, so its
+      // other writes such as companies / printing* / updatedAt still pass).
       function orgUpdateOk(orgId) {
         let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
         let r = u.get('role', '');
         let inOrg = orgOf(u) == orgId;
         return r in superAdminRoleList()
-          || (inOrg && r in orgAdminRoleList())
-          || (inOrg && (r in staffRoleListGlobal() || r in staffRoleListOrg()
-              || r in staffRoleListCompany() || r == 'org-admin')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['admins', 'updatedAt'])
-            && request.resource.data.admins == resource.data.admins + 1);
+          || (inOrg && r in orgAdminRoleList()
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins']));
       }
 
       allow read: if knownIdentity();
       allow create: if isSuperAdmin();
       // TAS-324: one users/{uid} read (orgUpdateOk) so another chain's deny
-      // is a rule, not the 1000-expression budget. Same principals as before.
+      // is a rule, not the 1000-expression budget. TAS-503: super admin, or
+      // this chain's admin without touching admins.
       allow update: if signedIn() && orgUpdateOk(orgId);
       allow delete: if isSuperAdmin();
 
