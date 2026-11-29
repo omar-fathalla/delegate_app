@@ -90,7 +90,11 @@ function isPlaceholder(status: unknown): boolean {
  * only counts when its company is the request's company (the normal
  * registration). A copy that is active / suspended / inactive / rejected
  * got there through an approval (Admin SDK or the approver rules) and
- * counts. freeChainOrgUids (config/subscriptions) are left out of the
+ * counts. A pending copy in the request's company under a SISTER chain of
+ * that company counts too, on purpose: a delegate of a company is linked to
+ * every chain of the company (TAS-254 autolink), and that chain's admin
+ * reads the copy in Firestore (Grok review, TAS-447).
+ * freeChainOrgUids (config/subscriptions) are left out of the
  * request list: Firestore does not let a free chain's admin read the request.
  */
 export function computeFolderReaders(

@@ -76,3 +76,36 @@ test("read lists follow the copies, placeholders and the request", {skip: !live}
   assert.equal(r.truncated, true);
   assert.equal((await db.doc(`storage_upload_intents/${H}`).get()).get("readersTruncated"), true);
 });
+
+test("a free-chain change is re-synced page by page (big chain, resumable)", {skip: !live}, async () => {
+  const admin = require("firebase-admin");
+  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas447"});
+  const {processReaderJobPage, READER_JOB_PAGE} = require("../lib/storage_folder_readers");
+  const db = admin.firestore();
+  const ORG = "tas447-big";
+  const N = 1000;
+  for (let k = 0; k < N; k += 400) {
+    const b = db.batch();
+    for (let j = k; j < Math.min(N, k + 400); j++) {
+      const id = `big-${String(j).padStart(4, "0")}`;
+      b.set(db.doc(`delegate_requests/${id}`), {organizationUID: ORG, companyUID: "coBig", status: "pending"});
+      b.set(db.doc(`storage_upload_intents/${id}`), {companyUID: "coBig", requestOrganizationUIDs: [ORG]});
+    }
+    await b.commit();
+  }
+  await db.doc("config/subscriptions").set({freeChainOrgUids: [ORG]});
+  const job = await db.collection("storage_reader_jobs").add({org: ORG, field: "organizationUID", cursor: null, processed: 0, done: false});
+  let pages = 0;
+  // A page that stops halfway would leave the cursor at the last saved page,
+  // so running the same job again continues; here every call is one page.
+  while (await processReaderJobPage(db, job.id)) pages++;
+  pages++;
+  const j = (await job.get()).data();
+  assert.equal(j.done, true);
+  assert.equal(j.processed, N);
+  assert.equal(pages, Math.ceil((N + 1) / READER_JOB_PAGE));
+  const left = await db.collection("storage_upload_intents").where("requestOrganizationUIDs", "array-contains", ORG).get();
+  assert.equal(left.size, 0, "every request folder lost the free chain");
+  // Running a finished job again does nothing.
+  assert.equal(await processReaderJobPage(db, job.id), false);
+});

@@ -338,7 +338,9 @@ export {supervisorReuploadDelegateDocument} from "./supervisor_delegate_doc_reup
 export {privilegedReuploadDelegateDocument} from "./privileged_delegate_doc_reupload";
 export {approveDelegateDocuments} from "./approve_delegate_documents";
 export {ensureStorageUploadIntent} from "./storage_upload_intent";
-export {syncDelegateFolderReaders, syncRequestFolderReaders, syncFreeChainFolderReaders} from "./storage_folder_readers";
+export {
+  syncDelegateFolderReaders, syncRequestFolderReaders, syncFreeChainFolderReaders, processStorageReaderJob,
+} from "./storage_folder_readers";
 export {startBillingCycle} from "./start_billing_cycle";
 export {auditDelegateHoldShadow} from "./holds_shadow";
 export {auditDelegateRequestOrgs} from "./request_org_company_check";

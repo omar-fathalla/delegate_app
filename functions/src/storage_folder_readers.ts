@@ -119,11 +119,48 @@ export const syncRequestFolderReaders = retrying.firestore
     return syncLogged(str(context.params.requestId), "request");
   });
 
+/** Requests per job page (one function run handles one page). */
+export const READER_JOB_PAGE = 200;
+const JOB_CONCURRENCY = 10;
+const JOBS = "storage_reader_jobs";
+
+/**
+ * Process one page of a re-sync job: the next READER_JOB_PAGE requests of a
+ * chain (by document id, after the saved cursor), CONCURRENCY at a time.
+ * Saves the cursor after the page, so a retry or the next run continues
+ * where this one stopped. Returns false when the job is done.
+ * (Grok review: a big chain must not run in one 60 s invocation.)
+ */
+export async function processReaderJobPage(db: FirebaseFirestore.Firestore, jobId: string): Promise<boolean> {
+  const ref = db.collection(JOBS).doc(jobId);
+  const job = (await ref.get()).data();
+  if (!job || job.done === true) return false;
+  const field = job.field === "organizationId" ? "organizationId" : "organizationUID";
+  let q = db.collection("delegate_requests").where(field, "==", String(job.org))
+    .orderBy(admin.firestore.FieldPath.documentId()).select().limit(READER_JOB_PAGE);
+  if (typeof job.cursor === "string" && job.cursor) q = q.startAfter(job.cursor);
+  const docs = (await q.get()).docs;
+  for (let k = 0; k < docs.length; k += JOB_CONCURRENCY) {
+    await Promise.all(docs.slice(k, k + JOB_CONCURRENCY).map((d) => syncLogged(d.id, "free_chains")));
+  }
+  const done = docs.length < READER_JOB_PAGE;
+  await ref.update({
+    cursor: docs.length ? docs[docs.length - 1].id : (job.cursor ?? null),
+    processed: FieldValue.increment(docs.length),
+    done,
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  return !done;
+}
+
 /**
  * Codex review: Firestore reads config/subscriptions.freeChainOrgUids live
- * (isBaseChainOrg). When the list changes, re-sync every request folder of
- * the chains that were added or removed, so a new free chain's admin loses
- * the receipt read at once and a removed one gets it back.
+ * (isBaseChainOrg). When the list changes, every request folder of a chain
+ * that was added or removed is re-synced, so a new free chain's admin loses
+ * the receipt read and a removed one gets it back. The work is queued as
+ * jobs (one per chain and field) and done page by page by
+ * processStorageReaderJob; a deploy runbook still ends with a backfill dry
+ * run that prints wouldWrite 0.
  */
 export const syncFreeChainFolderReaders = retrying.firestore
   .document("config/subscriptions")
@@ -138,9 +175,23 @@ export const syncFreeChainFolderReaders = retrying.firestore
     const db = admin.firestore();
     for (const org of changed) {
       for (const field of ["organizationUID", "organizationId"]) {
-        const snap = await db.collection("delegate_requests").where(field, "==", org).select().get();
-        for (const d of snap.docs) await syncLogged(d.id, "free_chains");
+        await db.collection(JOBS).add({
+          kind: "free_chains", org, field, cursor: null, processed: 0, done: false,
+          createdAt: FieldValue.serverTimestamp(),
+        });
       }
     }
+    return null;
+  });
+
+export const processStorageReaderJob = functions
+  .runWith({failurePolicy: true, timeoutSeconds: 540})
+  .firestore.document(`${JOBS}/{jobId}`)
+  .onWrite(async (change, context) => {
+    if (!change.after.exists) return null;
+    const after = change.after.data() || {};
+    if (after.done === true) return null;
+    // Each run handles one page and updates the job, which triggers the next.
+    await processReaderJobPage(admin.firestore(), String(context.params.jobId));
     return null;
   });

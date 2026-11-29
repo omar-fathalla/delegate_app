@@ -294,8 +294,12 @@ service firebase.storage {
     function delegateFolderReaderListRead(intent) {
       let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
       let r = u.get('role', '');
-      let org = u.get('organizationUID', '');
-      let co = u.get('companyUID', '');
+      // Grok review: same caller scope as firestore.rules callerOrg() /
+      // callerCompany(): users/{uid}, else the orgId / companyId claim.
+      let uOrg = u.get('organizationUID', '');
+      let uCo = u.get('companyUID', '');
+      let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', '');
+      let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
       // Codex review (TAS-447, company isolation in AGENTS.md): marketing
       // bound to a company reads only folders that also have a copy in its
       // company; chain-wide marketing (no companyUID) keeps the chain read.
