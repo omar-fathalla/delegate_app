@@ -259,28 +259,76 @@ service firebase.storage {
     }
 
     // ==================== TAS-331: DELEGATE DOCUMENT PATHS ====================
-    // Delegate documents now store the Storage path (profileImagePath,
-    // documents[].documentPath, ...). Two Firestore readers of the delegate
-    // doc (canReadNestedDelegate) were missing here; both are scoped by the
-    // folder's company from storage_upload_intents/{folderId} (two reads at
-    // most: the intent plus users/{uid} or the caller's own delegate copy):
-    // - accountant and branches-marketing staff of that company.
+    // Delegate documents store the Storage path (profileImagePath,
+    // documents[].documentPath, ...); whoever reads the delegate doc (or the
+    // request, for delegate_documents/{requestId}) in Firestore reads the
+    // file, and nobody else.
+    // TAS-447: every staff read here goes through the read lists that
+    // syncDelegateFolderReaders writes on the intent (delegateFolderReaderListRead).
+    // The intent's companyUID (the single write company) no longer grants an
+    // accountant / branches-marketing read: for a request folder it named the
+    // request's company, so they saw a pending request's ID images that
+    // Firestore (delegateRequestReadOk) does not show them (TAS-338 review).
+    // Left (the app falls back to the legacy URL while
+    // write_legacy_storage_urls is on; pinned in
+    // tas331-storage-delegate-docs.test.js KNOWN_GAP / KNOWN_WIDER): intents
+    // written before the read lists, until
+    // scripts/backfill_storage_folder_readers.js runs.
     // TAS-434: a delegate token never reads a colleague's folder (there is no
     // "supervisor delegate"; the position field is ignored).
-    // Known gaps (the app falls back to the legacy URL while
-    // write_legacy_storage_urls is on; TAS-338 phase c / TAS-447, pinned in
-    // tas331-storage-delegate-docs.test.js KNOWN_GAP): chain-wide readers
-    // (org admin, marketing), a folder with no intent, and a delegate added
-    // to a second company (the intent names the first one).
-    // Known widening (KNOWN_WIDER, since TAS-331): the intent of a request
-    // folder (delegate_documents/{requestId}) names the request's company,
-    // so its accountant / branches marketing read a pending request's ID
-    // images that Firestore (delegateRequestReadOk) does not show them.
-    // TAS-447 moves these roles to the server-written read lists.
     function delegateFolderParityRead(folderId) {
       let intentPath = /databases/(default)/documents/storage_upload_intents/$(folderId);
       return isNonAnonymous() && !isDelegateToken() && firestore.exists(intentPath)
-        && delegateFolderStaffRead(firestore.get(intentPath).data.get('companyUID', ''));
+        && delegateFolderReaderListRead(firestore.get(intentPath).data);
+    }
+    // TAS-447: the read lists syncDelegateFolderReaders keeps on the intent
+    // (Admin SDK only; firestore.rules denies every client write there):
+    // - readOrganizationUIDs (chains of the delegate's copies): chain admin
+    //   and chain marketing, as canReadNestedDelegate (callerOrg() == orgId);
+    // - readCompanyUIDs (companies of the copies): that company's staff, the
+    //   firestore.rules company list (no org-admin, no marketing there);
+    // - requestOrganizationUIDs (the request's chain, free chains left out):
+    //   chain admin, as delegateRequestReadOk.
+    // An intent without the lists (older ones until the backfill) reads [].
+    // Same two reads: the intent and users/{uid}.
+    function delegateFolderReaderListRead(intent) {
+      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      let r = u.get('role', '');
+      // Grok review: same caller scope as firestore.rules callerOrg() /
+      // callerCompany(): users/{uid}, else the orgId / companyId claim.
+      let uOrg = u.get('organizationUID', '');
+      let uCo = u.get('companyUID', '');
+      let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', '');
+      let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
+      // Codex review (TAS-447, company isolation in AGENTS.md): marketing
+      // bound to a company reads only folders that also have a copy in its
+      // company; chain-wide marketing (no companyUID) keeps the chain read.
+      // Narrower than firestore.rules canReadNestedDelegate (chain-wide for
+      // every marketing account); that one is a separate ticket.
+      return (org != '' && org in intent.get('readOrganizationUIDs', [])
+          && (storageOrgAdminRole(r)
+            || (storageMarketingRole(r) && (co == '' || co in intent.get('readCompanyUIDs', [])))))
+        || (org != '' && org in intent.get('requestOrganizationUIDs', []) && storageRequestChainAdminRole(r))
+        || (co != '' && co in intent.get('readCompanyUIDs', []) && r in [
+          'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
+          'hr', 'company-hr', 'company_hr', 'human_resources',
+          'accountant', 'accounting', 'account_admin',
+          'branches_marketing', 'branches_marketing_manager', 'branchesMarketingManager',
+          'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager']);
+    }
+    // firestore.rules orgAdminCoreRoles (delegateRequestReadOk has no 'org-admin').
+    function storageRequestChainAdminRole(role) {
+      return role in ['organization-admin', 'organization_admin', 'organizationadmin', 'organizationAdmin'];
+    }
+    // TAS-447: the request's chain admin reads its receipt (Firestore
+    // delegateRequestReadOk). Request chain only: a chain where the delegate
+    // merely has a copy does not read the request.
+    function requestChainAdminRead(requestId) {
+      let intentPath = /databases/(default)/documents/storage_upload_intents/$(requestId);
+      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      return isNonAnonymous() && !isDelegateToken() && firestore.exists(intentPath)
+        && storageRequestChainAdminRole(u.get('role', '')) && u.get('organizationUID', '') != ''
+        && u.get('organizationUID', '') in firestore.get(intentPath).data.get('requestOrganizationUIDs', []);
     }
     // The request's supervisorUid reads delegate_requests/{id} (and its
     // photo / ID / receipt paths, stored under the request id).
@@ -288,12 +336,6 @@ service firebase.storage {
       return isNonAnonymous()
         && firestore.get(/databases/(default)/documents/delegate_requests/$(requestId)).data
           .get('supervisorUid', '') == request.auth.uid;
-    }
-    function delegateFolderStaffRead(co) {
-      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
-      return co != '' && u.get('companyUID', '') == co
-        && (u.get('role', '') in ['accountant', 'accounting', 'account_admin']
-          || storageBranchesMarketingRole(u.get('role', '')));
     }
 
     // ==================== FEEDBACK SCREENSHOTS ====================
@@ -645,6 +687,7 @@ service firebase.storage {
       // TAS-331: the supervisor who filed the request reads it in Firestore
       // (delegateRequestReadOk: supervisorUid), so it reads its receipt.
       allow read: if requestSupervisorRead(requestId);
+      allow read: if requestChainAdminRead(requestId);
     }
 
     // ==================== PUBLIC FILES ====================
