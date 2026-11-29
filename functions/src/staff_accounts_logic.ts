@@ -43,6 +43,26 @@ function str(v: unknown): string {
 }
 
 /**
+ * TAS-515: an id usable as one Firestore document id: a non-empty string,
+ * exactly as stored (no surrounding spaces), without "/". Invite ids that fail
+ * this would point claimInvite at another path (or crash it).
+ */
+function docId(v: unknown): string {
+  return typeof v === "string" && v !== "" && v === v.trim() && !v.includes("/") ? v : "";
+}
+
+/** TAS-515: the organization / company an invite grants, or null when they are not usable ids. */
+export function inviteScope(invite: {roleToAssign?: unknown; organizationId?: unknown; companyId?: unknown} | undefined):
+    {organizationId: string; companyId: string | null} | null {
+  if (!invite) return null;
+  const org = docId(invite.organizationId);
+  if (!org) return null;
+  if (invite.roleToAssign !== "company-admin") return {organizationId: org, companyId: null};
+  const co = docId(invite.companyId);
+  return co ? {organizationId: org, companyId: co} : null;
+}
+
+/**
  * TAS-471: the document whose `admins` counter a new staff account adds to:
  * organizations/{o} for an organization admin, organizations/{o}/companies/{c}
  * for a company admin, null for any other role. Same role lists the web's
@@ -168,8 +188,7 @@ export function decideClaim(
   }
   const role = invite.roleToAssign;
   if (role !== "org-admin" && role !== "company-admin") return {ok: false, reason: "role_not_allowed"};
-  if (!str(invite.organizationId)) return {ok: false, reason: "invite_invalid"};
-  if (role === "company-admin" && !str(invite.companyId)) return {ok: false, reason: "invite_invalid"};
+  if (!inviteScope(invite)) return {ok: false, reason: "invite_invalid"};
   return {ok: true};
 }
 
@@ -202,8 +221,7 @@ export function decideInviteRegistration(
   if (!isValidEmail(normalizeEmail(invite.email))) return {ok: false, reason: "invite_invalid"};
   const role = invite.roleToAssign;
   if (role !== "org-admin" && role !== "company-admin") return {ok: false, reason: "role_not_allowed"};
-  if (!str(invite.organizationId)) return {ok: false, reason: "invite_invalid"};
-  if (role === "company-admin" && !str(invite.companyId)) return {ok: false, reason: "invite_invalid"};
+  if (!inviteScope(invite)) return {ok: false, reason: "invite_invalid"};
   return {ok: true};
 }
 

@@ -4,6 +4,7 @@ import {normalizePhone} from "./delegate_login_logic";
 import {
   Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail,
   normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
+  inviteScope,
 } from "./staff_accounts_logic";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
 import {takeStaffRate as takeRate} from "./staff_rate";
@@ -305,15 +306,15 @@ export const registerInvitedAdmin = functions.region("us-central1")
     // TAS-511 (review): no Auth account for an invite whose organization /
     // company is gone or being deleted; claimInvite would refuse it and leave
     // the account without a profile. claimInvite re-checks in its transaction.
-    const invOrg = typeof inv.organizationId === "string" ? inv.organizationId : "";
-    const invCo = typeof inv.companyId === "string" ? inv.companyId : "";
-    if (invOrg && !invOrg.includes("/") && !invCo.includes("/")) {
-      const paths = [`organizations/${invOrg}`,
-        ...(inv.roleToAssign !== "org-admin" && invCo ? [`organizations/${invOrg}/companies/${invCo}`] : [])];
-      const snaps = await Promise.all(paths.map((path) => admin.firestore().doc(path).get()));
-      const blocked = scopeBlockReason(snaps.map((x) => ({exists: x.exists, status: x.get("status")})));
-      if (blocked) fail("failed-precondition", blocked);
-    }
+    // TAS-515: decideInviteRegistration already refused ids that are not
+    // usable document ids, so the scope is always checked here.
+    const scope = inviteScope(inv);
+    if (!scope) fail("failed-precondition", "invite_invalid");
+    const paths = [`organizations/${scope.organizationId}`,
+      ...(scope.companyId ? [`organizations/${scope.organizationId}/companies/${scope.companyId}`] : [])];
+    const snaps = await Promise.all(paths.map((path) => admin.firestore().doc(path).get()));
+    const blocked = scopeBlockReason(snaps.map((x) => ({exists: x.exists, status: x.get("status")})));
+    if (blocked) fail("failed-precondition", blocked);
     try {
       await admin.auth().createUser({
         email, password: p.password as string,

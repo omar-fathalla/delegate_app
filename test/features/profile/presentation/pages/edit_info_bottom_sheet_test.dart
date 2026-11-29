@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/profile/data/staff_contact_api.dart';
@@ -54,7 +55,13 @@ void main() {
     when(() => bloc.state).thenReturn(AuthInitial());
   });
 
-  Future<void> openSheet(WidgetTester tester, _FakeStaffContactApi api) async {
+  Future<void> openSheet(
+    WidgetTester tester,
+    _FakeStaffContactApi api, {
+    String fieldType = 'phone',
+    String initialValue = '01000000001',
+    Future<void> Function(String email)? requestEmailChange,
+  }) async {
     // About the M31's width, so a long message would wrap.
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3;
@@ -78,9 +85,10 @@ void main() {
                     context: context,
                     isScrollControlled: true,
                     builder: (_) => EditInfoBottomSheet(
-                      fieldType: 'phone',
-                      initialValue: '01000000001',
+                      fieldType: fieldType,
+                      initialValue: initialValue,
                       staffContactApi: api,
+                      requestEmailChange: requestEmailChange,
                     ),
                   ),
                   child: const Text('open'),
@@ -175,5 +183,113 @@ void main() {
     expect(find.byType(EditInfoBottomSheet), findsNothing);
     expect(find.text('تم تحديث رقم الجوال'), findsOneWidget);
     verify(() => bloc.add(any(that: isA<CheckAutoLoginRequested>()))).called(1);
+  });
+
+  group('email (TAS-510)', () {
+    Future<void> Function(String) failingWith(
+      String code,
+      List<String> calls,
+    ) => (email) async {
+      calls.add(email);
+      throw FirebaseAuthException(code: code);
+    };
+
+    testWidgets(
+      'requires-recent-login shows "sign in again" inside the open sheet',
+      (tester) async {
+        final calls = <String>[];
+        await openSheet(
+          tester,
+          _FakeStaffContactApi([]),
+          fieldType: 'email',
+          initialValue: 'old@tashil-dev.test',
+          requestEmailChange: failingWith('requires-recent-login', calls),
+        );
+        await tester.enterText(
+          find.byType(TextFormField),
+          'new@tashil-dev.test',
+        );
+        await save(tester);
+
+        expect(calls, ['new@tashil-dev.test']);
+        expect(find.byType(EditInfoBottomSheet), findsOneWidget);
+        expect(
+          find.text('لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('قولّه الرقم'), findsNothing);
+
+        await tester.enterText(
+          find.byType(TextFormField),
+          'new2@tashil-dev.test',
+        );
+        await tester.pump();
+        expect(
+          find.text('لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.'),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'network-request-failed shows the no-connection text, no problem number',
+      (tester) async {
+        await openSheet(
+          tester,
+          _FakeStaffContactApi([]),
+          fieldType: 'email',
+          initialValue: 'old@tashil-dev.test',
+          requestEmailChange: failingWith('network-request-failed', []),
+        );
+        await tester.enterText(
+          find.byType(TextFormField),
+          'new@tashil-dev.test',
+        );
+        await save(tester);
+
+        expect(find.text('مفيش اتصال بالسيرفر، جرّب تاني.'), findsOneWidget);
+        expect(find.textContaining('قولّه الرقم'), findsNothing);
+      },
+    );
+
+    testWidgets('an unknown Auth code still gets a problem number', (
+      tester,
+    ) async {
+      await openSheet(
+        tester,
+        _FakeStaffContactApi([]),
+        fieldType: 'email',
+        initialValue: 'old@tashil-dev.test',
+        requestEmailChange: failingWith('internal-error', []),
+      );
+      await tester.enterText(find.byType(TextFormField), 'new@tashil-dev.test');
+      await save(tester);
+
+      expect(find.textContaining('قولّه الرقم'), findsOneWidget);
+    });
+
+    testWidgets('success closes the sheet and does not promise a link', (
+      tester,
+    ) async {
+      final calls = <String>[];
+      await openSheet(
+        tester,
+        _FakeStaffContactApi([]),
+        fieldType: 'email',
+        initialValue: 'old@tashil-dev.test',
+        requestEmailChange: (email) async => calls.add(email),
+      );
+      await tester.enterText(find.byType(TextFormField), 'new@tashil-dev.test');
+      await save(tester);
+
+      expect(calls, ['new@tashil-dev.test']);
+      expect(find.byType(EditInfoBottomSheet), findsNothing);
+      expect(
+        find.text(
+          'لو الإيميل ده مش مستعمل في حساب تاني، هيوصلك عليه رابط تأكيد. الإيميل هيتغيّر بعد ما تفتح الرابط.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }

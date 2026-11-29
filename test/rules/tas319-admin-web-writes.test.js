@@ -217,12 +217,21 @@ describe("organization-admin pages", () => {
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
 
-  test("company.service.ts:153+157 batch: create company + increment org companies (create-company-dialog)", async () => {
+  // TAS-514: the web no longer bumps organizations/{o}.companies (it counts
+  // the company documents), and the rules deny that client write.
+  test("company.service.ts batch: create company only (create-company-dialog, TAS-514)", async () => {
     const u = db("orgadmin-a");
     const b = writeBatch(u);
     b.set(doc(u, coPath(ORG_A, id("newco"))), newCompany(ORG_A));
-    b.update(doc(u, `organizations/${ORG_A}`), {companies: increment(1), updatedAt: serverTimestamp()});
     await assertSucceeds(b.commit());
+  });
+
+  test("BLOCK (TAS-514): the old batch that also did companies +1 on the organization", async () => {
+    const u = db("orgadmin-a");
+    const b = writeBatch(u);
+    b.set(doc(u, coPath(ORG_A, id("oldco"))), newCompany(ORG_A));
+    b.update(doc(u, `organizations/${ORG_A}`), {companies: increment(1), updatedAt: serverTimestamp()});
+    await assertDeniedByRule(b.commit());
   });
 
   test("BLOCK: company.service.ts:153 create a company in another organization", async () => {

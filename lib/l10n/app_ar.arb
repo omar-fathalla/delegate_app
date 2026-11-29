@@ -2274,5 +2274,9 @@
   "staffContactStaffOnly": "تغيير الرقم من هنا للموظفين بس.",
   "staffContactNoConnection": "مفيش اتصال بالسيرفر، جرّب تاني.",
   "staffContactUpdateFailed": "حصل خطأ أثناء التحديث، جرّب تاني.",
+  "staffEmailLinkSentIfFree": "لو الإيميل ده مش مستعمل في حساب تاني، هيوصلك عليه رابط تأكيد. الإيميل هيتغيّر بعد ما تفتح الرابط.",
+  "staffSignInAgain": "لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.",
+  "staffEmailTooManyRequests": "محاولات كتير. استنى شوية وجرّب تاني.",
+  "staffEmailAlreadyInUse": "الإيميل ده مستعمل في حساب تاني.",
   "staffContactRateLimited": "محاولات كتير. جرّب تاني بعد ساعة."
 }

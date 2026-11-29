@@ -1,6 +1,7 @@
 // TAS-49: a staff member's phone and email in users/{uid} are set by the
 // updateOwnStaffContact callable, not by the client (the rules refuse it).
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 class StaffContactApi {
@@ -54,4 +55,39 @@ String staffContactErrorMessage(Object error, AppLocalizations l10n) {
     }
   }
   return l10n.staffContactUpdateFailed;
+}
+
+/// TAS-510: message for a Firebase Auth error while asking to change the
+/// staff email (verifyBeforeUpdateEmail), or null for a code we do not know
+/// (the caller shows a problem number then). With email enumeration
+/// protection on, email-already-in-use may never arrive: the success text
+/// does not promise a link.
+String? staffEmailAuthErrorMessage(String code, AppLocalizations l10n) {
+  switch (code) {
+    case 'network-request-failed':
+      return l10n.staffContactNoConnection;
+    case 'too-many-requests':
+      return l10n.staffEmailTooManyRequests;
+    case 'requires-recent-login':
+    case 'user-token-expired':
+    case 'user-disabled':
+    case 'user-not-found':
+    case 'no-current-user':
+      return l10n.staffSignInAgain;
+    case 'email-already-in-use':
+      return l10n.staffEmailAlreadyInUse;
+    case 'invalid-email':
+      return l10n.invalidEmail2;
+  }
+  return null;
+}
+
+/// Asks Firebase Auth to send the confirmation link to [email] for the
+/// signed-in user. 'no-current-user' when nobody is signed in.
+Future<void> requestStaffEmailChange(String email) async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) {
+    throw FirebaseAuthException(code: 'no-current-user');
+  }
+  await user.verifyBeforeUpdateEmail(email);
 }
