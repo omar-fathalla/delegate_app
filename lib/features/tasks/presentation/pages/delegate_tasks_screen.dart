@@ -106,6 +106,10 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: BlocBuilder<DelegateTasksBloc, DelegateTasksState>(
+            // A failed save is followed by the list again (bloc); the
+            // counter ignores the error in between.
+            buildWhen: (previous, current) =>
+                !(current is DelegateTasksError && current.problem != null),
             builder: (context, state) {
               final tasks = state is DelegateTasksLoaded
                   ? state.tasks
@@ -166,11 +170,11 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
             if (problem != null) {
               // TAS-467 (6.3): the delegate's message.
               showDelegateMessage(
-          context,
-          problem.problem,
-          args: problem.args,
-          canRetry: false,
-        );
+                context,
+                problem.problem,
+                args: problem.args,
+                canRetry: false,
+              );
             } else {
               showTashilSnackBar(context, state.message);
             }
@@ -512,6 +516,7 @@ class _TaskCard extends StatelessWidget {
         organizationId: delegate.organizationUID,
         taskId: task.uid,
         newStatus: newStatus,
+        task: task,
       ),
     );
   }

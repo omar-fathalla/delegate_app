@@ -31,7 +31,28 @@ class _DeniedCompletions extends TaskCompletions {
     required TaskStatus status,
     String? notes,
   }) async {
-    throw FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
+    throw FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'permission-denied',
+    );
+  }
+}
+
+/// Completions whose save fails for lack of network; counts the calls.
+class _OfflineCompletions extends TaskCompletions {
+  _OfflineCompletions() : super(FakeFirebaseFirestore());
+  int calls = 0;
+
+  @override
+  Future<void> save({
+    required String organizationId,
+    required String taskId,
+    required String selfId,
+    required TaskStatus status,
+    String? notes,
+  }) async {
+    calls++;
+    throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
   }
 }
 
@@ -40,25 +61,27 @@ class _DeniedCompletions extends TaskCompletions {
 /// bloc must say success or error, never stay silent.
 void main() {
   TaskEntity task(String id, {String to = 'all'}) => TaskEntity(
-        uid: id,
-        title: 't',
-        description: 'd',
-        priority: TaskPriority.medium,
-        status: TaskStatus.inProgress,
-        assignedTo: to,
-        assignedToName: 'الكل',
-        companyId: 'c1',
-        createdBy: 'sup',
-        createdByName: 'Sup',
-        dueDate: DateTime(2026, 12, 1),
-        createdAt: DateTime(2026, 11, 28),
-      );
+    uid: id,
+    title: 't',
+    description: 'd',
+    priority: TaskPriority.medium,
+    status: TaskStatus.inProgress,
+    assignedTo: to,
+    assignedToName: 'الكل',
+    companyId: 'c1',
+    createdBy: 'sup',
+    createdByName: 'Sup',
+    dueDate: DateTime(2026, 12, 1),
+    createdAt: DateTime(2026, 11, 28),
+  );
 
   setUpAll(() {
     registerFallbackValue(task('x'));
+    registerFallbackValue(TaskStatus.pending);
   });
 
-  DelegateTasksBloc bloc({TaskCompletions? comp, UpdateTask? update}) => DelegateTasksBloc(
+  DelegateTasksBloc bloc({TaskCompletions? comp, UpdateTask? update}) =>
+      DelegateTasksBloc(
         getDelegateTasks: _MockGet(),
         updateTaskStatus: _MockStatus(),
         updateTask: update ?? _MockUpdate(),
@@ -80,29 +103,124 @@ void main() {
     await b.close();
   });
 
-  test('shared task refused by the rules: an error, not a silent success', () async {
-    final b = bloc(comp: _DeniedCompletions());
-    final s = await send(b, task('t2'));
-    expect(s, isA<DelegateTasksError>());
-    // TAS-467: a rules refusal is not a network problem: a problem number
-    // for support, no «check the internet» delegate message.
-    expect((s as DelegateTasksError).message, contains('حصلت مشكلة'));
-    expect(s.problem, isNull);
-    await b.close();
-  });
+  test(
+    'shared task refused by the rules: an error, not a silent success',
+    () async {
+      final b = bloc(comp: _DeniedCompletions());
+      final s = await send(b, task('t2'));
+      expect(s, isA<DelegateTasksError>());
+      // TAS-467: a rules refusal is not a network problem: a problem number
+      // for support, no «check the internet» delegate message.
+      expect((s as DelegateTasksError).message, contains('حصلت مشكلة'));
+      expect(s.problem, isNull);
+      await b.close();
+    },
+  );
 
   test('own task saved: success; refused: error', () async {
     final ok = _MockUpdate();
     when(() => ok(any(), any())).thenAnswer((_) async => const Right(null));
     final b1 = bloc(update: ok);
-    expect(await send(b1, task('t3', to: 'del-1')), isA<TaskStatusUpdateSuccess>());
+    expect(
+      await send(b1, task('t3', to: 'del-1')),
+      isA<TaskStatusUpdateSuccess>(),
+    );
     await b1.close();
 
     final bad = _MockUpdate();
-    when(() => bad(any(), any()))
-        .thenAnswer((_) async => const Left(ServerFailure('refused')));
+    when(
+      () => bad(any(), any()),
+    ).thenAnswer((_) async => const Left(ServerFailure('refused')));
     final b2 = bloc(update: bad);
     expect(await send(b2, task('t4', to: 'del-1')), isA<DelegateTasksError>());
     await b2.close();
   });
+
+  // TAS-467 review: after a failed save the list comes back, and a second
+  // tap on a shared task still goes to the delegate's own completion doc,
+  // never to the shared task doc (TAS-368).
+  test(
+    'shared task: failed save keeps the list; a retry never writes the shared doc',
+    () async {
+      final comp = _OfflineCompletions();
+      final status = _MockStatus();
+      final b = DelegateTasksBloc(
+        getDelegateTasks: _MockGet(),
+        updateTaskStatus: status,
+        updateTask: _MockUpdate(),
+        completions: comp,
+        selfId: () => 'del-1',
+      );
+      final shared = task('s1');
+      final loaded = DelegateTasksLoaded(tasks: [shared], hasReachedMax: true);
+      b.emit(loaded);
+
+      Future<List<DelegateTasksState>> tap(UpdateTaskStatusRequested e) async {
+        final states = b.stream.take(2).toList();
+        b.add(e);
+        return states.timeout(const Duration(seconds: 2));
+      }
+
+      final first = await tap(
+        UpdateTaskStatusRequested(
+          organizationId: 'o1',
+          taskId: 's1',
+          newStatus: TaskStatus.completed,
+          task: shared,
+        ),
+      );
+      expect(first.first, isA<DelegateTasksError>());
+      expect((first.first as DelegateTasksError).problem, isNotNull);
+      expect(first.last, loaded);
+
+      // Second tap, even without the task in the event: the list is back.
+      final second = await tap(
+        const UpdateTaskStatusRequested(
+          organizationId: 'o1',
+          taskId: 's1',
+          newStatus: TaskStatus.completed,
+        ),
+      );
+      expect(second.last, loaded);
+      expect(comp.calls, 2);
+      verifyNever(
+        () => status(any(), any(), any(), notes: any(named: 'notes')),
+      );
+      await b.close();
+    },
+  );
+
+  test(
+    'shared task in the event: own doc even when the state is an error',
+    () async {
+      final comp = _OfflineCompletions();
+      final status = _MockStatus();
+      final b = DelegateTasksBloc(
+        getDelegateTasks: _MockGet(),
+        updateTaskStatus: status,
+        updateTask: _MockUpdate(),
+        completions: comp,
+        selfId: () => 'del-1',
+      );
+      b.emit(const DelegateTasksError(message: 'x'));
+      final next = b.stream.first;
+      b.add(
+        UpdateTaskStatusRequested(
+          organizationId: 'o1',
+          taskId: 's2',
+          newStatus: TaskStatus.inProgress,
+          task: task('s2'),
+        ),
+      );
+      expect(
+        await next.timeout(const Duration(seconds: 2)),
+        isA<DelegateTasksError>(),
+      );
+      expect(comp.calls, 1);
+      verifyNever(
+        () => status(any(), any(), any(), notes: any(named: 'notes')),
+      );
+      await b.close();
+    },
+  );
 }

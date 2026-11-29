@@ -1,5 +1,4 @@
 import 'package:delegate_app/core/messages/delegate_problem.dart';
-import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/exceptions.dart';

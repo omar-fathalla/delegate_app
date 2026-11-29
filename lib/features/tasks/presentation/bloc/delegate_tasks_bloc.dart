@@ -139,19 +139,22 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
     UpdateTaskStatusRequested event,
     Emitter<DelegateTasksState> emit,
   ) async {
-    // TAS-368: a shared task is marked for this delegate only.
+    // TAS-368: a shared task is marked for this delegate only. The event
+    // carries the task (TAS-467 review), so this holds whatever the state.
     final current = state;
-    final shared = current is DelegateTasksLoaded
-        ? current.tasks.where((t) => t.uid == event.taskId && TaskCompletions.isShared(t.assignedTo))
-        : const <TaskEntity>[];
-    if (shared.isNotEmpty) {
-      final saveFailure = await _saveMine(event.organizationId, shared.first, event.newStatus, event.notes);
+    final fromList = current is DelegateTasksLoaded
+        ? current.tasks.where((t) => t.uid == event.taskId).firstOrNull
+        : null;
+    final task = event.task ?? fromList;
+    if (task != null && TaskCompletions.isShared(task.assignedTo)) {
+      final saveFailure = await _saveMine(
+        event.organizationId,
+        task,
+        event.newStatus,
+        event.notes,
+      );
       if (saveFailure != null) {
-        emit(DelegateTasksError(
-          message: saveFailure.message,
-          problem: saveFailure is DelegateProblemFailure ? saveFailure : null,
-          statusFilter: (current as DelegateTasksLoaded).statusFilter,
-        ));
+        _saveFailed(emit, saveFailure, current);
         return;
       }
       emit(TaskStatusUpdateSuccess(newStatus: event.newStatus));
@@ -166,35 +169,23 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       notes: event.notes,
     );
 
-    result.fold(
-      (failure) => emit(
-        DelegateTasksError(
-          message: failure.message,
-          problem: failure is DelegateProblemFailure ? failure : null,
-          statusFilter: (state is DelegateTasksLoaded)
-              ? (state as DelegateTasksLoaded).statusFilter
-              : (state is DelegateTasksLoading)
-              ? (state as DelegateTasksLoading).statusFilter
-              : null,
-        ),
-      ),
-      (_) {
-        // Emit success and potentially reload
-        emit(TaskStatusUpdateSuccess(newStatus: event.newStatus));
-        // Auto-reload to show the updated status
-        if (state is DelegateTasksLoaded || state is TaskStatusUpdateSuccess) {
-          // We might need to store the last event params or keep them in the state
-          // For now, let's assume the UI will trigger a reload on success if it needs to,
-          // or we could have kept the original Loaded state.
-        }
-      },
-    );
+    result.fold((failure) => _saveFailed(emit, failure, current), (_) {
+      // Emit success and potentially reload
+      emit(TaskStatusUpdateSuccess(newStatus: event.newStatus));
+      // Auto-reload to show the updated status
+      if (state is DelegateTasksLoaded || state is TaskStatusUpdateSuccess) {
+        // We might need to store the last event params or keep them in the state
+        // For now, let's assume the UI will trigger a reload on success if it needs to,
+        // or we could have kept the original Loaded state.
+      }
+    });
   }
 
   Future<void> _onUpdateTask(
     UpdateTaskRequestedDelegate event,
     Emitter<DelegateTasksState> emit,
   ) async {
+    final before = state;
     if (TaskCompletions.isShared(event.task.assignedTo)) {
       // TAS-368: never the shared doc; this delegate's own progress only.
       final saveFailure = await _saveMine(
@@ -204,22 +195,18 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
         event.task.notes,
       );
       if (saveFailure != null) {
-        emit(DelegateTasksError(
-          message: saveFailure.message,
-          problem: saveFailure is DelegateProblemFailure ? saveFailure : null,
-          statusFilter: (state is DelegateTasksLoaded)
-              ? (state as DelegateTasksLoaded).statusFilter
-              : null,
-        ));
+        _saveFailed(emit, saveFailure, before);
         return;
       }
       if (state is DelegateTasksLoaded) {
         final currentState = state as DelegateTasksLoaded;
-        emit(currentState.copyWith(
-          tasks: currentState.tasks
-              .map((t) => t.uid == event.task.uid ? event.task : t)
-              .toList(),
-        ));
+        emit(
+          currentState.copyWith(
+            tasks: currentState.tasks
+                .map((t) => t.uid == event.task.uid ? event.task : t)
+                .toList(),
+          ),
+        );
       } else {
         // TAS-411: the details screen has its own bloc (no list loaded);
         // it waits for this before saying the task was saved.
@@ -229,30 +216,39 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
     }
     final result = await updateTask(event.organizationId, event.task);
 
-    result.fold(
-      (failure) => emit(
-        DelegateTasksError(
-          message: failure.message,
-          problem: failure is DelegateProblemFailure ? failure : null,
-          statusFilter: (state is DelegateTasksLoaded)
-              ? (state as DelegateTasksLoaded).statusFilter
-              : (state is DelegateTasksLoading)
-              ? (state as DelegateTasksLoading).statusFilter
-              : null,
-        ),
+    result.fold((failure) => _saveFailed(emit, failure, before), (_) {
+      if (state is DelegateTasksLoaded) {
+        final currentState = state as DelegateTasksLoaded;
+        final updatedTasks = currentState.tasks.map((t) {
+          return t.uid == event.task.uid ? event.task : t;
+        }).toList();
+        emit(currentState.copyWith(tasks: updatedTasks));
+      } else {
+        emit(TaskStatusUpdateSuccess(newStatus: event.task.status));
+      }
+    });
+  }
+
+  /// A failed save: the error (the screen shows its message), then the list
+  /// as it was, so the counter, paging and the shared-task check keep
+  /// working (TAS-467 review).
+  void _saveFailed(
+    Emitter<DelegateTasksState> emit,
+    Failure failure,
+    DelegateTasksState before,
+  ) {
+    emit(
+      DelegateTasksError(
+        message: failure.message,
+        problem: failure is DelegateProblemFailure ? failure : null,
+        statusFilter: before is DelegateTasksLoaded
+            ? before.statusFilter
+            : before is DelegateTasksLoading
+            ? before.statusFilter
+            : null,
       ),
-      (_) {
-        if (state is DelegateTasksLoaded) {
-          final currentState = state as DelegateTasksLoaded;
-          final updatedTasks = currentState.tasks.map((t) {
-            return t.uid == event.task.uid ? event.task : t;
-          }).toList();
-          emit(currentState.copyWith(tasks: updatedTasks));
-        } else {
-          emit(TaskStatusUpdateSuccess(newStatus: event.task.status));
-        }
-      },
     );
+    if (before is DelegateTasksLoaded) emit(before);
   }
 
   TaskCompletions get _comp =>
@@ -261,7 +257,8 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
   /// Shared tasks shown with this delegate's own progress (TAS-368).
   Future<List<TaskEntity>> _withMine(String org, List<TaskEntity> tasks) async {
     final self = _selfId();
-    if (self == null || !tasks.any((t) => TaskCompletions.isShared(t.assignedTo))) {
+    if (self == null ||
+        !tasks.any((t) => TaskCompletions.isShared(t.assignedTo))) {
       return tasks;
     }
     return _comp.overlayMine(organizationId: org, selfId: self, tasks: tasks);
@@ -271,7 +268,12 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
   /// doc. Returns an error message, or null on success.
   /// TAS-368 shared task, this delegate's own progress. TAS-467: returns a
   /// Failure (network → the delegate message, other codes → a number).
-  Future<Failure?> _saveMine(String org, TaskEntity task, TaskStatus status, String? notes) async {
+  Future<Failure?> _saveMine(
+    String org,
+    TaskEntity task,
+    TaskStatus status,
+    String? notes,
+  ) async {
     final self = _selfId();
     if (self == null) return const ServerFailure('سجّل دخول تاني وجرّب.');
     try {
