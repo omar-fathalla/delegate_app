@@ -321,4 +321,26 @@ void main() {
       expect(history.single.branchOrganizationUID, 'org_b');
     });
   });
+
+  // TAS-451 review (Codex 2): the check-out is saved; an old check-in log
+  // without location / timestamp must still return a model, not a failure.
+  test('checkOut of an old log without location or timestamp still succeeds', () async {
+    final ref = fakeFirestore.collection(kAttendanceCollection).doc('old-log');
+    await ref.set({
+      'delegateId': 'user1',
+      'organizationId': 'org1',
+      'type': 'check_in',
+      'branchName': 'branchA',
+    });
+    final result = await dataSource.checkOut('old-log', 'org1', 11.0, 21.0);
+    expect(result.id, 'old-log');
+    expect(result.checkOutTime, isNotNull);
+    final saved = await ref.get();
+    expect(saved.data()!['checkOutTime'], isNotNull);
+    final outs = await fakeFirestore
+        .collection(kAttendanceCollection)
+        .where('type', isEqualTo: 'check_out')
+        .get();
+    expect(outs.docs.length, 1);
+  });
 }

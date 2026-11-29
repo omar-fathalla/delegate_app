@@ -332,6 +332,10 @@ void main() {
     expect(m('out_of_scope'), contains('نطاق شركتك'));
     expect(m('caller_not_staff'), isNot(contains('caller_not_staff')));
     expect(m('delegate_not_found'), contains('مش موجود'));
+    // TAS-451 review: decideSupervisorDocReupload reasons.
+    expect(m('delegate_not_active'), contains('مش شغال'));
+    expect(m('caller_not_supervisor'), isNot(contains('caller')));
+    expect(m('self'), contains('مستنداتك'));
     expect(m('المستند اتراجع خلاص'), 'المستند اتراجع خلاص');
     final en = m('Something exploded');
     expect(en, contains('حصلت مشكلة'));
