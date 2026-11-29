@@ -425,7 +425,6 @@ class AttendanceOfflineLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = HrStatusColors.of(context);
     final what = flag.checkIn && flag.checkOut
         ? 'حضور وانصراف بدون إنترنت'
         : (flag.checkIn ? 'حضور بدون إنترنت' : 'انصراف بدون إنترنت');
@@ -433,29 +432,10 @@ class AttendanceOfflineLabel extends StatelessWidget {
     final tip = flag.timeUntrusted
         ? 'سُجّل على الهاتف بدون إنترنت، ووقت الهاتف غير موثوق، لذا تُحسب الساعات من وقت وصوله إلى الخادم. يمكنك تعديل الوقت.'
         : 'سُجّل على الهاتف بدون إنترنت وأُرسل لاحقًا. تُحسب الساعات من وقت التسجيل على الهاتف.';
-    return Tooltip(
-      message: tip,
-      child: Container(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: status.warningContainer,
-          borderRadius: BorderRadius.circular(HrRadius.card),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.cloud_off_rounded, size: 14, color: status.onWarningContainer),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: status.onWarningContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ],
-        ),
-      ),
+    return HrAttendanceWarningLabel(
+      icon: Icons.cloud_off_rounded,
+      label: label,
+      tooltip: tip,
     );
   }
 }
@@ -469,11 +449,37 @@ class AttendanceOutsideCheckOutLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = HrStatusColors.of(context);
     final meters = distanceMeters == null ? '' : ' (${distanceMeters!.round()} م)';
-    final label = 'انصراف من برّه الفرع$meters';
+    return HrAttendanceWarningLabel(
+      icon: Icons.wrong_location_rounded,
+      label: 'انصراف من برّه الفرع$meters',
+      tooltip: 'السيرفر حسب مكان الانصراف بعيد عن الفرع أكتر من النطاق + 50 م',
+    );
+  }
+}
+
+/// Warning label (icon + text) on a session for HR. TAS-443: the text wraps
+/// inside the narrow «الحالة» column of the desktop table (about 100dp at
+/// 840dp) instead of overflowing, and is never cut: «(الوقت غير مؤكد)» is
+/// the part HR needs, so no maxLines and no ellipsis.
+@visibleForTesting
+class HrAttendanceWarningLabel extends StatelessWidget {
+  const HrAttendanceWarningLabel({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+  });
+
+  final IconData icon;
+  final String label;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = HrStatusColors.of(context);
     return Tooltip(
-      message: 'السيرفر حسب مكان الانصراف بعيد عن الفرع أكتر من النطاق + 50 م',
+      message: tooltip,
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
@@ -483,14 +489,17 @@ class AttendanceOutsideCheckOutLabel extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.wrong_location_rounded, size: 14, color: status.onWarningContainer),
+            Icon(icon, size: 14, color: status.onWarningContainer),
             const SizedBox(width: 4),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: status.onWarningContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
+            Flexible(
+              child: Text(
+                label,
+                softWrap: true,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: status.onWarningContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
             ),
           ],
         ),
