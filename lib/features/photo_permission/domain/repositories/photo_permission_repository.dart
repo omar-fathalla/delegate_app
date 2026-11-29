@@ -80,6 +80,7 @@ abstract class PhotoPermissionRepository {
     required double longitude,
     required DateTime capturedAt,
     required bool watermarkFailed,
+    required String photoId,
   });
 
   Future<Either<Failure, List<CapturedPhoto>>> getCapturedPhotos({

@@ -342,6 +342,22 @@ describe("storage.rules", () => {
     await assertFails(uploadBytes(path(hrB, owned), bytes));
   });
 
+  // TAS-554: the app names each photo photo_<uid>_<uuid v4>.jpg and keeps the
+  // name on every retry. The uuid has no `_`, so the name is the owner's.
+  test("TAS-554 fixed uuid name: owner uploads and overwrites, colleague refused", async () => {
+    const dlg = delegateTok("dlgA", "coA");
+    const dlgB = delegateTok("dlgB", "coA");
+    const name = "organizations/o1/companies/coA/permissions/p1/photo_dlgA_0b9f3c2e-6a1d-4e7b-9c3f-2a5d8e1f4b60.jpg";
+    const meta = {contentType: "image/jpeg", customMetadata: {userId: "dlgA", delegateUid: "dlgA"}};
+    await assertSucceeds(uploadBytes(path(dlg, name), bytes, meta));
+    await assertSucceeds(uploadBytes(path(dlg, name), bytes, meta)); // the retry
+    await assertFails(uploadBytes(path(dlgB, name), bytes, {contentType: "image/jpeg"}));
+    // The shape the review warned about: an extra `_` makes it "someone else's".
+    const underscored = "organizations/o1/companies/coA/permissions/p1/photo_dlgA_1764450000000_0.jpg";
+    await assertFails(uploadBytes(path(dlg, underscored), bytes, meta));
+    await assertSucceeds(deleteObject(path(dlg, name)));
+  });
+
   test("N1-r permission photo uid is exact, not a prefix", async () => {
     const dlg = delegateTok("dlgA", "coA");
     const dlgA2 = delegateTok("dlgA_2", "coA");
