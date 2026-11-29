@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const admin = require("../../functions/node_modules/firebase-admin");
 
 let auto;
+let jobs;
 let db;
 const del = (org, co, uid) => `organizations/${org}/companies/${co}/delegates/${uid}`;
 // Fake national IDs: Cairo (01), 1990-01-01, digit 13 odd (male); one per request.
@@ -46,6 +47,7 @@ async function seedPlaceholder(org, rid, over = {}) {
 test.before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
   auto = require("../../functions/lib/paymob_auto_approve.js");
+  jobs = require("../../functions/lib/subscription_jobs.js");
   db = admin.firestore();
   // Supervisor of c1 whose own chain (o5) is not a request chain: supervisor copy.
   await db.doc("users/sup").set({role: "supervisor", organizationUID: "o5", organizationName: "Sup Chain",
@@ -181,4 +183,45 @@ test("manual approval in the meantime: the auto path does nothing", async () => 
   const res = await auto.autoApprovePaidNewDelegate(db, rid);
   assert.equal(res.outcome, "skipped");
   assert.equal((await db.doc(`delegate_requests/${rid}`).get()).get("reviewedBy"), "Fake TS");
+});
+
+test("refund after the auto-approval suspends the delegate at once and tells the supervisor", async () => {
+  const rid = "tas586-refund";
+  await seedRequest(rid);
+  await seedPlaceholder("o1", rid);
+  assert.equal((await auto.autoApprovePaidNewDelegate(db, rid)).outcome, "approved");
+  const refund = {requestId: rid, paymobTransactionId: "tas586-refund-tx", success: true, isRefunded: true,
+    amountCents: 16667, currency: "EGP", paidAt: new Date()};
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, refund), "ignored_after_paid");
+  for (const o of ["o1", "o5"]) {
+    const d = (await db.doc(del(o, "c1", rid)).get()).data();
+    assert.equal(d.status, "suspended", o);
+    assert.ok(d.holds && d.holds.subscription_expired, o);
+    assert.equal(d.holds.subscription_expired.source, "paymob_refund", o);
+    assert.equal(d.subscription.paymentStatus, "refunded", o);
+  }
+  const r = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  assert.equal(r.paymentStatus, "paid", "the payment record is not rewritten");
+  assert.equal(r.refundSuspension.reason, "payment_refunded");
+  assert.equal(r.refundSuspension.suspended, 2);
+  assert.equal(r.laterPaymobEvent.kind, "refund");
+  assert.equal((await db.doc(`users/${rid}`).get()).get("status"), "suspended");
+  const n = await db.doc(`notifications/paymob_refund_${rid}_tas586-refund-tx`).get();
+  assert.ok(n.exists);
+  assert.equal(n.get("delegateUid"), "sup");
+  // The same refund webhook again: duplicate, nothing new.
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, refund), "duplicate");
+  assert.equal(await jobs.suspendAfterPaymobRefund(db, rid, "tas586-refund-tx", "refund"), 0);
+});
+
+test("a plain failed webhook after paid does not suspend", async () => {
+  const rid = "tas586-late-fail";
+  await seedRequest(rid);
+  await seedPlaceholder("o1", rid);
+  await auto.autoApprovePaidNewDelegate(db, rid);
+  const fail = {requestId: rid, paymobTransactionId: "tas586-late-fail-tx", success: false,
+    amountCents: 16667, currency: "EGP", paidAt: new Date()};
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, fail), "ignored_after_paid");
+  assert.equal((await db.doc(del("o1", "c1", rid)).get()).get("status"), "active");
+  assert.equal((await db.doc(`delegate_requests/${rid}`).get()).get("refundSuspension"), undefined);
 });

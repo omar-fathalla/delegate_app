@@ -1213,8 +1213,104 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
         error: e instanceof Error ? e.message : String(e)}));
     }
   }
+  // TAS-586, user decision 30 Nov («لو الفلوس رجعت المندوب يتوقف اوتوماتيك»):
+  // a refund / void of a paid Paymob request suspends its delegates at once.
+  if (outcome === "ignored_after_paid" && (p.isRefunded || p.isVoided)) {
+    try {
+      await suspendAfterPaymobRefund(db, p.requestId, txId, p.isRefunded ? "refund" : "void");
+    } catch (e) {
+      console.error(JSON.stringify({event: "paymob_refund_suspend_error", requestId: p.requestId,
+        error: e instanceof Error ? e.message : String(e)}));
+    }
+  }
   console.log(JSON.stringify({event: "subscription_payment", requestId: p.requestId, txId, outcome, rejectReason}));
   return outcome;
+}
+
+/** Source of the expiry hold a Paymob refund / void adds (TAS-586). */
+export const PAYMOB_REFUND_SOURCE = "paymob_refund";
+
+/**
+ * TAS-586 (user decision 30 Nov): the money of a paid Paymob request came
+ * back (refund / void), so every delegate it covered is suspended at once.
+ * It reuses the subscription_expired hold (source paymob_refund): the
+ * delegate sees "subscription expired", and a new payment clears it like any
+ * renewal (applyPaidRequest / shadow reactivation). The status is written
+ * whatever HOLDS_AUTHORITY_MODE is (the user asked for a real stop, also
+ * before 16 Jan). Free chains (فتح الله) stay active. Idempotent per
+ * transaction; the supervisor is notified once.
+ */
+export async function suspendAfterPaymobRefund(
+  db: Db,
+  requestId: string,
+  transactionId: string,
+  kind: "refund" | "void",
+  now = new Date(),
+): Promise<number> {
+  const reqRef = db.collection(REQUESTS).doc(requestId);
+  const snap = await reqRef.get();
+  if (!snap.exists) return 0;
+  const data = snap.data() as Data;
+  const done = data.refundSuspension as Data | undefined;
+  if (done && str(done.transactionId) === transactionId) return 0;
+  const uids = coveredUids(requestId, data);
+  const companyUID = str(data.companyUID);
+  const period = str(data.periodCode) || periodOf(now).code;
+  const ts = FieldValue.serverTimestamp();
+  const at = now.toISOString();
+  const writer = new Batcher(db);
+  const freeChains = await loadFreeChainSet(db);
+  const suspendedUids = new Set<string>();
+  let suspended = 0;
+  for (const doc of await delegateDocsFor(db, uids)) {
+    if (!doc.ref.path.startsWith("organizations/")) continue;
+    if (companyUID && str(doc.get("companyUID")) !== companyUID) continue;
+    if (freeChains.has(chainOfDelegateDoc(doc.ref))) continue;
+    const planned = planExpiryHoldWrite({
+      data: (doc.data() || {}) as Data,
+      op: "add",
+      at,
+      actor: "paymob",
+      source: PAYMOB_REFUND_SOURCE,
+      periodCode: period,
+      requestId,
+      mode: HOLDS_MODE_AUTHORITATIVE,
+    });
+    if (!planned.ok || planned.unchanged) continue;
+    await writer.update(doc.ref, withWriteMeta({
+      ...planned.update,
+      "subscription.paymentStatus": kind === "refund" ? "refunded" : "voided",
+      "subscription.suspendedAt": ts,
+    }, ts));
+    if (planned.plan.history && Object.keys(planned.plan.history).length) {
+      await writer.set(doc.ref.collection("statusHistory").doc(), {...planned.plan.history, writtenAt: ts});
+    }
+    suspended++;
+    suspendedUids.add(str(doc.get("uid")) || doc.ref.id);
+  }
+  await mirrorUsersForExpiry(db, writer, [...suspendedUids], "suspend", freeChains, HOLDS_MODE_AUTHORITATIVE);
+  await writer.update(reqRef, {
+    refundSuspension: {transactionId, kind, reason: "payment_refunded", suspended, at: ts},
+    updatedAt: ts,
+  });
+  const supUid = str(data.supervisorUid);
+  if (supUid && suspendedUids.size > 0) {
+    await writer.set(db.collection("notifications").doc(`paymob_refund_${requestId}_${transactionId}`), {
+      delegateUid: supUid,
+      title: "تم إيقاف مناديب بسبب استرداد الدفع",
+      body: `تم ${kind === "refund" ? "استرداد" : "إلغاء"} دفعة Paymob للطلب، فتم إيقاف ` +
+        `${suspendedUids.size} ${suspendedUids.size === 1 ? "مندوب" : "مناديب"} لحين الدفع مرة أخرى.`,
+      type: "subscription_refunded",
+      senderName: "الإدارة العامة",
+      senderRole: "superAdmin",
+      requestId,
+      isRead: false,
+      createdAt: ts,
+    });
+  }
+  await writer.flush();
+  console.log(JSON.stringify({event: "paymob_refund_suspended", requestId, kind, suspended}));
+  return suspended;
 }
 
 /**
