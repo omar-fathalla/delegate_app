@@ -262,29 +262,64 @@ Future<String?> firstInvalidRequestChain({
   required FirebaseFirestore firestore,
   required String companyUID,
   required List<String> orgIds,
+}) async =>
+    (await checkRequestChains(
+      firestore: firestore,
+      companyUID: companyUID,
+      orgIds: orgIds,
+    ))
+        .bad;
+
+/// [firstInvalidRequestChain] plus, from the same reads, the chains the
+/// company is already registered in ([companyIn]).
+///
+/// TAS-487: a supervisor may only create the pending delegate placeholder
+/// under a company record that exists in that chain (the nested delegates
+/// create rule checks it, and auditDelegateCreateOrgs deletes the doc
+/// otherwise). Chains the company is not in yet get no placeholder; approval
+/// registers the company there and creates the delegate doc. A company read
+/// that fails counts as "not in" (no placeholder, approval fills it).
+Future<({String? bad, Set<String> companyIn})> checkRequestChains({
+  required FirebaseFirestore firestore,
+  required String companyUID,
+  required List<String> orgIds,
 }) async {
   // Every chain in parallel; the first bad one in request order wins.
   final ids = [
     for (final raw in orgIds)
       if (raw.trim().isNotEmpty) raw.trim(),
   ];
+  final co = companyUID.trim();
   final freeChains = await loadFreeChainIds(firestore);
-  final bad = await Future.wait(ids.map((orgId) async {
+  final results = await Future.wait(ids.map((orgId) async {
     final org = await firestore.collection('organizations').doc(orgId).get();
-    if (!org.exists) return true;
-    if (freeChains.contains(orgId)) return false;
+    if (!org.exists) return (bad: true, inChain: false);
+    var inChain = false;
+    if (co.isNotEmpty) {
+      try {
+        inChain = (await org.reference.collection('companies').doc(co).get()).exists;
+      } catch (_) {
+        inChain = false;
+      }
+    }
+    if (freeChains.contains(orgId)) return (bad: false, inChain: inChain);
     final data = org.data() ?? const <String, dynamic>{};
     final name = (data['name'] ?? data['title'] ?? orgId).toString();
-    if (isHiddenChain(uid: orgId, name: name)) {
-      final co = await org.reference.collection('companies').doc(companyUID.trim()).get();
-      if (!co.exists) return true;
+    if (isHiddenChain(uid: orgId, name: name) && !inChain) {
+      return (bad: true, inChain: false);
     }
-    return false;
+    return (bad: false, inChain: inChain);
   }));
+  String? bad;
+  final companyIn = <String>{};
   for (var i = 0; i < ids.length; i++) {
-    if (bad[i]) return ids[i];
+    if (results[i].bad) {
+      bad ??= ids[i];
+    } else if (results[i].inChain) {
+      companyIn.add(ids[i]);
+    }
   }
-  return null;
+  return (bad: bad, companyIn: companyIn);
 }
 
 const String kRequestChainUnavailableMessage =
