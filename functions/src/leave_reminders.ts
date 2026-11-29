@@ -11,7 +11,7 @@
  *   functions:tashil-mobile-notifications:remindPendingLeaves
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {isActiveHr, isOverdue, reminderNotifications} from "./leave_reminders_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();

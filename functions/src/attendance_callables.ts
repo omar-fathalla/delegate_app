@@ -29,7 +29,7 @@
  *   functions:tashil-mobile-notifications:delegateCheckOut
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {defineSecret} from "firebase-functions/params";
 import {callerDelegateId, callerSelfIds} from "./caller_delegate_id";
 import {

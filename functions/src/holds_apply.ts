@@ -4,7 +4,7 @@
  */
 import {getAuth} from "firebase-admin/auth";
 import {FieldValue} from "firebase-admin/firestore";
-import {logger} from "firebase-functions";
+import {logger} from "firebase-functions/v1";
 import {
   HOLD_KEYS,
   authorityStatusFields,

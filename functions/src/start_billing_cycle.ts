@@ -14,7 +14,7 @@
  * suspendExpiredSubscriptions with this function or with a mode flip.
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {FieldPath, FieldValue} from "firebase-admin/firestore";
 import {
   HOLD_BILLING_CYCLE_RESET,

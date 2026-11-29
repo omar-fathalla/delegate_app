@@ -12,7 +12,7 @@
  *   firebase deploy --project <id> --only functions:tashil-mobile-notifications:respondToPenalty
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {callerDelegateIds} from "./supervisor_penalty_logic";
 import {isDenial, NOW, parseRespondInput, planResponse} from "./respond_to_penalty_logic";
 
