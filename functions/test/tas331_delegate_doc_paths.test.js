@@ -139,10 +139,10 @@ test("approveDelegateDocuments: entry paths must match the request's paths", () 
   ]), urls, "r", "t");
   assert.equal(ok.ok, true);
   assert.equal(ok.flipped, 2);
-  // Entry without a path (older app) still flips.
+  // TAS-446: an entry without the request's path is refused (strict).
   assert.equal(AP.planActivation("o1", "c1", "d1", doc([
     {documentKey: "personalPhoto", documentStatus: "pending", documentURL: "u1"},
-  ]), urls, "r", "t").ok, true);
+  ]), urls, "r", "t").reason, "document_url_mismatch");
   // A different path is refused.
   const bad = AP.planActivation("o1", "c1", "d1", doc([
     {documentKey: "nationalityId", documentStatus: "pending", documentURL: "f", secondaryURL: "b",
