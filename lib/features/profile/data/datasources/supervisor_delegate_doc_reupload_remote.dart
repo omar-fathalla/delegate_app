@@ -112,6 +112,11 @@ const _callableReasons = {
   'missing_fields': 'فيه بيانات ناقصة في الطلب. اقفل الشاشة وجرّب تاني.',
   'invalid_storage_path': 'الصورة اترفعت في مكان غلط. صوّرها وارفعها تاني.',
   'unknown_doc_type': 'نوع المستند ده مش معروف. حدّث التطبيق وجرّب تاني.',
+  // TAS-451 review: decideSupervisorDocReupload reasons (decision.reason).
+  'caller_not_supervisor': 'حسابك مش مسموحله يبدّل مستندات المناديب.',
+  'delegate_not_active':
+      'المندوب ده مش شغال دلوقتي (مستني مراجعة أو موقوف)، فمش هتقدر تبدّل مستنداته.',
+  'self': 'مش هتقدر تبدّل مستنداتك من هنا.',
 };
 
 /// The text for a reupload / review callable error: the server's Arabic

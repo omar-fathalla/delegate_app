@@ -1093,12 +1093,16 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     Map<String, dynamic> data,
   ) {
     final out = data['checkOutTime'];
+    final checkOutTime = out is Timestamp ? out.toDate() : _trustedNow();
+    // TAS-451 review: the check-out already landed; an old log without
+    // `timestamp` must not turn into «attendance failed».
+    final inStamp = data['timestamp'];
     return AttendanceModel(
       id: attendanceId,
       userId: (data['delegateId'] ?? data['userId'] ?? '').toString(),
       organizationId: organizationId,
-      checkInTime: (data['timestamp'] as Timestamp).toDate(),
-      checkOutTime: out is Timestamp ? out.toDate() : _trustedNow(),
+      checkInTime: inStamp is Timestamp ? inStamp.toDate() : checkOutTime,
+      checkOutTime: checkOutTime,
       latitude: (data['location']?['latitude'] as num?)?.toDouble() ?? 0.0,
       longitude: (data['location']?['longitude'] as num?)?.toDouble() ?? 0.0,
       branchName: data['branchName'],

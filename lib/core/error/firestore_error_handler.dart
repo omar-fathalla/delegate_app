@@ -33,6 +33,17 @@ bool _defaultHasAuthUser() {
 ///   throwUnexpectedFailure('حدث خطأ غير متوقع.');
 /// }
 /// ```
+/// Codes [throwFirestoreFailure] turns into their own message. Anything
+/// else falls to the generic `[رمز الخطأ: …]` text, which attendance
+/// replaces with a problem number (TAS-451). Keep in step with the branches
+/// below; a test checks each code here has its own message.
+const kFirestoreCodesWithMessage = {
+  'permission-denied',
+  'unavailable',
+  'network-request-failed',
+  'deadline-exceeded',
+};
+
 Never throwFirestoreFailure(FirebaseException e, String message) {
   if (e.code == 'permission-denied') {
     if (!firestoreHasAuthUser()) {

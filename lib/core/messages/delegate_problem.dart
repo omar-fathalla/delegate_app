@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/services/crashlytics_service.dart';
@@ -46,17 +47,7 @@ DelegateProblemFailure attendanceUnexpected(
   );
 }
 
-/// Codes [throwFirestoreFailure] already turns into a clear message
-/// (permissions, no network, slow network). Any other code would show the
-/// raw `[رمز الخطأ: …]` text, so attendance gives a problem number instead
-/// (TAS-451 review, Codex 1).
-const _classifiedFirestoreCodes = {
-  'permission-denied',
-  'unavailable',
-  'network-request-failed',
-  'deadline-exceeded',
-};
-
-/// True when [code] has its own message in throwFirestoreFailure.
+/// True when [code] has its own message in throwFirestoreFailure (the one
+/// list lives next to it: [kFirestoreCodesWithMessage]).
 bool isClassifiedFirestoreCode(String code) =>
-    _classifiedFirestoreCodes.contains(code);
+    kFirestoreCodesWithMessage.contains(code);
