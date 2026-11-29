@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import {cardsFrom, companySupervisorDocs, isDenial, parseScope} from "./supervisor_cards_logic";
+import {COMPANY_SUPERVISOR_ROLES} from "./branch_location_report_notify_logic";
 import {callerDelegateId} from "./caller_delegate_id";
 
 /**
@@ -24,10 +25,14 @@ export const getMySupervisorCards = functions
     if (isDenial(scope)) {
       throw new functions.https.HttpsError(scope.code, scope.message, {reason: scope.reason});
     }
+    // Role filter in the query (Grok review 2): a company's users include its
+    // delegates, so a limit before the role filter could drop the supervisor.
     const users = admin.firestore().collection("users");
     const [byUid, byId] = await Promise.all([
-      users.where("companyUID", "==", scope.companyUID).limit(50).get(),
-      users.where("companyId", "==", scope.companyUID).limit(50).get(),
+      users.where("companyUID", "==", scope.companyUID)
+        .where("role", "in", COMPANY_SUPERVISOR_ROLES).limit(50).get(),
+      users.where("companyId", "==", scope.companyUID)
+        .where("role", "in", COMPANY_SUPERVISOR_ROLES).limit(50).get(),
     ]);
     const staff = companySupervisorDocs(
       [...byUid.docs, ...byId.docs].map((d) => ({id: d.id, data: d.data()})),
