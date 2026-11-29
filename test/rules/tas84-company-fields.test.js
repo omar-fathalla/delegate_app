@@ -63,10 +63,14 @@ describe("company admin on its own company doc", () => {
     assertDeniedByRule(updateDoc(co(as("admin-a")), {commercialRegisterNumber: "123", updatedAt: serverTimestamp()})));
   test("cannot write its tax card number", () =>
     assertDeniedByRule(updateDoc(co(as("admin-a")), {taxCardNumber: "456", updatedAt: serverTimestamp()})));
-  test("still renames and resubmits (Pending / Action Required)", async () => {
+  test("still renames the company", async () => {
     await assertSucceeds(updateDoc(co(as("admin-a")), {name: "Fake Renamed"}));
-    await assertSucceeds(updateDoc(co(as("admin-a")), {status: "Action Required", updatedAt: serverTimestamp()}));
-    await assertSucceeds(updateDoc(co(as("admin-a")), {status: "Pending", updatedAt: serverTimestamp()}));
+  });
+  test("TAS-522: never changes the status (no resubmit any more)", async () => {
+    // The seed is "Action Required": every one of these is a real change.
+    await assertDeniedByRule(updateDoc(co(as("admin-a")), {status: "Suspended", updatedAt: serverTimestamp()}));
+    await assertDeniedByRule(updateDoc(co(as("admin-a")), {status: "Pending", updatedAt: serverTimestamp()}));
+    await assertDeniedByRule(updateDoc(co(as("admin-a")), {status: "Active", updatedAt: serverTimestamp()}));
   });
 });
 
@@ -88,5 +92,22 @@ describe("org admin keeps the billing and approval writes", () => {
       documentUrls: {commercialRegister: "new-cr", taxCard: "new-tc"}, updatedAt: serverTimestamp(),
     }));
     await assertSucceeds(updateDoc(co(as("superadmin")), {"documentUrls.taxCard": "sa-tc", taxCardNumber: "TC-3"}));
+  });
+});
+
+describe("TAS-522: a company is created Active", () => {
+  const fresh = (db, id) => doc(db, `organizations/${ORG}/companies/${id}`);
+  const base = {name: "Fake New Co", organizationUID: ORG, fake: true};
+  test("the org admin creates it Active, never Pending", async () => {
+    await assertSucceeds(setDoc(fresh(as("orgadmin"), "tas522-active"), {...base, status: "Active"}));
+    await assertDeniedByRule(setDoc(fresh(as("orgadmin"), "tas522-pending"), {...base, status: "Pending"}));
+    await assertDeniedByRule(setDoc(fresh(as("orgadmin"), "tas522-nostatus"), base));
+  });
+  test("a company admin cannot create a company", async () => {
+    await assertDeniedByRule(setDoc(fresh(as("admin-a"), "tas522-ca"), {...base, status: "Active"}));
+  });
+  test("the org admin can still suspend or reactivate it", async () => {
+    await assertSucceeds(updateDoc(co(as("orgadmin")), {status: "Suspended", updatedAt: serverTimestamp()}));
+    await assertSucceeds(updateDoc(co(as("orgadmin")), {status: "Active", updatedAt: serverTimestamp()}));
   });
 });

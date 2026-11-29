@@ -284,6 +284,25 @@ describe("storage.rules", () => {
     await assertSucceeds(getBytes(path(hrA, "feedback_screenshots/feedback_dlgA_conflict.png")));
   });
 
+  test("TAS-522: company documents stay readable, but no client uploads, overwrites or deletes them", async () => {
+    const caA = storage("supA");
+    const hrA = storage("hrA");
+    const old = "organizations/o1/companies/coA/documents/taxCard/old.png";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await uploadBytes(ref(ctx.storage(), old), bytes);
+    });
+    await assertSucceeds(getBytes(path(caA, old)));
+    await assertSucceeds(getBytes(path(hrA, old)));
+    await assertFails(uploadBytes(path(caA, "organizations/o1/companies/coA/documents/taxCard/new.png"), bytes));
+    await assertFails(uploadBytes(path(caA, "organizations/o1/companies/coA/documents/commercialRegister/new.png"), bytes));
+    await assertFails(uploadBytes(path(caA, old), bytes));
+    await assertFails(deleteObject(path(caA, old)));
+    await assertFails(deleteObject(path(hrA, old)));
+    // Other company folders keep working as before.
+    await assertSucceeds(uploadBytes(path(caA, "organizations/o1/companies/coA/other/tas522.txt"), bytes));
+    await assertSucceeds(deleteObject(path(caA, "organizations/o1/companies/coA/other/tas522.txt")));
+  });
+
   test("penalty evidence is company-scoped for new uploads; legacy stays readable", async () => {
     const hrA = storage("hrA");
     const hrB = storage("hrB");

@@ -162,8 +162,8 @@ describe("TAS-59 company requests, private label, company doc", () => {
     await assertDeniedByRule(updateDoc(doc(as("admin-a"), `organizations/${ORG}/companyRequests/cr-b`), {status: "approved"}));
     await assertDeniedByRule(deleteDoc(doc(as("admin-a"), `organizations/${ORG}/companyRequests/cr-b`)));
   });
-  test("company B admin still updates its own request", async () => {
-    await assertSucceeds(updateDoc(doc(as("admin-b"), `organizations/${ORG}/companyRequests/cr-b`), {status: "pending", updatedAt: serverTimestamp()}));
+  test("TAS-522: company B admin cannot write its own request either (requests are gone)", async () => {
+    await assertDeniedByRule(updateDoc(doc(as("admin-b"), `organizations/${ORG}/companyRequests/cr-b`), {status: "pending", updatedAt: serverTimestamp()}));
   });
   test("a delegate cannot edit its own audit (e.g. approve it)", async () => {
     await assertDeniedByRule(updateDoc(doc(delegate(), `organizations/${ORG}/private_label_audits/au-1`), {reviewStatus: "approved"}));
