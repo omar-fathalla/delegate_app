@@ -162,3 +162,22 @@ test("TAS-23: a users doc role without a matching claim grants nothing", async (
   assert.equal(await code(fn.createStaffUser.run({...base, email: "forged3@e.com"},
     ctx("forged", {role: "company-admin", orgId: "o1", companyId: "c9"}))), "out_of_scope");
 });
+
+// TAS-572: the account's own owner (signed in with its password) is not
+// counted against the per-IP window; any other signed-in account is.
+test("staffPhoneLookup: 21 owner lookups pass, 21 from a self-registered account hit rate_limited", async () => {
+  await db.doc("users/tas572-hr").set({role: "hr", email: "tas572-hr@example.com",
+    phoneNumber: "01000572001", organizationUID: "o1", companyUID: "c1"});
+  const owner = {auth: {uid: "tas572-hr", token: {email: "tas572-hr@example.com", firebase: {sign_in_provider: "password"}}},
+    rawRequest: {headers: {"x-forwarded-for": "198.51.100.72"}}};
+  for (let i = 0; i < 21; i++) {
+    const r = await fn.staffPhoneLookup.run({phone: "01000572001"}, owner);
+    assert.equal(r.uid, "tas572-hr", `owner call ${i + 1}`);
+  }
+  const selfReg = {auth: {uid: "self-reg", token: {email: "attacker@example.com", firebase: {sign_in_provider: "password"}}},
+    rawRequest: {headers: {"x-forwarded-for": "198.51.100.73"}}};
+  const seen = [];
+  for (let i = 0; i < 21; i++) seen.push(await code(fn.staffPhoneLookup.run({phone: "01000572001"}, selfReg)));
+  assert.deepEqual(seen.slice(0, 20), Array(20).fill("ok"));
+  assert.equal(seen[20], "rate_limited");
+});
