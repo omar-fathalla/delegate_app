@@ -178,6 +178,61 @@ void main() {
     expect(sent!['title'], 'تأخير عن الوردية');
   });
 
+  // TAS-580: a retry after a slow reply sends the same requestId (one
+  // penalty on the server); an edit after a failed try is a new request.
+  testWidgets('retry keeps the requestId, an edit makes a new one', (
+    tester,
+  ) async {
+    final sent = <Map<String, dynamic>>[];
+    var fail = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SupervisorPenaltySheet(
+            delegate: _d(),
+            supervisor: sup,
+            submitOverride: (p) async {
+              sent.add(Map.of(p));
+              if (fail) {
+                throw FirebaseFunctionsException(
+                  code: 'deadline-exceeded',
+                  message: 'DEADLINE_EXCEEDED',
+                );
+              }
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const Key('supervisor_penalty_title')),
+      'تأخير',
+    );
+    await tester.enterText(
+      find.byKey(const Key('supervisor_penalty_amount')),
+      '100',
+    );
+    await tester.tap(find.byKey(const Key('supervisor_penalty_submit')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('supervisor_penalty_submit')));
+    await tester.pump();
+    expect(sent, hasLength(2));
+    final id = sent[0]['requestId'] as String;
+    expect(id, matches(RegExp(r'^[A-Za-z0-9_-]{6,128}$')));
+    expect(sent[1]['requestId'], id);
+
+    await tester.enterText(
+      find.byKey(const Key('supervisor_penalty_amount')),
+      '50',
+    );
+    fail = false;
+    await tester.tap(find.byKey(const Key('supervisor_penalty_submit')));
+    await tester.pump();
+    expect(sent, hasLength(3));
+    expect(sent[2]['requestId'], isNot(id));
+    expect(sent[2]['fineAmount'], 50);
+  });
+
   test('error text per callable code (TAS-567)', () {
     String msg(String code, [String message = '']) =>
         supervisorPenaltyErrorMessage(
@@ -209,6 +264,14 @@ void main() {
     expect(msg('internal', 'INTERNAL'), unsure);
     expect(msg('unknown'), unsure);
     expect(msg('permission-denied'), 'تعذر تسجيل الجزاء.');
+    // TAS-580: same request with other data, Arabic text from the server.
+    expect(
+      msg(
+        'failed-precondition',
+        'الجزاء ده اتسجل قبل كده ببيانات تانية. راجع جزاءات المندوب قبل ما تسجل جزاء جديد.',
+      ),
+      'الجزاء ده اتسجل قبل كده ببيانات تانية. راجع جزاءات المندوب قبل ما تسجل جزاء جديد.',
+    );
     for (final code in [
       'unavailable',
       'deadline-exceeded',
