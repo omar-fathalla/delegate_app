@@ -13,6 +13,7 @@
  * recipient; only company staff (supervisor / company admin roles) are.
  */
 import type * as admin from "firebase-admin";
+import {isActiveStaff} from "./staff_status";
 
 export const SUPERVISOR_BROADCAST_PREFIX = "supervisor_";
 
@@ -32,20 +33,24 @@ export function isCompanySupervisorRole(role: unknown): boolean {
   return r.includes("supervisor") || r.includes("admin");
 }
 
-export interface SupervisorSources {
-  staffUsers: Array<{uid: string; role?: unknown; status?: unknown}>;
-}
+export interface StaffUser {uid: string; role?: unknown; status?: unknown; isActive?: unknown}
 
-const INACTIVE = new Set(["suspended", "rejected", "deleted", "inactive", "disabled"]);
-const active = (status: unknown) => !INACTIVE.has(String(status ?? "").trim().toLowerCase());
+export interface SupervisorSources {
+  staffUsers: Array<StaffUser>;
+}
 
 /** Unique recipient uids: active company supervisor/admin staff only. */
 export function supervisorRecipientUids(src: SupervisorSources): string[] {
   const out = new Set<string>();
   for (const u of src.staffUsers) {
-    if (u.uid && isCompanySupervisorRole(u.role) && active(u.status)) out.add(u.uid);
+    if (u.uid && isCompanySupervisorRole(u.role) && isActiveStaff(u)) out.add(u.uid);
   }
   return Array.from(out);
+}
+
+/** The fields the push needs from a `users` doc (TAS-485: isActive too). */
+export function staffUserFrom(uid: string, get: (field: string) => unknown): StaffUser {
+  return {uid, role: get("role"), status: get("status"), isActive: get("isActive")};
 }
 
 /** Loads the company's staff users for [companyId]. */
@@ -58,9 +63,9 @@ export async function loadSupervisorSources(
     users.where("companyUID", "==", companyId).get(),
     users.where("companyId", "==", companyId).get(),
   ]);
-  const staffUsers = new Map<string, {uid: string; role?: unknown; status?: unknown}>();
+  const staffUsers = new Map<string, StaffUser>();
   for (const snap of [byUid, byId]) {
-    for (const doc of snap.docs) staffUsers.set(doc.id, {uid: doc.id, role: doc.get("role"), status: doc.get("status")});
+    for (const doc of snap.docs) staffUsers.set(doc.id, staffUserFrom(doc.id, (k) => doc.get(k)));
   }
   return {staffUsers: Array.from(staffUsers.values())};
 }
