@@ -398,14 +398,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           submitBatch.set(pendingRef, pendingDelegateDataFor(orgId, orgName));
         }
         await submitBatch.commit();
-      } on FirebaseException catch (e) {
-        final chains = resolveNames.join('، ');
-        return Left(ServerFailure(
-          'تعذر حفظ المندوب المعلق في السلاسل ($chains): ${e.message ?? e.code}',
-        ));
       } catch (e) {
-        final chains = resolveNames.join('، ');
-        return Left(ServerFailure('تعذر حفظ المندوب المعلق في السلاسل ($chains): $e'));
+        // TAS-509: the batch (request + receipt code + placeholders) fails
+        // as a whole, so the message names no chain.
+        return Left(ServerFailure(submitRequestBatchErrorMessage(e)));
       }
 
       // 8. Notify Technical Support and Super Admins ONLY (Restricted Targeting)
@@ -1982,6 +1978,24 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
 
   /// Returns the first org in [orgIds] that has no companies/{companyUID} doc.
 
+}
+
+/// TAS-509: message for a failed add-delegate submit batch. A Firestore batch
+/// reports one error for all its writes (request, receipt code, pending
+/// placeholders), so the message names no chain and never shows the raw
+/// English exception text; the Firestore code is kept for support.
+String submitRequestBatchErrorMessage(Object error) {
+  if (error is FirebaseException) {
+    final code = error.code;
+    if (code == 'permission-denied') {
+      return 'تعذر إرسال طلب التسجيل: لا توجد صلاحية لحفظ الطلب. تواصل مع الدعم الفني. ($code)';
+    }
+    if (code == 'unavailable' || code == 'deadline-exceeded') {
+      return 'تعذر إرسال طلب التسجيل: تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى. ($code)';
+    }
+    return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى. ($code)';
+  }
+  return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى.';
 }
 
 String _duplicateCheckErrorMessage(FirebaseFunctionsException e) {
