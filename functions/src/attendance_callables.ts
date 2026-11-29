@@ -137,6 +137,9 @@ async function recentLogs(
   return all;
 }
 
+/** TAS-422: qrCheck marks logged for review after a check-in. */
+const QR_REVIEW_MARKS = new Set(["none_offline_qr_mode", "signed_stale", "qr_old_offline", "qr_invalid_offline"]);
+
 export const delegateCheckIn = functions
   .region("us-central1")
   // TAS-372: the app sends a limited-use App Check token; consuming it marks
@@ -166,6 +169,9 @@ export const delegateCheckIn = functions
     const qrProof = parseQrProof(input.qr);
     const key = qrKey();
     const legacyMode = legacyQrMode();
+    // A missing key turns every signed QR into qr_invalid(_offline): say so
+    // in the log before HR sees "bad code" on honest delegates.
+    if (!key) functions.logger.error("delegateCheckIn: ATTENDANCE_QR_KEY is not set");
     const qrChain = isQrAttendanceChain(chainSnap && chainSnap.exists ? chainSnap.data() : null,
       membership?.organizationName);
     const deviceIntegrity = deviceIntegrityOf(context.app);
@@ -225,7 +231,9 @@ export const delegateCheckIn = functions
         distance: result.distanceMeters, branchId: input.branchId});
       fail(result);
     }
-    if (result.qrCheck && result.qrCheck !== "signed" && result.qrCheck !== "legacy" && result.qrCheck !== "none") {
+    // Only the marks HR has to review (none_on_qr_branch is every geofence
+    // check-in at a branch with a printed QR, so it would drown the log).
+    if (result.qrCheck && QR_REVIEW_MARKS.has(result.qrCheck)) {
       functions.logger.info("delegateCheckIn: QR marked for review", {delegateId, qrCheck: result.qrCheck,
         branchId: input.branchId});
     }
