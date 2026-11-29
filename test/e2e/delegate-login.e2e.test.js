@@ -232,3 +232,66 @@ test("subscription_expired on another phone with same national id blocks login",
   // TAS-450 review: the expired profile is on another phone, so no reason.
   assert.equal(r.body.error.inactiveReason, "other");
 });
+
+// TAS-486: if one lookup query fails (missing index, Firestore unavailable),
+// login stops with internal + reason "unavailable" instead of deciding on a
+// partial list, and it does not count as a wrong attempt.
+async function withFailingLookup(field, fn) {
+  const Query = admin.firestore.Query;
+  const original = Query.prototype.get;
+  Query.prototype.get = function patchedGet(...args) {
+    const filters = (this._queryOptions && this._queryOptions.filters) || [];
+    if (filters.some((f) => f.field && f.field.formattedName === field)) {
+      const err = new Error("9 FAILED_PRECONDITION: The query requires an index.");
+      err.code = 9;
+      return Promise.reject(err);
+    }
+    return original.apply(this, args);
+  };
+  try {
+    return await fn();
+  } finally {
+    Query.prototype.get = original;
+  }
+}
+
+test("TAS-486: a failed national ID lookup refuses login (fail closed), no attempt counted", async () => {
+  const fs = admin.firestore();
+  const loginPhone = "01066665555";
+  const suspendedPhone = "01022221111";
+  const sharedNid = "29006665554433";
+  await fs.doc("organizations/o5/companies/c5").set({name: "C5"});
+  await fs.doc("organizations/o5/companies/c5/delegates/e2e-486-active").set({
+    phoneNumber: loginPhone, nationalityID: sharedNid, organizationUID: "o5", companyUID: "c5",
+    status: "active", fullName: "486 Active",
+  });
+  await fs.doc("organizations/o6/companies/c6").set({name: "C6"});
+  // Only reachable through the national_id lookup (other phone, other field).
+  await fs.doc("organizations/o6/companies/c6/delegates/e2e-486-suspended").set({
+    phone: suspendedPhone, national_id: sharedNid, organizationUID: "o6", companyUID: "c6",
+    status: "suspended", statusReason: "admin_suspend", fullName: "486 Suspended",
+  });
+  const rateDocs = async () => (await fs.collection("delegate_login_rate_limits").get())
+    .docs.map((d) => JSON.stringify([d.id, d.data()])).sort();
+  const before = await rateDocs();
+
+  const failed = await withFailingLookup("national_id", () => callLogin({
+    phone: loginPhone, nationalId: sharedNid, deviceId: "e2e-device-486", deviceModel: "E2E",
+  }));
+  assert.notEqual(failed.status, 200, JSON.stringify(failed.body));
+  assert.equal(failed.body.error.status, "internal");
+  assert.equal(failed.body.error.reason, "unavailable");
+  assert.deepEqual(await rateDocs(), before);
+
+  const phoneFailed = await withFailingLookup("phoneNumber", () => callLogin({
+    phone: loginPhone, nationalId: sharedNid, deviceId: "e2e-device-486", deviceModel: "E2E",
+  }));
+  assert.equal(phoneFailed.body.error && phoneFailed.body.error.reason, "unavailable");
+  assert.deepEqual(await rateDocs(), before);
+
+  // With every lookup working, the suspended profile is found and blocks.
+  const normal = await callLogin({
+    phone: loginPhone, nationalId: sharedNid, deviceId: "e2e-device-486", deviceModel: "E2E",
+  });
+  assert.equal(normal.body.error && normal.body.error.reason, "account_inactive");
+});
