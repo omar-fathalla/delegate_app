@@ -101,11 +101,17 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       (tasks) => _withMine(event.organizationId, tasks),
     );
     // TAS-496: the handlers run concurrently. Build on the list as it is
-    // now (a save may have changed a task meanwhile), and drop this page if
-    // a refresh or a filter change replaced the list while it loaded.
+    // now (a save may have changed a task meanwhile), and drop this page
+    // (or its failure) if a refresh or a filter change replaced the list
+    // while it loaded. TAS-498: also when the list now ends at another
+    // cursor (a refresh, then a newer page load started): this page belongs
+    // after the old end. A refresh that ends at the same cursor keeps this
+    // page on purpose: it was fetched after that same cursor, so nothing is
+    // repeated, and the newer load is then dropped by this same check.
     final now = state;
     if (now is! DelegateTasksLoaded ||
         !now.isLoadingMore ||
+        now.lastDoc != currentState.lastDoc ||
         now.statusFilter != currentState.statusFilter) {
       return;
     }
@@ -242,7 +248,9 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
   /// one from before the save started:
   /// - now a list: that list (a page may have loaded meanwhile);
   /// - now loading (a refresh): nothing, the load brings its own state;
-  /// - now a success or another failed save: the list from before;
+  /// - now a success or another failed save: the list from before (it can be
+  ///   stale for a moment: the screen reloads the list on every success,
+  ///   so keep that reload, TAS-498);
   /// - anything else (a failed load): left as it is.
   void _saveFailed(
     Emitter<DelegateTasksState> emit,
