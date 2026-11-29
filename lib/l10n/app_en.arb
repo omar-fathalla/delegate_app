@@ -1736,6 +1736,18 @@
   },
   "attEarlyCheckOutConfirm": "Yes, check out",
   "attEarlyCheckOutCancel": "Stay checked in",
+  "attOutsideCheckOutTitle": "You are away from the branch",
+  "attOutsideCheckOutBody": "Your check-out will be saved, but your supervisor will see it was outside the branch ({meters} m).",
+  "@attOutsideCheckOutBody": {
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "attOutsideCheckOutBodyNoDistance": "Your check-out will be saved, but your supervisor will see it was outside the branch.",
+  "attOutsideCheckOutConfirm": "Check out",
+  "attOutsideCheckOutCancel": "Cancel",
   "attLocationUnavailable": "Couldn't get your location. Turn on GPS.",
   "attInsideBranchWithDistance": "You are within range of {branch} ({meters} m)",
   "@attInsideBranchWithDistance": {
@@ -2775,6 +2787,8 @@
   "delegateMsgServerDownBody": "It's not you. Try again in a minute",
   "delegateMsgSlowNetworkTitle": "Slow connection",
   "delegateMsgSlowNetworkBody": "Wait a few seconds and try again",
+  "delegateMsgPendingReviewTitle": "Your account is still under review",
+  "delegateMsgPendingReviewBody": "Your company added you and the administration is still reviewing your papers. You will get a notification once it is active",
   "delegateMsgSuspendedTitle": "Your account is suspended",
   "delegateMsgSuspendedBody": "The administration suspended your account. Ask your supervisor for the reason",
   "delegateMsgSubscriptionExpiredTitle": "Your company's subscription ended",

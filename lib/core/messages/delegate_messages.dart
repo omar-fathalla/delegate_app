@@ -26,6 +26,9 @@ enum DelegateMessage {
   /// 10.3: timeout.
   slowNetwork,
 
+  /// 1.4: the registration is still being reviewed (`pending`).
+  pendingReview,
+
   /// 1.5: suspended by the administration (`admin_suspend`).
   suspended,
 
@@ -124,6 +127,12 @@ DelegateMessageText delegateMessageText(
         body: l.delegateMsgSlowNetworkBody,
         actions: const [retry],
       );
+    case DelegateMessage.pendingReview:
+      return DelegateMessageText(
+        title: l.delegateMsgPendingReviewTitle,
+        body: l.delegateMsgPendingReviewBody,
+        actions: const [supervisor],
+      );
     case DelegateMessage.suspended:
       return DelegateMessageText(
         title: l.delegateMsgSuspendedTitle,
@@ -198,6 +207,17 @@ DelegateMessage? delegateMessageForAuthCode(String? code) {
       return DelegateMessage.serverDown;
     case 'account_inactive':
       return DelegateMessage.accountStopped;
+    // TAS-450: the reason from delegateLoginV2 (details.inactiveReason).
+    case 'account_pending':
+      return DelegateMessage.pendingReview;
+    case 'account_suspended':
+      return DelegateMessage.suspended;
+    case 'subscription_expired':
+      return DelegateMessage.subscriptionExpired;
+    case 'billing_cycle_reset':
+      return DelegateMessage.billingCycleReset;
+    case 'account_rejected':
+      return DelegateMessage.rejected;
     case 'invalid_device':
       return DelegateMessage.deviceUnreadable;
     case 'permission_denied':
@@ -213,21 +233,41 @@ DelegateMessage? delegateMessageForAuthCode(String? code) {
 /// decides whether the delegate is held, the holds or the legacy
 /// `statusReason` only pick the message).
 DelegateMessage heldDelegateMessage(Map<String, dynamic>? data) {
+  // TAS-450 review: the same order as the server (delegateLoginV2
+  // INACTIVE_REASON_PRIORITY / holds.ts HOLD_PRIORITY), so a delegate sees
+  // one reason when signed out and when signing in again.
   final holds = data?['holds'];
   final keys = holds is Map ? holds.keys.map((k) => '$k').toSet() : <String>{};
-  final reason = (data?['statusReason'] ?? '').toString();
-  if (keys.contains('subscription_expired') ||
-      reason == 'subscription_expired') {
+  final reason = (data?['statusReason'] ?? '')
+      .toString()
+      .trim()
+      .toLowerCase()
+      .replaceAll('-', '_');
+  // Like the server: the holds decide when there are any, otherwise the
+  // legacy statusReason.
+  final known = {
+    'admin_suspend',
+    'subscription_expired',
+    'billing_cycle_reset',
+  };
+  final fromHolds = keys.intersection(known);
+  final picks = fromHolds.isNotEmpty
+      ? fromHolds
+      : {
+          if (const {'suspend', 'admin_suspend', 'manual'}.contains(reason))
+            'admin_suspend',
+          if (reason == 'subscription_expired') 'subscription_expired',
+          if (reason == 'billing_cycle_reset') 'billing_cycle_reset',
+        };
+  if (picks.contains('admin_suspend')) return DelegateMessage.suspended;
+  if (picks.contains('subscription_expired')) {
     return DelegateMessage.subscriptionExpired;
   }
-  if (keys.contains('billing_cycle_reset') || reason == 'billing_cycle_reset') {
+  if (picks.contains('billing_cycle_reset')) {
     return DelegateMessage.billingCycleReset;
   }
   if ((data?['status'] ?? '').toString().trim().toLowerCase() == 'rejected') {
     return DelegateMessage.rejected;
-  }
-  if (keys.contains('admin_suspend') || reason == 'suspend') {
-    return DelegateMessage.suspended;
   }
   return DelegateMessage.accountStopped;
 }

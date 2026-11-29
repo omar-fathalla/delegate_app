@@ -63,9 +63,33 @@ class DelegateCredentialsFailure extends AuthFailure {
 }
 
 /// The delegate exists but is pending, blocked, suspended, or rejected.
+///
+/// [code] is `account_inactive` when the reason is unknown, or one of the
+/// codes from [delegateInactiveCodeFor] (TAS-450).
 class DelegateAccountInactiveFailure extends AuthFailure {
-  const DelegateAccountInactiveFailure([String message = ''])
-    : super(message, 'account_inactive');
+  const DelegateAccountInactiveFailure([
+    super.message = '',
+    super.code = 'account_inactive',
+  ]);
+}
+
+/// TAS-450: `details.inactiveReason` from `delegateLoginV2` to a stable
+/// failure code. Unknown or missing reasons keep `account_inactive`.
+String delegateInactiveCodeFor(Object? inactiveReason) {
+  switch (inactiveReason) {
+    case 'admin_suspend':
+      return 'account_suspended';
+    case 'subscription_expired':
+      return 'subscription_expired';
+    case 'billing_cycle_reset':
+      return 'billing_cycle_reset';
+    case 'rejected':
+      return 'account_rejected';
+    case 'pending_review':
+      return 'account_pending';
+    default:
+      return 'account_inactive';
+  }
 }
 
 class DelegateRateLimitFailure extends AuthFailure {

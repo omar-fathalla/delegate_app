@@ -1,5 +1,11 @@
 import * as crypto from "crypto";
 import {isDeletedDelegateStatus} from "./delegate_identity";
+import {
+  canonicalStatus,
+  inferHoldsFromStatusReason,
+  parseHolds,
+  statusReasonFromHolds,
+} from "./holds";
 
 /**
  * Pure helpers for delegateLoginV2.
@@ -75,11 +81,58 @@ export interface DelegateCandidate {
   hasIdentity?: boolean;
 }
 
+/**
+ * TAS-450: why a delegate cannot sign in. Sent as `details.inactiveReason`
+ * next to `reason: "account_inactive"` (kept for older app builds).
+ * Highest priority first.
+ */
+export const INACTIVE_REASON_PRIORITY = [
+  "admin_suspend",
+  "subscription_expired",
+  "billing_cycle_reset",
+  "rejected",
+  "pending_review",
+  "other",
+] as const;
+
+export type InactiveReason = typeof INACTIVE_REASON_PRIORITY[number];
+
+/**
+ * One profile's reason. Holds first, then the legacy statusReason: the app
+ * picks its message the same way (heldDelegateMessage), so both agree even
+ * when a shadow hold and statusReason differ.
+ */
+export function inactiveReasonForCandidate(candidate: DelegateCandidate): InactiveReason {
+  const status = canonicalStatus(candidate.status);
+  if (status === "suspended") {
+    const fromHolds = statusReasonFromHolds(parseHolds(candidate.holds));
+    const key = fromHolds ??
+      statusReasonFromHolds(inferHoldsFromStatusReason(status, candidate.statusReason, "", ""));
+    if (key && (INACTIVE_REASON_PRIORITY as readonly string[]).includes(key)) {
+      return key as InactiveReason;
+    }
+    return "admin_suspend";
+  }
+  if (status === "rejected") return "rejected";
+  if (status === "pending") return "pending_review";
+  return "other";
+}
+
+/** The most important reason among the profiles that block sign-in. */
+export function pickInactiveReason(candidates: DelegateCandidate[]): InactiveReason {
+  let best = INACTIVE_REASON_PRIORITY.length - 1;
+  for (const candidate of candidates) {
+    const rank = INACTIVE_REASON_PRIORITY.indexOf(inactiveReasonForCandidate(candidate));
+    if (rank >= 0 && rank < best) best = rank;
+  }
+  return INACTIVE_REASON_PRIORITY[best];
+}
+
 export type CandidateDecision =
   | { outcome: "ok"; primary: DelegateCandidate; ids: string[] }
   | { outcome: "not_found" }
   | { outcome: "bad_credentials" }
-  | { outcome: "inactive"; idReview?: boolean }
+  | { outcome: "inactive"; idReview?: boolean; inactiveReason: InactiveReason }
   /** Only ghost docs matched: the profile no longer exists. */
   | { outcome: "profile_missing" }
   /** Every real match has a deleted status. */
@@ -327,8 +380,12 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
   // delegate was deleted) is never a sign-in profile.
   const real = matched.filter((candidate) => candidate.hasIdentity !== false);
   if (real.length === 0) return { outcome: "profile_missing" };
-  if (real.some((candidate) => isGlobalLoginBlockedProfile(candidate))) {
-    return { outcome: "inactive" };
+  const globalBlocks = real.filter((candidate) => isGlobalLoginBlockedProfile(candidate));
+  if (globalBlocks.length > 0) {
+    // A suspended profile on another phone blocks sign-in but gives no
+    // reason: holding the national ID alone must not reveal why (review).
+    const samePhone = globalBlocks.filter((candidate) => candidate.phoneMatchesLogin !== false);
+    return { outcome: "inactive", inactiveReason: pickInactiveReason(samePhone) };
   }
   const live = real.filter((candidate) => !isDeletedDelegateStatus(candidate.status));
   if (live.length === 0) return { outcome: "deleted" };
@@ -341,7 +398,15 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
     const idReview = live.some((candidate) =>
       String(candidate.status ?? "").trim().toLowerCase() === "pending" &&
       candidate.statusReason === "supervisor_id_reupload");
-    return idReview ? { outcome: "inactive", idReview: true } : { outcome: "inactive" };
+    // Only profiles on the login phone explain the refusal; a profile found
+    // by national ID on another phone gives no reason ("other").
+    const denied = live.filter(
+      (candidate) => candidate.phoneMatchesLogin !== false && isLoginDenied(candidate.status),
+    );
+    const inactiveReason = pickInactiveReason(denied);
+    return idReview ?
+      { outcome: "inactive", idReview: true, inactiveReason } :
+      { outcome: "inactive", inactiveReason };
   }
   const primary = selectPrimaryDelegate(allowed);
   const ids = allowed.map((candidate) => candidate.id).sort();

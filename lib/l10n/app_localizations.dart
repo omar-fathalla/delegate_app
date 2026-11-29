@@ -3470,6 +3470,36 @@ abstract class AppLocalizations {
   /// **'Stay checked in'**
   String get attEarlyCheckOutCancel;
 
+  /// No description provided for @attOutsideCheckOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are away from the branch'**
+  String get attOutsideCheckOutTitle;
+
+  /// No description provided for @attOutsideCheckOutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your check-out will be saved, but your supervisor will see it was outside the branch ({meters} m).'**
+  String attOutsideCheckOutBody(int meters);
+
+  /// No description provided for @attOutsideCheckOutBodyNoDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Your check-out will be saved, but your supervisor will see it was outside the branch.'**
+  String get attOutsideCheckOutBodyNoDistance;
+
+  /// No description provided for @attOutsideCheckOutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Check out'**
+  String get attOutsideCheckOutConfirm;
+
+  /// No description provided for @attOutsideCheckOutCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get attOutsideCheckOutCancel;
+
   /// No description provided for @attLocationUnavailable.
   ///
   /// In en, this message translates to:
@@ -6287,6 +6317,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wait a few seconds and try again'**
   String get delegateMsgSlowNetworkBody;
+
+  /// No description provided for @delegateMsgPendingReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is still under review'**
+  String get delegateMsgPendingReviewTitle;
+
+  /// No description provided for @delegateMsgPendingReviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your company added you and the administration is still reviewing your papers. You will get a notification once it is active'**
+  String get delegateMsgPendingReviewBody;
 
   /// No description provided for @delegateMsgSuspendedTitle.
   ///

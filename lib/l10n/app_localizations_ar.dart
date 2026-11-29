@@ -1919,6 +1919,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get attEarlyCheckOutCancel => 'لأ، خليني حاضر';
 
   @override
+  String get attOutsideCheckOutTitle => 'إنت بعيد عن الفرع';
+
+  @override
+  String attOutsideCheckOutBody(int meters) {
+    return 'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع ($meters متر).';
+  }
+
+  @override
+  String get attOutsideCheckOutBodyNoDistance =>
+      'انصرافك هيتسجل، بس هيظهر للمشرف إنه من برّه الفرع.';
+
+  @override
+  String get attOutsideCheckOutConfirm => 'انصراف';
+
+  @override
+  String get attOutsideCheckOutCancel => 'إلغاء';
+
+  @override
   String get attLocationUnavailable => 'تعذّر تحديد موقعك. فعّل GPS.';
 
   @override
@@ -3576,6 +3594,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get delegateMsgSlowNetworkBody => 'استنى ثواني وجرّب تاني';
+
+  @override
+  String get delegateMsgPendingReviewTitle => 'حسابك لسه بيتراجع';
+
+  @override
+  String get delegateMsgPendingReviewBody =>
+      'الشركة ضافتك، والإدارة لسه بتراجع ورقك. هيوصلك إشعار أول ما يتفعّل';
 
   @override
   String get delegateMsgSuspendedTitle => 'حسابك موقوف';

@@ -31,7 +31,11 @@ fun loadDevMapsAndroidKey(): String? {
 
 android {
     namespace = "com.tashil.delegate"
-    compileSdk = flutter.compileSdkVersion
+    // TAS-468: flutter_local_notifications 23 / androidx.core 1.19 need
+    // compileSdk 37 (AAR metadata). compileSdk only picks the API stubs we
+    // build against; it does not change runtime behaviour. targetSdk below
+    // stays on Flutter's value.
+    compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
