@@ -11,6 +11,7 @@ import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/features/marketing/data/datasources/branch_attendance_query.dart';
 import 'package:delegate_app/features/marketing/data/services/delegate_profile_cache.dart';
 import 'package:delegate_app/features/marketing/data/services/real_test_metrics.dart';
+import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 
 abstract class MarketingRemoteDataSource {
@@ -87,10 +88,22 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   final FirebaseFirestore firestore;
   final DelegateProfileCache? profileCache;
 
+  /// TAS-484: [marketingCompanyScope] of the signed-in user (null = chain).
+  final String? Function()? companyScope;
+
   MarketingRemoteDataSourceImpl({
     required this.firestore,
     this.profileCache,
+    this.companyScope,
   });
+
+  /// TAS-484: a company-bound account queries its own company only; another
+  /// company is blocked (empty list) instead of a permission-denied query.
+  DelegateQueryTarget _delegateTarget(String? companyUID) =>
+      DelegateQueryTarget.resolve(
+        requested: companyUID,
+        scope: companyScope?.call(),
+      );
 
   /// التطبيع الموحد لأسماء الفروع لمنع أي فقدان في السجلات بسبب الهمزات والمسافات
   /// TAS-335: the favorites' branch ids (from the session branch catalog) and
@@ -269,6 +282,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     String? companyUID,
   ) async {
     try {
+      final target = _delegateTarget(companyUID);
+      if (target.blocked) return const [];
+      companyUID = target.companyUID;
       if (companyUID != null) {
         final snapshot = await firestore
             .collection('organizations')
@@ -303,6 +319,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     String organizationUID,
     String? companyUID,
   ) {
+    final target = _delegateTarget(companyUID);
+    if (target.blocked) return Stream.value(const []);
+    companyUID = target.companyUID;
     final Query<Map<String, dynamic>> query = companyUID != null
         ? firestore
             .collection('organizations')

@@ -59,6 +59,7 @@ import 'package:delegate_app/features/marketing_search/domain/usecases/search_de
 import 'package:delegate_app/features/marketing_search/domain/usecases/search_delegate_by_name.dart';
 import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart';
 import 'package:delegate_app/features/auth/data/repositories/auth_repository_impl.dart';
@@ -540,6 +541,10 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => MarketingRemoteDataSourceImpl(
       firestore: sl(),
       profileCache: sl(),
+      // TAS-484: company-bound marketing stays on its company.
+      companyScope: () => marketingCompanyScope(
+        sl<AuthLocalDataSource>().getCachedDelegateData(),
+      ),
     ),
   );
 
@@ -565,7 +570,13 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
 
   // Data source
   sl.registerLazySingleton<MarketingSearchRemoteDataSource>(
-    () => MarketingSearchRemoteDataSourceImpl(firestore: sl()),
+    () => MarketingSearchRemoteDataSourceImpl(
+      firestore: sl(),
+      // TAS-484: company-bound marketing stays on its company.
+      companyScope: () => marketingCompanyScope(
+        sl<AuthLocalDataSource>().getCachedDelegateData(),
+      ),
+    ),
   );
 
   // ! Features - Penalties

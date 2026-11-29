@@ -118,6 +118,17 @@ return r in staffRoleListGlobal()
 || (allowOrgScoped && org is string && org != '' && org == tOrg && r in staffRoleListOrg())
 || (co is string && co != '' && co == tCo && r in staffRoleListCompany());
 }
+function staffTargetDelegateOk(tOrg, tCo) {
+let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+let r = u.get('role', '');
+let org = u.get('organizationUID', '');
+let co = u.get('companyUID', '');
+let coSet = co is string && co != '';
+return r in staffRoleListGlobal()
+|| (org is string && org != '' && org == tOrg && r in staffRoleListOrg()
+&& (!(r in marketingRoles()) || !coSet || co == tCo))
+|| (coSet && co == tCo && r in staffRoleListCompany());
+}
 function claimString(key) {
 return signedIn() ? rawClaim(key) : '';
 }
@@ -497,6 +508,7 @@ let o = u.get('organizationUID', '');
 let c = u.get('companyUID', '');
 return (r in staffRoleListGlobal())
 || (o != '' && o in orgId && r in staffRoleListOrg()
+&& (!(r in marketingRoles()) || c == '' || c in compId)
 && staffProfileFieldsOk(r))
 || (c != '' && c in compId && (!companyNeedsOrg || o in orgId) && r in [
 'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
@@ -877,8 +889,22 @@ let r = u.get('role', '');
 let org = u.get('organizationUID', '');
 let co = u.get('companyUID', '');
 return r in staffRoleListGlobal()
-|| (org is string && org != '' && org == orgId && r in staffRoleListOrg())
+|| (org is string && org != '' && org == orgId && r in staffRoleListOrg()
+&& (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId))
 || (co is string && co != '' && co == compId && r in companyAdminHrRoles());
+}
+function nestedDelegateStaffReadOk(orgId, compId) {
+let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+let r = u.get('role', '');
+let uOrg = u.get('organizationUID', '');
+let uCo = u.get('companyUID', '');
+let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', '');
+let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
+return r in staffRoleListGlobal()
+|| (co != '' && co == compId
+&& (r in staffRoleListCompany() || r in marketingRoles()))
+|| (org != '' && org == orgId
+&& (r in orgAdminRoleList() || (r in marketingRoles() && co == '')));
 }
 function canReadNestedDelegate(orgId, compId, delegateId) {
 return signedIn() && (
@@ -886,24 +912,7 @@ delegateId == request.auth.uid
 || (request.auth.token.keys().hasAll(['delegateIds'])
 && request.auth.token.delegateIds is list
 && delegateId in request.auth.token.delegateIds)
-|| (staffToken() && (
-staffRole() in [
-'super-admin', 'super_admin', 'superadmin', 'superAdmin',
-'technical_support', 'technical-support', 'technicalSupport',
-'technicalsupport', 'tech_support', 'techsupport'
-]
-|| (callerCompany() != '' && callerCompany() == compId && staffRole() in [
-'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
-'hr', 'company-hr', 'company_hr', 'human_resources',
-'accountant', 'accounting', 'account_admin', 'branches_marketing',
-'branches_marketing_manager', 'branchesMarketingManager',
-'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager'
-])
-|| (callerOrg() == orgId && staffRole() in [
-'organization-admin', 'organization_admin', 'organizationAdmin', 'organizationadmin', 'org-admin',
-'marketing', 'marketing_promotion', 'marketingPromotion', 'marketingpromotion'
-])
-))
+|| (staffToken() && nestedDelegateStaffReadOk(orgId, compId))
 );
 }
 allow read: if signedIn() && canReadNestedDelegate(orgId, compId, delegateId);
@@ -920,7 +929,7 @@ allow update: if delegateOwns(delegateId)
 allow delete: if staffToken() ? nestedDelegateDeleteOk(orgId, compId) : false;
 }
 match /stats/{statId} {
-allow read: if staffToken() && staffTargetOk(orgId, compId, true);
+allow read: if staffToken() && staffTargetDelegateOk(orgId, compId);
 allow write: if false;
 }
 match /requests/{requestId} {
@@ -1449,10 +1458,11 @@ let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', 
 let bm = ['branches_marketing', 'branches_marketing_manager', 'branchesMarketingManager',
 'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager'];
 return r in staffRoleListGlobal()
-|| ((r in staffRoleListOrg() || r == 'org-admin')
+|| ((r in orgAdminRoleList() || (r in marketingRoles() && co == ''))
 && org != '' && resource.data.organizationUID == org)
 || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
-|| (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co);
+|| ((r in staffRoleListCompany() || r in marketingRoles())
+&& co != '' && resource.data.companyUID == co);
 }
 function cgDelegateDeleteOk() {
 return onNestedDelegate() ? false : canManageDelegate();
