@@ -15,6 +15,9 @@
  * It also removes pending requests a failed run left behind (reason
  * «Maestro TAS-410 …»), and refuses to run while the delegate has an open check-in today
  * (journey 2 expects «خارج النطاق», TAS-361), and prints it.
+ * TAS-561 (user decision 2026-11-29): the delegate's organizationName is
+ * filled from organizations/org_dev_test.name when it is empty (only then),
+ * so the home shows the chain chip journey 1 taps.
  *
  *   node scripts/seed-delegate-journey-data.js --project tashil-dev
  *   node scripts/seed-delegate-journey-data.js --project tashil-dev --apply
@@ -57,6 +60,14 @@ async function main() {
 
   const del = await db.doc(`organizations/${ORG}/companies/${CO}/delegates/${DEL}`).get();
   if (!del.exists) throw new Error(`missing fake delegate ${DEL}`);
+
+  if (!String(del.data().organizationName || "").trim()) {
+    const org = await db.doc(`organizations/${ORG}`).get();
+    const name = String((org.data() || {}).name || "").trim();
+    if (!name) throw new Error(`organizations/${ORG} has no name`);
+    await del.ref.update({ organizationName: name });
+    console.log(`filled ${DEL} organizationName «${name}» (was empty, TAS-561)`);
+  }
 
   // An open check-in would turn journey 2 into a check-out; never close it
   // here (that is real attendance data), just stop with a clear reason.

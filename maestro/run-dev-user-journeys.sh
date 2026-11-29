@@ -23,15 +23,17 @@ M31_SERIAL="R58R222H6PX"
 # TAS-550: when the delegate is in more than one chain, the login asks
 # «اختر المؤسسة» and pick-org-delegate.yaml taps this text. Each card shows
 # the chain name and the company name below it (organization_selector_sheet.dart).
-# - M31 (dlg_dev_test_1): the company «إنجايزر تجريبي DEV» (co_dev_test in
-#   org_dev_test), where seed-delegate-journey-data.js writes the journey data.
+# - M31 (dlg_dev_test_1): the chain «منظمة تجريبية DEV» (org_dev_test), where
+#   seed-delegate-journey-data.js writes the journey data. TAS-561: the
+#   company «إنجايزر تجريبي DEV» is on all three of its cards, so it cannot
+#   pick one; the seed fills the chain name on the delegate when empty.
 # - Seed delegates (beta-1, the gate's alpha-1, beta-4): the chain
 #   «Fake Test Organization» (ORG_NAME, hr-web-fake-accounts-lib.js); alpha
 #   also has an autoLink copy in «فتح الله (تجريبي)», never the one to pick.
 if [[ "${MAESTRO_DEVICE_ID:-}" == "$M31_SERIAL" ]]; then
   DELEGATE_PHONE="01500000003"
   DELEGATE_NID="29901015740919"
-  DELEGATE_ORG="إنجايزر تجريبي DEV"
+  DELEGATE_ORG="منظمة تجريبية DEV"
 else
   DELEGATE_PHONE="${TASHIL_MAESTRO_DEV_DELEGATE_PHONE:-01000000018}"
   DELEGATE_NID="${TASHIL_MAESTRO_DEV_DELEGATE_NATIONAL_ID:-00000000000201}"
