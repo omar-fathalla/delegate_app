@@ -267,9 +267,15 @@ service firebase.storage {
     // - accountant and branches-marketing staff of that company;
     // - a delegate token whose own copy in that company is a supervisor.
     // Known gaps (the app falls back to the legacy URL while
-    // write_legacy_storage_urls is on): org-level staff without a company,
-    // a folder with no intent, and a delegate added to a second company
-    // (the intent names the first one).
+    // write_legacy_storage_urls is on; TAS-338 phase c / TAS-447, pinned in
+    // tas331-storage-delegate-docs.test.js KNOWN_GAP): chain-wide readers
+    // (org admin, marketing), a folder with no intent, and a delegate added
+    // to a second company (the intent names the first one).
+    // Known widening (KNOWN_WIDER, since TAS-331): the intent of a request
+    // folder (delegate_documents/{requestId}) names the request's company,
+    // so its accountant / branches marketing read a pending request's ID
+    // images that Firestore (delegateRequestReadOk) does not show them.
+    // TAS-447 moves these roles to the server-written read lists.
     function delegateFolderParityRead(folderId) {
       let intentPath = /databases/(default)/documents/storage_upload_intents/$(folderId);
       return isNonAnonymous() && firestore.exists(intentPath) && (isDelegateToken()
