@@ -66,7 +66,7 @@ for (const n of [5, 8]) {
     const rid = `r-${n}`;
     await seed(rid, {orgs: ["o1", "o2"], docs: n});
     const r = await call({requestId: rid, organizationUIDs: ["o1", "o2"]}, ctx("ts", "technical_support"));
-    assert.deepEqual(r, {ok: true, alreadyApproved: false, activated: 2, flipped: n * 2});
+    assert.deepEqual(r, {ok: true, alreadyApproved: false, activated: 2, flipped: n * 2, stamped: 0});
     const q = (await db.doc(`delegate_requests/${rid}`).get()).data();
     assert.equal(q.status, "approved");
     assert.equal(q.reviewedBy, "Fake TS");
@@ -152,7 +152,7 @@ test("replay after success: ok, alreadyApproved, nothing rewritten", async () =>
   await call({requestId: "r-replay", organizationUIDs: ["o1"]}, c);
   const before = (await db.doc(delPath("o1", "c1", "r-replay")).get()).updateTime;
   const r = await call({requestId: "r-replay", organizationUIDs: ["o1"]}, c);
-  assert.deepEqual(r, {ok: true, alreadyApproved: true, activated: 0, flipped: 0});
+  assert.deepEqual(r, {ok: true, alreadyApproved: true, activated: 0, flipped: 0, stamped: 0});
   const after = (await db.doc(delPath("o1", "c1", "r-replay")).get()).updateTime;
   assert.ok(before.isEqual(after));
 });
@@ -205,7 +205,7 @@ test("mixed new_delegate: placeholders (incl. supervisor copy) are bound to the 
   });
   const c = ctx("ts", "technical_support");
   const r = await call({requestId: rid, organizationUIDs: ["o1", "o2", "o7"]}, c);
-  assert.deepEqual(r, {ok: true, alreadyApproved: false, activated: 3, flipped: 6});
+  assert.deepEqual(r, {ok: true, alreadyApproved: false, activated: 3, flipped: 6, stamped: 0});
   for (const o of ["o1", "o2", "o7"]) {
     const d = (await db.doc(delPath(o, "c1", rid)).get()).data();
     assert.equal(d.status, "active");
@@ -218,7 +218,7 @@ test("mixed new_delegate: placeholders (incl. supervisor copy) are bound to the 
   }
   // Retry after success: nothing rewritten.
   assert.deepEqual(await call({requestId: rid, organizationUIDs: ["o1", "o2", "o7"]}, c),
-    {ok: true, alreadyApproved: true, activated: 0, flipped: 0});
+    {ok: true, alreadyApproved: true, activated: 0, flipped: 0, stamped: 0});
 });
 
 test("entry without the request's path is denied (strict pathMatches)", async () => {
@@ -303,16 +303,25 @@ test("add_organization target already active by autoLink: binding stamped, reque
     nationalIdFrontUrl: "f0", nationalIdBackUrl: "b0", orgCompanyCheck: "ok",
   });
   await db.doc(delPath("o6", "c1", uid)).set({uid, status: "active", companyUID: "c1", organizationUID: "o6",
-    autoLinked: true, fullName: "Fake AutoLinked", documents: pendingDocs(2).map((e) => ({...e, documentStatus: "approved"}))});
+    // autoLink copies approvedRequestId from the source chain (an old registration).
+    autoLinked: true, approvedRequestId: "old-registration", fullName: "Fake AutoLinked", documents: pendingDocs(2).map((e) => ({...e, documentStatus: "approved"}))});
   const before = (await db.doc(delPath("o6", "c1", uid)).get()).data();
   const c = ctx("ts", "technical_support");
   const r = await call({requestId: rid, organizationUIDs: ["o6"]}, c);
-  assert.deepEqual(r, {ok: true, alreadyApproved: false, activated: 1, flipped: 0});
+  assert.deepEqual(r, {ok: true, alreadyApproved: false, activated: 0, flipped: 0, stamped: 1});
   const d = (await db.doc(delPath("o6", "c1", uid)).get()).data();
   assert.equal(d.approvedRequestId, rid);
   assert.equal(d.fullName, "Fake AutoLinked");
   assert.deepEqual(d.documents, before.documents);
   assert.equal((await db.doc(`delegate_requests/${rid}`).get()).data().status, "approved");
   assert.deepEqual(await call({requestId: rid, organizationUIDs: ["o6"]}, c),
-    {ok: true, alreadyApproved: true, activated: 0, flipped: 0});
+    {ok: true, alreadyApproved: true, activated: 0, flipped: 0, stamped: 0});
+});
+
+test("new_delegate on an autoLinked active doc is still refused (no stamp outside add_organization)", async () => {
+  await seed("r-auto-new");
+  await db.doc(delPath("o1", "c1", "r-auto-new")).update({status: "active", autoLinked: true, approvedRequestId: "old"});
+  const r = await code(call({requestId: "r-auto-new", organizationUIDs: ["o1"]}, ctx("ts", "technical_support")));
+  assert.equal(r.reason, "delegate_active_other_request");
+  assert.equal((await db.doc("delegate_requests/r-auto-new").get()).data().status, "pending");
 });

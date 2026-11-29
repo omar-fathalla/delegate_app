@@ -299,6 +299,7 @@ export function planActivation(
   urls: Record<string, string>,
   reviewerName: string,
   reviewedAtIso: string,
+  opts: {addOrganization?: boolean} = {},
 ): ActivationResult {
   if (doc.statusReason === "delete") return {ok: false, reason: "delegate_marked_for_delete"};
   const st = typeof doc.status === "string" ? doc.status.toLowerCase() : "";
@@ -307,12 +308,15 @@ export function planActivation(
     if (doc.approvedRequestId === requestId && inScope) {
       return {ok: true, skip: true};
     }
-    // TAS-446 live test: the server's autoLink (autoLinkOnDelegateWrite /
+    // TAS-491: the server's autoLink (autoLinkOnDelegateWrite /
     // autoLinkOnCompanyJoin) copies an active delegate into every chain of
-    // its company, so an add_organization target is often already active
-    // (autoLinked, no request binding). Nothing to activate or flip: only
-    // the request binding is stamped, so a retry is idempotent.
-    if (doc.autoLinked === true && !str(doc.approvedRequestId) && inScope) {
+    // its company, so an add_organization target is often already active.
+    // Its approvedRequestId (if any) is copied from the source chain
+    // (AUTO_LINK_COPY_FIELDS) and means nothing here. Nothing to activate
+    // or flip: only the request binding is stamped, so a retry is
+    // idempotent. add_organization only: a new_delegate target must be
+    // created and checked (subscription) by this request.
+    if (opts.addOrganization === true && doc.autoLinked === true && inScope) {
       return {ok: true, stamp: {approvedRequestId: requestId, reviewedBy: reviewerName, reviewedAt: reviewedAtIso}};
     }
     return {ok: false, reason: "delegate_active_other_request"};

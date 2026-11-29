@@ -1450,7 +1450,8 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
                   }
                   rethrow;
                 }
-              } else if (!techPlaceholderUsable(again.data(), request.id)) {
+              } else if (!techPlaceholderUsable(again.data(), request.id,
+                  addOrganization: request.isAddOrganizationRequest)) {
                 return const Left(ServerFailure(approvalBatchDeniedMessage));
               }
             }
@@ -2105,18 +2106,22 @@ Map<String, dynamic> pendingPlaceholderData(Map<String, dynamic> full) {
 
 /// TAS-446: an existing doc approveDelegateDocuments accepts: 'pending',
 /// already active from this same request (an interrupted earlier approval),
-/// or active by the server's autoLink with no request binding.
+/// or (add_organization only) active by the server's autoLink.
 @visibleForTesting
-bool techPlaceholderUsable(Map<String, dynamic>? d, String requestId) {
+bool techPlaceholderUsable(
+  Map<String, dynamic>? d,
+  String requestId, {
+  bool addOrganization = false,
+}) {
   if (d == null || d['statusReason'] == 'delete') return false;
   final st = (d['status'] ?? '').toString();
   if (st == 'pending' || st == 'Pending') return true;
   if (st.toLowerCase() != 'active') return false;
   if (d['approvedRequestId'] == requestId) return true;
-  // Active by the server's autoLink (no request binding yet): the callable
-  // only stamps the binding on it.
-  final bound = (d['approvedRequestId'] ?? '').toString().trim();
-  return d['autoLinked'] == true && bound.isEmpty;
+  // TAS-491: an add_organization target made active by the server's
+  // autoLink: the callable only stamps the binding on it. Its
+  // approvedRequestId, if any, was copied from the source chain.
+  return addOrganization && d['autoLinked'] == true;
 }
 
 /// TAS-446: N-9 live national ID, the same choice as the server's
@@ -2172,7 +2177,7 @@ String? techApprovalPrecheck({
   }
   if (request['orgCompanyCheck'] != 'ok') return 'السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.';
   for (final d in existing) {
-    if (d == null || techPlaceholderUsable(d, requestId)) continue;
+    if (d == null || techPlaceholderUsable(d, requestId, addOrganization: type == 'add_organization')) continue;
     if (d['statusReason'] == 'delete') return 'سجل المندوب عليه طلب حذف.';
     if ((d['status'] ?? '').toString().toLowerCase() == 'active') {
       return 'المندوب نشط بالفعل في إحدى السلاسل من طلب آخر.';

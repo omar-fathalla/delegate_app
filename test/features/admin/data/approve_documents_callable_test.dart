@@ -284,10 +284,23 @@ void main() {
     expect(techPlaceholderUsable({'status': 'active', 'approvedRequestId': 'r1'}, 'r1'), isTrue);
     expect(techPlaceholderUsable({'status': 'active', 'approvedRequestId': 'r2'}, 'r1'), isFalse);
     expect(techPlaceholderUsable({'status': 'pending', 'statusReason': 'delete'}, 'r1'), isFalse);
-    // Active by the server's autoLink (no binding): usable, the callable stamps it.
-    expect(techPlaceholderUsable({'status': 'active', 'autoLinked': true}, 'r1'), isTrue);
-    expect(techPlaceholderUsable({'status': 'active', 'autoLinked': true, 'approvedRequestId': 'r9'}, 'r1'), isFalse);
+    // TAS-491: add_organization target active by the server's autoLink
+    // (approvedRequestId copied from the source or none): usable.
+    expect(techPlaceholderUsable({'status': 'active', 'autoLinked': true}, 'r1', addOrganization: true), isTrue);
+    expect(
+        techPlaceholderUsable({'status': 'active', 'autoLinked': true, 'approvedRequestId': 'r9'}, 'r1',
+            addOrganization: true),
+        isTrue);
+    // new_delegate, or not autoLinked: refused.
+    expect(techPlaceholderUsable({'status': 'active', 'autoLinked': true}, 'r1'), isFalse);
+    expect(techPlaceholderUsable({'status': 'active', 'approvedRequestId': 'r9'}, 'r1', addOrganization: true), isFalse);
     expect(techPlaceholderUsable({'status': 'active'}, 'r1'), isFalse);
+    expect(
+        techApprovalPrecheck(
+            request: {'status': 'pending', 'orgCompanyCheck': 'ok', 'requestType': 'add_organization', 'existingDelegateUid': 'd9'},
+            requestId: 'r1',
+            existing: [{'status': 'active', 'autoLinked': true, 'approvedRequestId': 'old'}]),
+        isNull);
     const ok = {'status': 'pending', 'orgCompanyCheck': 'ok'};
     expect(techApprovalPrecheck(request: ok, requestId: 'r1', existing: [null]), isNull);
     expect(techApprovalPrecheck(request: {...ok, 'orgCompanyCheck': 'failed'}, requestId: 'r1', existing: [null]),
