@@ -209,12 +209,12 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       }
       // Any company may request any chain; approval registers the company
       // in chains it is not in yet. Only missing/hidden chains are refused.
-      final badOrg = await firstInvalidRequestChain(
+      final chainCheck = await checkRequestChains(
         firestore: _firestore,
         companyUID: companyUID,
         orgIds: resolveOrgs,
       );
-      if (badOrg != null) {
+      if (chainCheck.bad != null) {
         return const Left(ServerFailure(kRequestChainUnavailableMessage));
       }
 
@@ -259,8 +259,12 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       // 6+7. Write the pending request and the pending delegate placeholder
       // in one batch so stampDelegateSource sees delegate_requests/{uid}
       // (pending + supervisorUid → rule 2 app) on the first delegate write.
-      // If the supervisor cannot write the nested delegate (cross-org), fall
-      // back to writing the request alone; staff approval creates the doc.
+      // TAS-487: the placeholder goes only into chains the company is
+      // already in (chainCheck.companyIn); the nested create rule needs the
+      // company record. Chains it is not in get none: approval registers the
+      // company there and creates the delegate doc (tech support: pending
+      // placeholder while the request is still pending → rule 2; super admin:
+      // created with the request approved in the same batch → rule 1, app).
       final city = _extractCityFromNationalId(cleanNationalId);
       final birthDate = _extractBirthDateFromNationalId(cleanNationalId);
       final gender = _extractGenderFromNationalId(cleanNationalId);
@@ -382,6 +386,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         }
         for (var i = 0; i < resolveOrgs.length; i++) {
           final orgId = resolveOrgs[i];
+          if (!chainCheck.companyIn.contains(orgId)) continue;
           final orgName = resolveNames[i];
           final pendingRef = _firestore
               .collection('organizations')
