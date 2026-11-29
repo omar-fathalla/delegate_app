@@ -36,8 +36,10 @@ export const suspendExpiredSubscriptions = functions
 /**
  * 00:08 Cairo daily. On the reminder day (default 14 Cairo days before each
  * period end — 16 Jun and 17 Dec) notifies supervisors with app-added
- * delegates lacking paid coverage for the next period. Web-added delegates
- * are excluded. Not deployed with M1 until Mohamed signs off.
+ * delegates lacking paid coverage for the next period, and on the grace
+ * reminder days (default 10 and 15 Jan / Jul, TAS-560) for the current
+ * period. Web-added and free-chain-only delegates are excluded. Not deployed
+ * with M1 until Mohamed signs off.
  */
 export const remindSupervisorsBeforeSubscriptionPeriodEnd = functions
   .region("us-central1")

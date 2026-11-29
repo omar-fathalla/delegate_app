@@ -653,7 +653,7 @@ test("subscription reminder fans out to supervisors across org chains for one co
     role: "supervisor", organizationUID: "o2", companyUID: "c_2org", status: "active",
   });
   for (const [id, org] of [["d_o1", "o1"], ["d_o2", "o2"]]) {
-    await db.doc(`delegate_requests/req_${id}`).set({
+    await db.doc(`delegate_requests/${id}`).set({
       requestType: "new_delegate", status: "approved", supervisorUid: "sup_o1",
       companyUID: "c_2org", organizationUID: org, periodCode: "2026_H2", paymentStatus: "waived",
     });
@@ -662,7 +662,7 @@ test("subscription reminder fans out to supervisors across org chains for one co
     });
   }
   const jun16 = L.cairoMidnight(2027, 6, 16);
-  await db.doc("subscription_reminder_runs/2027_H1_2027-06-16").delete();
+  await db.doc("subscription_reminder_runs/2027_H2_pre_end_2027-06-16").delete();
   await J.runSubscriptionReminders(db, jun16);
   for (const uid of ["sup_o1", "sup_o2"]) {
     const snap = await db.collection("notifications")
@@ -681,7 +681,7 @@ test("subscription reminder one per supervisor when requests mix organizationUID
   });
   for (const id of ["mix_a", "mix_b", "mix_c"]) {
     const extra = id === "mix_a" ? {organizationUID: "o1"} : {};
-    await db.doc(`delegate_requests/req_${id}`).set({
+    await db.doc(`delegate_requests/${id}`).set({
       requestType: "new_delegate", status: "approved", supervisorUid: "sup_one",
       companyUID: "c_mix", periodCode: "2026_H2", paymentStatus: "waived", ...extra,
     });
@@ -690,7 +690,7 @@ test("subscription reminder one per supervisor when requests mix organizationUID
     });
   }
   const jun16 = L.cairoMidnight(2027, 6, 16);
-  await db.doc("subscription_reminder_runs/2027_H1_2027-06-16").delete();
+  await db.doc("subscription_reminder_runs/2027_H2_pre_end_2027-06-16").delete();
   await J.runSubscriptionReminders(db, jun16);
   const snap = await db.collection("notifications")
     .where("type", "==", "subscription_renewal_reminder")
@@ -709,7 +709,7 @@ test("subscription reminder fans out to every live company supervisor", async ()
     role: "supervisor", organizationUID: "o1", companyUID: "c1", isActive: false,
   });
   const jun16 = L.cairoMidnight(2027, 6, 16);
-  await db.doc("subscription_reminder_runs/2027_H1_2027-06-16").delete();
+  await db.doc("subscription_reminder_runs/2027_H2_pre_end_2027-06-16").delete();
   const res = await J.runSubscriptionReminders(db, jun16);
   assert.ok(res.notifications >= 1);
   for (const uid of ["sup1", "sup_b"]) {
@@ -741,7 +741,7 @@ test("subscription reminder uses replacement supervisor when request creator uid
   await db.doc(delegatePath("o1", "stale_sup")).set({uid: "stale_sup", status: "active", companyUID: "c1"});
 
   const jun16 = L.cairoMidnight(2027, 6, 16);
-  await db.doc("subscription_reminder_runs/2027_H1_2027-06-16").delete();
+  await db.doc("subscription_reminder_runs/2027_H2_pre_end_2027-06-16").delete();
   await J.runSubscriptionReminders(db, jun16);
 
   const oldMis = await db.collection("notifications")
@@ -796,7 +796,23 @@ test("Dec 17 2026 reminds for 2027_H1 even though today is still free promo", as
   assert.notEqual(res.skipped, "free_promotion");
   assert.equal(res.endingPeriodCode, "2026_H2");
   assert.equal(res.nextPeriodCode, "2027_H1");
+  assert.equal(res.reminderKind, "pre_end");
   assert.ok(res.notifications >= 1);
+  // TAS-560: the first reminder says the free period ends 31 Dec, when paying
+  // opens (advance renewal is off here) and the real suspension day.
+  const snap = await db.collection("notifications")
+    .where("type", "==", "subscription_renewal_reminder")
+    .where("delegateUid", "==", "sup1")
+    .where("periodCode", "==", "2027_H1")
+    .where("reminderKind", "==", "pre_end")
+    .get();
+  assert.ok(snap.size >= 1);
+  const body = snap.docs[0].get("body");
+  assert.match(body, /ينتهي الاشتراك المجاني في 31 ديسمبر/);
+  assert.match(body, /الدفع متاح من 1 يناير/);
+  assert.match(body, /آخر موعد 15 يناير/);
+  assert.match(body, /يوم 16 يناير/);
+  assert.equal(snap.docs[0].get("suspendsOnDay"), "2027-01-16");
 });
 
 test("Jun 16 2026 skips reminder because upcoming 2026_H2 is still free", async () => {
@@ -809,7 +825,7 @@ test("Jun 16 2026 skips reminder because upcoming 2026_H2 is still free", async 
 test("40 companies on reminder day: one notification per live supervisor, idempotent rerun", async () => {
   const n = 40;
   const jun16 = L.cairoMidnight(2027, 6, 16);
-  const runId = "2027_H1_2027-06-16";
+  const runId = "2027_H2_pre_end_2027-06-16";
   await db.doc(`subscription_reminder_runs/${runId}`).delete();
 
   for (let i = 0; i < n; i++) {
@@ -820,7 +836,7 @@ test("40 companies on reminder day: one notification per live supervisor, idempo
       companyUID: co,
       status: "active",
     });
-    await db.doc(`delegate_requests/bulk_req_${i}`).set({
+    await db.doc(`delegate_requests/bulk_${i}`).set({
       requestType: "new_delegate",
       status: "approved",
       supervisorUid: `sup_bulk_${i}`,
@@ -862,4 +878,73 @@ test("40 companies on reminder day: one notification per live supervisor, idempo
   }
 });
 
+test("grace reminders on 10 and 15 Jan (TAS-560): current-period coverage, free chains left out, fixed ids", async () => {
+  await db.doc("organizations/o_free").set({name: "فتح الله", subscriptionExempt: true});
+  const sups = {cg_paid: "sup_gp", cg_unpaid: "sup_gu", cg_free: "sup_gf"};
+  for (const [co, sup] of Object.entries(sups)) {
+    await db.doc(`users/${sup}`).set({role: "supervisor", organizationUID: "o1", companyUID: co, status: "active"});
+  }
+  const appAdded = async (uid, co, org) => {
+    await db.doc(`delegate_requests/${uid}`).set({
+      requestType: "new_delegate", status: "approved", supervisorUid: sups[co], companyUID: co,
+      organizationUID: org, periodCode: "2026_H2", paymentStatus: "waived",
+    });
+    await db.doc(`organizations/${org}/companies/${co}/delegates/${uid}`).set({
+      uid, status: "active", companyUID: co, registeredVia: "mobile_app",
+    });
+  };
+  await appAdded("g_paid", "cg_paid", "o1");
+  await appAdded("g_unpaid", "cg_unpaid", "o1");
+  await appAdded("g_free", "cg_free", "o_free");
+  await db.doc("delegate_requests/ren_g_paid").set({
+    requestType: "renewal", status: "approved", paymentStatus: "paid",
+    supervisorUid: "sup_gp", companyUID: "cg_paid", organizationUID: "o1",
+    periodCode: "2027_H1", coveredDelegateUids: ["g_paid"],
+    items: [{uid: "g_paid", fee: 500}], amountDue: 500,
+  });
+  const forSup = (sup, day) => db.collection("notifications")
+    .where("type", "==", "subscription_renewal_reminder")
+    .where("delegateUid", "==", sup)
+    .where("reminderKind", "==", "grace")
+    .where("suspendsOnDay", "==", "2027-01-16")
+    .get()
+    .then((snap) => snap.docs.filter((d) => d.id.includes(`_${day}_`)));
 
+  const jan10 = L.cairoMidnight(2027, 1, 10);
+  const res = await J.runSubscriptionReminders(db, new Date(jan10.getTime() + 8 * 60 * 1000));
+  assert.equal(res.skipped, undefined);
+  assert.equal(res.reminderKind, "grace");
+  assert.equal(res.nextPeriodCode, "2027_H1"); // coverage target is the current period
+  assert.equal(res.endingPeriodCode, "2026_H2");
+  assert.ok(res.skippedFreeChainDelegates >= 1);
+  const unpaid = await forSup("sup_gu", "2027-01-10");
+  assert.equal(unpaid.length, 1);
+  assert.equal(unpaid[0].id, "subrem_2027_H1_grace_2027-01-10_cg_unpaid_sup_gu");
+  assert.match(unpaid[0].get("body"), /تنتهي في 15 يناير/);
+  assert.match(unpaid[0].get("body"), /يوم 16 يناير/);
+  assert.equal(unpaid[0].get("uncoveredDelegateCount"), 1);
+  assert.equal((await forSup("sup_gp", "2027-01-10")).length, 0, "paid for 2027_H1");
+  assert.equal((await forSup("sup_gf", "2027-01-10")).length, 0, "free chain only");
+
+  // A rerun after a partial failure (run doc missing) does not send twice.
+  await db.doc("subscription_reminder_runs/2027_H1_grace_2027-01-10").delete();
+  const rerun = await J.runSubscriptionReminders(db, new Date(jan10.getTime() + 9 * 60 * 1000));
+  assert.ok(rerun.alreadyNotified >= 1);
+  assert.equal((await forSup("sup_gu", "2027-01-10")).length, 1);
+
+  // Last reminder on the last grace day, before the 16 Jan 00:05 suspension.
+  const jan15 = L.cairoMidnight(2027, 1, 15);
+  const last = await J.runSubscriptionReminders(db, new Date(jan15.getTime() + 8 * 60 * 1000));
+  assert.equal(last.reminderKind, "grace");
+  assert.equal((await forSup("sup_gu", "2027-01-15")).length, 1);
+  for (const d of [12, 16]) {
+    const r = await J.runSubscriptionReminders(db, L.cairoMidnight(2027, 1, d));
+    assert.equal(r.skipped, "not_reminder_day", `Jan ${d}`);
+  }
+});
+
+test("Jan 2026 grace days skip the reminder: 2026_H1 was still free (TAS-560)", async () => {
+  const res = await J.runSubscriptionReminders(db, L.cairoMidnight(2026, 1, 10));
+  assert.equal(res.reminderKind, "grace");
+  assert.equal(res.skipped, "free_promotion");
+});

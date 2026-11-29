@@ -114,8 +114,21 @@ request and are never suspended.
   Skipped when that **next** period is still free (its end day is on or before
   `freePromotionLastDay`), not merely because “today” is inside the promo window —
   so **17 Dec 2026** can remind for **2027_H1** while **16 Jun 2026** still skips
-  for free **2026_H2**. Web-added delegates are excluded. Logged to
-  `subscription_reminder_runs/{period}_{date}`.
+  for free **2026_H2**. Web-added delegates are excluded.
+  **TAS-560:** this first reminder is `reminderKind: pre_end`. Its text names the
+  end of the free promotion (when the ending period was free), the day paying
+  opens (`1 Jan` / `1 Jul`, or "now" when advance renewal is open), the last grace
+  day (15th) and the suspension day (16th); the payload carries `lastGraceDay` and
+  `suspendsOnDay`. A second kind, `reminderKind: grace`, runs on
+  `config/subscriptions.graceReminderDays` (default `[6, 1]` = days before the
+  16th, so **10 and 15 Jan / Jul**, both inside grace and before the 00:05 job of
+  the 16th) and counts coverage for the **current** period. Both kinds count only
+  delegates the suspension job would hold: a delegate whose every chain copy is a
+  free chain (فتح الله) is left out. The `type` stays
+  `subscription_renewal_reminder`, so older app builds keep the icon. Notification
+  ids are fixed (`subrem_{period}_{kind}_{date}_{companyUID}_{recipient}`) and a
+  rerun skips ids that already exist. Logged to
+  `subscription_reminder_runs/{targetPeriod}_{kind}_{date}`.
 - `quoteSubscriptionRequest(db, requestId, at)` → authoritative `amountCents`.
   The request's `periodCode` must be the current period, or the next period
   when advance renewal is open (see below). A future-period quote is computed

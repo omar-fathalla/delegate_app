@@ -165,6 +165,49 @@ export function isWithinSubscriptionGrace(now: Date): boolean {
   return false;
 }
 
+/** The period before [period] (H1 → H2 of the previous year, H2 → H1 of the same year). */
+export function previousPeriod(period: Period): Period {
+  return period.half === 1 ? periodFor(period.year - 1, 2) : periodFor(period.year, 1);
+}
+
+/** Last Cairo grace day of [period]: `YYYY-01-15` for H1, `YYYY-07-15` for H2. */
+export function lastGraceDay(period: Period): string {
+  return isoDay({year: period.year, month: period.half === 1 ? 1 : 7, day: SUBSCRIPTION_GRACE_DAYS});
+}
+
+/** First Cairo day the 00:05 job suspends unpaid app-added delegates of [period] (the 16th). */
+export function suspensionStartDay(period: Period): string {
+  return isoDay({year: period.year, month: period.half === 1 ? 1 : 7, day: SUBSCRIPTION_GRACE_DAYS + 1});
+}
+
+/**
+ * Default grace reminders (TAS-560): Cairo days before [suspensionStartDay],
+ * so 10 and 15 Jan / Jul. Every value is <= SUBSCRIPTION_GRACE_DAYS, so each
+ * reminder falls inside grace, before the first suspension run.
+ */
+export const DEFAULT_GRACE_REMINDER_DAYS: readonly number[] = [6, 1];
+
+/** `config/subscriptions.graceReminderDays` (1..15, distinct), else [DEFAULT_GRACE_REMINDER_DAYS]. */
+export function parseGraceReminderDays(raw?: Record<string, unknown> | null): number[] {
+  const v = raw?.graceReminderDays;
+  const list = Array.isArray(v) ?
+    [...new Set(v.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= SUBSCRIPTION_GRACE_DAYS))] :
+    [];
+  return (list.length ? list : [...DEFAULT_GRACE_REMINDER_DAYS]).sort((a, b) => b - a);
+}
+
+/** Cairo `YYYY-MM-DD` N days before [suspensionStartDay] of [period]. */
+export function graceReminderCairoDay(period: Period, daysBeforeSuspension: number): string {
+  const n = Math.max(1, Math.min(SUBSCRIPTION_GRACE_DAYS, Math.trunc(daysBeforeSuspension) || 1));
+  return isoDay({year: period.year, month: period.half === 1 ? 1 : 7, day: SUBSCRIPTION_GRACE_DAYS + 1 - n});
+}
+
+export function isGraceReminderDay(now: Date, days: readonly number[]): boolean {
+  const today = isoDay(cairoDate(now));
+  const period = periodOf(now);
+  return days.some((n) => graceReminderCairoDay(period, n) === today);
+}
+
 /** Cairo `YYYY-MM-DD` N days before [period.endDay] (N=14 → 16 Jun for H1). */
 export function subscriptionReminderCairoDay(period: Period, daysBeforeEnd: number): string {
   const safe = Math.max(1, Math.min(60, Math.trunc(daysBeforeEnd) || DEFAULT_SUBSCRIPTION_REMINDER_DAYS));
