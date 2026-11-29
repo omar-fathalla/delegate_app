@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -194,7 +195,8 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         final data = doc.data();
         final delId = (data['delegateId'] ?? data['userId'] ?? '').toString();
         if (delId.isEmpty) continue;
-        attendanceByDelegateId.putIfAbsent(delId, () => []).add(data);
+        // TAS-574: the id pairs each check-out with its own check-in.
+        attendanceByDelegateId.putIfAbsent(delId, () => []).add({...data, kAttendanceDocIdKey: doc.id});
       }
 
       // 7. Build payroll items with the calculator the delegate's «مرتبي»
