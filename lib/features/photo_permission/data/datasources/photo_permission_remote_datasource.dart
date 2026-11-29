@@ -421,16 +421,22 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       final ref = storage.ref().child(
           'organizations/$organizationUID/companies/$companyUID/permissions/$permissionId/$fileName');
 
-      await ref.putFile(
-        imageFile,
-        SettableMetadata(
-          contentType: 'image/jpeg',
-          customMetadata: {
-            'userId': delegateUID,
-            'delegateUid': delegateUID,
-          },
-        ),
-      );
+      // TAS-554 review: an earlier try (timed out, or the background sync)
+      // may have uploaded this object already. Uploading it again gives it a
+      // new download token, which breaks the legacy photoUrl that try wrote
+      // in the doc (and the doc cannot be updated). So upload only once.
+      if (!await capturedPhotoObjectUploaded(ref, delegateUID)) {
+        await ref.putFile(
+          imageFile,
+          SettableMetadata(
+            contentType: 'image/jpeg',
+            customMetadata: {
+              'userId': delegateUID,
+              'delegateUid': delegateUID,
+            },
+          ),
+        );
+      }
       // TAS-42: store the object path; the URL only for old app versions.
       final photoPath = ref.fullPath;
       final legacyUrl = await LegacyStorageUrls.urlFor(ref);
@@ -961,6 +967,20 @@ String newCapturedPhotoId() => const Uuid().v4();
 /// every try of that photo.
 String capturedPhotoFileName(String delegateUID, String photoId) =>
     'photo_${delegateUID}_$photoId.jpg';
+
+/// TAS-554 review: true when this photo's object is already in Storage and
+/// was uploaded by [delegateUID] (an earlier try of the same photo). Any
+/// read error (not found, refused, network) means upload as usual.
+@visibleForTesting
+Future<bool> capturedPhotoObjectUploaded(Reference ref, String delegateUID) async {
+  try {
+    final meta = await ref.getMetadata();
+    final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
+    return owner == delegateUID && (meta.size ?? 0) > 0;
+  } on FirebaseException {
+    return false;
+  }
+}
 
 /// TAS-554: after a refused write on [docRef], true when this photo was in
 /// fact written before (same delegate, same object). The read comes from the

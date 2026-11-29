@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
@@ -321,6 +323,52 @@ void main() {
       await Future.wait([first, second]);
       expect(sentIds, ['uuid-a'], reason: 'the second call returns at once');
       expect(queue.rows, isEmpty);
+    });
+  });
+
+  // TAS-554 review: uploadPhoto turns a FirebaseException into a failure;
+  // the code must survive, or a refused row retries forever.
+  group('refusals from uploadPhoto count (TAS-554)', () {
+    test('throwFirestoreFailure keeps the code', () {
+      expect(
+        () => throwFirestoreFailure(FirebaseException(plugin: 'x', code: 'invalid-argument'), 'm'),
+        throwsA(isA<CodedServerFailure>().having((f) => f.code, 'code', 'invalid-argument')),
+      );
+    });
+
+    test('a coded refusal counts; a plain or network failure does not', () {
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'permission-denied')), isTrue);
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'unavailable')), isFalse);
+      expect(photoSyncErrorCounts(const ServerFailure('m')), isFalse);
+    });
+
+    test('a row the rules refuse stops at the limit', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'uuid-a'});
+      when(() => remote.uploadPhoto(
+            organizationUID: any(named: 'organizationUID'),
+            companyUID: any(named: 'companyUID'),
+            companyName: any(named: 'companyName'),
+            companyCode: any(named: 'companyCode'),
+            permissionId: any(named: 'permissionId'),
+            branchId: any(named: 'branchId'),
+            branchName: any(named: 'branchName'),
+            delegateUID: any(named: 'delegateUID'),
+            delegateName: any(named: 'delegateName'),
+            imageFile: any(named: 'imageFile'),
+            comment: any(named: 'comment'),
+            latitude: any(named: 'latitude'),
+            longitude: any(named: 'longitude'),
+            capturedAt: any(named: 'capturedAt'),
+            watermarkFailed: any(named: 'watermarkFailed'),
+            photoId: any(named: 'photoId'),
+          )).thenThrow(const CodedServerFailure('m (خطأ في الصلاحيات)', 'permission-denied'));
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => {'del-1'});
+      for (var i = 0; i < kPhotoSyncMaxAttempts + 2; i++) {
+        await sync.syncPendingPhotos();
+      }
+      expect(queue.failures[1], kPhotoSyncMaxAttempts);
+      expect(sync.statusNotifier.value.failedCount, 1);
     });
   });
 

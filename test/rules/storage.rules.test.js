@@ -10,7 +10,7 @@ const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertFails, assertSucceeds} = require("./_rules_testing");
 const {doc, setDoc} = require("firebase/firestore");
-const {ref, uploadBytes, getBytes, listAll, deleteObject} = require("firebase/storage");
+const {ref, uploadBytes, getBytes, getMetadata, listAll, deleteObject} = require("firebase/storage");
 
 function splitHost(envName, fallback) {
   const raw = process.env[envName] || fallback;
@@ -350,6 +350,9 @@ describe("storage.rules", () => {
     const name = "organizations/o1/companies/coA/permissions/p1/photo_dlgA_0b9f3c2e-6a1d-4e7b-9c3f-2a5d8e1f4b60.jpg";
     const meta = {contentType: "image/jpeg", customMetadata: {userId: "dlgA", delegateUid: "dlgA"}};
     await assertSucceeds(uploadBytes(path(dlg, name), bytes, meta));
+    // A retry first reads the object's metadata, and skips the upload when
+    // its own earlier try already put it there (TAS-554 review).
+    await assertSucceeds(getMetadata(path(dlg, name)));
     await assertSucceeds(uploadBytes(path(dlg, name), bytes, meta)); // the retry
     await assertFails(uploadBytes(path(dlgB, name), bytes, {contentType: "image/jpeg"}));
     // The shape the review warned about: an extra `_` makes it "someone else's".

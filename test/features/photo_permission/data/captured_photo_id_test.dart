@@ -1,7 +1,9 @@
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 /// TAS-554: one fixed id per photo, so a retry never makes a second Storage
 /// object or a second captured_photos doc.
@@ -90,6 +92,56 @@ void main() {
       );
     });
   });
+
+  // TAS-554 review: a retry must not upload the object again (a new upload
+  // gives it a new download token and breaks the photoUrl already written).
+  group('capturedPhotoObjectUploaded', () {
+    late _MockRef ref;
+    _MockMeta meta(Map<String, String>? custom, int size) {
+      final m = _MockMeta();
+      when(() => m.customMetadata).thenReturn(custom);
+      when(() => m.size).thenReturn(size);
+      return m;
+    }
+
+    setUp(() => ref = _MockRef());
+
+    test('own object already there: true (no second upload)', () async {
+      final m = meta({'delegateUid': 'del-1', 'userId': 'del-1'}, 1200);
+      when(() => ref.getMetadata()).thenAnswer((_) async => m);
+      expect(await capturedPhotoObjectUploaded(ref, 'del-1'), isTrue);
+    });
+
+    test('object of another delegate, or empty: false', () async {
+      final other = meta({'delegateUid': 'del-2'}, 1200);
+      when(() => ref.getMetadata()).thenAnswer((_) async => other);
+      expect(await capturedPhotoObjectUploaded(ref, 'del-1'), isFalse);
+      final empty = meta({'delegateUid': 'del-1'}, 0);
+      when(() => ref.getMetadata()).thenAnswer((_) async => empty);
+      expect(await capturedPhotoObjectUploaded(ref, 'del-1'), isFalse);
+    });
+
+    test(
+      'object-not-found (first try) or any read error: false, upload as usual',
+      () async {
+        when(() => ref.getMetadata()).thenThrow(
+          FirebaseException(
+            plugin: 'firebase_storage',
+            code: 'object-not-found',
+          ),
+        );
+        expect(await capturedPhotoObjectUploaded(ref, 'del-1'), isFalse);
+        when(() => ref.getMetadata()).thenThrow(
+          FirebaseException(plugin: 'firebase_storage', code: 'unauthorized'),
+        );
+        expect(await capturedPhotoObjectUploaded(ref, 'del-1'), isFalse);
+      },
+    );
+  });
 }
+
+class _MockRef extends Mock implements Reference {}
+
+class _MockMeta extends Mock implements FullMetadata {}
 
 typedef DocumentRefT = DocumentReference<Map<String, dynamic>>;
