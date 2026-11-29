@@ -64,7 +64,7 @@ Example analyze/test job shape:
 Release Android (from `main` only, prod flavor):
 
 ```yaml
-- run: flutter build appbundle --release --flavor prod
+- run: flutter build appbundle --release --flavor prod --dart-define=ENV=prod
 ```
 
 ## 4. Pre-deploy checklist
