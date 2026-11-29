@@ -177,7 +177,8 @@ describe("TAS-59 company requests, private label, company doc", () => {
   test("HR / accountant cannot edit the company doc; the company admin can", async () => {
     await assertDeniedByRule(updateDoc(doc(as("hr-a"), `organizations/${ORG}/companies/${CO}`), {deferredPayment: 0, name: "x"}));
     await assertDeniedByRule(updateDoc(doc(as("acc-a"), `organizations/${ORG}/companies/${CO}`), {deferredPayment: 0}));
-    await assertSucceeds(updateDoc(doc(as("admin-a"), `organizations/${ORG}/companies/${CO}`), {commercialRegisterNumber: "1", updatedAt: serverTimestamp()}));
+    // TAS-478: the documents moved to the company request; a rename still goes through.
+    await assertSucceeds(updateDoc(doc(as("admin-a"), `organizations/${ORG}/companies/${CO}`), {name: "Renamed", updatedAt: serverTimestamp()}));
   });
 });
 
