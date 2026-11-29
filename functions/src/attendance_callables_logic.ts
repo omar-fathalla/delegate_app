@@ -41,7 +41,9 @@ export type AttendanceReason =
   | "already_checked_out"
   // TAS-372: the scanned QR.
   | "qr_invalid"
-  | "qr_old";
+  | "qr_old"
+  // TAS-458: no QR sent online to a branch of a QR chain.
+  | "qr_missing";
 
 export interface Refusal {
   ok: false;
@@ -71,6 +73,7 @@ export const MESSAGES: Record<AttendanceReason, string> = {
   already_checked_out: "إنت سجلت انصراف بالفعل.",
   qr_invalid: "الكود ده مش كود حضور سليم للفرع ده. امسح الكود المطبوع في الفرع.",
   qr_old: "الكود ده قديم، والمشرف عمل كود جديد للفرع. امسح الكود المطبوع في الفرع دلوقتي.",
+  qr_missing: "الفرع ده الحضور فيه بالـ QR. امسح الكود المطبوع في الفرع.",
 };
 
 export function refuse(reason: AttendanceReason, extra: Partial<Refusal> = {}): Refusal {
