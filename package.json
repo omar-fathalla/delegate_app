@@ -85,6 +85,7 @@
     "test:rules:tas365-penalty-notify": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas365 \"node --test functions/test/penalty_delegate_notify.emulator.test.js\"",
     "test:rules:tas424-penalty": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas424 \"node --test functions/test/supervisor_penalty.emulator.test.js\"",
     "test:rules:tas365-penalty-rules": "bash scripts/emulators_exec.sh --only firestore --project demo-tas365-rules \"node --test test/rules/tas365-penalty-dispute.test.js\"",
+    "test:rules:tas395-manual-attendance": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas395 \"node --test functions/test/hr_manual_attendance.emulator.test.js\"",
     "test:rules:tas366-payroll": "bash scripts/emulators_exec.sh --only firestore --project demo-tas366-payroll \"node --test test/rules/tas366-payroll-config-read.test.js\""
   },
   "devDependencies": {
