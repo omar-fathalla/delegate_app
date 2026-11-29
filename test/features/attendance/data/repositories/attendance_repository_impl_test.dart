@@ -664,7 +664,7 @@ void main() {
               phoneNumber,
               companyName,
               personalPhotoURL,
-            }) async => throw const ServerFailure(kCheckInOfflineMessage);
+            }) async => throw const AttendanceOfflineFailure(kCheckInOfflineMessage);
         // No branch name: skips the online geofence lookup (QR mode sends
         // the branch id), so the remote call is what fails.
         final result = await checkIn(branchName: null, qrProof: qr);
