@@ -235,3 +235,16 @@ test("TAS-446: subscriptionAmountFix writes the request fee when it changed (cen
   assert.equal(L.subscriptionAmountFix(req({fee: 150}), {}), null);
   assert.equal(L.subscriptionAmountFix(req({requestType: "add_organization", fee: 150}), sub(1)), null);
 });
+
+test("TAS-446: active doc made by autoLink is stamped, not refused", () => {
+  const urls = L.requestUrlMap(req());
+  const auto = doc([pend("personalPhoto", "p0")], {status: "active", autoLinked: true});
+  assert.deepEqual(L.planActivation("o1", "c1", "r1", auto, urls, "TS", "t"),
+    {ok: true, stamp: {approvedRequestId: "r1", reviewedBy: "TS", reviewedAt: "t"}});
+  // Bound to another request, another chain, or not autoLinked: still refused.
+  assert.equal(L.planActivation("o1", "c1", "r1", {...auto, approvedRequestId: "r9"}, urls, "", "t").reason,
+    "delegate_active_other_request");
+  assert.equal(L.planActivation("o2", "c1", "r1", auto, urls, "", "t").reason, "delegate_active_other_request");
+  assert.equal(L.planActivation("o1", "c1", "r1", {...auto, autoLinked: "true"}, urls, "", "t").reason,
+    "delegate_active_other_request");
+});

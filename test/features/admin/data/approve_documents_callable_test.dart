@@ -284,6 +284,10 @@ void main() {
     expect(techPlaceholderUsable({'status': 'active', 'approvedRequestId': 'r1'}, 'r1'), isTrue);
     expect(techPlaceholderUsable({'status': 'active', 'approvedRequestId': 'r2'}, 'r1'), isFalse);
     expect(techPlaceholderUsable({'status': 'pending', 'statusReason': 'delete'}, 'r1'), isFalse);
+    // Active by the server's autoLink (no binding): usable, the callable stamps it.
+    expect(techPlaceholderUsable({'status': 'active', 'autoLinked': true}, 'r1'), isTrue);
+    expect(techPlaceholderUsable({'status': 'active', 'autoLinked': true, 'approvedRequestId': 'r9'}, 'r1'), isFalse);
+    expect(techPlaceholderUsable({'status': 'active'}, 'r1'), isFalse);
     const ok = {'status': 'pending', 'orgCompanyCheck': 'ok'};
     expect(techApprovalPrecheck(request: ok, requestId: 'r1', existing: [null]), isNull);
     expect(techApprovalPrecheck(request: {...ok, 'orgCompanyCheck': 'failed'}, requestId: 'r1', existing: [null]),

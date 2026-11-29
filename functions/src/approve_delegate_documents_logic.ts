@@ -274,6 +274,8 @@ export type ActivationResult =
   | {ok: true; update: Activation; flipped: number}
   /** TAS-446: already active from this request (an interrupted batch). */
   | {ok: true; skip: true}
+  /** TAS-446: active by the server's autoLink; only the binding is stamped. */
+  | {ok: true; stamp: {approvedRequestId: string; reviewedBy: string; reviewedAt: string}}
   | {ok: false; reason: string; documentKey?: string};
 
 /**
@@ -301,9 +303,17 @@ export function planActivation(
   if (doc.statusReason === "delete") return {ok: false, reason: "delegate_marked_for_delete"};
   const st = typeof doc.status === "string" ? doc.status.toLowerCase() : "";
   if (st === "active") {
-    if (doc.approvedRequestId === requestId
-      && doc.companyUID === companyUID && doc.organizationUID === orgId) {
+    const inScope = doc.companyUID === companyUID && doc.organizationUID === orgId;
+    if (doc.approvedRequestId === requestId && inScope) {
       return {ok: true, skip: true};
+    }
+    // TAS-446 live test: the server's autoLink (autoLinkOnDelegateWrite /
+    // autoLinkOnCompanyJoin) copies an active delegate into every chain of
+    // its company, so an add_organization target is often already active
+    // (autoLinked, no request binding). Nothing to activate or flip: only
+    // the request binding is stamped, so a retry is idempotent.
+    if (doc.autoLinked === true && !str(doc.approvedRequestId) && inScope) {
+      return {ok: true, stamp: {approvedRequestId: requestId, reviewedBy: reviewerName, reviewedAt: reviewedAtIso}};
     }
     return {ok: false, reason: "delegate_active_other_request"};
   }

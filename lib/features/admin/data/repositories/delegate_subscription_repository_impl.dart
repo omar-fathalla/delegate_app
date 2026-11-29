@@ -2103,14 +2103,20 @@ Map<String, dynamic> pendingPlaceholderData(Map<String, dynamic> full) {
   return copy;
 }
 
-/// TAS-446: an existing doc approveDelegateDocuments accepts: 'pending', or
-/// already active from this same request (an interrupted earlier approval).
+/// TAS-446: an existing doc approveDelegateDocuments accepts: 'pending',
+/// already active from this same request (an interrupted earlier approval),
+/// or active by the server's autoLink with no request binding.
 @visibleForTesting
 bool techPlaceholderUsable(Map<String, dynamic>? d, String requestId) {
   if (d == null || d['statusReason'] == 'delete') return false;
   final st = (d['status'] ?? '').toString();
   if (st == 'pending' || st == 'Pending') return true;
-  return st.toLowerCase() == 'active' && d['approvedRequestId'] == requestId;
+  if (st.toLowerCase() != 'active') return false;
+  if (d['approvedRequestId'] == requestId) return true;
+  // Active by the server's autoLink (no request binding yet): the callable
+  // only stamps the binding on it.
+  final bound = (d['approvedRequestId'] ?? '').toString().trim();
+  return d['autoLinked'] == true && bound.isEmpty;
 }
 
 /// TAS-446: N-9 live national ID, the same choice as the server's

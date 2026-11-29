@@ -293,3 +293,26 @@ test("new_delegate re-quoted after registration: approved, mirror amount follows
   assert.equal((await code(call({requestId: "r-othersub", organizationUIDs: ["o1"]}, ctx("ts", "technical_support")))).reason,
     "subscription_mismatch");
 });
+
+test("add_organization target already active by autoLink: binding stamped, request approved, retry idempotent", async () => {
+  const rid = "r-autolink";
+  const uid = "d-autolink";
+  await db.doc(`delegate_requests/${rid}`).set({
+    status: "pending", requestType: "add_organization", existingDelegateUid: uid, supervisorUid: "sup",
+    companyUID: "c1", organizationUID: "o6", organizationUIDs: ["o6"], profileImageUrl: "p0",
+    nationalIdFrontUrl: "f0", nationalIdBackUrl: "b0", orgCompanyCheck: "ok",
+  });
+  await db.doc(delPath("o6", "c1", uid)).set({uid, status: "active", companyUID: "c1", organizationUID: "o6",
+    autoLinked: true, fullName: "Fake AutoLinked", documents: pendingDocs(2).map((e) => ({...e, documentStatus: "approved"}))});
+  const before = (await db.doc(delPath("o6", "c1", uid)).get()).data();
+  const c = ctx("ts", "technical_support");
+  const r = await call({requestId: rid, organizationUIDs: ["o6"]}, c);
+  assert.deepEqual(r, {ok: true, alreadyApproved: false, activated: 1, flipped: 0});
+  const d = (await db.doc(delPath("o6", "c1", uid)).get()).data();
+  assert.equal(d.approvedRequestId, rid);
+  assert.equal(d.fullName, "Fake AutoLinked");
+  assert.deepEqual(d.documents, before.documents);
+  assert.equal((await db.doc(`delegate_requests/${rid}`).get()).data().status, "approved");
+  assert.deepEqual(await call({requestId: rid, organizationUIDs: ["o6"]}, c),
+    {ok: true, alreadyApproved: true, activated: 0, flipped: 0});
+});

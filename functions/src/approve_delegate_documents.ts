@@ -127,6 +127,10 @@ export const approveDelegateDocuments = functions
         const plan = planActivation(org, companyUID, requestId, d, urls, reviewerName, reviewedAt);
         if (!plan.ok) fail(plan.reason, {organizationUID: org, documentKey: plan.documentKey ?? null});
         if ("skip" in plan) continue;
+        if ("stamp" in plan) {
+          updates.push([refs[i], {...plan.stamp, updatedAt: FieldValue.serverTimestamp()}]);
+          continue;
+        }
         if (!subscriptionBound(requestId, req, d)) fail("subscription_mismatch", {organizationUID: org});
         flipped += plan.flipped;
         const bound = boundProfileFields(req, nationalId, d, urls);
