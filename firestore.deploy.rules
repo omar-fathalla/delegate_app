@@ -789,11 +789,8 @@ let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
 let r = u.get('role', '');
 let inOrg = orgOf(u) == orgId;
 return r in superAdminRoleList()
-|| (inOrg && r in orgAdminRoleList())
-|| (inOrg && (r in staffRoleListGlobal() || r in staffRoleListOrg()
-|| r in staffRoleListCompany() || r == 'org-admin')
-&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['admins', 'updatedAt'])
-&& request.resource.data.admins == resource.data.admins + 1);
+|| (inOrg && r in orgAdminRoleList()
+&& !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'companies']));
 }
 allow read: if knownIdentity();
 allow create: if isSuperAdmin();

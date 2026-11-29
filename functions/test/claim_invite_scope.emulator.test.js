@@ -69,6 +69,17 @@ test("claimInvite / registerInvitedAdmin: scope missing or deleting is refused, 
   await nothingWritten(c, `organizations/${ORG}/companies/${CO}`);
   await db.doc(`organizations/${ORG}/companies/${CO}`).update({status: admin.firestore.FieldValue.delete()});
 
+  // TAS-515: an invite id with "/" creates no Auth account and claimInvite answers invite_invalid.
+  const slashId = "seed-fake-tas515-inv-slash";
+  await db.doc(`invites/${slashId}`).set({email: "tas515-slash@tashil-dev.test", roleToAssign: "company-admin",
+    organizationId: ORG, companyId: "a/b", status: "pending", expiresAt: future});
+  await assert.rejects(registerInvitedAdmin.run({inviteId: slashId, password: "Passw0rd!Passw0rd", displayName: "x"}, {}),
+    /invite_invalid/);
+  await assert.rejects(admin.auth().getUserByEmail("tas515-slash@tashil-dev.test"));
+  const slashUser = await admin.auth().createUser({email: "tas515-slash@tashil-dev.test"});
+  await assert.rejects(claimInvite.run({inviteId: slashId, displayName: "x"},
+    {auth: {uid: slashUser.uid, token: {email: "tas515-slash@tashil-dev.test"}}}), /invite_invalid/);
+
   // (d) missing scope.
   const d = await invite("company-admin", {companyId: "seed-fake-tas511-gone"});
   await assert.rejects(claim(d), /scope_not_found/);

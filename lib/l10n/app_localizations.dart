@@ -6696,6 +6696,30 @@ abstract class AppLocalizations {
   /// **'Something went wrong while updating, try again.'**
   String get staffContactUpdateFailed;
 
+  /// No description provided for @staffEmailLinkSentIfFree.
+  ///
+  /// In en, this message translates to:
+  /// **'If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.'**
+  String get staffEmailLinkSentIfFree;
+
+  /// No description provided for @staffSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'For your account\'s safety, sign out, sign in again, then try again.'**
+  String get staffSignInAgain;
+
+  /// No description provided for @staffEmailTooManyRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Wait a little and try again.'**
+  String get staffEmailTooManyRequests;
+
+  /// No description provided for @staffEmailAlreadyInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is used by another account.'**
+  String get staffEmailAlreadyInUse;
+
   /// No description provided for @changePasswordWrongCurrent.
   ///
   /// In en, this message translates to:

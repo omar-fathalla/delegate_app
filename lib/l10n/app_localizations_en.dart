@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3831,6 +3830,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get staffContactUpdateFailed =>
       'Something went wrong while updating, try again.';
+
+  @override
+  String get staffEmailLinkSentIfFree =>
+      'If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.';
+
+  @override
+  String get staffSignInAgain =>
+      'For your account\'s safety, sign out, sign in again, then try again.';
+
+  @override
+  String get staffEmailTooManyRequests =>
+      'Too many attempts. Wait a little and try again.';
+
+  @override
+  String get staffEmailAlreadyInUse => 'This email is used by another account.';
 
   @override
   String get changePasswordWrongCurrent => 'The current password is wrong.';
