@@ -273,13 +273,13 @@ service firebase.storage {
     // write_legacy_storage_urls is on; pinned in
     // tas331-storage-delegate-docs.test.js KNOWN_GAP / KNOWN_WIDER): intents
     // written before the read lists, until
-    // scripts/backfill_storage_folder_readers.js runs, and the delegate-token
-    // "supervisor" read that TAS-434 removes.
+    // scripts/backfill_storage_folder_readers.js runs.
+    // TAS-434: a delegate token never reads a colleague's folder (there is no
+    // "supervisor delegate"; the position field is ignored).
     function delegateFolderParityRead(folderId) {
       let intentPath = /databases/(default)/documents/storage_upload_intents/$(folderId);
-      return isNonAnonymous() && firestore.exists(intentPath) && (isDelegateToken()
-        ? delegateTokenSupervisesIn(firestore.get(intentPath).data.get('companyUID', ''))
-        : delegateFolderReaderListRead(firestore.get(intentPath).data));
+      return isNonAnonymous() && !isDelegateToken() && firestore.exists(intentPath)
+        && delegateFolderReaderListRead(firestore.get(intentPath).data);
     }
     // TAS-447: the read lists syncDelegateFolderReaders keeps on the intent
     // (Admin SDK only; firestore.rules denies every client write there):
@@ -336,12 +336,6 @@ service firebase.storage {
       return isNonAnonymous()
         && firestore.get(/databases/(default)/documents/delegate_requests/$(requestId)).data
           .get('supervisorUid', '') == request.auth.uid;
-    }
-    function delegateTokenSupervisesIn(co) {
-      let orgId = request.auth.token.get('orgId', '');
-      return storageDelegateOtpOk() && delegateTokenOwnsCompany(co) && orgId != ''
-        && firestore.get(/databases/(default)/documents/organizations/$(orgId)/companies/$(co)/delegates/$(request.auth.uid))
-          .data.get('position', '') in ['supervisor', 'Supervisor', 'مشرف'];
     }
 
     // ==================== FEEDBACK SCREENSHOTS ====================

@@ -142,8 +142,8 @@ class UniversalAppHeader extends StatelessWidget
       case UserRole.hr:
         return 'موارد بشرية (HR)';
       case UserRole.delegate:
-        if (position == DelegatePosition.supervisor) return 'مشرف';
-        if (position == DelegatePosition.promoter) return 'مروج';
+        // TAS-434 (user decision 2026-11-28): there is no "supervisor
+        // delegate"; the position job title never changes the label.
         return 'مندوب';
     }
   }

@@ -30,10 +30,33 @@ export const QR_FORMAT = 2;
 /** Server-only fields of attendance_logs (the rules refuse them from clients). */
 export const ATTENDANCE_SERVER_INTEGRITY_FIELDS = ["qrCheck", "qrVersion", "deviceIntegrity"] as const;
 
-export type QrCheck = "signed" | "legacy" | "none";
+/**
+ * `signed` / `legacy` / `none` as before. Marks for HR review (never a
+ * refusal by themselves):
+ * - `none_on_qr_branch` (TAS-422/TAS-458): no QR sent, a location chain, but
+ *   the branch has a signed QR.
+ * - `none_offline_qr_mode` (TAS-458): no QR sent, a QR chain, check-in sent
+ *   as offline. Online it is refused (`qr_missing`).
+ * - offline only (TAS-422; the check-in was saved on the phone, user
+ *   decision: an offline check-in is never refused):
+ *   - `signed_stale`: valid signature of the version just before the current
+ *     one, scanned (server-trusted time) before the branch's `qrUpdatedAt`.
+ *   - `qr_old_offline`: any other old QR (older version, untrusted time,
+ *     scanned after the regenerate, or legacy on a signed branch).
+ *   - `qr_invalid_offline`: bad signature, another branch or chain, no key.
+ */
+export type QrCheck =
+  | "signed"
+  | "legacy"
+  | "none"
+  | "none_on_qr_branch"
+  | "none_offline_qr_mode"
+  | "signed_stale"
+  | "qr_old_offline"
+  | "qr_invalid_offline";
 export type DeviceIntegrity = "verified" | "replayed" | "missing";
 
-export type QrReason = "qr_invalid" | "qr_old";
+export type QrReason = "qr_invalid" | "qr_old" | "qr_missing";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -41,6 +64,35 @@ function str(v: unknown): string {
 
 function qrRefuse(reason: QrReason): Refusal {
   return refuse(reason);
+}
+
+/** The app's name fallback: every chain is location except فتح الله / fathalla. */
+function qrByName(name: unknown): boolean {
+  const n = (typeof name === "string" ? name : "").toLowerCase();
+  return n.includes("فتح الله") || n.includes("fathalla");
+}
+
+/**
+ * TAS-458: whether a chain checks in by QR, for the server to refuse a
+ * check-in without a QR. The same rule as the app's `isGeofenceAttendanceMode`
+ * (lib/features/attendance/domain/geofence_helpers.dart), negated: a string
+ * `attendanceMode` on the chain doc wins (`geofence` / `gps` = location,
+ * anything else = QR, case-sensitive like Dart; the app reads the same doc).
+ * Otherwise (missing, or not a string, which the app's `as String?` drops)
+ * the app falls back to a name, and for the delegate's own chain that name
+ * is the delegate doc's `organizationName`, not the chain doc's `name`. So
+ * the server says QR only when both names say فتح الله / fathalla: it never
+ * refuses unless the app is surely in QR mode (review, 29 Nov).
+ *
+ * [delegateOrganizationName]: `organizationName` of the delegate doc
+ * (membership); null/undefined when unknown, which means location.
+ */
+export function isQrAttendanceChain(org: Record<string, unknown> | null | undefined,
+  delegateOrganizationName?: unknown): boolean {
+  const o = org || {};
+  const mode = o.attendanceMode;
+  if (typeof mode === "string") return !(mode === "geofence" || mode === "gps");
+  return qrByName(o.name) && qrByName(delegateOrganizationName);
 }
 
 /** The branch's current QR version (0 = no signed QR issued yet). */
@@ -114,15 +166,38 @@ export interface QrDecisionInput {
   key: string;
   /** "reject" after the forced update; anything else accepts legacy QRs. */
   legacyMode: string;
+  /** TAS-458: the branch's chain checks in by QR (isQrAttendanceChain). */
+  qrChain?: boolean;
+  /**
+   * TAS-422: set for a check-in saved offline (client flag, unproven).
+   * `trustedAtMs` is the capture time only when the server trusted it
+   * (decideOfflineTime), else null.
+   */
+  offline?: {trustedAtMs: number | null} | null;
 }
 
 export type QrDecision = {ok: true; qrCheck: QrCheck; qrVersion?: number} | Refusal;
 
-/** Checks the scanned QR against the branch (runs before the geofence). */
-export function decideQr(x: QrDecisionInput): QrDecision {
-  const current = branchQrVersion(x.branch);
+/** When the branch's current QR was issued (ms), or null. */
+export function branchQrUpdatedAtMs(branch: Record<string, unknown> | null | undefined): number | null {
+  const v = (branch || {}).qrUpdatedAt as unknown;
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (v instanceof Date) return v.getTime();
+  if (v && typeof (v as {toMillis?: unknown}).toMillis === "function") {
+    const ms = (v as {toMillis: () => number}).toMillis();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+}
+
+/** The online rules: a bad or old QR is refused. */
+function decideQrOnline(x: QrDecisionInput, current: number): QrDecision {
   const p = x.proof;
-  if (p.kind === "none") return {ok: true, qrCheck: "none"};
+  if (p.kind === "none") {
+    // TAS-458: a QR chain needs the QR online; offline is marked, not refused.
+    if (x.qrChain) return x.offline ? {ok: true, qrCheck: "none_offline_qr_mode"} : qrRefuse("qr_missing");
+    return {ok: true, qrCheck: current > 0 ? "none_on_qr_branch" : "none"};
+  }
   if (p.kind === "legacy") {
     if (current > 0 || x.legacyMode === "reject") return qrRefuse("qr_old");
     return {ok: true, qrCheck: "legacy"};
@@ -136,6 +211,27 @@ export function decideQr(x: QrDecisionInput): QrDecision {
   }
   if (p.qrVersion !== current) return qrRefuse("qr_old");
   return {ok: true, qrCheck: "signed", qrVersion: p.qrVersion};
+}
+
+/**
+ * Checks the scanned QR against the branch (runs before the geofence).
+ * Online: a bad or old QR is refused. Offline (TAS-422): never refused, the
+ * record is marked instead (see QrCheck).
+ */
+export function decideQr(x: QrDecisionInput): QrDecision {
+  const current = branchQrVersion(x.branch);
+  const online = decideQrOnline(x, current);
+  if (!x.offline || online.ok) return online;
+  const p = x.proof;
+  if (online.reason !== "qr_old") return {ok: true, qrCheck: "qr_invalid_offline"};
+  // A signed QR reaches qr_old only after its signature was verified.
+  const version = p.kind === "signed" ? {qrVersion: p.qrVersion} : {};
+  const at = x.offline.trustedAtMs;
+  const updated = branchQrUpdatedAtMs(x.branch);
+  if (p.kind === "signed" && p.qrVersion === current - 1 && at != null && updated != null && at < updated) {
+    return {ok: true, qrCheck: "signed_stale", ...version};
+  }
+  return {ok: true, qrCheck: "qr_old_offline", ...version};
 }
 
 /**

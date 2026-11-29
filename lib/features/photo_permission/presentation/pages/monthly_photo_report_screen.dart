@@ -141,21 +141,14 @@ class _MonthlyPhotoReportContentState
   /// (TAS-354). The field delegate sees only their own, so the «active
   /// delegates» count and the «by delegate» grouping are hidden for them
   /// [UI only: the data is already their own photos].
-  bool get _isManagerView =>
-      widget.delegate.role == UserRole.admin ||
-      widget.delegate.position == DelegatePosition.supervisor ||
-      widget.delegate.role == UserRole.organizationAdmin ||
-      widget.delegate.role == UserRole.superAdmin ||
-      widget.delegate.role == UserRole.marketing ||
-      widget.delegate.role == UserRole.marketingPromotion ||
-      widget.delegate.role == UserRole.branchesMarketingManager ||
-      widget.delegate.role == UserRole.hr;
+  /// TAS-434: decided by the role only. A delegate whose position is
+  /// Supervisor is a plain delegate (there is no "supervisor delegate"); a
+  /// staff account (its model carries position supervisor) keeps the view.
+  bool get _isManagerView => widget.delegate.role != UserRole.delegate;
 
-  bool get _canDeletePhoto {
-    final r = widget.delegate.role;
-    final pos = widget.delegate.position;
-    return r != UserRole.delegate || pos == DelegatePosition.supervisor;
-  }
+  /// TAS-434: only staff delete photos; a delegate never does, whatever
+  /// its position.
+  bool get _canDeletePhoto => widget.delegate.role != UserRole.delegate;
 
   void _loadPhotos() {
     if (_isManagerView) {

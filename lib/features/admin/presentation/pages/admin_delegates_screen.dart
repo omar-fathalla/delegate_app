@@ -1455,8 +1455,11 @@ class _CompactDelegateTile extends StatelessWidget {
     AppLocalizations l10n,
   ) {
     final isSuperAdmin = adminDelegate?.role == UserRole.superAdmin;
+    // TAS-434: the role decides; a delegate account is never a supervisor,
+    // whatever its position.
     final isSupervisor = adminDelegate?.role == UserRole.admin ||
-        adminDelegate?.position == DelegatePosition.supervisor;
+        (adminDelegate?.role != UserRole.delegate &&
+            adminDelegate?.position == DelegatePosition.supervisor);
     final isFathalla = _isFathallaDelegate(delegate);
     final canRequestDelete = isSupervisor && !isFathalla;
     final canEditProfile = adminDelegate != null &&

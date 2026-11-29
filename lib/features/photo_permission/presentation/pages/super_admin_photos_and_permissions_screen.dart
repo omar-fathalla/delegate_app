@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:io';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:material_ui/material_ui.dart';
@@ -223,13 +224,14 @@ class _SuperAdminPhotosAndPermissionsScreenState
           text: 'تقرير فواتير واشتراكات أذونات التصوير للشركات',
         );
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
         final colorScheme = Theme.of(context).colorScheme;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'فشل في تصدير التقرير، يرجى المحاولة لاحقاً: $e',
+              // TAS-451: no raw error text (10.2).
+              unexpectedProblemText(e, st, 'exportPhotosReport'),
               style: TextStyle(color: colorScheme.onError),
             ),
             backgroundColor: colorScheme.error,
@@ -3490,12 +3492,16 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                             : 'يرجى منح إذن الوصول للصور من الإعدادات.';
                                       });
                                     }
-                                  } catch (e) {
+                                  } catch (e, st) {
                                     if (dialogContentContext.mounted) {
                                       setDialogState(() {
                                         isSaving = false;
                                         saveSuccess = false;
-                                        statusText = 'تعذر حفظ الصورة: $e';
+                                        statusText = unexpectedProblemText(
+                                          e,
+                                          st,
+                                          'savePhotoToGallery',
+                                        );
                                       });
                                     }
                                   }

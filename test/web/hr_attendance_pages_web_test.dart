@@ -22,6 +22,7 @@ import 'package:delegate_app/web/hr_system/hr_shell_link.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
@@ -188,6 +189,48 @@ Widget _opener() => Builder(
     ),
   ),
 );
+
+
+/// TAS-443: one finished session with every warning label at once: offline
+/// check-in and check-out with an untrusted time, and a check-out 1234 m
+/// outside the branch.
+Future<FakeFirebaseFirestore> _warningsStore() async {
+  final fs = FakeFirebaseFirestore();
+  final now = DateTime.now();
+  final day = DateTime(now.year, now.month, 1);
+  await fs.collection(kAttendanceCollection).doc('in-w').set({
+    'delegateId': 'fake-d1',
+    'companyId': 'co-alpha',
+    'type': 'check_in',
+    'timestamp': Timestamp.fromDate(day.add(const Duration(hours: 9))),
+    'checkOutTime': Timestamp.fromDate(day.add(const Duration(hours: 17))),
+    'branchName': 'فرع تجريبي',
+    'source': 'server',
+    'offlineCheckIn': true,
+    'timeTrusted': false,
+    'offlineCheckOut': true,
+    'checkOutTimeTrusted': false,
+    'checkOutOutsideBranch': true,
+    'checkOutVerifiedDistanceMeters': 1234,
+    'qrCheck': 'none_on_qr_branch',
+  });
+  return fs;
+}
+
+/// The full text is laid out without being cut (no ellipsis, no max lines).
+/// The real guard is the RenderFlex overflow error, which fails the test
+/// (that is how it failed on the old label); these checks keep the label
+/// free of maxLines / ellipsis.
+void _expectWholeText(WidgetTester t, String text) {
+  final f = find.text(text);
+  expect(f, findsOneWidget, reason: text);
+  final widget = t.widget<Text>(f);
+  expect(widget.maxLines, isNull);
+  expect(widget.overflow, isNull);
+  final p = t.renderObject<RenderParagraph>(f);
+  expect(p.didExceedMaxLines, isFalse);
+  expect(p.size.width, lessThanOrEqualTo(p.constraints.maxWidth));
+}
 
 void main() {
   setUpAll(() async {
@@ -417,6 +460,83 @@ void main() {
       expect(find.text('مندوب تجريبي ثان'), findsNothing);
       expect(t.takeException(), isNull);
     });
+  });
+
+
+  group('TAS-443: offline and outside labels wrap, never cut', () {
+    const offline = 'حضور وانصراف بدون إنترنت (الوقت غير مؤكد)';
+    const outside = 'انصراف من برّه الفرع (1234 م)';
+
+    // Inside the shell: 1148 px is the narrowest window that still shows the
+    // table next to the 260 px sidebar (content 840 after the page padding);
+    // 1700 px caps the page at HrInnerPageWidth.wide.
+    for (final width in const [1148.0, 1700.0]) {
+      testWidgets('table in the shell at ${width.toInt()} px (default font)', (
+        t,
+      ) async {
+        _webDesktop(t, size: Size(width, 1000));
+        final fs = await _warningsStore();
+        HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
+
+        await t.pumpWidget(
+          _shellHost(parentTitle: 'الحضور والانصراف', tab: _opener()),
+        );
+        await t.tap(find.text('open'));
+        await t.pumpAndSettle();
+
+        // The table, not the cards.
+        expect(find.text('الإجراءات'), findsOneWidget);
+        // In the narrowest table the long label really wraps.
+        if (width == 1148.0) {
+          final p = t.renderObject<RenderParagraph>(find.text(offline));
+          final boxes = p.getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: offline.length),
+          );
+          final lines = boxes.map((b) => b.top.round()).toSet();
+          expect(lines.length, greaterThan(1));
+        }
+        expect(find.byKey(const Key('hr_attendance_offline_in-w')), findsOneWidget);
+        _expectWholeText(t, offline);
+        _expectWholeText(t, outside);
+        _expectWholeText(t, 'QR للمراجعة');
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    // Cards: 1000 px in the shell (content under 840), and a 360 px phone.
+    for (final width in const [1000.0, 360.0]) {
+      testWidgets('cards at ${width.toInt()} px', (t) async {
+        _webDesktop(t, size: Size(width, 1400));
+        final fs = await _warningsStore();
+        HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
+
+        if (width > 600) {
+          await t.pumpWidget(
+            _shellHost(parentTitle: 'الحضور والانصراف', tab: _opener()),
+          );
+          await t.tap(find.text('open'));
+        } else {
+          await t.pumpWidget(
+            MaterialApp(
+              home: Directionality(
+                textDirection: TextDirection.rtl,
+                child: HRDelegateAttendanceDetailScreen(
+                  delegate: _subject,
+                  hrDelegate: _hr,
+                ),
+              ),
+            ),
+          );
+        }
+        await t.pumpAndSettle();
+
+        expect(find.text('الإجراءات'), findsNothing);
+        _expectWholeText(t, offline);
+        _expectWholeText(t, outside);
+        _expectWholeText(t, 'QR للمراجعة');
+        expect(t.takeException(), isNull);
+      });
+    }
   });
 
   group('TAS-184: status badge', () {

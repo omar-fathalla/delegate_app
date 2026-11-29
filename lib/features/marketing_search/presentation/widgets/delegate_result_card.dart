@@ -80,11 +80,7 @@ class DelegateResultCard extends StatelessWidget {
 
   /// الحصول على تسمية المنصب
   String _getPositionLabel(DelegatePosition position, bool isArabic) {
-    if (!isArabic) {
-      return position == DelegatePosition.supervisor
-          ? 'Supervisor'
-          : 'Promoter';
-    }
-    return position == DelegatePosition.supervisor ? 'مشرف' : 'مندوب';
+    // TAS-434: there is no "supervisor delegate"; position is ignored.
+    return isArabic ? 'مندوب' : 'Delegate';
   }
 }

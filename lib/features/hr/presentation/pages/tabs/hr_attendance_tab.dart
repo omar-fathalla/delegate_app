@@ -1216,9 +1216,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         final d = s['delegate'] as Delegate;
         final name = d.fullName.replaceAll(',', ' ');
         final phone = d.phoneNumber;
-        final pos = d.position == DelegatePosition.supervisor
-            ? 'مشرف'
-            : 'مندوب / مروج';
+        final pos = 'مندوب / مروج';
         final attendedCount = (s['attendedDates'] as Set<String>).length;
         final departedCount = (s['departedDates'] as Set<String>).length;
         final absentCount =
@@ -3320,9 +3318,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       statusIcon = Icons.schedule_rounded;
     }
 
-    final posName = record.delegate.position == DelegatePosition.supervisor
-        ? 'مشرف'
-        : 'مندوب / مروج';
+    final posName = 'مندوب / مروج';
 
     return Card(
       elevation: 0,

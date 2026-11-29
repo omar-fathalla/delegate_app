@@ -95,7 +95,6 @@ const FIELDS = {
 // - the delegate-token supervisor on a reader-only intent (no write company
 //   to compare; TAS-434 removes that read in Firestore too).
 const KNOWN_GAP = new Set([
-  "reader-only intent: delegates.profileImagePath|supCoA",
   // Codex review (company isolation): marketing bound to another company
   // reads only where the delegate also has a copy in its company. Firestore
   // still lets it read the chain (canReadNestedDelegate); separate ticket.
@@ -109,12 +108,11 @@ const KNOWN_GAP = new Set([
   "legacy intent without lists: delegates.profileImagePath|bmA",
 ]);
 
-// Storage WIDER than Firestore. TAS-447 closed the accountant / branches
-// marketing read of a pending request's folder (TAS-338 review). Left: the
-// delegate-token "supervisor" read, which TAS-434 (PR #609) removes. The test
-// fails on any new widening and when a listed one is gone.
+// Storage WIDER than Firestore: none left. TAS-447 closed the accountant /
+// branches marketing read of a pending request's folder (TAS-338 review) and
+// TAS-434 the delegate-token "supervisor" read. Keep the set (and its stale
+// check) so a new widening has to be listed and explained here.
 const KNOWN_WIDER = new Set([
-  "pending request folder: delegate_requests national ID|supCoA",
 ]);
 
 describe("TAS-331 storage read parity for delegate document paths", () => {
@@ -149,7 +147,7 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       await setDoc(doc(db, "organizations/o2/companies/coB/delegates/supB"),
         {organizationUID: "o2", companyUID: "coB", status: "active", uid: "supB", position: "supervisor"});
       await setDoc(doc(db, "delegate_requests/dlgT"), {organizationUID: "o1", companyUID: "coA",
-        status: "pending", requestType: "new_delegate", supervisorUid: "supD", receiptImagePath: "x"});
+        status: "pending", requestType: "new_delegate", supervisorUid: "supA", receiptImagePath: "x"});
       // What syncDelegateFolderReaders writes (functions/src/storage_folder_readers.ts).
       await setDoc(doc(db, "storage_upload_intents/dlgT"), {companyUID: "coA",
         readOrganizationUIDs: ["o1"], readCompanyUIDs: ["coA", "coA2"], requestOrganizationUIDs: ["o1"]});
@@ -229,6 +227,17 @@ describe("TAS-331 storage read parity for delegate document paths", () => {
       assert.equal(await allowed(uploadBytes(ref(st, o), bytes, {contentType: "image/jpeg"})), false, `${p} upload`);
       assert.equal(await allowed(deleteObject(ref(st, FIELDS[Object.keys(FIELDS)[0]].obj))), false, `${p} delete`);
     }
+  });
+
+  // TAS-434 (user decision 2026-11-28): no "supervisor delegate". A delegate
+  // whose own copy says position supervisor reads neither the colleague's doc
+  // nor the colleague's files in its own company.
+  test("TAS-434: a delegate with position supervisor cannot read a colleague's doc or folder", async () => {
+    // (The request's supervisorUid is the company's staff supervisor supA.)
+    const ctx = ctxFor("supCoA");
+    const f = FIELDS["delegates.profileImagePath / documents[].documentPath"];
+    assert.equal(await allowed(getDoc(doc(ctx.firestore(), f.doc))), false, f.doc);
+    assert.equal(await allowed(getBytes(ref(ctx.storage(), f.obj))), false, f.obj);
   });
 
   test("a supervisor of another company cannot read the folder", async () => {

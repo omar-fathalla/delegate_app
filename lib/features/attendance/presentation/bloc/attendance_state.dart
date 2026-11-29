@@ -84,8 +84,21 @@ class AttendanceError extends AttendanceState {
   /// offers «الفرع مكانه غلط؟» next to the message.
   final bool outsideGeofence;
 
-  const AttendanceError({required this.message, this.outsideGeofence = false});
+  /// TAS-451: the delegate message to show instead of [message].
+  final DelegateProblemFailure? problem;
+
+  const AttendanceError({
+    required this.message,
+    this.outsideGeofence = false,
+    this.problem,
+  });
+
+  /// [message] plus the delegate message when [failure] carries one.
+  factory AttendanceError.fromFailure(Failure failure) => AttendanceError(
+    message: failure.message,
+    problem: failure is DelegateProblemFailure ? failure : null,
+  );
 
   @override
-  List<Object> get props => [message, outsideGeofence];
+  List<Object> get props => [message, outsideGeofence, problem ?? ''];
 }
