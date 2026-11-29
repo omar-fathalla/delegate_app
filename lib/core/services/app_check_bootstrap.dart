@@ -21,7 +21,9 @@ import 'package:delegate_app/core/services/crashlytics_service.dart';
 ///   token at all (attendance is then marked `deviceIntegrity: missing`, never
 ///   refused). Needs the App Attest capability on the App ID, the
 ///   `appattest-environment` entitlement and App Attest registered in
-///   Firebase App Check before a store build.
+///   Firebase App Check before a store build. The entitlement is
+///   `production` in both Runner.entitlements and Runner-dev.entitlements:
+///   App Check does not accept App Attest sandbox tokens (TAS-418 review 2).
 /// - Dev (ENV=dev, the `dev` flavor) or any non-release build: the debug
 ///   provider. Its token is printed to logcat / the Xcode console and must be
 ///   registered under App Check > Manage debug tokens on tashil-dev.
