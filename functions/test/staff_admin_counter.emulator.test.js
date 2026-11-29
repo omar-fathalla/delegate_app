@@ -40,6 +40,13 @@ test("createStaffUser: org / company admins add one to their scope's admins, oth
   assert.equal(await admins(`organizations/${ORG}/companies/${CO}`), 1);
   assert.equal(await admins(`organizations/${ORG}`), 2);
 
+  // An organization being deleted gets no new account, and no Auth account is left behind.
+  await db.doc(`organizations/${ORG}`).update({status: "deleting"});
+  await assert.rejects(create("company-admin", {companyUID: CO}), /scope_deleting/);
+  assert.equal(await admins(`organizations/${ORG}/companies/${CO}`), 1);
+  await assert.rejects(admin.auth().getUserByEmail(`staff471-${n}@tashil-dev.test`));
+  await db.doc(`organizations/${ORG}`).update({status: admin.firestore.FieldValue.delete()});
+
   // A missing company is refused before any write (company_not_found).
   await assert.rejects(create("company-admin", {companyUID: "seed-fake-tas471-gone"}), /company_not_found/);
   assert.equal((await db.doc(`organizations/${ORG}/companies/seed-fake-tas471-gone`).get()).exists, false);

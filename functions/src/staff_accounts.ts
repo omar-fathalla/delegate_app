@@ -136,9 +136,21 @@ export const createStaffUser = functions.region("us-central1").runWith(opts).htt
       // TAS-471: an organization / company admin adds one to that scope's
       // `admins` counter in the same transaction (cleanupUserData removes it
       // on delete). A scope document that is gone is left alone.
+      // TAS-471 (review): the organization / company is re-read inside the
+      // transaction, and an account is never created in one being deleted
+      // (status "deleting"): the deletion sweep may already have passed its
+      // users. The catch below removes the new Auth account.
       const counterPath = adminCounterPath(target);
+      const scopePaths = [
+        target.organizationUID ? `organizations/${target.organizationUID}` : "",
+        target.companyUID ? `organizations/${target.organizationUID}/companies/${target.companyUID}` : "",
+      ].filter(Boolean);
       await db.runTransaction(async (tx) => {
         await taken((q) => tx.get(q));
+        for (const path of scopePaths) {
+          const snap = await tx.get(db.doc(path));
+          if (!snap.exists || snap.get("status") === "deleting") fail("failed-precondition", "scope_deleting");
+        }
         const scope = counterPath ? await tx.get(db.doc(counterPath)) : null;
         tx.create(db.collection("users").doc(user.uid), userDoc);
         if (scope?.exists) {
