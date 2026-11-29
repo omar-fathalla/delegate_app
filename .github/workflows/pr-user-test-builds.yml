@@ -4,7 +4,8 @@ name: PR User Test builds
 #
 # Android artifact naming (read before User Test):
 # - Build: `flutter build apk --release --flavor prod` (prod applicationId, release optimizations).
-# - CI has no `android/key.properties` → `build.gradle.kts` falls back to **debug** `signingConfig` for release.
+# - CI has no `android/key.properties` → `build.gradle.kts` falls back to **debug** `signingConfig` for release;
+#   the step sets `ORG_GRADLE_PROJECT_allowDebugSignedRelease=true`, otherwise the prod release guard fails it (TAS-12).
 # - Output is **APK Signing Scheme v2** with the **debug/upload debug keystore**, NOT an unsigned APK and NOT a store release cert.
 # - Artifact prefix: `android-prod-flavor-release-debugsigned-<PR_HEAD_SHA>`.
 #
@@ -150,6 +151,9 @@ jobs:
         working-directory: android
         run: bash ../scripts/ci_gradlew_version_warm.sh
       - name: Build APK (prod flavor release; debug cert without key.properties)
+        env:
+          # Test-only APK: opt in to debug signing; prod releases fail without the upload key (TAS-12).
+          ORG_GRADLE_PROJECT_allowDebugSignedRelease: "true"
         run: bash scripts/ci_gradle_flutter_apk.sh -- --release --flavor prod --dart-define=ENV=prod
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

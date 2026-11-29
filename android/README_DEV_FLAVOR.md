@@ -25,8 +25,8 @@ flutter build apk --debug --flavor dev --dart-define=ENV=dev
 
 ```bash
 export DEV_MAPS_ANDROID_KEY='<from GCP tashil-dev Dev Maps Android key>'
-# Optional: place android/app/upload-keystore.jks locally (gitignored) so release
-# uses the same cert as CI debug-signed prod PR builds when key.properties is absent.
+# Without android/key.properties a dev release is signed with the local debug
+# cert (~/.android/debug.keystore). Never copy the upload keystore here (TAS-12).
 
 flutter build apk --release --flavor dev --dart-define=ENV=dev
 # Output: build/app/outputs/flutter-apk/app-dev-release.apk
@@ -72,8 +72,7 @@ Register these on the **tashil-dev** Android app **`com.tashil.delegate.dev`**
 
 | Certificate | When it applies | SHA-1 |
 |-------------|-----------------|-------|
-| **Upload / CI release** (`upload-keystore.jks`, alias `upload`) | `flutter build apk --release` when `android/key.properties` is **missing** (same pattern as PR User Test prod APKs) and when the upload keystore file is present under `android/app/` | `42:52:13:BF:B1:59:48:A1:CB:FB:A4:29:89:60:5E:BF:B5:58:A4:7E` |
-| **Upload / CI release** | SHA-256 (optional in Console) | `EF:C4:0A:A9:B7:1F:32:90:F5:90:25:7E:7D:FB:DB:CA:D9:62:3D:CA:8F:B9:7F:2C:99:F1:72:58:E8:9A:6D:21` |
+| **Release without `key.properties`** (dev flavor smoke, PR User Test prod APKs) | `flutter build apk --release` with no `android/key.properties`: signed with the **debug** cert. A **prod** release fails unless `ORG_GRADLE_PROJECT_allowDebugSignedRelease=true` (TAS-12) | Same as local debug below |
 | **Local debug** | `flutter run` / `--debug` using the machine’s `~/.android/debug.keystore` | **Per machine** — run locally (do not commit): |
 
 ```bash
@@ -82,7 +81,7 @@ keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -sto
 
 Also add that debug SHA-1 to the **Dev Maps Android key** restrictions in GCP (`tashil-dev`) if Maps fails on debug builds (`android/README_MAPS_KEYS.md`).
 
-**Store release** (`key.properties` + upload keystore on `main`) uses the **same upload certificate** SHA-1 above for Play builds; the dev flavor does not introduce a separate release keystore.
+**Store release** (`key.properties` + upload keystore, only in `android-release.yml` on `main`) uses the upload key reset on 2026-11-22 (TAS-12 / TAS-223), `CN=Tashil Employee`, SHA-1 `DE:FE:6A:AA:16:49:BB:E3:C2:C9:08:18:A2:61:9E:BA:92:B2:01:8A`. The workflow fails if the keystore from secrets has another fingerprint. The old upload key `42:52:13:BF…` leaked and must not be used or registered anywhere new.
 
 ## Firebase Android app IDs (reference)
 
