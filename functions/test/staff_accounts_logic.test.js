@@ -119,3 +119,16 @@ test("TAS-17: registerInvitedAdmin only for a pending, unexpired admin invite wi
   assert.equal(L.decideInviteRegistration({...inv, companyId: ""}, pw, 1, 2).reason, "invite_invalid");
   assert.equal(L.decideInviteRegistration({...inv, email: "not-an-email"}, pw, 1, 2).reason, "invite_invalid");
 });
+
+test("TAS-471: adminCounterPath picks the scope of an organization / company admin only", () => {
+  assert.equal(L.adminCounterPath(T("organization-admin")), "organizations/o1");
+  assert.equal(L.adminCounterPath(T("org_admin")), "organizations/o1");
+  assert.equal(L.adminCounterPath(T("organizationAdmin")), "organizations/o1");
+  assert.equal(L.adminCounterPath(T("company-admin")), "organizations/o1/companies/c1");
+  assert.equal(L.adminCounterPath(T("admin")), "organizations/o1/companies/c1");
+  for (const r of ["hr", "supervisor", "technical_support", "super-admin"]) {
+    assert.equal(L.adminCounterPath(T(r)), null, r);
+  }
+  assert.equal(L.adminCounterPath(T("company-admin", "o1", "")), null);
+  assert.equal(L.adminCounterPath(T("organization-admin", "bad/id")), null);
+});

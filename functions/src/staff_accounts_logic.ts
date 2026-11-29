@@ -42,6 +42,22 @@ function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+/**
+ * TAS-471: the document whose `admins` counter a new staff account adds to:
+ * organizations/{o} for an organization admin, organizations/{o}/companies/{c}
+ * for a company admin, null for any other role. Same role lists the web's
+ * cleanupUserData decrements with (tashil-web functions/src/admin-counter-logic.ts).
+ */
+export function adminCounterPath(target: StaffTarget): string | null {
+  const t = normalizeRoleKey(target.role);
+  const org = str(target.organizationUID);
+  if (!org || org.includes("/")) return null;
+  if (ORG_ADMIN.has(t)) return `organizations/${org}`;
+  const co = str(target.companyUID);
+  if (COMPANY_ADMIN.has(t) && co && !co.includes("/")) return `organizations/${org}/companies/${co}`;
+  return null;
+}
+
 /** Who may create (or resend a setup link for) which staff role. */
 export function decideStaffCreate(caller: Caller | null, target: StaffTarget): Decision {
   if (!caller) return {ok: false, reason: "caller_not_staff"};
