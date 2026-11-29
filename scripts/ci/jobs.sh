@@ -201,8 +201,12 @@ job_mac-gate() {
       [[ -d functions/node_modules/firebase-admin ]] \
         || (cd functions && npm ci --no-audit --no-fund --silent) \
         || echo "mac-gate: warning: npm ci in functions failed" >&2
+      # TAS-531: only the alpha delegates the gate logs in with (alpha-5 is
+      # suspended); beta-* bindings of an emulator journey are left alone.
       (cd functions && GOOGLE_CLOUD_PROJECT=tashil-dev \
-        node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --apply) \
+        node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings \
+          --only-uid seed-fake-del-alpha-1 --only-uid seed-fake-del-alpha-2 \
+          --only-uid seed-fake-del-alpha-3 --only-uid seed-fake-del-alpha-4 --apply) \
         || echo "mac-gate: warning: could not reset fake delegates' device bindings" >&2
     }
     # TAS-393: today's fake check-ins on Fake Branch Alpha, so the marketing
