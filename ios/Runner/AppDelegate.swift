@@ -7,6 +7,7 @@ import FirebaseCore
 #if canImport(workmanager_apple)
 import workmanager_apple
 #endif
+import firebase_app_check
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -24,6 +25,20 @@ import workmanager_apple
       earliestBeginInSeconds: 120
     )
     #endif
+
+    // TAS-418: register App Check first, before anything configures the
+    // default Firebase app. Registering it sets the plugin's provider factory
+    // (AppCheck.setAppCheckProviderFactory). The App Check component is
+    // created when the app is configured, and FLTFirebaseCorePlugin configures
+    // it as soon as it registers (the plist is in the bundle), which
+    // GeneratedPluginRegistrant does before FirebaseAppCheckPlugin. Without
+    // this the SDK keeps its default DeviceCheck provider and the providerApple
+    // chosen in Dart (App Attest, debug) is ignored on every iOS build
+    // (flutterfire#18613). GeneratedPluginRegistrant registers it again below;
+    // the plugin is a shared instance, so that is harmless.
+    if let registrar = self.registrar(forPlugin: "FirebaseAppCheckPluginEarly") {
+      FirebaseAppCheckPlugin.register(with: registrar)
+    }
 
     // Configure Firebase natively only for prod. TashilEnv is written into the
     // built Info.plist by ios/scripts/firebase_config.sh from the Xcode
