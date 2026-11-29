@@ -109,7 +109,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
             // A failed save is followed by the list again (bloc); the
             // counter ignores the error in between.
             buildWhen: (previous, current) =>
-                !(current is DelegateTasksError && current.problem != null),
+                !(current is DelegateTasksError && current.fromSave),
             builder: (context, state) {
               final tasks = state is DelegateTasksLoaded
                   ? state.tasks
@@ -155,7 +155,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
         // TAS-467 review: a failed save shows its dialog (listener) and
         // keeps the list on screen; it must not replace it with an error.
         buildWhen: (previous, current) =>
-            !(current is DelegateTasksError && current.problem != null),
+            !(current is DelegateTasksError && current.fromSave),
         listener: (context, state) {
           if (state is TaskStatusUpdateSuccess) {
             showTashilSnackBar(
