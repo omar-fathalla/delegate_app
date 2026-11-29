@@ -234,7 +234,7 @@ export async function reconcileCompanyChainLinks(
     const sameList = (v: unknown) => Array.isArray(v) &&
       v.length === plan.allNames.length && plan.allNames.every((n) => v.includes(n));
     for (const c of copies) {
-      const position = plainPosition(c.data.position);
+      const position = plainPosition();
       if (sameList(c.data.allOrganizationNames) && str(c.data.position) === position) continue;
       opts.plan?.push({
         path: `organizations/${c.orgId}/companies/${co}/delegates/${uid}`,
