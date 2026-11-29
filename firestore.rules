@@ -3573,9 +3573,15 @@ service cloud.firestore {
 
       // MED-2: the auditDelegateRequestOrgs stamp is server-only. Clients
       // (including HR and org-admin) cannot flip failed -> ok.
+      // Server-only keys a client may never create or change: the
+      // orgCompanyCheck stamp, and (TAS-586) the Paymob auto-approval and
+      // refund-suspension marks (a forged autoApprovedBy would let the
+      // follow-ups write a Paymob subscription on a company_deduction one).
       function orgCompanyCheckKeys() {
         return ['orgCompanyCheck', 'orgCompanyCheckReason',
-          'orgCompanyCheckMissing', 'orgCompanyCheckAt'];
+          'orgCompanyCheckMissing', 'orgCompanyCheckAt',
+          'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
+          'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension'];
       }
 
       function orgCompanyCheckKeysLocked() {

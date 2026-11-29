@@ -180,8 +180,12 @@ export async function approveRequestTx(
       // The server follow-ups (users/{uid}, profile merge, notifications)
       // run after the transaction; the sweep finishes a "pending" one.
       autoApproveFollowUps: "pending",
+      autoApproveQueue: FieldValue.delete(),
       autoApproveBlocked: FieldValue.delete(),
       autoApproveBlockedText: FieldValue.delete(),
+      // Grok review 2 point 3: the only needsReview a paymob approval can meet
+      // is its own retryable block (autoApproveRetryable refuses any other).
+      needsReview: FieldValue.delete(),
     } : {}),
     updatedAt: FieldValue.serverTimestamp(),
   });

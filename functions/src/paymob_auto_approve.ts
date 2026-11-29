@@ -19,13 +19,13 @@
  */
 import * as admin from "firebase-admin";
 import {FieldValue} from "firebase-admin/firestore";
-import {checkRequestState, requestChains} from "./approve_delegate_documents_logic";
+import {checkRequestState, planActivation, requestChains, requestUrlMap} from "./approve_delegate_documents_logic";
 import {ApprovalError, approveRequestTx} from "./delegate_approval_tx";
 import {enforceSinglePublicId} from "./delegate_public_id";
 import {
   Data,
+  RETRYABLE_BLOCK,
   approvalNotifications,
-  autoApproveEligible,
   autoApproveReasonText,
   autoApproveRetryable,
   callableFollowUpFields,
@@ -63,6 +63,9 @@ async function block(db: Db, requestId: string, reason: string): Promise<AutoApp
     needsReview: true,
     autoApproveBlocked: reason,
     autoApproveBlockedText: autoApproveReasonText(reason),
+    // Only a late orgCompanyCheck stays queued for the sweep; any other
+    // block is the staff's (Grok review 2 point 4: the queue never fills).
+    autoApproveQueue: reason === RETRYABLE_BLOCK ? "pending" : FieldValue.delete(),
     updatedAt: FieldValue.serverTimestamp(),
   });
   console.log(JSON.stringify({event: "paymob_auto_approve_blocked", requestId, reason}));
@@ -185,6 +188,20 @@ async function planTargets(db: Db, req: Data, requestId: string, now: Date): Pro
   return {targets, supOrg};
 }
 
+/** planActivation dry run on the target docs that already exist. */
+async function assertExistingTargetsApprovable(
+  db: Db, req: Data, requestId: string, companyUID: string, targets: Target[], now: Date,
+): Promise<void> {
+  const urls = requestUrlMap(req);
+  for (const t of targets) {
+    const snap = await delegateRef(db, t.orgId, companyUID, requestId).get();
+    if (!snap.exists) continue;
+    const plan = planActivation(t.orgId, companyUID, requestId, snap.data() || {}, urls, PAYMOB_REVIEWER,
+      now.toISOString());
+    if (!plan.ok) throw new Blocked(plan.reason);
+  }
+}
+
 function delegateRef(db: Db, orgId: string, companyUID: string, uid: string) {
   return db.doc(`organizations/${orgId}/companies/${companyUID}/delegates/${uid}`);
 }
@@ -208,7 +225,11 @@ async function createMissingPlaceholders(db: Db, companyUID: string, uid: string
 export async function runAutoApproveFollowUps(db: Db, requestId: string, now = new Date()): Promise<void> {
   const reqRef = db.collection("delegate_requests").doc(requestId);
   const req = (await reqRef.get()).data() || {};
+  // Grok review 2 point 1: only a real Paymob auto-approval (the marks are
+  // server-only in the rules too).
   if (req.status !== "approved" || str(req.autoApprovedBy) !== "paymob") return;
+  if (str(req.paymentMethod) !== "paymob" || str(req.paymentStatus) !== "paid") return;
+  if ((str(req.requestType) || "new_delegate") !== "new_delegate" || str(req.reviewedBy) !== PAYMOB_REVIEWER) return;
   if (str(req.autoApproveFollowUps) === "done") return;
   const companyUID = str(req.companyUID);
   const {targets} = await planTargets(db, req, requestId, now);
@@ -254,7 +275,7 @@ export async function autoApprovePaidNewDelegate(db: Db, requestId: string, now 
     await runAutoApproveFollowUps(db, requestId, now);
     return {outcome: "already_approved"};
   }
-  if (!autoApproveEligible(req)) return {outcome: "skipped"};
+  if (!autoApproveRetryable(req)) return {outcome: "skipped"};
   const r = req as Data;
   const state = checkRequestState(requestId, r);
   if (!state.ok) return block(db, requestId, state.reason);
@@ -263,14 +284,13 @@ export async function autoApprovePaidNewDelegate(db: Db, requestId: string, now 
     await assertChainsAvailable(db, companyUID, requestChains(r));
     await assertNoDuplicateNationalId(db, requestId, str(r.nationalId));
     const {targets, supOrg} = await planTargets(db, r, requestId, now);
-    try {
-      await ensureCompanyInChains(db, r, requestId, targets, supOrg ? [supOrg] : []);
-      await createMissingPlaceholders(db, companyUID, requestId, targets);
-    } catch (e) {
-      console.error(JSON.stringify({event: "paymob_auto_approve_setup_failed", requestId,
-        error: e instanceof Error ? e.message : String(e)}));
-      throw new Blocked("setup_failed");
-    }
+    // Grok review 2 point 5: refuse what the transaction would refuse on the
+    // docs that already exist BEFORE registering the company in new chains.
+    await assertExistingTargetsApprovable(db, r, requestId, companyUID, targets, now);
+    // A transient error here is thrown (not blocked): the request stays
+    // queued and the sweep tries again.
+    await ensureCompanyInChains(db, r, requestId, targets, supOrg ? [supOrg] : []);
+    await createMissingPlaceholders(db, companyUID, requestId, targets);
     const result = await db.runTransaction((tx) => approveRequestTx(db, tx, {
       requestId,
       organizationUIDs: targets.map((t) => t.orgId),
@@ -294,9 +314,10 @@ export async function autoApprovePaidNewDelegate(db: Db, requestId: string, now 
  * follow-ups did not finish.
  */
 export async function sweepPaymobAutoApprovals(db: Db, now = new Date()): Promise<{tried: number; followUps: number}> {
+  // Only queued requests (a clean payment, or a block the sweep may retry):
+  // blocked ones leave the queue, so it never fills up.
   const pending = await db.collection("delegate_requests")
-    .where("paymentStatus", "==", "paid").where("status", "==", "pending")
-    .where("paymentMethod", "==", "paymob").limit(100).get();
+    .where("autoApproveQueue", "==", "pending").limit(100).get();
   let tried = 0;
   for (const d of pending.docs) {
     if (!autoApproveRetryable(d.data())) continue;

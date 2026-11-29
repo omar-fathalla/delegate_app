@@ -23,6 +23,9 @@ function strList(v: unknown): string[] {
 }
 
 /** Reasons the auto-approval stops and leaves the request to staff. */
+/** The only block the sweep retries by itself (orgCompanyCheck turns ok later). */
+export const RETRYABLE_BLOCK = "org_company_check_not_ok";
+
 export const AUTO_APPROVE_REASONS: Record<string, string> = {
   org_company_check_not_ok: "لم يتم التحقق من السلسلة والشركة بعد.",
   chain_unavailable: "إحدى السلاسل المطلوبة غير متاحة.",
@@ -56,12 +59,17 @@ export function autoApproveEligible(req: Data | null): boolean {
 }
 
 /**
- * The sweep retries a request that is eligible and either never tried
- * (no needsReview), or blocked only because orgCompanyCheck was not ok yet
- * and now is.
+ * Whether the auto-approval may run now (webhook and sweep alike, Grok
+ * review 2 point 2): eligible, queued by a clean payment (autoApproveQueue,
+ * set by applyVerifiedSubscriptionPayment), no payment problem
+ * (paymentError, e.g. coverage_held_elsewhere, or a later refund / void),
+ * and either never tried (no needsReview) or blocked only because
+ * orgCompanyCheck was not ok yet and now is.
  */
 export function autoApproveRetryable(req: Data | null): boolean {
   if (!req || !autoApproveEligible(req)) return false;
+  if (str(req.autoApproveQueue) !== "pending") return false;
+  if (req.paymentError || req.laterPaymobEvent) return false;
   const blocked = str(req.autoApproveBlocked);
   if (!blocked) return req.needsReview !== true;
   return blocked === "org_company_check_not_ok" && req.orgCompanyCheck === "ok";
@@ -217,7 +225,9 @@ export function fullDelegateData(
   for (const k of ["profileImagePath", "nationalIdFrontPath", "nationalIdBackPath", "receiptImagePath"]) {
     if (str(req[k])) paths[k] = str(req[k]);
   }
-  const fee = typeof req.fee === "number" ? req.fee : 500;
+  // Same default as subscriptionAmountFix, so the follow-up merge never
+  // writes another amount than the transaction (Grok review 2 point 6).
+  const fee = typeof req.fee === "number" ? req.fee : 0;
   return {
     uid: requestId,
     firstName: req.firstName ?? "",

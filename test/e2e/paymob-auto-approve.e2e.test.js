@@ -32,7 +32,7 @@ async function seedRequest(rid, over = {}) {
     firstName: "Fake", secondName: "Paymob", thirdName: "Delegate", fullName: "Fake Paymob Delegate",
     phoneNumber: "01500058601", nationalId: nidFor(rid), profileImageUrl: "p0", nationalIdFrontUrl: "f0",
     nationalIdBackUrl: "b0", subscriptionCycle: "2026_H2", cycleStartDate: "2026-07-01T00:00:00.000Z",
-    fee: 166.67, orgCompanyCheck: "ok", ...over,
+    fee: 166.67, orgCompanyCheck: "ok", autoApproveQueue: "pending", ...over,
   });
 }
 
@@ -224,4 +224,57 @@ test("a plain failed webhook after paid does not suspend", async () => {
   assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, fail), "ignored_after_paid");
   assert.equal((await db.doc(del("o1", "c1", rid)).get()).get("status"), "active");
   assert.equal((await db.doc(`delegate_requests/${rid}`).get()).get("refundSuspension"), undefined);
+});
+
+// Grok review 2 (TAS-586).
+test("point 1: forged auto-approval marks on a manual approval write nothing", async () => {
+  const rid = "tas586-forged";
+  await seedRequest(rid, {paymentMethod: "company_deduction", status: "approved", reviewedBy: "Fake TS",
+    autoApprovedBy: "paymob", autoApproveFollowUps: "pending"});
+  await db.doc(del("o1", "c1", rid)).set({uid: rid, status: "active", companyUID: "c1", organizationUID: "o1",
+    approvedRequestId: rid, isDeductedFromCompany: true, subscription: {paymentMethod: "companyDeduction"}});
+  await auto.sweepPaymobAutoApprovals(db);
+  const d = (await db.doc(del("o1", "c1", rid)).get()).data();
+  assert.equal(d.isDeductedFromCompany, true);
+  assert.equal(d.subscription.paymentMethod, "companyDeduction");
+  assert.equal((await db.doc(`users/${rid}`).get()).exists, false);
+});
+
+test("point 2: a payment whose coverage is held elsewhere is not auto-approved", async () => {
+  // What the paid branch writes on stealsCoverage: paid + needsReview +
+  // paymentError, and (TAS-586) no auto-approval queue mark. Even if the
+  // mark were there, the paymentError keeps it out.
+  const rid = "tas586-steal";
+  await seedRequest(rid, {needsReview: true, paymentError: "coverage_held_elsewhere"});
+  await seedPlaceholder("o1", rid);
+  assert.equal((await auto.autoApprovePaidNewDelegate(db, rid)).outcome, "skipped");
+  await auto.sweepPaymobAutoApprovals(db);
+  assert.equal((await db.doc(`delegate_requests/${rid}`).get()).get("status"), "pending");
+  assert.equal((await db.doc(del("o1", "c1", rid)).get()).get("status"), "pending");
+});
+
+test("point 2: a request with a later refund is not auto-approved on a replayed success", async () => {
+  const rid = "tas586-refunded-pending";
+  await seedRequest(rid, {laterPaymobEvent: {kind: "refund"}, needsReview: true});
+  await seedPlaceholder("o1", rid);
+  assert.equal((await auto.autoApprovePaidNewDelegate(db, rid)).outcome, "skipped");
+  assert.equal((await db.doc(del("o1", "c1", rid)).get()).get("status"), "pending");
+});
+
+test("point 3: an approval after a late orgCompanyCheck clears needsReview", async () => {
+  const r = (await db.doc("delegate_requests/tas586-late-check").get()).data();
+  assert.equal(r.status, "approved");
+  assert.equal(r.needsReview, undefined);
+  assert.equal(r.autoApproveQueue, undefined);
+});
+
+test("point 5: a doc the transaction would refuse blocks before any new chain is registered", async () => {
+  const rid = "tas586-precheck";
+  await db.doc("organizations/o6").set({name: "Org o6"});
+  await seedRequest(rid, {organizationUIDs: ["o1", "o6"], organizationNames: ["Chain One", "Chain Six"]});
+  await seedPlaceholder("o1", rid, {statusReason: "delete"});
+  const res = await auto.autoApprovePaidNewDelegate(db, rid);
+  assert.deepEqual(res, {outcome: "blocked", reason: "delegate_marked_for_delete"});
+  assert.equal((await db.doc("organizations/o6/companies/c1").get()).exists, false);
+  assert.equal((await db.doc(`delegate_requests/${rid}`).get()).get("autoApproveQueue"), undefined);
 });

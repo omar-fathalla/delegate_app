@@ -1193,6 +1193,11 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       applyState: "pending",
       ...(isRenewal ? {status: "approved", reviewedBy: "Paymob", reviewedAt: new Date().toISOString()} : {}),
       ...(stealsCoverage ? {needsReview: true, paymentError: "coverage_held_elsewhere"} : {}),
+      // TAS-586: only a clean payment made after this code is live joins the
+      // auto-approval queue (a request paid before stays a manual approval).
+      ...(!isRenewal && !stealsCoverage &&
+        str(req.get("requestType") || "new_delegate") === "new_delegate" &&
+        str(req.get("paymentMethod")) === "paymob" ? {autoApproveQueue: "pending"} : {}),
       updatedAt: ts,
     });
     if (periodCode && uids.length && !stealsCoverage) {

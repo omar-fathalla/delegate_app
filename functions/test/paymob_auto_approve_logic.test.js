@@ -27,13 +27,17 @@ describe("eligibility (TAS-586)", () => {
     assert.equal(L.autoApproveEligible(null), false);
   });
 
-  it("the sweep retries untried requests and a late orgCompanyCheck only", () => {
-    assert.equal(L.autoApproveRetryable(REQ), true);
-    assert.equal(L.autoApproveRetryable({...REQ, needsReview: true}), false);
-    assert.equal(L.autoApproveRetryable({...REQ, needsReview: true, autoApproveBlocked: "duplicate_national_id"}), false);
-    assert.equal(L.autoApproveRetryable({...REQ, needsReview: true, autoApproveBlocked: "org_company_check_not_ok",
+  it("runs only for a queued, clean payment; retries a late orgCompanyCheck only", () => {
+    assert.equal(L.autoApproveRetryable(REQ), false, "not queued (paid before this code)");
+    const Q = {...REQ, autoApproveQueue: "pending"};
+    assert.equal(L.autoApproveRetryable(Q), true);
+    assert.equal(L.autoApproveRetryable({...Q, paymentError: "coverage_held_elsewhere", needsReview: true}), false);
+    assert.equal(L.autoApproveRetryable({...Q, laterPaymobEvent: {kind: "refund"}}), false);
+    assert.equal(L.autoApproveRetryable({...Q, needsReview: true}), false);
+    assert.equal(L.autoApproveRetryable({...Q, needsReview: true, autoApproveBlocked: "duplicate_national_id"}), false);
+    assert.equal(L.autoApproveRetryable({...Q, needsReview: true, autoApproveBlocked: "org_company_check_not_ok",
       orgCompanyCheck: "pending"}), false);
-    assert.equal(L.autoApproveRetryable({...REQ, needsReview: true, autoApproveBlocked: "org_company_check_not_ok",
+    assert.equal(L.autoApproveRetryable({...Q, needsReview: true, autoApproveBlocked: "org_company_check_not_ok",
       orgCompanyCheck: "ok"}), true);
   });
 
