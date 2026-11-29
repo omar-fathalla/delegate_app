@@ -60,7 +60,7 @@ after(async () => {
 
 async function callLogin(payload) {
   try {
-    const result = await fnExports.delegateLoginV2.run(payload, {rawRequest: {ip: "127.0.0.1", headers: {}}});
+    const result = await fnExports.delegateLoginV2.run(payload, {rawRequest: {headers: {"x-forwarded-for": "127.0.0.1"}}});
     return {status: 200, body: {result}};
   } catch (e) {
     return {status: 400, body: {error: {

@@ -76,7 +76,7 @@ export const delegateLoginV2 = functions
   .https.onCall(async (data: unknown, context) => {
     try {
       const req = context.rawRequest;
-      await enforceLoginIpWindow(callerIp(req?.headers as Record<string, unknown> | undefined, req?.ip));
+      await enforceLoginIpWindow(callerIp(req?.headers as Record<string, unknown> | undefined));
       return await handleDelegateLogin(data);
     } catch (error) {
       if (error instanceof functions.https.HttpsError) throw error;
