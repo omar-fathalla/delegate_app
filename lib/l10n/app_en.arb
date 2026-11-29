@@ -2820,5 +2820,6 @@
   "staffContactBadPhone": "Enter a valid Egyptian mobile number.",
   "staffContactStaffOnly": "Only staff can change the number here.",
   "staffContactNoConnection": "No connection to the server, try again.",
-  "staffContactUpdateFailed": "Something went wrong while updating, try again."
+  "staffContactUpdateFailed": "Something went wrong while updating, try again.",
+  "staffContactRateLimited": "Too many attempts. Try again in an hour."
 }

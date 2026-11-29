@@ -2273,5 +2273,6 @@
   "staffContactBadPhone": "اكتب رقم موبايل مصري صحيح.",
   "staffContactStaffOnly": "تغيير الرقم من هنا للموظفين بس.",
   "staffContactNoConnection": "مفيش اتصال بالسيرفر، جرّب تاني.",
-  "staffContactUpdateFailed": "حصل خطأ أثناء التحديث، جرّب تاني."
+  "staffContactUpdateFailed": "حصل خطأ أثناء التحديث، جرّب تاني.",
+  "staffContactRateLimited": "محاولات كتير. جرّب تاني بعد ساعة."
 }

@@ -3826,4 +3826,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get staffContactUpdateFailed => 'حصل خطأ أثناء التحديث، جرّب تاني.';
+
+  @override
+  String get staffContactRateLimited => 'محاولات كتير. جرّب تاني بعد ساعة.';
 }

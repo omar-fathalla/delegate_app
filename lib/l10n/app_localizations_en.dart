@@ -3831,4 +3831,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get staffContactUpdateFailed =>
       'Something went wrong while updating, try again.';
+
+  @override
+  String get staffContactRateLimited =>
+      'Too many attempts. Try again in an hour.';
 }

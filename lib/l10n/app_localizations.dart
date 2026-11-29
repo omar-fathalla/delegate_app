@@ -6695,6 +6695,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong while updating, try again.'**
   String get staffContactUpdateFailed;
+
+  /// No description provided for @staffContactRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Try again in an hour.'**
+  String get staffContactRateLimited;
 }
 
 class _AppLocalizationsDelegate

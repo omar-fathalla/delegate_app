@@ -31,6 +31,7 @@ void main() {
       expect(staffContactErrorMessage(err('permission-denied', 'not_staff'), ar), 'تغيير الرقم من هنا للموظفين بس.');
       expect(staffContactErrorMessage(err('permission-denied', 'delegate_token'), ar), 'تغيير الرقم من هنا للموظفين بس.');
       expect(staffContactErrorMessage(err('unavailable'), ar), 'مفيش اتصال بالسيرفر، جرّب تاني.');
+      expect(staffContactErrorMessage(err('resource-exhausted', 'rate_limited'), ar), 'محاولات كتير. جرّب تاني بعد ساعة.');
       expect(staffContactErrorMessage(Exception('x'), ar), 'حصل خطأ أثناء التحديث، جرّب تاني.');
     });
     test('English texts are English', () {
