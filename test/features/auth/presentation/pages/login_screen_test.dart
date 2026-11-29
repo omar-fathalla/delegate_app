@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/features/auth/domain/usecases/login.dart';
 import 'package:material_ui/material_ui.dart';
@@ -186,6 +188,116 @@ void main() {
     expect(captured.phoneNumber, '01234567890');
     expect(captured.password, '29712200201981');
     expect(captured.mode, LoginMode.delegate);
+  });
+
+  // TAS-562: an error that comes back before the submit animation's first
+  // tick (no network: the call fails at once) must still bring the form
+  // back. Before the fix the loader stayed for good.
+  group('submit loader after a fast error (TAS-562)', () {
+    late StreamController<AuthState> states;
+    late AuthState current;
+
+    // How visible the submit loader is (0 = gone, the form is back). The
+    // spinner can stay in the tree at opacity 0, so check the opacity.
+    double loaderOpacity(WidgetTester tester) => tester
+        .widget<FadeTransition>(
+          find.byKey(const ValueKey('login_submit_loader')),
+        )
+        .opacity
+        .value;
+
+    // A timed pump is one frame, and a ticker starts on the frame after it
+    // is asked to, so pump once more before measuring. (No pumpAndSettle:
+    // the spinner's ticker keeps running.)
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    Future<void> tapTryAgain(WidgetTester tester) async {
+      final button = find.widgetWithText(TextButton, 'Try again');
+      expect(button, findsOneWidget, reason: 'the error message is shown');
+      await tester.tap(button);
+      await settle(tester);
+    }
+
+    Future<void> fillAndSubmit(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(ValueKey('group_item_${LoginMode.delegate}')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).at(0), '01500045701');
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        '00000000045701',
+      );
+      final loginButton = find.widgetWithText(FilledButton, 'Login');
+      await tester.ensureVisible(loginButton);
+      await tester.tap(loginButton);
+    }
+
+    setUp(() {
+      states = StreamController<AuthState>.broadcast();
+      current = AuthInitial();
+      when(() => mockAuthBloc.state).thenAnswer((_) => current);
+      when(() => mockAuthBloc.stream).thenAnswer((_) => states.stream);
+    });
+    tearDown(() => states.close());
+
+    void emit(AuthState s) {
+      current = s;
+      states.add(s);
+    }
+
+    testWidgets('no network, error in the same frame as the tap: form comes '
+        'back, and «Try again» sends the login again', (tester) async {
+      var sent = 0;
+      // The bloc answers at once, before any frame is pumped.
+      when(() => mockAuthBloc.add(any())).thenAnswer((_) {
+        sent++;
+        emit(AuthLoading());
+        emit(const AuthError(message: 'no network', code: 'no_network'));
+      });
+      await fillAndSubmit(tester);
+      await settle(tester);
+
+      expect(loaderOpacity(tester), 0, reason: 'the loader is gone');
+      expect(sent, 1);
+      await tapTryAgain(tester);
+      expect(sent, 2, reason: '«Try again» resubmits on a network error');
+      expect(loaderOpacity(tester), 0);
+      expect(find.widgetWithText(TextButton, 'Try again'), findsOneWidget);
+    });
+
+    testWidgets('wrong credentials after the animation started: form comes '
+        'back, and «Try again» only closes the message', (tester) async {
+      var sent = 0;
+      when(() => mockAuthBloc.add(any())).thenAnswer((_) {
+        sent++;
+        emit(AuthLoading());
+      });
+      await fillAndSubmit(tester);
+      await settle(tester);
+      expect(loaderOpacity(tester), greaterThan(0), reason: 'loader shown');
+
+      emit(const AuthError(message: 'bad', code: 'invalid_credentials'));
+      await settle(tester);
+      expect(loaderOpacity(tester), 0);
+      await tapTryAgain(tester);
+      expect(sent, 1, reason: 'the delegate fixes the form first');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.widgetWithText(FilledButton, 'Login').hitTestable(),
+        findsOneWidget,
+        reason: 'the form is back and can be sent again',
+      );
+    });
   });
 
   // TAS-349 (C-06, C-08): the mode switch is the kit's connected ButtonGroup

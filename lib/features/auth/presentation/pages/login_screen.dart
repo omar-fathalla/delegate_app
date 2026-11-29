@@ -57,6 +57,13 @@ class _LoginScreenState extends State<LoginScreen>
   bool _obscurePassword = true;
   bool _obscureNationalId = true;
   final _shakeKey = GlobalKey<ShakeState>();
+
+  /// Login errors where «جرّب تاني» sends the same login again (TAS-562).
+  static const _networkRetryCodes = {
+    'no_network',
+    'slow_network',
+    'unavailable',
+  };
   bool _rememberMe = false;
   // TAS-112: picked country of the phone field (Egypt by default).
   PhoneCountry _phoneCountry = PhoneCountry.egypt;
@@ -944,9 +951,13 @@ class _LoginScreenState extends State<LoginScreen>
         _suppressWebError) {
       setState(() => _suppressWebError = false);
     }
+    // TAS-562: `!isDismissed`, not `value > 0`. An error that comes back
+    // before the first animation tick (no network) still finds value 0 with
+    // the status `forward`; the old check skipped the reverse and the loader
+    // stayed for good. On the web `forward` never runs, so nothing changes.
     if (state is! AuthLoading &&
         state is! AuthAuthenticated &&
-        _submit.value > 0) {
+        !_submit.isDismissed) {
       // Failure / extra step: bring the form back, then shake on error.
       final isError = state is AuthError || state is AuthDeviceMismatchState;
       _submit.reverse().then((_) {
@@ -977,6 +988,14 @@ class _LoginScreenState extends State<LoginScreen>
           context,
           delegateMessage,
           problemCode: state.code == 'unexpected' ? state.message : null,
+          // TAS-562: «جرّب تاني» sends the same login again when the network
+          // was the problem; for other messages it only closes (the delegate
+          // fixes the form first).
+          onRetry: _networkRetryCodes.contains(state.code)
+              ? () {
+                  if (mounted) _submitLogin(this.context);
+                }
+              : null,
         );
       } else if (!WebRuntimePolicy.isWeb) {
         ScaffoldMessenger.of(context).showSnackBar(
