@@ -847,3 +847,47 @@ export function delegateLookupPlan(
       .map((field) => ({ field, value: normalizedNationalId })),
   ];
 }
+
+/** TAS-507: an unbind request as delegateLoginV2 reads it. */
+export interface UnbindRequestRef {
+  id: string;
+  status: string;
+  createdAtMs: number | null;
+}
+
+/**
+ * TAS-507: the fixed id of the unbind request a login makes for (uid,
+ * deviceId). Two logins from the same new phone land on the same doc, so a
+ * duplicate pending request cannot be made, even when the open-request query
+ * fails. A hash keeps any deviceId characters out of the doc id.
+ */
+export function loginUnbindRequestId(uid: string, deviceId: string): string {
+  return "login_" + crypto.createHash("sha256").update(`${uid}\n${deviceId}`).digest("hex").slice(0, 40);
+}
+
+/**
+ * TAS-507: merge the open requests the query found (any id, old random ids
+ * too) with the fixed-id doc read inside the binding transaction, and say
+ * where a mismatch writes its pending request:
+ * - "update": an open pending request exists (query or fixed doc);
+ * - "create_fixed": no pending request and the fixed doc does not exist;
+ * - "create_random": the fixed doc exists but is closed (completed or
+ *   rejected): keep its history and make a new doc so onCreate notifies.
+ */
+export function resolveUnbindRequests(input: {
+  queried: UnbindRequestRef[];
+  fixed: UnbindRequestRef | null;
+}): {
+  approved: UnbindRequestRef | null;
+  pending: UnbindRequestRef | null;
+  write: "update" | "create_fixed" | "create_random";
+} {
+  const open = input.queried.filter((r) => r.status === "pending" || r.status === "approved");
+  const fixed = input.fixed;
+  const approved = open.find((r) => r.status === "approved") ||
+    (fixed && fixed.status === "approved" ? fixed : null);
+  const pending = open.find((r) => r.status === "pending") ||
+    (fixed && fixed.status === "pending" ? fixed : null);
+  const write = pending ? "update" : fixed ? "create_random" : "create_fixed";
+  return {approved, pending, write};
+}

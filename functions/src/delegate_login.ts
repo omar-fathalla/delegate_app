@@ -36,6 +36,8 @@ import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 // TAS-486: fail-closed delegate lookups.
 import {DelegateLookupFailedError, delegateLookupPlan, runDelegateLookups} from "./delegate_login_logic";
+// TAS-507: one pending unbind request per (uid, device).
+import {UnbindRequestRef, loginUnbindRequestId, resolveUnbindRequests} from "./delegate_login_logic";
 
 const RATE_LIMIT_COLLECTION = "delegate_login_rate_limits";
 const DEVICE_BINDINGS = "deviceBindings";
@@ -413,13 +415,25 @@ async function enforceDeviceBinding(input: {
 > {
   const db = admin.firestore();
   const bindingRef = db.collection(DEVICE_BINDINGS).doc(input.uid);
-  const requests = await loadOpenUnbindRequests(input.profiles.map((profile) => profile.id));
-  const approved = requests.find((request) => request.status === "approved") || null;
-  const pending = requests.find((request) => request.status === "pending") || null;
+  const queried = await loadOpenUnbindRequests(input.profiles.map((profile) => profile.id));
+  // TAS-507: the login's own request has a fixed id, read in the transaction.
+  const fixedRequestRef = db.collection(UNBIND_REQUESTS).doc(loginUnbindRequestId(input.uid, input.deviceId));
 
   const primaryRef = input.primary.path ? db.doc(input.primary.path) : null;
   const outcome = await db.runTransaction(async (tx) => {
     const snap = await tx.get(bindingRef);
+    const fixedSnap = await tx.get(fixedRequestRef);
+    const fixedData = fixedSnap.exists ? fixedSnap.data() || {} : null;
+    const requests = resolveUnbindRequests({
+      queried,
+      fixed: fixedData ? {
+        id: fixedSnap.id,
+        status: readString(fixedData, ["status"]),
+        createdAtMs: createdAtMillis(fixedData.createdAt),
+      } : null,
+    });
+    const approved = requests.approved;
+    const pending = requests.pending;
     // Re-read the primary link doc inside the transaction: a deleted or ghost
     // profile must not get a binding or a token.
     if (primaryRef) {
@@ -439,7 +453,29 @@ async function enforceDeviceBinding(input: {
       pendingRequestId: pending ? pending.id : null,
       legacyDeviceId: input.legacyDeviceId,
     });
-    if (decision.action === "mismatch") return decision;
+    if (decision.action === "mismatch") {
+      // TAS-507: write the pending request in the same transaction, so two
+      // logins at once from a new phone make one request.
+      const requestRef = requests.write === "update" && pending
+        ? db.collection(UNBIND_REQUESTS).doc(pending.id)
+        : requests.write === "create_fixed"
+          ? fixedRequestRef
+          : db.collection(UNBIND_REQUESTS).doc();
+      const payload = pendingUnbindPayload({
+        id: requestRef.id,
+        primary: input.primary,
+        phone: input.phone,
+        requestedDeviceId: input.deviceId,
+        requestedDeviceModel: input.deviceModel,
+        boundDeviceId: decision.boundDeviceId,
+      });
+      if (requests.write === "update") {
+        tx.set(requestRef, payload, { merge: true });
+      } else {
+        tx.create(requestRef, { ...payload, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+      }
+      return { ...decision, requestCreatedAtMs: pending?.createdAtMs ?? Date.now() };
+    }
 
     const now = admin.firestore.FieldValue.serverTimestamp();
     const payload: Record<string, unknown> = {
@@ -466,15 +502,7 @@ async function enforceDeviceBinding(input: {
 
   if (outcome.action === "profile_missing") return { action: "profile_missing" };
   if (outcome.action === "mismatch") {
-    await upsertPendingUnbindRequest({
-      existingId: outcome.pendingRequestId,
-      primary: input.primary,
-      phone: input.phone,
-      requestedDeviceId: input.deviceId,
-      requestedDeviceModel: input.deviceModel,
-      boundDeviceId: outcome.boundDeviceId,
-    });
-    return { action: "mismatch", requestCreatedAtMs: pending?.createdAtMs ?? Date.now() };
+    return { action: "mismatch", requestCreatedAtMs: outcome.requestCreatedAtMs };
   }
 
   await mirrorBoundDevice(
@@ -488,13 +516,16 @@ async function enforceDeviceBinding(input: {
 
 async function loadOpenUnbindRequests(
   delegateIds: string[],
-): Promise<Array<{ id: string; status: string; createdAtMs: number | null }>> {
+): Promise<UnbindRequestRef[]> {
   const ids = Array.from(new Set(delegateIds.filter((id) => id))).slice(0, 10);
   if (ids.length === 0) return [];
   try {
+    // TAS-507: filter by status in the query. Closed requests no longer push
+    // an open one past the limit. Old random-id requests are found too.
     const snap = await admin.firestore()
       .collection(UNBIND_REQUESTS)
       .where("delegateUid", "in", ids)
+      .where("status", "in", ["pending", "approved"])
       .limit(20)
       .get();
     return snap.docs
@@ -510,21 +541,16 @@ async function loadOpenUnbindRequests(
   }
 }
 
-async function upsertPendingUnbindRequest(input: {
-  existingId: string | null;
+function pendingUnbindPayload(input: {
+  id: string;
   primary: DelegateCandidate;
   phone: string;
   requestedDeviceId: string;
   requestedDeviceModel: string;
   boundDeviceId: string;
-}): Promise<void> {
-  const db = admin.firestore();
-  const ref = input.existingId
-    ? db.collection(UNBIND_REQUESTS).doc(input.existingId)
-    : db.collection(UNBIND_REQUESTS).doc();
-  const now = admin.firestore.FieldValue.serverTimestamp();
-  const payload: Record<string, unknown> = {
-    id: ref.id,
+}): Record<string, unknown> {
+  return {
+    id: input.id,
     delegateUid: input.primary.id,
     delegateName: input.primary.fullName || "",
     delegatePhone: input.phone,
@@ -536,10 +562,8 @@ async function upsertPendingUnbindRequest(input: {
     requestedDeviceModel: input.requestedDeviceModel,
     status: "pending",
     reason: "طلب تغيير الجهاز من تسجيل الدخول",
-    updatedAt: now,
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
-  if (!input.existingId) payload.createdAt = now;
-  await ref.set(payload, { merge: true });
 }
 
 async function mirrorBoundDevice(

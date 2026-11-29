@@ -181,3 +181,27 @@ export function callerIp(headers: Record<string, unknown> | undefined, ip: unkno
   if (first) return first;
   return typeof ip === "string" ? ip : "";
 }
+
+/**
+ * TAS-507: query users by phoneNumber and by phone together and merge them
+ * (a phoneNumber hit that is not staff no longer hides a staff doc stored
+ * under phone). A failed query rejects, never returns a partial list.
+ */
+export async function findStaffDocs<T extends { id: string }>(
+  variants: string[],
+  queryField: (field: string, variants: string[]) => Promise<T[]>,
+): Promise<T[]> {
+  if (variants.length === 0) return [];
+  const [byPhoneNumber, byPhone] = await Promise.all([
+    queryField("phoneNumber", variants),
+    queryField("phone", variants),
+  ]);
+  const seen = new Set<string>();
+  const docs: T[] = [];
+  for (const doc of [...byPhoneNumber, ...byPhone]) {
+    if (seen.has(doc.id)) continue;
+    seen.add(doc.id);
+    docs.push(doc);
+  }
+  return docs;
+}
