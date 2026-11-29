@@ -501,6 +501,9 @@ String? qrReviewNote(Map<String, dynamic> checkIn) {
       return null;
     case 'none_on_qr_branch':
       return 'لا يحتوي السجل على قراءة QR، والفرع لديه QR.';
+    case 'none_offline_qr_mode':
+      // TAS-458: an offline check-in without a QR in a QR-mode chain.
+      return 'سُجّل بدون إنترنت بدون قراءة QR، والحضور في هذه السلسلة بالـ QR.';
     case 'signed_stale':
       return 'سُجّل بدون إنترنت برمز QR مُسح قبل أن يُصدر للفرع رمز جديد.';
     case 'qr_old_offline':

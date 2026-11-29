@@ -144,10 +144,11 @@ void main() {
       expect(qrReviewNote({'qrCheck': true}), isNull);
     });
 
-    test('the four review values each have their own note', () {
+    test('the five review values each have their own note', () {
       final notes = {
         for (final v in const [
           'none_on_qr_branch',
+          'none_offline_qr_mode',
           'signed_stale',
           'qr_old_offline',
           'qr_invalid_offline',
@@ -155,7 +156,7 @@ void main() {
           v: qrReviewNote({'qrCheck': v}),
       };
       expect(notes.values.every((n) => n != null), isTrue);
-      expect(notes.values.toSet().length, 4);
+      expect(notes.values.toSet().length, 5);
       expect(
         notes['none_on_qr_branch'],
         'لا يحتوي السجل على قراءة QR، والفرع لديه QR.',
