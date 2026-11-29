@@ -33,6 +33,7 @@ const staff = {
   acc2: {role: "accountant", organizationUID: ORG, companyUID: CO2},
   sup2: {role: "company-admin", organizationUID: ORG, companyUID: CO2},
   mkt: {role: "marketing", organizationUID: ORG},
+  bmmOrg: {role: "branches-marketing-manager", organizationUID: ORG},
 };
 
 const delegateToken = (extra) => ({
@@ -65,6 +66,9 @@ const asDelegate = (uid, claims) => env.authenticatedContext(uid, delegateToken(
 const read = (db) => getDoc(doc(db, ADMIN_PATH));
 
 describe("TAS-523 company admins: allowed readers", () => {
+  test("the same delegate after the OTP step (otp_verified)", () =>
+    assertSucceeds(read(asDelegate("d6", {delegateId: "d6", orgId: ORG, companyId: CO,
+      otp_required: true, otp_verified: true}))));
   for (const uid of ["sa", "ts", "orgadmin", "hr", "acc", "bmm", "sup"]) {
     test(`${uid} can read`, () => assertSucceeds(read(asStaff(uid))));
   }
@@ -79,11 +83,14 @@ describe("TAS-523 company admins: allowed readers", () => {
 });
 
 describe("TAS-523 company admins: denied readers", () => {
+  test("a delegate of this company before the OTP step (otp_required, not verified)", () =>
+    assertFails(read(asDelegate("d6", {delegateId: "d6", orgId: ORG, companyId: CO,
+      otp_required: true, otp_verified: false}))));
   test("a delegate of another company in the same chain", () =>
     assertFails(read(asDelegate("d4", {delegateId: "d4", orgId: ORG, companyId: CO2}))));
   test("a delegate of this company id but in another chain", () =>
     assertFails(read(asDelegate("d5", {delegateId: "d5", orgId: ORG2, companyId: CO}))));
-  for (const uid of ["hr2", "acc2", "sup2", "mkt", "orgadmin2"]) {
+  for (const uid of ["hr2", "acc2", "sup2", "mkt", "orgadmin2", "bmmOrg"]) {
     test(`${uid} cannot read`, () => assertFails(read(asStaff(uid))));
   }
   test("another company's staff cannot list this company's admins", () =>
