@@ -70,6 +70,29 @@ abstract final class MissingCheckOutRule {
     return checkOut == null && now.difference(checkIn) >= kAttendanceAutoCloseAfter;
   }
 
+  /// True while a session with no check-out still counts as running (shown as
+  /// «حاضر الآن», no auto check-out).
+  ///
+  /// TAS-530: from the rule date a session runs until 11.5 h have passed, even
+  /// across midnight (same condition as `PayrollDayRules.paidMinutesForDay`).
+  /// Before the rule date, or while the rule is off, the old rule stays: it
+  /// runs only on the day it started and under 11.5 h.
+  static bool isRunning({
+    required DateTime checkIn,
+    DateTime? checkOut,
+    required DateTime now,
+    DateTime? ruleFrom,
+  }) {
+    if (checkOut != null) return false;
+    final underShift = now.difference(checkIn) < kAttendanceAutoCloseAfter;
+    final start = ruleFrom ?? _from;
+    if (start != null && !checkIn.isBefore(start)) return underShift;
+    final sameDay = checkIn.year == now.year &&
+        checkIn.month == now.month &&
+        checkIn.day == now.day;
+    return sameDay && underShift;
+  }
+
   /// `missingCheckOut` / `isAutoCheckOut` on any of the session's records.
   static bool flaggedIn(Iterable<Map<String, dynamic>?> records) => records.any(
         (r) => r != null && (r['missingCheckOut'] == true || r['isAutoCheckOut'] == true),
