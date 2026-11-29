@@ -42,6 +42,7 @@ test("new copies and their siblings get Promoter; a fully linked delegate is lef
   const get = async (org, uid) => (await db.doc(`organizations/${org}/companies/${co}/delegates/${uid}`).get()).data();
   assert.equal((await get("tas489-b", "tas489-d1")).position, "Promoter");
   assert.equal((await get("tas489-a", "tas489-d1")).position, "Promoter");
-  // Option (b): the daily run does not touch a fully linked delegate.
+  // Documents the limit of TAS-489 (option b), not a requirement: the daily run does not touch a
+  // fully linked delegate. Remove this assert if the copy sync ever moves before the `continue`.
   assert.equal((await get("tas489-a", "tas489-d2")).position, "Supervisor");
 });
