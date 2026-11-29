@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_payroll_kpi_card.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
@@ -632,22 +633,29 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                               ),
                             );
                           } else {
+                            // TAS-577: each row keeps both cards the same height.
                             return Column(
                               children: [
-                                Row(
-                                  children: [
-                                    Expanded(child: dateCard),
-                                    const SizedBox(width: 10),
-                                    Expanded(child: totalCard),
-                                  ],
+                                IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(child: dateCard),
+                                      const SizedBox(width: 10),
+                                      Expanded(child: totalCard),
+                                    ],
+                                  ),
                                 ),
                                 const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    Expanded(child: penaltiesCard),
-                                    const SizedBox(width: 10),
-                                    Expanded(child: netCard),
-                                  ],
+                                IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(child: penaltiesCard),
+                                      const SizedBox(width: 10),
+                                      Expanded(child: netCard),
+                                    ],
+                                  ),
                                 ),
                               ],
                             );
@@ -1387,7 +1395,8 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     final monthStr = DateFormat('MMMM yyyy', 'ar').format(_selectedMonth);
 
     return Container(
-      height: 84,
+      // TAS-577: a minimum, not a fixed height, so larger text never overflows.
+      constraints: const BoxConstraints(minHeight: HrPayrollKpiCard.minHeight),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: colorScheme.surface,
@@ -1559,70 +1568,8 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     required Color color,
     required ColorScheme colorScheme,
     String? subtitle,
-  }) {
-    return Container(
-      height: 84,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(HrRadius.card),
-        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(HrRadius.chip),
-                ),
-                child: Icon(icon, color: color, size: 15),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: HrFont.labelSmall,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                value,
-                style: TextStyle(fontSize: HrFont.titleMedium, fontWeight: FontWeight.bold, color: color),
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (subtitle != null)
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: HrFont.labelSmall,
-                    fontWeight: FontWeight.w500,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  }) =>
+      HrPayrollKpiCard(title: title, value: value, icon: icon, color: color, subtitle: subtitle);
 
   void _showEmployeePayrollDetail(DelegatePayrollItem item) {
     final isWide = MediaQuery.of(context).size.width > 768;
