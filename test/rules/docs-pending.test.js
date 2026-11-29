@@ -884,29 +884,26 @@ describe("docs-pending round 2", () => {
     }
   });
 
-  // TAS-338: KNOWN GAP while the legacy URLs are still written. Once
-  // write_legacy_storage_urls is off, the request and the entries carry ''
-  // URLs, so flipAt / entryOk (URL-only binding) accept a documentPath that
-  // is not the request's. These tests pin today's behaviour; phase (d) of
-  // TAS-338 (rules lock after the callable covers every tech approval) turns
-  // them into denies. Do not "fix" them by loosening anything else.
-  describe("TAS-338 known gap: tech approval with empty legacy URLs", () => {
+  // TAS-338: this was a KNOWN GAP (flipAt / entryOk bound the URLs only, so
+  // with '' URLs a foreign documentPath passed). TAS-448 (phase d) closed
+  // the client tech approval: both are denied by a rule now.
+  describe("TAS-338 gap closed (TAS-448): tech approval with empty legacy URLs", () => {
     const NP = "organizations/o1/companies/c1/delegates/n1";
     const R = {...REQ, profileImageUrl: "", nationalIdFrontUrl: "", nationalIdBackUrl: "", receiptImageUrl: "",
       profileImagePath: "delegate_documents/n1/personalPhoto_req.jpg"};
     const foreign = (k) => ({documentKey: k, documentStatus: "approved", documentURL: "",
       documentPath: "delegate_documents/OTHER/" + k + "_x.jpg", uploadedAt: "2026-01-01"});
-    test("KNOWN GAP: ts flips a pending entry whose path is not the request's", async () => {
+    test("DENY (TAS-448) ts flips a pending entry whose path is not the request's", async () => {
       await seed("delegate_requests/n1", R);
       const o = [{...foreign("personalPhoto"), documentStatus: "pending"}];
       await seed(NP, {...BASE, uid: "n1", status: "pending", profileImageUrl: "", nationalIdFrontUrl: "",
         nationalIdBackUrl: "", documents: o});
-      await ok(batchApprove(as("ts"), "n1", NP, {status: "active",
+      await noRule(batchApprove(as("ts"), "n1", NP, {status: "active",
         documents: [{...o[0], documentStatus: "approved"}], reviewedBy: "ts", updatedAt: "t"}));
     });
-    test("KNOWN GAP: ts creates an active delegate with approved entries on foreign paths", async () => {
+    test("DENY (TAS-448) ts creates an active delegate with approved entries on foreign paths", async () => {
       await seed("delegate_requests/n1", R);
-      await ok(batchApprove(as("ts"), "n1", NP, {...BASE, uid: "n1", status: "active", profileImageUrl: "",
+      await noRule(batchApprove(as("ts"), "n1", NP, {...BASE, uid: "n1", status: "active", profileImageUrl: "",
         nationalIdFrontUrl: "", nationalIdBackUrl: "", documents: [foreign("personalPhoto")]}, true));
     });
   });
