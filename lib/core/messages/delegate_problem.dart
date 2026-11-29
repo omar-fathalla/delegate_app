@@ -44,3 +44,10 @@ DelegateProblemFailure attendanceUnexpected(
 /// list lives next to it: [kFirestoreCodesWithMessage]).
 bool isClassifiedFirestoreCode(String code) =>
     kFirestoreCodesWithMessage.contains(code);
+
+/// Codes that mean the network, not the request (TAS-467).
+bool isNetworkFirestoreCode(String code) => const {
+  'unavailable',
+  'network-request-failed',
+  'deadline-exceeded',
+}.contains(code);

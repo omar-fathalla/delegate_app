@@ -96,6 +96,9 @@ enum DelegateMessage {
 
   /// 9.2: storage refused the document (our side).
   docStorageDenied,
+
+  /// 5.4 (TAS-467): the camera's photos were neither uploaded nor saved.
+  photoUploadFailed,
 }
 
 enum DelegateMessageAction {
@@ -307,6 +310,12 @@ DelegateMessageText delegateMessageText(
         title: l.delegateMsgDocStorageDeniedTitle,
         body: l.delegateMsgDocStorageDeniedBody,
         actions: const [support],
+      );
+    case DelegateMessage.photoUploadFailed:
+      return DelegateMessageText(
+        title: l.delegateMsgPhotoUploadFailedTitle,
+        body: l.delegateMsgPhotoUploadFailedBody,
+        actions: const [retry],
       );
   }
 }

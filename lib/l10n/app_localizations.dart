@@ -5844,11 +5844,11 @@ abstract class AppLocalizations {
   /// **'Could not identify the delegate to send the request'**
   String get deviceLockCannotIdentifyDelegate;
 
-  /// Error snackbar when sending the unbind request fails
+  /// TAS-467: {code} is the short problem number, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Could not send the request: {error}'**
-  String deviceLockSendError(String error);
+  /// **'Could not send the request. If it keeps happening, call support and give them the number {code}'**
+  String deviceLockSendError(String code);
 
   /// Label for the multi-select chain picker on the add-delegate form
   ///
@@ -6467,6 +6467,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'OK'**
   String get delegateMsgActionOk;
+
+  /// No description provided for @delegateMsgPhotoUploadFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos not sent'**
+  String get delegateMsgPhotoUploadFailedTitle;
+
+  /// No description provided for @delegateMsgPhotoUploadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not upload them or save them on the phone. They are still here; check your internet and try again'**
+  String get delegateMsgPhotoUploadFailedBody;
+
+  /// No description provided for @photosNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} photos were not saved and are still here. Try sending them again'**
+  String photosNotSaved(int count);
 
   /// No description provided for @delegateMsgLocationOffTitle.
   ///

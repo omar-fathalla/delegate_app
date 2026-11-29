@@ -1,3 +1,6 @@
+import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/features/tasks/data/repositories/task_repository_impl.dart' show taskWriteFailure;
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 import 'package:delegate_app/features/tasks/data/datasources/task_completions.dart';
@@ -143,10 +146,11 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
         ? current.tasks.where((t) => t.uid == event.taskId && TaskCompletions.isShared(t.assignedTo))
         : const <TaskEntity>[];
     if (shared.isNotEmpty) {
-      final error = await _saveMine(event.organizationId, shared.first, event.newStatus, event.notes);
-      if (error != null) {
+      final saveFailure = await _saveMine(event.organizationId, shared.first, event.newStatus, event.notes);
+      if (saveFailure != null) {
         emit(DelegateTasksError(
-          message: error,
+          message: saveFailure.message,
+          problem: saveFailure is DelegateProblemFailure ? saveFailure : null,
           statusFilter: (current as DelegateTasksLoaded).statusFilter,
         ));
         return;
@@ -167,6 +171,7 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       (failure) => emit(
         DelegateTasksError(
           message: failure.message,
+          problem: failure is DelegateProblemFailure ? failure : null,
           statusFilter: (state is DelegateTasksLoaded)
               ? (state as DelegateTasksLoaded).statusFilter
               : (state is DelegateTasksLoading)
@@ -193,15 +198,16 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
   ) async {
     if (TaskCompletions.isShared(event.task.assignedTo)) {
       // TAS-368: never the shared doc; this delegate's own progress only.
-      final error = await _saveMine(
+      final saveFailure = await _saveMine(
         event.organizationId,
         event.task,
         event.task.status,
         event.task.notes,
       );
-      if (error != null) {
+      if (saveFailure != null) {
         emit(DelegateTasksError(
-          message: error,
+          message: saveFailure.message,
+          problem: saveFailure is DelegateProblemFailure ? saveFailure : null,
           statusFilter: (state is DelegateTasksLoaded)
               ? (state as DelegateTasksLoaded).statusFilter
               : null,
@@ -228,6 +234,7 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       (failure) => emit(
         DelegateTasksError(
           message: failure.message,
+          problem: failure is DelegateProblemFailure ? failure : null,
           statusFilter: (state is DelegateTasksLoaded)
               ? (state as DelegateTasksLoaded).statusFilter
               : (state is DelegateTasksLoading)
@@ -263,9 +270,11 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
 
   /// Saves the delegate's progress on a shared task to its own completion
   /// doc. Returns an error message, or null on success.
-  Future<String?> _saveMine(String org, TaskEntity task, TaskStatus status, String? notes) async {
+  /// TAS-368 shared task, this delegate's own progress. TAS-467: returns a
+  /// Failure (network → the delegate message, other codes → a number).
+  Future<Failure?> _saveMine(String org, TaskEntity task, TaskStatus status, String? notes) async {
     final self = _selfId();
-    if (self == null) return 'سجّل دخول تاني وجرّب.';
+    if (self == null) return const ServerFailure('سجّل دخول تاني وجرّب.');
     try {
       await _comp.save(
         organizationId: org,
@@ -275,12 +284,15 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
         notes: notes,
       );
       return null;
-    } on FirebaseException catch (e) {
-      return e.code == 'permission-denied' && task.proofRequired
-          ? 'محتاج صورة: المهمة دي لازم صورة تثبت إنك عملتها.'
-          : 'تعذّر حفظ حالة المهمة. حاول تاني.';
-    } catch (_) {
-      return 'تعذّر حفظ حالة المهمة. حاول تاني.';
+    } on FirebaseException catch (e, st) {
+      if (e.code == 'permission-denied' && task.proofRequired) {
+        return const ServerFailure(
+          'محتاج صورة: المهمة دي لازم صورة تثبت إنك عملتها.',
+        );
+      }
+      return taskWriteFailure(e, st, 'saveSharedTask');
+    } catch (e, st) {
+      return taskWriteFailure(e, st, 'saveSharedTask');
     }
   }
 }

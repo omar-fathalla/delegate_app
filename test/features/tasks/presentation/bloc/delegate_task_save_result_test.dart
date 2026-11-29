@@ -84,7 +84,10 @@ void main() {
     final b = bloc(comp: _DeniedCompletions());
     final s = await send(b, task('t2'));
     expect(s, isA<DelegateTasksError>());
-    expect((s as DelegateTasksError).message, contains('تعذّر حفظ'));
+    // TAS-467: a rules refusal is not a network problem: a problem number
+    // for support, no «check the internet» delegate message.
+    expect((s as DelegateTasksError).message, contains('حصلت مشكلة'));
+    expect(s.problem, isNull);
     await b.close();
   });
 

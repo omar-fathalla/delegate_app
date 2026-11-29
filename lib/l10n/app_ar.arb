@@ -2067,15 +2067,8 @@
   "@deviceLockCannotIdentifyDelegate": {
     "description": "Error when the dialog has no delegate to attach the unbind request to"
   },
-  "deviceLockSendError": "حدث خطأ أثناء إرسال الطلب: {error}",
-  "@deviceLockSendError": {
-    "description": "Error snackbar when sending the unbind request fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "deviceLockSendError": "تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم {code}",
+  "@deviceLockSendError": {"description": "TAS-467: {code} is the short problem number, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "chainPickerTitle": "المنظمة / السلسلة التجارية المستهدفة",
   "@chainPickerTitle": {
     "description": "Label for the multi-select chain picker on the add-delegate form"
@@ -2234,6 +2227,10 @@
   "delegateMsgActionContactSupport": "كلّم الدعم",
   "delegateMsgActionSignInAgain": "ادخل تاني",
   "delegateMsgActionOk": "تمام",
+  "delegateMsgPhotoUploadFailedTitle": "الصور ماترفعتش",
+  "delegateMsgPhotoUploadFailedBody": "حاولنا نرفعها ونحفظها على الموبايل ومنفعش. الصور لسه قدامك، اتأكد من النت وجرّب تاني",
+  "photosNotSaved": "{count} صور ماتحفظتش، ولسه قدامك. جرّب تبعتهم تاني",
+  "@photosNotSaved": {"placeholders": {"count": {"type": "int"}}},
   "delegateMsgLocationOffTitle": "الموقع مقفول",
   "delegateMsgLocationOffBody": "شغّل «الموقع» من الموبايل علشان نعرف إنك في الفرع",
   "delegateMsgLocationDeniedTitle": "التطبيق مش مسموحله بالموقع",

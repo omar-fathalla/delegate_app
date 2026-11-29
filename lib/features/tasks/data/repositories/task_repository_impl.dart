@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:dartz/dartz.dart';
@@ -53,21 +55,8 @@ class TaskRepositoryImpl implements TaskRepository {
     } on ServerException catch (e, st) {
       // TAS-451: no raw or English error text (10.2).
       return Left(unexpectedServerFailure(e, st, 'tasks'));
-    } on FirebaseException catch (e, st) {
-      // TAS-451 (6.3): «check the internet» only for network codes; any
-      // other code (permission-denied…) goes to Crashlytics with a number.
-      if (const {
-        'unavailable',
-        'network-request-failed',
-        'deadline-exceeded',
-      }.contains(e.code)) {
-        return const Left(
-          ServerFailure('التحديث ماتسجلش. اتأكد من النت وجرّب تاني'),
-        );
-      }
-      return Left(unexpectedServerFailure(e, st, 'updateTaskStatus'));
     } catch (e, st) {
-      return Left(unexpectedServerFailure(e, st, 'updateTaskStatus'));
+      return Left(taskWriteFailure(e, st, 'updateTaskStatus'));
     }
   }
 
@@ -141,7 +130,8 @@ class TaskRepositoryImpl implements TaskRepository {
       );
       return const Right(null);
     } catch (e, st) {
-      return Left(unexpectedServerFailure(e, st, 'updateTask'));
+      // TAS-467 review: the same split as updateTaskStatus.
+      return Left(taskWriteFailure(e, st, 'updateTask'));
     }
   }
 
@@ -160,4 +150,18 @@ class TaskRepositoryImpl implements TaskRepository {
       return Left(ServerFailure('حدث خطأ أثناء حذف المهمة.'));
     }
   }
+}
+
+/// A failed task save (TAS-451 6.3, TAS-467): a network code is «التحديث
+/// ماتسجلش، اتأكد من النت» with the delegate message; anything else is
+/// recorded with a problem number. One place for updateTaskStatus,
+/// updateTask and the shared-task save.
+Failure taskWriteFailure(Object error, StackTrace stack, String where) {
+  if (error is FirebaseException && isNetworkFirestoreCode(error.code)) {
+    return const DelegateProblemFailure(
+      'التحديث ماتسجلش. اتأكد من النت وجرّب تاني',
+      DelegateMessage.taskUpdateFailed,
+    );
+  }
+  return unexpectedServerFailure(error, stack, where);
 }

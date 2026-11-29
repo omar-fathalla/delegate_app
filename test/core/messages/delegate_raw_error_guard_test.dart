@@ -20,6 +20,7 @@ const scope = [
   // TAS-467: photo cache, logout and the HR leave screen show `l10n.xxx(e)`.
   'lib/core/services/photo_cache_manager.dart',
   'lib/core/widgets/app_logout_modal.dart',
+  'lib/core/widgets/device_lock_dialog.dart',
   'lib/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart',
 ];
 

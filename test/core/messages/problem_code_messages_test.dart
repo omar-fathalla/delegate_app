@@ -17,6 +17,7 @@ void main() {
         l.cancelRequestFailed('K7Q2XA'),
         l.sendRequestFailed('K7Q2XA'),
         l.taskDeleteFailed('K7Q2XA'),
+        l.deviceLockSendError('K7Q2XA'),
       ];
       for (final m in messages) {
         expect(m, contains('K7Q2XA'));

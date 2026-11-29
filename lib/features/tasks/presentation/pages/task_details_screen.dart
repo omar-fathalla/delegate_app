@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
@@ -421,7 +422,13 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           _currentStatus = back.status;
         });
       }
-      showTashilSnackBar(context, state.message);
+      final problem = state.problem;
+      if (problem != null) {
+        // TAS-467 (6.3): the delegate's message.
+        showDelegateMessage(context, problem.problem, canRetry: false);
+      } else {
+        showTashilSnackBar(context, state.message);
+      }
     }
   }
 
