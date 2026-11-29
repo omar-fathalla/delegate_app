@@ -468,19 +468,21 @@ OfflineAttendanceFlag offlineAttendanceFlag(
 /// the session is (HR may have changed the time since).
 @visibleForTesting
 String offlineAttendanceTooltip(OfflineAttendanceFlag f) {
+  // After an HR adjustment the original source of the time is history.
+  final basis = f.adjusted ? 'وكان الوقت المعتمد' : 'والوقت المعتمد';
   String line(String what, bool untrusted, String? issue) {
     if (!untrusted) {
-      return '$what: سُجّل على الهاتف بدون إنترنت وأُرسل لاحقًا، والوقت المعتمد هو وقت التسجيل على الهاتف.';
+      return '$what: سُجّل على الهاتف بدون إنترنت وأُرسل لاحقًا، $basis هو وقت التسجيل على الهاتف.';
     }
     final why = issue == null ? null : kOfflineTimeIssueText[issue];
     final reason = why == null ? '' : ' (السبب: $why)';
-    return '$what: سُجّل على الهاتف بدون إنترنت، ووقت الهاتف غير مؤكد$reason، لذا الوقت المعتمد هو وقت وصوله إلى الخادم.';
+    return '$what: سُجّل على الهاتف بدون إنترنت، ووقت الهاتف غير مؤكد$reason، $basis هو وقت وصوله إلى الخادم.';
   }
 
   return [
     if (f.checkIn) line('الحضور', f.checkInUntrusted, f.checkInIssue),
     if (f.checkOut) line('الانصراف', f.checkOutUntrusted, f.checkOutIssue),
-    if (f.adjusted) 'عدّل الـ HR الوقت بعد ذلك.',
+    if (f.adjusted) 'ثم عدّل الـ HR الوقت، والوقت المعتمد الآن هو تعديل الـ HR.',
     if (f.timeUntrusted && !f.adjusted) 'يمكنك تعديل الوقت.',
   ].join('\n');
 }

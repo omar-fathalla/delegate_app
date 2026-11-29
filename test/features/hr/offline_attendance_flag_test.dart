@@ -76,6 +76,29 @@ void main() {
       },
     );
 
+    test(
+      'old app check-in (no source) with a server check-out: reason from the check-out record',
+      () {
+        // delegateCheckOut writes checkOutOfflineTimeIssue on the check-in but
+        // never sets its source, so that copy is not verifiable; the linked
+        // server-written check-out carries the reason.
+        final f = offlineAttendanceFlag(
+          {
+            'offlineCheckOut': true,
+            'checkOutTimeTrusted': false,
+            'checkOutOfflineTimeIssue': 'in_future',
+          },
+          {
+            'source': 'server',
+            'offlineCheckOut': true,
+            'timeTrusted': false,
+            'offlineTimeIssue': 'too_old',
+          },
+        );
+        expect(f.checkOutIssue, 'too_old');
+      },
+    );
+
     test('trusted check-in and untrusted check-out keep their own states', () {
       final f = offlineAttendanceFlag({
         'source': 'server',
@@ -117,6 +140,8 @@ void main() {
       final tip = offlineAttendanceTooltip(f);
       expect(tip, isNot(contains('السبب')));
       expect(tip, contains('عدّل الـ HR الوقت'));
+      expect(tip, contains('وكان الوقت المعتمد'));
+      expect(tip, contains('الوقت المعتمد الآن هو تعديل الـ HR'));
     });
 
     test('every server reason has Arabic text', () {
