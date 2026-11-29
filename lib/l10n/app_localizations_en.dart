@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3791,4 +3792,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delegateMsgActionOpenSettings => 'Open settings';
+
+  @override
+  String get staffContactPhoneTaken =>
+      'This number is registered to another account.';
+
+  @override
+  String get staffContactBadPhone => 'Enter a valid Egyptian mobile number.';
+
+  @override
+  String get staffContactStaffOnly => 'Only staff can change the number here.';
+
+  @override
+  String get staffContactNoConnection =>
+      'No connection to the server, try again.';
+
+  @override
+  String get staffContactUpdateFailed =>
+      'Something went wrong while updating, try again.';
 }

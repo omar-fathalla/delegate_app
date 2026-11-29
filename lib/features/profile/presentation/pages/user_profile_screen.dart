@@ -1499,7 +1499,7 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
     } catch (e, st) {
       if (mounted) {
         showTashilSnackBar(context, e is FirebaseFunctionsException
-                ? staffContactErrorMessage(e)
+                ? staffContactErrorMessage(e, AppLocalizations.of(context)!)
                 : unexpectedProblemText(e, st, 'updateStaffContact'));
       }
     } finally {

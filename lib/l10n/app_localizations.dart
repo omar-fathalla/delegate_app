@@ -6635,6 +6635,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open settings'**
   String get delegateMsgActionOpenSettings;
+
+  /// No description provided for @staffContactPhoneTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This number is registered to another account.'**
+  String get staffContactPhoneTaken;
+
+  /// No description provided for @staffContactBadPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Egyptian mobile number.'**
+  String get staffContactBadPhone;
+
+  /// No description provided for @staffContactStaffOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only staff can change the number here.'**
+  String get staffContactStaffOnly;
+
+  /// No description provided for @staffContactNoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the server, try again.'**
+  String get staffContactNoConnection;
+
+  /// No description provided for @staffContactUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while updating, try again.'**
+  String get staffContactUpdateFailed;
 }
 
 class _AppLocalizationsDelegate
