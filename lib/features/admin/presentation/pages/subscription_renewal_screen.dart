@@ -184,7 +184,7 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'دفعة واحدة عبر Paymob (بيئة الاختبار). المبلغ يحسبه الخادم، ولن يُجدَّد أي مندوب إن فشل الدفع.',
+                  'دفعة واحدة عبر Paymob. المبلغ يحسبه الخادم، ولن يُجدَّد أي مندوب إن فشل الدفع.',
                   style: TextStyle(fontSize: 12.5, height: 1.4),
                 ),
                 const SizedBox(height: 16),

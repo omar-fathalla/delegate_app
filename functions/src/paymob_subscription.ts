@@ -1,18 +1,27 @@
 /**
- * Paymob test-mode checkout and webhook for one subscription renewal
- * (or registration) payment. The amount comes from quoteSubscriptionRequest;
- * the client never sends an amount or holds Paymob keys.
+ * Paymob checkout and webhook for one subscription renewal (or registration)
+ * payment. The amount comes from quoteSubscriptionRequest; the client never
+ * sends an amount or holds Paymob keys.
  *
- * Deploy (tashil-dev only, named):
+ * Deploy (named):
  *   functions:tashil-mobile-notifications:createSubscriptionCheckout
  *   functions:tashil-mobile-notifications:paymobSubscriptionWebhook
- * Never deploy suspendExpiredSubscriptions with these. Test-mode keys only:
- * classic sk_test_ / pk_test_, or the same prefix after a 2-5 letter region
- * (egy_sk_test_ / egy_pk_test_). Live keys are refused, including regional
- * ones (sk_live_, pk_live_, egy_sk_live_, egy_pk_live_).
+ *
+ * Keys live in Secret Manager (PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY,
+ * PAYMOB_HMAC_SECRET) and must exist on the project before deploy:
+ *   firebase functions:secrets:set PAYMOB_SECRET_KEY --project <project>
+ * Non-secret params (PAYMOB_MODE, PAYMOB_INTEGRATION_IDS) come from
+ * functions/.env.<project>.
+ *
+ * TAS-559 mode rules (readPaymobEnv):
+ * - production (practice-firebase-72df1): live only. PAYMOB_MODE=live, both
+ *   keys live, integration IDs from the known live list. Anything else fails.
+ * - any other project (tashil-dev, emulator, unknown): test only. Live keys,
+ *   PAYMOB_MODE=live and the live integration IDs are refused.
  */
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
+import {defineSecret} from "firebase-functions/params";
 import {
   QuoteError,
   applyVerifiedSubscriptionPayment,
@@ -91,17 +100,40 @@ export function paymobReferenceFromObj(obj: Record<string, unknown>): string {
 }
 
 /**
- * Paymob Accept **test** integration for tashil-dev User Test (Task H / Phase 3).
- * Set `PAYMOB_INTEGRATION_IDS=5882985` on deployed functions (never commit keys).
- * Do not use live integration IDs (`6033728` / `6033727`).
+ * Paymob Accept **test** integration for tashil-dev (functions/.env.tashil-dev).
  */
 export const TASHIL_DEV_PAYMOB_INTEGRATION_ID = 5882985;
 
-/** Live Accept integration IDs — must never be used on Cloud Functions (test keys only). */
+/** The only project allowed to take real (live) Paymob payments. */
+export const PAYMOB_LIVE_PROJECT_ID = "practice-firebase-72df1";
+
+/**
+ * Live Accept integration IDs. Allowed on PAYMOB_LIVE_PROJECT_ID only, and
+ * refused everywhere else.
+ */
 export const PAYMOB_FORBIDDEN_LIVE_INTEGRATION_IDS = new Set([
   6033727,
   6033728,
 ]);
+export const PAYMOB_LIVE_INTEGRATION_IDS = PAYMOB_FORBIDDEN_LIVE_INTEGRATION_IDS;
+
+/** Receipt email when the paying company has no email (user decision 29 Nov). */
+export const PAYMOB_BILLING_FALLBACK_EMAIL = "support@sw-point.com";
+
+/**
+ * Secret Manager keys (TAS-559). Same names already bound on tashil-dev; the
+ * user sets the live values on production himself.
+ */
+export const PAYMOB_SECRET_KEY = defineSecret("PAYMOB_SECRET_KEY");
+export const PAYMOB_PUBLIC_KEY = defineSecret("PAYMOB_PUBLIC_KEY");
+export const PAYMOB_HMAC_SECRET = defineSecret("PAYMOB_HMAC_SECRET");
+const PAYMOB_SECRETS = [PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_HMAC_SECRET];
+
+/** Project id with no fallback: an empty id never becomes tashil-dev. */
+export function currentProjectId(): string {
+  return str(admin.app().options.projectId) ||
+    str(process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT);
+}
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -133,7 +165,10 @@ const PAYMOB_TEST_PUBLIC_KEY = /^(?:[a-z]{2,5}_)?pk_test_/;
 const PAYMOB_LIVE_SECRET_KEY = /(?:^|_)sk_live_/;
 const PAYMOB_LIVE_PUBLIC_KEY = /(?:^|_)pk_live_/;
 
-export function readPaymobEnv(env: NodeJS.ProcessEnv = process.env): PaymobEnv | {error: string} {
+export function readPaymobEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  projectId = "",
+): PaymobEnv | {error: string} {
   const secretKey = str(env.PAYMOB_SECRET_KEY);
   const publicKey = str(env.PAYMOB_PUBLIC_KEY);
   const hmacSecret = str(env.PAYMOB_HMAC_SECRET);
@@ -145,6 +180,17 @@ export function readPaymobEnv(env: NodeJS.ProcessEnv = process.env): PaymobEnv |
     .filter((n) => Number.isInteger(n) && n > 0);
   if (!secretKey || !publicKey || !hmacSecret || integrationIds.length === 0) {
     return {error: "paymob_not_configured"};
+  }
+  if (projectId === PAYMOB_LIVE_PROJECT_ID) {
+    // Production takes real money only, and only when every switch agrees.
+    if (str(env.PAYMOB_MODE).toLowerCase() !== "live") return {error: "paymob_live_required"};
+    if (!PAYMOB_LIVE_SECRET_KEY.test(secretKey) || !PAYMOB_LIVE_PUBLIC_KEY.test(publicKey)) {
+      return {error: "paymob_live_required"};
+    }
+    if (integrationIds.some((id) => !PAYMOB_LIVE_INTEGRATION_IDS.has(id))) {
+      return {error: "paymob_live_required"};
+    }
+    return baseUrlOrError(baseUrl, {secretKey, publicKey, hmacSecret, integrationIds});
   }
   if (str(env.PAYMOB_LIVE).toLowerCase() === "true" || str(env.PAYMOB_MODE).toLowerCase() === "live") {
     return {error: "paymob_live_forbidden"};
@@ -158,13 +204,20 @@ export function readPaymobEnv(env: NodeJS.ProcessEnv = process.env): PaymobEnv |
   if (!PAYMOB_TEST_SECRET_KEY.test(secretKey) || !PAYMOB_TEST_PUBLIC_KEY.test(publicKey)) {
     return {error: "paymob_test_keys_required"};
   }
+  return baseUrlOrError(baseUrl, {secretKey, publicKey, hmacSecret, integrationIds});
+}
+
+function baseUrlOrError(
+  baseUrl: string,
+  keys: Omit<PaymobEnv, "baseUrl">,
+): PaymobEnv | {error: string} {
   if (!baseUrl.startsWith("https://accept.paymob.com") &&
       !baseUrl.startsWith("https://uae.paymob.com") &&
       !baseUrl.startsWith("https://ksa.paymob.com") &&
       !baseUrl.startsWith("https://oman.paymob.com")) {
     return {error: "paymob_bad_base_url"};
   }
-  return {baseUrl: baseUrl.replace(/\/$/, ""), secretKey, publicKey, hmacSecret, integrationIds};
+  return {baseUrl: baseUrl.replace(/\/$/, ""), ...keys};
 }
 
 export function checkoutUrl(baseUrl: string, publicKey: string, clientSecret: string): string {
@@ -246,16 +299,50 @@ async function assertCallerMayPay(
   }
 }
 
-function billingFromRequest(data: Record<string, unknown>, uid: string): {
+export interface PaymobBilling {
   first_name: string; last_name: string; email: string; phone_number: string;
-} {
+}
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Billing data sent to Paymob. On production (TAS-559, user decision 29 Nov)
+ * the receipt goes to the paying company's email, else support@sw-point.com,
+ * and nothing dev-only (`@tashil-dev.test`, `01000000000`) is ever sent.
+ * Other projects keep the dev placeholders. Never logged.
+ */
+export function billingFromRequest(
+  data: Record<string, unknown>,
+  uid: string,
+  projectId = "",
+  company: Record<string, unknown> = {},
+): PaymobBilling {
   const name = str(data.supervisorName) || str(data.fullName) || "Tashil";
   const parts = name.split(/\s+/).filter(Boolean);
   const first = parts[0] || "Tashil";
   const last = parts.slice(1).join(" ") || "Staff";
-  const phone = str(data.supervisorPhone) || str(data.phoneNumber) || "01000000000";
+  const givenPhone = str(data.supervisorPhone) || str(data.phoneNumber);
+  if (projectId === PAYMOB_LIVE_PROJECT_ID) {
+    const companyEmail = str(company.email) || str(company.emailAddress);
+    const email = EMAIL_SHAPE.test(companyEmail) ? companyEmail : PAYMOB_BILLING_FALLBACK_EMAIL;
+    const phone = givenPhone || str(company.phone) || str(company.phoneNumber) || "NA";
+    return {first_name: first, last_name: last, email, phone_number: phone};
+  }
+  const phone = givenPhone || "01000000000";
   const email = `${uid.replace(/[^a-zA-Z0-9]/g, "_")}@tashil-dev.test`;
   return {first_name: first, last_name: last, email, phone_number: phone};
+}
+
+/** The paying company's document, or {} when it cannot be found. */
+async function payingCompany(
+  db: admin.firestore.Firestore,
+  request: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const org = str(request.organizationUID || request.organizationId);
+  const company = str(request.companyUID || request.companyId);
+  if (!org || !company) return {};
+  const snap = await db.doc(`organizations/${org}/companies/${company}`).get();
+  return snap.exists ? (snap.data() || {}) : {};
 }
 
 export interface IntentionResult {
@@ -272,7 +359,7 @@ export async function createPaymobIntention(opts: {
   specialReference: string;
   notificationUrl: string;
   redirectionUrl?: string;
-  billing: ReturnType<typeof billingFromRequest>;
+  billing: PaymobBilling;
   itemName: string;
   itemCount: number;
   fetchImpl?: typeof fetch;
@@ -345,7 +432,7 @@ export async function createPaymobIntention(opts: {
 
 export const createSubscriptionCheckout = functions
   .region("us-central1")
-  .runWith(opts)
+  .runWith({...opts, secrets: PAYMOB_SECRETS})
   .https.onCall(async (data: unknown, context) => {
     if (!context.auth || context.auth.token.firebase?.sign_in_provider === "anonymous") {
       fail("unauthenticated", "sign_in_required");
@@ -366,12 +453,11 @@ export const createSubscriptionCheckout = functions
     if (str(req.paymentStatus) === "pending" && isAwaitingPaymentExpired(req, now)) {
       await expireAbandonedRenewals(db, now);
     }
-    const env = readPaymobEnv();
-    if ("error" in env) {
-      const msg = env.error === "paymob_live_forbidden" || env.error === "paymob_test_keys_required"
-        ? "دفع Paymob على بيئة الاختبار فقط. مفاتيح الإنتاج مرفوضة."
-        : "تم حفظ الطلب بانتظار الدفع، لكن دفع Paymob غير مضبوط على الخادم بعد.";
-      fail("failed-precondition", env.error, msg);
+    const projectId = currentProjectId();
+    const env = readPaymobEnv(process.env, projectId);
+    if ("error" in env || !projectId) {
+      const reason = "error" in env ? env.error : "paymob_not_configured";
+      fail("failed-precondition", reason, "تم حفظ الطلب بانتظار الدفع، لكن الدفع غير مضبوط على الخادم بعد.");
     }
     let quote;
     try {
@@ -380,8 +466,6 @@ export const createSubscriptionCheckout = functions
       const reason = e instanceof QuoteError ? e.reason : "quote_failed";
       fail("failed-precondition", reason, quoteErrorMessage(reason));
     }
-    const projectId = str(admin.app().options.projectId) ||
-      str(process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT) || "tashil-dev";
     const uids = Array.isArray(req.coveredDelegateUids) ? req.coveredDelegateUids.length : 1;
     const attemptId = newCheckoutAttemptId(now);
     const specialReference = buildPaymobSpecialReference(requestId, attemptId);
@@ -392,7 +476,7 @@ export const createSubscriptionCheckout = functions
         amountCents: quote.amountCents,
         specialReference,
         notificationUrl: webhookUrl(projectId),
-        billing: billingFromRequest(req, context.auth.uid),
+        billing: billingFromRequest(req, context.auth!.uid, projectId, await payingCompany(db, req)),
         itemName: `تجديد ${quote.periodCode}`,
         itemCount: uids || 1,
       });
@@ -725,7 +809,7 @@ export async function handlePaymobWebhook(opts: {
 
 export const paymobSubscriptionWebhook = functions
   .region("us-central1")
-  .runWith(opts)
+  .runWith({...opts, secrets: PAYMOB_SECRETS})
   .https.onRequest(async (req, res) => {
     if (req.method === "GET") {
       res.status(200).send("ok");
@@ -735,7 +819,7 @@ export const paymobSubscriptionWebhook = functions
       res.status(405).send("method_not_allowed");
       return;
     }
-    const env = readPaymobEnv();
+    const env = readPaymobEnv(process.env, currentProjectId());
     if ("error" in env) {
       console.error(JSON.stringify({event: "paymob_webhook_misconfigured", reason: env.error}));
       res.status(503).json({error: env.error});
