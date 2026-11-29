@@ -125,6 +125,17 @@ void main() {
     test('ikc_ binding matches the IDFV it was made from (Keychain error, old build)', () {
       expect(DeviceBindingService.isSameDevice(boundDeviceId: ikc, currentDeviceId: idfv), isTrue);
     });
+    test('IDFV binding matches an ikc_ id made from it on an earlier install', () {
+      // Bound to A, Keychain still holds ikc_A, reinstall gave a new IDFV B.
+      expect(DeviceBindingService.isSameDevice(
+          boundDeviceId: idfv, currentDeviceId: ikc, legacyDeviceId: 'B0B0B0B0-1111-4222-8333-444455556666'), isTrue);
+    });
+    test('only a plain IDFV binding matches that way', () {
+      expect(DeviceBindingService.isSameDevice(
+          boundDeviceId: 'aid_x', currentDeviceId: 'ikc_aid_x'), isFalse);
+      expect(DeviceBindingService.isSameDevice(
+          boundDeviceId: 'uuid_$idfv', currentDeviceId: 'ikc_uuid_$idfv'), isFalse);
+    });
     test('an ikc_ binding is never matched through the legacy id', () {
       expect(DeviceBindingService.isSameDevice(
           boundDeviceId: ikc, currentDeviceId: 'ikc_other', legacyDeviceId: ikc), isFalse);
