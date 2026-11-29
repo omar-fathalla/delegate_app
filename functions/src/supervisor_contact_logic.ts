@@ -26,12 +26,19 @@ export const SUPERVISOR_CONTACT_ROLE_SPELLINGS = [
   "Admin", "ADMIN", "Supervisor", "SUPERVISOR",
   "Company Supervisor", "company supervisor", "companySupervisor",
   "HR", "Hr", "Company HR", "Human Resources",
+  // Review: spellings stored or read elsewhere in the code.
+  "company-hr", "company-supervisor", "companyHR", "Company-HR",
 ];
 
-/** `Company Admin`, `company-admin` and `company_admin` are the same role. */
+/**
+ * `Company Admin`, `company-admin`, `company_admin` and `companyAdmin` are
+ * the same role: lowercase, without spaces, dashes or underscores.
+ */
 export function roleKey(role: unknown): string {
-  return str(role).toLowerCase().replace(/[-\s]+/g, "_");
+  return str(role).toLowerCase().replace(/[-_\s]+/g, "");
 }
+
+const SUPERVISOR_CONTACT_KEYS = new Set(SUPERVISOR_CONTACT_ROLES.map(roleKey));
 
 const INACTIVE_STATUSES = new Set([
   "suspended", "inactive", "disabled", "blocked", "banned", "deleted", "rejected",
@@ -75,8 +82,7 @@ function nameOf(data: Record<string, unknown>): string {
 
 /** An active company supervisor / HR with a phone. */
 export function isSupervisorContactCandidate(data: Record<string, unknown>): boolean {
-  const key = roleKey(data.role);
-  if (!SUPERVISOR_CONTACT_ROLES.includes(key) && key !== "companyadmin") return false;
+  if (!SUPERVISOR_CONTACT_KEYS.has(roleKey(data.role))) return false;
   if (data.isActive === false) return false;
   if (INACTIVE_STATUSES.has(str(data.status).toLowerCase())) return false;
   return !!(str(data.phoneNumber) || str(data.phone));

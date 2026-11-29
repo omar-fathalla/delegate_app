@@ -50,3 +50,17 @@ test("TAS-457 review: role spellings with spaces, dashes or capitals count", () 
   assert.ok(SUPERVISOR_CONTACT_ROLE_SPELLINGS.length <= 30, "Firestore `in` takes 30 values at most");
   assert.ok(!SUPERVISOR_CONTACT_ROLE_SPELLINGS.includes("delegate"));
 });
+
+test("TAS-457 review 2: every spelling the query asks for is accepted in memory", () => {
+  const {SUPERVISOR_CONTACT_ROLE_SPELLINGS} = require("../lib/supervisor_contact_logic");
+  for (const role of SUPERVISOR_CONTACT_ROLE_SPELLINGS) {
+    assert.equal(isSupervisorContactCandidate({role, phone: "0100"}), true, role);
+  }
+  for (const role of ["companySupervisor", "company-hr", "company-supervisor", "companyHR"]) {
+    assert.ok(SUPERVISOR_CONTACT_ROLE_SPELLINGS.includes(role), role);
+    assert.deepEqual(pickSupervisorContact([{id: "s", data: {role, phone: "0109"}}], ""), {name: "", phone: "0109"});
+  }
+  for (const role of ["delegate", "organization_admin", "super_admin"]) {
+    assert.equal(isSupervisorContactCandidate({role, phone: "0100"}), false, role);
+  }
+});
