@@ -23,6 +23,10 @@ import 'support/smoke_dummy_login.dart';
 const _branch = 'Fake Branch Alpha';
 const _permissionPath =
     'organizations/seed-fake-hr-org/companies/seed-fake-co-alpha/photo_permissions/seed-fake-tas392-pp1';
+// TAS-552: an approved permission from a sweep (no photos, newer) that comes
+// before pp1 in the list. Fake data is kept, so it must not be touched.
+const _sweepPermissionPath =
+    'organizations/seed-fake-hr-org/companies/seed-fake-co-alpha/photo_permissions/seed-fake-sweep1128-tas34-pp';
 
 Future<void> _pumpUntil(
   PatrolIntegrationTester $,
@@ -147,6 +151,10 @@ void main() {
       final doc = FirebaseFirestore.instance.doc(_permissionPath);
       final before = await doc.get(const GetOptions(source: Source.server));
       final start = (before.data()!['startDate'] as Timestamp).toDate();
+      final sweep = FirebaseFirestore.instance.doc(_sweepPermissionPath);
+      final sweepBefore = await sweep.get(
+        const GetOptions(source: Source.server),
+      );
 
       await $.tester.tap(find.text('أذونات التصوير').last);
       await $.tester.pump(const Duration(seconds: 1));
@@ -161,10 +169,17 @@ void main() {
         () => $.tester.any(find.byTooltip('خيارات الإذن')),
         what: 'permission card',
       );
+      // The list's own Scrollable: the one around the permission cards. The
+      // first Scrollable on the screen is the search field's (EditableText).
       await $.tester.scrollUntilVisible(
         options,
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find
+            .ancestor(
+              of: find.byTooltip('خيارات الإذن').first,
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       await $.tester.pump(const Duration(milliseconds: 300));
 
@@ -191,6 +206,18 @@ void main() {
         inInclusiveRange(29, 31),
         reason: 'endDate = start + 30 days',
       );
+
+      // The sweep's permission before pp1 kept its dates.
+      if (sweepBefore.exists) {
+        final sweepAfter = await sweep.get(
+          const GetOptions(source: Source.server),
+        );
+        expect(
+          sweepAfter.data()!['endDate'],
+          sweepBefore.data()!['endDate'],
+          reason: 'only pp1 changes',
+        );
+      }
     },
     skip: !creds.hasSecret,
     timeout: const Timeout(Duration(minutes: 8)),
