@@ -60,6 +60,17 @@ describe("captured_photos create (TAS-369)", () => {
   test("upload more than 48 h after the last day is refused", async () => {
     await assertFails(setDoc(photo("ended-5d", "p5"), data({deviceCapturedAt: Timestamp.fromMillis(Date.now() - 130 * H)})));
   });
+  // TAS-537: the app now sends the capture time, so a photo taken on the last
+  // day and synced 30 h after it (inside the 48 h grace) passes.
+  test("taken on the last day, uploaded 30 h after it, passes", async () => {
+    const shot = Timestamp.fromMillis(Date.now() - 30 * H - 10 * 60 * 1000);
+    await assertSucceeds(setDoc(photo("ended-1d", "p8"), data({deviceCapturedAt: shot})));
+  });
+  test("deviceCapturedAt that is not a timestamp is refused", async () => {
+    await assertFails(setDoc(photo("active", "p9"), data({deviceCapturedAt: "x"})));
+    await assertFails(setDoc(photo("active", "p10"), data({deviceCapturedAt: 123})));
+    await assertFails(setDoc(photo("no-dates", "p11"), data({deviceCapturedAt: "x"})));
+  });
   test("old permission without dates and an old client without deviceCapturedAt still pass", async () => {
     await assertSucceeds(setDoc(photo("no-dates", "p6"), data()));
     await assertSucceeds(setDoc(photo("active", "p7"), data()));

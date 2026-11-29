@@ -91,6 +91,8 @@ abstract class PhotoPermissionRemoteDataSource {
     required String comment,
     required double latitude,
     required double longitude,
+    required DateTime capturedAt,
+    required bool watermarkFailed,
   });
 
   Future<List<CapturedPhotoModel>> getCapturedPhotos({
@@ -406,6 +408,8 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     required String comment,
     required double latitude,
     required double longitude,
+    required DateTime capturedAt,
+    required bool watermarkFailed,
   }) async {
     try {
       final fileName = 'photo_${delegateUID}_${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -451,13 +455,21 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         comment: comment,
         latitude: latitude,
         longitude: longitude,
-        capturedAt: DateTime.now(),
+        // TAS-537: the moment the photo was taken (camera screen, calibrated
+        // clock), as a local DateTime so monthKey is computed as before.
+        capturedAt: DateTime.fromMillisecondsSinceEpoch(
+          capturedAt.millisecondsSinceEpoch,
+        ),
       );
 
       // TAS-77: the stored capture time is the server's (a device clock is
       // easy to change and the photo is proof of a visit). The device time
       // is kept beside it for reference only.
-      await docRef.set(capturedPhotoWriteData(model, legacyUrl: legacyUrl));
+      await docRef.set(capturedPhotoWriteData(
+        model,
+        legacyUrl: legacyUrl,
+        watermarkFailed: watermarkFailed,
+      ));
       return model;
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في رفع الصورة وتسجيلها في النظام.');
@@ -922,16 +934,21 @@ String photoListOrgScope(UserRole role, String organizationUID) {
 }
 
 /// TAS-77: what [PhotoPermissionRemoteDataSourceImpl.uploadPhoto] stores:
-/// `capturedAt` is the server time, `deviceCapturedAt` the device's.
+/// `capturedAt` is the server time, `deviceCapturedAt` the moment the photo
+/// was taken (TAS-537: the model's `capturedAt`, not the upload time; the
+/// rules accept a late upload only when it falls inside the permission).
+/// `watermarkFailed` is written only when the stamp failed (audit only).
 /// TAS-42: [legacyUrl] is also written as `photoUrl` for app versions that
 /// only read the URL (see [LegacyStorageUrls]).
 Map<String, dynamic> capturedPhotoWriteData(
   CapturedPhotoModel model, {
   String? legacyUrl,
+  bool watermarkFailed = false,
 }) {
   final data = model.toFirestore();
   if (legacyUrl != null && legacyUrl.isNotEmpty) data['photoUrl'] = legacyUrl;
   data['deviceCapturedAt'] = data['capturedAt'];
   data['capturedAt'] = FieldValue.serverTimestamp();
+  if (watermarkFailed) data['watermarkFailed'] = true;
   return data;
 }

@@ -27,6 +27,8 @@ class UploadCapturedPhoto implements UseCase<CapturedPhoto, UploadCapturedPhotoP
       comment: params.comment,
       latitude: params.latitude,
       longitude: params.longitude,
+      capturedAt: params.capturedAt,
+      watermarkFailed: params.watermarkFailed,
     );
   }
 }
@@ -46,6 +48,13 @@ class UploadCapturedPhotoParams extends Equatable {
   final double latitude;
   final double longitude;
 
+  /// TAS-537: when the photo was taken (an instant), stored as
+  /// `deviceCapturedAt`.
+  final DateTime capturedAt;
+
+  /// TAS-537: the stamp failed and the original was sent.
+  final bool watermarkFailed;
+
   const UploadCapturedPhotoParams({
     required this.organizationUID,
     required this.companyUID,
@@ -60,6 +69,8 @@ class UploadCapturedPhotoParams extends Equatable {
     required this.comment,
     required this.latitude,
     required this.longitude,
+    required this.capturedAt,
+    required this.watermarkFailed,
   });
 
   @override
@@ -77,5 +88,7 @@ class UploadCapturedPhotoParams extends Equatable {
         comment,
         latitude,
         longitude,
+        capturedAt,
+        watermarkFailed,
       ];
 }
