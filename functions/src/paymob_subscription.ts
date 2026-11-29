@@ -501,25 +501,24 @@ export const createSubscriptionCheckout = functions
       amountCents: intention.amountCents,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     };
-    // TAS-591: the company's payment history entry first, so the previous
-    // attempt (still on req.paymobCheckout) is marked replaced.
+    // TAS-591: one transaction reads the request, points paymobCheckout at
+    // the new attempt, writes the attempt doc, and writes the company history
+    // (new attempt pending, the previous open one replaced). Two concurrent
+    // checkouts therefore cannot both "replace" the same older attempt.
     await recordCheckoutAttempt(db, {
       requestId,
       attemptId,
-      req,
       callerUid: context.auth!.uid,
       amountCents: intention.amountCents,
       remainingMonths: quote.remainingMonths,
       periodCode: quote.periodCode,
       now,
-    });
-    await Promise.all([
-      snap.ref.update({
+      requestUpdate: {
         paymobCheckout: attemptPayload,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      }),
-      snap.ref.collection(CHECKOUT_ATTEMPTS).doc(attemptId).set(attemptPayload),
-    ]);
+      },
+      attemptDoc: {path: CHECKOUT_ATTEMPTS, data: attemptPayload},
+    });
     return {
       checkoutUrl: intention.checkoutUrl,
       publicKey: intention.publicKey,

@@ -102,6 +102,16 @@ void main() {
           ),
         );
     await col
+        .doc('review1')
+        .set(
+          entry(
+            company: 'co1',
+            status: 'under_review',
+            created: DateTime(2027, 2, 6),
+            reason: 'amount_mismatch',
+          ),
+        );
+    await col
         .doc('replaced1')
         .set(
           entry(
@@ -222,6 +232,31 @@ void main() {
     expect(find.byKey(const Key('payment_history_empty')), findsOneWidget);
   });
 
+  testWidgets(
+    'a charged-but-mismatched payment shows under review, not in «فشل»',
+    (t) async {
+      await pump(t);
+      final card = find.byKey(const Key('payment_history_entry_review1'));
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('اتدفع وتحت المراجعة')),
+        findsOneWidget,
+      );
+      await t.tap(find.byKey(const Key('payment_history_filter_failed')));
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('payment_history_entry_review1')),
+        findsNothing,
+      );
+      await t.tap(find.byKey(const Key('payment_history_filter_paid')));
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('payment_history_entry_review1')),
+        findsOneWidget,
+      );
+    },
+  );
+
   test('status groups and labels', () {
     expect(CompanyPaymentStatus.parse('paid').group, CompanyPaymentFilter.paid);
     expect(
@@ -233,6 +268,11 @@ void main() {
       CompanyPaymentFilter.failed,
     );
     expect(CompanyPaymentStatus.parse('weird'), CompanyPaymentStatus.unknown);
+    expect(
+      CompanyPaymentStatus.parse('under_review'),
+      CompanyPaymentStatus.underReview,
+    );
+    expect(CompanyPaymentStatus.underReview.group, CompanyPaymentFilter.paid);
     expect(
       CompanyPaymentHistoryRepository.visible(
         CompanyPaymentEntry.fromMap('x', {'status': 'replaced'}),
@@ -248,5 +288,11 @@ void main() {
     expect(cached.map((e) => e.id), isNot(contains('other')));
     expect(cached.map((e) => e.id), contains('paid1'));
     expect(await repo.cachedFirstPage('co2'), isEmpty);
+    // No personal names in the device cache.
+    final raw = (await SharedPreferences.getInstance()).getString(
+      'company_payment_history_v1_co1',
+    )!;
+    expect(raw, isNot(contains('مندوب')));
+    expect(raw, isNot(contains('مشرف')));
   });
 }

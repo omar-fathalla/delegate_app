@@ -253,7 +253,7 @@ class _CompanyPaymentHistoryPageState extends State<CompanyPaymentHistoryPage> {
         sem.successContainer,
         sem.onSuccessContainer,
       ),
-      CompanyPaymentStatus.pending => (
+      CompanyPaymentStatus.pending || CompanyPaymentStatus.underReview => (
         sem.warningContainer,
         sem.onWarningContainer,
       ),

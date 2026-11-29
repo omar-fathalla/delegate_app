@@ -12,12 +12,14 @@ enum CompanyPaymentStatus {
   cancelled,
   replaced,
   superseded,
+  underReview,
   refunded,
   voided,
   unknown;
 
   static CompanyPaymentStatus parse(Object? raw) {
     final s = (raw ?? '').toString();
+    if (s == 'under_review') return CompanyPaymentStatus.underReview;
     return CompanyPaymentStatus.values.firstWhere(
       (v) => v.name == s,
       orElse: () => CompanyPaymentStatus.unknown,
@@ -34,6 +36,7 @@ enum CompanyPaymentStatus {
     cancelled => 'اتلغى',
     replaced => 'اتفتح دفع أحدث',
     superseded => 'مدفوع مرتين (هيترجع)',
+    underReview => 'اتدفع وتحت المراجعة',
     refunded => 'مسترد',
     voided => 'اتلغت العملية',
     unknown => 'غير معروف',
@@ -41,7 +44,7 @@ enum CompanyPaymentStatus {
 
   /// Filter group on the page.
   CompanyPaymentFilter get group => switch (this) {
-    paid => CompanyPaymentFilter.paid,
+    paid || underReview => CompanyPaymentFilter.paid,
     refunded || voided || superseded => CompanyPaymentFilter.refunded,
     failed || expired || rejected || cancelled => CompanyPaymentFilter.failed,
     _ => CompanyPaymentFilter.all,
@@ -151,16 +154,16 @@ class CompanyPaymentEntry {
     );
   }
 
-  /// JSON-safe map for the local cache (dates as epoch ms).
+  /// JSON-safe map for the local cache (dates as epoch ms). No personal
+  /// names (delegates, who paid): they only come from a live, rules-checked
+  /// read. The cache is also cleared on logout (TAS-591 review).
   Map<String, dynamic> toCacheMap() => {
     'companyUID': companyUID,
     'status': status.name,
     'amountCents': amountPiastres,
     'periodCode': periodCode,
     'requestType': requestType,
-    'delegateNames': delegateNames,
     'delegateCount': delegateCount,
-    'initiatedBy': {'name': initiatedByName},
     if (createdAt != null) 'createdAt': createdAt!.millisecondsSinceEpoch,
     if (paidAt != null) 'paidAt': paidAt!.millisecondsSinceEpoch,
     if (refundedAt != null) 'refundedAt': refundedAt!.millisecondsSinceEpoch,

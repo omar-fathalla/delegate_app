@@ -24,7 +24,10 @@ type Data = Record<string, unknown>;
 
 export type HistoryStatus =
   | "pending" | "paid" | "failed" | "expired" | "rejected" | "cancelled"
-  | "replaced" | "superseded" | "refunded" | "voided";
+  | "replaced" | "superseded" | "refunded" | "voided"
+  /** Money was taken but the payment did not match (amount / currency /
+   * quote): support reviews it; it is not a failure the payer should retry. */
+  | "under_review";
 
 export type TerminalHistoryReason = "expired" | "staff_rejected" | "cancelled";
 
@@ -52,7 +55,11 @@ function str(v: unknown): string {
   return String(v).trim();
 }
 
-const MONEY_HELD = new Set<string>(["paid", "superseded"]);
+const MONEY_HELD = new Set<string>(["paid", "superseded", "under_review"]);
+/** Failure reasons where no money moved. Any other reason on a non-success
+ * (the `rejected` outcome: amount / currency / quote mismatch) means the card
+ * was charged and the payment waits for review. */
+const NO_MONEY_REASONS = new Set<string>(["", "payment_failed", "refunded", "voided"]);
 const REVERSED = new Set<string>(["refunded", "voided"]);
 const OPEN = new Set<string>(["", "pending"]);
 
@@ -83,6 +90,7 @@ export function nextHistoryStatus(prev: string, ev: HistoryEvent): HistoryStatus
     return ev.superseded ? (p === "paid" ? "paid" : "superseded") : "paid";
   }
   if (MONEY_HELD.has(p) || REVERSED.has(p)) return keep;
+  if (!NO_MONEY_REASONS.has(str(ev.failureReason))) return "under_review";
   return "failed";
 }
 
@@ -156,7 +164,8 @@ export function foldHistoryEvent(
   };
   if (!prev) out.createdAt = Timestamp.fromDate(now);
   if (ev.kind === "transaction") {
-    const kind = ev.isRefunded ? "refund" : ev.isVoided ? "void" : ev.success ? "payment" : "failed";
+    const kind = ev.isRefunded ? "refund" : ev.isVoided ? "void" : ev.success ? "payment" :
+      status === "under_review" ? "payment_under_review" : "failed";
     out.transactions = {
       ...txs,
       [ev.txId]: {
@@ -179,6 +188,14 @@ export function foldHistoryEvent(
       out.failureReason = FieldValue.delete();
     } else if (status === "refunded" || status === "voided") {
       if (!REVERSED.has(prevStatus)) out.refundedAt = Timestamp.fromDate(ev.at);
+    } else if (status === "under_review" && prevStatus !== status) {
+      // The card was charged: show what was actually taken.
+      out.failureReason = ev.failureReason;
+      out.amountCents = ev.amountCents;
+      out.currency = ev.currency;
+      out.paymobTransactionId = ev.txId;
+      if (ev.orderId) out.paymobOrderId = ev.orderId;
+      out.paidAt = Timestamp.fromDate(ev.at);
     } else if (status === "failed" && prevStatus !== "failed") {
       out.failureReason = ev.failureReason ||
         (ev.isRefunded ? "refunded" : ev.isVoided ? "voided" : "payment_failed");
@@ -249,36 +266,47 @@ function initiatorFrom(uid: string, user: Data): Data {
 }
 
 /**
- * Checkout: the new attempt is `pending`; the request's previous attempt, if
- * still open, becomes `replaced` (it never shows on the page).
+ * Checkout, in ONE transaction that reads the request: points
+ * `paymobCheckout` at the new attempt, writes the attempt doc, writes the new
+ * history entry `pending`, and marks the request's previous attempt
+ * `replaced` if it is still open. Reading the previous attempt id inside the
+ * transaction means two concurrent checkouts cannot both replace the same
+ * older attempt and leave one of theirs pending forever (TAS-591 review 2.4).
+ * The request writes happen even when the request has no company.
  */
 export async function recordCheckoutAttempt(db: Db, p: {
   requestId: string;
   attemptId: string;
-  req: Data;
   callerUid: string;
   amountCents: number;
   remainingMonths?: number;
   periodCode?: string;
   now?: Date;
+  requestUpdate: Data;
+  attemptDoc: {path: string; data: Data};
 }): Promise<void> {
   const now = p.now || new Date();
-  const base = baseFieldsFromRequest(p.requestId, p.attemptId, p.req);
-  if (!str(base.companyUID)) return;
-  if (p.periodCode) base.periodCode = p.periodCode;
-  const prevCheckout = (p.req.paymobCheckout && typeof p.req.paymobCheckout === "object")
-    ? p.req.paymobCheckout as Data
-    : {};
-  const prevAttemptId = str(prevCheckout.attemptId);
+  const reqRef = db.collection("delegate_requests").doc(p.requestId);
   const newRef = historyRef(db, p.requestId, p.attemptId);
-  const prevRef = prevAttemptId && prevAttemptId !== p.attemptId
-    ? historyRef(db, p.requestId, prevAttemptId)
-    : null;
   await db.runTransaction(async (tx) => {
+    const reqSnap = await tx.get(reqRef);
+    const req = (reqSnap.exists ? reqSnap.data() : {}) as Data || {};
+    const prevCheckout = (req.paymobCheckout && typeof req.paymobCheckout === "object")
+      ? req.paymobCheckout as Data
+      : {};
+    const prevAttemptId = str(prevCheckout.attemptId);
+    const prevRef = prevAttemptId && prevAttemptId !== p.attemptId
+      ? historyRef(db, p.requestId, prevAttemptId)
+      : null;
     const [userSnap, prevSnap] = await Promise.all([
       p.callerUid ? tx.get(db.collection("users").doc(p.callerUid)) : Promise.resolve(null),
       prevRef ? tx.get(prevRef) : Promise.resolve(null),
     ]);
+    tx.update(reqRef, p.requestUpdate);
+    tx.set(reqRef.collection(p.attemptDoc.path).doc(p.attemptId), p.attemptDoc.data);
+    const base = baseFieldsFromRequest(p.requestId, p.attemptId, req);
+    if (!str(base.companyUID)) return;
+    if (p.periodCode) base.periodCode = p.periodCode;
     const user = (userSnap && userSnap.exists ? userSnap.data() : {}) || {};
     tx.set(newRef, {
       ...base,
@@ -291,13 +319,73 @@ export async function recordCheckoutAttempt(db: Db, p: {
       updatedAt: Timestamp.fromDate(now),
     }, {merge: true});
     if (prevRef && prevSnap && prevSnap.exists) {
-      const prevData = (prevSnap.data() || {}) as Data;
-      if (nextHistoryStatus(str(prevData.status), {kind: "replaced"}) === "replaced" &&
-          str(prevData.status) !== "replaced") {
+      const prevStatus = str((prevSnap.data() || {}).status);
+      if (prevStatus !== "replaced" && nextHistoryStatus(prevStatus, {kind: "replaced"}) === "replaced") {
         tx.set(prevRef, {status: "replaced", updatedAt: Timestamp.fromDate(now)}, {merge: true});
       }
     }
   });
+}
+
+/**
+ * Closes a request's open attempt(s) in the history only (the request itself
+ * is not touched), for any request type. Reads each entry in the transaction
+ * and goes through nextHistoryStatus, so a paid / failed attempt is never
+ * overwritten. Called when staff reject / cancel a request (new_delegate
+ * requests never reach applyTerminalUpdate). TAS-591 review 2.2.
+ */
+export async function closeOpenHistoryForRequest(
+  db: Db,
+  requestId: string,
+  reason: TerminalHistoryReason,
+  now: Date = new Date(),
+): Promise<number> {
+  const snap = await db.collection(PAYMENT_HISTORY).where("requestId", "==", requestId).get();
+  let closed = 0;
+  for (const doc of snap.docs) {
+    if (!OPEN.has(str(doc.get("status")))) continue;
+    const didClose = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(doc.ref);
+      if (!cur.exists) return false;
+      const prev = str(cur.get("status"));
+      const next = nextHistoryStatus(prev, {kind: "terminal", reason});
+      if (next === prev) return false;
+      tx.set(doc.ref, {status: next, closedReason: reason, updatedAt: Timestamp.fromDate(now)}, {merge: true});
+      return true;
+    });
+    if (didClose) closed++;
+  }
+  return closed;
+}
+
+/**
+ * Expires history attempts still `pending` after the checkout TTL, for every
+ * request type (the renewal-only expiry never sees new_delegate checkouts).
+ * A late success still wins: nextHistoryStatus moves expired -> paid.
+ */
+export async function expireStaleHistoryAttempts(
+  db: Db,
+  now: Date,
+  ttlMs: number,
+): Promise<number> {
+  const snap = await db.collection(PAYMENT_HISTORY).where("status", "==", "pending").get();
+  let expired = 0;
+  for (const doc of snap.docs) {
+    const created = doc.get("createdAt");
+    const at = created && typeof created.toDate === "function" ? created.toDate() as Date : null;
+    if (!at || now.getTime() < at.getTime() + ttlMs) continue;
+    const didExpire = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(doc.ref);
+      if (!cur.exists) return false;
+      const prev = str(cur.get("status"));
+      const next = nextHistoryStatus(prev, {kind: "terminal", reason: "expired"});
+      if (next === prev) return false;
+      tx.set(doc.ref, {status: next, closedReason: "expired", updatedAt: Timestamp.fromDate(now)}, {merge: true});
+      return true;
+    });
+    if (didExpire) expired++;
+  }
+  return expired;
 }
 
 /**
