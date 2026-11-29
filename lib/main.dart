@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/logging/release_log_guard.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
@@ -310,6 +311,15 @@ class _MyAppState extends State<MyApp> {
                         if (nav != null && nav.mounted) {
                           showDelegateMessage(nav, kind, detail: state.detail);
                         }
+                      });
+                    } else if (state.message != null) {
+                      // TAS-583: the session was lost while signed in.
+                      final message = state.message!;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        final nav = appRouter
+                            .routerDelegate.navigatorKey.currentContext;
+                        if (nav == null || !nav.mounted) return;
+                        showTashilSnackBar(nav, message);
                       });
                     }
                     return;
