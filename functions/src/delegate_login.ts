@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
-import {moveLegacyDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
+import {moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
 import {
   DelegateCandidate,
   OTP_ENFORCEMENT_DOC,
@@ -25,6 +25,7 @@ import {
   readString,
   recordFailedAttempt,
   stableDelegateAuthUid,
+  DLG_UID_SCHEME,
   delegateAuthUid,
   requestedUidScheme,
   collidingDelegateIds,
@@ -169,25 +170,6 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     );
   }
 
-  // TAS-541 (Grok note 3): an id another live doc holds for someone else
-  // never reaches the claims. A colliding primary refuses the login.
-  const colliding = await collidingIdsFor(decision.ids, candidates, validated);
-  if (colliding.indexOf(decision.primary.id) !== -1) {
-    await writeFailure(phoneKey);
-    console.error("delegateLoginV2 refused: delegate_id_collision", decision.primary.id);
-    throw new functions.https.HttpsError(
-      "permission-denied",
-      "This delegate account cannot sign in.",
-      { reason: "account_inactive" },
-    );
-  }
-  if (colliding.length > 0) {
-    console.error("delegateLoginV2 dropped ids: delegate_id_collision", colliding);
-  }
-  const ids = decision.ids.filter((id) => colliding.indexOf(id) === -1);
-  const profiles = candidates.filter(
-    (candidate) => ids.indexOf(candidate.id) !== -1,
-  );
   // TAS-541: dlg_ uid only for builds that ask for it (older builds compare
   // the Auth uid to the delegate doc id).
   const uidScheme = requestedUidScheme(payload.uidScheme);
@@ -198,7 +180,10 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   // delegate doc id. TAS-476: checked before the device binding, so a refused
   // attempt writes no binding, files no unbind request, consumes no approved
   // request and returns no supervisor details. It always counts as a failure.
-  if (await isStaffAccount(uid)) {
+  // TAS-541 (Grok round 2, note 1): checked on the doc id (legacy uid) and on
+  // the dlg_ uid, since the claims carry the doc id whatever the scheme. Any
+  // other id that is a staff uid is dropped from the claims.
+  if (await isStaffAccount(legacyUid) || (uid !== legacyUid && await isStaffAccount(uid))) {
     await writeFailure(phoneKey);
     console.error("delegateLoginV2 refused: delegate id collides with a staff account", decision.primary.id);
     throw new functions.https.HttpsError(
@@ -207,6 +192,37 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       { reason: "account_inactive" },
     );
   }
+  const staffIds: string[] = [];
+  for (const id of decision.ids) {
+    if (id !== decision.primary.id && await isStaffAccount(stableDelegateAuthUid(id))) staffIds.push(id);
+  }
+  if (staffIds.length > 0) {
+    console.error("delegateLoginV2 dropped ids: delegate id collides with a staff account", staffIds);
+  }
+
+  // TAS-541 (Grok note 3): an id another live doc holds for someone else
+  // never reaches the claims. A colliding primary refuses the login.
+  const colliding = await collidingIdsFor(decision.ids, candidates, validated);
+  if (colliding.indexOf(decision.primary.id) !== -1) {
+    await writeFailure(phoneKey);
+    await recordIdCollision(decision.primary.id, candidates);
+    console.error("delegateLoginV2 refused: delegate_id_collision", decision.primary.id);
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "This delegate account cannot sign in.",
+      // Older builds read reason only; inactiveReason tells support why.
+      { reason: "account_inactive", inactiveReason: "id_collision" },
+    );
+  }
+  if (colliding.length > 0) {
+    console.error("delegateLoginV2 dropped ids: delegate_id_collision", colliding);
+  }
+  const ids = decision.ids.filter(
+    (id) => colliding.indexOf(id) === -1 && staffIds.indexOf(id) === -1,
+  );
+  const profiles = candidates.filter(
+    (candidate) => ids.indexOf(candidate.id) !== -1,
+  );
   const deviceDecision = await enforceDeviceBinding({
     uid,
     legacyUid,
@@ -255,12 +271,16 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   } catch (error) {
     console.error("delegateLoginV2 claims update failed", decision.primary.id);
   }
-  if (uid !== legacyUid) {
-    try {
-      await moveLegacyDelegatePhone(admin.auth(), legacyUid, uid);
-    } catch (error) {
-      console.error("delegateLoginV2 legacy phone move failed", decision.primary.id);
-    }
+  // TAS-541: the OTP-linked phone follows the account this build uses, both
+  // ways (dlg_ build after a legacy one, and an older build after dlg_).
+  try {
+    await moveDelegatePhone(
+      admin.auth(),
+      uid === legacyUid ? delegateAuthUid(decision.primary.id, DLG_UID_SCHEME) : legacyUid,
+      uid,
+    );
+  } catch (error) {
+    console.error("delegateLoginV2 phone move failed", decision.primary.id);
   }
 
   const token = await admin.auth().createCustomToken(uid, claims);
@@ -338,13 +358,41 @@ async function collidingIdsFor(
   login: { phone: string; nationalId: string },
 ): Promise<string[]> {
   if (ids.length === 0) return [];
-  const snap = await admin.firestore().collectionGroup("delegates")
-    .where("uid", "in", ids.slice(0, 10)).get();
+  // Firestore "in" takes 10 values: query every id, in chunks (fail closed).
+  const docs: admin.firestore.QueryDocumentSnapshot[] = [];
+  for (let i = 0; i < ids.length; i += 10) {
+    const part = await admin.firestore().collectionGroup("delegates")
+      .where("uid", "in", ids.slice(i, i + 10)).get();
+    docs.push(...part.docs);
+  }
+  const snap = { docs };
   const others = snap.docs
     .filter((doc) => ids.indexOf(doc.id) !== -1)
     .map((doc) => ({ id: doc.id, path: doc.ref.path, data: doc.data() as Record<string, unknown> }));
   const ownPaths = new Set(candidates.map((c) => c.path).filter((p): p is string => !!p));
   return collidingDelegateIds(ids, others, ownPaths, login);
+}
+
+/**
+ * TAS-541 (Grok round 2, note 3): what support needs to resolve a refused
+ * login on an id collision: the paths holding the id. No phone, no national
+ * ID. Best effort; never blocks the refusal.
+ */
+async function recordIdCollision(id: string, candidates: DelegateCandidate[]): Promise<void> {
+  try {
+    const snap = await admin.firestore().collectionGroup("delegates").where("uid", "==", id).get();
+    const paths = Array.from(new Set(
+      snap.docs.map((d) => d.ref.path).concat(candidates.filter((c) => c.id === id && c.path).map((c) => c.path as string)),
+    )).sort();
+    await admin.firestore().collection("delegate_id_collisions").doc(id).set({
+      delegateId: id,
+      paths,
+      lastRefusedAt: admin.firestore.FieldValue.serverTimestamp(),
+      refusals: admin.firestore.FieldValue.increment(1),
+    }, { merge: true });
+  } catch (error) {
+    console.error("delegateLoginV2 collision record failed", id);
+  }
 }
 
 async function isStaffAccount(uid: string): Promise<boolean> {

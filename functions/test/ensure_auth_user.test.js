@@ -38,7 +38,7 @@ describe("storeDelegateClaims", () => {
 
 // TAS-541: the Auth phone moves from the legacy account to the dlg_ account once.
 {
-  const {moveLegacyDelegatePhone} = require("../lib/ensure_auth_user");
+  const {moveDelegatePhone} = require("../lib/ensure_auth_user");
   const t = require("node:test");
   const a = require("node:assert/strict");
   const phoneAuth = (users) => ({
@@ -47,29 +47,55 @@ describe("storeDelegateClaims", () => {
     async updateUser(uid, p) { this.calls.push([uid, p.phoneNumber]); users[uid].phoneNumber = p.phoneNumber; },
   });
   t.test("TAS-541: moves a delegate's linked phone to the new account", async () => {
-    const au = phoneAuth({d1: {phoneNumber: "+20101", customClaims: {role: "delegate"}}, dlg_x: {}});
-    a.equal(await moveLegacyDelegatePhone(au, "d1", "dlg_x"), "moved");
+    const au = phoneAuth({d1: {phoneNumber: "+20101", customClaims: {role: "delegate"}}, dlg_x: {customClaims: {role: "delegate"}}});
+    a.equal(await moveDelegatePhone(au, "d1", "dlg_x"), "moved");
     a.deepEqual(au.calls, [["d1", null], ["dlg_x", "+20101"]]);
   });
   t.test("TAS-541: no legacy user, no phone, same uid, or new one already has a phone: nothing", async () => {
-    a.equal(await moveLegacyDelegatePhone(phoneAuth({dlg_x: {}}), "d1", "dlg_x"), "none");
-    a.equal(await moveLegacyDelegatePhone(phoneAuth({d1: {customClaims: {role: "delegate"}}, dlg_x: {}}), "d1", "dlg_x"), "none");
-    a.equal(await moveLegacyDelegatePhone(phoneAuth({}), "d1", "d1"), "none");
+    a.equal(await moveDelegatePhone(phoneAuth({dlg_x: {}}), "d1", "dlg_x"), "none");
+    a.equal(await moveDelegatePhone(phoneAuth({d1: {customClaims: {role: "delegate"}}, dlg_x: {}}), "d1", "dlg_x"), "none");
+    a.equal(await moveDelegatePhone(phoneAuth({}), "d1", "d1"), "none");
     const au = phoneAuth({d1: {phoneNumber: "+1", customClaims: {role: "delegate"}}, dlg_x: {phoneNumber: "+2"}});
-    a.equal(await moveLegacyDelegatePhone(au, "d1", "dlg_x"), "none");
+    a.equal(await moveDelegatePhone(au, "d1", "dlg_x"), "none");
     a.deepEqual(au.calls, []);
   });
   t.test("TAS-541: a staff legacy account is never touched", async () => {
     const au = phoneAuth({d1: {phoneNumber: "+1", customClaims: {role: "hr"}}, dlg_x: {}});
-    a.equal(await moveLegacyDelegatePhone(au, "d1", "dlg_x"), "skipped");
+    a.equal(await moveDelegatePhone(au, "d1", "dlg_x"), "skipped");
     a.deepEqual(au.calls, []);
   });
   t.test("TAS-541: if the new account refuses the phone, it goes back", async () => {
-    const users = {d1: {phoneNumber: "+1", customClaims: {role: "delegate"}}, dlg_x: {}};
+    const users = {d1: {phoneNumber: "+1", customClaims: {role: "delegate"}}, dlg_x: {customClaims: {role: "delegate"}}};
     const au = phoneAuth(users);
     const orig = au.updateUser.bind(au);
     au.updateUser = async (uid, p) => { if (uid === "dlg_x") throw {code: "auth/phone-number-already-exists"}; return orig(uid, p); };
-    await a.rejects(moveLegacyDelegatePhone(au, "d1", "dlg_x"));
+    await a.rejects(moveDelegatePhone(au, "d1", "dlg_x"));
     a.equal(users.d1.phoneNumber, "+1");
+  });
+}
+
+// TAS-541 (Grok round 2): the phone goes back to the legacy account when an older build signs in.
+{
+  const {moveDelegatePhone} = require("../lib/ensure_auth_user");
+  const t = require("node:test");
+  const a = require("node:assert/strict");
+  const phoneAuth = (users) => ({
+    calls: [],
+    async getUser(uid) { if (!users[uid]) throw {code: "auth/user-not-found"}; return users[uid]; },
+    async updateUser(uid, p) { this.calls.push([uid, p.phoneNumber]); users[uid].phoneNumber = p.phoneNumber; },
+  });
+  t.test("TAS-541: dlg_ -> legacy moves the phone back", async () => {
+    const users = {d1: {customClaims: {role: "delegate"}}, dlg_x: {phoneNumber: "+20101", customClaims: {role: "delegate"}}};
+    const au = phoneAuth(users);
+    a.equal(await moveDelegatePhone(au, "dlg_x", "d1"), "moved");
+    a.equal(users.d1.phoneNumber, "+20101");
+    a.equal(users.dlg_x.phoneNumber, null);
+  });
+  t.test("TAS-541: a target without delegate claims is never given the phone", async () => {
+    for (const target of [{}, {customClaims: {role: "hr"}}]) {
+      const au = phoneAuth({d1: {phoneNumber: "+1", customClaims: {role: "delegate"}}, dlg_x: target});
+      a.equal(await moveDelegatePhone(au, "d1", "dlg_x"), "skipped");
+      a.deepEqual(au.calls, []);
+    }
   });
 }

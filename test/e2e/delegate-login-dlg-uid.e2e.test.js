@@ -31,7 +31,8 @@ async function login(payload) {
   try {
     return {ok: await fn.delegateLoginV2.run(payload, {rawRequest: {ip: "127.0.0.1", headers: {}}})};
   } catch (e) {
-    return {err: {code: e.code, reason: e.details && e.details.reason}};
+    return {err: {code: e.code, reason: e.details && e.details.reason,
+      inactiveReason: e.details && e.details.inactiveReason}};
   }
 }
 const claimsOf = async (uid) => (await auth.getUser(uid)).customClaims || {};
@@ -71,6 +72,16 @@ test("legacy build again after the dlg login still signs in with the doc id", as
   const r = await login({phone: PHONE, nationalId: NID, deviceId: "dev-aaaa-0001"});
   assert.ok(r.ok, JSON.stringify(r.err));
   assert.equal(uidOfToken(r.ok.token), ID);
+  // Grok round 2, note 2: the phone comes back, so this build's OTP link works.
+  assert.equal((await auth.getUser(ID)).phoneNumber, "+201011113333");
+  assert.equal((await auth.getUser(DLG)).phoneNumber, undefined);
+});
+
+test("dlg build once more: the phone moves to dlg_ again", async () => {
+  const r = await login({phone: PHONE, nationalId: NID, deviceId: "dev-aaaa-0001", uidScheme: "dlg"});
+  assert.ok(r.ok, JSON.stringify(r.err));
+  assert.equal((await auth.getUser(DLG)).phoneNumber, "+201011113333");
+  assert.equal((await auth.getUser(ID)).phoneNumber, undefined);
 });
 
 test("a planted doc with the victim's id and another identity: both logins refused", async () => {
@@ -83,7 +94,14 @@ test("a planted doc with the victim's id and another identity: both logins refus
   const planted = await login({phone: "01011115555", nationalId: "29004041234567", deviceId: "dev-cccc-0003",
     uidScheme: "dlg"});
   assert.equal(planted.err && planted.err.code, "permission-denied");
+  assert.equal(planted.err.reason, "account_inactive");
+  assert.equal(planted.err.inactiveReason, "id_collision");
   assert.ok(!(await fs.doc(`deviceBindings/${victim}`).get()).exists);
+  const rec = (await fs.doc(`delegate_id_collisions/${victim}`).get()).data();
+  assert.deepEqual(rec.paths, [`organizations/o1/companies/c1/delegates/${victim}`,
+    `organizations/o1/companies/c2/delegates/${victim}`]);
+  assert.equal(JSON.stringify(rec).includes("0101111"), false, "no phone in the record");
+  assert.equal(JSON.stringify(rec).includes("2900"), false, "no national ID in the record");
   const legacy = await login({phone: "01011115555", nationalId: "29004041234567", deviceId: "dev-cccc-0003"});
   assert.equal(legacy.err && legacy.err.code, "permission-denied");
 });
@@ -98,6 +116,26 @@ test("the same person in two companies (same id, same national ID) still signs i
     uidScheme: "dlg"});
   assert.ok(r.ok, JSON.stringify(r.err));
   assert.ok(r.ok.delegateIds.length > 0 && r.ok.delegateIds.every((x) => x === id));
+});
+
+test("a planted doc whose id is a staff uid is refused with uidScheme dlg, before any binding", async () => {
+  const staff = "e2e-dlg-staff-hr";
+  await auth.createUser({uid: staff}).catch(() => {});
+  await auth.setCustomUserClaims(staff, {role: "hr"});
+  await fs.doc(`users/${staff}`).set({role: "hr", companyUID: "c1"});
+  await fs.doc(`organizations/o1/companies/c1/delegates/${staff}`).set({uid: staff, phoneNumber: "01011117777",
+    nationalityID: "29006061234567", organizationUID: "o1", companyUID: "c1", status: "active", fullName: "Planted"});
+  const dlgStaff = "dlg_" + crypto.createHash("sha256").update(staff).digest("hex");
+  for (const uidScheme of ["dlg", undefined]) {
+    const r = await login({phone: "01011117777", nationalId: "29006061234567", deviceId: "dev-eeee-0005", uidScheme});
+    assert.equal(r.err && r.err.code, "permission-denied", String(uidScheme));
+  }
+  assert.ok(!(await fs.doc(`deviceBindings/${staff}`).get()).exists);
+  assert.ok(!(await fs.doc(`deviceBindings/${dlgStaff}`).get()).exists);
+  assert.equal((await claimsOf(staff)).role, "hr", "staff claims untouched");
+  await assert.rejects(auth.getUser(dlgStaff), "no dlg_ account minted");
+  const unbind = await fs.collection("device_unbind_requests").where("delegateId", "==", staff).get();
+  assert.equal(unbind.size, 0);
 });
 
 test("onDelegateLinkDeleted clears the binding and claims of both uids", async () => {

@@ -39,41 +39,44 @@ export async function storeDelegateClaims(
 }
 
 /**
- * TAS-541: an Auth phone number can sit on one account only. On the first
- * dlg_ login of a delegate whose legacy account (uid == doc id) has the phone
- * linked (TAS-112 OTP), move it to the new account so the app's OTP link does
- * not fail with credential-already-in-use. Only a delegate-claims legacy
- * account is touched; the legacy account itself is kept (rollback).
+ * TAS-541: an Auth phone number can sit on one account only. A delegate has
+ * two accounts while builds with and without uidScheme are in use: the legacy
+ * one (uid == doc id) and dlg_<hash>. The phone linked by the app's OTP
+ * (TAS-112) follows the account the delegate signs in with, so the app's OTP
+ * link never fails with credential-already-in-use, also when the delegate goes
+ * back to an older build (Grok note 2). Only delegate-claims accounts are
+ * touched, the target must have no phone, and no account is deleted.
  */
 export interface PhoneAuthLike {
   getUser(uid: string): Promise<{phoneNumber?: string | null; customClaims?: Record<string, unknown> | null}>;
   updateUser(uid: string, props: {phoneNumber: string | null}): Promise<unknown>;
 }
 
-export async function moveLegacyDelegatePhone(
+export async function moveDelegatePhone(
   auth: PhoneAuthLike,
-  legacyUid: string,
-  uid: string,
+  fromUid: string,
+  toUid: string,
 ): Promise<"moved" | "none" | "skipped"> {
-  if (!legacyUid || legacyUid === uid) return "none";
-  let legacy: {phoneNumber?: string | null; customClaims?: Record<string, unknown> | null};
+  if (!fromUid || !toUid || fromUid === toUid) return "none";
+  let from: {phoneNumber?: string | null; customClaims?: Record<string, unknown> | null};
   try {
-    legacy = await auth.getUser(legacyUid);
+    from = await auth.getUser(fromUid);
   } catch (error) {
     if (codeOf(error) === "auth/user-not-found") return "none";
     throw error;
   }
-  const phone = legacy.phoneNumber || "";
+  const phone = from.phoneNumber || "";
   if (!phone) return "none";
-  if (legacy.customClaims?.role !== "delegate") return "skipped";
-  const target = await auth.getUser(uid);
+  if (from.customClaims?.role !== "delegate") return "skipped";
+  const target = await auth.getUser(toUid);
   if (target.phoneNumber) return "none";
-  await auth.updateUser(legacyUid, {phoneNumber: null});
+  if (target.customClaims?.role !== "delegate") return "skipped";
+  await auth.updateUser(fromUid, {phoneNumber: null});
   try {
-    await auth.updateUser(uid, {phoneNumber: phone});
+    await auth.updateUser(toUid, {phoneNumber: phone});
   } catch (error) {
     // Put it back so the delegate keeps a linked phone somewhere.
-    await auth.updateUser(legacyUid, {phoneNumber: phone});
+    await auth.updateUser(fromUid, {phoneNumber: phone});
     throw error;
   }
   return "moved";
