@@ -63,7 +63,7 @@ function adapters(admin) {
       getUser: async (uid) => {
         try {
           const user = await auth.getUser(uid);
-          return {email: user.email || "", displayName: user.displayName};
+          return {email: user.email || "", displayName: user.displayName, customClaims: user.customClaims || {}};
         } catch (error) {
           if (error && error.code === "auth/user-not-found") return null;
           throw error;
@@ -74,6 +74,10 @@ function adapters(admin) {
       },
       updateUser: async (uid, patch) => {
         await auth.updateUser(uid, patch);
+      },
+      // TAS-473: fake delegates need role "delegate" (merged, never replaced).
+      setCustomUserClaims: async (uid, claims) => {
+        await auth.setCustomUserClaims(uid, claims);
       },
       deleteUser: async (uid) => {
         await auth.deleteUser(uid);
