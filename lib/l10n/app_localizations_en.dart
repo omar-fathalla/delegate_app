@@ -3849,4 +3849,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get staffContactRateLimited =>
       'Too many attempts. Try again in an hour.';
+
+  @override
+  String get changePasswordWrongCurrent => 'The current password is wrong.';
+
+  @override
+  String get changePasswordTooMany =>
+      'Too many wrong attempts. Wait a little and try again.';
+
+  @override
+  String get changePasswordSignInAgain =>
+      'For your account\'s safety, sign out, sign in again, then try again.';
+
+  @override
+  String get changePasswordNoEmail =>
+      'This account has no email, so its password cannot be changed here. Contact support.';
+
+  @override
+  String get changePasswordMfaUnsupported =>
+      'Two-step verification on this account uses a method the app does not support. Contact support.';
 }

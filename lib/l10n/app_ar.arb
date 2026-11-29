@@ -2278,5 +2278,10 @@
   "staffSignInAgain": "لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.",
   "staffEmailTooManyRequests": "محاولات كتير. استنى شوية وجرّب تاني.",
   "staffEmailAlreadyInUse": "الإيميل ده مستعمل في حساب تاني.",
-  "staffContactRateLimited": "محاولات كتير. جرّب تاني بعد ساعة."
+  "staffContactRateLimited": "محاولات كتير. جرّب تاني بعد ساعة.",
+  "changePasswordWrongCurrent": "كلمة السر الحالية غلط.",
+  "changePasswordTooMany": "محاولات غلط كتير. استنى شوية وجرّب تاني.",
+  "changePasswordSignInAgain": "لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.",
+  "changePasswordNoEmail": "الحساب ده مالوش إيميل، فمش هينفع تغيّر كلمة السر من هنا. كلّم الدعم.",
+  "changePasswordMfaUnsupported": "هذا الحساب مفعّل عليه تحقق بخطوتين بطريقة غير مدعومة في التطبيق. يرجى التواصل مع الدعم الفني."
 }
