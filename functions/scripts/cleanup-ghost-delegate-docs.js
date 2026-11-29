@@ -9,17 +9,22 @@
  * Nothing else is touched: no users docs, no Auth users, no other paths.
  *
  * Default: dry run, prints COUNTS ONLY. --apply needs --backup=<file.json>
- * (written BEFORE any delete, outside the repo; holds path + data of every
- * doc that will be deleted). Each delete is guarded by the doc's
- * updateTime, so a doc changed since it was read is left alone.
+ * (written BEFORE any delete, outside the repo, never overwritten; holds
+ * path + data of every doc that will be deleted). Each doc is deleted on its
+ * own and only if its updateTime has not changed since it was read; the
+ * report counts deleted / skippedChanged / failed after the fact (TAS-440).
+ * --rollback=<backup.json> puts the docs back (dry run unless --apply; a doc
+ * that exists again is never overwritten).
  *   node scripts/cleanup-ghost-delegate-docs.js --project tashil-dev
  *   node scripts/cleanup-ghost-delegate-docs.js --project tashil-dev --apply --backup=/tmp/ghosts.json
+ *   node scripts/cleanup-ghost-delegate-docs.js --project tashil-dev --rollback=/tmp/ghosts.json [--apply]
  * Prod needs --allow-prod-project=<id> and the user's written approval.
  */
-const fs = require("fs");
-const path = require("path");
 const admin = require("firebase-admin");
 const {parseArgs, assertTarget} = require("./p0-common");
+const {writeBackup, deleteGuarded, restoreBackup, flagValue} = require("./doc-backup");
+
+const SCRIPT = "cleanup-ghost-delegate-docs";
 
 // Keep in sync with functions/src/delegate_identity.ts (a test compares them).
 const NAME_FIELDS = ["fullName", "firstName", "middleName", "lastName", "name"];
@@ -49,15 +54,6 @@ function classifyDelegateDoc(data) {
   return "ghost";
 }
 
-function toJson(v) {
-  if (v instanceof admin.firestore.Timestamp) return {_ts: v.toDate().toISOString()};
-  if (Array.isArray(v)) return v.map(toJson);
-  if (v && typeof v === "object") {
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toJson(x)]));
-  }
-  return v;
-}
-
 async function findGhosts(db) {
   const counts = {scanned: 0, notNested: 0, real: 0, hasState: 0, ghost: 0};
   const ghosts = [];
@@ -81,33 +77,31 @@ async function cleanup(db, opts) {
   const {counts, ghosts} = await findGhosts(db);
   counts.deleted = 0;
   if (!opts.apply) return counts;
-  if (!opts.backup) throw new Error("--apply needs --backup=<file.json>.");
-  const backupPath = path.resolve(opts.backup);
-  fs.writeFileSync(backupPath, JSON.stringify({
-    project: opts.project || "", takenAt: new Date().toISOString(),
-    docs: ghosts.map((d) => ({path: d.ref.path, createTime: d.createTime.toDate().toISOString(), data: toJson(d.data())})),
-  }, null, 2), {mode: 0o600});
-  let batch = db.batch(); let pending = 0;
-  for (const doc of ghosts) {
-    batch.delete(doc.ref, {lastUpdateTime: doc.updateTime});
-    pending++; counts.deleted++;
-    if (pending === 400) { await batch.commit(); batch = db.batch(); pending = 0; }
-  }
-  if (pending) await batch.commit();
-  counts.backup = backupPath;
+  counts.backup = writeBackup(opts.backup, {project: opts.project, script: SCRIPT, docs: ghosts});
+  Object.assign(counts, await deleteGuarded(db, ghosts));
   return counts;
+}
+
+/** @param {FirebaseFirestore.Firestore} db @param {{file: string, apply: boolean, project: string}} opts */
+function rollback(db, opts) {
+  return restoreBackup(db, {...opts, script: SCRIPT});
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const project = assertTarget(args);
-  const backupArg = args.rest.find((a) => a.startsWith("--backup="));
   admin.initializeApp({projectId: project});
-  const c = await cleanup(admin.firestore(), {
-    apply: args.apply, backup: backupArg ? backupArg.slice(9) : undefined, project,
-  });
+  const db = admin.firestore();
+  const rb = flagValue(args.rest, "rollback");
+  if (rb) {
+    const r = await rollback(db, {file: rb, apply: args.apply, project});
+    console.log(JSON.stringify({mode: args.apply ? "rollback-apply" : "rollback-dry-run", project, ...r}));
+    return;
+  }
+  const c = await cleanup(db, {apply: args.apply, backup: flagValue(args.rest, "backup"), project});
   console.log(JSON.stringify({mode: args.apply ? "apply" : "dry-run", project, ...c}));
+  if (c.failed) process.exitCode = 2;
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
-module.exports = {cleanup, classifyDelegateDoc, hasIdentity, NAME_FIELDS, NATIONAL_ID_FIELDS, PHONE_FIELDS};
+module.exports = {cleanup, rollback, classifyDelegateDoc, hasIdentity, NAME_FIELDS, NATIONAL_ID_FIELDS, PHONE_FIELDS};

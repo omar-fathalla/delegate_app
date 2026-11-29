@@ -14,6 +14,8 @@ const usersCompany = require("./backfill-delegate-users-company");
 const penaltyOrg = require("./backfill-penalty-organization-id");
 const ghostCleanup = require("./cleanup-ghost-delegate-docs");
 const delegateCreatedAt = require("./backfill-delegate-created-at");
+const rolelessUsers = require("./cleanup-roleless-users-docs");
+const docBackup = require("./doc-backup");
 
 const live = !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
 
@@ -241,4 +243,108 @@ test("ghost cleanup on the emulator: dry run deletes nothing, apply backs up the
   assert.ok((await db.doc("delegates/top-ghost").get()).exists);
   assert.equal((await ghostCleanup.cleanup(db, {apply: false})).ghost, 0, "nothing left");
   require("fs").unlinkSync(file);
+});
+
+// TAS-440: per-doc guarded delete, honest counts, rollback.
+test("ghost cleanup: a doc changed after the read is skipped and counted; rollback restores without overwriting", {skip: !live}, async () => {
+  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = admin.firestore();
+  const base = "organizations/oR/companies/cR/delegates";
+  const ts = admin.firestore.Timestamp.fromMillis(1700000000000);
+  await db.doc(`${base}/r-1`).set({boundDeviceId: "d1", createdAt: ts, loc: new admin.firestore.GeoPoint(30, 31)});
+  await db.doc(`${base}/r-2`).set({boundDeviceId: "d2"});
+  const [s1, s2] = await Promise.all([db.doc(`${base}/r-1`).get(), db.doc(`${base}/r-2`).get()]);
+  await db.doc(`${base}/r-2`).update({boundDeviceId: "d2b"}); // changed after the read
+  const del = await docBackup.deleteGuarded(db, [s1, s2]);
+  assert.deepEqual([del.deleted, del.skippedChanged, del.failed], [1, 1, 0]);
+  assert.ok((await db.doc(`${base}/r-2`).get()).exists, "changed doc kept");
+
+  const os = require("os"); const fs = require("fs"); const p = require("path");
+  const file = p.join(os.tmpdir(), `ghost-rb-${Date.now()}.json`);
+  const run = await ghostCleanup.cleanup(db, {apply: true, backup: file, project: "demo"});
+  assert.ok(run.deleted >= 1);
+  assert.throws(() => docBackup.writeBackup(file, {script: "x", docs: []}), /overwrite/);
+  await db.doc(`${base}/r-2`).set({boundDeviceId: "came back"});
+  const dryRb = await ghostCleanup.rollback(db, {file, apply: false, project: "demo"});
+  assert.equal(dryRb.restored, 0);
+  assert.equal((await db.doc(`${base}/r-2`).get()).get("boundDeviceId"), "came back");
+  await assert.rejects(rolelessUsers.rollback(db, {file, apply: true, project: "demo"}), /written by/);
+  await assert.rejects(ghostCleanup.rollback(db, {file, apply: true, project: "other"}), /project/);
+  const rb = await ghostCleanup.rollback(db, {file, apply: true, project: "demo"});
+  assert.equal(rb.existsNow, 1, "r-2 exists again and is not overwritten");
+  assert.equal(rb.restored, rb.missing);
+  assert.equal((await db.doc(`${base}/r-2`).get()).get("boundDeviceId"), "came back");
+  fs.unlinkSync(file);
+});
+
+// TAS-439: role-less users docs left by old builds' profile-photo upload.
+test("roleless users classification: allow-list, photo vs delegate doc, roles kept", () => {
+  const c = rolelessUsers.classifyUsersDoc;
+  const photos = new Set(["https://x/p1"]);
+  assert.equal(c({role: "delegate", photoURL: "https://x/p1"}, photos), "hasRole");
+  assert.equal(c({role: "hr"}, undefined), "hasRole");
+  assert.equal(c({updatedAt: 1}, undefined), "onlyTimestamp");
+  assert.equal(c({role: "", updatedAt: 1, uid: "u"}, undefined), "onlyTimestamp");
+  assert.equal(c({photoURL: "https://x/p1", profileImageUrl: "https://x/p1", personalPhotoURL: "https://x/p1", updatedAt: 1}, photos), "photoMatches");
+  assert.equal(c({photoURL: "https://x/p2", updatedAt: 1}, photos), "photoDiffers");
+  assert.equal(c({photoURL: "https://x/p1", personalPhotoURL: "https://x/p2"}, photos), "photoDiffers");
+  assert.equal(c({photoURL: "https://x/p1"}, undefined), "noDelegateDoc");
+  for (const k of ["displayName", "fullName", "phoneNumber", "fcmToken", "email"]) {
+    assert.equal(c({photoURL: "https://x/p1", [k]: "v"}, photos), "extraKeys", k);
+  }
+  assert.equal(c({role: null, photoURL: "https://x/p1"}, photos), "extraKeys", "odd role value is kept");
+  assert.ok(rolelessUsers.isRoleless(undefined) && rolelessUsers.isRoleless("") && rolelessUsers.isRoleless(3));
+  assert.deepEqual([...rolelessUsers.delegatePhotos({photoURL: "a", documents: [
+    {documentKey: "personalPhoto", documentURL: "b"}, {documentKey: "idFront", documentURL: "c"}]})].sort(), ["a", "b"]);
+});
+
+test("roleless users cleanup on the emulator: dry run, backup, delete only safe docs, rollback", {skip: !live}, async () => {
+  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = admin.firestore();
+  const now = admin.firestore.Timestamp.now();
+  const del = (co, id, data) => db.doc(`organizations/oU/companies/${co}/delegates/${id}`).set(data);
+  await del("c1", "u-match", {fullName: "A", photoURL: "https://x/a"});
+  await del("c1", "u-docs", {fullName: "B", documents: [{documentKey: "personalPhoto", documentURL: "https://x/b"}]});
+  await del("c1", "u-differs", {fullName: "C", photoURL: "https://x/old"});
+  await del("c2", "other-id", {fullName: "D", uid: "u-byfield", personalPhotoURL: "https://x/d"});
+  const users = {
+    "u-match": {photoURL: "https://x/a", profileImageUrl: "https://x/a", personalPhotoURL: "https://x/a", updatedAt: now},
+    "u-docs": {photoURL: "https://x/b", profileImageUrl: "https://x/b", updatedAt: now},
+    "u-byfield": {personalPhotoURL: "https://x/d", updatedAt: now},
+    "u-tsonly": {updatedAt: now},
+    "u-differs": {photoURL: "https://x/new", updatedAt: now},
+    "u-nodelegate": {photoURL: "https://x/e", updatedAt: now},
+    "u-name": {photoURL: "https://x/a", displayName: "Fake", updatedAt: now},
+    "u-fcm": {fcmToken: "t", updatedAt: now},
+    "u-delegate": {role: "delegate", photoURL: "https://x/a"},
+    "u-staff": {role: "hr", updatedAt: now},
+  };
+  for (const [id, d] of Object.entries(users)) await db.doc(`users/${id}`).set(d);
+
+  const dry = await rolelessUsers.cleanup(db, {apply: false, listKept: true});
+  assert.equal(dry.deleted, 0);
+  assert.equal(dry.toDelete, 4);
+  assert.deepEqual([dry.photoMatches, dry.onlyTimestamp, dry.photoDiffers, dry.noDelegateDoc, dry.extraKeys], [3, 1, 1, 1, 2]);
+  assert.deepEqual(dry.kept.photoDiffers, ["u-differs"]);
+  assert.deepEqual(dry.kept.noDelegateDoc, ["u-nodelegate"]);
+  assert.ok((await db.doc("users/u-match").get()).exists);
+  await assert.rejects(rolelessUsers.cleanup(db, {apply: true}), /backup/);
+
+  const fs = require("fs"); const file = require("path").join(require("os").tmpdir(), `roleless-${Date.now()}.json`);
+  const run = await rolelessUsers.cleanup(db, {apply: true, backup: file, project: "demo"});
+  assert.deepEqual([run.deleted, run.skippedChanged, run.failed], [4, 0, 0]);
+  assert.equal((fs.statSync(file).mode & 0o777), 0o600);
+  const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.deepEqual(saved.docs.map((d) => d.path).sort(), ["users/u-byfield", "users/u-docs", "users/u-match", "users/u-tsonly"]);
+  for (const id of ["u-match", "u-docs", "u-byfield", "u-tsonly"]) assert.equal((await db.doc(`users/${id}`).get()).exists, false, id);
+  for (const id of ["u-differs", "u-nodelegate", "u-name", "u-fcm", "u-delegate", "u-staff"]) assert.ok((await db.doc(`users/${id}`).get()).exists, id);
+  assert.ok((await db.doc("organizations/oU/companies/c1/delegates/u-match").get()).exists, "delegate docs untouched");
+  assert.equal((await rolelessUsers.cleanup(db, {apply: false})).toDelete, 0, "second run is a no-op");
+
+  const rb = await rolelessUsers.rollback(db, {file, apply: true, project: "demo"});
+  assert.deepEqual([rb.inBackup, rb.restored, rb.existsNow, rb.failed], [4, 4, 0, 0]);
+  const back = await db.doc("users/u-match").get();
+  assert.equal(back.get("photoURL"), "https://x/a");
+  assert.equal(back.get("updatedAt").toMillis(), now.toMillis(), "timestamp restored as a Timestamp");
+  fs.unlinkSync(file);
 });

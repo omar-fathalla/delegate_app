@@ -1,0 +1,69 @@
+# تنضيف بيانات الإنتاج بعد نسخة المتجر (TAS-439 و TAS-440)
+
+السكريبتين دول مش بيتنشروا، ومش متسجلين في `index.js`. الاتنين:
+- بيشتغلوا **dry-run** افتراضيًا.
+- محتاجين `--apply` علشان يكتبوا.
+- مايشتغلوش على الإنتاج غير بـ `--allow-prod-project=practice-firebase-72df1`، وبموافقة المستخدم مكتوبة في نفس السيشن.
+
+| السكريبت | التيكت | بيمسح إيه |
+| --- | --- | --- |
+| `cleanup-roleless-users-docs.js` | TAS-439 | مستندات `users/{uid}` اللي من غير role، واللي النسخ القديمة عملتها وقت رفع صورة البروفايل أو مسحها |
+| `cleanup-ghost-delegate-docs.js` | TAS-440 | مستندات المناديب الفاضية (ghost) تحت `organizations/*/companies/*/delegates` |
+
+## اللي مشترك بين الاتنين (`doc-backup.js`)
+
+- **backup قبل أي مسح:**
+  - `--backup=<file.json>` إجباري مع `--apply`.
+  - الملف بيتكتب بصلاحية `0600`، ومش بيتكتب فوق ملف موجود.
+  - فيه المسار والبيانات كاملة لكل مستند هيتمسح، والـ Timestamp والـ GeoPoint والـ reference بعلامات بترجع زي ما كانت.
+- **مسح كل مستند لوحده:**
+  - كل مستند بيتمسح لوحده، وبشرط إن `updateTime` بتاعه ماتغيرش من ساعة ما اتقرا.
+  - التقرير بيعدّ اللي حصل فعلًا: `deleted` و`skippedChanged` و`failed`.
+  - ولو فيه `failed`، السكريبت بيخرج بكود 2.
+- **rollback:**
+  - `--rollback=<file.json>` بيرجّع المستندات من الـ backup.
+  - من غير `--apply` بيعرض العدد بس.
+  - عمره ما بيكتب فوق مستند رجع اتعمل تاني، لأنه بيستعمل `create()`.
+  - بيرفض لو الـ backup من سكريبت تاني أو من مشروع تاني.
+
+## TAS-439: مستندات `users` اللي من غير role
+
+**الـ role الفاضي** يعني: الحقل مش موجود، أو قيمته `''`، أو مش string. وده نفس `roleOf()` اللي في `firestore.rules`.
+
+**الحقول المسموحة:** `photoURL`، `profileImageUrl`، `personalPhotoURL`، `profileImagePath`، `updatedAt`، `uid`. ولو المستند فيه أي حقل تاني (اسم، `phoneNumber`، `fcmToken`، ...) بيتساب.
+
+بعد كده بيدوّر على مستندات المندوب اللي ليها نفس الـ id (بالـ doc id أو بحقل `uid`)، وبيقسّم:
+
+| القسم | المعنى | بيحصل إيه |
+| --- | --- | --- |
+| `onlyTimestamp` | مفيش صورة خالص («مسح الصورة» في النسخة القديمة) | يتمسح |
+| `photoMatches` | كل لينك صورة موجود في مستند مندوب (الحقول أو `documents[personalPhoto]`) | يتمسح |
+| `photoDiffers` | فيه لينك صورة مش موجود في أي مستند مندوب | يتساب |
+| `noDelegateDoc` | فيه صورة ومفيش مستند مندوب | يتساب |
+| `extraKeys` | فيه حقل برّه القايمة، أو role قيمته غريبة (`null` أو رقم) | يتساب |
+
+ومع `--list-kept` بيطبع الـ ids اللي اتسابت، علشان تتراجع بالإيد.
+
+## الترتيب على الإنتاج (كل خطوة بموافقة المستخدم)
+
+**TAS-439** (بعد نسخة المتجر، **وبعد ما التحديث الإجباري TAS-66 يشتغل**):
+1. `node scripts/cleanup-roleless-users-docs.js --project practice-firebase-72df1 --allow-prod-project=practice-firebase-72df1 --list-kept`
+   - ده قراية بس. العدد بكل قسم يتكتب على التيكت.
+2. بموافقة المستخدم:
+   `... --apply --backup=/Users/fathalla/Tashil-Employee/prod/tas439-roleless-users-<YYYY-MM-DD>.json`
+3. على الـ M31: نفتح بروفايل مندوب اتمسح مستنده، ونتأكد إن الصورة لسه ظاهرة.
+4. بعد أسبوع: dry-run تاني علشان نشوف هل فيه مستندات رجعت اتعملت.
+5. لو حصلت مشكلة:
+   - `... --rollback=<نفس الملف>`، وده بيعرض العدد.
+   - وبعده `... --rollback=<نفس الملف> --apply`.
+
+**TAS-440** (بعد نشر القواعد TAS-226 على الإنتاج):
+1. `node scripts/cleanup-ghost-delegate-docs.js --project practice-firebase-72df1 --allow-prod-project=practice-firebase-72df1`
+   - ده قراية بس. العدد يتكتب على التيكت.
+2. لو `ghost > 0`، بموافقة المستخدم:
+   `... --apply --backup=/Users/fathalla/Tashil-Employee/prod/tas440-ghost-delegates-<YYYY-MM-DD>.json`
+3. الـ rollback زي اللي فوق.
+4. **خد بالك:**
+   - مسح مستند مندوب بيشغّل `onDelegateLinkDeleted`، وده بيفك الجهاز ويلغي الجلسات للـ id ده لو مالوش مستند تاني.
+   - والـ rollback مش بيرجّع ده.
+   - ولو الـ rollback اتعمل، الـ triggers بتاعة الإنشاء (`auditDelegateCreateOrgs` و`stampDelegateSource` و...) هتشتغل تاني.
