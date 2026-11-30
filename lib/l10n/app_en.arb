@@ -1926,6 +1926,7 @@
   "markAsRead": "Mark as read",
   "viewTask": "View task",
   "viewPhotoRequest": "View request",
+  "photoRequestNotLoaded": "Could not load the request now. Pick it from the list.",
   "photoRequestNotOpen": "This request cannot be opened for photos now.",
   "@viewPhotoRequest": {"description": "Notification list button that opens the photo-permission request (TAS-584)"},
   "updateAppNow": "Update now",

@@ -4122,6 +4122,12 @@ abstract class AppLocalizations {
   /// **'View request'**
   String get viewPhotoRequest;
 
+  /// No description provided for @photoRequestNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the request now. Pick it from the list.'**
+  String get photoRequestNotLoaded;
+
   /// No description provided for @photoRequestNotOpen.
   ///
   /// In en, this message translates to:

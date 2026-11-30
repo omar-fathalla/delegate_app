@@ -2281,6 +2281,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewPhotoRequest => 'View request';
 
   @override
+  String get photoRequestNotLoaded =>
+      'Could not load the request now. Pick it from the list.';
+
+  @override
   String get photoRequestNotOpen =>
       'This request cannot be opened for photos now.';
 
