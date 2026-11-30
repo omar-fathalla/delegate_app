@@ -131,6 +131,8 @@ describe("delegate_requests: payment is server-only", () => {
     const marks = [
       {autoApprovedBy: "paymob"}, {autoApproveFollowUps: "pending"}, {autoApproveBlocked: "x"},
       {autoApproveBlockedText: "سبب مزور"}, {autoApproveQueue: "pending"}, {refundSuspension: {suspended: 0}},
+      // TAS-636 (Grok point 2): a forged partial-refund sum would turn a small refund into a full one.
+      {partialReversals: {"999": {kind: "refund", reversalCents: 41000, cumulative: false, ofTransaction: "3005"}}},
     ];
     let i = 0;
     for (const m of marks) {

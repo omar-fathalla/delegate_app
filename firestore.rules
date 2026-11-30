@@ -3583,7 +3583,7 @@ service cloud.firestore {
           'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
           'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
           'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
-          'refusedAfterReversal', 'duplicatePayments'];
+          'refusedAfterReversal', 'duplicatePayments', 'partialReversals'];
       }
 
       function orgCompanyCheckKeysLocked() {
