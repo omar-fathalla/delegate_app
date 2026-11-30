@@ -1317,6 +1317,17 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       });
       return "already_reversed";
     }
+    // TAS-588 (Grok point 2) / TAS-616 (#725 Grok minor points 1-2): money
+    // taken that pays nothing gets its refund record, with its real reason,
+    // inside the payment transaction, so a failed alert can never lose it.
+    const recordRefundTx = (reason: string) => tx.set(db.collection("paymob_superseded_payments").doc(txId), {
+      requestId: p.requestId, attemptId: str(p.attemptId), paymobTransactionId: txId,
+      paymobOrderId: str(p.paymobOrderId), amountCents: p.amountCents, currency: p.currency,
+      needs_refund: true, reason,
+      companyUID: str(data.companyUID) || str(data.companyId),
+      organizationUID: str(data.organizationUID) || str(data.organizationId),
+      paidAt: Timestamp.fromDate(p.paidAt), receivedAt: ts,
+    }, {merge: true});
     if (str(req.get("paymentStatus")) === "paid") {
       // TAS-586 (user decision 30 Nov, Grok review 3): a FULL refund / void of
       // the very payment that paid this request unpays it: paymentStatus
@@ -1376,6 +1387,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
           }),
           updatedAt: ts,
         });
+        recordRefundTx("duplicate_payment");
         return "duplicate_payment";
       }
       return "already_paid";
@@ -1400,6 +1412,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
         ...(p.success ? {needsReview: true, refusedAfterReversal: true} : {}),
         updatedAt: ts,
       });
+      if (p.success) recordRefundTx(rejectReason || "payment_after_reversal");
       return "ignored_after_reversal";
     }
     if (isReversal || !p.success) {
@@ -1420,16 +1433,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       });
       // TAS-588 (Grok point 2): the money was taken: its refund record lands
       // with the payment event, so a failed alert can never lose it.
-      if (p.success) {
-        tx.set(db.collection("paymob_superseded_payments").doc(txId), {
-          requestId: p.requestId, attemptId: str(p.attemptId), paymobTransactionId: txId,
-          paymobOrderId: str(p.paymobOrderId), amountCents: p.amountCents, currency: p.currency,
-          needs_refund: true, reason: rejectReason,
-          companyUID: str(data.companyUID) || str(data.companyId),
-          organizationUID: str(data.organizationUID) || str(data.organizationId),
-          paidAt: Timestamp.fromDate(p.paidAt), receivedAt: ts,
-        }, {merge: true});
-      }
+      if (p.success) recordRefundTx(rejectReason);
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "rejected";
     }
