@@ -73,15 +73,59 @@ List<String>? marketingBroadcastTargets(String role) {
   return null;
 }
 
+/// TAS-661: default wait before a pending delete counts as queued.
+const Duration kQueuedWriteGrace = Duration(seconds: 3);
+
+/// TAS-661: waits for a Firestore write the way the delete flow needs it.
+///
+/// The app runs with offline persistence (`main.dart`), so a `set()` or a
+/// batch `commit()` made offline is written to the local cache and queued;
+/// its Future only completes when the server acknowledges it, which may be
+/// minutes later. Waiting for that would leave the delete without any result
+/// while offline. So:
+///
+/// * The server answers within [grace] (normal online case): success
+///   completes normally, and a refusal (`permission-denied`, or any other
+///   error the SDK reports) is rethrown, so the caller rolls back.
+/// * No answer within [grace]: the write is queued locally and counts as
+///   accepted; this returns normally. The SDK retries transient errors by
+///   itself, so the only error a queued write can still get later is a final
+///   one (a rules refusal when it reaches the server). That late error is
+///   caught here so it is never an unhandled async error, and logged with
+///   its code; Firestore drops the refused write from its cache, so the
+///   notification comes back on the next load.
+@visibleForTesting
+Future<void> awaitAcceptedWrite(
+  Future<void> write, {
+  Duration grace = kQueuedWriteGrace,
+  String label = 'write',
+}) async {
+  try {
+    await write.timeout(grace);
+  } on TimeoutException {
+    unawaited(
+      write.catchError((Object e) {
+        final code = e is FirebaseException ? e.code : e.runtimeType;
+        debugPrint('TAS-661 $label: queued write refused later ($code): $e');
+      }),
+    );
+  }
+}
+
 class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
   final FirebaseFirestore firestore;
 
   /// Signed-in auth uid. Injectable for tests; defaults to FirebaseAuth.
   final String? Function() currentAuthUid;
 
+  /// TAS-661: how long a delete waits for the server before it counts as
+  /// queued offline (see [awaitAcceptedWrite]). Injectable for tests.
+  final Duration queuedWriteGrace;
+
   NotificationRemoteDataSourceImpl({
     required this.firestore,
     String? Function()? currentAuthUid,
+    this.queuedWriteGrace = kQueuedWriteGrace,
   }) : currentAuthUid = currentAuthUid ?? _firebaseAuthUid;
 
   // TAS-28: the delegate id (claim) for delegates, the Auth uid otherwise.
@@ -541,11 +585,15 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     String notificationId,
     String userUid,
   ) async {
-    try {
-      await _collection.doc(notificationId).set({
+    // TAS-661: no more `catch (_) {}`. A rules refusal now reaches the bloc,
+    // which puts the card back and shows the failure message.
+    await awaitAcceptedWrite(
+      _collection.doc(notificationId).set({
         'deletedBy': FieldValue.arrayUnion(_selfIds(userUid).toList()),
-      }, SetOptions(merge: true));
-    } catch (_) {}
+      }, SetOptions(merge: true)),
+      grace: queuedWriteGrace,
+      label: 'deleteNotificationForUser($notificationId)',
+    );
   }
 
   @override
@@ -561,24 +609,32 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     final identifiers = _selfIds(userUid).toList();
     if (identifiers.isEmpty) return;
 
+    // TAS-661: every chunk is committed (queued) at once and the first
+    // error is reported instead of being swallowed per chunk. Chunks the
+    // server already accepted stay deleted; the bloc restores the list and
+    // the next load drops them again.
     const int chunkSize = 100;
+    final commits = <Future<void>>[];
     for (var i = 0; i < notificationIds.length; i += chunkSize) {
       final end = (i + chunkSize < notificationIds.length)
           ? i + chunkSize
           : notificationIds.length;
       final chunk = notificationIds.sublist(i, end);
 
-      try {
-        final batch = firestore.batch();
-        for (final id in chunk) {
-          batch.set(
-            _collection.doc(id),
-            {'deletedBy': FieldValue.arrayUnion(identifiers)},
-            SetOptions(merge: true),
-          );
-        }
-        await batch.commit();
-      } catch (_) {}
+      final batch = firestore.batch();
+      for (final id in chunk) {
+        batch.set(
+          _collection.doc(id),
+          {'deletedBy': FieldValue.arrayUnion(identifiers)},
+          SetOptions(merge: true),
+        );
+      }
+      commits.add(batch.commit());
     }
+    await awaitAcceptedWrite(
+      Future.wait(commits, eagerError: true),
+      grace: queuedWriteGrace,
+      label: 'deleteAllNotificationsForUser(${notificationIds.length})',
+    );
   }
 }

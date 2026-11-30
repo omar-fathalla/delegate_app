@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2262,6 +2263,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationDeleted => 'Notification deleted';
+
+  @override
+  String get notificationDeleteFailed =>
+      'Couldn\'t delete the notification. Try again.';
+
+  @override
+  String get allNotificationsDeleteFailed =>
+      'Couldn\'t delete the notifications. Try again.';
 
   @override
   String get systemAdministration => 'System administration';

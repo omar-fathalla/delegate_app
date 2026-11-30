@@ -1666,6 +1666,8 @@
   "deleteNotification": "حذف الإشعار",
   "deleteNotificationConfirm": "حذف هذا الإشعار من قائمتك؟\n(يبقى مسجّلًا في سجل النظام).",
   "notificationDeleted": "تم حذف الإشعار",
+  "notificationDeleteFailed": "تعذّر حذف الإشعار. حاول مرة أخرى.",
+  "allNotificationsDeleteFailed": "تعذّر حذف الإشعارات. حاول مرة أخرى.",
   "systemAdministration": "إدارة النظام",
   "senderLine": "المرسل: {name} ({role})",
   "markAsRead": "تحديد كمقروء",

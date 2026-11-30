@@ -1915,6 +1915,8 @@
   "deleteNotification": "Delete notification",
   "deleteNotificationConfirm": "Delete this notification from your list?\n(It stays in the system log.)",
   "notificationDeleted": "Notification deleted",
+  "notificationDeleteFailed": "Couldn't delete the notification. Try again.",
+  "allNotificationsDeleteFailed": "Couldn't delete the notifications. Try again.",
   "systemAdministration": "System administration",
   "senderLine": "From: {name} ({role})",
   "@senderLine": {
