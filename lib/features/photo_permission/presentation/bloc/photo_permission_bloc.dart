@@ -711,6 +711,11 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
   ) async {
     try {
       await queue.deletePendingPhoto(rowId);
+      // The «محفوظة على الهاتف» banner counts the queue; refresh it, or it
+      // keeps showing a photo that is already uploaded (seen on device).
+      if (GetIt.I.isRegistered<SyncManager>()) {
+        unawaited(GetIt.I<SyncManager>().refreshPendingCount());
+      }
       if (queuedPath != null && queuedPath != original.path) {
         final copy = File(queuedPath);
         if (await copy.exists()) await copy.delete();
