@@ -734,3 +734,20 @@ test("TAS-531: resetDeviceBindings with --only-uid clears beta-4 only; a bad uid
   assert.equal(store.get("users/seed-fake-del-beta-4").boundDeviceId, "");
   assert.ok(writes.every((p) => p.endsWith("seed-fake-del-beta-4")));
 });
+
+test("TAS-612: each fake company supervisor has an admins record with its phone", () => {
+  const plan = lib.buildPlan();
+  const admins = plan.writes.filter((w) => w.kind === "company_admin");
+  assert.equal(admins.length, 2);
+  for (const w of admins) {
+    const uid = w.path.split("/").pop();
+    const user = plan.writes.find((u) => u.kind === "user" && u.path === `users/${uid}`);
+    assert.ok(user, `users/${uid} is planned`);
+    assert.match(w.path, /^organizations\/seed-fake-hr-org\/companies\/seed-fake-co-(alpha|beta)\/admins\/seed-fake-supervisor-(alpha|beta)$/);
+    assert.equal(w.data.phone, user.data.phoneNumber);
+    assert.ok(String(w.data.phone).length > 0);
+    assert.equal(w.data.role, "company-admin");
+    assert.equal(w.data.seedTag, plan.seedTag);
+    assert.equal(w.data.fake, true);
+  }
+});

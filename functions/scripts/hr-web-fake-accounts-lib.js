@@ -572,6 +572,25 @@ function buildPlan() {
       displayName: `Fake Company Supervisor ${slug}`,
       company,
     });
+    // TAS-612: the company supervisor's admins record, as approveDelegateDocuments
+    // (supervisorAdminRecord) writes it for real companies. Marketing of the
+    // chain reads the supervisor phone from here («اتصال بمشرف المندوب»).
+    const supUser = writes.find((w) => w.kind === "user" && w.path === `users/${supervisorUid}`);
+    writes.push({
+      kind: "company_admin",
+      path: `organizations/${ORG_ID}/companies/${company.id}/admins/${supervisorUid}`,
+      data: {
+        ...baseDoc(),
+        uid: supervisorUid,
+        name: `Fake Company Supervisor ${slug}`,
+        phone: supUser ? String(supUser.data.phoneNumber) : "",
+        role: "company-admin",
+        companyUID: company.id,
+        companyName: company.name,
+        organizationUID: ORG_ID,
+        organizationName: ORG_NAME,
+      },
+    });
     addAccount({
       uid: `seed-fake-hr-${slug}`,
       email: `fake.hr.${slug}@example.com`,
@@ -767,7 +786,7 @@ function decideUserCleanup(account, doc, authEmail) {
 
 /** @param {{kind: string, path: string, data: Record<string, unknown>}[]} writes */
 function cleanupOrder(writes) {
-  const rank = {delegate: 0, user: 1, branch: 2, company: 3, organization: 4};
+  const rank = {delegate: 0, company_admin: 0, user: 1, branch: 2, company: 3, organization: 4};
   return writes.slice().sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9));
 }
 

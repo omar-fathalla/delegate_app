@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/marketing/domain/supervisor_contact_resolver.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'dart:async';
@@ -674,8 +675,8 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
                           : (keyboardOpen
-                              ? AppMotionDurations.short3
-                              : AppMotionDurations.short4),
+                                ? AppMotionDurations.short3
+                                : AppMotionDurations.short4),
                       curve: keyboardOpen
                           ? AppMotionCurves.emphasizedAccelerate
                           : AppMotionCurves.emphasizedDecelerate,
@@ -1936,87 +1937,25 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       );
 
       try {
-        final firestore = di.sl<FirebaseFirestore>();
-
-        // TAS-405: each lookup has its own try. Marketing may not read
-        // `users` (permission-denied); with one shared try that error
-        // skipped the company-document fallback, so no phone was found.
-
-        // 1. Check createdBy in users
-        final createdBy =
-            (record['createdBy'] ?? delegateData?['createdBy']) as String?;
-        if (createdBy != null && createdBy.isNotEmpty) {
-          try {
-            final supDoc = await firestore
-                .collection('users')
-                .doc(createdBy)
-                .get();
-            if (supDoc.exists && supDoc.data() != null) {
-              final data = supDoc.data()!;
-              final phone =
-                  data['phoneNumber'] as String? ?? data['phone'] as String?;
-              if (phone != null && phone.isNotEmpty) {
-                supPhone = phone;
-                supName ??=
-                    data['displayName'] as String? ?? data['name'] as String?;
-              }
-            }
-          } catch (_) {}
-        }
-
-        // 2. If still empty, search users for company-admin or supervisor of this company
-        if ((supPhone == null || supPhone.isEmpty) && companyUID.isNotEmpty) {
-          try {
-            final querySnap = await firestore
-                .collection('users')
-                .where('companyUID', isEqualTo: companyUID)
-                .where('role', whereIn: ['company-admin', 'supervisor'])
-                .limit(1)
-                .get();
-
-            if (querySnap.docs.isNotEmpty) {
-              final data = querySnap.docs.first.data();
-              final phone =
-                  data['phoneNumber'] as String? ?? data['phone'] as String?;
-              if (phone != null && phone.isNotEmpty) {
-                supPhone = phone;
-                supName ??=
-                    data['displayName'] as String? ?? data['name'] as String?;
-              }
-            }
-          } catch (_) {}
-        }
-
-        // 3. If still empty, check company document in organizations
+        // TAS-612: admins/{supervisorUid} first (readable by marketing of
+        // this chain); never the company document's private phone.
         final effectiveOrg = widget.marketingUser.organizationUID.isNotEmpty
             ? widget.marketingUser.organizationUID
             : (record['organizationId'] as String? ??
                   delegateData?['organizationUID'] as String? ??
-                  'PiioBFgxaHAeuRdjlDgj');
-
-        if ((supPhone == null || supPhone.isEmpty) &&
-            companyUID.isNotEmpty &&
-            effectiveOrg.isNotEmpty) {
-          final compDoc = await firestore
-              .collection('organizations')
-              .doc(effectiveOrg)
-              .collection('companies')
-              .doc(companyUID)
-              .get();
-          if (compDoc.exists && compDoc.data() != null) {
-            final compData = compDoc.data()!;
-            final phone =
-                compData['supervisorPhone'] as String? ??
-                compData['phone'] as String? ??
-                compData['phoneNumber'] as String?;
-            if (phone != null && phone.isNotEmpty) {
-              supPhone = phone;
-              supName ??=
-                  compData['supervisorName'] as String? ??
-                  (companyName.isNotEmpty ? 'مشرف $companyName' : null);
-            }
-          }
-        }
+                  '');
+        final contact = await resolveSupervisorContact(
+          di.sl<FirebaseFirestore>(),
+          organizationUID: effectiveOrg,
+          companyUID: companyUID,
+          supervisorUid:
+              (record['supervisorUid'] ?? delegateData?['supervisorUid'])
+                  as String?,
+          createdBy:
+              (record['createdBy'] ?? delegateData?['createdBy']) as String?,
+        );
+        if (contact.hasPhone) supPhone = contact.phone;
+        supName ??= contact.name;
 
         // Cache for subsequent taps
         if (supPhone != null && supPhone.isNotEmpty) {
@@ -2209,7 +2148,10 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                               Clipboard.setData(
                                 ClipboardData(text: supervisorPhone),
                               );
-                              showTashilSnackBar(context, 'تم نسخ رقم المشرف إلى الحافظة');
+                              showTashilSnackBar(
+                                context,
+                                'تم نسخ رقم المشرف إلى الحافظة',
+                              );
                             },
                           ),
                         ],
