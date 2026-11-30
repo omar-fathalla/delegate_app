@@ -12,6 +12,7 @@ import 'package:delegate_app/core/storage/storage_media.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/m3/m3_expressive.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'dart:async';
@@ -147,6 +148,14 @@ class _DelegateLeavesAndRequestsScreenState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final Widget fab = M3ExtendedFab(
+      key: const Key('newRequestFab'),
+      onPressed: () => _showCreateRequestDialog(context),
+      icon: Symbols.add_rounded,
+      label: AppLocalizations.of(context)!.newRequest,
+      extended: fabExtended,
+    );
+    final shellHosted = ShellFabHost.maybeOf(context) != null;
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -177,201 +186,200 @@ class _DelegateLeavesAndRequestsScreenState
             )
           : null,
       // TAS-353 (C-04): shrinks to an icon while the list scrolls down.
-      floatingActionButton: M3ExtendedFab(
-        key: const Key('newRequestFab'),
-        onPressed: () => _showCreateRequestDialog(context),
-        icon: Symbols.add_rounded,
-        label: AppLocalizations.of(context)!.newRequest,
-        extended: fabExtended,
-      ),
-      body: NotificationListener<UserScrollNotification>(
-        onNotification: onFabScroll,
-        child: Builder(
-          builder: (context) {
-            if (!_leaveLoaded) {
-              return const Center(child: DelayedLoadingIndicator());
-            }
-
-            final docs = _leaveDocs;
-            final allLeaves = docs.map((d) {
-              final data = d.data();
-              return {'docId': d.id, ...data};
-            }).toList();
-
-            // Dual-layer client-side security filtering (Zero leakage)
-            allLeaves.removeWhere(
-              (item) =>
-                  (item['companyUID'] ?? '') != widget.delegate.companyUID ||
-                  (item['delegateUid'] ?? '') != widget.delegate.uid,
-            );
-
-            // Pending first (what still needs an answer), then the newest
-            // period first (user review 27 Nov 2026).
-            int rank(Map<String, dynamic> r) =>
-                r['status'] == 'pending' ? 0 : 1;
-            Timestamp? when(Map<String, dynamic> r) {
-              final v = r['startDate'] ?? r['createdAt'];
-              return v is Timestamp ? v : null;
-            }
-
-            allLeaves.sort((a, b) {
-              final byStatus = rank(a).compareTo(rank(b));
-              if (byStatus != 0) return byStatus;
-              final aTime = when(a);
-              final bTime = when(b);
-              if (aTime != null && bTime != null) return bTime.compareTo(aTime);
-              return 0;
-            });
-
-            // حساب الإحصائيات
-            final pendingCount = allLeaves
-                .where((r) => r['status'] == 'pending')
-                .length;
-            final approvedCount = allLeaves
-                .where((r) => r['status'] == 'approved')
-                .length;
-            final rejectedCount = allLeaves
-                .where((r) => r['status'] == 'rejected')
-                .length;
-
-            // المقترح 5: احتساب رصيد الإجازات السنوي المستهلك والمتبقي للعام الحالي
-            final currentYear = DateTime.now().year;
-            // TAS-313: السنوية بس، بنفس تعريف مسير الرواتب.
-            final usedLeaveDaysThisYear =
-                PayrollDayRules.usedAnnualLeaveDaysInYear(
-                  allLeaves,
-                  currentYear,
-                );
-            final remainingBalance = (_annualLeaveQuota - usedLeaveDaysThisYear)
-                .clamp(0, _annualLeaveQuota);
-            _currentRemainingBalance = remainingBalance;
-
-            // فلترة القائمة حسب التبويب
-            final filteredLeaves = allLeaves.where((req) {
-              final status = (req['status'] ?? 'pending').toString();
-              if (_selectedStatusFilter != 'all' &&
-                  status != _selectedStatusFilter) {
-                return false;
+      // TAS-619: inside the delegate shell it is drawn on the shell
+      // Scaffold, so a snackbar that stays until closed floats above it.
+      floatingActionButton: shellHosted ? null : fab,
+      body: ShellFab(
+        fab: shellHosted ? fab : null,
+        child: NotificationListener<UserScrollNotification>(
+          onNotification: onFabScroll,
+          child: Builder(
+            builder: (context) {
+              if (!_leaveLoaded) {
+                return const Center(child: DelayedLoadingIndicator());
               }
-              return true;
-            }).toList();
 
-            return M3Refresh(
-              onRefresh: _refresh,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  // ── 1. Leave Balance & KPI Summary Cards ──
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // كارت رصيد الإجازات السنوي أو كارت فترة التجربة (الإجازات الأسبوعية فقط)
-                          if (_isAnnualLeaveEnabled)
-                            _buildAnnualBalanceCard(
-                              usedDays: usedLeaveDaysThisYear,
-                              remainingDays: remainingBalance,
-                              totalQuota: _annualLeaveQuota,
-                              colorScheme: colorScheme,
-                            )
-                          else
-                            _buildProbationWeeklyLeavesCard(
-                              colorScheme: colorScheme,
-                              theme: theme,
-                              isArabic: isArabic,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+              final docs = _leaveDocs;
+              final allLeaves = docs.map((d) {
+                final data = d.data();
+                return {'docId': d.id, ...data};
+              }).toList();
 
-                  // ── 2. Filter Button Group (مجموعة أزرار متصلة بدون سكرول) ──
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        vertical: TashilSpacing.xs,
-                      ),
-                      child: _buildFilterButtonGroup(
-                        totalCount: allLeaves.length,
-                        pendingCount: pendingCount,
-                        approvedCount: approvedCount,
-                        rejectedCount: rejectedCount,
-                        colorScheme: colorScheme,
-                      ),
-                    ),
-                  ),
+              // Dual-layer client-side security filtering (Zero leakage)
+              allLeaves.removeWhere(
+                (item) =>
+                    (item['companyUID'] ?? '') != widget.delegate.companyUID ||
+                    (item['delegateUid'] ?? '') != widget.delegate.uid,
+              );
 
-                  // ── 3. List of Requests ──
-                  if (filteredLeaves.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(
+              // Pending first (what still needs an answer), then the newest
+              // period first (user review 27 Nov 2026).
+              int rank(Map<String, dynamic> r) =>
+                  r['status'] == 'pending' ? 0 : 1;
+              Timestamp? when(Map<String, dynamic> r) {
+                final v = r['startDate'] ?? r['createdAt'];
+                return v is Timestamp ? v : null;
+              }
+
+              allLeaves.sort((a, b) {
+                final byStatus = rank(a).compareTo(rank(b));
+                if (byStatus != 0) return byStatus;
+                final aTime = when(a);
+                final bTime = when(b);
+                if (aTime != null && bTime != null) return bTime.compareTo(aTime);
+                return 0;
+              });
+
+              // حساب الإحصائيات
+              final pendingCount = allLeaves
+                  .where((r) => r['status'] == 'pending')
+                  .length;
+              final approvedCount = allLeaves
+                  .where((r) => r['status'] == 'approved')
+                  .length;
+              final rejectedCount = allLeaves
+                  .where((r) => r['status'] == 'rejected')
+                  .length;
+
+              // المقترح 5: احتساب رصيد الإجازات السنوي المستهلك والمتبقي للعام الحالي
+              final currentYear = DateTime.now().year;
+              // TAS-313: السنوية بس، بنفس تعريف مسير الرواتب.
+              final usedLeaveDaysThisYear =
+                  PayrollDayRules.usedAnnualLeaveDaysInYear(
+                    allLeaves,
+                    currentYear,
+                  );
+              final remainingBalance = (_annualLeaveQuota - usedLeaveDaysThisYear)
+                  .clamp(0, _annualLeaveQuota);
+              _currentRemainingBalance = remainingBalance;
+
+              // فلترة القائمة حسب التبويب
+              final filteredLeaves = allLeaves.where((req) {
+                final status = (req['status'] ?? 'pending').toString();
+                if (_selectedStatusFilter != 'all' &&
+                    status != _selectedStatusFilter) {
+                  return false;
+                }
+                return true;
+              }).toList();
+
+              return M3Refresh(
+                onRefresh: _refresh,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    // ── 1. Leave Balance & KPI Summary Cards ──
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                         child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
-                              Symbols.event_busy_rounded,
-                              size: 56,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(height: TashilSpacing.lg),
-                            Text(
-                              _selectedStatusFilter == 'all'
-                                  ? AppLocalizations.of(context)!.reqEmptyAll
-                                  : AppLocalizations.of(context)!
-                                        .reqEmptyFilter,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
+                            // كارت رصيد الإجازات السنوي أو كارت فترة التجربة (الإجازات الأسبوعية فقط)
+                            if (_isAnnualLeaveEnabled)
+                              _buildAnnualBalanceCard(
+                                usedDays: usedLeaveDaysThisYear,
+                                remainingDays: remainingBalance,
+                                totalQuota: _annualLeaveQuota,
+                                colorScheme: colorScheme,
+                              )
+                            else
+                              _buildProbationWeeklyLeavesCard(
+                                colorScheme: colorScheme,
+                                theme: theme,
+                                isArabic: isArabic,
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              AppLocalizations.of(context)!.reqEmptyHint,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: TashilSpacing.lg),
-                            FilledButton.tonalIcon(
-                              key: const Key('requests_empty_new'),
-                              onPressed: () =>
-                                  _showCreateRequestDialog(context),
-                              icon: const Icon(Symbols.add_rounded),
-                              label: Text(
-                                AppLocalizations.of(context)!.newRequest,
-                              ),
-                            ),
                           ],
                         ),
                       ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        TashilSpacing.page,
-                        TashilSpacing.xs,
-                        TashilSpacing.page,
-                        96,
-                      ),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          final req = filteredLeaves[index];
-                          return _buildRequestCard(
-                            req: req,
-                            colorScheme: colorScheme,
-                            theme: theme,
-                            isArabic: isArabic,
-                          );
-                        }, childCount: filteredLeaves.length),
+                    ),
+
+                    // ── 2. Filter Button Group (مجموعة أزرار متصلة بدون سكرول) ──
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          vertical: TashilSpacing.xs,
+                        ),
+                        child: _buildFilterButtonGroup(
+                          totalCount: allLeaves.length,
+                          pendingCount: pendingCount,
+                          approvedCount: approvedCount,
+                          rejectedCount: rejectedCount,
+                          colorScheme: colorScheme,
+                        ),
                       ),
                     ),
-                ],
-              ),
-            );
-          },
+
+                    // ── 3. List of Requests ──
+                    if (filteredLeaves.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Symbols.event_busy_rounded,
+                                size: 56,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(height: TashilSpacing.lg),
+                              Text(
+                                _selectedStatusFilter == 'all'
+                                    ? AppLocalizations.of(context)!.reqEmptyAll
+                                    : AppLocalizations.of(context)!
+                                          .reqEmptyFilter,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                AppLocalizations.of(context)!.reqEmptyHint,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: TashilSpacing.lg),
+                              FilledButton.tonalIcon(
+                                key: const Key('requests_empty_new'),
+                                onPressed: () =>
+                                    _showCreateRequestDialog(context),
+                                icon: const Icon(Symbols.add_rounded),
+                                label: Text(
+                                  AppLocalizations.of(context)!.newRequest,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          TashilSpacing.page,
+                          TashilSpacing.xs,
+                          TashilSpacing.page,
+                          96,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate((context, index) {
+                            final req = filteredLeaves[index];
+                            return _buildRequestCard(
+                              req: req,
+                              colorScheme: colorScheme,
+                              theme: theme,
+                              isArabic: isArabic,
+                            );
+                          }, childCount: filteredLeaves.length),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
