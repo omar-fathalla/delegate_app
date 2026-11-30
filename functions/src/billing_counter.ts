@@ -45,6 +45,12 @@ function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+/** The chain of the last count, from ledger.targetPath (organizations/{org}/companies/{c}). */
+export function countedOrg(ledger: Data | null): string {
+  const parts = str(ledger?.targetPath).split("/");
+  return parts.length >= 2 && parts[0] === "organizations" ? parts[1] : "";
+}
+
 export type CountOutcome =
   | "not_activation" | "off" | "not_web" | "exempt" | "no_target"
   | "already_counted" | "same_event" | "counted";
@@ -68,9 +74,13 @@ export async function countBilledActivation(db: Db, a: CountArgs): Promise<{outc
   const periodCode = periodCodeAt(now);
   const cfg = await db.doc(BILLING_CONFIG_DOC).get();
   const on = cfg.exists && cfg.get(SERVER_COUNTS_FLAG) === true;
-  // Web only, fail-closed: stamped web, or web from strong evidence (rule 3).
+  // Web only, fail-closed: web from evidence (rule 3), stamped or inferred
+  // now. A rule-5 stamp (web with no evidence, chainOrigin unknown) is not
+  // counted, like the same doc not stamped yet (Grok 14:36 point 3): the
+  // rule-5 review marks the confirmed ones before the flag is turned on.
   let source = inferSource(after.delegateSource, after.source);
-  if (!source) {
+  if (source === "web" && !str(after.source) && str(after.chainOrigin) === "unknown") source = "";
+  else if (!source) {
     const inferred = await (a.inferNow || inferPersonSourceNow)(a.path, parsed.uid, after);
     source = inferred.source === "web" && inferred.confidence === "high" ? "web" : "";
   }
@@ -100,21 +110,29 @@ export async function countBilledActivation(db: Db, a: CountArgs): Promise<{outc
     });
     return {outcome: "off", targetPath: target.path};
   }
-  // Web resets write only an audit row until TAS-563 (Grok 09:32 point 2).
-  const audits = await db.collection("delegate_status_audit_logs")
-    .where("type", "==", "billing_cycle_reset")
-    .where("organizationUID", "==", targetOrg).get();
-  const auditAts = audits.docs.map((d) => d.get("at"));
   const ledgerRef = db.collection(BILLING_LEDGER).doc(ledgerId(parsed.companyId, uid));
+  // Grok 14:36 point 1: a new count in the same period needs a reset of the
+  // chain the person was counted in (ledger.targetPath), not of this event's
+  // chain. Web resets write only an audit row until TAS-563.
+  const auditAts = async (org: string) => (await db.collection("delegate_status_audit_logs")
+    .where("type", "==", "billing_cycle_reset")
+    .where("organizationUID", "==", org).get()).docs.map((d) => d.get("at"));
+  const preLedger = await ledgerRef.get();
+  const preOrg = countedOrg(preLedger.exists ? (preLedger.data() || {}) as Data : null) || targetOrg;
+  const audits = new Map<string, unknown[]>([[preOrg, await auditAts(preOrg)]]);
   const outcome = await db.runTransaction(async (tx): Promise<CountOutcome> => {
-    const [ledger, targetSnap, marker] = await Promise.all([
-      tx.get(ledgerRef), tx.get(target), tx.get(billingCycleMarkerRef(db, targetOrg, periodCode)),
+    const ledger = await tx.get(ledgerRef);
+    const ledgerData = ledger.exists ? (ledger.data() || {}) as Data : null;
+    const resetOrg = countedOrg(ledgerData) || targetOrg;
+    const [targetSnap, marker] = await Promise.all([
+      tx.get(target), tx.get(billingCycleMarkerRef(db, resetOrg, periodCode)),
     ]);
     if (!targetSnap.exists) return "no_target";
+    if (!audits.has(resetOrg)) audits.set(resetOrg, await auditAts(resetOrg));
     const decision = planBilledCount({
-      ledger: ledger.exists ? (ledger.data() || {}) as Data : null,
+      ledger: ledgerData,
       periodCode,
-      lastResetMs: lastResetMs(marker.exists ? (marker.data() || {}) as Data : null, auditAts),
+      lastResetMs: lastResetMs(marker.exists ? (marker.data() || {}) as Data : null, audits.get(resetOrg) || []),
       eventId: a.eventId,
     });
     if (!decision.count) return decision.reason;

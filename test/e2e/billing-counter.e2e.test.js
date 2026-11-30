@@ -112,3 +112,59 @@ test("a new web delegate not stamped yet: source from the stamp's evidence (Grok
     "not_activation");
   assert.equal(await company("x", "c3"), before + 1);
 });
+
+test("a company in two non-Fathalla chains: only a reset of the counted chain opens a new count (Grok 14:36 point 1)", async () => {
+  for (const org of ["y1", "y2"]) {
+    await db.doc(`organizations/${org}`).set({name: org});
+    await db.doc(`organizations/${org}/companies/c9`).set({name: "c9", totalApprovedDelegates: 0});
+  }
+  const T = (ms) => new Date(NOW.getTime() + ms);
+  const go = (org, ms, id) => C.countBilledActivation(db, {path: delPath(org, "c9", "u-xy"),
+    before: {status: "suspended"}, after: web("u-xy"), eventId: id, now: T(ms)});
+  assert.equal((await go("y1", 0, "xy-1")).outcome, "counted");
+  // y2 alone resets, the delegate comes back in y2: still counted in y1 this period.
+  await db.collection("delegate_status_audit_logs").add({type: "billing_cycle_reset", organizationUID: "y2",
+    at: admin.firestore.Timestamp.fromMillis(T(1000).getTime())});
+  assert.equal((await go("y2", 2000, "xy-2")).outcome, "already_counted");
+  // y1 (where it was counted) resets: the next return counts once, wherever it is.
+  await db.collection("delegate_status_audit_logs").add({type: "billing_cycle_reset", organizationUID: "y1",
+    at: admin.firestore.Timestamp.fromMillis(T(3000).getTime())});
+  assert.equal((await go("y2", 4000, "xy-3")).outcome, "counted");
+  assert.equal((await go("y1", 5000, "xy-4")).outcome, "already_counted");
+  assert.equal(await company("y1", "c9") + await company("y2", "c9"), 2);
+});
+
+test("two approvals at the same time on two copies count once", async () => {
+  // Chains with no reset at all, so a retried transaction sees only the other count.
+  for (const org of ["z1", "z2"]) {
+    await db.doc(`organizations/${org}`).set({name: org});
+    await db.doc(`organizations/${org}/companies/c8`).set({name: "c8", totalApprovedDelegates: 0});
+  }
+  const rs = await Promise.all(["z1", "z2"].map((org, i) => C.countBilledActivation(db, {
+    path: delPath(org, "c8", "u-par"), before: {status: "pending"}, after: web("u-par"), eventId: `par-${i}`, now: NOW})));
+  assert.equal(rs.filter((r) => r.outcome === "counted").length, 1);
+  assert.equal(await company("z1", "c8") + await company("z2", "c8"), 1);
+});
+
+test("a rule-5 web stamp (no evidence, chainOrigin unknown) is not counted; a rule-3 stamp is (Grok 14:36 point 3)", async () => {
+  const r5 = await run(delPath("x", "c3", "u-r5"), {status: "pending"},
+    web("u-r5", {chainOrigin: "unknown", delegateSourceInferredBy: "backfill"}));
+  assert.equal(r5.outcome, "not_web");
+  const r3 = await run(delPath("x", "c3", "u-r3"), {status: "pending"}, web("u-r3", {chainOrigin: "web_request"}));
+  assert.equal(r3.outcome, "counted");
+});
+
+test("the deployed trigger handler counts from real snapshots (pending -> active), the stamp write after it does not", async () => {
+  const fn = require("../../functions/lib/index.js").countBilledDelegateActivation;
+  const ref = db.doc(delPath("x", "c1", "u-trig"));
+  await ref.set({uid: "u-trig", status: "pending", delegateSource: "web", chainOrigin: "web_request"});
+  const before = await ref.get();
+  await ref.set({status: "active"}, {merge: true});
+  const after = await ref.get();
+  const start = await company("x", "c1");
+  await fn.run({before, after}, {eventId: "trig-1", params: {}});
+  assert.equal(await company("x", "c1"), start + 1);
+  await ref.set({delegateSourceRunId: "trigger"}, {merge: true});
+  await fn.run({before: after, after: await ref.get()}, {eventId: "trig-2", params: {}});
+  assert.equal(await company("x", "c1"), start + 1);
+});
