@@ -658,7 +658,8 @@ void main() {
       final held = queue.rows.single;
       expect(held['claimedBy'], 'bg', reason: 'not released at the end of the run');
       expect(held['claimedUntilMs'] as int,
-          greaterThan(DateTime.now().add(kPhotoOnlineClaim).millisecondsSinceEpoch - 5000));
+          // TAS-645: written before the 12 s wait, so it counts from then.
+          greaterThan(DateTime.now().add(kPhotoOnlineClaim).millisecondsSinceEpoch - 15000));
       sent.clear();
       record();
       await SyncManager(offlineDataSource: queue, remoteDataSource: remote,
@@ -704,7 +705,41 @@ void main() {
       expect(queue.failures[1], isNull);
     });
 
-    test('the background holds a row briefly and lets go when the run ends', () async {
+    // TAS-645: the long claim is on the row before the put starts, so a
+    // task cut in the middle of the put leaves the row held.
+    test('the background claim is long before its upload starts', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      int? claimAtPut;
+      when(() => remote.uploadPhoto(
+            organizationUID: any(named: 'organizationUID'),
+            companyUID: any(named: 'companyUID'),
+            companyName: any(named: 'companyName'),
+            companyCode: any(named: 'companyCode'),
+            permissionId: any(named: 'permissionId'),
+            branchId: any(named: 'branchId'),
+            branchName: any(named: 'branchName'),
+            delegateUID: any(named: 'delegateUID'),
+            delegateName: any(named: 'delegateName'),
+            imageFile: any(named: 'imageFile'),
+            comment: any(named: 'comment'),
+            latitude: any(named: 'latitude'),
+            longitude: any(named: 'longitude'),
+            capturedAt: any(named: 'capturedAt'),
+            watermarkFailed: any(named: 'watermarkFailed'),
+            photoId: any(named: 'photoId'),
+          )).thenAnswer((_) async {
+        claimAtPut = queue.rows.single['claimedUntilMs'] as int?;
+        return _FakePhoto();
+      });
+      final t0 = DateTime.now().millisecondsSinceEpoch;
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(claimAtPut, isNotNull);
+      expect(claimAtPut! - t0, greaterThanOrEqualTo(kPhotoOnlineClaim.inMilliseconds - 1000));
+    });
+
+    test('the background holds a row long from the start and lets go when it fails', () async {
       queue.rows.addAll([
         {...row(1, 'del-1'), 'photoId': 'a'},
       ]);
@@ -730,7 +765,10 @@ void main() {
       await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
               selfIds: () => {'del-1'})
           .syncPendingPhotos();
-      expect(queue.claims[1]! - before, lessThanOrEqualTo(kPhotoBackgroundClaim.inMilliseconds + 1000));
+      // TAS-645: held long BEFORE the put (a cut task leaves it held), and
+      // let go when the row failed for real.
+      expect(queue.claims[1]! - before,
+          greaterThanOrEqualTo(kPhotoOnlineClaim.inMilliseconds - 1000));
       expect(queue.released, ['bg']);
       expect(queue.rows.single['claimedBy'], isNull, reason: 'free for the open app');
     });

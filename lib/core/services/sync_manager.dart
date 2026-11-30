@@ -80,10 +80,6 @@ bool photoRowClaimedByOther(Map<String, dynamic> row, String me, DateTime now) {
   return row['claimedBy'] != me;
 }
 
-/// TAS-643: how long the Workmanager sync holds a row: its whole task is cut
-/// at 25 s (main.dart), so a longer claim would only block the open app.
-const Duration kPhotoBackgroundClaim = Duration(seconds: 60);
-
 /// TAS-643 review: how long one photo's upload is waited for in a run.
 const Duration kPhotoSyncWait = Duration(seconds: 12);
 
@@ -134,7 +130,10 @@ class SyncManager {
 
   /// TAS-643 review: rows whose background upload timed out but may still
   /// run; their claim is kept when the run lets go of the others.
-  final Set<int> stillUploading = {};
+  final Set<int> _stillUploading = {};
+
+  @visibleForTesting
+  Set<int> get stillUploading => Set.unmodifiable(_stillUploading);
 
   /// TAS-643: `fg` (open app: this sync and the camera's online try, which
   /// share one upload map) or `bg` (Workmanager).
@@ -231,7 +230,7 @@ class SyncManager {
 
       int completed = 0;
       final started = DateTime.now();
-      stillUploading.clear();
+      _stillUploading.clear();
       for (var photoData in pendingPhotos) {
         final id = photoData['id'] as int;
         // TAS-643 review: in the background, do not start an upload the
@@ -269,7 +268,12 @@ class SyncManager {
           // again; stop the run, its late success carries on the queue.
           if (remoteDataSource.isUploading(photoId)) break;
 
-          final hold = _isBackground ? kPhotoBackgroundClaim : kPhotoOnlineClaim;
+          // TAS-645: both sides hold a row as long as an upload can last.
+          // The background task can be cut at any moment (25 s, main.dart);
+          // a long claim written BEFORE the put means a cut task leaves the
+          // row held, never free while its put may still run. A background
+          // run lets go of the rows it finished or failed in `finally`.
+          final hold = kPhotoOnlineClaim;
           bool mine;
           try {
             mine = await offlineDataSource.claimRow(
@@ -309,17 +313,10 @@ class SyncManager {
             // map). When it lands, drop the row and carry on with the queue;
             // a failure does not re-run (no loop on a weak network).
             if (_isBackground) {
-              // TAS-643 review: the put may outlive this task; keep the row
-              // held as long as an upload can last, so the open app does not
-              // put the same object again (a new token, TAS-606).
-              stillUploading.add(id);
-              try {
-                await offlineDataSource.claimRow(
-                  id,
-                  DateTime.now().add(kPhotoOnlineClaim).millisecondsSinceEpoch,
-                  'bg',
-                );
-              } catch (_) {}
+              // TAS-643 review: the put may outlive this task; the row stays
+              // held (its long claim was written before the put), so the open
+              // app does not put the same object again (TAS-606).
+              _stillUploading.add(id);
             } else {
               final f = file;
               upload.then((_) async {
@@ -357,7 +354,7 @@ class SyncManager {
       // TAS-643: a background run lets go of what it held (its task ends).
       if (_isBackground) {
         try {
-          await offlineDataSource.releaseClaims('bg', except: stillUploading);
+          await offlineDataSource.releaseClaims('bg', except: _stillUploading);
         } catch (_) {}
       }
       _running = false;

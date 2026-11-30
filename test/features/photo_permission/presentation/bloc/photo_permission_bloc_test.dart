@@ -2,10 +2,11 @@ import 'dart:async';
 import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
-    show kPhotoPutMaxDuration, kPhotoMetadataCap, kPhotoOnlineClaim;
+    show kPhotoPutMaxDuration, kPhotoMetadataCap, kPhotoOnlineClaim, PhotoPermissionRemoteDataSource;
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:get_it/get_it.dart';
+import 'package:delegate_app/core/services/sync_manager.dart';
 import 'dart:io';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
@@ -775,6 +776,21 @@ void main() {
       expect(kPhotoOnlineClaim > kPhotoPutMaxDuration + kPhotoMetadataCap, isTrue);
     });
 
+    // TAS-645: the sync after a batch is requested, so it is not lost when
+    // a sync is already running.
+    test('TAS-645: the batch asks for a sync (not a direct run)', () async {
+      final sync = _CountingSync(queue);
+      if (GetIt.I.isRegistered<SyncManager>()) GetIt.I.unregister<SyncManager>();
+      GetIt.I.registerSingleton<SyncManager>(sync);
+      addTearDown(() => GetIt.I.unregister<SyncManager>());
+      when(() => mockUploadCapturedPhoto(any())).thenThrow(const SocketException('offline'));
+      final done = bloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
+      bloc.add(batch());
+      await done;
+      expect(sync.requests, 1);
+      expect(sync.directRuns, 0);
+    });
+
     test('TAS-629: a try that succeeds after the timeout removes its row', () async {
       final b = timedBloc(const Duration(milliseconds: 50));
       addTearDown(b.close);
@@ -828,3 +844,28 @@ class _FailingOfflineSource implements PhotoOfflineDataSource {
 }
 
 class _FakePhoto extends Fake implements CapturedPhoto {}
+
+/// TAS-645: records how the bloc asks for a sync.
+class _CountingSync extends SyncManager {
+  _CountingSync(PhotoOfflineDataSource queue)
+      : super(
+          offlineDataSource: queue,
+          remoteDataSource: _NoRemote(),
+          isBackground: true,
+          selfIds: () => <String>{},
+        );
+
+  int requests = 0;
+  int directRuns = 0;
+
+  @override
+  void requestSync() => requests++;
+
+  @override
+  Future<void> syncPendingPhotos() async => directRuns++;
+
+  @override
+  Future<void> refreshPendingCount() async {}
+}
+
+class _NoRemote extends Fake implements PhotoPermissionRemoteDataSource {}
