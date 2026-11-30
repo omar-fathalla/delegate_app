@@ -11,7 +11,10 @@ class PhotoOfflineDataSource {
   /// bookkeeping. Existing rows keep their data (columns are nullable or
   /// have defaults). TAS-554: v4 adds the photo's fixed id (`photoId`);
   /// older rows get one from the SyncManager before their first try.
-  static const int schemaVersion = 4;
+  /// TAS-629: v5 adds `claimedUntilMs`: a row saved just before the online
+  /// try is held by that try until then, so the background sync (its own
+  /// isolate) does not upload it at the same time.
+  static const int schemaVersion = 5;
 
   /// SQL run by [_onUpgrade] from [oldVersion] (pure, unit-tested).
   static List<String> upgradeStatements(int oldVersion) => [
@@ -26,6 +29,7 @@ class PhotoOfflineDataSource {
           'ALTER TABLE $tableName ADD COLUMN lastError TEXT',
         ],
         if (oldVersion < 4) 'ALTER TABLE $tableName ADD COLUMN photoId TEXT',
+        if (oldVersion < 5) 'ALTER TABLE $tableName ADD COLUMN claimedUntilMs INTEGER',
       ];
 
   Future<Database> get database async {
@@ -68,7 +72,8 @@ class PhotoOfflineDataSource {
         watermarkFailed INTEGER NOT NULL DEFAULT 0,
         attempts INTEGER NOT NULL DEFAULT 0,
         lastError TEXT,
-        photoId TEXT
+        photoId TEXT,
+        claimedUntilMs INTEGER
       )
     ''');
   }
@@ -100,9 +105,10 @@ class PhotoOfflineDataSource {
     }
   }
 
-  Future<void> savePendingPhoto(Map<String, dynamic> photoData) async {
+  /// Returns the row id (TAS-629: the online try deletes its own row).
+  Future<int> savePendingPhoto(Map<String, dynamic> photoData) async {
     final db = await database;
-    await db.insert(
+    return db.insert(
       tableName,
       photoData,
       conflictAlgorithm: ConflictAlgorithm.replace,

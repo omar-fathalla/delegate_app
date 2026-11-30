@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
@@ -482,7 +483,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       // new download token, which breaks the legacy photoUrl that try wrote
       // in the doc (and the doc cannot be updated). So upload only once.
       if (!await capturedPhotoObjectUploaded(ref, delegateUID)) {
-        await ref.putFile(
+        final task = ref.putFile(
           imageFile,
           SettableMetadata(
             contentType: 'image/jpeg',
@@ -491,6 +492,14 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
               'delegateUid': delegateUID,
             },
           ),
+        );
+        // TAS-629: a task the SDK cancels (weak network) may never complete
+        // its future; watch its state and cap it, so this try ends and
+        // `_inFlight` lets the next one start again.
+        await awaitUploadWithCap(
+          completion: task.then((_) {}),
+          states: task.snapshotEvents.map((s) => s.state),
+          cancel: () => task.cancel(),
         );
       }
       // TAS-42: store the object path; the URL only for old app versions.
@@ -1023,6 +1032,55 @@ String newCapturedPhotoId() => const Uuid().v4();
 /// every try of that photo.
 String capturedPhotoFileName(String delegateUID, String photoId) =>
     'photo_${delegateUID}_$photoId.jpg';
+
+/// TAS-629: the longest one photo's upload may take before it is cancelled
+/// and the try fails (the queue then retries it). Long on purpose: a slow
+/// network still finishes a photo; only a stuck task is cut.
+const Duration kPhotoPutMaxDuration = Duration(minutes: 5);
+
+/// TAS-629: waits for an upload task. Ends with an error (code `canceled`,
+/// which the queue does not count) when the task reports `canceled` or an
+/// error, or when [cap] passes (then the task is cancelled first). Before,
+/// a task the SDK cancelled could leave the future pending for ever.
+@visibleForTesting
+Future<void> awaitUploadWithCap({
+  required Future<void> completion,
+  required Stream<TaskState> states,
+  required Future<bool> Function() cancel,
+  Duration cap = kPhotoPutMaxDuration,
+}) async {
+  final done = Completer<void>();
+  FirebaseException canceled(String why) =>
+      FirebaseException(plugin: 'firebase_storage', code: 'canceled', message: why);
+  final sub = states.listen(
+    (state) {
+      if (state == TaskState.canceled && !done.isCompleted) {
+        done.completeError(canceled('upload task canceled'));
+      }
+    },
+    onError: (Object e) {
+      if (!done.isCompleted) done.completeError(e);
+    },
+  );
+  completion.then(
+    (_) {
+      if (!done.isCompleted) done.complete();
+    },
+    onError: (Object e) {
+      if (!done.isCompleted) done.completeError(e);
+    },
+  );
+  try {
+    await done.future.timeout(cap);
+  } on TimeoutException {
+    try {
+      await cancel();
+    } catch (_) {}
+    throw canceled('upload took longer than ${cap.inSeconds} s');
+  } finally {
+    await sub.cancel();
+  }
+}
 
 /// TAS-554 review: true when this photo's object is already in Storage and
 /// was uploaded by [delegateUID] (an earlier try of the same photo). Any

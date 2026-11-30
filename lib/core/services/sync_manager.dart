@@ -66,6 +66,12 @@ bool photoSyncErrorCounts(Object error) {
   return false;
 }
 
+/// TAS-629: true while the online try that saved [row] still holds it.
+bool photoRowClaimed(Map<String, dynamic> row, DateTime now) {
+  final until = row['claimedUntilMs'] as int?;
+  return until != null && until > now.millisecondsSinceEpoch;
+}
+
 /// TAS-537: when a queued photo was taken. Rows saved before the capture
 /// time was kept (`capturedAtMs` null) fall back to the time they were
 /// queued (`timestamp`, device clock). TAS-555: a row with neither (should
@@ -97,6 +103,11 @@ class SyncManager {
   /// stored before their first try. Overridable in tests.
   final String Function() _newPhotoId;
 
+  /// TAS-629: the Workmanager sync runs in its own isolate, with its own
+  /// upload map, so it skips rows the online try still holds
+  /// (`claimedUntilMs`). The foreground sync shares the map with that try.
+  final bool _isBackground;
+
   SyncManager({
     required this.offlineDataSource,
     required this.remoteDataSource,
@@ -104,7 +115,8 @@ class SyncManager {
     Set<String> Function()? selfIds,
     String Function()? newPhotoId,
   })  : _selfIds = selfIds ?? DelegateIdentity.selfIds,
-        _newPhotoId = newPhotoId ?? newCapturedPhotoId {
+        _newPhotoId = newPhotoId ?? newCapturedPhotoId,
+        _isBackground = isBackground {
     refreshPendingCount();
 
     if (!isBackground) {
@@ -152,6 +164,7 @@ class SyncManager {
       // already failed too often (they wait for «إعادة المحاولة»).
       final pendingPhotos = (await _mine())
           .where((r) => _attempts(r) < kPhotoSyncMaxAttempts)
+          .where((r) => !_isBackground || !photoRowClaimed(r, DateTime.now()))
           .toList();
 
       if (pendingPhotos.isEmpty) {
