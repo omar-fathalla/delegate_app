@@ -679,7 +679,7 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => SyncManager(
       offlineDataSource: sl(),
       remoteDataSource: sl(),
-      appResumed: appResumedStream(),
+      watchAppResume: watchAppLifecycleResume,
     ),
   );
 

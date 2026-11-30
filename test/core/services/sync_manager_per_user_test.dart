@@ -1059,7 +1059,10 @@ void main() {
       }
     }
 
-    Future<void> rerunsOnce(Future<void> Function(SyncManager sync, StreamController<List<ConnectivityResult>> net) poke) async {
+    Future<void> rerunsOnce(
+        Future<void> Function(SyncManager sync, StreamController<List<ConnectivityResult>> net,
+                void Function() resume)
+            poke) async {
       queue.rows.add({...row(1, 'del-1'), 'photoId': 'first'});
       final gate = Completer<void>();
       when(() => remote.uploadPhoto(
@@ -1085,15 +1088,20 @@ void main() {
         return _FakePhoto();
       });
       final net = StreamController<List<ConnectivityResult>>();
+      void Function() resume = () {};
       final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote,
-          selfIds: () => {'del-1'}, connectivityChanges: net.stream);
+          selfIds: () => {'del-1'}, connectivityChanges: net.stream,
+          watchAppResume: (onResume) {
+            resume = onResume;
+            return () {};
+          });
       final run = sync.syncPendingPhotos();
       await settle(() => sent.isNotEmpty);
       // A new photo is queued while the first run is busy; that run's list
       // is fixed, so only a rerun uploads it.
       queue.rows.add({...row(2, 'del-1'), 'photoId': 'second'});
-      await poke(sync, net);
-      await poke(sync, net);
+      await poke(sync, net, resume);
+      await poke(sync, net, resume);
       gate.complete();
       await run;
       await settle(() => queue.rows.isEmpty);
@@ -1104,14 +1112,55 @@ void main() {
     }
 
     test('«إعادة المحاولة» during a sync is not lost', () async {
-      await rerunsOnce((sync, _) => sync.retryFailed());
+      await rerunsOnce((sync, _, _) => sync.retryFailed());
     });
 
     test('the network coming back during a sync is not lost', () async {
-      await rerunsOnce((_, net) async {
+      await rerunsOnce((_, net, _) async {
         net.add([ConnectivityResult.wifi]);
         await Future<void>.delayed(Duration.zero);
       });
+    });
+
+    // TAS-649: the open app coming back to the screen.
+    test('the app coming back during a sync is not lost', () async {
+      await rerunsOnce((_, _, resume) async => resume());
+    });
+
+    test('the app coming back syncs once; after dispose nothing, and the watcher stops', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      void Function()? resume;
+      var stops = 0;
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote,
+          selfIds: () => {'del-1'}, connectivityChanges: const Stream.empty(),
+          watchAppResume: (onResume) {
+            resume = onResume;
+            return () => stops++;
+          });
+      expect(resume, isNotNull, reason: 'the open app watches');
+      resume!();
+      await settle(() => queue.rows.isEmpty);
+      expect(sent, ['a']);
+
+      queue.rows.add({...row(2, 'del-1'), 'photoId': 'b'});
+      sync.dispose();
+      expect(stops, 1, reason: 'dispose stops the watcher');
+      resume!();
+      await sync.requestSync();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(sent, ['a'], reason: 'nothing after dispose');
+      expect(queue.rows, hasLength(1));
+    });
+
+    test('the background never watches the app', () {
+      var watched = false;
+      SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => {'del-1'}, watchAppResume: (_) {
+        watched = true;
+        return () {};
+      });
+      expect(watched, isFalse);
     });
   });
 }
