@@ -11,7 +11,8 @@ appId: com.tashil.delegate.dev
     file: ../subflows/resume-staff-journey.yaml
 
 # TAS-657: the leave requests are the «الطلبات» tab (no menu item).
-- tapOn: "الطلبات(\\n.*)?|الطلبات \\| علامة التبويب[\\s\\S]*"
+# The tab starts with its pending count when there is one.
+- tapOn: "([0-9]+\\n)?الطلبات(\\n.*)?|([0-9]+ )?الطلبات \\| علامة التبويب[\\s\\S]*"
 - extendedWaitUntil:
     visible: "بحث باسم المندوب أو رقم الهاتف أو العذر.*"
     timeout: 60000

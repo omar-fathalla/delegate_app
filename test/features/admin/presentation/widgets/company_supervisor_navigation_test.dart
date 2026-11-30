@@ -210,5 +210,18 @@ void main() {
       expect(selected, ['monthly_payroll']);
       expect(t.takeException(), isNull);
     });
+
+    // TAS-657: the system back closes the open rail and keeps the app.
+    testWidgets('back closes the rail, the page stays', (t) async {
+      await pump(t);
+      await t.tap(find.byIcon(Symbols.menu_rounded));
+      await t.pumpAndSettle();
+      expect(find.byType(ModalNavigationRail), findsOneWidget);
+      final handled = await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(handled, isTrue, reason: 'the app handled back itself');
+      expect(find.byType(ModalNavigationRail), findsNothing);
+      expect(find.text('مشرف الشركة'), findsOneWidget);
+    });
   });
 }

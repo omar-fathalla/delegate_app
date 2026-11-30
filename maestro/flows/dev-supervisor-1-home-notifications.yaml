@@ -38,7 +38,8 @@ appId: com.tashil.delegate.dev
 - assertVisible: "طلبات اشتراك واعتماد المناديب(\\n.*)?"
 - assertVisible: "تجديد المناديب(\\n.*)?"
 - assertVisible: "الحضور(\\n.*)?"
-- assertVisible: "الطلبات(\\n.*)?"
+# The «الطلبات» item starts with its pending count when there is one.
+- assertVisible: "([0-9]+\\n)?الطلبات(\\n.*)?"
 - assertVisible: "مسير الرواتب والعمولات(\\n.*)?"
 - assertVisible: "[\\s\\S]*طلبات فك وربط الأجهزة(\\n.*)?"
 # TAS-549 / TAS-397: branch location reports, for the company supervisor too.
