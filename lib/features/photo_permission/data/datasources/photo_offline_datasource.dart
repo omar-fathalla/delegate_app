@@ -188,12 +188,14 @@ class PhotoOfflineDataSource {
     return n > 0;
   }
 
-  /// TAS-643: [by] lets go of every row it still holds (end of a run).
-  Future<void> releaseClaims(String by) async {
+  /// TAS-643: [by] lets go of every row it still holds (end of a run),
+  /// except the rows in [except] (their upload may still be running).
+  Future<void> releaseClaims(String by, {Set<int> except = const {}}) async {
     final db = await database;
+    final keep = except.isEmpty ? '' : ' AND id NOT IN (${List.filled(except.length, '?').join(',')})';
     await db.rawUpdate(
-      'UPDATE $tableName SET claimedUntilMs = NULL, claimedBy = NULL WHERE claimedBy = ?',
-      [by],
+      'UPDATE $tableName SET claimedUntilMs = NULL, claimedBy = NULL WHERE claimedBy = ?$keep',
+      [by, ...except],
     );
   }
 
