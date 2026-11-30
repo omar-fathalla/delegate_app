@@ -9,6 +9,7 @@ import 'package:delegate_app/core/widgets/m3/m3_expressive.dart';
 import 'package:delegate_app/features/notifications/data/models/notification_model.dart';
 import 'package:delegate_app/features/notifications/domain/entities/notification_entity.dart';
 import 'package:delegate_app/features/notifications/presentation/bloc/notification_bloc.dart';
+import 'package:delegate_app/features/notifications/presentation/widgets/notification_delete_result_listener.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -21,6 +22,7 @@ import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// Pinned clock for screenshots and tests. Production leaves this null.
 @visibleForTesting
 DateTime Function()? hrNotificationsSheetDebugNow;
@@ -86,10 +88,7 @@ Future<void> showHrNotificationsSideSheet(
           textDirection: direction,
           child: BlocProvider.value(
             value: resolved,
-            child: _HrNotificationsSheet(
-              delegate: delegate,
-              hostContext: host,
-            ),
+            child: _HrNotificationsSheet(delegate: delegate, hostContext: host),
           ),
         ),
       ),
@@ -146,7 +145,6 @@ class _HrNotificationsSheetRoute extends PopupRoute<void> {
   ) {
     return HrSideSheetTransition(animation: animation, child: child);
   }
-
 }
 
 class _HrNotificationsSheet extends StatefulWidget {
@@ -273,44 +271,50 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
           key: _messenger,
           child: Scaffold(
             backgroundColor: cs.surfaceContainerLow,
-            body: SafeArea(
-              child: BlocBuilder<NotificationBloc, NotificationState>(
-                builder: (context, state) {
-                  final loaded = state is NotificationLoaded
-                      ? state.notifications
-                            .where((n) => !_pendingDelete.contains(n.id))
-                            .toList()
-                      : const <NotificationEntity>[];
-                  final sorted = [...loaded]
-                    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-                  final unread = sorted.where((n) => !n.isRead).length;
-                  final filtered = _filter == _SheetFilter.unread
-                      ? sorted.where((n) => !n.isRead).toList()
-                      : sorted;
-                  final visible = filtered.take(_limit).toList();
-                  final hasMore = visible.length < filtered.length;
+            // TAS-661: the undo snackbar above already said «تم حذف
+            // الإشعار», so only a failure is shown here (the bloc has put
+            // the card back); never the success message a second time.
+            body: NotificationDeleteResultListener(
+              showSuccess: false,
+              child: SafeArea(
+                child: BlocBuilder<NotificationBloc, NotificationState>(
+                  builder: (context, state) {
+                    final loaded = state is NotificationLoaded
+                        ? state.notifications
+                              .where((n) => !_pendingDelete.contains(n.id))
+                              .toList()
+                        : const <NotificationEntity>[];
+                    final sorted = [...loaded]
+                      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+                    final unread = sorted.where((n) => !n.isRead).length;
+                    final filtered = _filter == _SheetFilter.unread
+                        ? sorted.where((n) => !n.isRead).toList()
+                        : sorted;
+                    final visible = filtered.take(_limit).toList();
+                    final hasMore = visible.length < filtered.length;
 
-                  return Column(
-                    children: [
-                      _Header(
-                        unread: unread,
-                        filter: _filter,
-                        onClose: () => Navigator.of(context).pop(),
-                        onMarkAll: unread > 0 ? _markAll : null,
-                        onFilter: _setFilter,
-                      ),
-                      Expanded(
-                        child: _body(
-                          context,
-                          state,
-                          visible,
-                          filtered,
-                          hasMore,
+                    return Column(
+                      children: [
+                        _Header(
+                          unread: unread,
+                          filter: _filter,
+                          onClose: () => Navigator.of(context).pop(),
+                          onMarkAll: unread > 0 ? _markAll : null,
+                          onFilter: _setFilter,
                         ),
-                      ),
-                    ],
-                  );
-                },
+                        Expanded(
+                          child: _body(
+                            context,
+                            state,
+                            visible,
+                            filtered,
+                            hasMore,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -644,11 +648,7 @@ class _NotificationRowState extends State<_NotificationRow> {
     final unread = !notification.isRead;
     final title = NotificationModel.sanitizeText(notification.title);
     final body = NotificationModel.sanitizeText(notification.body);
-    final tone = _toneFor(
-      notification.type,
-      Theme.of(context).brightness,
-      cs,
-    );
+    final tone = _toneFor(notification.type, Theme.of(context).brightness, cs);
 
     return InkWell(
       onTap: widget.onOpen,
@@ -891,7 +891,12 @@ class _Message extends StatelessWidget {
   final String text;
   final Widget? action;
 
-  const _Message({super.key, required this.icon, required this.text, this.action});
+  const _Message({
+    super.key,
+    required this.icon,
+    required this.text,
+    this.action,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -952,9 +957,11 @@ List<_DayGroup> _group(List<NotificationEntity> items, DateTime now) {
 bool _isCairoYesterday(DateTime created, DateTime now) {
   final today = _cairoDate(now);
   final day = _cairoDate(created);
-  final yesterday = DateTime(today.year, today.month, today.day).subtract(
-    const Duration(days: 1),
-  );
+  final yesterday = DateTime(
+    today.year,
+    today.month,
+    today.day,
+  ).subtract(const Duration(days: 1));
   return day == yesterday;
 }
 
@@ -992,7 +999,8 @@ String _formatWhen(DateTime created, DateTime now) {
 String _relative(Duration difference) {
   if (difference.inMinutes < 1) return 'الآن';
   final minutes = difference.inMinutes;
-  if (minutes < 60) return 'منذ ${_count(minutes, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة')}';
+  if (minutes < 60)
+    return 'منذ ${_count(minutes, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة')}';
   final hours = difference.inHours;
   return 'منذ ${_count(hours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}';
 }

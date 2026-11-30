@@ -7,6 +7,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/data/delegate_chain_copies.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
+import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -26,6 +28,18 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/profile/data/datasources/supervisor_delegate_doc_reupload_remote.dart';
 import 'package:delegate_app/features/profile/presentation/utils/document_review.dart';
+
+/// TAS-659 (user decision 2026-11-30): on a delegate's profile the company
+/// supervisor ([UserRole.admin]) sends «طلب حذف» like the delegate card,
+/// never a direct delete; not for itself and not for a Fathalla delegate
+/// ([isFathallaDelegate], the card's rule).
+bool profileCanRequestDelete({
+  required Delegate? viewer,
+  required Delegate target,
+}) {
+  if (viewer == null || viewer.uid == target.uid) return false;
+  return viewer.role == UserRole.admin && !isFathallaDelegate(target);
+}
 
 class ProfileScreen extends StatefulWidget {
   final Delegate delegate;
@@ -168,7 +182,16 @@ class _ProfileBody extends StatelessWidget {
               backgroundColor: colorScheme.surface,
               scrolledUnderElevation: 0,
               actions: [
-                if (_canDeleteDelegate(context, delegate))
+                // TAS-659: the company supervisor sends «طلب حذف», like the
+                // delegate card; no direct delete.
+                if (_canRequestDelete(context, delegate))
+                  IconButton(
+                    key: const Key('profile_delete_request_button'),
+                    icon: const Icon(Icons.person_remove_rounded),
+                    tooltip: 'طلب حذف',
+                    onPressed: () => _openDeleteRequest(context),
+                  )
+                else if (_canDeleteDelegate(context, delegate))
                   IconButton(
                     icon: Icon(
                       Icons.delete_outline_rounded,
@@ -416,7 +439,10 @@ class _ProfileBody extends StatelessWidget {
             ),
           ],
         ),
-        if (_canDeleteDelegate(context, delegate)) ...[
+        if (_canRequestDelete(context, delegate)) ...[
+          const SizedBox(height: 20),
+          _buildDeleteRequestSection(context),
+        ] else if (_canDeleteDelegate(context, delegate)) ...[
           const SizedBox(height: 20),
           _buildDeleteDelegateSection(context, l10n),
         ],
@@ -425,6 +451,64 @@ class _ProfileBody extends StatelessWidget {
     );
   }
 
+  Delegate? _viewer(BuildContext context) {
+    try {
+      final authState = context.read<AuthBloc>().state;
+      return authState is AuthAuthenticated ? authState.delegate : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// TAS-659 (user decision 2026-11-30): the company supervisor never
+  /// deletes a delegate directly from the profile. It sends «طلب حذف» to
+  /// the approvers, with the same rule as the card: not for itself, not for
+  /// a Fathalla delegate (`isFathallaDelegate`).
+  bool _canRequestDelete(BuildContext context, Delegate target) =>
+      profileCanRequestDelete(viewer: _viewer(context), target: target);
+
+  Future<void> _openDeleteRequest(BuildContext context) async {
+    final viewer = _viewer(context);
+    if (viewer == null) return;
+    await DeleteDelegateRequestSheet.show(
+      context,
+      delegate: delegate,
+      supervisor: viewer,
+    );
+  }
+
+  Widget _buildDeleteRequestSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Card.outlined(
+      key: const Key('profile_delete_request_section'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(TashilSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('طلب حذف', style: theme.textTheme.titleSmall),
+            Text(
+              'طلب للإدارة العليا بحذف المندوب نهائياً',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: TashilSpacing.md),
+            OutlinedButton.icon(
+              onPressed: () => _openDeleteRequest(context),
+              icon: const Icon(Icons.person_remove_rounded),
+              label: const Text('طلب حذف'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Super admin / chain admin direct delete keeps its own (narrower) check;
+  /// unifying it with [isFathallaDelegate] is a separate decision (TAS-659).
   bool _isFathallaDelegate(Delegate delegate) {
     final orgName = delegate.organizationName.toLowerCase().trim();
     final orgUid = delegate.organizationUID.toLowerCase().trim();
@@ -447,10 +531,10 @@ class _ProfileBody extends StatelessWidget {
         if (currentUser.uid == targetDelegate.uid) {
           return false;
         }
-        // Only administrative roles have delete permissions
+        // Only administrative roles have delete permissions. TAS-659: the
+        // company supervisor (UserRole.admin) only sends a delete request.
         final isAdmin =
             currentUser.role == UserRole.superAdmin ||
-            currentUser.role == UserRole.admin ||
             currentUser.role == UserRole.organizationAdmin;
         if (!isAdmin) {
           return false;

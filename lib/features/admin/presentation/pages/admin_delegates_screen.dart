@@ -12,6 +12,7 @@ import 'package:delegate_app/features/admin/presentation/pages/delegate_subscrip
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
@@ -788,29 +789,6 @@ class _NoResultsView extends StatelessWidget {
 
 /// Normalizes raw organization / retail chain names into clean Arabic display names.
 String formatChainDisplayName(String raw) => chainDisplayName(raw);
-
-/// True when [delegate] belongs to the Fathalla chain (its delete requests
-/// go through another path, so the card has no «طلب حذف»).
-bool isFathallaDelegate(Delegate delegate) {
-  final orgName = delegate.organizationName.toLowerCase().trim();
-  final orgUid = delegate.organizationUID.toLowerCase().trim();
-  final allOrgs = delegate.allOrganizationNames.map(
-    (e) => e.toLowerCase().trim(),
-  );
-  return orgName.contains('fathalla') ||
-      orgName.contains('فتح الله') ||
-      orgName.contains('فتح_الله') ||
-      orgUid.contains('fathalla') ||
-      orgUid.contains('فتح الله') ||
-      orgUid.contains('فتح_الله') ||
-      orgUid == 'piiobfgxahaeurdjldgj' ||
-      allOrgs.any(
-        (name) =>
-            name.contains('fathalla') ||
-            name.contains('فتح الله') ||
-            name.contains('فتح_الله'),
-      );
-}
 
 /// The actions in a delegate card's ⋮ menu (TAS-601).
 enum DelegateCardAction { edit, penalty, hold, forceLogout, deleteRequest }
