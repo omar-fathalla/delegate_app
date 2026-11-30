@@ -39,7 +39,9 @@ class AdminDesktopHomeGridWeb extends StatelessWidget {
       organizations: data.organizations,
       embedSections: false,
     );
-    final overview = _DeskCard(child: AdminHomeTodayOverview(adminDelegate: d));
+    // TAS-600: the overview draws its own title and Card.filled, so it is
+    // not wrapped in another _DeskCard (no card inside a card).
+    final overview = AdminHomeTodayOverview(adminDelegate: d);
     final showChips = data.isCompanySupervisor && data.organizations.isNotEmpty;
     final chips = _DeskCard(
       child: Column(
