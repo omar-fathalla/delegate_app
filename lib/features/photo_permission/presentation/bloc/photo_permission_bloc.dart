@@ -677,7 +677,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     if (offlineCount > 0) {
       try {
         // TAS-645: not lost when a sync is already running.
-        GetIt.I<SyncManager>().requestSync();
+        unawaited(GetIt.I<SyncManager>().requestSync());
       } catch (_) {}
     }
 
@@ -723,7 +723,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       if (GetIt.I.isRegistered<SyncManager>()) {
         unawaited(GetIt.I<SyncManager>().refreshPendingCount());
         // TAS-643: the weak link is free again; carry on with the queue.
-        GetIt.I<SyncManager>().requestSync();
+        unawaited(GetIt.I<SyncManager>().requestSync());
       }
       if (queuedPath != null && queuedPath != original.path) {
         final copy = File(queuedPath);

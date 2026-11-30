@@ -102,11 +102,14 @@ const Duration kBackgroundFinallyMargin = Duration(seconds: 3);
 DateTime backgroundSyncDeadline(DateTime taskStart) =>
     taskStart.add(kBackgroundTaskLimit - kBackgroundFinallyMargin);
 
-/// TAS-648: fires when the open app comes back to the screen.
-Stream<void> appResumedStream() {
-  final controller = StreamController<void>.broadcast();
-  AppLifecycleListener(onResume: () => controller.add(null));
-  return controller.stream;
+/// TAS-649: starts watching for the open app coming back to the screen and
+/// returns how to stop. Needs the widgets binding (DI, never in unit tests).
+typedef AppResumeWatcher = void Function() Function(void Function() onResume);
+
+/// TAS-649: the real [AppResumeWatcher] ([AppLifecycleListener]).
+void Function() watchAppLifecycleResume(void Function() onResume) {
+  final listener = AppLifecycleListener(onResume: onResume);
+  return listener.dispose;
 }
 
 /// TAS-537: when a queued photo was taken. Rows saved before the capture
@@ -150,8 +153,10 @@ class SyncManager {
 
   /// TAS-643 review: rows whose background upload timed out but may still
   /// run (row id → photo id); their claim is kept when the run lets go of
-  /// the others. TAS-648: kept across runs, a row leaves it only when its
-  /// upload is no longer running.
+  /// the others. TAS-648: kept across runs in one background isolate only,
+  /// and a row leaves it when its upload is no longer running. TAS-649:
+  /// every Workmanager task starts a new engine with an empty map; between
+  /// tasks the guard is the long claim written before the put (TAS-645).
   final Map<int, String> _stillUploading = {};
 
   @visibleForTesting
@@ -160,7 +165,8 @@ class SyncManager {
   /// TAS-648: device clock; tests drive it.
   final DateTime Function() _now;
 
-  StreamSubscription<void>? _resumeSubscription;
+  /// TAS-649: stops the app-resume watcher (null in the background/tests).
+  void Function()? _stopResumeWatch;
   bool _disposed = false;
 
   /// TAS-648: in the open app, wakes a sync when the nearest claim held by
@@ -182,6 +188,8 @@ class SyncManager {
   /// TAS-643: runs a sync now, or right after the running one. The future
   /// ends with the sync it started (at once when it only asked for a rerun).
   Future<void> requestSync() {
+    // TAS-649: a late upload or a timer firing after dispose does nothing.
+    if (_disposed) return Future.value();
     if (_running || statusNotifier.value.isSyncing) {
       _rerunRequested = true;
       return Future.value();
@@ -197,7 +205,7 @@ class SyncManager {
     String Function()? newPhotoId,
     Duration backgroundBudget = kPhotoBackgroundBudget,
     Stream<List<ConnectivityResult>>? connectivityChanges,
-    Stream<void>? appResumed,
+    AppResumeWatcher? watchAppResume,
     DateTime Function()? now,
   })  : _selfIds = selfIds ?? DelegateIdentity.selfIds,
         _backgroundBudget = backgroundBudget,
@@ -212,12 +220,12 @@ class SyncManager {
           .listen((List<ConnectivityResult> results) {
         if (results.contains(ConnectivityResult.mobile) || results.contains(ConnectivityResult.wifi)) {
           // TAS-647: not lost when a sync is already running.
-          requestSync();
+          unawaited(requestSync());
         }
       });
       // TAS-648: Dart timers do not run while the app is frozen; a claim
       // that ended meanwhile is picked up when the app is back.
-      _resumeSubscription = appResumed?.listen((_) => requestSync());
+      _stopResumeWatch = watchAppResume?.call(() => unawaited(requestSync()));
     }
   }
 
@@ -225,7 +233,8 @@ class SyncManager {
     _disposed = true;
     _cancelClaimTimer();
     _connectivitySubscription?.cancel();
-    _resumeSubscription?.cancel();
+    _stopResumeWatch?.call();
+    _stopResumeWatch = null;
     statusNotifier.dispose();
   }
 
@@ -257,7 +266,7 @@ class SyncManager {
     _claimTimer = Timer(delay, () {
       _claimTimer = null;
       _claimTimerDue = null;
-      if (!_disposed) requestSync();
+      if (!_disposed) unawaited(requestSync());
     });
   }
 
@@ -416,7 +425,7 @@ class SyncManager {
               final f = file;
               upload.then((_) async {
                 await _dropRow(id, f);
-                requestSync();
+                unawaited(requestSync());
               }, onError: (_) {});
             }
             rethrow;

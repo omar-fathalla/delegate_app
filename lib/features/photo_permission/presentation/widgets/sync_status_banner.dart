@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
@@ -140,9 +142,10 @@ class SyncStatusBanner extends StatelessWidget {
               const SizedBox(width: 8),
               FilledButton.tonal(
                 onPressed: () {
-                  syncState.failedCount > 0
+                  // TAS-649: neither future is awaited here.
+                  unawaited(syncState.failedCount > 0
                       ? syncManager.retryFailed()
-                      : syncManager.requestSync();
+                      : syncManager.requestSync());
                 },
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.amber.shade200,
