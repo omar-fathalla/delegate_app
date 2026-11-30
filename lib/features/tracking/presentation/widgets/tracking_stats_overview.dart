@@ -1,5 +1,7 @@
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_colors.dart';
 
 class TrackingStatsOverview extends StatelessWidget {
   final int totalCount;
@@ -10,11 +12,10 @@ class TrackingStatsOverview extends StatelessWidget {
   final String? selectedFilter;
   final ValueChanged<String>? onFilterChanged;
 
-  /// Kept for callers; since TAS-602 the app and HR web share the same card
-  /// style (TAS-148): one surface for every card, the selected one in the
-  /// secondary container, and only the inside / outside icons in a status
-  /// colour (never a tinted card, m3-kit).
-  final bool uniformStyle;
+  // TAS-602: the app and HR web share one card style (TAS-148), the same
+  // as the attendance tab: one surface, the selected card in the primary
+  // container (HrSelectedCardColors), primary / onPrimary icons (TAS-384),
+  // zero counts neutral, never a status-tinted card (m3-kit).
 
   const TrackingStatsOverview({
     super.key,
@@ -25,7 +26,6 @@ class TrackingStatsOverview extends StatelessWidget {
     required this.offlineCount,
     this.selectedFilter,
     this.onFilterChanged,
-    this.uniformStyle = false,
   });
 
   @override
@@ -39,7 +39,7 @@ extension on TrackingStatsOverview {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final status = HrStatusColors.of(context);
-    final neutral = colorScheme.onSurfaceVariant;
+    final neutral = colorScheme.onSurface;
     final cards = <(String, String, int, IconData, Color)>[
       ('all', 'الإجمالي', totalCount, Icons.groups_outlined, neutral),
       (
@@ -84,7 +84,7 @@ extension on TrackingStatsOverview {
                       : cards[i].$2,
                   value: cards[i].$3,
                   icon: cards[i].$4,
-                  iconColor: cards[i].$5,
+                  valueColor: cards[i].$5,
                   compact: compact,
                 ),
               ),
@@ -101,7 +101,7 @@ extension on TrackingStatsOverview {
     required String title,
     required int value,
     required IconData icon,
-    required Color iconColor,
+    required Color valueColor,
     required bool compact,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -115,12 +115,15 @@ extension on TrackingStatsOverview {
               : Theme.of(context).textTheme.titleLarge)
           ?.copyWith(
         fontWeight: FontWeight.w600,
-        color: value == 0 ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
+        // Like the attendance tab: the status colour sits on the number only;
+        // zero is neutral.
+        color: value == 0 ? colorScheme.onSurfaceVariant : valueColor,
       ),
     );
     final titleText = Text(
       title,
-      maxLines: 1,
+      // Two lines on a phone: five cards on 360dp (TAS-602 review).
+      maxLines: compact ? 2 : 1,
       overflow: TextOverflow.ellipsis,
       textAlign: compact ? TextAlign.center : TextAlign.start,
       style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -131,16 +134,26 @@ extension on TrackingStatsOverview {
         ? null
         : () => onFilterChanged!(selected ? 'all' : filterKey);
 
+    final selectedColors = HrSelectedCardColors.of(colorScheme);
+    Widget badge(double size) => Container(
+          padding: const EdgeInsets.all(TashilSpacing.xs),
+          decoration: BoxDecoration(
+            color: colorScheme.primary,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: size, color: colorScheme.onPrimary),
+        );
+
     return Material(
       key: ValueKey('tracking_kpi_$filterKey'),
       color: selected
-          ? colorScheme.secondaryContainer
-          : colorScheme.surfaceContainerLow,
+          ? selectedColors.background
+          : colorScheme.surfaceContainerHigh,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(
-          color: selected ? colorScheme.primary : colorScheme.outlineVariant,
-        ),
+        side: selected
+            ? BorderSide(color: selectedColors.accent, width: 2)
+            : BorderSide.none,
       ),
       child: InkWell(
         borderRadius: radius,
@@ -153,7 +166,7 @@ extension on TrackingStatsOverview {
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 20, color: iconColor),
+                    badge(16),
                     const SizedBox(height: 4),
                     valueText,
                     titleText,
@@ -161,7 +174,7 @@ extension on TrackingStatsOverview {
                 )
               : Row(
                   children: [
-                    Icon(icon, size: 24, color: iconColor),
+                    badge(20),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

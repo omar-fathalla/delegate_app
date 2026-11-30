@@ -1382,7 +1382,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 const SizedBox(width: 3.5),
                 Text(
                   label,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: color,
                   ),
@@ -2689,7 +2689,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 ),
                 child: Text(
                   'اليوم',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.primary,
                   ),
@@ -2803,7 +2803,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     ),
                     child: Text(
                       'اليوم',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
                       ),
@@ -2851,9 +2851,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     message: 'اضغط لاختيار تاريخ آخر',
                     child: Text(
                       dateStr,
+                      // Was 14 / 12 (TAS-602 review): titleSmall / labelMedium.
                       style: (isWide
                               ? theme.textTheme.titleSmall
-                              : theme.textTheme.bodyMedium)
+                              : theme.textTheme.labelMedium)
                           ?.copyWith(
                         fontWeight: FontWeight.w900,
                         color: colorScheme.primary,
@@ -3428,7 +3429,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                       const SizedBox(width: 5),
                       Text(
                         statusText,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: statusColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -3515,7 +3516,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                               const SizedBox(width: 3),
                               Text(
                                 'إغلاق تلقائي (11.5 س)',
-                                style: theme.textTheme.labelSmall?.copyWith(
+                                style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: HrStatusColors.of(context).onWarningContainer,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -4078,7 +4079,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
                       textDirection: TextDirection.ltr,
                       child: Text(
                         checkInStr,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: HrStatusColors.of(context).success,
                         ),
@@ -4120,7 +4121,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
                       textDirection: TextDirection.ltr,
                       child: Text(
                         checkOutStr,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: record.isAutoCheckOut
                               ? status.warning
@@ -4141,7 +4142,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
                         ),
                         child: Text(
                           'تلقائي (11.5 س)',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          style: HrFont.labelSmallOf(context)?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: status.onWarningContainer,
                           ),
@@ -4184,7 +4185,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
                       const SizedBox(width: 3),
                       Text(
                         record.formattedDuration,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: durationColor,
                         ),
@@ -4268,7 +4269,7 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
                       ),
                       Text(
                         DateFormat('yyyy-MM-dd').format(widget.selectedDate),
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -4300,7 +4301,7 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
                       ),
                       Text(
                         DateFormat('MMMM yyyy', 'ar').format(widget.selectedDate),
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),

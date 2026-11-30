@@ -11,6 +11,8 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/min_font_size.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
@@ -116,6 +118,29 @@ void main() {
       final title = t.widget<Text>(find.text('لم يحضر').first);
       expect(title.style?.color, cs.onPrimaryContainer);
       expect(t.takeException(), isNull);
+    });
+
+    // TAS-602 review: no text below 12 on HR web (TAS-141/163).
+    testWidgets('web: no text below 12 at 1280', (t) async {
+      WebRuntimePolicy.debugIsWebOverride = true;
+      t.view.physicalSize = const Size(1280, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
+          home: Scaffold(body: HRAttendanceTab(hrDelegate: _supervisor())),
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('إجمالي'), findsWidgets);
+      expect(textsBelow(t), isEmpty);
     });
 
     // TAS-602: a status colour never tints a whole card (m3-kit), so mobile

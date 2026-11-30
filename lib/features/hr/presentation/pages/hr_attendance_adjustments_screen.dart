@@ -394,7 +394,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                     widget.hrDelegate.companyName.isNotEmpty
                         ? widget.hrDelegate.companyName
                         : 'إدارة الرقابة الإدارية والامتثال',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    style: HrFont.labelSmallOf(context)?.copyWith(
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
                     ),
                     maxLines: 1,
@@ -599,7 +599,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               Flexible(
                 child: Text(
                   kpi.title,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -630,7 +630,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
           const SizedBox(height: 2),
           Text(
             kpi.subtitle,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            style: HrFont.labelSmallOf(context)?.copyWith(
               color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
             ),
             maxLines: 1,
@@ -1122,7 +1122,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                               Expanded(
                                                 child: Text(
                                                   r.branchName,
-                                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                                     color: colorScheme.onSurfaceVariant,
                                                   ),
                                                   overflow: TextOverflow.ellipsis,
@@ -1164,10 +1164,14 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                           color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                                         ),
                                         const SizedBox(width: 4),
-                                        Text(
-                                          DateFormat('yyyy/MM/dd', 'en').format(r.sessionDate),
-                                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                            color: colorScheme.onSurfaceVariant,
+                                        // TAS-602: 12 on the web, so the cell may wrap
+                                        // instead of overflowing its column.
+                                        Flexible(
+                                          child: Text(
+                                            DateFormat('yyyy/MM/dd', 'en').format(r.sessionDate),
+                                            style: HrFont.labelSmallOf(context)?.copyWith(
+                                              color: colorScheme.onSurfaceVariant,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -1253,15 +1257,17 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                                   : colorScheme.onSurfaceVariant,
                                         ),
                                         const SizedBox(width: 3),
-                                        Text(
-                                          r.formattedDurationDiff,
-                                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: r.durationDiffMinutes > 0
-                                                ? HrStatusColors.of(context).success
-                                                : r.durationDiffMinutes < 0
-                                                    ? HrStatusColors.of(context).danger
-                                                    : colorScheme.onSurfaceVariant,
+                                        Flexible(
+                                          child: Text(
+                                            r.formattedDurationDiff,
+                                            style: HrFont.labelSmallOf(context)?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              color: r.durationDiffMinutes > 0
+                                                  ? HrStatusColors.of(context).success
+                                                  : r.durationDiffMinutes < 0
+                                                      ? HrStatusColors.of(context).danger
+                                                      : colorScheme.onSurfaceVariant,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -1344,7 +1350,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                           const SizedBox(height: 3),
                                           Text(
                                             DateFormat('yyyy/MM/dd • hh:mm a', 'ar').format(r.adjustedAt),
-                                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                            style: HrFont.labelSmallOf(context)?.copyWith(
                                               color: colorScheme.onSurfaceVariant,
                                             ),
                                             maxLines: 1,
@@ -1448,7 +1454,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               const SizedBox(width: 3),
               Text(
                 orig,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                style: HrFont.labelSmallOf(context)?.copyWith(
                   decoration: TextDecoration.lineThrough,
                   decorationColor: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
                   color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
@@ -1545,7 +1551,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(r.delegateName, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,)),
-                            Text('${r.branchName} • $sessionDateStr', style: Theme.of(context).textTheme.labelSmall?.copyWith( color: colorScheme.onSurfaceVariant)),
+                            Text('${r.branchName} • $sessionDateStr', style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
                           ],
                         ),
                       ),
@@ -1585,7 +1591,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                             const SizedBox(width: 3),
                             Text(
                               r.formattedDurationDiff,
-                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              style: HrFont.labelSmallOf(context)?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: r.durationDiffMinutes > 0
                                     ? HrStatusColors.of(context).success
@@ -1606,7 +1612,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('حضور معدل', style: Theme.of(context).textTheme.labelSmall?.copyWith( color: colorScheme.onSurfaceVariant)),
+                            Text('حضور معدل', style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
                             const SizedBox(height: 2),
                             Text(
                               DateFormat('hh:mm a', 'ar').format(r.newCheckInTime),
@@ -1619,7 +1625,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('انصراف معدل', style: Theme.of(context).textTheme.labelSmall?.copyWith( color: colorScheme.onSurfaceVariant)),
+                            Text('انصراف معدل', style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
                             const SizedBox(height: 2),
                             Text(
                               r.newCheckOutTime != null ? DateFormat('hh:mm a', 'ar').format(r.newCheckOutTime!) : 'لم يسجل',
@@ -1640,7 +1646,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                       Expanded(
                         child: Text(
                           'السبب: ${r.reason}',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith( color: colorScheme.onSurface),
+                          style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurface),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1653,7 +1659,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                           const SizedBox(width: 3),
                           Text(
                             r.adjustedByName,
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith( color: colorScheme.onSurfaceVariant),
+                            style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
