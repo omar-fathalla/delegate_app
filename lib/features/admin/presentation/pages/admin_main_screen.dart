@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -701,7 +702,12 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         ),
         create: query.snapshots,
         builder: (context, snapshot) {
-          final count = snapshot.data?.docs.length ?? 0;
+          // TAS-534: doc_reupload requests are not counted for scoped staff.
+          final count = snapshot.data?.docs
+                  .where((d) => shownToScopedStaff(
+                      (d.data() as Map<String, dynamic>?) ?? const {}))
+                  .length ??
+              0;
           final iconWidget = Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
           if (count == 0) return iconWidget;
           return Badge(

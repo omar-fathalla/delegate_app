@@ -7,7 +7,15 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {FieldValue} from "firebase-admin/firestore";
-import {idReviewRestoresActive} from "./supervisor_delegate_doc_reupload_logic";
+import {holdsMode} from "./holds";
+import {periodCodeAt} from "./billing_cycle";
+import {
+  idReviewCtx,
+  planIdReviewRestore,
+  readIdReviewBillingTx,
+  restoreDelegateFields,
+  writeIdReviewRestoreSideTx,
+} from "./id_review_restore";
 import {
   applyPrivilegedDocumentReview,
   decidePrivilegedDocReupload,
@@ -17,6 +25,8 @@ import {
 } from "./privileged_delegate_doc_reupload_logic";
 import {refFieldsForDocType} from "./delegate_doc_ref_fields";
 import {claimBackedCaller} from "./staff_claims";
+import {OPEN_DOC_REUPLOAD_FIELD} from "./doc_reupload_request_logic";
+import {closeFieldsFor, notifyDocReuploadRejectedSafe, readOpenDocReupload} from "./doc_reupload_request";
 
 const opts = {timeoutSeconds: 60, memory: "256MB" as const};
 
@@ -132,6 +142,49 @@ export const privilegedReuploadDelegateDocument = functions
     }
 
     const at = new Date().toISOString();
+    const reqRef = db.collection("delegate_requests").doc(delegateUid);
+    // TAS-608: every restore of a supervisor_id_reupload delegate re-reads the
+    // period's reset in its transaction; a web delegate the reset skipped
+    // while it was pending comes back held (billing_cycle_reset) until it pays.
+    const periodCode = periodCodeAt(new Date());
+    const mode = holdsMode();
+    const planRestore = async (
+      tx: FirebaseFirestore.Transaction,
+      cur: Record<string, unknown>,
+      documents: unknown,
+      reqSnap: FirebaseFirestore.DocumentSnapshot,
+    ) => {
+      const read = await readIdReviewBillingTx(tx, db, delegateRef.path, cur, periodCode, reqSnap);
+      const plan = planIdReviewRestore(cur, documents,
+        idReviewCtx(delegateRef.path, periodCode, read, mode, caller.uid, at));
+      return plan ? {plan, read} : null;
+    };
+
+    // TAS-534 review (3): the delegate, its open doc_reupload request and the
+    // activation request are read and written in one transaction, so a
+    // supervisor upload in between is neither lost from `documents` nor left
+    // outside any queue when the request closes.
+    const freshDelegate = async (tx: FirebaseFirestore.Transaction) => {
+      const fresh = await tx.get(delegateRef);
+      if (!fresh.exists) {
+        throw new functions.https.HttpsError("not-found", "لم يتم العثور على المندوب.");
+      }
+      const cur = fresh.data() || {};
+      const again = decidePrivilegedDocReupload(
+        caller,
+        {
+          delegateUid,
+          organizationUID: str(cur.organizationUID ?? cur.organizationId),
+          companyUID: str(cur.companyUID ?? cur.companyId),
+          status: cur.status,
+        },
+        {organizationUID, companyUID},
+      );
+      if (!again.ok) {
+        throw new functions.https.HttpsError("permission-denied", "لا يمكن تعديل مستندات هذا المندوب.");
+      }
+      return cur;
+    };
 
     if (reviewMode) {
       const approve = p.approve as boolean;
@@ -139,55 +192,69 @@ export const privilegedReuploadDelegateDocument = functions
       if (!approve && !rejectionReason) {
         throw new functions.https.HttpsError("invalid-argument", "سبب الرفض مطلوب.");
       }
-      const review = applyPrivilegedDocumentReview(
-        delegateData.documents,
-        docType,
-        approve,
-        caller.uid,
-        rejectionReason || undefined,
-        at,
-      );
-      if (!review.ok) {
-        const reviewMsg = review.reason === "not_found"
-          ? "لم يتم العثور على المستند."
-          : review.reason === "already_approved"
-            ? "هذا المستند معتمد مسبقاً."
-            : "لا يمكن مراجعة هذا المستند في حالته الحالية.";
-        const code = review.reason === "not_found" ? "not-found" : "failed-precondition";
-        throw new functions.https.HttpsError(code, reviewMsg);
-      }
-      // TAS-373: approving the ID card a supervisor replaced restores the
-      // delegate; a rejection leaves it pending with its reason.
-      const restore = approve && idReviewRestoresActive(delegateData, review.documents);
-      const batch = db.batch();
-      batch.update(delegateRef, {
-        documents: review.documents,
-        ...(restore ? {status: "active", statusReason: FieldValue.delete()} : {}),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-      const reqRef = db.collection("delegate_requests").doc(delegateUid);
-      const reqSnap = await reqRef.get();
-      if (reqSnap.exists) {
-        const reqReview = applyPrivilegedDocumentReview(
-          reqSnap.data()?.documents,
+      const out = await db.runTransaction(async (tx) => {
+        const cur = await freshDelegate(tx);
+        const open = await readOpenDocReupload((r) => tx.get(r), db, cur);
+        const reqSnap = await tx.get(reqRef);
+        const review = applyPrivilegedDocumentReview(
+          cur.documents,
           docType,
           approve,
           caller.uid,
           rejectionReason || undefined,
           at,
         );
-        if (reqReview.ok) {
-          batch.set(reqRef, {
-            documents: reqReview.documents,
-            updatedAt: FieldValue.serverTimestamp(),
-          }, {merge: true});
+        if (!review.ok) {
+          const reviewMsg = review.reason === "not_found"
+            ? "لم يتم العثور على المستند."
+            : review.reason === "already_approved"
+              ? "هذا المستند معتمد مسبقاً."
+              : "لا يمكن مراجعة هذا المستند في حالته الحالية.";
+          const code = review.reason === "not_found" ? "not-found" : "failed-precondition";
+          throw new functions.https.HttpsError(code, reviewMsg);
         }
+        // TAS-373: approving the ID card a supervisor replaced restores the
+        // delegate; a rejection leaves it pending with its reason.
+        const restore = approve ? await planRestore(tx, cur, review.documents, reqSnap) : null;
+        // TAS-534: the review closes the delegate's open doc_reupload request
+        // once none of its documents is pending any more.
+        const close = open ? closeFieldsFor(open.data, review.documents, caller.uid, at,
+          rejectionReason || undefined) : null;
+        tx.update(delegateRef, {
+          documents: review.documents,
+          ...(restore ? restoreDelegateFields(restore.plan) : {}),
+          ...(close ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        if (restore) writeIdReviewRestoreSideTx(tx, db, delegateRef, cur, restore.plan, restore.read);
+        if (open && close) tx.set(open.ref, close, {merge: true});
+        if (reqSnap.exists) {
+          const reqReview = applyPrivilegedDocumentReview(
+            reqSnap.data()?.documents,
+            docType,
+            approve,
+            caller.uid,
+            rejectionReason || undefined,
+            at,
+          );
+          if (reqReview.ok) {
+            tx.set(reqRef, {
+              documents: reqReview.documents,
+              updatedAt: FieldValue.serverTimestamp(),
+            }, {merge: true});
+          }
+        }
+        const rejected = open && close && close.status === "rejected" ?
+          {requestId: open.ref.id, req: open.data} : null;
+        return {restore: restore ? restore.plan.status : null, rejected};
+      });
+      if (out.rejected) {
+        await notifyDocReuploadRejectedSafe(db, out.rejected.requestId, out.rejected.req, rejectionReason);
       }
-      await batch.commit();
       return {
         ok: true,
         documentStatus: approve ? "approved" : "rejected",
-        ...(restore ? {delegateStatus: "active"} : {}),
+        ...(out.restore ? {delegateStatus: out.restore} : {}),
       };
     }
 
@@ -204,56 +271,66 @@ export const privilegedReuploadDelegateDocument = functions
     await assertStorageObjectExists(resolved.objectPath);
 
     const refFields = refFieldsForDocType(docType, newUrl, newPath);
-    const documents = mergePrivilegedReuploadedDocument(
-      delegateData.documents,
-      docType,
-      newUrl,
-      at,
-      caller.uid,
-      newPath,
-    );
-    const batch = db.batch();
-    batch.update(delegateRef, {
-      ...refFields,
-      documents,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-
-    const reqRef = db.collection("delegate_requests").doc(delegateUid);
-    const reqSnap = await reqRef.get();
-    if (reqSnap.exists) {
-      const reqDocs = mergePrivilegedReuploadedDocument(
-        reqSnap.data()?.documents,
+    const restore = await db.runTransaction(async (tx) => {
+      const cur = await freshDelegate(tx);
+      const open = await readOpenDocReupload((r) => tx.get(r), db, cur);
+      const reqSnap = await tx.get(reqRef);
+      const documents = mergePrivilegedReuploadedDocument(
+        cur.documents,
         docType,
         newUrl,
         at,
         caller.uid,
         newPath,
       );
-      batch.set(
-        reqRef,
-        {
-          ...refFields,
-          documents: reqDocs,
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        {merge: true},
-      );
-    }
+      // TAS-534 (Grok 3a; user decision 30 Nov, TAS-607): a privileged upload
+      // of the ID card is approved at once, so it restores a delegate waiting
+      // for that review, and it closes the open doc_reupload request when
+      // nothing else is pending.
+      const restoreNow = await planRestore(tx, cur, documents, reqSnap);
+      const close = open ? closeFieldsFor(open.data, documents, caller.uid, at) : null;
+      tx.update(delegateRef, {
+        ...refFields,
+        documents,
+        ...(restoreNow ? restoreDelegateFields(restoreNow.plan) : {}),
+        ...(close ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      if (restoreNow) writeIdReviewRestoreSideTx(tx, db, delegateRef, cur, restoreNow.plan, restoreNow.read);
+      if (open && close) tx.set(open.ref, close, {merge: true});
+      if (reqSnap.exists) {
+        const reqDocs = mergePrivilegedReuploadedDocument(
+          reqSnap.data()?.documents,
+          docType,
+          newUrl,
+          at,
+          caller.uid,
+          newPath,
+        );
+        tx.set(
+          reqRef,
+          {
+            ...refFields,
+            documents: reqDocs,
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          {merge: true},
+        );
+      }
+      if (docType === "personalPhoto") {
+        tx.set(
+          db.collection("users").doc(delegateUid),
+          {
+            photoURL: newUrl,
+            profileImageUrl: newUrl,
+            profileImagePath: newPath || FieldValue.delete(),
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          {merge: true},
+        );
+      }
+      return restoreNow ? restoreNow.plan.status : null;
+    });
 
-    if (docType === "personalPhoto") {
-      batch.set(
-        db.collection("users").doc(delegateUid),
-        {
-          photoURL: newUrl,
-          profileImageUrl: newUrl,
-          profileImagePath: newPath || FieldValue.delete(),
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        {merge: true},
-      );
-    }
-
-    await batch.commit();
-    return {ok: true, documentStatus: "approved"};
+    return {ok: true, documentStatus: "approved", ...(restore ? {delegateStatus: restore} : {})};
   });

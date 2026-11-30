@@ -102,7 +102,13 @@ contrast button in the app bar cycles the three levels).
   `secondaryContainer` there: on a `Card.filled` they are almost the same
   lightness as the card and the circle fades. The only inverse case is a
   card that is itself `primary` (the home welcome card): its icon circle is
-  the light container.
+  the light container. Danger actions on a card (delete, penalty, force
+  logout) are `IconButton.filled` too, no red `errorContainer` (user
+  decision 2026-11-30, TAS-624). A toggle (pin) is `IconButton.filled` +
+  `isSelected` when on and `IconButton.outlined` when off. Icon buttons that
+  are not on a card (AppBar, toolbar, over a photo or map, overlay close)
+  keep their variant; `test/design/card_icon_buttons_filled_test.dart` lists
+  them and fails on a new tonal one.
 - **Error colour (TAS-387, user decision 2026-11-27):** `error` /
   `errorContainer` mark real errors and a state that blocks the person's
   next action (outside the attendance zone blocks check-in). Values that

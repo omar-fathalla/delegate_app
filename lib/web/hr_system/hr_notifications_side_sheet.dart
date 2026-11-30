@@ -1049,6 +1049,7 @@ _IconKind _kindFor(String type) {
     case 'delegate_subscription_request':
     case 'delegate_profile_edit':
     case 'delegate_national_id_request':
+    case 'delegate_doc_reupload_request':
     case 'subscription_approved':
     case 'subscription_renewal_reminder':
     case 'subscription_rejected':

@@ -51,6 +51,7 @@ import {
   type BillingRunState,
 } from "./billing_cycle";
 import {appAddedDelegateUids, coveredDelegateUids} from "./subscription_jobs";
+import {appMarkerFields, billingCycleMarkerRef} from "./id_review_restore";
 import {parsePeriodCode} from "./subscription_logic";
 import {claimBackedCaller} from "./staff_claims";
 
@@ -153,6 +154,13 @@ async function loadOrClaimRun(
         updatedAtTs: FieldValue.serverTimestamp(),
       };
       tx.set(ref, stored, {merge: true});
+      // TAS-608: the period's reset marker, in the claim transaction, so an
+      // ID-review restore racing this run either sees it or is seen by it.
+      const periodCode = claim.state.periodCode || args.periodCode;
+      if (periodCode) {
+        tx.set(billingCycleMarkerRef(db, args.orgId, periodCode),
+          appMarkerFields(args.orgId, periodCode, args.cycleId, args.at), {merge: true});
+      }
     }
     return {action: claim.action, state: claim.state, ref};
   }).then(async (claimed) => {
