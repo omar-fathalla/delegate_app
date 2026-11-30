@@ -256,6 +256,7 @@ test("TAS-608 authoritative: the reset skipped the pending web delegate, the app
     assert.equal(w.holds.billing_cycle_reset.source, "idReviewRestore");
     assert.equal(w.holds.billing_cycle_reset.cycleId, "cy608a");
     assert.equal(w.statusVersion, 1);
+    assert.equal(w.isPrinted, false, "out of the card print queue (Grok #756 point 1)");
     const hist = await db.collection(`${delPath("o608a", "c1", "w1")}/statusHistory`).get();
     assert.equal(hist.size, 1);
     assert.equal(hist.docs[0].get("to"), "suspended");
@@ -294,6 +295,31 @@ test("TAS-608 shadow: a web reset marker suspends like the web button", async ()
     const w = (await db.doc(delPath("o608w", "c1", "w1")).get()).data();
     assert.equal(w.status, "suspended");
     assert.equal(w.statusReason, "billing_cycle_reset");
+    assert.equal(w.isPrinted, false);
+    assert.equal(w.holds, undefined, "no hold nobody would remove (Grok #756 point 2)");
+  });
+});
+
+test("TAS-608 shadow: a past-period hold does not let the web-reset delegate through", async () => {
+  await withMode("shadow", async () => {
+    await seedOrg("o608p", {"w1": {holds: {billing_cycle_reset: {at: "x", source: "startBillingCycle", periodCode: "2020_H1"}}}});
+    await markers().billingCycleMarkerRef(db, "o608p", periodNow()).set({
+      orgId: "o608p", periodCode: periodNow(), web: {at: new Date().toISOString(), by: "orgadmin"},
+    });
+    assert.equal((await approveId("o608p", "w1")).delegateStatus, "suspended");
+  });
+});
+
+test("TAS-608 authoritative: web and app reset, the hold keeps the app run's cycleId and prior", async () => {
+  await withMode("authoritative", async () => {
+    await seedOrg("o608b", {"w1": {}});
+    await billing().runStartBillingCycle(db, {orgId: "o608b", cycleId: "cy608b", actor: "sa"});
+    await markers().billingCycleMarkerRef(db, "o608b", periodNow()).set({web: {at: "x", by: "orgadmin"}}, {merge: true});
+    assert.equal((await approveId("o608b", "w1")).delegateStatus, "suspended");
+    const w = (await db.doc(delPath("o608b", "c1", "w1")).get()).data();
+    assert.equal(w.holds.billing_cycle_reset.cycleId, "cy608b");
+    const shards = await db.collection("billing_cycles/o608b_cy608b/prior_shards").get();
+    assert.ok(shards.docs.some((x) => x.get("key") === delPath("o608b", "c1", "w1")));
   });
 });
 

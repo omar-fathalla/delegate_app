@@ -65,6 +65,7 @@ export interface IdReviewBillingRead {
   resetSource: IdReviewResetSource;
   cycleId: string;
   runId: string;
+  hasAppRun: boolean;
   appAddedRequest: boolean;
   paidCoverage: boolean;
 }
@@ -80,7 +81,7 @@ export async function readIdReviewBillingTx(
 ): Promise<IdReviewBillingRead> {
   const parsed = parseDelegatePath(delegatePath);
   const empty: IdReviewBillingRead = {
-    resetSource: "", cycleId: "", runId: "", appAddedRequest: false, paidCoverage: false,
+    resetSource: "", cycleId: "", runId: "", hasAppRun: false, appAddedRequest: false, paidCoverage: false,
   };
   if (!parsed || !periodCode) return empty;
   const uid = str(delegate.uid) || parsed.uid;
@@ -92,10 +93,11 @@ export async function readIdReviewBillingTx(
   const m = (marker.exists ? marker.data() : null) || {};
   const web = m.web && typeof m.web === "object";
   const app = (m.app && typeof m.app === "object") ? m.app as Data : null;
+  // Grok #756 point 3: the app run's ids are kept also when the web reset too.
   let resetSource: IdReviewResetSource = web ? "web" : app ? "app" : "";
   let cycleId = app ? str(app.cycleId) : "";
   let runId = app ? str(app.runId) : "";
-  if (!resetSource) {
+  if (!runId) {
     // Runs claimed before the marker existed.
     const runs = await tx.get(db.collection(BILLING_CYCLES)
       .where("orgId", "==", parsed.orgId)
@@ -105,7 +107,7 @@ export async function readIdReviewBillingTx(
       return s === BILLING_STATE_RUNNING || s === BILLING_STATE_DONE;
     });
     if (run) {
-      resetSource = "app";
+      resetSource = web ? "web" : "app";
       cycleId = str(run.get("cycleId"));
       runId = run.id;
     }
@@ -114,6 +116,7 @@ export async function readIdReviewBillingTx(
     resetSource,
     cycleId,
     runId,
+    hasAppRun: runId !== "",
     appAddedRequest: req.exists && isAppAddedRegistration(req.id, (req.data() || {}) as Data),
     paidCoverage: cov.exists && str(cov.get("status")) === "paid",
   };
@@ -131,6 +134,7 @@ export function idReviewCtx(
     path: delegatePath,
     periodCode,
     resetSource: read.resetSource,
+    hasAppRun: read.hasAppRun,
     ...(read.cycleId ? {cycleId: read.cycleId} : {}),
     appAddedRequest: read.appAddedRequest,
     paidCoverage: read.paidCoverage,
@@ -145,8 +149,10 @@ export function restoreDelegateFields(plan: IdReviewRestorePlan): Data {
   return {
     status: plan.status,
     statusReason: plan.statusReason === null ? FieldValue.delete() : plan.statusReason,
-    // Only the added hold is written: the others stay as stored.
+    // Only the reset hold is written: the others stay as stored.
     ...(plan.holdAdded ? {[`holds.${HOLD_BILLING_CYCLE_RESET}`]: plan.holds[HOLD_BILLING_CYCLE_RESET]} : {}),
+    ...(plan.holdRemoved ? {[`holds.${HOLD_BILLING_CYCLE_RESET}`]: FieldValue.delete()} : {}),
+    ...(plan.unprint ? {isPrinted: false} : {}),
     statusVersion: plan.statusVersion,
     holdsAuthorityAt: str(plan.history.at),
   };
@@ -169,7 +175,7 @@ export function writeIdReviewRestoreSideTx(
     ...plan.history,
     writtenAt: FieldValue.serverTimestamp(),
   });
-  if (plan.holdAdded && read.resetSource === "app" && read.runId) {
+  if ((plan.holdAdded || plan.unprint) && read.runId) {
     const key = delegateRef.path;
     tx.set(db.collection(BILLING_CYCLES).doc(read.runId).collection(BILLING_PRIOR_SHARDS)
       .doc(priorShardId("delegate", key)), {

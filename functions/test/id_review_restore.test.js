@@ -81,8 +81,8 @@ test("an existing hold keeps the delegate suspended in authoritative (no hard-co
   assert.equal(p.holdAdded, false);
 });
 
-test("already held for the reset: suspended, the hold is not re-added", () => {
-  const d = pendingId({holds: {billing_cycle_reset: {at: "x", source: "startBillingCycle"}}});
+test("already held for this period's reset: suspended, the hold is not re-added", () => {
+  const d = pendingId({holds: {billing_cycle_reset: {at: "x", source: "startBillingCycle", periodCode: "2027_H1"}}});
   const p = L.planIdReviewRestore(d, idApproved, ctx());
   assert.equal(p.status, "suspended");
   assert.equal(p.holdAdded, false);
@@ -98,4 +98,52 @@ test("a delegate of another org path is not held", () => {
   const p = L.planIdReviewRestore(pendingId(), idApproved, ctx({path: "bad/path"}));
   assert.equal(p.holdAdded, false);
   assert.equal(p.status, "active");
+});
+
+// Grok #756 point 1: held for the new period leaves the card print queue.
+test("isPrinted false when held for the reset, not in shadow with an app run", () => {
+  assert.equal(L.planIdReviewRestore(pendingId(), idApproved, ctx()).unprint, true);
+  assert.equal(L.planIdReviewRestore(pendingId(), idApproved, ctx({mode: "shadow", resetSource: "web"})).unprint, true);
+  assert.equal(L.planIdReviewRestore(pendingId(), idApproved, ctx({mode: "shadow"})).unprint, false);
+  assert.equal(L.planIdReviewRestore(pendingId(), idApproved, ctx({resetSource: ""})).unprint, false);
+  // Suspended for another hold only: not unprinted.
+  const d = pendingId({holds: {admin_suspend: {at: "x"}}});
+  assert.equal(L.planIdReviewRestore(d, idApproved, ctx({resetSource: ""})).unprint, false);
+});
+
+// Grok #756 point 2: a reset hold of a past period is stale.
+const staleHold = {holds: {billing_cycle_reset: {at: "x", source: "startBillingCycle", periodCode: "2026_H2"}}};
+
+test("a past-period reset hold + web reset in shadow: suspended, no hold written", () => {
+  const p = L.planIdReviewRestore(pendingId(staleHold), idApproved, ctx({mode: "shadow", resetSource: "web", cycleId: undefined, hasAppRun: false}));
+  assert.equal(p.status, "suspended");
+  assert.equal(p.statusReason, "billing_cycle_reset");
+  assert.equal(p.holdAdded, false);
+  assert.equal(p.holdRemoved, false);
+  assert.equal(p.unprint, true);
+});
+
+test("a past-period reset hold in authoritative is replaced by this period's", () => {
+  const p = L.planIdReviewRestore(pendingId(staleHold), idApproved, ctx());
+  assert.equal(p.status, "suspended");
+  assert.equal(p.holdAdded, true);
+  assert.equal(p.holds.billing_cycle_reset.periodCode, "2027_H1");
+});
+
+test("a past-period reset hold with no reset now: removed in authoritative, the delegate is active", () => {
+  const p = L.planIdReviewRestore(pendingId(staleHold), idApproved, ctx({resetSource: ""}));
+  assert.equal(p.status, "active");
+  assert.equal(p.holdRemoved, true);
+  assert.equal(p.holds.billing_cycle_reset, undefined);
+  const sh = L.planIdReviewRestore(pendingId(staleHold), idApproved, ctx({resetSource: "", mode: "shadow"}));
+  assert.equal(sh.status, "active");
+  assert.equal(sh.holdRemoved, false, "shadow holds are left alone");
+});
+
+// Grok #756 point 3: web + app reset in shadow keeps the app run's shadow hold and cycleId.
+test("web and app reset in shadow: suspended, the shadow hold carries the app cycleId", () => {
+  const p = L.planIdReviewRestore(pendingId(), idApproved, ctx({mode: "shadow", resetSource: "web", hasAppRun: true}));
+  assert.equal(p.status, "suspended");
+  assert.equal(p.holdAdded, true);
+  assert.equal(p.holds.billing_cycle_reset.cycleId, "cy1");
 });

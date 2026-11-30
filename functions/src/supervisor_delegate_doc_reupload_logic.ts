@@ -212,6 +212,8 @@ export interface IdReviewBillingCtx {
   appAddedRequest: boolean;
   /** subscription_coverage/{periodCode}_{uid} is paid. */
   paidCoverage: boolean;
+  /** An app startBillingCycle run exists for the period (also when the web reset too). */
+  hasAppRun?: boolean;
   mode: string;
   actor: string;
   at: string;
@@ -224,6 +226,10 @@ export interface IdReviewRestorePlan {
   statusReason: string | null;
   holds: Holds;
   holdAdded: boolean;
+  /** A billing_cycle_reset hold of another period is deleted. */
+  holdRemoved: boolean;
+  /** isPrinted: false (held for the new period). */
+  unprint: boolean;
   statusVersion: number;
   history: Record<string, unknown>;
 }
@@ -252,52 +258,76 @@ export function planIdReviewRestore(
 ): IdReviewRestorePlan | null {
   if (!idReviewRestoresActive(delegate, documentsAfterReview)) return null;
   const d = delegate || {};
+  const authoritative = ctx.mode === HOLDS_MODE_AUTHORITATIVE;
+  const hasAppRun = ctx.hasAppRun ?? ctx.resetSource === "app";
   const current = parseHolds(d.holds);
-  let next: Holds = current;
-  let holdAdded = false;
+  // Grok #756 point 2: a billing_cycle_reset hold of another period is
+  // stale (nothing removes it after the delegate paid): it never counts as
+  // "already held" for this period.
+  const stale = !!current[HOLD_BILLING_CYCLE_RESET] &&
+    String(current[HOLD_BILLING_CYCLE_RESET]?.periodCode || "") !== ctx.periodCode;
+  const base: Holds = {...current};
+  if (stale) delete base[HOLD_BILLING_CYCLE_RESET];
+  let needsReset = false;
   const parsed = parseDelegatePath(ctx.path);
   if (ctx.resetSource && parsed && ctx.periodCode) {
     const uid = String(d.uid || "").trim() || parsed.uid;
     const skip = skipReasonForDelegate(
       ctx.path,
-      {...d, status: "active"},
+      {...d, status: "active", holds: base},
       parsed.orgId,
       ctx.periodCode,
       new Set(ctx.appAddedRequest ? [uid] : []),
       new Set(ctx.paidCoverage ? [uid] : []),
     );
-    if (skip === null) {
-      next = {
-        ...current,
-        [HOLD_BILLING_CYCLE_RESET]: {
-          at: ctx.at,
-          by: ctx.actor,
-          source: ID_REVIEW_RESTORE_SOURCE,
-          periodCode: ctx.periodCode,
-          ...(ctx.cycleId ? {cycleId: ctx.cycleId} : {}),
-        },
-      };
-      holdAdded = true;
-    }
+    needsReset = skip === null || skip === "already_held";
   }
+  // The hold is written where a hold drives the status (authoritative) or
+  // where the app run keeps its shadow holds. After a web reset in shadow
+  // only status / statusReason are written, like the web button: the web
+  // brings the delegate back when it pays and never touches holds.
+  const holdAdded = needsReset && !base[HOLD_BILLING_CYCLE_RESET] && (authoritative || hasAppRun);
+  const next: Holds = holdAdded ? {
+    ...base,
+    [HOLD_BILLING_CYCLE_RESET]: {
+      at: ctx.at,
+      by: ctx.actor,
+      source: ID_REVIEW_RESTORE_SOURCE,
+      periodCode: ctx.periodCode,
+      ...(ctx.cycleId ? {cycleId: ctx.cycleId} : {}),
+    },
+  } : base;
+  // The stale hold is removed only where holds drive the status.
+  const holdRemoved = stale && !holdAdded && authoritative;
+  const stored: Holds = authoritative || holdAdded ? next : current;
   const derived = deriveStatus("active", next);
-  const reason = statusReasonFromHolds(next);
-  const writesHeld = derived === "suspended" &&
-    (ctx.mode === HOLDS_MODE_AUTHORITATIVE || (ctx.resetSource === "web" && holdAdded));
-  const status: "active" | "suspended" = writesHeld ? "suspended" : "active";
+  let status: "active" | "suspended" = "active";
+  let statusReason: string | null = null;
+  if (authoritative) {
+    status = derived === "suspended" ? "suspended" : "active";
+    statusReason = status === "suspended" ? statusReasonFromHolds(next) : null;
+  } else if (needsReset && ctx.resetSource === "web") {
+    status = "suspended";
+    statusReason = HOLD_BILLING_CYCLE_RESET;
+  }
+  // Grok #756 point 1: held for the new period = out of the card print
+  // queue, like the web button and the authoritative run.
+  const unprint = status === "suspended" && needsReset;
   const statusVersion = (Number(d.statusVersion) || 0) + 1;
   return {
     status,
-    statusReason: writesHeld ? reason : null,
-    holds: next,
+    statusReason,
+    holds: stored,
     holdAdded,
+    holdRemoved,
+    unprint,
     statusVersion,
     history: {
       from: String(d.status || "") || null,
       to: status,
       derivedStatus: derived,
       holdAdded: holdAdded ? HOLD_BILLING_CYCLE_RESET : null,
-      holdRemoved: null,
+      holdRemoved: holdRemoved ? HOLD_BILLING_CYCLE_RESET : null,
       by: ctx.actor,
       source: ID_REVIEW_RESTORE_SOURCE,
       at: ctx.at,

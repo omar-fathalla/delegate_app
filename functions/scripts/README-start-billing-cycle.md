@@ -65,9 +65,14 @@ claims the run. The web «فترة جديدة» button (`resetOrganizationBillin
 TAS-563) writes `web: {at, by}` **before** it reads the active delegates.
 `privilegedReuploadDelegateDocument` reads it when an ID card a supervisor
 replaced is approved: a web delegate the reset skipped (it was `pending`)
-comes back with the `billing_cycle_reset` hold (authoritative: `suspended`;
-shadow: `suspended` only after a web reset, else the shadow hold). Clients
-cannot read or write it (catch-all deny in `firestore.rules`).
+comes back held for the period: authoritative = `billing_cycle_reset` hold +
+`suspended`; shadow after a web reset = `suspended` + `statusReason` only (no
+hold, the web brings it back when it pays); shadow after an app run = the
+shadow hold only. Held = `isPrinted: false`. A `billing_cycle_reset` hold of
+another period is stale (replaced, or removed in authoritative). The web
+computes `periodCode` exactly like `periodCodeAt` (Cairo half-year,
+`YYYY_H1|H2`) and writes the doc id `{orgId}_{periodCode}`. Clients cannot
+read or write it (catch-all deny in `firestore.rules`).
 
 ## Behaviour
 
