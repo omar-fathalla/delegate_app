@@ -188,6 +188,13 @@ test("a rule-5 stamp counts only on evidence of this write (Grok 15:09)", async 
     "not_web");
 });
 
+test("a rule-5 doc back from a direct web activation (no version written) is not counted (Grok 15:27 point 2)", async () => {
+  const r = await C.countBilledActivation(db, {path: delPath("x", "c3", "u-r5d"),
+    before: {status: "suspended"}, after: web("u-r5d", {chainOrigin: "unknown", statusReason: "activate"}),
+    eventId: "r5d-1", now: NOW});
+  assert.equal(r.outcome, "not_web");
+});
+
 test("a company that joins Fathalla mid-period stays counted in its old chain until the next period (Grok 14:55 point 3)", async () => {
   await db.doc("organizations/w1").set({name: "w1"});
   await db.doc("organizations/w1/companies/c7").set({name: "c7", totalApprovedDelegates: 0});
