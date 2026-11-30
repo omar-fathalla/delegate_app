@@ -38,7 +38,7 @@ class SubscriptionRenewalReceiptPage extends StatelessWidget {
             Text(
               periodTitle.isEmpty ? receipt.periodCode : periodTitle,
               key: const Key('renewal_receipt_period'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith( fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text('الحالة: $status', key: const Key('renewal_receipt_status')),
@@ -49,9 +49,8 @@ class SubscriptionRenewalReceiptPage extends StatelessWidget {
             Text(
               'الإجمالي: ${SubscriptionCycleHelper.formatEgp(receipt.amount)} ج.م',
               key: const Key('renewal_receipt_total'),
-              style: TextStyle(
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
-                fontSize: 16,
                 color: cs.primary,
               ),
             ),

@@ -296,7 +296,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                 children: [
                   Icon(Icons.check_circle_rounded, color: Theme.of(ctx).colorScheme.primary, size: 26),
                   const SizedBox(width: 10),
-                  const Text('تم إرسال الطلب بنجاح', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  Text('تم إرسال الطلب بنجاح', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,)),
                 ],
               ),
               content: const Text('سيتم ربط المندوب الحالي بالسلاسل المتبقية بدون إنشاء هوية أو رسم جديد.'),
@@ -448,17 +448,17 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                 children: [
                   Icon(Icons.error_rounded, color: Theme.of(ctx).colorScheme.error, size: 26),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'تعذر بدء الدفع الإلكتروني',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
                     ),
                   ),
                 ],
               ),
               content: Text(
                 '$checkoutError\n\nتم حفظ طلب التسجيل، لكن لم يبدأ الدفع. يمكنك إعادة المحاولة من شاشة الاعتمادات.',
-                style: const TextStyle(fontSize: 13.5, height: 1.4),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
               ),
               actions: [
                 TextButton(
@@ -505,12 +505,12 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
               children: [
                 Icon(Icons.check_circle_rounded, color: Theme.of(ctx).colorScheme.primary, size: 26),
                 const SizedBox(width: 10),
-                const Text('تم إرسال الطلب بنجاح', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text('تم إرسال الطلب بنجاح', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,)),
               ],
             ),
-            content: const Text(
+            content: Text(
               'تم إرسال طلب تسجيل المندوب بنجاح! يمكنك الآن متابعة حالة اعتماد المندوب (قيد الانتظار / تم الاعتماد / مرفوض) من شاشة الاعتمادات.',
-              style: TextStyle(fontSize: 13.5, height: 1.4),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
             ),
             actions: [
               TextButton(
@@ -578,12 +578,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: const Text(
+        title: Text(
           'إضافة مندوب لمنظمة جديدة',
-          style: TextStyle(
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.bold,
-            fontSize: 14.5,
-            letterSpacing: -0.2,
           ),
         ),
         centerTitle: true,
@@ -685,9 +683,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                   : missing
                       ? _baseChainMissingMessage
                       : 'المندوب هيتسجل في الشركة على $base، وبعد الاعتماد بيتربط تلقائياً بكل السلاسل المضافة للشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.5,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: missing ? colorScheme.onErrorContainer : colorScheme.onSurface,
               ),
             ),
@@ -703,7 +699,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold,),
         ),
       ],
     );
@@ -728,27 +724,21 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: colorScheme.surfaceContainerLowest,
-      labelStyle: TextStyle(
-        fontSize: desktop ? 13.5 : 11.5,
+      labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
         fontWeight: FontWeight.normal,
         color: colorScheme.onSurfaceVariant,
       ),
-      floatingLabelStyle: TextStyle(
-        fontSize: desktop ? 12.5 : 11,
+      floatingLabelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
         fontWeight: FontWeight.w600,
         color: colorScheme.primary,
       ),
-      hintStyle: TextStyle(
-        fontSize: desktop ? 13.5 : 11.5,
+      hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
         color: colorScheme.outline.withValues(alpha: 0.6),
       ),
-      helperStyle: TextStyle(
-        fontSize: desktop ? 12 : 10.5,
+      helperStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
         color: colorScheme.outline,
       ),
-      errorStyle: TextStyle(
-        fontSize: desktop ? 12 : 10,
-        height: 1.1,
+      errorStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
       ),
       contentPadding: contentPadding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
@@ -793,7 +783,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
   }) {
     return TextFormField(
       controller: controller,
-      style: TextStyle(fontSize: desktop ? 14 : 12.5),
+      style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
       decoration: _buildM3InputDecoration(
         context: context,
         labelText: label,
@@ -811,7 +801,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       controller: _phoneController,
       keyboardType: TextInputType.phone,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: TextStyle(fontSize: desktop ? 14 : 13),
+      style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
       decoration: _buildM3InputDecoration(
         context: context,
         labelText: 'رقم الهاتف (لتسجيل الدخول) *',
@@ -837,7 +827,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(14),
       ],
-      style: TextStyle(fontSize: desktop ? 14 : 13),
+      style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
       decoration: _buildM3InputDecoration(
         context: context,
         labelText: 'الرقم القومي (14 رقم) للباسورد *',
@@ -964,12 +954,12 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             children: [
               Text(
                 title,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: TextStyle(fontSize: 11, color: colorScheme.outline),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.outline),
               ),
             ],
           ),
@@ -988,7 +978,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             ),
             onPressed: onPick,
             icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
-            label: const Text('اختيار', style: TextStyle(fontSize: 12)),
+            label: Text('اختيار', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
           ),
       ],
     );
@@ -1121,7 +1111,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                   children: [
                     Text(
                       'مناديب الشركة',
-                      style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                     ),
                     Icon(
                       Icons.chevron_left_rounded,
@@ -1130,15 +1120,15 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                     ),
                     Text(
                       l10n?.addDelegate ?? 'إضافة مندوب',
-                      style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
-                const Text(
+                Text(
                   'إضافة مندوب لمنظمة جديدة',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.3),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith( fontWeight: FontWeight.w800,),
                 ),
               ],
             ),
@@ -1316,7 +1306,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
           key: const ValueKey('add_delegate_bottom_bar'),
           color: colorScheme.surfaceContainer,
           elevation: 3,
-          shadowColor: Colors.black26,
+          shadowColor: Theme.of(context).colorScheme.shadow,
           child: SafeArea(
             top: false,
             child: Padding(
@@ -1379,9 +1369,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'ملخص الطلب',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
                 AddDelegateSummaryLine(
@@ -1389,9 +1379,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                   value: selection.kept.isEmpty ? '—' : selection.kept.first.name,
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'بعد الاعتماد يتربط المندوب تلقائياً بكل سلاسل الشركة.',
-                  style: TextStyle(fontSize: 12),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(),
                 ),
                 const Divider(height: 20),
                 AddDelegateSummaryLine(

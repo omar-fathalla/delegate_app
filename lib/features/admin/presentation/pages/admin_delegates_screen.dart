@@ -12,6 +12,7 @@ import 'package:delegate_app/features/admin/presentation/pages/delegate_subscrip
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
@@ -307,10 +308,10 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                         color: theme.colorScheme.onSurfaceVariant,
                                       ),
                                       const SizedBox(width: 6),
-                                      const Expanded(
+                                      Expanded(
                                         child: Text(
                                           'كل السلاسل',
-                                          style: TextStyle(fontSize: 12.5),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -331,8 +332,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                           const SizedBox(width: 8),
                                           Text(
                                             'جميع السلاسل (${allDelegates.length})',
-                                            style: TextStyle(
-                                              fontSize: 12.5,
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                               fontWeight: _selectedOrgUID == null
                                                   ? FontWeight.bold
                                                   : FontWeight.normal,
@@ -365,8 +365,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                             Expanded(
                                               child: Text(
                                                 '${entry.value} ($count)',
-                                                style: TextStyle(
-                                                  fontSize: 12.5,
+                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                                   fontWeight: isSelected
                                                       ? FontWeight.bold
                                                       : FontWeight.normal,
@@ -425,10 +424,10 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                         color: theme.colorScheme.onSurfaceVariant,
                                       ),
                                       const SizedBox(width: 6),
-                                      const Expanded(
+                                      Expanded(
                                         child: Text(
                                           'كل الحالات',
-                                          style: TextStyle(fontSize: 12.5),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -449,8 +448,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                           const SizedBox(width: 8),
                                           Text(
                                             'جميع الحالات (${allDelegates.length})',
-                                            style: TextStyle(
-                                              fontSize: 12.5,
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                               fontWeight: _selectedStatus == null
                                                   ? FontWeight.bold
                                                   : FontWeight.normal,
@@ -479,8 +477,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                             Expanded(
                                               child: Text(
                                                 '${_getStatusLabel(context, status)} ($count)',
-                                                style: TextStyle(
-                                                  fontSize: 12.5,
+                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                                   fontWeight: isSelected
                                                       ? FontWeight.bold
                                                       : FontWeight.normal,
@@ -518,50 +515,38 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                             ),
                           );
                         },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        borderRadius: BorderRadius.circular(TashilRadius.medium),
+                        // TAS-601: a plain kit row (primary icon, theme text)
+                        // instead of the hand-picked gold banner.
+                        child: Ink(
+                          key: const Key('admin_delegates_requests_link'),
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: TashilSpacing.md,
+                            vertical: TashilSpacing.sm,
+                          ),
                           decoration: BoxDecoration(
-                            color: theme.brightness == Brightness.dark
-                                ? const Color(0xFF282006)
-                                : const Color(0xFFFFFBEB),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
-                              width: 1,
-                            ),
+                            color: theme.colorScheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(TashilRadius.medium),
                           ),
                           child: Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFB8860B).withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Icon(
-                                  Icons.how_to_reg_rounded,
-                                  size: 16,
-                                  color: Color(0xFFB8860B),
-                                ),
+                              Icon(
+                                Icons.how_to_reg_rounded,
+                                size: 20,
+                                color: theme.colorScheme.primary,
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: TashilSpacing.sm),
                               Expanded(
                                 child: Text(
                                   'متابعة طلبات الاعتمادات والمناديب الجدد (قيد الانتظار / المعتمدة)',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.brightness == Brightness.dark
-                                        ? const Color(0xFFFFE082)
-                                        : const Color(0xFF8D6200),
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: theme.colorScheme.onSurface,
                                   ),
                                 ),
                               ),
-                              const Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 12,
-                                color: Color(0xFFB8860B),
+                              Icon(
+                                Icons.chevron_left_rounded,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ],
                           ),
@@ -722,8 +707,7 @@ class _NoResultsView extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             allEmpty ? l10n.noDelegatesFound : l10n.noDelegateSearchResults,
-            style: TextStyle(
-              fontSize: 18,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -738,152 +722,16 @@ String formatChainDisplayName(String raw) => chainDisplayName(raw);
 
 /// Returns a tuple of (backgroundColor, foregroundColor, borderColor) for an organization
 /// with distinct, recognizable colors for quick visual differentiation.
+/// Colours for a chain (organisation) label. TAS-601: chains are read-only
+/// values, so every chain uses the same neutral roles from the scheme (no
+/// hand-picked colour per chain, TAS-384 / F-01). Kept as a function so the
+/// existing call sites (here and the attendance sheet on the home) follow.
 (Color bg, Color fg, Color border) getOrgBadgeColors(
   BuildContext context,
   String orgName,
 ) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  final lower = orgName.toLowerCase().trim();
-
-  // Gomla Market (Emerald Green)
-  if (lower.contains('جملة') || lower.contains('gomla') || lower.contains('jomla')) {
-    return isDark
-        ? (
-            const Color(0xFF143823),
-            const Color(0xFF81C784),
-            const Color(0xFF2E7D32),
-          )
-        : (
-            const Color(0xFFE8F5E9),
-            const Color(0xFF1B5E20),
-            const Color(0xFFA5D6A7),
-          );
-  }
-
-  // Fathalla Market (Royal Blue)
-  if (lower.contains('فتح الله') || lower.contains('fathalla')) {
-    return isDark
-        ? (
-            const Color(0xFF102844),
-            const Color(0xFF90CAF9),
-            const Color(0xFF1976D2),
-          )
-        : (
-            const Color(0xFFE3F2FD),
-            const Color(0xFF0D47A1),
-            const Color(0xFF90CAF9),
-          );
-  }
-
-  // Zahran Market (Warm Amber / Orange)
-  if (lower.contains('زهران') || lower.contains('zahran')) {
-    return isDark
-        ? (
-            const Color(0xFF3E240D),
-            const Color(0xFFFFB74D),
-            const Color(0xFFF57C00),
-          )
-        : (
-            const Color(0xFFFFF3E0),
-            const Color(0xFFE65100),
-            const Color(0xFFFFCC80),
-          );
-  }
-
-  // Carrefour (Deep Purple / Violet)
-  if (lower.contains('كارفور') || lower.contains('carrefour')) {
-    return isDark
-        ? (
-            const Color(0xFF2D1B44),
-            const Color(0xFFCE93D8),
-            const Color(0xFF8E24AA),
-          )
-        : (
-            const Color(0xFFF3E5F5),
-            const Color(0xFF6A1B9A),
-            const Color(0xFFCE93D8),
-          );
-  }
-
-  // Metro Market (Ruby Crimson)
-  if (lower.contains('مترو') || lower.contains('metro')) {
-    return isDark
-        ? (
-            const Color(0xFF3A171D),
-            const Color(0xFFEF9A9A),
-            const Color(0xFFC62828),
-          )
-        : (
-            const Color(0xFFFFEBEE),
-            const Color(0xFFB71C1C),
-            const Color(0xFFEF9A9A),
-          );
-  }
-
-  // Spinneys (Teal / Cyan)
-  if (lower.contains('سبينس') || lower.contains('spinneys')) {
-    return isDark
-        ? (
-            const Color(0xFF103338),
-            const Color(0xFF80DEEA),
-            const Color(0xFF00838F),
-          )
-        : (
-            const Color(0xFFE0F7FA),
-            const Color(0xFF006064),
-            const Color(0xFF80DEEA),
-          );
-  }
-
-  // Kheir Zaman (Warm Brown)
-  if (lower.contains('خير زمان') || lower.contains('kheir')) {
-    return isDark
-        ? (
-            const Color(0xFF332724),
-            const Color(0xFFBCAAA4),
-            const Color(0xFF6D4C41),
-          )
-        : (
-            const Color(0xFFEFEBE9),
-            const Color(0xFF4E342E),
-            const Color(0xFFBCAAA4),
-          );
-  }
-
-  // Seoudi Market (Navy / Indigo)
-  if (lower.contains('سعودي') || lower.contains('seoudi')) {
-    return isDark
-        ? (
-            const Color(0xFF1A2238),
-            const Color(0xFF9FA8DA),
-            const Color(0xFF3949AB),
-          )
-        : (
-            const Color(0xFFE8EAF6),
-            const Color(0xFF1A237E),
-            const Color(0xFF9FA8DA),
-          );
-  }
-
-  // Deterministic palette fallback for any other organization name
-  final palettes = isDark
-      ? [
-          (const Color(0xFF263238), const Color(0xFFB0BEC5), const Color(0xFF546E7A)), // Blue Grey
-          (const Color(0xFF37203A), const Color(0xFFF48FB1), const Color(0xFFAD1457)), // Pink
-          (const Color(0xFF312613), const Color(0xFFFFE082), const Color(0xFFFFB300)), // Amber
-          (const Color(0xFF162D2D), const Color(0xFFA7FFEB), const Color(0xFF00BFA5)), // Mint
-          (const Color(0xFF2A1C35), const Color(0xFFD1C4E9), const Color(0xFF7E57C2)), // Deep Purple
-        ]
-      : [
-          (const Color(0xFFECEFF1), const Color(0xFF37474F), const Color(0xFFB0BEC5)), // Blue Grey
-          (const Color(0xFFFCE4EC), const Color(0xFF880E4F), const Color(0xFFF48FB1)), // Pink
-          (const Color(0xFFFFF8E1), const Color(0xFFFF6F00), const Color(0xFFFFE082)), // Amber
-          (const Color(0xFFE0F2F1), const Color(0xFF004D40), const Color(0xFF80CBC4)), // Mint
-          (const Color(0xFFEDE7F6), const Color(0xFF4A148C), const Color(0xFFD1C4E9)), // Deep Purple
-        ];
-
-  final index = orgName.isEmpty ? 0 : (orgName.hashCode.abs() % palettes.length);
-  return palettes[index];
+  final cs = Theme.of(context).colorScheme;
+  return (cs.surfaceContainerHigh, cs.onSurfaceVariant, cs.outlineVariant);
 }
 
 /// A compact, high-density delegate row tile that minimizes vertical space.
@@ -934,7 +782,7 @@ class _CompactDelegateTile extends StatelessWidget {
                 : 'هل تريد إعادة تفعيل المندوب "${delegate.fullName}"؟\n\n'
                     'سيتم رفع إيقاف الإدارة فقط. إذا كان المندوب موقوفاً لسبب آخر '
                     '(مثل انتهاء الاشتراك) فسيبقى موقوفاً.',
-            style: const TextStyle(fontSize: 14, height: 1.4),
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
           ),
           actions: [
             TextButton(
@@ -1026,7 +874,7 @@ class _CompactDelegateTile extends StatelessWidget {
           content: Text(
             'هل تريد إجبار المندوب "${delegate.fullName}" على تسجيل الخروج؟\n\n'
             'سيتم إعادته لشاشة تسجيل الدخول لإدخال رقم الهاتف والرقم القومي للتحقق من شركته الحالية وتحديث بياناته.',
-            style: const TextStyle(fontSize: 14, height: 1.4),
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
           ),
           actions: [
             TextButton(
@@ -1077,24 +925,24 @@ class _CompactDelegateTile extends StatelessWidget {
   }) {
     final displayOrg = formatChainDisplayName(orgName);
     if (displayOrg.isEmpty) return const SizedBox.shrink();
-    final (bg, fg, border) = getOrgBadgeColors(context, displayOrg);
-    Widget badge = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: border, width: 0.8),
-      ),
-      child: Text(
-        displayOrg,
-        style: TextStyle(
-          color: fg,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
+    // TAS-601: a read-only chain is an icon + text label, not a chip.
+    final cs = Theme.of(context).colorScheme;
+    Widget badge = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.storefront_rounded, size: 14, color: cs.onSurfaceVariant),
+        const SizedBox(width: TashilSpacing.xs),
+        Flexible(
+          child: Text(
+            displayOrg,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      ],
     );
 
     if (maxWidth != null) {
@@ -1133,9 +981,8 @@ class _CompactDelegateTile extends StatelessWidget {
           children: [
             Text(
               '+$count',
-              style: TextStyle(
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSecondaryContainer,
-                fontSize: 10.5,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1253,9 +1100,8 @@ class _CompactDelegateTile extends StatelessWidget {
                                 alignment: Alignment.center,
                                 child: Text(
                                   '${idx + 1}',
-                                  style: TextStyle(
+                                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                     color: fg,
-                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -1279,9 +1125,8 @@ class _CompactDelegateTile extends StatelessWidget {
                                   ),
                                   child: Text(
                                     'الأساسية',
-                                    style: TextStyle(
+                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                       color: colorScheme.onPrimaryContainer,
-                                      fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -1376,66 +1221,6 @@ class _CompactDelegateTile extends StatelessWidget {
             name.contains('فتح_الله'));
   }
 
-  Widget _buildActionPill({
-    required BuildContext context,
-    required Widget icon,
-    required String label,
-    required VoidCallback? onPressed,
-    required String tooltip,
-    required Color backgroundColor,
-    required Color borderColor,
-    required Color foregroundColor,
-    double height = 30,
-    double? width,
-    double fontSize = 11,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(10),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: Container(
-            height: height,
-            width: width,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: borderColor, width: 1),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                IconTheme(
-                  data: IconThemeData(
-                    color: foregroundColor,
-                    size: height > 34 ? 17 : 14.5,
-                  ),
-                  child: icon,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: foregroundColor,
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildActionButtons(
     BuildContext context,
     ThemeData theme,
@@ -1458,164 +1243,112 @@ class _CompactDelegateTile extends StatelessWidget {
               isEditableDelegateProfileStatus(delegate.status),
         );
 
-    final isDark = theme.brightness == Brightness.dark;
-
     // TAS-254: no per-delegate chain link. Chains are added to the company
     // («إضافة سلاسل للشركة») and every delegate is linked automatically.
-
-    // 2. Delete Request Button (Supervisor only, non-Fathalla delegates)
-    final deleteRequestBtn = canRequestDelete
-        ? _buildActionPill(
-            context: context,
-            icon: const Icon(Icons.person_remove_rounded),
-            label: 'طلب حذف',
-            backgroundColor: Colors.red.withValues(alpha: isDark ? 0.22 : 0.10),
-            borderColor: Colors.red.withValues(alpha: 0.4),
-            foregroundColor: isDark ? Colors.red.shade300 : Colors.red.shade700,
-            tooltip: 'إرسال طلب للإدارة العليا لحذف المندوب نهائياً',
-            height: 30,
-            width: 104,
-            fontSize: 10.5,
-            onPressed: () async {
-              final result = await DeleteDelegateRequestSheet.show(
-                context,
-                delegate: delegate,
-                supervisor: adminDelegate!,
-              );
-              if (result == true) {
-                onRefresh?.call();
-              }
-            },
-          )
-        : null;
-
-    final editBtn = canEditProfile
-        ? _buildActionPill(
-            context: context,
-            icon: const Icon(Icons.edit_rounded),
-            label: 'تعديل البيانات',
-            backgroundColor: theme.colorScheme.primary.withValues(
-              alpha: isDark ? 0.22 : 0.10,
-            ),
-            borderColor: theme.colorScheme.primary.withValues(alpha: 0.4),
-            foregroundColor: isDark
-                ? theme.colorScheme.primary
-                : theme.colorScheme.primary,
-            tooltip: 'تعديل الاسم أو الموبايل أو الصور',
-            height: 30,
-            width: 104,
-            fontSize: 10.5,
-            onPressed: () async {
-              final result = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(
-                  builder: (_) => EditDelegateProfileScreen(
-                    supervisor: adminDelegate!,
-                    delegate: delegate,
-                  ),
-                ),
-              );
-              if (result == true) {
-                onRefresh?.call();
-              }
-            },
-          )
-        : null;
-
-    // TAS-320: supervisor delegate adds a penalty on a delegate of its company.
+    // TAS-320 / TAS-424: the company supervisor adds a penalty on a delegate
+    // of its company.
     final canAddPenalty = SupervisorPenaltySheet.canAdd(
       viewer: adminDelegate,
       target: delegate,
     );
-    final penaltyBtn = canAddPenalty
-        ? _buildActionPill(
-            context: context,
-            icon: const Icon(Icons.gavel_rounded),
-            label: 'إضافة جزاء',
-            backgroundColor: theme.colorScheme.error.withValues(
-              alpha: isDark ? 0.22 : 0.10,
-            ),
-            borderColor: theme.colorScheme.error.withValues(alpha: 0.4),
-            foregroundColor: theme.colorScheme.error,
-            tooltip: 'تسجيل جزاء على المندوب، ويتخصم من المرتب',
-            height: 30,
-            width: 104,
-            fontSize: 10.5,
-            onPressed: () async {
-              final result = await SupervisorPenaltySheet.show(
-                context,
-                delegate: delegate,
-                supervisor: adminDelegate!,
-              );
-              if (result == true) {
-                onRefresh?.call();
-              }
-            },
-          )
-        : null;
 
-    // 3. Force Logout Button (SuperAdmin only)
-    final logoutBtn = isSuperAdmin
-        ? _buildActionPill(
-            context: context,
-            icon: const Icon(Icons.logout_rounded),
-            label: 'خروج إجباري',
-            backgroundColor: theme.colorScheme.error.withValues(
-              alpha: isDark ? 0.25 : 0.12,
-            ),
-            borderColor: theme.colorScheme.error.withValues(alpha: 0.4),
-            foregroundColor: theme.colorScheme.error,
-            tooltip: 'تسجيل خروج إجباري للتحقق من الشركة',
-            height: 30,
-            width: 104,
-            fontSize: 10.5,
-            onPressed: () => _confirmForceLogout(context),
-          )
-        : null;
-
-    final holdBtn = _showHoldControl
-        ? _buildActionPill(
-            context: context,
-            icon: Icon(_isVisiblySuspended
-                ? Icons.play_circle_outline_rounded
-                : Icons.pause_circle_outline_rounded),
-            label: _isVisiblySuspended ? 'إعادة تفعيل' : 'إيقاف المندوب',
-            backgroundColor: theme.colorScheme.error.withValues(
-              alpha: isDark ? 0.22 : 0.10,
-            ),
-            borderColor: theme.colorScheme.error.withValues(alpha: 0.4),
-            foregroundColor: isDark
-                ? theme.colorScheme.error
-                : theme.colorScheme.error,
-            tooltip: _isVisiblySuspended
-                ? 'إعادة تفعيل المندوب (إزالة إيقاف الإدارة)'
-                : 'إيقاف المندوب من قبل الإدارة',
-            height: canRequestDelete ? 30 : 40,
-            width: canRequestDelete ? 104 : null,
-            fontSize: canRequestDelete ? 10.5 : 11.5,
-            onPressed: () => _confirmSetHold(
+    // TAS-601: the actions on a delegate are one ⋮ menu (C-10 MenuAnchor),
+    // like the marketing permission cards (TAS-392), instead of a column of
+    // tinted pills. Same actions, same conditions, same handlers.
+    final items = <(Key, IconData, String, bool, Future<void> Function())>[
+      if (canEditProfile)
+        (
+          const Key('delegate_action_edit'),
+          Icons.edit_rounded,
+          'تعديل البيانات',
+          false,
+          () async {
+            final result = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => EditDelegateProfileScreen(
+                  supervisor: adminDelegate!,
+                  delegate: delegate,
+                ),
+              ),
+            );
+            if (result == true) onRefresh?.call();
+          },
+        ),
+      if (canAddPenalty)
+        (
+          const Key('delegate_action_penalty'),
+          Icons.gavel_rounded,
+          'إضافة جزاء',
+          false,
+          () async {
+            final result = await SupervisorPenaltySheet.show(
               context,
-              suspend: !_isVisiblySuspended,
-            ),
-          )
-        : null;
-
-    final extras = <Widget>[
-      ?editBtn,
-      if (canRequestDelete) ?deleteRequestBtn,
-      if (canAddPenalty) ?penaltyBtn,
-      if (isSuperAdmin) ?logoutBtn,
-      if (_showHoldControl) ?holdBtn,
+              delegate: delegate,
+              supervisor: adminDelegate!,
+            );
+            if (result == true) onRefresh?.call();
+          },
+        ),
+      if (_showHoldControl)
+        (
+          const Key('delegate_action_hold'),
+          _isVisiblySuspended
+              ? Icons.play_circle_outline_rounded
+              : Icons.pause_circle_outline_rounded,
+          _isVisiblySuspended ? 'إعادة تفعيل' : 'إيقاف المندوب',
+          !_isVisiblySuspended,
+          () async => _confirmSetHold(context, suspend: !_isVisiblySuspended),
+        ),
+      if (isSuperAdmin)
+        (
+          const Key('delegate_action_force_logout'),
+          Icons.logout_rounded,
+          'خروج إجباري',
+          true,
+          () async => _confirmForceLogout(context),
+        ),
+      if (canRequestDelete)
+        (
+          const Key('delegate_action_delete_request'),
+          Icons.person_remove_rounded,
+          'طلب حذف',
+          true,
+          () async {
+            final result = await DeleteDelegateRequestSheet.show(
+              context,
+              delegate: delegate,
+              supervisor: adminDelegate!,
+            );
+            if (result == true) onRefresh?.call();
+          },
+        ),
     ];
-    if (extras.isEmpty) return const SizedBox.shrink();
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        for (var i = 0; i < extras.length; i++) ...[
-          if (i > 0) const SizedBox(height: 5),
-          extras[i],
-        ],
+    if (items.isEmpty) return const SizedBox.shrink();
+    final cs = theme.colorScheme;
+    return MenuAnchor(
+      menuChildren: [
+        for (final (key, icon, label, destructive, onPressed) in items)
+          MenuItemButton(
+            key: key,
+            leadingIcon: Icon(icon, color: destructive ? cs.error : null),
+            onPressed: onPressed,
+            child: Text(
+              label,
+              style: destructive ? TextStyle(color: cs.error) : null,
+            ),
+          ),
       ],
+      // Maestro finds the button by this identifier (TAS-601).
+      builder: (context, controller, _) => Semantics(
+        identifier: 'delegate_actions_menu',
+        child: IconButton(
+          key: const Key('delegate_actions_menu'),
+          tooltip: 'إجراءات المندوب',
+          icon: const Icon(Icons.more_vert_rounded),
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+        ),
+      ),
     );
   }
 
@@ -1743,7 +1476,6 @@ class _CompactDelegateTile extends StatelessWidget {
                           delegate.fullName,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
-                            fontSize: 14,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

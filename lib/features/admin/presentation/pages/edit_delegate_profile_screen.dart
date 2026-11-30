@@ -102,8 +102,8 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
     return InputDecoration(
       labelText: label,
       helperText: helper,
-      labelStyle: const TextStyle(fontSize: 13),
-      helperStyle: TextStyle(fontSize: 11, color: colorScheme.outline),
+      labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(),
+      helperStyle: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.outline),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       enabledBorder: OutlineInputBorder(
@@ -224,7 +224,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _nameController,
-                style: const TextStyle(fontSize: 14),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
                 textInputAction: TextInputAction.next,
                 decoration: _decoration(label: 'الاسم الكامل'),
                 validator: (v) =>
@@ -233,7 +233,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _phoneController,
-                style: const TextStyle(fontSize: 14),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
                 keyboardType: TextInputType.phone,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: _decoration(
@@ -310,19 +310,19 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'الرقم القومي',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         _nationalId.isEmpty ? 'غير متوفر' : _nationalId,
-                        style: const TextStyle(fontSize: 16, letterSpacing: 1),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'لا يمكن تعديل الرقم القومي مباشرة. أرسل طلباً للإدارة العليا أو الدعم الفني للاعتماد.',
-                        style: TextStyle(fontSize: 12, height: 1.4),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
@@ -422,9 +422,9 @@ class _ImageRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              Text(title, style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,)),
               const SizedBox(height: 2),
-              Text(subtitle, style: TextStyle(fontSize: 11, color: colorScheme.outline)),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.outline)),
             ],
           ),
         ),
@@ -442,7 +442,7 @@ class _ImageRow extends StatelessWidget {
             ),
             onPressed: onPick,
             icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
-            label: const Text('اختيار', style: TextStyle(fontSize: 12)),
+            label: Text('اختيار', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
           ),
       ],
     );

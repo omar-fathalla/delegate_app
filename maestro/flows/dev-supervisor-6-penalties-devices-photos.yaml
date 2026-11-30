@@ -33,6 +33,9 @@ appId: com.tashil.delegate.dev
 - tapOn: "البحث عن مندوب[\\s\\S]*"
 - inputText: "TAS-414"
 - hideKeyboard
+# TAS-601: «إضافة جزاء» is in the card's ⋮ menu.
+- tapOn:
+    id: "delegate_actions_menu"
 - tapOn: "إضافة جزاء"
 - extendedWaitUntil:
     visible: "[\\s\\S]*إضافة جزاء: Fake Delegate TAS-414[\\s\\S]*"

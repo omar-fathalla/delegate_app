@@ -5,6 +5,7 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/web/hr_system/delegate_subscription_requests_web.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:intl/intl.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -83,10 +84,8 @@ class _DelegateSubscriptionRequestsPageState
           widget.currentAdmin.role == UserRole.admin
               ? 'متابعة اعتمادات وطلبات المناديب'
               : 'طلبات تسجيل واشتراك المناديب',
-          style: const TextStyle(
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.bold,
-            fontSize: 14.5,
-            letterSpacing: -0.2,
           ),
         ),
         centerTitle: true,
@@ -342,15 +341,13 @@ class _DelegateSubscriptionRequestsPageState
       child: TextField(
         controller: _searchController,
         focusNode: _searchFocusNode,
-        style: TextStyle(
-          fontSize: 13.5,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
           fontWeight: FontWeight.w500,
           color: colorScheme.onSurface,
         ),
         decoration: InputDecoration(
           hintText: 'البحث باسم المندوب، الشركة، أو الهاتف...',
-          hintStyle: TextStyle(
-            fontSize: 12.5,
+          hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           ),
           prefixIcon: Icon(
@@ -400,8 +397,7 @@ class _DelegateSubscriptionRequestsPageState
           const SizedBox(width: 6),
           Text(
             'الإجمالي: $totalCount',
-            style: TextStyle(
-              fontSize: 12,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.primary,
             ),
@@ -463,8 +459,7 @@ class _DelegateSubscriptionRequestsPageState
             const SizedBox(height: 16),
             Text(
               title,
-              style: TextStyle(
-                fontSize: 16,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onSurface,
               ),
@@ -473,8 +468,7 @@ class _DelegateSubscriptionRequestsPageState
             const SizedBox(height: 6),
             Text(
               subtitle,
-              style: TextStyle(
-                fontSize: 12.5,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
@@ -494,7 +488,7 @@ class _DelegateSubscriptionRequestsPageState
                   });
                 },
                 icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('عرض جميع الطلبات', style: TextStyle(fontSize: 12.5)),
+                label: Text('عرض جميع الطلبات', style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
               ),
             ],
           ],
@@ -526,7 +520,7 @@ class _DelegateSubscriptionRequestsPageState
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           approve ? 'اعتماد تعديل الرقم القومي' : 'رفض تعديل الرقم القومي',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -557,7 +551,7 @@ class _DelegateSubscriptionRequestsPageState
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: approve ? Colors.green : Colors.red,
+              backgroundColor: approve ? TashilSemanticColors.of(context).success : Theme.of(context).colorScheme.error,
             ),
             onPressed: () {
               if (!approve && reasonController.text.trim().isEmpty) {
@@ -626,12 +620,12 @@ class _DelegateSubscriptionRequestsPageState
           children: [
             Icon(
               isDelete ? Icons.delete_forever_rounded : Icons.check_circle_rounded,
-              color: isDelete ? Colors.red : Colors.green,
+              color: isDelete ? Theme.of(context).colorScheme.error : TashilSemanticColors.of(context).success,
             ),
             const SizedBox(width: 8),
             Text(
               isDelete ? 'تأكيد حذف المندوب نهائياً' : 'تأكيد الاعتماد',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
             ),
           ],
         ),
@@ -653,7 +647,7 @@ class _DelegateSubscriptionRequestsPageState
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: isDelete ? Colors.red.shade700 : Colors.green,
+              backgroundColor: isDelete ? Theme.of(context).colorScheme.error : TashilSemanticColors.of(context).success,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(isDelete ? 'تأكيد الحذف النهائي' : 'اعتماد وتفعيل'),
@@ -754,11 +748,11 @@ class _DelegateSubscriptionRequestsPageState
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
-            const Icon(Icons.cancel_rounded, color: Colors.red),
+            Icon(Icons.cancel_rounded, color: Theme.of(context).colorScheme.error),
             const SizedBox(width: 8),
             Text(
               isDelete ? 'رفض طلب حذف المندوب' : 'رفض طلب المندوب',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
             ),
           ],
         ),
@@ -788,7 +782,7 @@ class _DelegateSubscriptionRequestsPageState
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             onPressed: () {
               if (reasonController.text.trim().isEmpty) {
                 AppSnackBar.showError(ctx, 'يرجى إدخال سبب الرفض');
@@ -892,8 +886,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: TextStyle(
-                        fontSize: 14.5,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
                       ),
@@ -936,7 +929,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             const SizedBox(height: 8),
                             Text(
                               'فشل تحميل الصورة',
-                              style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -963,19 +956,19 @@ class SubscriptionRequestListCard extends StatelessWidget {
     if (request.requestType == 'delete_delegate') {
       switch (request.status) {
         case SubscriptionRequestStatus.pending:
-          statusColor = Colors.red.shade700;
+          statusColor = Theme.of(context).colorScheme.error;
           break;
         case SubscriptionRequestStatus.approved:
-          statusColor = Colors.grey.shade600;
+          statusColor = Theme.of(context).colorScheme.onSurfaceVariant;
           break;
         case SubscriptionRequestStatus.rejected:
           statusColor = colorScheme.error;
           break;
         case SubscriptionRequestStatus.cancelled:
-          statusColor = Colors.grey.shade600;
+          statusColor = Theme.of(context).colorScheme.onSurfaceVariant;
           break;
         case SubscriptionRequestStatus.expired:
-          statusColor = Colors.orange.shade800;
+          statusColor = TashilSemanticColors.of(context).warning;
           break;
       }
     } else {
@@ -984,16 +977,16 @@ class SubscriptionRequestListCard extends StatelessWidget {
           statusColor = colorScheme.primary;
           break;
         case SubscriptionRequestStatus.approved:
-          statusColor = const Color(0xFF16A34A);
+          statusColor = TashilSemanticColors.of(context).success;
           break;
         case SubscriptionRequestStatus.rejected:
           statusColor = colorScheme.error;
           break;
         case SubscriptionRequestStatus.cancelled:
-          statusColor = Colors.grey.shade600;
+          statusColor = Theme.of(context).colorScheme.onSurfaceVariant;
           break;
         case SubscriptionRequestStatus.expired:
-          statusColor = Colors.orange.shade800;
+          statusColor = TashilSemanticColors.of(context).warning;
           break;
       }
     }
@@ -1029,10 +1022,10 @@ class SubscriptionRequestListCard extends StatelessWidget {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: Colors.red.shade50,
+                          color: Theme.of(context).colorScheme.errorContainer,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: Colors.red.shade300,
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
                         child: Row(
@@ -1040,16 +1033,15 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             Icon(
                               Icons.delete_forever_rounded,
                               size: 16,
-                              color: Colors.red.shade800,
+                              color: Theme.of(context).colorScheme.error,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'طلب حذف مندوب نهائياً من المنظومة',
-                                style: TextStyle(
-                                  fontSize: 12,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.red.shade900,
+                                  color: Theme.of(context).colorScheme.onErrorContainer,
                                 ),
                               ),
                             ),
@@ -1072,7 +1064,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 'طلب تجديد (${request.items.length} مندوب) • ${request.paymentStatus.arabicLabel} • يُعتمد تلقائياً بعد الدفع',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: colorScheme.onSurface),
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold, color: colorScheme.onSurface),
                               ),
                             ),
                           ],
@@ -1096,8 +1088,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 'طلب تعديل الرقم القومي: ${request.nationalId} إلى ${request.proposedNationalId}',
-                                style: TextStyle(
-                                  fontSize: 12,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colorScheme.onSurface,
                                 ),
@@ -1129,8 +1120,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 'طلب ربط بسلسلة إضافية: ${request.currentOrganizationName?.isNotEmpty == true ? request.currentOrganizationName! : "المنظمة الحالية"} ➔ ${request.organizationName}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colorScheme.primary,
                                 ),
@@ -1186,9 +1176,8 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             children: [
                               Text(
                                 request.fullName,
-                                style: const TextStyle(
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 14,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -1198,21 +1187,21 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                   const SizedBox(width: 4),
                                   Text(
                                     request.phoneNumber,
-                                    style: TextStyle(fontSize: 11.5, color: colorScheme.outline),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.outline),
                                   ),
                                   const SizedBox(width: 8),
                                   Icon(Icons.badge_rounded, size: 12, color: colorScheme.outline),
                                   const SizedBox(width: 4),
                                   Text(
                                     request.nationalId,
-                                    style: TextStyle(fontSize: 11.5, color: colorScheme.outline),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.outline),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${request.supervisorName} • $dateStr',
-                                style: TextStyle(fontSize: 10, color: colorScheme.outline),
+                                style: Theme.of(context).textTheme.labelSmall?.copyWith( color: colorScheme.outline),
                               ),
                             ],
                           ),
@@ -1229,23 +1218,22 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               decoration: BoxDecoration(
-                                color: Colors.red.shade50.withValues(alpha: 0.5),
+                                color: Theme.of(context).colorScheme.errorContainer,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.red.shade200),
+                                border: Border.all(color: Theme.of(context).colorScheme.error),
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(Icons.info_outline_rounded, size: 16, color: Colors.red.shade700),
+                                  Icon(Icons.info_outline_rounded, size: 16, color: Theme.of(context).colorScheme.error),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       request.rejectionReason != null && request.rejectionReason!.trim().isNotEmpty
                                           ? 'سبب طلب الحذف: ${request.rejectionReason}'
                                           : 'طلب حذف مقدم من المشرف بدون سبب إضافي',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.red.shade900,
+                                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                        color: Theme.of(context).colorScheme.onErrorContainer,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -1372,13 +1360,13 @@ class SubscriptionRequestListCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
                           color: request.requestType == 'delete_delegate'
-                              ? Colors.grey.shade100
-                              : const Color(0xFF16A34A).withValues(alpha: 0.12),
+                              ? Theme.of(context).colorScheme.surfaceContainerHigh
+                              : TashilSemanticColors.of(context).successContainer,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: request.requestType == 'delete_delegate'
-                                ? Colors.grey.shade300
-                                : const Color(0xFF16A34A).withValues(alpha: 0.25),
+                                ? Theme.of(context).colorScheme.outlineVariant
+                                : TashilSemanticColors.of(context).success.withValues(alpha: 0.4),
                           ),
                         ),
                         child: Row(
@@ -1389,8 +1377,8 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                   : Icons.check_circle_rounded,
                               size: 16,
                               color: request.requestType == 'delete_delegate'
-                                  ? Colors.grey.shade700
-                                  : const Color(0xFF16A34A),
+                                  ? Theme.of(context).colorScheme.onSurfaceVariant
+                                  : TashilSemanticColors.of(context).success,
                             ),
                             const SizedBox(width: 6),
                             Expanded(
@@ -1400,11 +1388,10 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                     : request.isNationalIdUpdateRequest
                                         ? 'تم اعتماد الرقم القومي الجديد${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
                                         : 'تم اعتماد وتفعيل المندوب بنجاح${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}!',
-                                style: TextStyle(
-                                  fontSize: 11.5,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   color: request.requestType == 'delete_delegate'
-                                      ? Colors.grey.shade800
-                                      : const Color(0xFF16A34A),
+                                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                                      : TashilSemanticColors.of(context).success,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -1431,8 +1418,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                 request.requestType == 'delete_delegate'
                                     ? 'تم رفض طلب الحذف: ${request.rejectionReason ?? "بدون سبب"}${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
                                     : 'تم رفض الطلب: ${request.rejectionReason ?? "بدون سبب"}${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   color: colorScheme.onErrorContainer,
                                   fontWeight: FontWeight.w600,
                                 ),
