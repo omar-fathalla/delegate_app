@@ -116,4 +116,24 @@ void main() {
     await tester.pump();
     expect(calls, 0);
   });
+
+  testWidgets('TAS-616: the disabled button opens by itself when the wait ends', (tester) async {
+    var now = DateTime(2027, 2, 10, 13, 0);
+    final opened = now.subtract(const Duration(minutes: 55));
+    var calls = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RequestPayNowButton(
+      request: _req({'paymentStatus': 'pending', 'paymobCheckout': {'createdAt': opened.toIso8601String()}}),
+      role: UserRole.admin,
+      onPay: () async => calls++,
+      now: () => now,
+    ))));
+    expect(find.byKey(const Key('request_pay_wait_r1')), findsOneWidget);
+    // Five minutes later (the server's checkout TTL is over) with no rebuild from outside.
+    now = now.add(const Duration(minutes: 5, seconds: 1));
+    await tester.pump(const Duration(minutes: 5, seconds: 1));
+    expect(find.byKey(const Key('request_pay_wait_r1')), findsNothing);
+    await tester.tap(find.text('ادفع الآن'));
+    await tester.pump();
+    expect(calls, 1);
+  });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
@@ -686,11 +688,15 @@ class RequestPayNowButton extends StatefulWidget {
     required this.request,
     required this.role,
     required this.onPay,
+    this.now = DateTime.now,
   });
 
   final DelegateSubscriptionRequest request;
   final UserRole role;
   final Future<void> Function() onPay;
+
+  /// The clock (tests move it on).
+  final DateTime Function() now;
 
   static const Set<UserRole> payerRoles = {UserRole.admin, UserRole.hr, UserRole.organizationAdmin};
 
@@ -709,6 +715,39 @@ class RequestPayNowButton extends StatefulWidget {
 class _RequestPayNowButtonState extends State<RequestPayNowButton> {
   bool _busy = false;
 
+  /// TAS-616 (review point 3): rebuilds when the open checkout's wait ends,
+  /// so the button opens by itself at the time it shows.
+  Timer? _reopen;
+
+  void _scheduleReopen() {
+    _reopen?.cancel();
+    _reopen = null;
+    final now = widget.now();
+    final until = widget.request.openCheckoutUntil(now);
+    if (until == null) return;
+    _reopen = Timer(until.difference(now) + const Duration(seconds: 1), () {
+      if (mounted) setState(_scheduleReopen);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleReopen();
+  }
+
+  @override
+  void didUpdateWidget(covariant RequestPayNowButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleReopen();
+  }
+
+  @override
+  void dispose() {
+    _reopen?.cancel();
+    super.dispose();
+  }
+
   Future<void> _pay() async {
     setState(() => _busy = true);
     try {
@@ -720,7 +759,7 @@ class _RequestPayNowButtonState extends State<RequestPayNowButton> {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = widget.now();
     if (!RequestPayNowButton.visibleFor(widget.request, widget.role, now)) {
       return const SizedBox.shrink();
     }

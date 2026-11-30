@@ -294,7 +294,11 @@ export function isRenewalCoverageExpired(quotedAt: Date, now: Date, periodCode?:
   return now.getTime() >= renewalCoverageExpiryAt(quotedAt, periodCode).getTime();
 }
 
-/** Default time a pending checkout / quote may wait for a Paymob webhook. */
+/**
+ * Default time a pending checkout / quote may wait for a Paymob webhook.
+ * TAS-616: the app waits the same 60 minutes before it offers a new checkout
+ * (`DelegateSubscriptionRequest.paymobCheckoutTtl`): change both together.
+ */
 export const DEFAULT_CHECKOUT_TTL_MINUTES = 60;
 export const CHECKOUT_IN_PROGRESS_SECONDS = 20;
 

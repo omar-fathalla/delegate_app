@@ -1422,14 +1422,24 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "failed";
     }
+    // The quote before this payment puts paymentStatus back to pending: the
+    // earlier refund / void is known by its own mark (reversal), or (TAS-616,
+    // Grok point 3: refunds written by the #717 code, before the mark existed)
+    // by a laterPaymobEvent of kind refund / void that was a full one (a
+    // partial or foreign one is written with partial: true and never unpaid
+    // the request; TAS-616 review point 2).
+    const later = (data.laterPaymobEvent && typeof data.laterPaymobEvent === "object")
+      ? data.laterPaymobEvent as Data : null;
+    const legacyReversal = later && (str(later.kind) === "refund" || str(later.kind) === "void") &&
+      later.partial !== true ? later : null;
+    const reversalMark = (data.reversal && typeof data.reversal === "object") ? data.reversal as Data : legacyReversal;
     if (rejectReason !== "" && rejectReason !== "already_paid") {
       history(false, rejectReason);
       tx.update(reqRef, {
         paymentStatus: "failed", paymob, paymentError: rejectReason, needsReview: true, updatedAt: ts,
         // TAS-616 (Grok point 1): a refused payment after a refund keeps a
         // mark next to the reversal (its money is in paymob_superseded_payments).
-        ...(p.success && data.reversal && typeof data.reversal === "object"
-          ? {refusedAfterReversal: true} : {}),
+        ...(p.success && reversalMark ? {refusedAfterReversal: true} : {}),
       });
       // TAS-588 (Grok point 2): the money was taken: its refund record lands
       // with the payment event, so a failed alert can never lose it.
@@ -1437,14 +1447,6 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "rejected";
     }
-    // The quote before this payment puts paymentStatus back to pending: the
-    // earlier refund / void is known by its own mark (reversal), or (TAS-616,
-    // Grok point 3: refunds written by the #717 code, before the mark existed)
-    // by a laterPaymobEvent of kind refund / void.
-    const later = (data.laterPaymobEvent && typeof data.laterPaymobEvent === "object")
-      ? data.laterPaymobEvent as Data : null;
-    const legacyReversal = later && (str(later.kind) === "refund" || str(later.kind) === "void") ? later : null;
-    const reversalMark = (data.reversal && typeof data.reversal === "object") ? data.reversal as Data : legacyReversal;
     const hadReversal = wasReversed || reversalMark !== null;
     const isRenewal = str(req.get("requestType")) === REQUEST_TYPE_RENEWAL;
     const stealsCoverage = periodCode && uids.length && covs.some((s) => !canClaimCoverage(s, p.requestId));
