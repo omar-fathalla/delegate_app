@@ -5,11 +5,12 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/web/hr_system/delegate_subscription_requests_web.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
-import 'package:delegate_app/core/widgets/tashil_button_group.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/subscription_request_status_widgets.dart';
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
@@ -247,44 +248,30 @@ class _DelegateSubscriptionRequestsPageState
     final searchWidget = _buildSearchField(colorScheme);
     final countBadge = _buildSummaryCountBadge(colorScheme, totalCount);
 
-    final statusButtonGroup = TashilConnectedButtonGroup<SubscriptionRequestStatus?>(
-      height: 44.0,
-      width: isWide ? null : double.infinity,
-      isScrollable: false,
-      selectedValue: _statusFilter,
-      onSelected: (val) => setState(() => _statusFilter = val),
+    // TAS-601: the kit's connected ButtonGroup (C-06) for the 4 exclusive
+    // status filters; counts in the labels, Western digits.
+    final statusButtonGroup = ButtonGroup<SubscriptionRequestStatus?>(
+      key: const Key('subscription_requests_status_group'),
+      variant: ButtonGroupVariant.connected,
+      expand: !isWide,
+      selected: {_statusFilter},
+      onSelectionChanged: (val) => setState(() => _statusFilter = val.first),
       items: [
-        TashilConnectedButtonItem<SubscriptionRequestStatus?>(
+        ButtonGroupItem<SubscriptionRequestStatus?>(
           value: null,
-          label: 'الكل',
-          count: totalCount,
-          icon: Icons.filter_list_rounded,
-          activeColor: colorScheme.primary,
-          activeForegroundColor: colorScheme.onPrimary,
+          label: 'الكل ${Bidi.ltr('$totalCount')}',
         ),
-        TashilConnectedButtonItem<SubscriptionRequestStatus?>(
+        ButtonGroupItem<SubscriptionRequestStatus?>(
           value: SubscriptionRequestStatus.pending,
-          label: 'قيد الانتظار',
-          count: pendingCount,
-          icon: Icons.hourglass_top_rounded,
-          activeColor: colorScheme.primary,
-          activeForegroundColor: colorScheme.onPrimary,
+          label: 'قيد الانتظار ${Bidi.ltr('$pendingCount')}',
         ),
-        TashilConnectedButtonItem<SubscriptionRequestStatus?>(
+        ButtonGroupItem<SubscriptionRequestStatus?>(
           value: SubscriptionRequestStatus.approved,
-          label: 'المعتمدة',
-          count: approvedCount,
-          icon: Icons.verified_rounded,
-          activeColor: colorScheme.primary,
-          activeForegroundColor: colorScheme.onPrimary,
+          label: 'المعتمدة ${Bidi.ltr('$approvedCount')}',
         ),
-        TashilConnectedButtonItem<SubscriptionRequestStatus?>(
+        ButtonGroupItem<SubscriptionRequestStatus?>(
           value: SubscriptionRequestStatus.rejected,
-          label: 'المرفوضة',
-          count: rejectedCount,
-          icon: Icons.cancel_rounded,
-          activeColor: colorScheme.primary,
-          activeForegroundColor: colorScheme.onPrimary,
+          label: 'المرفوضة ${Bidi.ltr('$rejectedCount')}',
         ),
       ],
     );
