@@ -25,6 +25,10 @@ appId: com.tashil.delegate.dev
     timeout: 30000
 
 # Same day again: refused before saving (overlap, TAS-370).
+# TAS-639: «طلب جديد» is tapped while the «أُرسل طلبك…» snackbar is still
+# shown. Since TAS-619 the FAB sits on the shell Scaffold, so the snackbar
+# shows above it instead of over it; this tap fails again if it comes back.
+- assertVisible: ".*طلبك إلى المشرف وهو قيد المراجعة.*"
 - runFlow:
     file: ../subflows/open-new-request.yaml
 - tapOn: "نوع الطلب.*"
@@ -44,6 +48,14 @@ appId: com.tashil.delegate.dev
       visible: "تجاهل"
     commands:
       - tapOn: "تجاهل"
+# TAS-639: the overlap refusal is a snackbar too (leaveOverlapExists, it
+# replaces «أُرسل طلبك…») and stays until closed (TAS-593); close it now so
+# it does not sit on the list while the filters and the details page are
+# checked.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*عندك إجازة في الأيام دي.*"
 
 # Filters.
 - tapOn: "معلّق.*"
