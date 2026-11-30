@@ -1,10 +1,12 @@
 appId: com.tashil.delegate.dev
 ---
 # TAS-350: delegates open a modal navigation rail whose items read
-# "<label>" plus a tab position line; staff keep the popup menu.
+# "<label>" plus a tab position line; staff open a menu too (a
+# NavigationDrawer for the company supervisor since TAS-657).
 # TAS-549: wait for «الملف الشخصي», the first item for every role
 # (main_screen.dart / admin_main_screen.dart). «الإعدادات» is the last one and
-# can be below the fold on the staff menu; tap it with tap-main-menu-item.yaml.
+# can be below the fold on the staff menu; tap it with tap-main-menu-item.yaml
+# (assert-main-menu-item.yaml to only check it).
 # «الملف الشخصي» is also the profile page title: call this only once that page
 # is closed (wait-for-main-menu-button.yaml first), or the tap is skipped.
 # Opens the header menu and waits for its items. Right after login (or a pop)
