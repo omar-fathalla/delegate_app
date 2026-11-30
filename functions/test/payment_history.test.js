@@ -367,6 +367,43 @@ describe("company payment history (webhook + checkout)", () => {
     assert.equal(history.refundedTotal({x: {kind: "payment", amountCents: 999}}), 0);
   });
 
+  it("TAS-635: a second, larger cumulative callback on a superseded payment raises the refunded amount", async () => {
+    await checkout(db, A1);
+    await checkout(db, A2);
+    await webhook(db, {id: 3801}, A1);
+    await webhook(db, {id: 3801, is_refunded: true, refunded_amount_cents: 10000}, A1);
+    let e = await entry(db, A1);
+    assert.equal(e.status, "superseded");
+    assert.equal(e.refundedAmountCents, 10000);
+    await webhook(db, {id: 3801, is_refunded: true, refunded_amount_cents: 20000}, A1);
+    e = await entry(db, A1);
+    assert.equal(e.refundedAmountCents, 20000);
+    // A smaller or equal one changes nothing.
+    await webhook(db, {id: 3801, is_refunded: true, refunded_amount_cents: 15000}, A1);
+    assert.equal((await entry(db, A1)).refundedAmountCents, 20000);
+  });
+
+  it("TAS-635: an entry refunded before TAS-614 (no reversalCents) never goes down", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3811});
+    const ref = db.collection(history.PAYMENT_HISTORY).doc(`${REQ}_${A1}`);
+    const cur = (await ref.get()).data();
+    await ref.set({...cur, refundedAmountCents: 30000,
+      transactions: {...cur.transactions, "3810__refund": {kind: "refund", amountCents: 30000, currency: "EGP"}}});
+    await webhook(db, refundChild(3812, 3811, 5000));
+    assert.equal((await entry(db)).refundedAmountCents, 30000);
+  });
+
+  it("TAS-635: two partial refunds that add up to the payment keep it paid with the full amount refunded", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3821});
+    await webhook(db, refundChild(3822, 3821, 20000));
+    await webhook(db, refundChild(3823, 3821, CENTS - 20000));
+    const e = await entry(db);
+    assert.equal(e.status, "paid");
+    assert.equal(e.refundedAmountCents, CENTS);
+  });
+
   it("a failure on an older attempt is written on that attempt", async () => {
     await checkout(db, A1);
     await checkout(db, A2);

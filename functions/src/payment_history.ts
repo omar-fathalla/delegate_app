@@ -186,7 +186,27 @@ export function foldHistoryEvent(
   const txs = (prev?.transactions && typeof prev.transactions === "object")
     ? prev.transactions as Data
     : {};
-  if (ev.kind === "transaction" && txs[ev.txId]) return null;
+  if (ev.kind === "transaction" && txs[ev.txId]) {
+    // TAS-635: a cumulative callback on the original transaction can come
+    // again with a LARGER refunded_amount_cents (after another partial
+    // refund). Raise the stored amount; anything else seen before is a no-op.
+    // On the main path the TAS-586 event key `{txId}__refund` stops a second
+    // cumulative callback earlier, so there the child callbacks (one refund
+    // each) are the source of the amount.
+    const seen = txs[ev.txId] as Data;
+    const cents = Number(ev.reversalCents) || 0;
+    if (!(ev.cumulativeReversal && seen && seen.cumulative && cents > (Number(seen.reversalCents) || 0))) {
+      return null;
+    }
+    const transactions = {...txs, [ev.txId]: {...seen, reversalCents: cents, at: Timestamp.fromDate(ev.at)}};
+    return {
+      ...base,
+      status: str(prev?.status) || "pending",
+      transactions,
+      refundedAmountCents: Math.max(Number(prev?.refundedAmountCents) || 0, refundedTotal(transactions)),
+      updatedAt: Timestamp.fromDate(now),
+    };
+  }
   const status = nextHistoryStatus(prevStatus, ev);
   const out: Data = {
     ...base,
@@ -243,7 +263,9 @@ export function foldHistoryEvent(
   }
   if (ev.kind === "transaction" && (ev.isRefunded || ev.isVoided) &&
       typeof ev.reversalCents === "number" && ev.reversalCents > 0) {
-    out.refundedAmountCents = refundedTotal(out.transactions as Data);
+    // TAS-635: never lower it. Entries refunded before TAS-614 have the
+    // amount but no reversalCents inside transactions.
+    out.refundedAmountCents = Math.max(Number(prev?.refundedAmountCents) || 0, refundedTotal(out.transactions as Data));
   }
   if (prev && status === prevStatus && ev.kind !== "transaction") return null;
   return out;

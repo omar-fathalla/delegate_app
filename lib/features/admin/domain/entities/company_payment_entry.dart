@@ -113,8 +113,20 @@ class CompanyPaymentEntry {
   /// Refunded so far (TAS-614): a partial refund keeps the status `paid`.
   final int refundedPiastres;
 
+  /// Refunded in full by several partial refunds while the status stays
+  /// paid (TAS-586 counts one refund at a time; see TAS-636). TAS-635.
+  bool get fullyRefundedInParts =>
+      refundedPiastres > 0 &&
+      amountPiastres > 0 &&
+      refundedPiastres >= amountPiastres &&
+      (status == CompanyPaymentStatus.paid ||
+          status == CompanyPaymentStatus.superseded ||
+          status == CompanyPaymentStatus.underReview);
+
+  /// Refunded in part (less than was paid). TAS-635.
   bool get partlyRefunded =>
       refundedPiastres > 0 &&
+      refundedPiastres < amountPiastres &&
       (status == CompanyPaymentStatus.paid ||
           status == CompanyPaymentStatus.superseded ||
           status == CompanyPaymentStatus.underReview);

@@ -6,8 +6,8 @@ const {describe, test, before, after, beforeEach} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertFails, assertSucceeds} = require("./_rules_testing");
-const {collection, doc, getDoc, getDocs, query, where, orderBy, limit, setDoc, updateDoc, deleteDoc} =
-  require("firebase/firestore");
+const {collection, doc, getDoc, getDocs, query, where, orderBy, limit, setDoc, updateDoc, deleteDoc,
+  getAggregateFromServer, sum, count} = require("firebase/firestore");
 
 const PROJECT_ID = "demo-payment-history";
 const C1 = "co1";
@@ -112,6 +112,25 @@ describe("company_payment_history rules", () => {
     await assertFails(getDoc(doc(forged(), "company_payment_history/c1_a")));
     await assertFails(getDoc(doc(forgedCompany(), "company_payment_history/c1_a")));
     await assertFails(listCompany(forgedCompany(), C1));
+  });
+
+  // TAS-635: the page summary is an AggregateQuery (count + sums).
+  const summaryOf = (db, co) => getAggregateFromServer(
+    query(
+      collection(db, "company_payment_history"),
+      where("companyUID", "==", co),
+      where("status", "==", "paid"),
+      where("periodCode", "==", "2027_H1"),
+    ),
+    {n: count(), paid: sum("amountCents"), refunded: sum("refundedAmountCents")},
+  );
+
+  test("the period summary aggregate passes for the company's own staff only", async () => {
+    await assertSucceeds(summaryOf(companyAdmin(), C1));
+    await assertSucceeds(summaryOf(hr(), C1));
+    await assertFails(summaryOf(companyAdmin(), C2));
+    await assertFails(summaryOf(otherSup(), C1));
+    await assertFails(summaryOf(delegate(), C1));
   });
 
   test("no client writes, not even super admin", async () => {

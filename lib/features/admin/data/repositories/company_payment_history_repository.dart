@@ -15,8 +15,9 @@ class CompanyPaymentPage {
 }
 
 /// TAS-591: reads `company_payment_history` for one company. Every query
-/// filters `companyUID` (the rules refuse anything else), and the results are
-/// filtered again in memory so no other company's record can ever show.
+/// filters `companyUID` (the rules refuse anything else). The pages are also
+/// filtered again in memory; the period summary is an AggregateQuery, so it
+/// relies on the query filter and the rules alone (TAS-635).
 class CompanyPaymentHistoryRepository {
   CompanyPaymentHistoryRepository({
     FirebaseFirestore? firestore,
