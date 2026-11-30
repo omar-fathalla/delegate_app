@@ -202,6 +202,32 @@ void main() {
     expect((box.decoration as BoxDecoration).color, cs.primary);
   });
 
+  testWidgets('quick access titles fit at 360dp with text scale 1.3', (t) async {
+    _size(t, const Size(360, 2000));
+    await t.pumpWidget(MediaQuery(
+      data: const MediaQueryData(
+        size: Size(360, 2000),
+        textScaler: TextScaler.linear(1.3),
+      ),
+      child: _app(AdminHomeScreen(adminDelegate: sup)),
+    ));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(t.takeException(), isNull);
+    for (final title in ['طلبات المناديب', 'أذونات التصوير', 'تقارير الصور']) {
+      final text = find.text(title);
+      expect(text, findsOneWidget);
+      final painter = TextPainter(
+        text: TextSpan(text: title, style: t.widget<Text>(text).style),
+        textDirection: TextDirection.rtl,
+        textScaler: const TextScaler.linear(1.3),
+        maxLines: 2,
+      )..layout(maxWidth: t.getSize(text).width);
+      expect(painter.didExceedMaxLines, isFalse, reason: '$title is cut');
+    }
+  });
+
   for (final web in [false, true]) {
     testWidgets('hero dark mode uses primaryContainer with readable contrast (web=$web)', (t) async {
       if (web) WebRuntimePolicy.debugIsWebOverride = true;
