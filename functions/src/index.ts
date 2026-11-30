@@ -334,6 +334,7 @@ export {stampDelegateSource} from "./stamp_delegate_source";
 export {setDelegateHold} from "./set_delegate_hold";
 export {supervisorReuploadDelegateDocument} from "./supervisor_delegate_doc_reupload";
 export {privilegedReuploadDelegateDocument} from "./privileged_delegate_doc_reupload";
+export {reviewDocReuploadRequest, remindPendingDocReuploads} from "./doc_reupload_request";
 export {approveDelegateDocuments} from "./approve_delegate_documents";
 export {ensureStorageUploadIntent} from "./storage_upload_intent";
 export {
