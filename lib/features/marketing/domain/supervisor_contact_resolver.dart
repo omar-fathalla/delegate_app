@@ -52,15 +52,37 @@ Future<SupervisorContact> resolveSupervisorContact(
   required String companyUID,
   String? supervisorUid,
   String? createdBy,
+  String? delegateUid,
 }) async {
   final org = organizationUID.trim();
   final co = companyUID.trim();
-  final ids = <String>{
-    if (_text(supervisorUid) != null) _text(supervisorUid)!,
-    if (_text(createdBy) != null) _text(createdBy)!,
-  };
+  // TAS-612 review 3: the marketing list may come from the local profile
+  // cache, which keeps no supervisorUid / createdBy. Then read them from the
+  // delegate's own doc (marketing of the chain may read it,
+  // nestedDelegateStaffReadOk), so the supervisor's admins doc is found by
+  // id and not taken for «another admin».
+  var supId = _text(supervisorUid);
+  var createdId = _text(createdBy);
+  final delegateId = _text(delegateUid);
+  if (supId == null && delegateId != null && org.isNotEmpty && co.isNotEmpty) {
+    try {
+      final d =
+          (await firestore
+                  .collection('organizations')
+                  .doc(org)
+                  .collection('companies')
+                  .doc(co)
+                  .collection('delegates')
+                  .doc(delegateId)
+                  .get())
+              .data();
+      supId = _text(d?['supervisorUid']);
+      createdId ??= _text(d?['createdBy']);
+    } catch (_) {}
+  }
+  final ids = <String>{?supId, ?createdId};
   String? name;
-  final sup = _text(supervisorUid);
+  final sup = supId;
 
   if (org.isNotEmpty && co.isNotEmpty) {
     final admins = firestore
@@ -95,7 +117,7 @@ Future<SupervisorContact> resolveSupervisorContact(
     } catch (_) {}
   }
 
-  final created = _text(createdBy);
+  final created = createdId;
   if (created != null) {
     try {
       final c = _fromData(
@@ -127,4 +149,104 @@ Future<SupervisorContact> resolveSupervisorContact(
     } catch (_) {}
   }
   return SupervisorContact(name: name, isSupervisor: true);
+}
+
+/// What the «اتصال بمشرف المندوب» sheet shows: a name and a phone that always
+/// belong to the same person (TAS-612 review 3).
+class SupervisorContactView {
+  const SupervisorContactView({
+    this.name,
+    this.phone,
+    this.isOwnSupervisor = true,
+  });
+
+  final String? name;
+  final String? phone;
+
+  /// False when [phone] is another admin's of the company, so the sheet must
+  /// not call them the delegate's supervisor.
+  final bool isOwnSupervisor;
+
+  bool get hasPhone => (phone ?? '').trim().isNotEmpty;
+}
+
+/// Keys the screen caches the view under on the attendance record.
+const kSupervisorNameKey = 'supervisorName';
+const kSupervisorPhoneKey = 'supervisorPhone';
+const kSupervisorIsOwnKey = 'supervisorIsOwn';
+
+/// Pure merge of what the record already has (the delegate's own
+/// `supervisorPhone`/`supervisorName`, or an earlier tap's cache) with what
+/// [resolved] found. A phone on the record is the delegate's own supervisor's
+/// unless an earlier tap cached `supervisorIsOwn: false` with it.
+SupervisorContactView mergeSupervisorContact({
+  String? recordName,
+  String? recordPhone,
+  bool? recordIsOwn,
+  SupervisorContact? resolved,
+}) {
+  final name = _text(recordName);
+  final phone = _text(recordPhone);
+  if (phone != null) {
+    return SupervisorContactView(
+      name: name,
+      phone: phone,
+      isOwnSupervisor: recordIsOwn ?? true,
+    );
+  }
+  if (resolved != null && resolved.hasPhone) {
+    if (resolved.isSupervisor) {
+      return SupervisorContactView(
+        name: name ?? _text(resolved.name),
+        phone: _text(resolved.phone),
+      );
+    }
+    // Another admin: their own name or none, never the supervisor's.
+    return SupervisorContactView(
+      name: _text(resolved.name),
+      phone: _text(resolved.phone),
+      isOwnSupervisor: false,
+    );
+  }
+  return SupervisorContactView(name: name ?? _text(resolved?.name));
+}
+
+/// Writes [view] onto [record] as one pair, so a second tap shows the same
+/// name, phone and role (a missing name is removed, not left from before).
+void cacheSupervisorContact(
+  Map<String, dynamic> record,
+  SupervisorContactView view,
+) {
+  if (!view.hasPhone) return;
+  record[kSupervisorPhoneKey] = view.phone;
+  record[kSupervisorIsOwnKey] = view.isOwnSupervisor;
+  if (view.name != null) {
+    record[kSupervisorNameKey] = view.name;
+  } else {
+    record.remove(kSupervisorNameKey);
+  }
+}
+
+/// [mergeSupervisorContact] fed from an attendance [record] (and its
+/// `delegateData`). Once a tap cached the pair (`supervisorIsOwn` present),
+/// the record's own name wins, so a removed name is not taken back from
+/// `delegateData`.
+SupervisorContactView supervisorContactForRecord(
+  Map<String, dynamic> record, {
+  Map<String, dynamic>? delegateData,
+  SupervisorContact? resolved,
+}) {
+  final cached = record.containsKey(kSupervisorIsOwnKey);
+  final recordName = cached
+      ? record[kSupervisorNameKey] as String?
+      : (record[kSupervisorNameKey] as String? ??
+            delegateData?['supervisorName'] as String?);
+  return mergeSupervisorContact(
+    recordName: recordName,
+    recordPhone:
+        record[kSupervisorPhoneKey] as String? ??
+        delegateData?['supervisorPhone'] as String?,
+    recordIsOwn: record[kSupervisorIsOwnKey] as bool?,
+    resolved: resolved,
+  );
 }

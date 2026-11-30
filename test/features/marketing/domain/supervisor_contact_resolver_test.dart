@@ -129,4 +129,24 @@ void main() {
     );
     expect(c.hasPhone, isFalse);
   });
+
+  test('no supervisorUid on the record: read from the delegate doc', () async {
+    // TAS-612 review 3: the marketing list from the local profile cache has
+    // no supervisorUid; the delegate doc has it.
+    await fs.doc('organizations/$org/companies/$co/delegates/d1').set({
+      'supervisorUid': 'sup1',
+      'createdBy': 'hr-web-fake-accounts',
+    });
+    await fs.doc(admins('sup1')).set({'phone': '01000000014', 'name': 'مشرف'});
+    await fs.doc(admins('a0')).set({'phone': '01000000099', 'name': 'أدمن'});
+    final c = await resolveSupervisorContact(
+      fs,
+      organizationUID: org,
+      companyUID: co,
+      delegateUid: 'd1',
+    );
+    expect(c.phone, '01000000014');
+    expect(c.name, 'مشرف');
+    expect(c.isSupervisor, isTrue);
+  });
 }

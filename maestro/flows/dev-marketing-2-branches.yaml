@@ -78,6 +78,20 @@ appId: com.tashil.delegate.dev
     file: ../subflows/dismiss-snackbar.yaml
     env:
       MESSAGE: "تم نسخ رقم المشرف إلى الحافظة"
+# TAS-612 review 3: a second tap is answered from the cache; the same
+# number and the same role label as the first one.
+- tapOn: "اتصال بمشرف المندوب"
+- extendedWaitUntil:
+    visible: "الاتصال بمشرف المندوب"
+    timeout: 30000
+- assertVisible: ".*010000000(05|14).*"
+- assertVisible: "مشرف الشركة"
+- tapOn:
+    text: "إغلاق"
+    index: 0
+- extendedWaitUntil:
+    notVisible: "الاتصال بمشرف المندوب"
+    timeout: 10000
 - waitForAnimationToEnd
 
 # Delegate row opens the read-only attendance history. TAS-410: a seeded

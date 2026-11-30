@@ -1911,15 +1911,14 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     final String companyUID = record['companyUID'] as String? ?? '';
     final delegateData = record['delegateData'] as Map<String, dynamic>?;
 
-    String? supName =
-        record['supervisorName'] as String? ??
-        delegateData?['supervisorName'] as String?;
-    String? supPhone =
-        record['supervisorPhone'] as String? ??
-        delegateData?['supervisorPhone'] as String?;
+    // TAS-612 review 3: the name, phone and role are merged and cached as
+    // one pair (supervisorContactForRecord / cacheSupervisorContact), so a
+    // second tap never shows the supervisor's name beside another admin's
+    // number.
+    var view = supervisorContactForRecord(record, delegateData: delegateData);
 
     // If supervisor phone is not directly present, resolve it dynamically
-    if (supPhone == null || supPhone.trim().isEmpty) {
+    if (!view.hasPhone) {
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -1943,21 +1942,16 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                   as String?,
           createdBy:
               (record['createdBy'] ?? delegateData?['createdBy']) as String?,
+          delegateUid:
+              (record['delegateId'] ?? delegateData?['uid']) as String?,
         );
-        if (contact.hasPhone) supPhone = contact.phone;
-        // TAS-612 review: another admin's number goes with that admin's
-        // name (or the generic «مشرف {الشركة}»), never the supervisor's.
-        if (contact.hasPhone && !contact.isSupervisor) {
-          supName = contact.name;
-        } else {
-          supName ??= contact.name;
-        }
-
-        // Cache for subsequent taps
-        if (supPhone != null && supPhone.isNotEmpty) {
-          record['supervisorPhone'] = supPhone;
-          if (supName != null) record['supervisorName'] = supName;
-        }
+        view = supervisorContactForRecord(
+          record,
+          delegateData: delegateData,
+          resolved: contact,
+        );
+        // Cache for subsequent taps (name, phone and role together).
+        cacheSupervisorContact(record, view);
       } catch (_) {
       } finally {
         if (context.mounted) Navigator.of(context).pop();
@@ -1966,6 +1960,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
     if (!context.mounted) return;
 
+    final supName = view.name;
     _showSupervisorModal(
       context: context,
       delegateName: delegateName,
@@ -1973,7 +1968,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       supervisorName: (supName != null && supName.isNotEmpty)
           ? supName
           : (companyName.isNotEmpty ? 'مشرف $companyName' : 'مشرف المندوب'),
-      supervisorPhone: supPhone,
+      supervisorPhone: view.phone,
     );
   }
 
@@ -2008,7 +2003,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-
               // Header Avatar & Titles
               Row(
                 children: [
