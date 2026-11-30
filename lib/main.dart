@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/features/photo_permission/presentation/pages/delegate_camera_capture_screen.dart';
 import 'package:delegate_app/core/logging/release_log_guard.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
@@ -181,7 +182,10 @@ void main() async {
   // Set up notification tap handler for navigation
   // TAS-584: tasks open /tasks/<id> (go); a photo-permission push opens the
   // screen the signed-in role reviews it on (push, so back returns home).
+  // TAS-597: a late or repeated tap must not open over a newer one.
+  final pushTapGuard = PushTapGuard();
   PushNotificationService.onNotificationTap = (data) async {
+    final ticket = pushTapGuard.begin();
     final target = await resolvePushTarget(
       data,
       viewer: () => viewerFromContext(
@@ -190,11 +194,36 @@ void main() async {
       loadPermission: loadPhotoPermissionForPush,
     );
     if (target == null) return;
+    if (!pushTapGuard.shouldOpen(ticket)) {
+      debugPrint('Notification tapped: dropped (late or repeated)');
+      return;
+    }
     debugPrint('Notification tapped: opening $target');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
         if (target.push) {
-          appRouter.push(target.location, extra: target.extra);
+          // The top page: after `push`, `uri` still reports the base route.
+          final top = DelegateCameraCaptureScreen.topSnapshot();
+          switch (pushOpenFor(
+            topPagePath(appRouter),
+            target,
+            topPermissionId: top?.permissionId,
+            topHasUnsentPhotos: top?.hasUnsentPhotos ?? false,
+          )) {
+            case PushOpen.none:
+              return;
+            case PushOpen.replace:
+              appRouter.pushReplacement(target.location, extra: target.extra);
+            case PushOpen.push:
+              appRouter.push(target.location, extra: target.extra);
+          }
+          if (target.permissionNotLoaded) {
+            final ctx = appRouter.routerDelegate.navigatorKey.currentContext;
+            final l10n = ctx == null ? null : AppLocalizations.of(ctx);
+            if (ctx != null && l10n != null) {
+              showTashilSnackBar(ctx, l10n.photoRequestNotLoaded);
+            }
+          }
         } else {
           appRouter.go(target.location, extra: target.extra);
         }

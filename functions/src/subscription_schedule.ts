@@ -7,7 +7,8 @@ import {
   expireAbandonedRenewals,
   finalizeRenewalOnStatusChange,
 } from "./subscription_jobs";
-import {TIME_ZONE} from "./subscription_logic";
+import {TIME_ZONE, checkoutTtlMs} from "./subscription_logic";
+import {closeOpenHistoryForRequest, expireStaleHistoryAttempts} from "./payment_history";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
@@ -65,8 +66,12 @@ export const expireAbandonedSubscriptionRenewals = functions
   .pubsub.schedule("10 0 * * *")
   .timeZone(TIME_ZONE)
   .onRun(async () => {
-    const res = await expireAbandonedRenewals(admin.firestore(), new Date());
-    console.log(JSON.stringify({event: "expire_abandoned_renewals", ...res}));
+    const now = new Date();
+    const res = await expireAbandonedRenewals(admin.firestore(), now);
+    // TAS-591: also close open history attempts of any request type
+    // (new_delegate checkouts never reach the renewal-only expiry).
+    const historyExpired = await expireStaleHistoryAttempts(admin.firestore(), now, checkoutTtlMs());
+    console.log(JSON.stringify({event: "expire_abandoned_renewals", ...res, historyExpired}));
     return null;
   });
 
@@ -78,12 +83,19 @@ export const finalizeSubscriptionRenewalOnStatus = functions
   .region("us-central1")
   .firestore.document("delegate_requests/{requestId}")
   .onUpdate(async (change) => {
-    await finalizeRenewalOnStatusChange(
-      admin.firestore(),
-      change.after.id,
-      (change.before.data() || {}) as Record<string, unknown>,
-      (change.after.data() || {}) as Record<string, unknown>,
-    );
+    const before = (change.before.data() || {}) as Record<string, unknown>;
+    const after = (change.after.data() || {}) as Record<string, unknown>;
+    await finalizeRenewalOnStatusChange(admin.firestore(), change.after.id, before, after);
+    // TAS-591: a rejected / cancelled request (any type, new_delegate too)
+    // closes its open payment-history attempt. Paid ones are never touched.
+    const status = String(after.status || "");
+    if ((status === "rejected" || status === "cancelled") && String(before.status || "") !== status) {
+      await closeOpenHistoryForRequest(
+        admin.firestore(),
+        change.after.id,
+        status === "rejected" ? "staff_rejected" : "cancelled",
+      );
+    }
     return null;
   });
 

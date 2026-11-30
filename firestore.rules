@@ -4243,6 +4243,21 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // TAS-591: the company's Paymob payment history. Owned by the company, so
+    // any supervisor / company admin / HR of that company reads it, whoever
+    // paid. Role and company come from the ID-token claims only (TAS-23): the
+    // users doc is not proof. A list must filter companyUID == the caller's
+    // claim. Written by the Admin SDK only (payment_history.ts).
+    match /company_payment_history/{entryId} {
+      allow read: if signedIn() && (
+        rawClaim('role') in superAdminRoleList()
+        || rawClaim('role') in techRoleList()
+        || ((rawClaim('role') in companyAdminRoles() || rawClaim('role') in hrRoles())
+          && rawClaim('companyId') != ''
+          && rawClaim('companyId') == resource.data.companyUID));
+      allow create, update, delete: if false;
+    }
+
     // TrustedTimeService writes a serverTimestamp probe, then reads it
     // back. Signed-in clients may only touch this one doc and the probe field.
     match /_system_metadata/{docId} {

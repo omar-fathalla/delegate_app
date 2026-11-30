@@ -2288,6 +2288,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get viewPhotoRequest => 'عرض الطلب';
 
   @override
+  String get photoRequestNotLoaded =>
+      'لم نتمكن من تحميل الطلب الآن. اختره من القائمة.';
+
+  @override
   String get photoRequestNotOpen => 'لا يمكن فتح هذا الطلب للتصوير الآن.';
 
   @override

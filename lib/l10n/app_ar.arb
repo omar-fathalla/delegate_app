@@ -1671,6 +1671,7 @@
   "markAsRead": "تحديد كمقروء",
   "viewTask": "عرض المهمة",
   "viewPhotoRequest": "عرض الطلب",
+  "photoRequestNotLoaded": "لم نتمكن من تحميل الطلب الآن. اختره من القائمة.",
   "photoRequestNotOpen": "لا يمكن فتح هذا الطلب للتصوير الآن.",
   "updateAppNow": "حدّث الآن",
   "justNow": "الآن",

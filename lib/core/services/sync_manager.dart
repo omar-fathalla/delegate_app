@@ -50,7 +50,15 @@ const int kPhotoSyncMaxAttempts = 5;
 /// True when retrying will not help (rules refused, bad data), so the
 /// attempt counts toward [kPhotoSyncMaxAttempts].
 bool photoSyncErrorCounts(Object error) {
-  const refusals = {'permission-denied', 'invalid-argument', 'failed-precondition', 'not-found'};
+  // TAS-554 review: Storage refuses an upload with `unauthorized`
+  // (Firestore says `permission-denied`); both are final.
+  const refusals = {
+    'permission-denied',
+    'unauthorized',
+    'invalid-argument',
+    'failed-precondition',
+    'not-found',
+  };
   if (error is FirebaseException) return refusals.contains(error.code);
   // TAS-554: uploadPhoto turns a FirebaseException into a failure; before,
   // the code was lost and a refused row retried forever.

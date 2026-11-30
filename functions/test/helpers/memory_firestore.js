@@ -52,6 +52,23 @@ function applySentinels(data, now) {
   return out;
 }
 
+function isPlainObject(v) {
+  return v && typeof v === "object" && !Array.isArray(v) &&
+    !(v instanceof Timestamp) && !(v instanceof Date) && typeof v.isEqual !== "function";
+}
+
+/** set(..., {merge: true}): nested maps merge, FieldValue.delete() removes a key. */
+function mergeDeep(cur, patch, now) {
+  const out = isPlainObject(cur) ? cur : {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (isDelete(v)) delete out[k];
+    else if (isServerTs(v)) out[k] = Timestamp.fromDate(now);
+    else if (isPlainObject(v)) out[k] = mergeDeep(isPlainObject(out[k]) ? out[k] : {}, v, now);
+    else out[k] = applySentinels(v, now);
+  }
+  return out;
+}
+
 let _seq = 0;
 function autoId() {
   _seq += 1;
@@ -86,7 +103,11 @@ class MemRef {
   async get() {
     return new MemSnap(this, this._db._store.get(this.path));
   }
-  async set(data, _options) {
+  async set(data, options) {
+    if (options && options.merge && this._db._store.has(this.path)) {
+      this._db._store.set(this.path, mergeDeep(clone(this._db._store.get(this.path)), data, this._db.now()));
+      return;
+    }
     this._db._store.set(this.path, applySentinels(data, this._db.now()));
   }
   async delete() {

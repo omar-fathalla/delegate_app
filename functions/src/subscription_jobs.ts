@@ -34,6 +34,9 @@ import {
   type AdvanceRenewalConfig,
 } from "./subscription_logic";
 import {holdsMode, HOLDS_MODE_AUTHORITATIVE} from "./holds";
+import {
+  applyHistoryEventTx, baseFieldsFromRequest, closeCurrentAttemptTx, historyRef, recordRefundSuspensionInHistory,
+} from "./payment_history";
 import {freeChainIds, mirrorUserStatusPlan} from "./company_chain_autolink_logic";
 import {M1_SOURCE, M2_SOURCE, planExpiryHoldWrite, shouldShadowReactivateAfterExpiryClear} from "./subscription_holds";
 import {
@@ -877,6 +880,8 @@ function applyTerminalUpdate(
   if (reason === "cancelled" && str(data.status) !== "cancelled") update.status = "cancelled";
   if (reason === "expired" && str(data.status) !== "expired") update.status = "expired";
   tx.update(db.collection(REQUESTS).doc(requestId), update);
+  // TAS-591: close the current checkout attempt in the company's payment history.
+  closeCurrentAttemptTx(tx, db, requestId, data, reason);
 }
 
 async function readCoverageSnaps(
@@ -1164,6 +1169,8 @@ export interface VerifiedPayment {
   attemptId?: string;
   isVoided?: boolean;
   isRefunded?: boolean;
+  /** Checkout attempt from the Paymob special reference ("" for legacy refs). TAS-591. */
+  attemptId?: string;
   /**
    * TAS-586 (Grok review 3): for a refund / void, the Paymob transaction it
    * reverses. A refund is a NEW child transaction (has_parent_transaction,
@@ -1250,8 +1257,10 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     }
   }
 
+  const attemptId = str(p.attemptId);
+  const histRef = historyRef(db, p.requestId, attemptId, str(p.reversalOf) || txId);
   const outcome = await db.runTransaction(async (tx): Promise<ApplyOutcome> => {
-    const [event, req] = await Promise.all([tx.get(eventRef), tx.get(reqRef)]);
+    const [event, req, histSnap] = await Promise.all([tx.get(eventRef), tx.get(reqRef), tx.get(histRef)]);
     const data = (req.exists ? (req.data() || {}) : {}) as Data;
     const periodCode = str(data.periodCode);
     const uids = req.exists ? coveredUids(p.requestId, data) : [];
@@ -1262,6 +1271,17 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       isVoided: !!p.isVoided, isRefunded: !!p.isRefunded,
     });
     if (!req.exists) return "not_found";
+    // TAS-591: the company's payment history, in this same transaction. A
+    // refund / void is keyed on what it reverses; `partial` keeps the status
+    // (a partial or foreign reversal does not unpay the request either).
+    const history = (success: boolean, failureReason?: string, partial = false) => applyHistoryEventTx(
+      tx, histRef, histSnap, baseFieldsFromRequest(p.requestId, attemptId, data), {
+        kind: "transaction", txId: isReversal ? `${txId}__${reversalKind}` : txId,
+        orderId: str(p.paymobOrderId), success,
+        isRefunded: !!p.isRefunded, isVoided: !!p.isVoided, partialReversal: partial,
+        ...(isReversal ? {reversalCents: Number(p.reversalCents ?? p.amountCents) || 0} : {}),
+        amountCents: p.amountCents, currency: p.currency, at: p.paidAt, failureReason,
+      });
     // TAS-586 (Grok review 4): the same refund / void can come twice (the
     // child transaction and a callback on the original): the second one is
     // recorded and changes nothing (paymentStatus, paymob, coverage stay).
@@ -1299,9 +1319,11 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
           updatedAt: ts,
         });
         if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
+        history(false);
         return "reversed_after_paid";
       }
       // A later failed / partial / foreign void / refund webhook must not unpay a success.
+      history(!isReversal && p.success, undefined, isReversal);
       if (isReversal || !p.success) {
         tx.update(reqRef, {
           needsReview: true,
@@ -1320,11 +1342,13 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     }
     if (isReversal || !p.success) {
       const paymentError = p.isRefunded ? "refunded" : p.isVoided ? "voided" : "payment_failed";
+      history(false, paymentError);
       tx.update(reqRef, {paymentStatus: "failed", paymob, paymentError, updatedAt: ts});
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "failed";
     }
     if (rejectReason !== "" && rejectReason !== "already_paid") {
+      history(false, rejectReason);
       tx.update(reqRef, {
         paymentStatus: "failed", paymob, paymentError: rejectReason, needsReview: true, updatedAt: ts,
       });
@@ -1333,6 +1357,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     }
     const isRenewal = str(req.get("requestType")) === REQUEST_TYPE_RENEWAL;
     const stealsCoverage = periodCode && uids.length && covs.some((s) => !canClaimCoverage(s, p.requestId));
+    history(true);
     tx.update(reqRef, {
       paymentStatus: "paid",
       paymob,
@@ -1375,6 +1400,14 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     } catch (e) {
       console.error(JSON.stringify({event: "paymob_refund_suspend_error", requestId: p.requestId,
         error: e instanceof Error ? e.message : String(e)}));
+    }
+  }
+  // TAS-591: show how many delegates the refund suspended (display only).
+  if (outcome === "reversed_after_paid") {
+    try {
+      await recordRefundSuspensionInHistory(db, p.requestId, histRef);
+    } catch (e) {
+      console.error(JSON.stringify({event: "payment_history_suspension_error", requestId: p.requestId}));
     }
   }
   console.log(JSON.stringify({event: "subscription_payment", requestId: p.requestId, txId, outcome, rejectReason}));

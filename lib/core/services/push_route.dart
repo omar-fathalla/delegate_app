@@ -10,7 +10,16 @@ class PushTarget {
   final Object? extra;
   final bool push;
 
-  const PushTarget(this.location, {this.extra, this.push = false});
+  /// TAS-597: the permission read timed out, so the capture screen opens
+  /// without it; the app tells the delegate to pick it from the list.
+  final bool permissionNotLoaded;
+
+  const PushTarget(
+    this.location, {
+    this.extra,
+    this.push = false,
+    this.permissionNotLoaded = false,
+  });
 
   @override
   String toString() => 'PushTarget($location, push: $push)';
