@@ -213,3 +213,13 @@ test("a company that joins Fathalla mid-period stays counted in its old chain un
   assert.equal(r.outcome, "counted");
   assert.equal(r.targetPath, "organizations/fat/companies/c7");
 });
+
+test("a failing web create query is no evidence: not_web, no exception (Grok 15:54 point 1)", async () => {
+  // Same db, but every collection-group query throws (e.g. the index is missing).
+  const broken = new Proxy(db, {get: (t, k) => k === "collectionGroup" ?
+    () => ({where: () => ({where: () => ({limit: () => ({get: async () => { throw new Error("FAILED_PRECONDITION"); }})})})}) :
+    (typeof t[k] === "function" ? t[k].bind(t) : t[k])});
+  const r = await C.countBilledActivation(broken, {path: delPath("x", "c3", "u-r5x"), before: {status: "pending"},
+    after: web("u-r5x", {chainOrigin: "unknown"}), eventId: "r5x-1", now: NOW});
+  assert.equal(r.outcome, "not_web");
+});
