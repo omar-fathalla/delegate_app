@@ -1089,31 +1089,39 @@ Future<void> awaitUploadWithCap({
 /// TAS-641: the longest the "already uploaded?" metadata read may take.
 const Duration kPhotoMetadataCap = Duration(seconds: 30);
 
+/// TAS-629/641: how long a queued row stays out of the background sync once
+/// an upload of it starts (the online try, or the foreground sync, which
+/// renews it): longer than the slowest try (metadata read + put + doc).
+final Duration kPhotoOnlineClaim = kPhotoPutMaxDuration + const Duration(minutes: 3);
+
 /// TAS-554 review: true when this photo's object is already in Storage and
-/// was uploaded by [delegateUID] (an earlier try of the same photo). A read
-/// error (not found, refused) means upload as usual. TAS-641: a read that
-/// takes longer than [metadataCap] ends the try with `canceled` (not
-/// counted; the queue retries). It is NOT taken as "not there": uploading
-/// over an object that may exist would change its download token.
+/// was uploaded by [delegateUID] (an earlier try of the same photo);
+/// `object-not-found` / `unauthorized` mean upload as usual. TAS-641: a read
+/// that times out ([metadataCap]) or fails on the network ends the try with
+/// `canceled` (not counted; the queue retries). It is NOT taken as "not
+/// there": uploading over an object that may exist changes its token.
 @visibleForTesting
 Future<bool> capturedPhotoObjectUploaded(
   Reference ref,
   String delegateUID, {
   Duration metadataCap = kPhotoMetadataCap,
 }) async {
+  FirebaseException canceled(String why) =>
+      FirebaseException(plugin: 'firebase_storage', code: 'canceled', message: why);
+  final FullMetadata meta;
   try {
-    final meta = await ref.getMetadata().timeout(metadataCap);
-    final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
-    return owner == delegateUID && (meta.size ?? 0) > 0;
+    meta = await ref.getMetadata().timeout(metadataCap);
   } on TimeoutException {
-    throw FirebaseException(
-      plugin: 'firebase_storage',
-      code: 'canceled',
-      message: 'metadata read took longer than ${metadataCap.inSeconds} s',
-    );
-  } on FirebaseException {
-    return false;
+    throw canceled('metadata read took longer than ${metadataCap.inSeconds} s');
+  } on FirebaseException catch (e) {
+    // TAS-641 review: only a clear "not there" (or "not yours to read")
+    // means upload. A network error (retry-limit-exceeded, unknown, ...)
+    // may hide an existing object: end the try, the queue retries.
+    if (e.code == 'object-not-found' || e.code == 'unauthorized') return false;
+    throw canceled('metadata read failed: ${e.code}');
   }
+  final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
+  return owner == delegateUID && (meta.size ?? 0) > 0;
 }
 
 /// TAS-554: after a refused write on [docRef], true when this photo was in

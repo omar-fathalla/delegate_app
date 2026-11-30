@@ -14,7 +14,7 @@ import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
-    show newCapturedPhotoId, kPhotoPutMaxDuration;
+    show newCapturedPhotoId, kPhotoOnlineClaim;
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/models/photo_permission_model.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
@@ -40,11 +40,6 @@ part 'photo_permission_state.dart';
 /// says it is saved and will upload later (the try keeps running).
 const Duration kPhotoOnlineTryTimeout = Duration(seconds: 20);
 
-/// TAS-629: how long a row saved before its online try stays out of the
-/// background sync: the longest upload ([kPhotoPutMaxDuration]) + margin.
-/// TAS-641: tied to the put cap, so the claim outlives the slowest try
-/// (metadata read + put + doc write); was a fixed 6 minutes.
-final Duration kPhotoOnlineClaim = kPhotoPutMaxDuration + const Duration(minutes: 3);
 
 class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionState> {
   static final Map<String, List<PhotoPermission>> _permissionsCache = {};
@@ -629,8 +624,10 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           'capturedAtMs': shot.capturedAt.millisecondsSinceEpoch,
           'watermarkFailed': shot.watermarkFailed ? 1 : 0,
           'photoId': photoId,
-          if (isConnected && !onlineTimedOut)
-            'claimedUntilMs': now + kPhotoOnlineClaim.inMilliseconds,
+          // TAS-641 review: every row of a connected batch is claimed, also
+          // the ones that skip the online try, so the background sync stays
+          // off them while the foreground uploads them.
+          if (isConnected) 'claimedUntilMs': now + kPhotoOnlineClaim.inMilliseconds,
         });
       } catch (e, st) {
         // TAS-467 review: recorded with a problem number. The online try

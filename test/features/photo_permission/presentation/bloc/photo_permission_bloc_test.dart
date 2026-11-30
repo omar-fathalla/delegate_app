@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
-    show kPhotoPutMaxDuration, kPhotoMetadataCap;
+    show kPhotoPutMaxDuration, kPhotoMetadataCap, kPhotoOnlineClaim;
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:get_it/get_it.dart';
@@ -766,8 +766,8 @@ void main() {
       expect(s.isOffline, isTrue);
       expect(queue.rows, hasLength(2));
       expect(queue.rows.first['claimedUntilMs'], isA<int>());
-      expect(queue.rows.last.containsKey('claimedUntilMs'), isFalse,
-          reason: 'no online try holds it, so the background may take it');
+      expect(queue.rows.last['claimedUntilMs'], isA<int>(),
+          reason: 'TAS-641 review: claimed too, the background stays off it');
     });
 
     test('TAS-641: the claim outlives the longest put', () {
@@ -788,7 +788,6 @@ void main() {
       // TAS-641: only the first photo tried online (the second went straight
       // to the queue); the late success removes the first row only.
       expect(queue.rows, hasLength(1));
-      expect(queue.rows.single.containsKey('claimedUntilMs'), isFalse);
     });
   });
 }

@@ -205,6 +205,16 @@ class SyncManager {
               ? stored
               : await offlineDataSource.ensurePhotoId(id, _newPhotoId());
 
+          // TAS-641 review: hold the row while this sync uploads it, so the
+          // other isolate's sync (Workmanager / foreground) does not start a
+          // second upload of the same object (a new token, TAS-606).
+          try {
+            await offlineDataSource.claimRow(
+              id,
+              DateTime.now().add(kPhotoOnlineClaim).millisecondsSinceEpoch,
+            );
+          } catch (_) {}
+
           // Attempt to upload with strict timeout
           await remoteDataSource.uploadPhoto(
             organizationUID: photoData['organizationUID'],
@@ -244,6 +254,11 @@ class SyncManager {
           try {
             await offlineDataSource.recordFailure(id, '$e', countAttempt: photoSyncErrorCounts(e));
           } catch (_) {}
+          // TAS-641 review: the network is too weak for this photo; its
+          // upload keeps running. Starting the next one now would only add a
+          // second upload on the same link: stop this run, the next run (or
+          // the network coming back) carries on.
+          if (e is TimeoutException) break;
         }
       }
     } catch (e) {
