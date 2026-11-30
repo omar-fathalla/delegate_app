@@ -133,6 +133,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
           key.startsWith('active_branch_') ||
           key.startsWith('cached_due_receipts_') ||
           key.startsWith('billing_') ||
+          // TAS-591: the company payment history cache.
+          key.startsWith('company_payment_history_') ||
           key.startsWith('company_penalties_') ||
           key.startsWith('pinned_violation_') ||
           key.startsWith('selected_departments_')) {
