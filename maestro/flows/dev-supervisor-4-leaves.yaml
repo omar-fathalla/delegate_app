@@ -72,6 +72,10 @@ appId: com.tashil.delegate.dev
       visible: "إدارة إجازات وأرصدة المناديب"
     commands:
       - hideKeyboard
-      - tapOn: "رجوع|Back"
+      # optional: if hideKeyboard (Android back with no keyboard) already left
+      # the screen, there is no «رجوع» to tap and the journey goes on.
+      - tapOn:
+          text: "رجوع|Back"
+          optional: true
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
