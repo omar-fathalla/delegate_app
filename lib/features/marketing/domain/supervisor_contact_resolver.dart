@@ -3,10 +3,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// Phone (and name) of a delegate's company supervisor, for marketing's
 /// «اتصال بمشرف المندوب» (TAS-405, TAS-612).
 class SupervisorContact {
-  const SupervisorContact({this.phone, this.name});
+  const SupervisorContact({this.phone, this.name, this.isSupervisor = false});
 
   final String? phone;
+
+  /// The name of whoever owns [phone] (TAS-612 review: never the
+  /// supervisor's name beside another admin's number).
   final String? name;
+
+  /// True when [phone] is the delegate's own supervisor's; false when it is
+  /// another admin of the company (then the caller must not show the
+  /// supervisor's name with it).
+  final bool isSupervisor;
 
   bool get hasPhone => (phone ?? '').trim().isNotEmpty;
 }
@@ -52,6 +60,7 @@ Future<SupervisorContact> resolveSupervisorContact(
     if (_text(createdBy) != null) _text(createdBy)!,
   };
   String? name;
+  final sup = _text(supervisorUid);
 
   if (org.isNotEmpty && co.isNotEmpty) {
     final admins = firestore
@@ -65,7 +74,11 @@ Future<SupervisorContact> resolveSupervisorContact(
         final c = _fromData((await admins.doc(id).get()).data());
         name ??= c.name;
         if (c.hasPhone) {
-          return SupervisorContact(phone: c.phone, name: name);
+          return SupervisorContact(
+            phone: c.phone,
+            name: c.name,
+            isSupervisor: sup == null || id == sup,
+          );
         }
       } catch (_) {}
     }
@@ -74,7 +87,9 @@ Future<SupervisorContact> resolveSupervisorContact(
       for (final d in snap.docs) {
         final c = _fromData(d.data());
         if (c.hasPhone) {
-          return SupervisorContact(phone: c.phone, name: name ?? c.name);
+          // Another admin's number: their own name (or none), not the
+          // supervisor's.
+          return SupervisorContact(phone: c.phone, name: c.name);
         }
       }
     } catch (_) {}
@@ -87,7 +102,11 @@ Future<SupervisorContact> resolveSupervisorContact(
         (await firestore.collection('users').doc(created).get()).data(),
       );
       if (c.hasPhone) {
-        return SupervisorContact(phone: c.phone, name: name ?? c.name);
+        return SupervisorContact(
+          phone: c.phone,
+          name: c.name,
+          isSupervisor: sup == null || created == sup,
+        );
       }
     } catch (_) {}
   }
@@ -102,10 +121,10 @@ Future<SupervisorContact> resolveSupervisorContact(
       if (snap.docs.isNotEmpty) {
         final c = _fromData(snap.docs.first.data());
         if (c.hasPhone) {
-          return SupervisorContact(phone: c.phone, name: name ?? c.name);
+          return SupervisorContact(phone: c.phone, name: c.name);
         }
       }
     } catch (_) {}
   }
-  return SupervisorContact(name: name);
+  return SupervisorContact(name: name, isSupervisor: true);
 }

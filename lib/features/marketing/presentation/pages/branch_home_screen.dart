@@ -1945,7 +1945,13 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               (record['createdBy'] ?? delegateData?['createdBy']) as String?,
         );
         if (contact.hasPhone) supPhone = contact.phone;
-        supName ??= contact.name;
+        // TAS-612 review: another admin's number goes with that admin's
+        // name (or the generic «مشرف {الشركة}»), never the supervisor's.
+        if (contact.hasPhone && !contact.isSupervisor) {
+          supName = contact.name;
+        } else {
+          supName ??= contact.name;
+        }
 
         // Cache for subsequent taps
         if (supPhone != null && supPhone.isNotEmpty) {

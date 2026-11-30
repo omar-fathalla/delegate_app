@@ -583,7 +583,7 @@ function buildPlan() {
         ...baseDoc(),
         uid: supervisorUid,
         name: `Fake Company Supervisor ${slug}`,
-        phone: supUser ? String(supUser.data.phoneNumber) : "",
+        phone: String(supUser?.data?.phoneNumber ?? ""),
         role: "company-admin",
         companyUID: company.id,
         companyName: company.name,

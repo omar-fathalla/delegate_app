@@ -11,7 +11,7 @@ const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
-const {doc, getDoc, setDoc} = require("firebase/firestore");
+const {collection, doc, getDoc, getDocs, limit, query, setDoc} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas612-org";
 const OTHER = "seed-fake-tas612-other";
@@ -29,6 +29,9 @@ const users = {
 let env;
 const as = (uid) => env.authenticatedContext(uid, STAFF).firestore();
 const adminPath = `organizations/${ORG}/companies/${CO}/admins/${SUP}`;
+const adminsPath = `organizations/${ORG}/companies/${CO}/admins`;
+// The resolver's fallback lists the company's admins (limit 5).
+const listAdmins = (db) => getDocs(query(collection(db, adminsPath), limit(5)));
 
 before(async () => {
   env = await initializeTestEnvironment({
@@ -62,5 +65,21 @@ describe("admins/{supervisorUid} read (TAS-612)", () => {
   });
   test("a delegate of another chain is denied by the rule", async () => {
     await assertDeniedByRule(getDoc(doc(as("delOther"), adminPath)));
+  });
+});
+
+describe("admins list, limit 5 (TAS-612 review)", () => {
+  test("marketing of the chain lists the company's admins", async () => {
+    const snap = await assertSucceeds(listAdmins(as("mkCo")));
+    if (snap.size !== 1) throw new Error(`expected 1 admin, got ${snap.size}`);
+  });
+  test("chain marketing lists them too", async () => {
+    await assertSucceeds(listAdmins(as("mkChain")));
+  });
+  test("marketing of another chain is denied by the rule", async () => {
+    await assertDeniedByRule(listAdmins(as("mkOther")));
+  });
+  test("a delegate of another chain is denied by the rule", async () => {
+    await assertDeniedByRule(listAdmins(as("delOther")));
   });
 });

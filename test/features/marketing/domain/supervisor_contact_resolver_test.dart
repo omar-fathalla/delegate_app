@@ -37,9 +37,51 @@ void main() {
         supervisorUid: 'sup1',
       );
       expect(c.phone, '01000000099');
-      expect(c.name, 'مشرف');
+      // TAS-612 review: never the supervisor's name beside another admin's
+      // number.
+      expect(c.name, isNull);
+      expect(c.isSupervisor, isFalse);
     },
   );
+
+  test('another admin with a name: that admin\'s own name', () async {
+    await fs.doc(admins('sup1')).set({'phone': '', 'name': 'مشرف'});
+    await fs.doc(admins('sup2')).set({'phone': '01000000099', 'name': 'أدمن'});
+    final c = await resolveSupervisorContact(
+      fs,
+      organizationUID: org,
+      companyUID: co,
+      supervisorUid: 'sup1',
+    );
+    expect(c.phone, '01000000099');
+    expect(c.name, 'أدمن');
+    expect(c.isSupervisor, isFalse);
+  });
+
+  test('production shape: no supervisorUid, admins/{createdBy}', () async {
+    await fs.doc(admins('sup1')).set({'phone': '01000000005', 'name': 'مشرف'});
+    final c = await resolveSupervisorContact(
+      fs,
+      organizationUID: org,
+      companyUID: co,
+      createdBy: 'sup1',
+    );
+    expect(c.phone, '01000000005');
+    expect(c.name, 'مشرف');
+    expect(c.isSupervisor, isTrue);
+  });
+
+  test('supervisorUid wins and is the supervisor', () async {
+    await fs.doc(admins('sup1')).set({'phone': '01000000005', 'name': 'مشرف'});
+    final c = await resolveSupervisorContact(
+      fs,
+      organizationUID: org,
+      companyUID: co,
+      supervisorUid: 'sup1',
+      createdBy: 'other',
+    );
+    expect(c.isSupervisor, isTrue);
+  });
 
   test('the company document phone is never used', () async {
     await fs.doc('organizations/$org/companies/$co').set({
