@@ -65,18 +65,19 @@ appId: com.tashil.delegate.dev
 # No back (TAS-431: it could leave the app) and no point tap (iOS: 50%,6% fell
 # in the status bar and was dropped).
 - tapOn: "نسخ الرقم"
-# TAS-611: close the «copied» snackbar first; its × also reads «إغلاق», so
-# the index-0 tap below could hit it instead of the sheet.
-- runFlow:
-    file: ../subflows/dismiss-snackbar.yaml
-    env:
-      MESSAGE: "تم نسخ رقم المشرف إلى الحافظة"
+# The «copied» snackbar goes to the page's messenger, behind the modal sheet
+# (hidden while the sheet is open, TAS-633); close the sheet first, then the
+# snackbar by its id (TAS-611).
 - tapOn:
     text: "إغلاق"
     index: 0
 - extendedWaitUntil:
     notVisible: "الاتصال بمشرف المندوب"
     timeout: 10000
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: "تم نسخ رقم المشرف إلى الحافظة"
 - waitForAnimationToEnd
 
 # Delegate row opens the read-only attendance history. TAS-410: a seeded
