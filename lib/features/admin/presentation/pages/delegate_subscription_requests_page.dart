@@ -14,6 +14,8 @@ import 'package:delegate_app/features/admin/presentation/widgets/subscription_re
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/features/admin/domain/services/subscription_payment_gateway.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_profile_edit_repository.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_profile_edit_access.dart';
 import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
@@ -1342,6 +1344,20 @@ class SubscriptionRequestListCard extends StatelessWidget {
                         onApprove: onApprove,
                         onReject: onReject,
                       ),
+                      // TAS-609: the company pays (again) from the request card:
+                      // the first checkout did not start, failed, expired, or
+                      // Paymob refunded it before the approval.
+                      if (request.canStartPaymobPayment &&
+                          currentAdmin.role != UserRole.superAdmin &&
+                          currentAdmin.role != UserRole.technicalSupport) ...[
+                        const SizedBox(height: 8),
+                        FilledButton.tonalIcon(
+                          key: Key('request_pay_${request.id}'),
+                          onPressed: () => startRequestPayment(context, request.id),
+                          icon: const Icon(Icons.payments_rounded, size: 16),
+                          label: const Text('ادفع الآن'),
+                        ),
+                      ],
                       if (canSupervisorEditSubscriptionRequest(
                         request,
                         role: currentAdmin.role,
@@ -1452,4 +1468,15 @@ class SubscriptionRequestListCard extends StatelessWidget {
     );
   }
 
+}
+
+/// TAS-609: starts the Paymob checkout of a pending new-delegate request (the
+/// server quotes the amount) and opens the payment page.
+Future<void> startRequestPayment(BuildContext context, String requestId) async {
+  final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(requestId: requestId);
+  if (!context.mounted) return;
+  checkout.fold(
+    (f) => AppSnackBar.showError(context, f.message),
+    (c) => launchUrl(c.checkoutUrl, mode: LaunchMode.externalApplication),
+  );
 }

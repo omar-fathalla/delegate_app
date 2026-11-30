@@ -525,6 +525,21 @@ class DelegateSubscriptionRequest extends Equatable {
       paymentStatus == SubscriptionPaymentStatus.waived ||
       paymentStatus == SubscriptionPaymentStatus.notRequired;
 
+  /// TAS-609: the company may (re)start the Paymob payment of a new delegate
+  /// still waiting for approval: never paid, failed, expired, or refunded /
+  /// voided before the approval (the server quotes it again).
+  bool get canStartPaymobPayment =>
+      isNewDelegateRequest &&
+      paymentMethod == SubscriptionPaymentMethod.paymob &&
+      status == SubscriptionRequestStatus.pending &&
+      const {
+        SubscriptionPaymentStatus.pending,
+        SubscriptionPaymentStatus.failed,
+        SubscriptionPaymentStatus.expired,
+        SubscriptionPaymentStatus.refunded,
+        SubscriptionPaymentStatus.voided,
+      }.contains(paymentStatus);
+
   /// New Paymob registration still waiting for the payment confirmation.
   bool get isAwaitingPaymobPayment =>
       paymentMethod == SubscriptionPaymentMethod.paymob &&

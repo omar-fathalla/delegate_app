@@ -299,9 +299,6 @@ test("point 5: a refund before the approval suspends nothing and the request is 
   const d = (await db.doc(del("o1", "c1", rid)).get()).data();
   assert.equal(d.status, "pending");
   assert.equal(d.holds, undefined);
-  // Grok review 4 point 2: a pending refunded request may be paid again
-  // (coverage released): the quote passes the status check.
-  await assert.rejects(jobs.quoteSubscriptionRequest(db, rid, new Date()), (e) => e.reason !== "not_payable");
   // Even if orgCompanyCheck turns ok, nothing approves it any more.
   await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "ok"});
   await auto.sweepPaymobAutoApprovals(db);
@@ -356,4 +353,36 @@ test("Grok review 4 point 3: follow-ups after a refund do not reactivate the log
   await db.doc(`delegate_requests/${rid}`).update({paymentStatus: "refunded", autoApproveFollowUps: "pending"});
   await auto.runAutoApproveFollowUps(db, rid);
   assert.equal((await db.doc(`users/${rid}`).get()).get("status"), "suspended");
+});
+
+test("TAS-609: refunded before approval, paid again, then approved automatically", async () => {
+  const rid = "tas609-repay";
+  const logic = require("../../functions/lib/subscription_logic.js");
+  const paidAt = new Date("2027-02-10T10:00:00Z"); // after the free promotion, 2027_H1
+  const cents = logic.toCents(logic.feeForMonths(logic.remainingMonths(paidAt)));
+  // The quote checks the creator's own chain (assertCreatorScope): the supervisor's chain o5.
+  await seedRequest(rid, {organizationUID: "o5", organizationName: "Sup Chain", organizationUIDs: ["o5"],
+    organizationNames: ["Sup Chain"], periodCode: "2027_H1", subscriptionCycle: "2027_H1",
+    cycleStartDate: "2027-01-01T00:00:00.000Z", fee: cents / 100,
+    paymob: {transactionId: `pay-${rid}`, amountCents: cents, currency: "EGP", success: true}});
+  await seedPlaceholder("o5", rid, {subscription: {registrationRequestId: rid, periodCode: "2027_H1",
+    amountDue: cents / 100}});
+  // Refunded before the approval (orgCompanyCheck was not ok yet).
+  await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "pending"});
+  assert.equal((await auto.autoApprovePaidNewDelegate(db, rid)).outcome, "blocked");
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `refund-${rid}`,
+    success: false, isRefunded: true, reversalOf: `pay-${rid}`, reversalCents: cents, amountCents: cents,
+    currency: "EGP", paidAt}), "reversed_after_paid");
+  await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "ok"});
+  // The company pays again on the same request.
+  const quote = await jobs.quoteSubscriptionRequest(db, rid, paidAt);
+  assert.equal(quote.amountCents, cents);
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `pay2-${rid}`,
+    success: true, amountCents: cents, currency: "EGP", paidAt}), "paid");
+  const r = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  assert.equal(r.status, "approved", JSON.stringify({blocked: r.autoApproveBlocked, q: r.autoApproveQueue}));
+  assert.equal(r.paymentStatus, "paid");
+  assert.equal(r.laterPaymobEvent, undefined);
+  assert.equal(r.previousReversal.kind, "refund");
+  assert.equal((await db.doc(del("o5", "c1", rid)).get()).get("status"), "active");
 });

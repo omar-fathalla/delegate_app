@@ -46,4 +46,14 @@ void main() {
     await _pump(tester, _req({'paymentStatus': 'refunded'}));
     expect(find.text('تم استرداد الدفع'), findsOneWidget);
   });
+
+  test('TAS-609: the company may (re)start the Paymob payment only while it is not paid', () {
+    for (final pay in ['pending', 'failed', 'expired', 'refunded', 'voided']) {
+      expect(_req({'paymentStatus': pay}).canStartPaymobPayment, isTrue, reason: pay);
+    }
+    expect(_req({'paymentStatus': 'paid'}).canStartPaymobPayment, isFalse);
+    expect(_req({'paymentStatus': 'refunded', 'status': 'approved'}).canStartPaymobPayment, isFalse);
+    expect(_req({'paymentMethod': 'company_deduction'}).canStartPaymobPayment, isFalse);
+    expect(_req({'requestType': 'renewal'}).canStartPaymobPayment, isFalse);
+  });
 }

@@ -242,6 +242,27 @@ describe("paymob scenario matrix (fake HMAC, no real keys)", () => {
     });
   }
 
+  // TAS-609 (Grok review 5 point 3).
+  it("after a refund, a failed callback or a refused success keeps the refund record", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3020})).outcome, "paid");
+    assert.equal((await webhook(db, {success: true, id: 5120, is_refund: true, has_parent_transaction: true,
+      parent_transaction: 3020})).outcome, "reversed_after_paid");
+    assert.equal((await webhook(db, {success: false, id: 3021})).outcome, "ignored_after_reversal");
+    let r = await req(db);
+    assert.equal(r.paymentStatus, "refunded");
+    assert.equal(r.paymob.transactionId, "3020");
+    assert.equal(r.laterPaymobEvent.kind, "failed");
+    // A success on the (approved) renewal is refused (not_payable): recorded, money to return.
+    assert.equal((await webhook(db, {success: true, id: 3022})).outcome, "ignored_after_reversal");
+    r = await req(db);
+    assert.equal(r.paymentStatus, "refunded");
+    assert.equal(r.paymob.transactionId, "3020");
+    assert.equal(r.laterPaymobEvent.kind, "refused_success");
+    assert.equal(r.laterPaymobEvent.reason, "not_payable");
+    assert.equal(r.needsReview, true);
+  });
+
   it("a void child transaction unpays the request as voided", async () => {
     await jobs.quoteSubscriptionRequest(db, "ren1", AT);
     assert.equal((await webhook(db, {success: true, id: 3007})).outcome, "paid");

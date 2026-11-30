@@ -1171,7 +1171,7 @@ export interface VerifiedPayment {
 
 export type ApplyOutcome =
   | "duplicate" | "not_found" | "already_paid" | "ignored_after_paid"
-  | "reversed_after_paid" | "already_reversed" | "failed" | "rejected" | "paid";
+  | "reversed_after_paid" | "already_reversed" | "ignored_after_reversal" | "failed" | "rejected" | "paid";
 
 /**
  * Hook for Engineering's Paymob webhook. Call ONLY after the Paymob HMAC has
@@ -1280,6 +1280,22 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       }
       return "already_paid";
     }
+    // TAS-609 (Grok review 5 point 3): on a refunded / voided request, anything
+    // but a clean new payment is only recorded: paymentStatus and the paymob
+    // record of the reversed payment stay. A success that was refused (e.g.
+    // not_payable on an approved one) took money: it needs review.
+    const wasReversed = currentPay === "refunded" || currentPay === "voided";
+    if (wasReversed && (!p.success || (rejectReason !== "" && rejectReason !== "already_paid"))) {
+      tx.update(reqRef, {
+        laterPaymobEvent: {
+          transactionId: txId, orderId: str(p.paymobOrderId), kind: p.success ? "refused_success" : "failed",
+          ...(rejectReason ? {reason: rejectReason} : {}), amountCents: p.amountCents, receivedAt: ts,
+        },
+        ...(p.success ? {needsReview: true} : {}),
+        updatedAt: ts,
+      });
+      return "ignored_after_reversal";
+    }
     if (isReversal || !p.success) {
       const paymentError = p.isRefunded ? "refunded" : p.isVoided ? "voided" : "payment_failed";
       tx.update(reqRef, {paymentStatus: "failed", paymob, paymentError, updatedAt: ts});
@@ -1293,6 +1309,11 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "rejected";
     }
+    // The quote before this payment puts paymentStatus back to pending: the
+    // earlier refund / void is known by its laterPaymobEvent.
+    const laterKind = str(((data.laterPaymobEvent && typeof data.laterPaymobEvent === "object")
+      ? data.laterPaymobEvent as Data : {}).kind);
+    const hadReversal = wasReversed || laterKind === "refund" || laterKind === "void";
     const isRenewal = str(req.get("requestType")) === REQUEST_TYPE_RENEWAL;
     const stealsCoverage = periodCode && uids.length && covs.some((s) => !canClaimCoverage(s, p.requestId));
     tx.update(reqRef, {
@@ -1302,6 +1323,16 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       paidAt: paymob.paidAt,
       paymentError: FieldValue.delete(),
       applyState: "pending",
+      // TAS-609 (Grok review 5 point 1): a clean payment after a refund before
+      // the approval: the old reversal is kept aside, the request is clean
+      // again and joins the auto-approval like any payment.
+      ...(hadReversal ? {
+        previousReversal: data.laterPaymobEvent ?? null,
+        laterPaymobEvent: FieldValue.delete(),
+        needsReview: FieldValue.delete(),
+        autoApproveBlocked: FieldValue.delete(),
+        autoApproveBlockedText: FieldValue.delete(),
+      } : {}),
       ...(isRenewal ? {status: "approved", reviewedBy: "Paymob", reviewedAt: new Date().toISOString()} : {}),
       ...(stealsCoverage ? {needsReview: true, paymentError: "coverage_held_elsewhere"} : {}),
       // TAS-586: only a clean payment made after this code is live joins the
