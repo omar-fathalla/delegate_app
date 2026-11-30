@@ -106,10 +106,11 @@ void main() {
     );
   });
 
-  // TAS-601 review: Maestro taps the ⋮ by its semantics id; the id must sit
-  // on the button (container node), and a second tap closes the menu.
+  // TAS-601 review: Maestro taps the ⋮ by its semantics id (on the button),
+  // the items reach semantics, and Android back or a tap outside closes the
+  // popup menu.
   testWidgets(
-    '⋮ opens by its semantics id, items reach semantics, outside tap closes',
+    '⋮ opens by its semantics id, items reach semantics, back closes it',
     (t) async {
       final handle = t.ensureSemantics();
       String? picked;
@@ -154,7 +155,15 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('تعديل البيانات')), findsWidgets);
       expect(find.bySemanticsLabel(RegExp('إضافة جزاء')), findsWidgets);
 
-      // A tap outside (where Maestro taps ⋮ again) closes the menu.
+      // Android back (what Maestro presses) closes the menu, not the page.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('تعديل البيانات'), findsNothing);
+      expect(byId, findsOneWidget);
+
+      // A tap outside closes it too.
+      await t.tap(byId);
+      await t.pumpAndSettle();
       await t.tapAt(const Offset(5, 5));
       await t.pumpAndSettle();
       expect(find.text('تعديل البيانات'), findsNothing);

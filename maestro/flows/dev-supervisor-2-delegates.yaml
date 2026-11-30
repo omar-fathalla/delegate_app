@@ -37,10 +37,10 @@ appId: com.tashil.delegate.dev
 - assertNotVisible: "طلب حذف(\\n.*)?"
 - assertVisible: "إضافة جزاء(\\n.*)?"
 - assertVisible: "إيقاف المندوب(\\n.*)?"
-# Android back on the root tab would leave the app, so close the menu by
-# tapping ⋮ again (a tap outside the popup menu closes it, TAS-601 review).
-- tapOn:
-    id: "delegate_actions_menu"
+# The ⋮ menu is a popup route (TAS-601, TAS-644): Android back closes the
+# menu only, not the app. Its barrier hides the ⋮ button, so it is not
+# tapped again.
+- pressKey: Back
 - extendedWaitUntil:
     notVisible: "تعديل البيانات(\\n.*)?"
     timeout: 10000
