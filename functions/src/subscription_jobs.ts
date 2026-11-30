@@ -1155,8 +1155,13 @@ export interface VerifiedPayment {
   success: boolean;
   amountCents: number;
   currency: string;
-  /** Paymob transaction time. */
+  /**
+   * When the verified webhook was received (TAS-588: not Paymob's transaction
+   * time; a late or retried webhook can arrive after midnight).
+   */
   paidAt: Date;
+  /** TAS-588: the checkout attempt the payment belongs to (special_reference). */
+  attemptId?: string;
   isVoided?: boolean;
   isRefunded?: boolean;
   /**
@@ -1167,6 +1172,30 @@ export interface VerifiedPayment {
   reversalOf?: string;
   /** Refunded amount (child amount_cents, or the parent's refunded_amount_cents). */
   reversalCents?: number;
+}
+
+/** TAS-588 (Grok point 5): an attempt's own quote is trusted this long after its checkout. */
+export const ATTEMPT_QUOTE_MAX_AGE_MS = 90 * 60 * 1000;
+const CHECKOUT_ATTEMPTS = "paymob_checkout_attempts";
+
+/**
+ * The time to quote a payment at: its checkout attempt's quotedAt when the
+ * attempt is known, carries the quote (TAS-588 fields) and is younger than
+ * ATTEMPT_QUOTE_MAX_AGE_MS; else the payment time (legacy behaviour).
+ */
+export async function attemptQuoteTime(
+  db: Db, p: {requestId: string; attemptId?: string; paidAt: Date},
+): Promise<{at: Date; periodCode?: string}> {
+  const attemptId = str(p.attemptId);
+  if (!attemptId) return {at: p.paidAt};
+  const snap = await db.collection(REQUESTS).doc(p.requestId).collection(CHECKOUT_ATTEMPTS).doc(attemptId).get();
+  if (!snap.exists) return {at: p.paidAt};
+  const quotedAt = asDate(snap.get("quotedAt"));
+  const createdAt = asDate(snap.get("createdAt")) || quotedAt;
+  const periodCode = str(snap.get("periodCode"));
+  if (!quotedAt || !createdAt || !periodCode) return {at: p.paidAt};
+  if (p.paidAt.getTime() - createdAt.getTime() > ATTEMPT_QUOTE_MAX_AGE_MS) return {at: p.paidAt};
+  return {at: quotedAt, periodCode};
 }
 
 export type ApplyOutcome =
@@ -1204,7 +1233,16 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
   let rejectReason = "";
   if (p.success) {
     try {
-      const quote = await quoteSubscriptionRequest(db, p.requestId, p.paidAt);
+      // TAS-588: a fresh attempt is re-quoted at its own checkout time, so the
+      // amount and the persisted quote are the checkout's, also when the
+      // payment lands after midnight. Its period must still be payable now.
+      const at = await attemptQuoteTime(db, p);
+      if (at.periodCode) {
+        const cfg = await loadPublicSubscriptionConfig(db);
+        const payable = resolvePayablePeriod(p.paidAt, at.periodCode, cfg.advance);
+        if (!payable || payable.code !== at.periodCode) throw new QuoteError("period_mismatch");
+      }
+      const quote = await quoteSubscriptionRequest(db, p.requestId, at.at);
       if (str(p.currency).toUpperCase() !== "EGP") rejectReason = "currency_mismatch";
       else if (quote.amountCents !== p.amountCents) rejectReason = "amount_mismatch";
     } catch (e) {

@@ -461,7 +461,9 @@ export const createSubscriptionCheckout = functions
     }
     let quote;
     try {
-      quote = await quoteSubscriptionRequest(db, requestId, new Date());
+      // TAS-588: quoted at `now`, stored on the attempt as quotedAt, so the
+      // webhook re-checks the very same quote (not the payment time's).
+      quote = await quoteSubscriptionRequest(db, requestId, now);
     } catch (e) {
       const reason = e instanceof QuoteError ? e.reason : "quote_failed";
       fail("failed-precondition", reason, quoteErrorMessage(reason));
@@ -498,6 +500,11 @@ export const createSubscriptionCheckout = functions
       specialReference,
       intentionId: intention.id,
       amountCents: intention.amountCents,
+      // TAS-588 (Grok point 3): what this attempt charged for.
+      periodCode: quote.periodCode,
+      remainingMonths: quote.remainingMonths,
+      items: quote.items.map((i) => ({uid: i.uid, fee: i.fee})),
+      quotedAt: admin.firestore.Timestamp.fromDate(now),
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     };
     await Promise.all([
@@ -638,6 +645,8 @@ async function recordSupersededPayment(
     organizationUID: string;
     companyName?: string;
     messaging?: PaymobMessaging;
+    /** TAS-588: why the paid money is refused (superseded when absent). */
+    reason?: string;
   },
 ): Promise<void> {
   const companyName = str(p.companyName);
@@ -650,6 +659,7 @@ async function recordSupersededPayment(
     amountCents: p.amountCents,
     currency: p.currency,
     needs_refund: true,
+    reason: str(p.reason) || "superseded",
     companyUID: p.companyUID,
     organizationUID: p.organizationUID,
     ...(companyName ? {companyName} : {}),
@@ -810,7 +820,24 @@ export async function handlePaymobWebhook(opts: {
     isVoided,
     isRefunded,
     ...(reversal ? {reversalOf: reversal.parentTxId, reversalCents: reversal.cents} : {}),
+    ...(webhookAttemptId ? {attemptId: webhookAttemptId} : {}),
   });
+  // TAS-588 (Grok point 6): money taken but the payment refused (amount /
+  // period mismatch, already covered…): same refund record and alert as a
+  // superseded payment, with the reason.
+  if (outcome === "rejected" && success) {
+    const reqSnap = await opts.db.collection("delegate_requests").doc(requestId).get();
+    const data = (reqSnap.data() || {}) as Record<string, unknown>;
+    await recordSupersededPayment(opts.db, {
+      txId, requestId, attemptId: webhookAttemptId, paymobRef, paymobOrderId: idStr(order.id),
+      amountCents: Number.isFinite(amountCents) ? amountCents : 0, currency, paidAt,
+      companyUID: str(data.companyUID) || str(data.companyId),
+      organizationUID: str(data.organizationUID) || str(data.organizationId),
+      companyName: await resolveCompanyNameFromRequest(opts.db, data),
+      messaging: opts.messaging,
+      reason: str(data.paymentError) || "rejected",
+    });
+  }
   return {status: 200, outcome};
 }
 
