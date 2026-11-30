@@ -14,6 +14,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
 import '../../domain/photo_permission_query_scope.dart';
+import '../../domain/permission_supervisor_contact.dart';
 import '../../domain/entities/photo_permission_departments.dart';
 import 'captured_photos_view_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -102,6 +103,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       widget.marketingDelegate.role == UserRole.technicalSupport ||
       widget.marketingDelegate.role == UserRole.superAdmin ||
       widget.marketingDelegate.role == UserRole.marketingPromotion;
+
+  /// TAS-656: marketing roles do not contact the company supervisor
+  /// (card and details use this one check).
+  bool get _canContactSupervisor =>
+      canContactCompanySupervisor(widget.marketingDelegate.role);
 
   bool get _canEditDates =>
       widget.marketingDelegate.role == UserRole.marketingPromotion ||
@@ -452,112 +458,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   void _showSupervisorDialog(BuildContext context, PhotoPermission permission) {
     final isDesktop = MediaQuery.sizeOf(context).width > 768;
 
-    Future<Map<String, dynamic>?> fetchSupervisorInfo() async {
-      final firestore = FirebaseFirestore.instance;
-
-      Map<String, dynamic>? extractInfo(Map<String, dynamic>? data) {
-        if (data == null) return null;
-        final name =
-            (data['fullName'] ??
-                    '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}')
-                .toString()
-                .trim();
-        final phone = (data['phoneNumber'] ?? data['phone'] ?? '')
-            .toString()
-            .trim();
-        if (name.isNotEmpty || phone.isNotEmpty) {
-          return {
-            'name': name.isNotEmpty ? name : 'مشرف الشركة',
-            'phone': phone,
-            'companyName': data['companyName'] ?? permission.companyName,
-          };
-        }
-        return null;
-      }
-
-      try {
-        // Strategy 1: Look in users/{requestedBy}
-        if (permission.requestedBy.isNotEmpty) {
-          final userDoc = await firestore
-              .collection('users')
-              .doc(permission.requestedBy)
-              .get();
-          if (userDoc.exists) {
-            final res = extractInfo(userDoc.data());
-            if (res != null) return res;
-          }
-        }
-
-        // Strategy 2: Look in organizations/{orgId}/companies/{compId}/delegates/{requestedBy}
-        if (permission.organizationUID.isNotEmpty &&
-            permission.companyUID.isNotEmpty &&
-            permission.requestedBy.isNotEmpty) {
-          final delegateDoc = await firestore
-              .collection('organizations')
-              .doc(permission.organizationUID)
-              .collection('companies')
-              .doc(permission.companyUID)
-              .collection('delegates')
-              .doc(permission.requestedBy)
-              .get();
-          if (delegateDoc.exists) {
-            final res = extractInfo(delegateDoc.data());
-            if (res != null) return res;
-          }
-        }
-
-        // Strategy 3: Query any delegate with role 'companySupervisor' in this company
-        if (permission.organizationUID.isNotEmpty &&
-            permission.companyUID.isNotEmpty) {
-          final supDocs = await firestore
-              .collection('organizations')
-              .doc(permission.organizationUID)
-              .collection('companies')
-              .doc(permission.companyUID)
-              .collection('delegates')
-              .where('role', isEqualTo: 'companySupervisor')
-              .limit(1)
-              .get();
-          if (supDocs.docs.isNotEmpty) {
-            final res = extractInfo(supDocs.docs.first.data());
-            if (res != null) return res;
-          }
-        }
-
-        // Strategy 4: Fallback search in company document
-        if (permission.organizationUID.isNotEmpty &&
-            permission.companyUID.isNotEmpty) {
-          final compDoc = await firestore
-              .collection('organizations')
-              .doc(permission.organizationUID)
-              .collection('companies')
-              .doc(permission.companyUID)
-              .get();
-          if (compDoc.exists) {
-            final data = compDoc.data();
-            final phone = (data?['supervisorPhone'] ?? data?['phone'] ?? '')
-                .toString()
-                .trim();
-            final name =
-                (data?['supervisorName'] ?? data?['contactPerson'] ?? '')
-                    .toString()
-                    .trim();
-            if (phone.isNotEmpty || name.isNotEmpty) {
-              return {
-                'name': name.isNotEmpty ? name : 'مشرف الشركة',
-                'phone': phone,
-                'companyName': permission.companyName,
-              };
-            }
-          }
-        }
-      } catch (e) {
-        debugPrint('Error fetching supervisor: $e');
-      }
-      return null;
-    }
-
-    final supervisorFuture = fetchSupervisorInfo();
+    // TAS-656: users (company admin only) -> admins/{requestedBy} -> admins,
+    // each read on its own; never the company document.
+    final supervisorFuture = resolvePermissionSupervisorContact(
+      FirebaseFirestore.instance,
+      permission,
+    );
 
     Widget buildContent(BuildContext modalContext) {
       final theme = Theme.of(modalContext);
@@ -2469,21 +2375,23 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       children: [
                         Row(
                           children: [
-                            IconButton.filled(
-                              onPressed: () =>
-                                  _showSupervisorDialog(context, permission),
-                              icon: const Icon(
-                                Icons.phone_in_talk_rounded,
-                                size: 20,
+                            if (_canContactSupervisor)
+                              IconButton.filled(
+                                onPressed: () =>
+                                    _showSupervisorDialog(context, permission),
+                                icon: const Icon(
+                                  Icons.phone_in_talk_rounded,
+                                  size: 20,
+                                ),
+                                tooltip: 'تواصل مع مشرف الشركة',
+                                style: IconButton.styleFrom(
+                                  padding: const EdgeInsets.all(8),
+                                  minimumSize: const Size(36, 36),
+                                ),
                               ),
-                              tooltip: 'تواصل مع مشرف الشركة',
-                              style: IconButton.styleFrom(
-                                padding: const EdgeInsets.all(8),
-                                minimumSize: const Size(36, 36),
-                              ),
-                            ),
                             if (_canDeleteFor(permission)) ...[
-                              const SizedBox(width: 6),
+                              if (_canContactSupervisor)
+                                const SizedBox(width: 6),
                               IconButton.filled(
                                 onPressed: () => _confirmDeletePermission(
                                   context,
@@ -2840,17 +2748,18 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     ),
                   ),
                 const Spacer(),
-                tashilMaestroDevSemantics(
-                  identifier: 'permission_call_${permission.uid}',
-                  label: 'تواصل مع مشرف الشركة',
-                  button: true,
-                  child: IconButton.filled(
-                    key: ValueKey('permission_call_${permission.uid}'),
-                    onPressed: () => _showSupervisorDialog(context, permission),
-                    icon: const Icon(Icons.phone_in_talk_rounded),
-                    tooltip: 'تواصل مع مشرف الشركة',
+                if (_canContactSupervisor)
+                  tashilMaestroDevSemantics(
+                    identifier: 'permission_call_${permission.uid}',
+                    label: 'تواصل مع مشرف الشركة',
+                    button: true,
+                    child: IconButton.filled(
+                      key: ValueKey('permission_call_${permission.uid}'),
+                      onPressed: () => _showSupervisorDialog(context, permission),
+                      icon: const Icon(Icons.phone_in_talk_rounded),
+                      tooltip: 'تواصل مع مشرف الشركة',
+                    ),
                   ),
-                ),
                 if (canEditDates || canDelete || isPendingReview)
                   MenuAnchor(
                     menuChildren: [
