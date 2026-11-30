@@ -667,6 +667,7 @@ class _DelegateSubscriptionRequestsPageState
         requestId: request.id,
         approve: approve,
         rejectionReason: approve ? null : reason,
+        lastUploadAt: request.lastUploadAt,
       );
       if (!mounted) return false;
       AppSnackBar.showSuccess(
@@ -1551,6 +1552,56 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             ),
                           ],
                         ],
+                      )
+                    // TAS-534 review: a doc_reupload request has no payment
+                    // (not_required), so its files are shown here, each only
+                    // when the request carries it (like the web detail).
+                    else if (request.isDocReuploadRequest)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Wrap(
+                          spacing: TashilSpacing.xs,
+                          runSpacing: TashilSpacing.xs,
+                          children: [
+                            for (final doc in [
+                              (
+                                'وجه البطاقة',
+                                Icons.badge_outlined,
+                                'بطاقة الرقم القومي (الوجه)',
+                                request.nationalIdFrontDisplay,
+                              ),
+                              (
+                                'ظهر البطاقة',
+                                Icons.flip_rounded,
+                                'بطاقة الرقم القومي (الظهر)',
+                                request.nationalIdBackDisplay,
+                              ),
+                              (
+                                'الصورة الشخصية',
+                                Icons.person_outline_rounded,
+                                'الصورة الشخصية',
+                                request.profileImageDisplay,
+                              ),
+                              (
+                                'إيصال الدفع',
+                                Icons.receipt_long_rounded,
+                                'إيصال الدفع',
+                                request.receiptImageDisplay,
+                              ),
+                            ])
+                              if (doc.$4.trim().isNotEmpty)
+                                IconButton.outlined(
+                                  key: ValueKey('doc_reupload_${doc.$1}'),
+                                  tooltip: doc.$1,
+                                  icon: Icon(doc.$2, size: 18),
+                                  onPressed: () => _showImageDialog(
+                                    context,
+                                    '${doc.$3} - ${request.fullName}',
+                                    doc.$4,
+                                  ),
+                                ),
+                          ],
+                        ),
                       )
                     else
                       Row(

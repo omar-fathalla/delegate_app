@@ -300,3 +300,23 @@ test("a failed recipients query does not mark the reminder sent (review 5)", asy
   assert.ok(retry.reminded >= 1, "the next run sends it");
   assert.ok((await db.doc(`delegate_requests/${req.id}`).get()).data().reminderSentAt);
 });
+
+test("approving with a stale lastUploadAt is refused after the request was extended (review 2)", async () => {
+  await db.doc(delPath("d12")).set(active("d12"));
+  await sup("d12", "nationalIdFront");
+  const [seen] = await openRequests("d12");
+  await new Promise((r) => setTimeout(r, 5));
+  await sup("d12", "nationalIdBack");
+  const [now] = await openRequests("d12");
+  assert.notEqual(now.lastUploadAt, seen.lastUploadAt);
+  const stale = await code(fn.reviewDocReuploadRequest.run(
+    {requestId: seen.id, approve: true, lastUploadAt: seen.lastUploadAt}, ctx("sa")));
+  assert.equal(stale.ok, false);
+  assert.equal(stale.code, "failed-precondition");
+  assert.equal((await db.doc(`delegate_requests/${seen.id}`).get()).data().status, "pending");
+  assert.equal((await delegate("d12")).status, "pending");
+  const ok = await fn.reviewDocReuploadRequest.run(
+    {requestId: now.id, approve: true, lastUploadAt: now.lastUploadAt}, ctx("sa"));
+  assert.equal(ok.status, "approved");
+  assert.equal(ok.delegateStatus, "active");
+});

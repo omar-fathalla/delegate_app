@@ -284,10 +284,15 @@ class DelegateProfileEditRepository {
     required String requestId,
     required bool approve,
     String? rejectionReason,
+    String? lastUploadAt,
   }) async {
     await _call('reviewDocReuploadRequest', {
       'requestId': requestId,
       'approve': approve,
+      // TAS-534 review: the server refuses when a newer file was added
+      // after the reviewer opened the request.
+      if (lastUploadAt != null && lastUploadAt.isNotEmpty)
+        'lastUploadAt': lastUploadAt,
       if (rejectionReason != null && rejectionReason.trim().isNotEmpty)
         'rejectionReason': rejectionReason.trim(),
     });

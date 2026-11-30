@@ -207,6 +207,9 @@ export const reviewDocReuploadRequest = functions
     const requestId = str(p.requestId);
     const approve = p.approve;
     const rejectionReason = str(p.rejectionReason);
+    // TAS-534 review: the lastUploadAt the reviewer saw (optional: older app
+    // builds do not send it).
+    const seenLastUploadAt = str(p.lastUploadAt);
     if (!requestId || requestId.includes("/") || typeof approve !== "boolean") {
       throw new functions.https.HttpsError("invalid-argument", "بيانات الطلب غير مكتملة.");
     }
@@ -226,6 +229,10 @@ export const reviewDocReuploadRequest = functions
       }
       if (req.status !== "pending") {
         throw new functions.https.HttpsError("failed-precondition", "تمت مراجعة هذا الطلب من قبل.");
+      }
+      if (seenLastUploadAt && str(req.lastUploadAt) !== seenLastUploadAt) {
+        throw new functions.https.HttpsError("failed-precondition",
+          "المشرف رفع ملف جديد على الطلب ده. افتحه تاني وراجعه.");
       }
       const delegateUid = str(req.existingDelegateUid);
       const org = str(req.organizationUID);

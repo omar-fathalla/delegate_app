@@ -179,6 +179,9 @@ class DelegateSubscriptionRequest extends Equatable {
   /// TAS-534: documents a `doc_reupload` request waits on
   /// (`nationalityId`, `personalPhoto`, `paymentReceipt`).
   final List<String> docKeys;
+  /// TAS-534 review: ISO time of the last file added to a `doc_reupload`
+  /// request. Sent back on review so a newer, unseen file is not approved.
+  final String lastUploadAt;
   final String profileImageUrl;
   final String nationalIdFrontUrl;
   final String nationalIdBackUrl;
@@ -239,6 +242,7 @@ class DelegateSubscriptionRequest extends Equatable {
     required this.nationalId,
     this.proposedNationalId = '',
     this.docKeys = const [],
+    this.lastUploadAt = '',
     required this.profileImageUrl,
     required this.nationalIdFrontUrl,
     required this.nationalIdBackUrl,
@@ -296,6 +300,7 @@ class DelegateSubscriptionRequest extends Equatable {
       'nationalId': nationalId,
       'proposedNationalId': proposedNationalId,
       if (docKeys.isNotEmpty) 'docKeys': docKeys,
+      if (lastUploadAt.isNotEmpty) 'lastUploadAt': lastUploadAt,
       'profileImageUrl': profileImageUrl,
       'nationalIdFrontUrl': nationalIdFrontUrl,
       'nationalIdBackUrl': nationalIdBackUrl,
@@ -389,6 +394,7 @@ class DelegateSubscriptionRequest extends Equatable {
       nationalId: map['nationalId'] ?? '',
       proposedNationalId: map['proposedNationalId'] ?? '',
       docKeys: _stringList(map['docKeys']),
+      lastUploadAt: _trimmed(map['lastUploadAt']),
       profileImageUrl: map['profileImageUrl'] ?? '',
       nationalIdFrontUrl: map['nationalIdFrontUrl'] ?? '',
       nationalIdBackUrl: map['nationalIdBackUrl'] ?? '',
@@ -448,6 +454,7 @@ class DelegateSubscriptionRequest extends Equatable {
     String? nationalId,
     String? proposedNationalId,
     List<String>? docKeys,
+    String? lastUploadAt,
     String? profileImageUrl,
     String? nationalIdFrontUrl,
     String? nationalIdBackUrl,
@@ -495,6 +502,7 @@ class DelegateSubscriptionRequest extends Equatable {
       nationalId: nationalId ?? this.nationalId,
       proposedNationalId: proposedNationalId ?? this.proposedNationalId,
       docKeys: docKeys ?? this.docKeys,
+      lastUploadAt: lastUploadAt ?? this.lastUploadAt,
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
       nationalIdFrontUrl: nationalIdFrontUrl ?? this.nationalIdFrontUrl,
       nationalIdBackUrl: nationalIdBackUrl ?? this.nationalIdBackUrl,
@@ -641,6 +649,7 @@ class DelegateSubscriptionRequest extends Equatable {
         nationalId,
         proposedNationalId,
         docKeys,
+        lastUploadAt,
         paymentMethod,
         receiptCode,
         subscriptionCycle,

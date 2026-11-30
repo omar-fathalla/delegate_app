@@ -482,6 +482,8 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
                     ? 'اعتماد الحذف النهائي'
                     : request.isNationalIdUpdateRequest
                     ? 'اعتماد تعديل الرقم القومي'
+                    : request.isDocReuploadRequest
+                    ? 'اعتماد المستندات'
                     : 'اعتماد وتفعيل',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
@@ -517,6 +519,8 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
                     ? 'رفض طلب الحذف'
                     : request.isNationalIdUpdateRequest
                     ? 'رفض تعديل الرقم القومي'
+                    : request.isDocReuploadRequest
+                    ? 'رفض المستندات'
                     : 'رفض الطلب',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
