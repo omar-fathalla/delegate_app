@@ -65,6 +65,29 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 
+import 'package:delegate_app/core/widgets/shell_fab.dart';
+/// What the attendance tab says after a sync (TAS-619).
+enum AttendanceSyncNotice { none, done, failed }
+
+/// Only on a change of [current] (a later emit that keeps the same status,
+/// like loading more history, says nothing again). «تمت المزامنة» only when
+/// the delegate asked for it (pull to refresh) or the network came back: the
+/// quiet sync when the tab opens has nothing to report, and a snackbar now
+/// stays until closed (TAS-593). A failure is always said.
+@visibleForTesting
+AttendanceSyncNotice attendanceSyncNotice({
+  required SyncStatus previous,
+  required SyncStatus current,
+  required bool announceSuccess,
+}) {
+  if (current == previous) return AttendanceSyncNotice.none;
+  if (current == SyncStatus.failure) return AttendanceSyncNotice.failed;
+  if (current == SyncStatus.success && announceSuccess) {
+    return AttendanceSyncNotice.done;
+  }
+  return AttendanceSyncNotice.none;
+}
+
 class AttendanceScreen extends StatefulWidget {
   final Delegate delegate;
   final bool viewOnly;
@@ -123,6 +146,17 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   late final StreamSubscription<List<ConnectivityResult>> _connectivitySub;
 
   List<Attendance> _rawHistory = [];
+
+  /// TAS-619: the last sync status seen, and whether the next success
+  /// should be said (the delegate pulled to refresh, or the network came
+  /// back).
+  SyncStatus _lastSyncStatus = SyncStatus.initial;
+  bool _announceSync = false;
+
+  SyncRequested _announcedSyncRequest({bool reloadHistory = false}) {
+    _announceSync = true;
+    return _syncRequest(reloadHistory: reloadHistory);
+  }
   List<Attendance> _filteredHistory = [];
   Map<String, List<Attendance>> _groupedByDay = {};
   List<String> _dayKeys = [];
@@ -428,7 +462,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         setState(() => _isOffline = offline);
         // TAS-363: network back: send what was saved on the phone.
         if (!offline && !widget.viewOnly && !_attendanceBloc.isClosed) {
-          _attendanceBloc.add(_syncRequest(reloadHistory: true));
+          _attendanceBloc.add(_announcedSyncRequest(reloadHistory: true));
         }
       }
     });
@@ -770,11 +804,30 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 ),
               );
             }
-            if (state.syncStatus == SyncStatus.success) {
+            final previousSync = _lastSyncStatus;
+            _lastSyncStatus = state.syncStatus;
+            final notice = attendanceSyncNotice(
+              previous: previousSync,
+              current: state.syncStatus,
+              announceSuccess: _announceSync,
+            );
+            if (state.syncStatus == SyncStatus.success ||
+                state.syncStatus == SyncStatus.failure) {
+              _announceSync = false;
+            }
+            if (notice == AttendanceSyncNotice.done) {
               AppSnackBar.showSuccess(
                 context,
                 AppLocalizations.of(context)!.syncDone,
               );
+            } else if (notice == AttendanceSyncNotice.failed) {
+              AppSnackBar.showError(
+                context,
+                AppLocalizations.of(context)!.syncFailed,
+              );
+            }
+            if (state.syncStatus == SyncStatus.success &&
+                previousSync != SyncStatus.success) {
               Future.delayed(const Duration(seconds: 1), () {
                 if (context.mounted) {
                   context.read<AttendanceBloc>().add(
@@ -788,11 +841,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   );
                 }
               });
-            } else if (state.syncStatus == SyncStatus.failure) {
-              AppSnackBar.showError(
-                context,
-                AppLocalizations.of(context)!.syncFailed,
-              );
             }
           }
         },
@@ -831,39 +879,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             );
           }
 
-          return Scaffold(
-            backgroundColor: colorScheme.surfaceContainerLowest,
-            appBar: widget.viewOnly
-                ? AppBar(
-                    title: Text(
-                      widget.delegate.fullName.isNotEmpty
-                          ? widget.delegate.fullName
-                          : (widget.delegate.companyName.isNotEmpty
-                                ? AppLocalizations.of(
-                                    context,
-                                  )!.attDelegateOfCompany(
-                                    widget.delegate.companyName,
-                                  )
-                                : AppLocalizations.of(context)!.attendanceLog),
-                    ),
-                  )
-                : null,
-            body: SafeArea(
-              child: NotificationListener<UserScrollNotification>(
-                onNotification: _onFabScroll,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: TashilSpacing.page,
-                  ),
-                  child: _buildBody(context, state),
-                ),
-              ),
-            ),
-            // TAS-352 (C-04): the extended FAB shrinks to an icon while the
-            // list scrolls down and comes back on scroll up. Colours are
-            // the container roles with their on colours; shape, elevation
-            // and press feedback come from the theme.
-            floatingActionButton: widget.viewOnly
+          // TAS-352 (C-04): the extended FAB shrinks to an icon while the
+          // list scrolls down and comes back on scroll up. Colours are
+          // the container roles with their on colours; shape, elevation
+          // and press feedback come from the theme.
+          final Widget? fab = widget.viewOnly
                 ? null
                 : Builder(
                     builder: (context) {
@@ -947,7 +967,44 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                         label: Text(label),
                       );
                     },
+                  );
+          // TAS-619: inside the delegate shell the FAB is drawn on the
+          // shell Scaffold, so the snackbar (it stays until closed) floats
+          // above «تسجيل الانصراف» instead of covering it.
+          final shellHosted = ShellFabHost.maybeOf(context) != null;
+          return Scaffold(
+            backgroundColor: colorScheme.surfaceContainerLowest,
+            appBar: widget.viewOnly
+                ? AppBar(
+                    title: Text(
+                      widget.delegate.fullName.isNotEmpty
+                          ? widget.delegate.fullName
+                          : (widget.delegate.companyName.isNotEmpty
+                                ? AppLocalizations.of(
+                                    context,
+                                  )!.attDelegateOfCompany(
+                                    widget.delegate.companyName,
+                                  )
+                                : AppLocalizations.of(context)!.attendanceLog),
+                    ),
+                  )
+                : null,
+            body: ShellFab(
+              fab: shellHosted ? fab : null,
+              location: FloatingActionButtonLocation.centerFloat,
+              child: SafeArea(
+              child: NotificationListener<UserScrollNotification>(
+                onNotification: _onFabScroll,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: TashilSpacing.page,
                   ),
+                  child: _buildBody(context, state),
+                ),
+              ),
+            ),
+            ),
+            floatingActionButton: shellHosted ? null : fab,
             floatingActionButtonLocation:
                 FloatingActionButtonLocation.centerFloat,
           );
@@ -1617,7 +1674,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             if (_isGeofenceMode) {
               _detectNearestBranch(showSnackBar: false);
             }
-            _attendanceBloc.add(_syncRequest());
+            _attendanceBloc.add(_announcedSyncRequest());
             _attendanceBloc.add(
               HistoryRequested(
                 userId: widget.delegate.uid,
@@ -1730,7 +1787,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           if (_isGeofenceMode) {
             _detectNearestBranch(showSnackBar: false);
           }
-          _attendanceBloc.add(_syncRequest());
+          _attendanceBloc.add(_announcedSyncRequest());
           _attendanceBloc.add(
             HistoryRequested(
               userId: widget.delegate.uid,

@@ -1,5 +1,6 @@
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -70,6 +71,18 @@ class _MainScreenState extends State<MainScreen> {
   /// Scroll direction for the hiding navigation bar (TAS-350).
   final _bar = HideOnScroll();
 
+  /// TAS-619: each tab's FAB is drawn on this Scaffold, so a snackbar that
+  /// stays until closed floats above it instead of covering it.
+  final List<ShellFabSlot> _fabSlots = List.generate(4, (_) => ShellFabSlot());
+  final List<FloatingActionButtonLocation?> _fabLocations = List.filled(4, null);
+
+  void _onFabSlot(int i) {
+    final location = _fabSlots[i].value?.location;
+    if (location != _fabLocations[i] && mounted) {
+      setState(() => _fabLocations[i] = location);
+    }
+  }
+
   /// Tracks which tabs have been visited so we only build them once.
   final Set<int> _initializedTabs = {0}; // Tab 0 (Attendance) loads first
 
@@ -82,6 +95,9 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
+    for (var i = 0; i < _fabSlots.length; i++) {
+      _fabSlots[i].addListener(() => _onFabSlot(i));
+    }
     // An automatic chain switch rebuilds MainScreen (keyed by org): reopen
     // the tab the delegate was on (TAS-245).
     final tab = ChainAutoSwitchSession.takePendingTab();
@@ -132,6 +148,9 @@ class _MainScreenState extends State<MainScreen> {
   void dispose() {
     _pendingSub?.cancel();
     _bar.dispose();
+    for (final slot in _fabSlots) {
+      slot.dispose();
+    }
     super.dispose();
   }
 
@@ -329,6 +348,8 @@ class _MainScreenState extends State<MainScreen> {
           // TAS-350 (C-17): M3 navigation bar that hides while the content
           // scrolls down and comes back on scroll up (never with a screen
           // reader on).
+          floatingActionButton: ShellFabOutlet(slot: _fabSlots[_currentIndex]),
+          floatingActionButtonLocation: _fabLocations[_currentIndex],
           bottomNavigationBar: HidingNavigationBar(
             visible: _bar,
             destinations: _tabs(l10n),
@@ -358,19 +379,25 @@ class _MainScreenState extends State<MainScreen> {
 
         // Tab 1: Attendance
         if (_initializedTabs.contains(1))
-          AttendanceScreen(
-            delegate: delegate,
-            memberships: _allDelegates,
-            onAutoSwitchChain: _autoSwitchPaused ? null : _autoSwitchToChain,
+          ShellFabHost(
+            slot: _fabSlots[1],
+            child: AttendanceScreen(
+              delegate: delegate,
+              memberships: _allDelegates,
+              onAutoSwitchChain: _autoSwitchPaused ? null : _autoSwitchToChain,
+            ),
           )
         else
           const SizedBox.shrink(),
 
         // Tab 2: Leaves & Requests (طلباتي)
         if (_initializedTabs.contains(2))
-          DelegateLeavesAndRequestsScreen(
-            delegate: delegate,
-            showAppBar: false,
+          ShellFabHost(
+            slot: _fabSlots[2],
+            child: DelegateLeavesAndRequestsScreen(
+              delegate: delegate,
+              showAppBar: false,
+            ),
           )
         else
           const SizedBox.shrink(),

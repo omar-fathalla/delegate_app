@@ -28,6 +28,7 @@ import 'package:delegate_app/features/hr/domain/services/leave_notification_targ
 import 'package:delegate_app/features/hr/domain/services/payroll_day_rules.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 class DelegateLeavesAndRequestsScreen extends StatefulWidget {
   final Delegate delegate;
   final bool showAppBar;
@@ -147,6 +148,14 @@ class _DelegateLeavesAndRequestsScreenState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final Widget fab = M3ExtendedFab(
+      key: const Key('newRequestFab'),
+      onPressed: () => _showCreateRequestDialog(context),
+      icon: Symbols.add_rounded,
+      label: AppLocalizations.of(context)!.newRequest,
+      extended: fabExtended,
+    );
+    final shellHosted = ShellFabHost.maybeOf(context) != null;
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -177,14 +186,12 @@ class _DelegateLeavesAndRequestsScreenState
             )
           : null,
       // TAS-353 (C-04): shrinks to an icon while the list scrolls down.
-      floatingActionButton: M3ExtendedFab(
-        key: const Key('newRequestFab'),
-        onPressed: () => _showCreateRequestDialog(context),
-        icon: Symbols.add_rounded,
-        label: AppLocalizations.of(context)!.newRequest,
-        extended: fabExtended,
-      ),
-      body: NotificationListener<UserScrollNotification>(
+      // TAS-619: inside the delegate shell it is drawn on the shell
+      // Scaffold, so a snackbar that stays until closed floats above it.
+      floatingActionButton: shellHosted ? null : fab,
+      body: ShellFab(
+        fab: shellHosted ? fab : null,
+        child: NotificationListener<UserScrollNotification>(
         onNotification: onFabScroll,
         child: Builder(
           builder: (context) {
@@ -372,6 +379,7 @@ class _DelegateLeavesAndRequestsScreenState
               ),
             );
           },
+        ),
         ),
       ),
     );
