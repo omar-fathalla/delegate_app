@@ -13,8 +13,23 @@
  * - one issued penalty on the delegate («مخالفاتي»);
  * - one unread notification.
  * It also removes pending requests a failed run left behind (reason
- * «Maestro TAS-410 …»), and refuses to run while the delegate has an open check-in today
- * (journey 2 expects «خارج النطاق», TAS-361), and prints it.
+ * «Maestro TAS-410 …»).
+ *
+ * TAS-638: the data is always reset first. Then two read-only checks, each
+ * printing `skip-journey <n> <reason>` lines that run-dev-user-journeys.sh
+ * reads (it skips only those journeys and lists them as failed with the
+ * reason; every other journey still runs):
+ * - an open check-in on the delegate, by the app's own rule
+ *   (Attendance.isActive: no checkOutTime, not isAutoCheckOut /
+ *   missingCheckOut, under 11.5 h old) turns journey 2 into a check-out and
+ *   hides «تسجيل الحضور» in journey 7: skip 2 and 7. Never closed here (real
+ *   attendance data of another test): the ticket that made it checks out
+ *   from the device, or it ages out after 11.5 h;
+ * - a branch of the chain (nested + root, like ChainBranchesLoader) whose
+ *   allowed radius (geofenceRadius + 50 m, 150 m without one, like
+ *   allowedGeofenceRadius) covers the M31's fixed spot: journey 2 would see
+ *   «داخل نطاق العمل» instead of the refusal: skip 2.
+ * The dry run (no --apply) runs the checks only and writes nothing.
  * TAS-561 (user decision 2026-11-29): the delegate's organizationName is
  * filled from organizations/org_dev_test.name when it is empty (only then),
  * so the home shows the chain chip journey 1 taps.
@@ -31,10 +46,118 @@ const DEL = "dlg_dev_test_1";
 const DEL_NAME = "مندوب تجريبي";
 const STAFF = "seed-fake-supervisor-tas410";
 const STAFF_NAME = "Fake Supervisor TAS-410";
+// TAS-638: where the M31 lies on its desk (the camera tickets' branches
+// seed-fake-tas333-dev-near / -tas422-dev-near* were put on this spot,
+// DEV-FAKE-DATA.md). The seed cannot ask the device; a GPS fix a few dozen
+// metres off is covered by DEVICE_SLACK_M.
+const M31_LAT = 31.2;
+const M31_LNG = 29.885;
+const DEVICE_SLACK_M = 100;
+// Attendance auto-close / forgotten window (kAttendanceAutoCloseAfter,
+// FORGOTTEN_AFTER_MS): 11.5 h.
+const AUTO_CLOSE_MS = (11 * 60 + 30) * 60 * 1000;
 
 function argValue(name) {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1] : undefined;
+}
+
+function toMillis(v) {
+  if (v == null) return null;
+  if (typeof v.toMillis === "function") return v.toMillis();
+  if (v instanceof Date) return v.getTime();
+  const t = new Date(v).getTime();
+  return Number.isNaN(t) ? null : t;
+}
+
+/** Same rule as Attendance.isActive in the app (TAS-638). */
+function isOpenCheckIn(d, nowMs) {
+  if (!d || d.type !== "check_in") return false;
+  if (d.checkOutTime != null) return false;
+  if (d.missingCheckOut === true || d.isAutoCheckOut === true) return false;
+  const at = toMillis(d.checkInTime) ?? toMillis(d.timestamp);
+  if (at == null) return false;
+  return nowMs - at < AUTO_CLOSE_MS;
+}
+
+function distanceMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const rad = (x) => (x * Math.PI) / 180;
+  const dLat = rad(lat2 - lat1);
+  const dLng = rad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/** BranchModel.fromMap: coordinates, name and radius in their known shapes. */
+function branchInfo(id, d) {
+  const loc = d.location;
+  let lat = 0;
+  let lng = 0;
+  if (loc && typeof loc.latitude === "number") {
+    lat = loc.latitude; lng = loc.longitude;
+  } else if (loc && typeof loc === "object") {
+    lat = Number(loc.latitude ?? loc.lat ?? 0); lng = Number(loc.longitude ?? loc.lng ?? 0);
+  } else {
+    lat = Number(d.latitude ?? d.lat ?? 0); lng = Number(d.longitude ?? d.lng ?? 0);
+  }
+  const name = d.branchName || d.name || d.title || d.branch_name || "";
+  const radius = Number(d.geofenceRadius ?? d.radius ?? d.geofence_radius ?? 100);
+  return { id, name, lat, lng, radius };
+}
+
+/** Branches whose allowed radius (allowedGeofenceRadius) covers the M31. */
+function branchesNearM31(branches) {
+  const out = [];
+  for (const b of branches) {
+    if (b.lat === 0 && b.lng === 0) continue;
+    const allowed = b.radius > 0 ? b.radius + 50 : 150;
+    const dist = distanceMeters(M31_LAT, M31_LNG, b.lat, b.lng);
+    if (dist <= allowed + DEVICE_SLACK_M) out.push({ ...b, allowed, dist });
+  }
+  return out;
+}
+
+async function checkJourneyPreconditions(db, nowMs) {
+  const skips = [];
+  // The app looks at the latest 20 sessions (getHistoryPaginated, limit 20).
+  const recent = await db.collection("attendance_logs")
+    .where("delegateId", "==", DEL).orderBy("timestamp", "desc").limit(20).get();
+  const open = recent.docs.find((doc) => isOpenCheckIn(doc.data(), nowMs));
+  if (open) {
+    const d = open.data();
+    const at = toMillis(d.checkInTime) ?? toMillis(d.timestamp);
+    const reason = `open check-in ${open.id} on ${d.branchId || d.branchName || "?"} since ` +
+      `${new Date(at).toISOString()} (counts as open until ${new Date(at + AUTO_CLOSE_MS).toISOString()}); ` +
+      "check out from the device first";
+    console.log(`open check-in: ${reason}`);
+    skips.push([2, reason], [7, reason]);
+  } else {
+    console.log(`no open check-in for ${DEL}`);
+  }
+
+  const byId = new Map();
+  const nested = await db.collection(`organizations/${ORG}/branches`).get();
+  for (const doc of nested.docs) byId.set(doc.id, branchInfo(doc.id, doc.data()));
+  const root = await db.collection("branches").where("organizationUID", "==", ORG).get();
+  for (const doc of root.docs) {
+    const b = branchInfo(doc.id, doc.data());
+    const had = byId.get(doc.id);
+    if (!had || (had.lat === 0 && had.lng === 0)) byId.set(doc.id, b);
+  }
+  const near = branchesNearM31([...byId.values()]);
+  for (const b of near) {
+    console.log(`branch near the M31: ${b.id} «${b.name}» ${Math.round(b.dist)} m ` +
+      `(allowed ${b.allowed} m)`);
+  }
+  if (near.length) {
+    skips.push([2, `${near.length} branch(es) of ${ORG} cover the M31 (${near.map((b) => b.id).join(", ")}); ` +
+      "journey 2 needs the delegate outside every branch"]);
+  } else {
+    console.log(`no branch of ${ORG} covers the M31 (${byId.size} checked)`);
+  }
+  for (const [n, reason] of skips) console.log(`skip-journey ${n} ${reason}`);
 }
 
 async function main() {
@@ -42,13 +165,14 @@ async function main() {
     throw new Error(`refusing: --project must be ${PROJECT}`);
   }
   const apply = process.argv.includes("--apply");
-  if (!apply) {
-    console.log(`dry run: would reset 2 tasks, 1 penalty and 1 notification for ${DEL}`);
-    return;
-  }
   const admin = require("firebase-admin");
   admin.initializeApp({ projectId: PROJECT });
   const db = admin.firestore();
+  if (!apply) {
+    console.log(`dry run: would reset 2 tasks, 1 penalty and 1 notification for ${DEL}`);
+    await checkJourneyPreconditions(db, Date.now());
+    return;
+  }
   const T = admin.firestore.Timestamp;
   const now = new Date();
   const dayAt = (n, h) => {
@@ -67,15 +191,6 @@ async function main() {
     if (!name) throw new Error(`organizations/${ORG} has no name`);
     await del.ref.update({ organizationName: name });
     console.log(`filled ${DEL} organizationName «${name}» (was empty, TAS-561)`);
-  }
-
-  // An open check-in would turn journey 2 into a check-out; never close it
-  // here (that is real attendance data), just stop with a clear reason.
-  const recent = await db.collection("attendance_logs")
-    .where("delegateId", "==", DEL).orderBy("timestamp", "desc").limit(1).get();
-  const last = recent.docs[0];
-  if (last && last.data().type === "check_in" && !last.data().checkOutTime) {
-    throw new Error(`open check-in ${last.id} for ${DEL}; check out first`);
   }
 
   // Requests a failed journey run left pending (journeys 4 and 8 cancel
@@ -131,9 +246,17 @@ async function main() {
     createdBy: STAFF, senderName: STAFF_NAME, ...tag,
   });
   console.log("notification seed-fake-tas410-notif-1");
+
+  // TAS-638: after the reset, so an open check-in or a near branch (journeys
+  // 2 and 7 only) never keeps the tasks, penalty and notification stale.
+  await checkJourneyPreconditions(db, Date.now());
 }
 
-main().catch((e) => {
-  console.error(`seed-delegate-journey-data: ${e.message}`);
-  process.exit(1);
-});
+module.exports = { isOpenCheckIn, branchesNearM31, distanceMeters, branchInfo, M31_LAT, M31_LNG };
+
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(`seed-delegate-journey-data: ${e.message}`);
+    process.exit(1);
+  });
+}
