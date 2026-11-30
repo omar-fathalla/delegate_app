@@ -101,24 +101,25 @@ class CompanyPaymentHistoryRepository {
         paidCount: 0,
       );
     }
-    final snap = await _db
+    // TAS-614: one AggregateQuery instead of loading every record. The
+    // companyUID filter is in the query and the rules refuse any other
+    // company, so the totals cannot include another company.
+    final agg = await _db
         .collection(collection)
         .where('companyUID', isEqualTo: companyUID)
         .where('status', isEqualTo: 'paid')
         .where('periodCode', isEqualTo: periodCode)
+        .aggregate(count(), sum('amountCents'), sum('refundedAmountCents'))
         .get();
-    var total = 0;
-    var count = 0;
-    for (final d in snap.docs) {
-      final e = CompanyPaymentEntry.fromMap(d.id, d.data());
-      if (e.companyUID != companyUID) continue;
-      total += e.amountPiastres;
-      count++;
-    }
+    final paid = (agg.getSum('amountCents') ?? 0).round();
+    final refunded = (agg.getSum('refundedAmountCents') ?? 0).round();
+    final total = paid - refunded < 0 ? 0 : paid - refunded;
+    final paidCount = agg.count ?? 0;
     return CompanyPaymentSummary(
       periodCode: periodCode,
       paidPiastres: total,
-      paidCount: count,
+      paidCount: paidCount,
+      refundedPiastres: refunded,
     );
   }
 

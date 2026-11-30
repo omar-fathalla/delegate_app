@@ -221,6 +221,11 @@ class _CompanyPaymentHistoryPageState extends State<CompanyPaymentHistoryPage> {
           label: 'عمليات مدفوعة',
           value: Bidi.ltr('${s?.paidCount ?? 0}'),
         ),
+        if ((s?.refundedPiastres ?? 0) > 0)
+          SummaryFact(
+            label: 'اترجع منها',
+            value: Money.format(s!.refundedPiastres),
+          ),
         SummaryFact(
           label: 'كل العمليات المحمّلة',
           value: Bidi.ltr('${_entries.length}'),
@@ -283,6 +288,11 @@ class _CompanyPaymentHistoryPageState extends State<CompanyPaymentHistoryPage> {
       trailingMuted: e.status != CompanyPaymentStatus.paid,
       facts: [
         SummaryFact(label: 'المناديب', value: Bidi.ltr('${e.delegateCount}')),
+        if (e.partlyRefunded)
+          SummaryFact(
+            label: 'مسترد جزئياً',
+            value: Money.format(e.refundedPiastres),
+          ),
         if (e.delegatesSuspended > 0)
           SummaryFact(
             label: 'اتوقفوا بعد الاسترداد',
@@ -316,6 +326,8 @@ class _CompanyPaymentHistoryPageState extends State<CompanyPaymentHistoryPage> {
               row('الفترة', _periodText(e.periodCode)),
               if (e.createdAt != null) row('بدأ يوم', _date(e.createdAt)),
               if (e.paidAt != null) row('اتدفع يوم', _date(e.paidAt)),
+              if (e.refundedPiastres > 0)
+                row('المبلغ المسترد', Money.format(e.refundedPiastres)),
               if (e.refundedAt != null) row('اترجع يوم', _date(e.refundedAt)),
               if (e.initiatedByName.isNotEmpty) row('بدأها', e.initiatedByName),
               if (e.transactionId.isNotEmpty)

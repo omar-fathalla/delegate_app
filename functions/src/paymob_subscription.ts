@@ -668,25 +668,43 @@ async function recordSupersededPayment(
   },
 ): Promise<void> {
   const companyName = str(p.companyName);
-  await db.collection(SUPERSEDED_PAYMENTS).doc(p.txId).set(p.recordWritten ? {
+  const ref = db.collection(SUPERSEDED_PAYMENTS).doc(p.txId);
+  const details = {
     paymobReference: p.paymobRef,
     ...(companyName ? {companyName} : {}),
-  } : {
-    requestId: p.requestId,
-    attemptId: p.attemptId,
-    paymobTransactionId: p.txId,
-    paymobOrderId: p.paymobOrderId,
-    paymobReference: p.paymobRef,
-    amountCents: p.amountCents,
-    currency: p.currency,
-    needs_refund: true,
-    reason: str(p.reason) || "superseded",
-    companyUID: p.companyUID,
-    organizationUID: p.organizationUID,
-    ...(companyName ? {companyName} : {}),
-    paidAt: admin.firestore.Timestamp.fromDate(p.paidAt),
-    receivedAt: admin.firestore.FieldValue.serverTimestamp(),
-  }, {merge: true});
+  };
+  // TAS-588 (#725 Grok minor point 1, the stale-attempt path): a retried
+  // webhook finds the record already there and only adds its details; it
+  // never sets needs_refund back to true on a record already closed, and a
+  // closed record gets no alert.
+  const closed = await db.runTransaction(async (tx) => {
+    const snap = p.recordWritten ? null : await tx.get(ref);
+    if (p.recordWritten || snap?.exists) {
+      tx.set(ref, details, {merge: true});
+      return p.recordWritten ? false : snap?.get("needs_refund") === false;
+    }
+    tx.set(ref, {
+      requestId: p.requestId,
+      attemptId: p.attemptId,
+      paymobTransactionId: p.txId,
+      paymobOrderId: p.paymobOrderId,
+      amountCents: p.amountCents,
+      currency: p.currency,
+      needs_refund: true,
+      reason: str(p.reason) || "superseded",
+      companyUID: p.companyUID,
+      organizationUID: p.organizationUID,
+      ...details,
+      paidAt: admin.firestore.Timestamp.fromDate(p.paidAt),
+      receivedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return false;
+  });
+  if (closed) {
+    console.log(JSON.stringify({event: "paymob_superseded_payment_closed", requestId: p.requestId,
+      txId: p.txId}));
+    return;
+  }
   await notifyPaymobSupersededPaymentRefund(db, {
     requestId: p.requestId,
     attemptId: p.attemptId,
@@ -844,7 +862,7 @@ export async function handlePaymobWebhook(opts: {
         superseded: success,
         isRefunded,
         isVoided,
-        ...(reversal ? {reversalCents: reversal.cents} : {}),
+        ...(reversal ? {reversalCents: reversal.cents, cumulativeReversal: reversal.parentTxId === txId} : {}),
         amountCents: Number.isFinite(amountCents) ? amountCents : 0,
         currency,
         at: paidAt,
