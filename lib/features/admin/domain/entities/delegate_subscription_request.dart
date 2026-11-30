@@ -540,9 +540,24 @@ class DelegateSubscriptionRequest extends Equatable {
   /// ago may still be paid (its page can be open): a second checkout would
   /// charge twice. The server expires it after its TTL, then this is true.
   bool canStartPaymobPaymentAt(DateTime now) =>
-      !(paymentStatus == SubscriptionPaymentStatus.pending &&
-          paymobCheckoutAt != null &&
-          now.difference(paymobCheckoutAt!) < const Duration(minutes: 60)) &&
+      openCheckoutUntil(now) == null && _paymobPayable;
+
+  /// How long the server keeps a Paymob checkout payable
+  /// (`DEFAULT_CHECKOUT_TTL_MINUTES` in functions/src/subscription_logic.ts):
+  /// change both together.
+  static const Duration paymobCheckoutTtl = Duration(minutes: 60);
+
+  /// TAS-616: until when a checkout opened less than an hour ago may still be
+  /// paid (the pay-now button waits until then), or null.
+  DateTime? openCheckoutUntil(DateTime now) {
+    if (!_paymobPayable || paymentStatus != SubscriptionPaymentStatus.pending) return null;
+    final at = paymobCheckoutAt;
+    if (at == null) return null;
+    final until = at.add(paymobCheckoutTtl);
+    return now.isBefore(until) ? until : null;
+  }
+
+  bool get _paymobPayable =>
       isNewDelegateRequest &&
       paymentMethod == SubscriptionPaymentMethod.paymob &&
       status == SubscriptionRequestStatus.pending &&

@@ -90,4 +90,50 @@ void main() {
       expect(calls, 1);
     });
   }
+
+  test('TAS-616: openCheckoutUntil is the hour after the checkout, only while pending', () {
+    final now = DateTime(2027, 2, 10, 12);
+    final open = _req({'paymentStatus': 'pending', 'paymobCheckout': {'createdAt': '2027-02-10T11:30:00'}});
+    expect(open.openCheckoutUntil(now), DateTime(2027, 2, 10, 12, 30));
+    expect(open.openCheckoutUntil(DateTime(2027, 2, 10, 12, 31)), isNull);
+    expect(_req({'paymentStatus': 'failed', 'paymobCheckout': {'createdAt': '2027-02-10T11:30:00'}})
+        .openCheckoutUntil(now), isNull);
+  });
+
+  testWidgets('TAS-616: while a checkout is open the button is shown disabled with the time to retry', (tester) async {
+    final opened = DateTime.now().subtract(const Duration(minutes: 10));
+    final until = opened.add(const Duration(minutes: 60));
+    var calls = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RequestPayNowButton(
+      request: _req({'paymentStatus': 'pending', 'paymobCheckout': {'createdAt': opened.toIso8601String()}}),
+      role: UserRole.admin,
+      onPay: () async => calls++,
+    ))));
+    expect(find.text('ادفع الآن'), findsOneWidget);
+    final hhmm = '${until.hour.toString().padLeft(2, '0')}:${until.minute.toString().padLeft(2, '0')}';
+    expect(find.textContaining(hhmm), findsOneWidget);
+    await tester.tap(find.text('ادفع الآن'));
+    await tester.pump();
+    expect(calls, 0);
+  });
+
+  testWidgets('TAS-616: the disabled button opens by itself when the wait ends', (tester) async {
+    var now = DateTime(2027, 2, 10, 13, 0);
+    final opened = now.subtract(const Duration(minutes: 55));
+    var calls = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RequestPayNowButton(
+      request: _req({'paymentStatus': 'pending', 'paymobCheckout': {'createdAt': opened.toIso8601String()}}),
+      role: UserRole.admin,
+      onPay: () async => calls++,
+      now: () => now,
+    ))));
+    expect(find.byKey(const Key('request_pay_wait_r1')), findsOneWidget);
+    // Five minutes later (the server's checkout TTL is over) with no rebuild from outside.
+    now = now.add(const Duration(minutes: 5, seconds: 1));
+    await tester.pump(const Duration(minutes: 5, seconds: 1));
+    expect(find.byKey(const Key('request_pay_wait_r1')), findsNothing);
+    await tester.tap(find.text('ادفع الآن'));
+    await tester.pump();
+    expect(calls, 1);
+  });
 }

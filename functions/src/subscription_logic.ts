@@ -294,7 +294,11 @@ export function isRenewalCoverageExpired(quotedAt: Date, now: Date, periodCode?:
   return now.getTime() >= renewalCoverageExpiryAt(quotedAt, periodCode).getTime();
 }
 
-/** Default time a pending checkout / quote may wait for a Paymob webhook. */
+/**
+ * Default time a pending checkout / quote may wait for a Paymob webhook.
+ * TAS-616: the app waits the same 60 minutes before it offers a new checkout
+ * (`DelegateSubscriptionRequest.paymobCheckoutTtl`): change both together.
+ */
 export const DEFAULT_CHECKOUT_TTL_MINUTES = 60;
 export const CHECKOUT_IN_PROGRESS_SECONDS = 20;
 
@@ -337,6 +341,14 @@ export function isAwaitingPaymentExpired(
 ): boolean {
   const payment = typeof data.paymentStatus === "string" ? data.paymentStatus : "";
   if (payment === "paid" || payment === "waived" || payment === "not_required") return false;
+  // TAS-588 (Grok point 1): a checkout already started lives its TTL even
+  // across midnight / the month end: its webhook is applied at the
+  // checkout's quote (applyVerifiedSubscriptionPayment), not today's.
+  const checkout = (data.paymobCheckout && typeof data.paymobCheckout === "object")
+    ? data.paymobCheckout as Record<string, unknown>
+    : {};
+  const checkoutAt = asDate(checkout.createdAt);
+  if (checkoutAt) return now.getTime() >= checkoutAt.getTime() + checkoutTtlMs(ttlMinutes);
   const started = awaitingStartedAt(data);
   if (started && now.getTime() >= started.getTime() + checkoutTtlMs(ttlMinutes)) return true;
   const quoted = asDate(data.quotedAt);

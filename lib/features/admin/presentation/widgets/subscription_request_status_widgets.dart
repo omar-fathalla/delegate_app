@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -685,16 +688,25 @@ class RequestPayNowButton extends StatefulWidget {
     required this.request,
     required this.role,
     required this.onPay,
+    this.now = DateTime.now,
   });
 
   final DelegateSubscriptionRequest request;
   final UserRole role;
   final Future<void> Function() onPay;
 
+  /// The clock (tests move it on).
+  final DateTime Function() now;
+
   static const Set<UserRole> payerRoles = {UserRole.admin, UserRole.hr, UserRole.organizationAdmin};
 
-  static bool visibleFor(DelegateSubscriptionRequest request, UserRole role) =>
-      request.canStartPaymobPayment && payerRoles.contains(role);
+  /// Shown when it can pay now, or (TAS-616) disabled while a checkout
+  /// opened less than an hour ago may still be paid.
+  static bool visibleFor(DelegateSubscriptionRequest request, UserRole role, [DateTime? now]) {
+    final t = now ?? DateTime.now();
+    return payerRoles.contains(role) &&
+        (request.canStartPaymobPaymentAt(t) || request.openCheckoutUntil(t) != null);
+  }
 
   @override
   State<RequestPayNowButton> createState() => _RequestPayNowButtonState();
@@ -702,6 +714,39 @@ class RequestPayNowButton extends StatefulWidget {
 
 class _RequestPayNowButtonState extends State<RequestPayNowButton> {
   bool _busy = false;
+
+  /// TAS-616 (review point 3): rebuilds when the open checkout's wait ends,
+  /// so the button opens by itself at the time it shows.
+  Timer? _reopen;
+
+  void _scheduleReopen() {
+    _reopen?.cancel();
+    _reopen = null;
+    final now = widget.now();
+    final until = widget.request.openCheckoutUntil(now);
+    if (until == null) return;
+    _reopen = Timer(until.difference(now) + const Duration(seconds: 1), () {
+      if (mounted) setState(_scheduleReopen);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleReopen();
+  }
+
+  @override
+  void didUpdateWidget(covariant RequestPayNowButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleReopen();
+  }
+
+  @override
+  void dispose() {
+    _reopen?.cancel();
+    super.dispose();
+  }
 
   Future<void> _pay() async {
     setState(() => _busy = true);
@@ -714,16 +759,33 @@ class _RequestPayNowButtonState extends State<RequestPayNowButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (!RequestPayNowButton.visibleFor(widget.request, widget.role)) {
+    final now = widget.now();
+    if (!RequestPayNowButton.visibleFor(widget.request, widget.role, now)) {
       return const SizedBox.shrink();
     }
-    return FilledButton.tonalIcon(
+    final openUntil = widget.request.openCheckoutUntil(now);
+    final button = FilledButton.tonalIcon(
       key: Key('request_pay_${widget.request.id}'),
-      onPressed: _busy ? null : _pay,
+      onPressed: (_busy || openUntil != null) ? null : _pay,
       icon: _busy
           ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
           : const Icon(Icons.payments_rounded, size: 16),
       label: const Text('ادفع الآن'),
+    );
+    if (openUntil == null) return button;
+    final hhmm = '${openUntil.hour.toString().padLeft(2, '0')}:${openUntil.minute.toString().padLeft(2, '0')}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        button,
+        const SizedBox(height: 4),
+        Text(
+          'فيه صفحة دفع مفتوحة، تقدر تحاول بعد ${Bidi.ltr(hhmm)}',
+          key: Key('request_pay_wait_${widget.request.id}'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     );
   }
 }
