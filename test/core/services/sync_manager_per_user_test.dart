@@ -460,6 +460,14 @@ void main() {
       expect(sent, ['held']);
     });
 
+    // TAS-631 / TAS-629: a stuck upload ends with `canceled`; that is the
+    // network, not a refusal, so it never pushes the row to «فشلت».
+    test('canceled (stuck upload ended) does not count', () {
+      expect(photoSyncErrorCounts(FirebaseException(plugin: 'firebase_storage', code: 'canceled')),
+          isFalse);
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'canceled')), isFalse);
+    });
+
     test('photoRowClaimed', () {
       final now = DateTime.utc(2026, 11, 30, 2);
       expect(photoRowClaimed({'claimedUntilMs': now.millisecondsSinceEpoch + 1}, now), isTrue);
