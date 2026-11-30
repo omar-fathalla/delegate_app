@@ -374,6 +374,9 @@ test("TAS-609: refunded before approval, paid again, then approved automatically
     success: false, isRefunded: true, reversalOf: `pay-${rid}`, reversalCents: cents, amountCents: cents,
     currency: "EGP", paidAt}), "reversed_after_paid");
   await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "ok"});
+  // Grok review 6 point 1: a late failed callback in between keeps the refund mark.
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `late-${rid}`,
+    success: false, amountCents: cents, currency: "EGP", paidAt}), "ignored_after_reversal");
   // The company pays again on the same request.
   const quote = await jobs.quoteSubscriptionRequest(db, rid, paidAt);
   assert.equal(quote.amountCents, cents);
@@ -383,6 +386,8 @@ test("TAS-609: refunded before approval, paid again, then approved automatically
   assert.equal(r.status, "approved", JSON.stringify({blocked: r.autoApproveBlocked, q: r.autoApproveQueue}));
   assert.equal(r.paymentStatus, "paid");
   assert.equal(r.laterPaymobEvent, undefined);
-  assert.equal(r.previousReversal.kind, "refund");
+  assert.equal(r.previousReversals[0].kind, "refund");
+  assert.equal(r.reversal, undefined);
+  assert.equal(r.needsReview, undefined);
   assert.equal((await db.doc(del("o5", "c1", rid)).get()).get("status"), "active");
 });

@@ -252,15 +252,34 @@ describe("paymob scenario matrix (fake HMAC, no real keys)", () => {
     let r = await req(db);
     assert.equal(r.paymentStatus, "refunded");
     assert.equal(r.paymob.transactionId, "3020");
-    assert.equal(r.laterPaymobEvent.kind, "failed");
-    // A success on the (approved) renewal is refused (not_payable): recorded, money to return.
-    assert.equal((await webhook(db, {success: true, id: 3022})).outcome, "ignored_after_reversal");
+    assert.equal(r.eventsAfterReversal[0].kind, "failed");
+    assert.equal(r.laterPaymobEvent.kind, "refund", "the reversal record is never overwritten");
+    assert.equal(r.reversal.ofTransaction, "3020");
+    // A success (any amount) on the still refunded request is not a payment of it.
+    assert.equal((await webhook(db, {success: true, id: 3022, amount_cents: 1})).outcome, "ignored_after_reversal");
     r = await req(db);
     assert.equal(r.paymentStatus, "refunded");
     assert.equal(r.paymob.transactionId, "3020");
-    assert.equal(r.laterPaymobEvent.kind, "refused_success");
-    assert.equal(r.laterPaymobEvent.reason, "not_payable");
+    assert.equal(r.eventsAfterReversal[1].kind, "refused_success");
+    assert.equal(r.eventsAfterReversal[1].reason, "payment_after_reversal");
     assert.equal(r.needsReview, true);
+    assert.equal(r.refusedAfterReversal, true);
+    const s = (await db.collection("paymob_superseded_payments").doc("3022").get()).data();
+    assert.equal(s.needs_refund, true);
+  });
+
+  // TAS-609 (Grok review 6 point 3).
+  it("a second, different successful payment of a paid request is recorded for a refund", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3030})).outcome, "paid");
+    assert.equal((await webhook(db, {success: true, id: 3031})).outcome, "duplicate_payment");
+    const r = await req(db);
+    assert.equal(r.paymob.transactionId, "3030");
+    assert.equal(r.needsReview, true);
+    assert.equal(r.duplicatePayments[0].transactionId, "3031");
+    assert.equal((await db.collection("paymob_superseded_payments").doc("3031").get()).data().needs_refund, true);
+    // The same payment replayed is still a duplicate event, not a new charge.
+    assert.equal((await webhook(db, {success: true, id: 3030})).outcome, "duplicate");
   });
 
   it("a void child transaction unpays the request as voided", async () => {

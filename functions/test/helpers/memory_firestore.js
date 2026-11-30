@@ -22,6 +22,11 @@ function isDelete(v) {
   }
 }
 
+function isArrayUnion(v) {
+  return !!(v && typeof v === "object" && v.constructor && v.constructor.name === "ArrayUnionTransform" &&
+    Array.isArray(v.elements));
+}
+
 function clone(v) {
   if (v == null) return v;
   if (v instanceof Timestamp || v instanceof Date) return v;
@@ -111,7 +116,14 @@ class MemRef {
     // Re-apply deletes from the original patch (applySentinels already dropped them).
     for (const [k, v] of Object.entries(data)) {
       if (isDelete(v)) delete cur[k];
-      else if (patch[k] !== undefined) {
+      else if (isArrayUnion(v)) {
+        // TAS-609: FieldValue.arrayUnion (adds elements not already present).
+        const list = Array.isArray(cur[k]) ? cur[k] : [];
+        for (const e of v.elements) {
+          if (!list.some((x) => JSON.stringify(x) === JSON.stringify(e))) list.push(clone(e));
+        }
+        cur[k] = list;
+      } else if (patch[k] !== undefined) {
         if (patch[k] && typeof patch[k] === "object" && !Array.isArray(patch[k]) &&
             !(patch[k] instanceof Timestamp) && !(patch[k] instanceof Date) &&
             cur[k] && typeof cur[k] === "object") {

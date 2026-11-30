@@ -1347,15 +1347,12 @@ class SubscriptionRequestListCard extends StatelessWidget {
                       // TAS-609: the company pays (again) from the request card:
                       // the first checkout did not start, failed, expired, or
                       // Paymob refunded it before the approval.
-                      if (request.canStartPaymobPayment &&
-                          currentAdmin.role != UserRole.superAdmin &&
-                          currentAdmin.role != UserRole.technicalSupport) ...[
+                      if (RequestPayNowButton.visibleFor(request, currentAdmin.role)) ...[
                         const SizedBox(height: 8),
-                        FilledButton.tonalIcon(
-                          key: Key('request_pay_${request.id}'),
-                          onPressed: () => startRequestPayment(context, request.id),
-                          icon: const Icon(Icons.payments_rounded, size: 16),
-                          label: const Text('ادفع الآن'),
+                        RequestPayNowButton(
+                          request: request,
+                          role: currentAdmin.role,
+                          onPay: () => startRequestPayment(context, request.id),
                         ),
                       ],
                       if (canSupervisorEditSubscriptionRequest(

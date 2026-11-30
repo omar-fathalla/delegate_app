@@ -3,6 +3,7 @@ import 'package:delegate_app/features/admin/domain/entities/delegate_subscriptio
 import 'package:delegate_app/features/admin/presentation/widgets/subscription_request_status_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 DelegateSubscriptionRequest _req(Map<String, dynamic> over) => DelegateSubscriptionRequest.fromMap({
       'requestType': 'new_delegate',
@@ -56,4 +57,37 @@ void main() {
     expect(_req({'paymentMethod': 'company_deduction'}).canStartPaymobPayment, isFalse);
     expect(_req({'requestType': 'renewal'}).canStartPaymobPayment, isFalse);
   });
+
+  test('Grok review 6 point 3: no new checkout while one opened less than an hour ago', () {
+    final now = DateTime(2027, 2, 10, 12);
+    final open = _req({'paymentStatus': 'pending', 'paymobCheckout': {'createdAt': '2027-02-10T11:30:00'}});
+    expect(open.canStartPaymobPaymentAt(now), isFalse);
+    expect(open.canStartPaymobPaymentAt(now.add(const Duration(minutes: 31))), isTrue);
+    // A refunded / failed request is not waiting on an open page.
+    final refunded = _req({'paymentStatus': 'refunded', 'paymobCheckout': {'createdAt': '2027-02-10T11:30:00'}});
+    expect(refunded.canStartPaymobPaymentAt(now), isTrue);
+  });
+
+  for (final role in UserRole.values) {
+    testWidgets('pay-now button for ${role.name}', (tester) async {
+      var calls = 0;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: RequestPayNowButton(
+        request: _req({'paymentStatus': 'refunded'}),
+        role: role,
+        onPay: () async {
+          calls++;
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        },
+      ))));
+      final shown = const {UserRole.admin, UserRole.hr, UserRole.organizationAdmin}.contains(role);
+      expect(find.text('ادفع الآن'), shown ? findsOneWidget : findsNothing);
+      if (!shown) return;
+      await tester.tap(find.text('ادفع الآن'));
+      await tester.pump();
+      // Busy: a second tap does nothing.
+      await tester.tap(find.text('ادفع الآن'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(calls, 1);
+    });
+  }
 }
