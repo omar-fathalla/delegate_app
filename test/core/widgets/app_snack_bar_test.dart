@@ -32,7 +32,6 @@ void main() {
     ('info', AppSnackBar.showInfo),
   ]) {
     testWidgets('$name: text only, no icon, no status fill', (t) async {
-      final semantics = t.ensureSemantics();
       final ctx = await pump(t);
       show(ctx, '✅ اتحفظ');
       await t.pump();
@@ -52,7 +51,6 @@ void main() {
         find.bySemanticsIdentifier(kTashilSnackBarCloseId),
         findsOneWidget,
       );
-      semantics.dispose();
     });
   }
 

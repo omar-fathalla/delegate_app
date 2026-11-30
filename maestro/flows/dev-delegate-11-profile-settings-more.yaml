@@ -117,6 +117,11 @@ appId: com.tashil.delegate.dev
     file: ../subflows/open-main-menu.yaml
 - tapOn: "تبديل المنظمة(\\n.*)?"
 - tapOn: ".*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}.*"
+# TAS-611 review 3: switching back shows «تم التبديل إلى» again; close it too.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم التبديل إلى.*"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
 
