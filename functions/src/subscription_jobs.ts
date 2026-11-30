@@ -519,7 +519,7 @@ export interface ReminderResult {
   alreadyNotified?: number;
   uncoveredDelegates: number;
   /** Uncovered app-added delegates left out: every chain copy is a free chain (فتح الله). */
-  skippedFreeChainDelegates?: number;
+  skippedNonBillableDelegates?: number;
 }
 
 /**
@@ -593,7 +593,7 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
     if (!isActionableStatus(doc.get("status"))) continue;
     billable.add(str(doc.get("uid")) || doc.ref.id);
   }
-  const skippedFreeChainDelegates = uncovered.length - uncovered.filter((u) => billable.has(u)).length;
+  const skippedNonBillableDelegates = uncovered.length - uncovered.filter((u) => billable.has(u)).length;
   let uncoveredDelegates = 0;
   const uncoveredEntries: {companyUID: unknown; organizationUID?: unknown; organizationId?: unknown}[] = [];
   for (const uid of uncovered) {
@@ -609,7 +609,7 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
   }
   const groups = groupUncoveredDelegatesByCompany(uncoveredEntries);
   if (groups.size === 0) {
-    const res = {...base, uncoveredDelegates, skippedFreeChainDelegates, skipped: "no_uncovered" as const};
+    const res = {...base, uncoveredDelegates, skippedNonBillableDelegates, skipped: "no_uncovered" as const};
     await runRef.set({...res, ranAt: FieldValue.serverTimestamp()}, {merge: true});
     console.log(JSON.stringify({event: "subscription_reminder", ...res}));
     return res;
@@ -696,7 +696,7 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
     notifications,
     alreadyNotified,
     uncoveredDelegates,
-    skippedFreeChainDelegates,
+    skippedNonBillableDelegates,
   };
   await runRef.set({...res, ranAt: FieldValue.serverTimestamp()}, {merge: true});
   console.log(JSON.stringify({event: "subscription_reminder", ...res}));

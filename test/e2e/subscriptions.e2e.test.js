@@ -907,6 +907,20 @@ test("grace reminders on 10 and 15 Jan (TAS-560): current-period coverage, free 
   sups.cg_rej = "sup_gr";
   await appAdded("g_rej", "cg_rej", "o1");
   await db.doc("organizations/o1/companies/cg_rej/delegates/g_rej").update({status: "rejected"});
+  // TAS-592 (Grok review): a pending-only copy sends nothing; a rejected copy
+  // next to an active copy in another paid chain is still counted; a legacy
+  // approved copy counts like active.
+  for (const [co, sup] of [["cg_pend", "sup_gpe"], ["cg_mix", "sup_gmx"], ["cg_appr", "sup_gap"]]) {
+    await db.doc(`users/${sup}`).set({role: "supervisor", organizationUID: "o1", companyUID: co, status: "active"});
+    sups[co] = sup;
+  }
+  await appAdded("g_pend", "cg_pend", "o1");
+  await db.doc("organizations/o1/companies/cg_pend/delegates/g_pend").update({status: "pending"});
+  await appAdded("g_mix", "cg_mix", "o1");
+  await db.doc("organizations/o1/companies/cg_mix/delegates/g_mix").update({status: "rejected"});
+  await db.doc("organizations/o2/companies/cg_mix/delegates/g_mix").set({uid: "g_mix", status: "active", companyUID: "cg_mix"});
+  await appAdded("g_appr", "cg_appr", "o1");
+  await db.doc("organizations/o1/companies/cg_appr/delegates/g_appr").update({status: "approved"});
   await db.doc("delegate_requests/ren_g_paid").set({
     requestType: "renewal", status: "approved", paymentStatus: "paid",
     supervisorUid: "sup_gp", companyUID: "cg_paid", organizationUID: "o1",
@@ -927,7 +941,7 @@ test("grace reminders on 10 and 15 Jan (TAS-560): current-period coverage, free 
   assert.equal(res.reminderKind, "grace");
   assert.equal(res.nextPeriodCode, "2027_H1"); // coverage target is the current period
   assert.equal(res.endingPeriodCode, "2026_H2");
-  assert.ok(res.skippedFreeChainDelegates >= 1);
+  assert.ok(res.skippedNonBillableDelegates >= 1);
   const unpaid = await forSup("sup_gu", "2027-01-10");
   assert.equal(unpaid.length, 1);
   assert.equal(unpaid[0].id, "subrem_2027_H1_grace_2027-01-10_cg_unpaid_sup_gu");
@@ -937,6 +951,11 @@ test("grace reminders on 10 and 15 Jan (TAS-560): current-period coverage, free 
   assert.equal((await forSup("sup_gp", "2027-01-10")).length, 0, "paid for 2027_H1");
   assert.equal((await forSup("sup_gf", "2027-01-10")).length, 0, "free chain only");
   assert.equal((await forSup("sup_gr", "2027-01-10")).length, 0, "only copy is rejected");
+  assert.equal((await forSup("sup_gpe", "2027-01-10")).length, 0, "only copy is pending");
+  const mix = await forSup("sup_gmx", "2027-01-10");
+  assert.equal(mix.length, 1, "an active copy in another paid chain still counts");
+  assert.equal(mix[0].get("uncoveredDelegateCount"), 1);
+  assert.equal((await forSup("sup_gap", "2027-01-10")).length, 1, "legacy approved counts as active");
 
   // A rerun after a partial failure (run doc missing) does not send twice.
   await db.doc("subscription_reminder_runs/2027_H1_grace_2027-01-10").delete();
