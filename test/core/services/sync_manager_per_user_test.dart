@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
@@ -21,11 +23,17 @@ class _FakeQueue extends PhotoOfflineDataSource {
   @override
   Future<List<Map<String, dynamic>>> getPendingPhotos() async => rows;
 
+  /// TAS-648: how many times the queue was read (each sync reads it).
+  int reads = 0;
+
   @override
-  Future<List<Map<String, dynamic>>> getPendingPhotosForDelegates(Set<String> ids) async => rows
-      .where((r) => ids.contains(r['delegateUID']))
-      .map((r) => {...r, 'attempts': failures[r['id']] ?? 0})
-      .toList();
+  Future<List<Map<String, dynamic>>> getPendingPhotosForDelegates(Set<String> ids) async {
+    reads++;
+    return rows
+        .where((r) => ids.contains(r['delegateUID']))
+        .map((r) => {...r, 'attempts': failures[r['id']] ?? 0})
+        .toList();
+  }
 
   @override
   Future<void> recordFailure(int id, String error, {required bool countAttempt}) async {
@@ -652,6 +660,8 @@ void main() {
     test('a background timeout keeps that row held as long as an upload can last', () async {
       queue.rows.add({...row(1, 'del-1'), 'photoId': 'slow'});
       hang();
+      // The timed-out put stays in the upload map.
+      when(() => remote.isUploading('slow')).thenAnswer((_) => sent.contains('slow'));
       final bg = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
           selfIds: () => {'del-1'});
       await bg.syncPendingPhotos();
@@ -854,6 +864,254 @@ void main() {
       expect(photoRowClaimed({'claimedUntilMs': now.millisecondsSinceEpoch}, now), isFalse);
       expect(photoRowClaimed({'claimedUntilMs': null}, now), isFalse);
       expect(photoRowClaimed({}, now), isFalse);
+    });
+  });
+
+  // TAS-648: the background task's deadline, the open app's claim timer,
+  // and Grok's notes on TAS-647.
+  group('task deadline and claim timer (TAS-648)', () {
+    final sent = <String>[];
+    setUp(sent.clear);
+
+    void record({void Function()? onUpload}) => when(() => remote.uploadPhoto(
+          organizationUID: any(named: 'organizationUID'),
+          companyUID: any(named: 'companyUID'),
+          companyName: any(named: 'companyName'),
+          companyCode: any(named: 'companyCode'),
+          permissionId: any(named: 'permissionId'),
+          branchId: any(named: 'branchId'),
+          branchName: any(named: 'branchName'),
+          delegateUID: any(named: 'delegateUID'),
+          delegateName: any(named: 'delegateName'),
+          imageFile: any(named: 'imageFile'),
+          comment: any(named: 'comment'),
+          latitude: any(named: 'latitude'),
+          longitude: any(named: 'longitude'),
+          capturedAt: any(named: 'capturedAt'),
+          watermarkFailed: any(named: 'watermarkFailed'),
+          photoId: any(named: 'photoId'),
+        )).thenAnswer((inv) async {
+          sent.add(inv.namedArguments[#photoId] as String);
+          onUpload?.call();
+          return _FakePhoto();
+        });
+
+    test('the deadline is the task limit less the finally margin', () {
+      final start = DateTime.utc(2026, 11, 30, 3);
+      expect(backgroundSyncDeadline(start), start.add(const Duration(seconds: 22)));
+    });
+
+    test('a deadline 11 s away starts no upload', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos(deadline: DateTime.now().add(const Duration(seconds: 11)));
+      expect(sent, isEmpty);
+      expect(queue.rows, hasLength(1));
+    });
+
+    test('the last upload started still ends its wait before the deadline', () async {
+      final start = DateTime.utc(2026, 11, 30, 3);
+      var t = start;
+      queue.rows.addAll([
+        {...row(1, 'del-1'), 'photoId': 'a'},
+        {...row(2, 'del-1'), 'photoId': 'b'},
+        {...row(3, 'del-1'), 'photoId': 'c'},
+      ]);
+      final startedAt = <DateTime>[];
+      record(onUpload: () {
+        startedAt.add(t);
+        t = t.add(const Duration(seconds: 5));
+      });
+      final deadline = start.add(const Duration(seconds: 20));
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'}, now: () => t)
+          .syncPendingPhotos(deadline: deadline);
+      expect(sent, ['a', 'b'], reason: 'c would wait past the deadline');
+      for (final s in startedAt) {
+        expect(s.add(kPhotoSyncWait).isAfter(deadline), isFalse);
+      }
+      expect(queue.rows.map((r) => r['id']), [3]);
+    });
+
+    SyncManager openApp(FakeAsync async, DateTime start, {Set<String> Function()? selfIds}) =>
+        SyncManager(
+          offlineDataSource: queue,
+          remoteDataSource: remote,
+          selfIds: selfIds ?? () => {'del-1'},
+          connectivityChanges: const Stream.empty(),
+          now: () => start.add(async.elapsed),
+        );
+
+    Map<String, dynamic> heldRow(int id, DateTime until, String? by) => {
+          ...row(id, 'del-1'),
+          'photoId': 'p$id',
+          'claimedUntilMs': until.millisecondsSinceEpoch,
+          'claimedBy': by,
+        };
+
+    test('a background claim wakes the open app when it ends, not before; a renewed one re-arms', () {
+      fakeAsync((async) {
+        final start = DateTime.utc(2026, 11, 30, 3);
+        final until = start.add(const Duration(minutes: 2));
+        queue.rows.add(heldRow(1, until, 'bg'));
+        final sync = openApp(async, start);
+        async.flushMicrotasks();
+        expect(sync.claimTimerDue, until);
+        final reads = queue.reads;
+        // The background renews its claim before the first one ends.
+        final renewed = until.add(const Duration(minutes: 3));
+        queue.rows.single['claimedUntilMs'] = renewed.millisecondsSinceEpoch;
+        async.elapse(const Duration(minutes: 2) - const Duration(milliseconds: 1));
+        expect(queue.reads, reads, reason: 'not before the claim ends');
+        async.elapse(const Duration(milliseconds: 1));
+        expect(queue.reads, greaterThan(reads), reason: 'a sync was asked for');
+        expect(sync.claimTimerDue, renewed, reason: 'still held: armed again');
+        sync.dispose();
+      });
+    });
+
+    test('a v5 claim with no owner arms the timer', () {
+      fakeAsync((async) {
+        final start = DateTime.utc(2026, 11, 30, 3);
+        queue.rows.add(heldRow(1, start.add(const Duration(minutes: 1)), null));
+        final sync = openApp(async, start);
+        async.flushMicrotasks();
+        expect(sync.claimTimerDue, start.add(const Duration(minutes: 1)));
+        sync.dispose();
+      });
+    });
+
+    test('the open app\'s own claim does not arm it', () {
+      fakeAsync((async) {
+        final start = DateTime.utc(2026, 11, 30, 3);
+        queue.rows.add(heldRow(1, start.add(const Duration(minutes: 1)), 'fg'));
+        final sync = openApp(async, start);
+        async.flushMicrotasks();
+        expect(sync.claimTimerDue, isNull);
+        sync.dispose();
+      });
+    });
+
+    test('a far claim (clock moved back) waits at most kPhotoOnlineClaim', () {
+      fakeAsync((async) {
+        final start = DateTime.utc(2026, 11, 30, 3);
+        queue.rows.add(heldRow(1, start.add(const Duration(hours: 5)), 'bg'));
+        final sync = openApp(async, start);
+        async.flushMicrotasks();
+        expect(sync.claimTimerDue, start.add(kPhotoOnlineClaim));
+        sync.dispose();
+      });
+    });
+
+    test('dispose cancels it; signed out never arms it', () {
+      fakeAsync((async) {
+        final start = DateTime.utc(2026, 11, 30, 3);
+        queue.rows.add(heldRow(1, start.add(const Duration(minutes: 1)), 'bg'));
+        final sync = openApp(async, start);
+        async.flushMicrotasks();
+        expect(sync.claimTimerDue, isNotNull);
+        sync.dispose();
+        expect(sync.claimTimerDue, isNull);
+        final reads = queue.reads;
+        async.elapse(const Duration(minutes: 2));
+        expect(queue.reads, reads);
+
+        final out = openApp(async, start, selfIds: () => <String>{});
+        async.flushMicrotasks();
+        expect(out.claimTimerDue, isNull);
+        out.dispose();
+      });
+    });
+
+    test('a row still uploading stays held across runs, and leaves when its put ends', () async {
+      final now = DateTime.now();
+      queue.rows.add(heldRow(1, now.add(kPhotoOnlineClaim), 'bg'));
+      final uploading = {'p1'};
+      when(() => remote.isUploading(any()))
+          .thenAnswer((inv) => uploading.contains(inv.positionalArguments.first));
+      record();
+      final bg = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => {'del-1'});
+      await bg.syncPendingPhotos();
+      expect(bg.stillUploading, {1});
+
+      // A later run stops on an older row before it reaches row 1.
+      queue.rows.insert(0, {...row(0, 'del-1'), 'photoId': 'p0'});
+      uploading.add('p0');
+      await bg.syncPendingPhotos();
+      expect(bg.stillUploading, {0, 1});
+      expect(queue.rows.firstWhere((r) => r['id'] == 1)['claimedBy'], 'bg',
+          reason: 'its put still runs: not released');
+
+      uploading.clear();
+      queue.rows.removeAt(0);
+      queue.rows.single['claimedUntilMs'] = null;
+      await bg.syncPendingPhotos();
+      expect(bg.stillUploading, isEmpty, reason: 'left the set when its put ended');
+      expect(sent, ['p1']);
+    });
+
+    Future<void> settle(bool Function() done) async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    }
+
+    Future<void> rerunsOnce(Future<void> Function(SyncManager sync, StreamController<List<ConnectivityResult>> net) poke) async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'first'});
+      final gate = Completer<void>();
+      when(() => remote.uploadPhoto(
+            organizationUID: any(named: 'organizationUID'),
+            companyUID: any(named: 'companyUID'),
+            companyName: any(named: 'companyName'),
+            companyCode: any(named: 'companyCode'),
+            permissionId: any(named: 'permissionId'),
+            branchId: any(named: 'branchId'),
+            branchName: any(named: 'branchName'),
+            delegateUID: any(named: 'delegateUID'),
+            delegateName: any(named: 'delegateName'),
+            imageFile: any(named: 'imageFile'),
+            comment: any(named: 'comment'),
+            latitude: any(named: 'latitude'),
+            longitude: any(named: 'longitude'),
+            capturedAt: any(named: 'capturedAt'),
+            watermarkFailed: any(named: 'watermarkFailed'),
+            photoId: any(named: 'photoId'),
+          )).thenAnswer((inv) async {
+        sent.add(inv.namedArguments[#photoId] as String);
+        if (sent.length == 1) await gate.future;
+        return _FakePhoto();
+      });
+      final net = StreamController<List<ConnectivityResult>>();
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote,
+          selfIds: () => {'del-1'}, connectivityChanges: net.stream);
+      final run = sync.syncPendingPhotos();
+      await settle(() => sent.isNotEmpty);
+      // A new photo is queued while the first run is busy; that run's list
+      // is fixed, so only a rerun uploads it.
+      queue.rows.add({...row(2, 'del-1'), 'photoId': 'second'});
+      await poke(sync, net);
+      await poke(sync, net);
+      gate.complete();
+      await run;
+      await settle(() => queue.rows.isEmpty);
+      expect(sent, ['first', 'second'], reason: 'one rerun, not lost, not doubled');
+      expect(queue.rows, isEmpty);
+      await net.close();
+      sync.dispose();
+    }
+
+    test('«إعادة المحاولة» during a sync is not lost', () async {
+      await rerunsOnce((sync, _) => sync.retryFailed());
+    });
+
+    test('the network coming back during a sync is not lost', () async {
+      await rerunsOnce((_, net) async {
+        net.add([ConnectivityResult.wifi]);
+        await Future<void>.delayed(Duration.zero);
+      });
     });
   });
 }
