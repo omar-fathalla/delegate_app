@@ -1,8 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:delegate_app/features/attendance/presentation/attendance_location_fetcher.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/widgets/attendance_action_button.dart';
+import 'package:delegate_app/features/attendance/presentation/attendance_action_lock.dart';
+import 'package:delegate_app/features/attendance/presentation/widgets/early_checkout_confirm_sheet.dart';
+import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/features/attendance/presentation/widgets/attendance_history_list.dart';
 import 'package:delegate_app/features/attendance/presentation/widgets/current_status_card.dart';
 import 'package:delegate_app/features/attendance/presentation/widgets/home_app_bar.dart';
@@ -12,7 +18,9 @@ import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
+import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/security_audit_service.dart';
@@ -29,6 +37,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final AttendanceActionLock _actionLock = AttendanceActionLock();
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -47,10 +57,25 @@ class _HomeScreenState extends State<HomeScreen> {
         body: BlocConsumer<AttendanceBloc, AttendanceState>(
           listener: (context, state) {
             if (state is AttendanceError) {
-              AppSnackBar.showError(context, state.message);
+              final problem = state.problem;
+              if (problem != null) {
+                // TAS-451: cause, fix and a button instead of the raw text.
+                showDelegateMessage(
+                  context,
+                  problem.problem,
+                  args: problem.args,
+                  problemCode: problem.args['code'],
+                  canRetry: false,
+                );
+              } else {
+                AppSnackBar.showError(context, state.message);
+              }
             } else if (state is AttendanceCheckedIn) {
               AppSnackBar.showSuccess(context, l10n.checkedInSuccessfully);
-              DelegateTrackingEngine().startTrackingSession(delegateId: widget.delegate.uid);
+              if (WebRuntimePolicy.liveTrackingEnabled) {
+                DelegateTrackingEngine()
+                    .startTrackingSession(delegateId: widget.delegate.uid);
+              }
               context.read<AttendanceBloc>().add(
                 HistoryRequested(
                   userId: widget.delegate.uid,
@@ -76,7 +101,9 @@ class _HomeScreenState extends State<HomeScreen> {
               isCheckedIn = state.activeAttendance != null;
               activeAttendance = state.activeAttendance;
 
-              if (isCheckedIn && !DelegateTrackingEngine().isTracking) {
+              if (WebRuntimePolicy.liveTrackingEnabled &&
+                  isCheckedIn &&
+                  !DelegateTrackingEngine().isTracking) {
                 DelegateTrackingEngine()
                     .startTrackingSession(delegateId: widget.delegate.uid);
               }
@@ -94,16 +121,35 @@ class _HomeScreenState extends State<HomeScreen> {
                   Center(
                     child: AttendanceActionButton(
                       isCheckedIn: isCheckedIn,
-                      isLoading: state is AttendanceLoading,
-                      onTap: () async {
+                      isLoading:
+                          state is AttendanceLoading || _actionLock.isBusy,
+                      loadingLabel:
+                          _actionLock.isBusy ? l10n.attLocatingShort : null,
+                      onTap: () => _actionLock.run(
+                        bloc: context.read<AttendanceBloc>(),
+                        onChanged: () {
+                          if (mounted) setState(() {});
+                        },
+                        action: () async {
                         final position = await _getCurrentLocation(context);
                         if (position == null || !context.mounted) return;
 
                         if (isCheckedIn) {
-                          if (activeAttendance == null) return;
+                          final attendance = activeAttendance;
+                          if (attendance == null) return;
+                          if (!await confirmEarlyCheckOutIfNeeded(
+                            context,
+                            checkInTime: attendance.checkInTime,
+                            now: sl.isRegistered<TrustedTimeService>()
+                                ? sl<TrustedTimeService>().now
+                                : DateTime.now(),
+                          )) {
+                            return;
+                          }
+                          if (!context.mounted) return;
                           context.read<AttendanceBloc>().add(
                             CheckOutRequested(
-                              attendanceId: activeAttendance.id,
+                              attendanceId: attendance.id,
                               userId: widget.delegate.uid,
                               organizationId: widget.delegate.organizationUID,
                               lat: position.latitude,
@@ -131,11 +177,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               companyName: widget.delegate.companyName.isNotEmpty
                                   ? widget.delegate.companyName
                                   : null,
-                              personalPhotoURL: widget.delegate.personalPhotoUrl,
+                              personalPhotoURL: widget.delegate.personalPhotoForCopy,
                             ),
                           );
                         }
-                      },
+                        },
+                      ),
                     ),
                   ),
 
@@ -170,6 +217,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<String> _getDeviceInfo() async {
+    if (!WebRuntimePolicy.delegateDeviceBindingEnabled) {
+      return 'Web Browser';
+    }
     final deviceInfoPlugin = DeviceInfoPlugin();
     try {
       if (Platform.isAndroid) {
@@ -184,13 +234,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<Position?> _getCurrentLocation(BuildContext context) async {
+    if (!WebRuntimePolicy.checkInEnabled) {
+      if (context.mounted) {
+        AppSnackBar.showInfo(context, WebRuntimePolicy.checkInWebMessage);
+      }
+      return null;
+    }
     bool serviceEnabled;
     LocationPermission permission;
 
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (!context.mounted) return null;
-      AppSnackBar.showError(context, 'خدمات الموقع معطلة. يرجى تفعيلها.');
+      // TAS-451 (3.3).
+      await showDelegateMessage(context, DelegateMessage.locationOff);
       return null;
     }
 
@@ -206,13 +263,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (permission == LocationPermission.deniedForever) {
       if (!context.mounted) return null;
-      AppSnackBar.showError(context, 'إذن الموقع مرفوض بشكل دائم.');
+      // TAS-451 (3.4).
+      await showDelegateMessage(context, DelegateMessage.locationDenied);
       return null;
     }
 
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
-    );
+    // Same fallback chain as the attendance screen (TAS-278).
+    final fetcher = AttendanceLocationFetcher();
+    final fix = await fetcher.fetch();
+    if (fix == null) {
+      if (context.mounted) {
+        // TAS-396: same weak-signal / no-fix messages as the attendance
+        // screen.
+        AppSnackBar.showError(
+          context,
+          locationFailureMessage(
+            AppLocalizations.of(context)!,
+            fetcher.lastFailure,
+          ),
+        );
+      }
+      return null;
+    }
+    final position = fix.position;
 
     if (position.isMocked) {
       final device = await _getDeviceInfo();
@@ -223,10 +296,12 @@ class _HomeScreenState extends State<HomeScreen> {
         actionType: 'تسجيل حضور/انصراف',
       );
       if (context.mounted) {
-        AppSnackBar.showError(
-          context,
-          'تم اكتشاف استخدام برنامج لتزييف الموقع الجغرافي (Fake GPS). يرجى إيقاف التطبيق لتسجيل الحضور والانصراف.',
-        );
+        // TAS-451 (3.5).
+        await showDelegateMessage(
+            context,
+            DelegateMessage.fakeLocation,
+            canRetry: false,
+          );
       }
       return null;
     }
@@ -243,8 +318,10 @@ class _DelegateTaskSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
+    // TAS-90: subscribed once per delegate scope, not on every build.
+    return KeyedStreamBuilder<QuerySnapshot>(
+      streamKey: (delegate.organizationUID, delegate.companyUID, delegate.uid),
+      create: () => FirebaseFirestore.instance
           .collection('organizations')
           .doc(delegate.organizationUID)
           .collection('tasks')

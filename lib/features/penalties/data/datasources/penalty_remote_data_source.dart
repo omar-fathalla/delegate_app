@@ -1,5 +1,10 @@
+import 'package:delegate_app/core/storage/storage_media.dart';
+import 'package:flutter/foundation.dart';
+import 'package:delegate_app/core/firestore/chunked_batch.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
@@ -11,7 +16,7 @@ import 'package:delegate_app/features/penalties/domain/entities/standard_violati
 
 abstract class PenaltyRemoteDataSource {
   Future<void> createPenalty(PenaltyModel penalty);
-  Future<List<PenaltyModel>> getCompanyPenalties(String companyId);
+  Future<List<PenaltyModel>> getCompanyPenalties(String companyId, {String? organizationId});
   Future<List<PenaltyModel>> getDelegatePenalties({
     required String delegateId,
     String? companyId,
@@ -22,6 +27,15 @@ abstract class PenaltyRemoteDataSource {
     required String delegateId,
     String? companyId,
   });
+
+  /// Penalties whose subject (`targetDelegateId`) is the signed-in staff user,
+  /// by uid or phone. Every query pins `companyId` so the staff list rule can
+  /// prove it, and nothing about anyone else is fetched.
+  Future<List<PenaltyModel>> getOwnPenalties({
+    required String uid,
+    required String companyId,
+    String? phoneNumber,
+  });
   Future<List<PenaltyModel>> getAllPenalties();
   Future<void> updatePenaltyStatus({
     required String penaltyId,
@@ -30,10 +44,21 @@ abstract class PenaltyRemoteDataSource {
     String? reviewerName,
   });
   Future<void> deletePenalty(String penaltyId);
+
+  /// TAS-365: respondToPenalty callable. [action] is `acknowledge`,
+  /// `dispute` or `resolve` ([decision] `uphold` / `cancel`). Throws
+  /// [ServerException] with the server's Arabic message.
+  Future<String> respondToPenalty({
+    required String penaltyId,
+    required String action,
+    String? reason,
+    String? decision,
+  });
   Future<void> updatePenalty(PenaltyModel penalty);
   Future<EvidenceFile> uploadEvidenceFile({
     required File file,
     required String penaltyId,
+    required String companyId,
   });
   Future<List<PenaltyRuleModel>> getPenaltyRules();
   Future<void> savePenaltyRule(PenaltyRuleModel rule);
@@ -46,10 +71,68 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
   final FirebaseFirestore firestore;
   final FirebaseStorage storage;
 
+  /// Signed-in uid stamped as `createdBy` on penalty notifications.
+  final String? Function() currentUid;
+
   PenaltyRemoteDataSourceImpl({
     required this.firestore,
     required this.storage,
-  });
+    String? Function()? currentUid,
+    this.respondCallable,
+  }) : currentUid = currentUid ?? _authUid;
+
+  /// TAS-365: test seam for the respondToPenalty callable.
+  final Future<Object?> Function(Map<String, dynamic> payload)? respondCallable;
+
+  static String? _authUid() {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// TAS-266: penalty notifications carry no organization fields, so the
+  /// rules accept them from staff without a companyUID (branches marketing
+  /// manager, marketing) only through `createdBy == auth.uid`. Before this
+  /// the manager's approval updated the penalty but every follow-up
+  /// notification was denied.
+  ///
+  /// TAS-51: `createdBy` alone is no longer accepted from non-global staff,
+  /// so the sender's own organization / company (from users/{uid}, read once)
+  /// rides along too.
+  Future<Map<String, dynamic>> _sender() async {
+    final uid = currentUid();
+    if (uid == null || uid.isEmpty) return const <String, dynamic>{};
+    return {...await _senderTenant(uid), 'createdBy': uid};
+  }
+
+  Map<String, String>? _senderTenantCache;
+  String? _senderTenantUid;
+
+  Future<Map<String, String>> _senderTenant(String uid) async {
+    if (_senderTenantUid == uid && _senderTenantCache != null) {
+      return _senderTenantCache!;
+    }
+    try {
+      final data = (await firestore.collection('users').doc(uid).get()).data() ??
+          const <String, dynamic>{};
+      String pick(String a, String b) {
+        final v = (data[a] ?? data[b] ?? '').toString().trim();
+        return v == 'all' ? '' : v;
+      }
+      final org = pick('organizationUID', 'organizationId');
+      final co = pick('companyUID', 'companyId');
+      _senderTenantUid = uid;
+      return _senderTenantCache = {
+        if (org.isNotEmpty) 'organizationUID': org,
+        if (co.isNotEmpty) 'companyUID': co,
+      };
+    } catch (e) {
+      debugPrint('penalty notification: sender tenant not read: $e');
+      return const <String, String>{};
+    }
+  }
 
   CollectionReference<Map<String, dynamic>> get _penaltiesRef =>
       firestore.collection('penalties');
@@ -76,6 +159,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         penaltyId: docRef.id,
         companyId: penalty.companyId,
         companyName: penalty.companyName,
+        organizationId: penalty.organizationId,
         branchId: penalty.branchId,
         branchName: penalty.branchName,
         createdById: penalty.createdById,
@@ -108,49 +192,10 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             : 'المندوب';
         final descStr = finalPenalty.incidentDescription.trim();
 
-        // -------------------------------------------------------------
-        // 1. Notification to the Target Delegate (المندوب المعني بالغرامة)
-        // -------------------------------------------------------------
-        if (finalPenalty.targetDelegateId != null && finalPenalty.targetDelegateId!.trim().isNotEmpty) {
-          final targetDelId = finalPenalty.targetDelegateId!.trim();
-          String? delPhone;
-          try {
-            final uDoc = await firestore.collection('users').doc(targetDelId).get();
-            if (uDoc.exists) {
-              delPhone = (uDoc.data()?['phoneNumber'] ?? uDoc.data()?['phone']) as String?;
-            }
-          } catch (_) {}
-
-          final delTitle = 'تسجيل مخالفة جديدة بحقك';
-          final delBody = 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr ج.م بفرع ($branchStr).'
-              '${descStr.isNotEmpty ? "\nالسبب: $descStr" : ""}';
-
-          await firestore.collection('notifications').add({
-            'title': delTitle,
-            'body': delBody,
-            'type': 'penalty',
-            'penaltyId': docRef.id,
-            'companyId': finalPenalty.companyId,
-            'companyName': finalPenalty.companyName,
-            'branchId': finalPenalty.branchId,
-            'branchName': finalPenalty.branchName,
-            'targetDelegateId': finalPenalty.targetDelegateId,
-            'targetDelegateName': finalPenalty.targetDelegateName,
-            'fineAmount': finalPenalty.fineAmount,
-            'category': finalPenalty.category,
-            'incidentDescription': finalPenalty.incidentDescription,
-            'createdById': finalPenalty.createdById,
-            'createdByName': finalPenalty.createdByName,
-            'senderName': finalPenalty.createdByName,
-            'senderRole': 'supervisor',
-            'delegateUid': targetDelId,
-            if (delPhone != null && delPhone.isNotEmpty) 'phoneNumber': delPhone,
-            'isRead': false,
-            'read': false,
-            'createdAt': Timestamp.now(),
-            'deletedBy': <String>[],
-          });
-        }
+        // TAS-365: the delegate's notification is written by the server
+        // (onPenaltyCreated / onPenaltyUpdated) when the penalty reaches
+        // ISSUED. A new penalty starts PENDING_BRANCHES_MARKETING, so the
+        // delegate is not told about a penalty that may still be rejected.
 
         // -------------------------------------------------------------
         // 2. Notifications to Company Supervisors & Company Admins (مشرفي ومسؤولي الشركة)
@@ -175,6 +220,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
               notifiedSupervisorUids.add(uDoc.id);
               final phone = (uData['phoneNumber'] ?? uData['phone']) as String?;
               await firestore.collection('notifications').add({
+                ...await _sender(),
                 'title': supTitle,
                 'body': supBody,
                 'type': 'penalty',
@@ -196,7 +242,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
                 if (phone != null && phone.isNotEmpty) 'phoneNumber': phone,
                 'isRead': false,
                 'read': false,
-                'createdAt': Timestamp.now(),
+                'createdAt': FieldValue.serverTimestamp(),
                 'deletedBy': <String>[],
               });
             }
@@ -215,6 +261,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
               notifiedSupervisorUids.add(uDoc.id);
               final phone = (uData['phoneNumber'] ?? uData['phone']) as String?;
               await firestore.collection('notifications').add({
+                ...await _sender(),
                 'title': supTitle,
                 'body': supBody,
                 'type': 'penalty',
@@ -236,7 +283,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
                 if (phone != null && phone.isNotEmpty) 'phoneNumber': phone,
                 'isRead': false,
                 'read': false,
-                'createdAt': Timestamp.now(),
+                'createdAt': FieldValue.serverTimestamp(),
                 'deletedBy': <String>[],
               });
             }
@@ -257,6 +304,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
 
         for (final targetKey in supTargets) {
           await firestore.collection('notifications').add({
+            ...await _sender(),
             'title': supTitle,
             'body': supBody,
             'type': 'penalty',
@@ -277,7 +325,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             'delegateUid': targetKey,
             'isRead': false,
             'read': false,
-            'createdAt': Timestamp.now(),
+            'createdAt': FieldValue.serverTimestamp(),
             'deletedBy': <String>[],
           });
         }
@@ -294,6 +342,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         if (!finalPenalty.isConfidential) {
           for (final roleKey in ['branchesMarketingManager', 'branches_marketing', 'marketing']) {
             await firestore.collection('notifications').add({
+              ...await _sender(),
               'title': bmmTitle,
               'body': bmmBody,
               'type': 'penalty',
@@ -314,7 +363,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
               'delegateUid': roleKey,
               'isRead': false,
               'read': false,
-              'createdAt': Timestamp.now(),
+              'createdAt': FieldValue.serverTimestamp(),
               'deletedBy': <String>[],
             });
           }
@@ -336,6 +385,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
 
         for (final roleKey in adminRoleKeys) {
           await firestore.collection('notifications').add({
+            ...await _sender(),
             'title': gmTitle,
             'body': gmBody,
             'type': 'penalty',
@@ -356,55 +406,14 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             'delegateUid': roleKey,
             'isRead': false,
             'read': false,
-            'createdAt': Timestamp.now(),
+            'createdAt': FieldValue.serverTimestamp(),
             'deletedBy': <String>[],
           });
         }
 
-        // Direct manager user accounts in Firestore
-        final queryRoles = finalPenalty.isConfidential
-            ? ['organizationAdmin', 'superAdmin', 'super-admin', 'super_admin', 'technicalSupport', 'technical_support']
-            : ['branchesMarketingManager', 'organizationAdmin', 'superAdmin', 'super-admin', 'super_admin', 'branches_marketing'];
-
-        final usersSnap = await firestore
-            .collection('users')
-            .where('role', whereIn: queryRoles)
-            .get();
-
-        for (final userDoc in usersSnap.docs) {
-          final uid = userDoc.id;
-          final phone = userDoc.data()['phoneNumber']?.toString();
-          final userRole = userDoc.data()['role']?.toString().toLowerCase() ?? '';
-          final isBmm = userRole.contains('marketing') || userRole.contains('branches');
-
-          if (finalPenalty.isConfidential && isBmm) continue;
-
-          await firestore.collection('notifications').add({
-            'title': isBmm ? bmmTitle : gmTitle,
-            'body': isBmm ? bmmBody : gmBody,
-            'type': 'penalty',
-            'penaltyId': docRef.id,
-            'companyId': finalPenalty.companyId,
-            'companyName': finalPenalty.companyName,
-            'branchId': finalPenalty.branchId,
-            'branchName': finalPenalty.branchName,
-            'targetDelegateId': finalPenalty.targetDelegateId,
-            'targetDelegateName': finalPenalty.targetDelegateName,
-            'fineAmount': finalPenalty.fineAmount,
-            'category': finalPenalty.category,
-            'incidentDescription': finalPenalty.incidentDescription,
-            'createdById': finalPenalty.createdById,
-            'createdByName': finalPenalty.createdByName,
-            'senderName': finalPenalty.createdByName,
-            'senderRole': 'supervisor',
-            'delegateUid': uid,
-            if (phone != null && phone.isNotEmpty) 'phoneNumber': phone,
-            'isRead': false,
-            'read': false,
-            'createdAt': Timestamp.now(),
-            'deletedBy': <String>[],
-          });
-        }
+        // TAS-229: the managers of this penalty's organization are notified
+        // by name on the server (onPenaltyCreated). Company staff cannot
+        // read those users here, and a second copy would duplicate them.
       } catch (_) {
         // Notification failure should not block penalty creation
       }
@@ -461,6 +470,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
           penaltyId: p.penaltyId,
           companyId: p.companyId,
           companyName: p.companyName,
+          organizationId: p.organizationId,
           branchId: p.branchId,
           branchName: p.branchName,
           createdById: p.createdById,
@@ -491,22 +501,35 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
   }
 
   @override
-  Future<List<PenaltyModel>> getCompanyPenalties(String companyId) async {
+  Future<List<PenaltyModel>> getCompanyPenalties(String companyId, {String? organizationId}) async {
     try {
-      final snapshot = await _penaltiesRef
-          .where('companyId', isEqualTo: companyId)
-          .getResilient(forceServer: true);
+      Query<Map<String, dynamic>> query = _penaltiesRef;
+      if (organizationId != null && organizationId.isNotEmpty) {
+        // Org-scoped only (no company composite) so org-admin rules can
+        // prove the list without a new index. Company is filtered below.
+        query = query.where('organizationId', isEqualTo: organizationId);
+      } else if (companyId.isNotEmpty) {
+        query = query.where('companyId', isEqualTo: companyId);
+      }
+      final snapshot = await query.getResilient(forceServer: true);
 
-      final list = snapshot.docs
+      var list = snapshot.docs
           .map((doc) => PenaltyModel.fromFirestore(doc))
           .toList();
+      if (organizationId != null &&
+          organizationId.isNotEmpty &&
+          companyId.isNotEmpty) {
+        list = list.where((p) => p.companyId == companyId).toList();
+      }
       list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       final confidentialTitles = await _getConfidentialRuleTitles();
       return _enrichPenaltiesWithConfidentiality(list, confidentialTitles);
     } on FirebaseException catch (e) {
-      throw ServerException(e.message ?? 'فشل في جلب قائمة المخالفات.');
-    } catch (_) {
-      return [];
+      throw ServerException(
+        e.message?.isNotEmpty == true
+            ? e.message!
+            : 'فشل في جلب قائمة المخالفات (${e.code}).',
+      );
     }
   }
 
@@ -578,6 +601,45 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         });
   }
 
+  @override
+  Future<List<PenaltyModel>> getOwnPenalties({
+    required String uid,
+    required String companyId,
+    String? phoneNumber,
+  }) async {
+    final subjects = {
+      uid.trim(),
+      if (phoneNumber != null) phoneNumber.trim(),
+    }..remove('');
+    if (companyId.isEmpty || uid.trim().isEmpty) return [];
+    try {
+      final results = <String, PenaltyModel>{};
+      for (final subject in subjects) {
+        final snap = await _penaltiesRef
+            .where('companyId', isEqualTo: companyId)
+            .where('targetDelegateId', isEqualTo: subject)
+            .getResilient(forceServer: true);
+        for (final doc in snap.docs) {
+          final model = PenaltyModel.fromFirestore(doc);
+          if (model.companyId == companyId &&
+              subjects.contains(model.targetDelegateId?.trim())) {
+            results[doc.id] = model;
+          }
+        }
+      }
+      final list = results.values.toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final confidentialTitles = await _getConfidentialRuleTitles();
+      return _enrichPenaltiesWithConfidentiality(list, confidentialTitles);
+    } on FirebaseException catch (e) {
+      throw ServerException(
+        e.message?.isNotEmpty == true
+            ? e.message!
+            : 'فشل في جلب مخالفاتك (${e.code}).',
+      );
+    }
+  }
+
   bool _isPenaltyMatchingDelegate(
     PenaltyModel p, {
     required String delegateId,
@@ -637,7 +699,10 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
     try {
       final updateData = <String, dynamic>{
         'status': status.toFirestoreString(),
-        'updatedAt': Timestamp.fromDate(DateTime.now()),
+        'updatedAt': FieldValue.serverTimestamp(),
+        // TAS-365: same serverTimestamp as updatedAt tells onPenaltyUpdated
+        // that this app does not write the delegate's notification itself.
+        'notifyByServerAt': FieldValue.serverTimestamp(),
       };
 
       if (rejectionReason != null && rejectionReason.isNotEmpty) {
@@ -646,10 +711,10 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
 
       if (status == PenaltyStatus.pendingGeneralManager && reviewerName != null) {
         updateData['branchesMarketingApprovedBy'] = reviewerName;
-        updateData['branchesMarketingApprovedAt'] = Timestamp.fromDate(DateTime.now());
+        updateData['branchesMarketingApprovedAt'] = FieldValue.serverTimestamp();
       } else if (status == PenaltyStatus.issued && reviewerName != null) {
         updateData['generalManagerApprovedBy'] = reviewerName;
-        updateData['generalManagerApprovedAt'] = Timestamp.fromDate(DateTime.now());
+        updateData['generalManagerApprovedAt'] = FieldValue.serverTimestamp();
       }
 
       await _penaltiesRef.doc(penaltyId).update(updateData);
@@ -680,6 +745,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
 
             for (final r in ['organizationAdmin', 'super-admin']) {
               await firestore.collection('notifications').add({
+                ...await _sender(),
                 'title': gmPendingTitle,
                 'body': gmPendingBody,
                 'type': 'penalty',
@@ -696,7 +762,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
                 'delegateUid': r,
                 'isRead': false,
                 'read': false,
-                'createdAt': Timestamp.now(),
+                'createdAt': FieldValue.serverTimestamp(),
                 'deletedBy': <String>[],
               });
             }
@@ -711,6 +777,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             // Also inform Branches Marketing Manager if approved by GM
             for (final r in ['branchesMarketingManager', 'branches_marketing']) {
               await firestore.collection('notifications').add({
+                ...await _sender(),
                 'title': 'اعتماد نهائي للغرامة',
                 'body': 'اعتمد $revName الغرامة رسمياً بمبلغ $fineStr ج.م على المندوب ($delegateStr) بشركة (${pen.companyName}).',
                 'type': 'penalty',
@@ -727,7 +794,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
                 'delegateUid': r,
                 'isRead': false,
                 'read': false,
-                'createdAt': Timestamp.now(),
+                'createdAt': FieldValue.serverTimestamp(),
                 'deletedBy': <String>[],
               });
             }
@@ -740,32 +807,12 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
                 '${rejectionReason != null && rejectionReason.isNotEmpty ? "\nسبب الرفض: $rejectionReason" : ""}';
           }
 
-          // Notify delegate
-          if (pen.targetDelegateId != null && pen.targetDelegateId!.isNotEmpty) {
-            await firestore.collection('notifications').add({
-              'title': updateTitle,
-              'body': updateBody,
-              'type': 'penalty',
-              'penaltyId': penaltyId,
-              'companyId': pen.companyId,
-              'companyName': pen.companyName,
-              'branchId': pen.branchId,
-              'branchName': pen.branchName,
-              'targetDelegateId': pen.targetDelegateId,
-              'targetDelegateName': pen.targetDelegateName,
-              'fineAmount': pen.fineAmount,
-              'senderName': revName,
-              'senderRole': revRole,
-              'delegateUid': pen.targetDelegateId,
-              'isRead': false,
-              'read': false,
-              'createdAt': Timestamp.now(),
-              'deletedBy': <String>[],
-            });
-          }
+          // TAS-365: the delegate's notification (issued, cancelled,
+          // deducted, dispute result) is written by onPenaltyUpdated.
 
           // Notify company supervisors
           await firestore.collection('notifications').add({
+            ...await _sender(),
             'title': updateTitle,
             'body': updateBody,
             'type': 'penalty',
@@ -782,7 +829,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             'delegateUid': 'company_${pen.companyId}',
             'isRead': false,
             'read': false,
-            'createdAt': Timestamp.now(),
+            'createdAt': FieldValue.serverTimestamp(),
             'deletedBy': <String>[],
           });
         }
@@ -806,6 +853,37 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
   }
 
   @override
+  Future<String> respondToPenalty({
+    required String penaltyId,
+    required String action,
+    String? reason,
+    String? decision,
+  }) async {
+    try {
+      final payload = <String, dynamic>{
+        'penaltyId': penaltyId,
+        'action': action,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+        'decision': ?decision,
+      };
+      final call = respondCallable ??
+          (Map<String, dynamic> p) async => (await FirebaseFunctions.instanceFor(
+                region: 'us-central1',
+              ).httpsCallable('respondToPenalty').call(p))
+                  .data;
+      final data = await call(payload);
+      if (data is Map && data['status'] is String) return data['status'] as String;
+      return '';
+    } on FirebaseFunctionsException catch (e) {
+      throw ServerException(e.message ?? 'تعذر إرسال الرد على الجزاء.');
+    } on ServerException {
+      rethrow;
+    } catch (_) {
+      throw ServerException('تعذر إرسال الرد على الجزاء. حاول تاني.');
+    }
+  }
+
+  @override
   Future<void> updatePenalty(PenaltyModel penalty) async {
     try {
       await _penaltiesRef.doc(penalty.penaltyId).set(
@@ -823,8 +901,13 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
   Future<EvidenceFile> uploadEvidenceFile({
     required File file,
     required String penaltyId,
+    required String companyId,
   }) async {
     try {
+      final companyUID = companyId.trim();
+      if (companyUID.isEmpty) {
+        throw ServerException('تعذر تحديد الشركة لرفع مستند الإثبات.');
+      }
       final fileName = file.path.split('/').last.split('\\').last;
       final ext = fileName.split('.').last.toLowerCase();
       final fileType = (ext == 'pdf')
@@ -836,17 +919,18 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
       final ref = storage
           .ref()
           .child('penalties')
+          .child(companyUID)
           .child('evidence')
           .child(penaltyId.isNotEmpty ? penaltyId : 'temp')
           .child('${DateTime.now().millisecondsSinceEpoch}_$fileName');
 
       final uploadTask = await ref.putFile(file);
-      final downloadUrl = await uploadTask.ref.getDownloadURL();
-
+      // TAS-42: keep the object path; the URL only for old app versions.
       return EvidenceFile(
-        fileUrl: downloadUrl,
+        fileUrl: uploadTask.ref.fullPath,
         fileType: fileType,
         fileName: fileName,
+        legacyUrl: await LegacyStorageUrls.urlFor(uploadTask.ref),
       );
     } catch (e) {
       throw ServerException('فشل في رفع المستند/الصورة المرفقة.');
@@ -935,25 +1019,19 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
 
       await _penaltyRulesRef.doc(ruleId).update({
         'isConfidential': isConfidential,
-        'updatedAt': Timestamp.now(),
+        'updatedAt': FieldValue.serverTimestamp(),
       });
       _lastConfidentialRulesFetch = null;
 
       // Synchronize all existing penalties matching this rule's title
       if (ruleTitle != null && ruleTitle.trim().isNotEmpty) {
-        final penaltiesSnap = await _penaltiesRef
-            .where('title', isEqualTo: ruleTitle.trim())
-            .get();
-        if (penaltiesSnap.docs.isNotEmpty) {
-          final batch = firestore.batch();
-          for (final doc in penaltiesSnap.docs) {
-            batch.update(doc.reference, {
-              'isConfidential': isConfidential,
-              'updatedAt': Timestamp.now(),
-            });
-          }
-          await batch.commit();
-        }
+        final penaltiesSnap = await penaltiesWithTitle(firestore, ruleTitle).get();
+        await commitInChunks(firestore, penaltiesSnap.docs, (b, doc) {
+          b.update(doc.reference, {
+            'isConfidential': isConfidential,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        });
       }
     } catch (e) {
       throw ServerException('فشل في تعديل حالة سرية الغرامة: $e');

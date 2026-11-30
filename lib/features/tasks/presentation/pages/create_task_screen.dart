@@ -1,4 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:delegate_app/features/tasks/data/services/task_image_storage.dart';
+import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
@@ -9,10 +12,19 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:intl/intl.dart' hide TextDirection;
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class CreateTaskScreen extends StatefulWidget {
   final Delegate adminDelegate;
 
-  const CreateTaskScreen({super.key, required this.adminDelegate});
+  /// False inside the web HR shell, where the inner-page breadcrumb carries
+  /// the title and the back button (TAS-155).
+  final bool showAppBar;
+
+  const CreateTaskScreen({
+    super.key,
+    required this.adminDelegate,
+    this.showAppBar = true,
+  });
 
   @override
   State<CreateTaskScreen> createState() => _CreateTaskScreenState();
@@ -27,6 +39,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   String _selectedAssignedTo = 'all';
   String _selectedAssignedToName = '';
+  List<String> _images = [];
+  bool _imageUploading = false;
+
+  /// TAS-368: the recipient must attach a proof photo before «تم».
+  bool _proofRequired = false;
+  bool _createSubmitted = false;
 
   @override
   void initState() {
@@ -42,6 +60,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
   @override
   void dispose() {
+    // Abandoning the create form must not leave an unreferenced upload.
+    if (!_createSubmitted) {
+      for (final path in _images) {
+        if (path.isNotEmpty) TaskImageStorage().deleteQuietly(path);
+      }
+    }
     _titleController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -71,14 +95,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       child: BlocListener<CreateTaskBloc, CreateTaskState>(
         listener: (context, state) {
           if (state is CreateTaskSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.taskCreatedSuccessfully)),
-            );
+            _createSubmitted = true;
+            showTashilSnackBar(context, l10n.taskCreatedSuccessfully);
             Navigator.pop(context);
           } else if (state is CreateTaskError) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.message)));
+            showTashilSnackBar(context, state.message);
           }
         },
         child: Builder(
@@ -96,7 +117,16 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
             return Scaffold(
               backgroundColor: theme.colorScheme.surfaceContainerLowest,
-              appBar: AppBar(
+              appBar: !widget.showAppBar
+                  ? PreferredSize(
+                      preferredSize: const Size.fromHeight(4),
+                      child: BlocBuilder<CreateTaskBloc, CreateTaskState>(
+                        builder: (context, state) => state is LoadingDelegates
+                            ? const LinearProgressIndicator()
+                            : const SizedBox.shrink(),
+                      ),
+                    )
+                  : AppBar(
                 backgroundColor: theme.colorScheme.surfaceContainer,
                 elevation: 0,
                 scrolledUnderElevation: 2.0,
@@ -200,6 +230,14 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                         },
                         keyboardType: TextInputType.multiline,
                       ),
+                      const SizedBox(height: 16),
+                      TaskImagePickerList(
+                        organizationId: widget.adminDelegate.organizationUID,
+                        companyId: widget.adminDelegate.companyUID,
+                        onChanged: (paths) => setState(() => _images = paths),
+                        onUploadingChanged: (v) =>
+                            setState(() => _imageUploading = v),
+                      ),
                       const SizedBox(height: 24),
                       _buildSectionHeader(theme, l10n.taskPriority),
                       const SizedBox(height: 12),
@@ -209,7 +247,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                         children: TaskPriority.values.map((p) {
                           final isSelected = _selectedPriority == p;
                           final color = _getPriorityColor(p);
-                          return ChoiceChip(
+                          // TAS-604: FilterChip with theme colours; the
+                          // priority colour stays on its icon only.
+                          return FilterChip(
                             avatar: isSelected
                                 ? null
                                 : _getPriorityIcon(p, color: color),
@@ -220,14 +260,6 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                                 setState(() => _selectedPriority = p);
                               }
                             },
-                            showCheckmark: true,
-                            selectedColor: color.withValues(alpha: 0.2),
-                            labelStyle: TextStyle(
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: isSelected ? color : null,
-                            ),
                           );
                         }).toList(),
                       ),
@@ -273,7 +305,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      DateFormat.yMMMMd().format(_selectedDate),
+                                      DateFormat.yMMMMd(Localizations.localeOf(context).toLanguageTag()).format(_selectedDate),
                                       style: theme.textTheme.bodyLarge
                                           ?.copyWith(
                                             fontWeight: FontWeight.bold,
@@ -399,10 +431,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                                       children: [
                                         Text(
                                           'اختر / تغيير',
-                                          style: TextStyle(
+                                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                             color: theme.colorScheme.primary,
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 13,
                                           ),
                                         ),
                                         const SizedBox(width: 4),
@@ -420,11 +451,21 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                           );
                         },
                       ),
-                      const SizedBox(height: 48),
+                      const SizedBox(height: 16),
+                      SwitchListTile(
+                        key: const Key('create_task_proof_required'),
+                        contentPadding: EdgeInsetsDirectional.zero,
+                        value: _proofRequired,
+                        onChanged: (v) => setState(() => _proofRequired = v),
+                        secondary: const Icon(Icons.photo_camera_rounded),
+                        title: Text(l10n.taskProofRequiredOption),
+                      ),
+                      const SizedBox(height: 32),
                       BlocBuilder<CreateTaskBloc, CreateTaskState>(
                         builder: (context, state) {
                           return FilledButton.icon(
-                            onPressed: state is CreateTaskLoading
+                            onPressed:
+                                state is CreateTaskLoading || _imageUploading
                                 ? null
                                 : () {
                                     if (_formKey.currentState!.validate()) {
@@ -448,6 +489,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                                           createdBy: widget.adminDelegate.uid,
                                           createdByName:
                                               '${widget.adminDelegate.firstName} ${widget.adminDelegate.lastName}',
+                                          imageUrl: null,
+                                          imagePath: _images.isEmpty
+                                              ? null
+                                              : _images.first,
+                                          imagePaths: _images,
+                                          proofRequired: _proofRequired,
                                         ),
                                       );
                                     }
@@ -460,12 +507,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                               elevation: 0,
                             ),
                             icon: state is CreateTaskLoading
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 24,
                                     height: 24,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 3,
-                                      color: Colors.white,
+                                      color: theme.colorScheme.onPrimary,
                                     ),
                                   )
                                 : const Icon(
@@ -475,7 +522,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                             label: Text(
                               l10n.createTask,
                               style: theme.textTheme.titleLarge?.copyWith(
-                                color: Colors.white,
+                                color: theme.colorScheme.onPrimary,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -533,11 +580,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   Color _getPriorityColor(TaskPriority priority) {
     switch (priority) {
       case TaskPriority.high:
-        return Colors.red.shade700;
+        return Theme.of(context).colorScheme.error;
       case TaskPriority.medium:
-        return Colors.orange.shade700;
+        return TashilSemanticColors.of(context).warning;
       case TaskPriority.low:
-        return Colors.green.shade700;
+        return TashilSemanticColors.of(context).success;
     }
   }
 }
@@ -609,7 +656,7 @@ class _TaskAssigneeSelectionBottomSheetState
         title: 'جميع المناديب',
         subtitle: 'إسناد المهمة لكافة مناديب الشركة',
         icon: Icons.groups_rounded,
-        color: Colors.blue.shade700,
+        color: Theme.of(context).colorScheme.primary,
         isSector: true,
       ));
     }
@@ -620,7 +667,7 @@ class _TaskAssigneeSelectionBottomSheetState
         title: 'قطاع تسويق الفروع',
         subtitle: 'جميع موظفي مسؤولي تسويق الفروع (Branch Marketing)',
         icon: Icons.campaign_rounded,
-        color: Colors.amber.shade800,
+        color: Theme.of(context).colorScheme.primary,
         isSector: true,
       ));
       options.add(_AssigneeItem(
@@ -628,7 +675,7 @@ class _TaskAssigneeSelectionBottomSheetState
         title: 'قطاع تسويق العروض',
         subtitle: 'جميع موظفي مسؤولي تسويق العروض (Marketing Promotion)',
         icon: Icons.photo_library_rounded,
-        color: Colors.purple.shade700,
+        color: Theme.of(context).colorScheme.primary,
         isSector: true,
       ));
     }
@@ -880,11 +927,12 @@ class _TaskAssigneeSelectionBottomSheetState
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
+                          // TAS-384: primary / onPrimary icon.
                           leading: CircleAvatar(
-                            backgroundColor: item.color.withValues(alpha: 0.15),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             child: Icon(
                               item.icon,
-                              color: item.color,
+                              color: Theme.of(context).colorScheme.onPrimary,
                               size: 22,
                             ),
                           ),
@@ -901,8 +949,7 @@ class _TaskAssigneeSelectionBottomSheetState
                           ),
                           subtitle: Text(
                             item.subtitle,
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -929,21 +976,10 @@ class _TaskAssigneeSelectionBottomSheetState
 
   Widget _buildFilterChip(String key, String label, ThemeData theme) {
     final isSelected = _selectedFilterChip == key;
-    final colorScheme = theme.colorScheme;
 
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          fontSize: 13,
-          color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
-        ),
-      ),
+    return FilterChip(
+      label: Text(label),
       selected: isSelected,
-      selectedColor: colorScheme.primary,
-      backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-      showCheckmark: false,
       onSelected: (val) {
         if (val) setState(() => _selectedFilterChip = key);
       },

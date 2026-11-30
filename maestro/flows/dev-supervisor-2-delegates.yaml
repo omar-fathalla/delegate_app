@@ -1,0 +1,73 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-414 company supervisor journey 2/8: delegates.
+# List, search, the card actions, «إضافة مندوب» opened and closed without
+# sending (registering sends a real request), the approvals page, and the
+# journey delegate's profile and documents tab (TAS-373 re-upload is opened
+# only; nothing is replaced: the tab shows the empty state, the ID card or,
+# on the seed-fake-hr-org copy, only the profile photo).
+# «إضافة جزاء» is visible on the card; its submit is refused today
+# (TAS-424), so the journey does not press it.
+# TAS-634: «طلب حذف» must NOT show. Fake Company Alpha is linked to the
+# protected «فتح الله (تجريبي)» chain (TAS-487), autoLinkOnDelegateWrite copies
+# that name into every delegate's allOrganizationNames (TAS-254), and the app
+# hides delete requests for Fathalla delegates (isFathallaDelegate). Covering
+# «طلب حذف» itself needs a fake company with no Fathalla chain.
+
+- runFlow:
+    file: ../subflows/resume-staff-journey.yaml
+
+- tapOn: "المناديب(\\n.*)?|المناديب \\| علامة التبويب[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*المناديب[\\s\\S]*Fake Company Alpha[\\s\\S]*"
+    timeout: 60000
+
+- tapOn: "البحث عن مندوب[\\s\\S]*"
+- inputText: "TAS-414"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
+    timeout: 30000
+# TAS-601: the card actions live in one ⋮ menu («إجراءات المندوب»).
+- tapOn:
+    id: "delegate_actions_menu"
+- extendedWaitUntil:
+    visible: "تعديل البيانات(\\n.*)?"
+    timeout: 10000
+# TAS-634: no «طلب حذف» (see the header).
+- assertNotVisible: "طلب حذف(\\n.*)?"
+- assertVisible: "إضافة جزاء(\\n.*)?"
+- assertVisible: "إيقاف المندوب(\\n.*)?"
+# The ⋮ menu is a popup route (TAS-601, TAS-644): Android back closes the
+# menu only, not the app. Its barrier hides the ⋮ button, so it is not
+# tapped again.
+- pressKey: Back
+- extendedWaitUntil:
+    notVisible: "تعديل البيانات(\\n.*)?"
+    timeout: 10000
+
+- tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*رقم الهوية الوطنية[\\s\\S]*"
+    timeout: 30000
+- tapOn: "المستندات[\\s\\S]*"
+# TAS-642: the card opens the supervisor's own chain copy (seed-fake-hr-org),
+# which has a profile photo, so the tab may list «الصورة الشخصية» only.
+- assertVisible: "[\\s\\S]*لا توجد مستندات مرفوعة.*|[\\s\\S]*بطاقة الرقم القومي[\\s\\S]*|[\\s\\S]*الصورة الشخصية[\\s\\S]*"
+- tapOn: "رجوع|Back"
+
+- tapOn: "إضافة مندوب"
+- extendedWaitUntil:
+    visible: "البيانات الشخصية للمندوب"
+    timeout: 30000
+- assertVisible: "رقم الهاتف \\(لتسجيل الدخول\\) \\*"
+- tapOn: "رجوع|Back"
+
+- tapOn: "متابعة طلبات الاعتمادات والمناديب الجدد[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "متابعة اعتمادات وطلبات المناديب"
+    timeout: 30000
+- assertVisible: "قيد الانتظار[\\s\\S]*"
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml

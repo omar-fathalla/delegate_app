@@ -1,5 +1,7 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:delegate_app/core/services/branch_display_cache.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:path_provider/path_provider.dart';
@@ -20,6 +22,7 @@ import 'package:delegate_app/features/photo_permission/presentation/pages/superv
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// شاشة موحدة وشاملة للسوبر أدمن تدمج:
 /// 1. أذونات التصوير والاعتمادات المباشرة (الموافقة والرفض)
 /// 2. الصور والزيارات الميدانية الملتقطة
@@ -222,18 +225,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
           text: 'تقرير فواتير واشتراكات أذونات التصوير للشركات',
         );
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        final colorScheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'فشل في تصدير التقرير، يرجى المحاولة لاحقاً: $e',
-              style: TextStyle(color: colorScheme.onError),
-            ),
-            backgroundColor: colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, // TAS-451: no raw error text (10.2).
+              unexpectedProblemText(e, st, 'exportPhotosReport'));
       }
     }
   }
@@ -255,31 +250,13 @@ class _SuperAdminPhotosAndPermissionsScreenState
             bloc: _permissionsBloc,
             listener: (context, state) {
               if (state is PermissionActionSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: colorScheme.primary,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message);
                 _loadPermissionsData();
               } else if (state is PhotoPermissionActionSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: colorScheme.primary,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message);
                 _loadPermissionsData();
               } else if (state is PhotoPermissionError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: colorScheme.error,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message);
               }
             },
           ),
@@ -287,22 +264,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
             bloc: _photosBloc,
             listener: (context, state) {
               if (state is PhotoDeleteSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: const Text('تم حذف الصورة الميدانية بنجاح.'),
-                    backgroundColor: colorScheme.primary,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, 'تم حذف الصورة الميدانية بنجاح.');
                 _loadPhotosData();
               } else if (state is PhotoPermissionError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: colorScheme.error,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message);
               }
             },
           ),
@@ -1587,7 +1552,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                         color: colorScheme.surfaceContainerHighest,
                                         borderRadius: BorderRadius.circular(6),
                                       ),
-                                      child: Text(name, style: const TextStyle(fontSize: 10.5)),
+                                      child: Text(BranchDisplayCache.instance.displayName(name), style: const TextStyle(fontSize: 10.5)),
                                     );
                                   }).toList(),
                                 ),
@@ -2386,7 +2351,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
               }),
             ),
             _BreadcrumbItem(
-              label: 'فرع $branchName',
+              label: 'فرع ${BranchDisplayCache.instance.displayName(branchName)}',
               icon: Icons.place_rounded,
               isActive: true,
             ),
@@ -2447,7 +2412,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'استعراض أحدث 20 صورة تم التقاطها في فرع "$branchName"',
+                        'استعراض أحدث 20 صورة تم التقاطها في فرع "${BranchDisplayCache.instance.displayName(branchName)}"',
                         style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                       ),
                     ],
@@ -2464,7 +2429,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         TextField(
           controller: _branchCompanySearchController,
           decoration: InputDecoration(
-            hintText: 'البحث عن شركة في فرع $branchName...',
+            hintText: 'البحث عن شركة في فرع ${BranchDisplayCache.instance.displayName(branchName)}...',
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: _branchCompanySearchQuery.isNotEmpty
                 ? IconButton(
@@ -2705,7 +2670,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             }),
                           ),
                           _BreadcrumbItem(
-                            label: branchName,
+                            label: BranchDisplayCache.instance.displayName(branchName),
                             icon: Icons.place_rounded,
                             onTap: () => setState(() {
                               _selectedCompanyDrillDown = null;
@@ -2771,7 +2736,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           const SizedBox(height: 12),
                           Text(
                             state.photos.isEmpty
-                                ? 'لا توجد صور ملتقطة لـ "$companyName" في فرع "$branchName".'
+                                ? 'لا توجد صور ملتقطة لـ "$companyName" في فرع "${BranchDisplayCache.instance.displayName(branchName)}".'
                                 : 'لا توجد صور مطابقة لفلاتر البحث المحددة.',
                             style: TextStyle(color: colorScheme.onSurfaceVariant),
                           ),
@@ -3161,7 +3126,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 80),
                             child: Text(
-                              photo.branchName,
+                              BranchDisplayCache.instance.displayName(photo.branchName),
                               style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -3267,7 +3232,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         Icon(Icons.storefront_rounded, size: 12, color: colorScheme.primary),
                         const SizedBox(width: 4),
                         Text(
-                          photo.branchName,
+                          BranchDisplayCache.instance.displayName(photo.branchName),
                           style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
                         ),
                         if (photo.companyName.isNotEmpty) ...[
@@ -3379,7 +3344,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             const Icon(Icons.storefront_rounded, size: 14, color: Colors.amber),
                             const SizedBox(width: 4),
                             Text(
-                              photo.branchName,
+                              BranchDisplayCache.instance.displayName(photo.branchName),
                               style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                             if (photo.companyName.isNotEmpty) ...[
@@ -3439,10 +3404,6 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           Navigator.pop(dialogContext);
                           _confirmDeletePhoto(photo);
                         },
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.red.withValues(alpha: 0.2),
-                          foregroundColor: Colors.redAccent,
-                        ),
                         icon: const Icon(Icons.delete_forever_rounded, size: 20),
                         tooltip: 'حذف الصورة نهائياً',
                       ),
@@ -3452,15 +3413,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       IconButton.filledTonal(
                         onPressed: () async {
                           try {
-                            File? file;
-                            if (photo.photoUrl.startsWith('http://') || photo.photoUrl.startsWith('https://')) {
-                              file = await PhotoCacheManager.instance.getSingleFile(photo.photoUrl);
-                            } else {
-                              file = await PhotoCacheManager.resolveLocalPhotoFile(photo.photoUrl);
-                            }
+                            final File? file =
+                                await PhotoCacheManager.fileForStoredPhoto(photo.photoUrl);
                             if (file != null && await file.exists()) {
                               // ignore: deprecated_member_use
-                              await Share.shareXFiles([XFile(file.path)], text: 'صورة ميدانية - ${photo.branchName}');
+                              await Share.shareXFiles([XFile(file.path)], text: 'صورة ميدانية - ${BranchDisplayCache.instance.displayName(photo.branchName)}');
                             }
                           } catch (_) {}
                         },
@@ -3493,12 +3450,16 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                             : 'يرجى منح إذن الوصول للصور من الإعدادات.';
                                       });
                                     }
-                                  } catch (e) {
+                                  } catch (e, st) {
                                     if (dialogContentContext.mounted) {
                                       setDialogState(() {
                                         isSaving = false;
                                         saveSuccess = false;
-                                        statusText = 'تعذر حفظ الصورة: $e';
+                                        statusText = unexpectedProblemText(
+                                          e,
+                                          st,
+                                          'savePhotoToGallery',
+                                        );
                                       });
                                     }
                                   }
@@ -3555,7 +3516,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
   Future<void> _confirmDeletePhoto(CapturedPhoto photo) async {
     final confirmed = await _showActionConfirmDialog(
       title: 'تأكيد حذف الصورة الميدانية',
-      content: 'هل أنت متأكد من حذف هذه الصورة الملتقطة بواسطة "${photo.delegateName}" بفرع "${photo.branchName}" نهائياً؟',
+      content: 'هل أنت متأكد من حذف هذه الصورة الملتقطة بواسطة "${photo.delegateName}" بفرع "${BranchDisplayCache.instance.displayName(photo.branchName)}" نهائياً؟',
       confirmLabel: 'حذف نهائي',
       confirmIcon: Icons.delete_forever_rounded,
       confirmColor: Colors.red.shade700,

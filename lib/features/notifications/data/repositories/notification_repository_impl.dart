@@ -104,10 +104,12 @@ class NotificationRepositoryImpl implements NotificationRepository {
     String userUid,
   ) async {
     try {
+      // TAS-661: the cache changes only after the remote accepted the delete
+      // (server ack, or queued offline), so a refusal leaves it as it was.
+      await remoteDataSource.deleteNotificationForUser(notificationId, userUid);
       if (localDataSource != null) {
         await localDataSource!.deleteNotificationInCache(userUid, notificationId);
       }
-      await remoteDataSource.deleteNotificationForUser(notificationId, userUid);
       return const Right(null);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -121,14 +123,15 @@ class NotificationRepositoryImpl implements NotificationRepository {
     String? phoneNumber,
   }) async {
     try {
-      if (localDataSource != null) {
-        await localDataSource!.clearAllNotificationsInCache(userUid);
-      }
+      // TAS-661: same order as a single delete: remote first, then the cache.
       await remoteDataSource.deleteAllNotificationsForUser(
         notificationIds,
         userUid,
         phoneNumber: phoneNumber,
       );
+      if (localDataSource != null) {
+        await localDataSource!.clearAllNotificationsInCache(userUid);
+      }
       return const Right(null);
     } catch (e) {
       return Left(ServerFailure(e.toString()));

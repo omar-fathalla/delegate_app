@@ -1,21 +1,45 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
+import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
+import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/profile/data/delegate_chain_copies.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
+import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:delegate_app/core/security/delegate_status_policy.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/core/utils/delegate_position_label.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/features/profile/data/datasources/supervisor_delegate_doc_reupload_remote.dart';
+import 'package:delegate_app/features/profile/presentation/utils/document_review.dart';
+
+/// TAS-659 (user decision 2026-11-30): on a delegate's profile the company
+/// supervisor ([UserRole.admin]) sends «طلب حذف» like the delegate card,
+/// never a direct delete; not for itself and not for a Fathalla delegate
+/// ([isFathallaDelegate], the card's rule).
+bool profileCanRequestDelete({
+  required Delegate? viewer,
+  required Delegate target,
+}) {
+  if (viewer == null || viewer.uid == target.uid) return false;
+  return viewer.role == UserRole.admin && !isFathallaDelegate(target);
+}
 
 class ProfileScreen extends StatefulWidget {
   final Delegate delegate;
@@ -158,7 +182,16 @@ class _ProfileBody extends StatelessWidget {
               backgroundColor: colorScheme.surface,
               scrolledUnderElevation: 0,
               actions: [
-                if (_canDeleteDelegate(context, delegate))
+                // TAS-659: the company supervisor sends «طلب حذف», like the
+                // delegate card; no direct delete.
+                if (_canRequestDelete(context, delegate))
+                  IconButton(
+                    key: const Key('profile_delete_request_button'),
+                    icon: const Icon(Icons.person_remove_rounded),
+                    tooltip: 'طلب حذف',
+                    onPressed: () => _openDeleteRequest(context),
+                  )
+                else if (_canDeleteDelegate(context, delegate))
                   IconButton(
                     icon: Icon(
                       Icons.delete_outline_rounded,
@@ -254,21 +287,25 @@ class _ProfileBody extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              delegate.position.name.toUpperCase(),
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSecondaryContainer,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
+          // TAS-404 / TAS-433: a read-only value is an icon + text label in
+          // Arabic, never the raw enum name ("PROMOTER").
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.badge_rounded, size: 18, color: colorScheme.primary),
+              const SizedBox(width: TashilSpacing.xs),
+              Text(
+                delegatePositionLabel(
+                  l10n,
+                  role: delegate.role,
+                  position: delegate.position,
+                ),
+                key: const Key('profile_position_label'),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -298,9 +335,9 @@ class _ProfileBody extends StatelessWidget {
       final photoDoc = delegate.documents.firstWhere(
         (doc) =>
             doc.documentKey == DocumentKey.personalPhoto &&
-            doc.documentURL.isNotEmpty,
+            doc.displayUrl.isNotEmpty,
       );
-      return photoDoc.documentURL;
+      return photoDoc.displayUrl;
     } catch (_) {
       return null;
     }
@@ -402,7 +439,10 @@ class _ProfileBody extends StatelessWidget {
             ),
           ],
         ),
-        if (_canDeleteDelegate(context, delegate)) ...[
+        if (_canRequestDelete(context, delegate)) ...[
+          const SizedBox(height: 20),
+          _buildDeleteRequestSection(context),
+        ] else if (_canDeleteDelegate(context, delegate)) ...[
           const SizedBox(height: 20),
           _buildDeleteDelegateSection(context, l10n),
         ],
@@ -411,6 +451,64 @@ class _ProfileBody extends StatelessWidget {
     );
   }
 
+  Delegate? _viewer(BuildContext context) {
+    try {
+      final authState = context.read<AuthBloc>().state;
+      return authState is AuthAuthenticated ? authState.delegate : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// TAS-659 (user decision 2026-11-30): the company supervisor never
+  /// deletes a delegate directly from the profile. It sends «طلب حذف» to
+  /// the approvers, with the same rule as the card: not for itself, not for
+  /// a Fathalla delegate (`isFathallaDelegate`).
+  bool _canRequestDelete(BuildContext context, Delegate target) =>
+      profileCanRequestDelete(viewer: _viewer(context), target: target);
+
+  Future<void> _openDeleteRequest(BuildContext context) async {
+    final viewer = _viewer(context);
+    if (viewer == null) return;
+    await DeleteDelegateRequestSheet.show(
+      context,
+      delegate: delegate,
+      supervisor: viewer,
+    );
+  }
+
+  Widget _buildDeleteRequestSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Card.outlined(
+      key: const Key('profile_delete_request_section'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(TashilSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('طلب حذف', style: theme.textTheme.titleSmall),
+            Text(
+              'طلب للإدارة العليا بحذف المندوب نهائياً',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: TashilSpacing.md),
+            OutlinedButton.icon(
+              onPressed: () => _openDeleteRequest(context),
+              icon: const Icon(Icons.person_remove_rounded),
+              label: const Text('طلب حذف'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Super admin / chain admin direct delete keeps its own (narrower) check;
+  /// unifying it with [isFathallaDelegate] is a separate decision (TAS-659).
   bool _isFathallaDelegate(Delegate delegate) {
     final orgName = delegate.organizationName.toLowerCase().trim();
     final orgUid = delegate.organizationUID.toLowerCase().trim();
@@ -433,9 +531,10 @@ class _ProfileBody extends StatelessWidget {
         if (currentUser.uid == targetDelegate.uid) {
           return false;
         }
-        // Only administrative roles have delete permissions
-        final isAdmin = currentUser.role == UserRole.superAdmin ||
-            currentUser.role == UserRole.admin ||
+        // Only administrative roles have delete permissions. TAS-659: the
+        // company supervisor (UserRole.admin) only sends a delete request.
+        final isAdmin =
+            currentUser.role == UserRole.superAdmin ||
             currentUser.role == UserRole.organizationAdmin;
         if (!isAdmin) {
           return false;
@@ -463,56 +562,41 @@ class _ProfileBody extends StatelessWidget {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final buttonLabel = isArabic ? 'حذف المندوب' : 'Delete Delegate';
 
-    return Card(
-      elevation: 0,
-      color: Colors.red.withValues(alpha: 0.04),
+    // TAS-600: an outlined card with the error role for the one
+    // irreversible action on the page; colours from the scheme only.
+    final cs = theme.colorScheme;
+    return Card.outlined(
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: Colors.red.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
+        borderRadius: BorderRadius.circular(TashilRadius.large),
+        side: BorderSide(color: cs.error),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(TashilSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.delete_forever_rounded,
-                    color: Colors.red,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
+                Icon(Icons.delete_forever_rounded, color: cs.error),
+                const SizedBox(width: TashilSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         buttonLabel,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: cs.error,
                         ),
                       ),
-                      const SizedBox(height: 2),
                       Text(
                         isArabic
                             ? 'حذف هذا المندوب وبياناته نهائياً من المنظومة'
                             : 'Permanently delete this delegate from the system',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -520,25 +604,15 @@ class _ProfileBody extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.red.shade700,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+            const SizedBox(height: TashilSpacing.md),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: cs.error,
+                side: BorderSide(color: cs.error),
               ),
               onPressed: () => _confirmAndDeleteDelegate(context, l10n),
-              icon: const Icon(Icons.delete_outline_rounded, size: 20),
-              label: Text(
-                buttonLabel,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: Text(buttonLabel),
             ),
           ],
         ),
@@ -560,76 +634,32 @@ class _ProfileBody extends StatelessWidget {
       );
       return;
     }
-    final confirmed = await showDialog<bool>(
+    // TAS-600: the kit dialog (C-27): text buttons, confirm at the end and
+    // named after its result.
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.warning_amber_rounded,
-                color: Colors.red,
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                isArabic ? 'حذف المندوب' : 'Delete Delegate',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-          ],
+        icon: Icon(
+          Icons.warning_amber_rounded,
+          color: Theme.of(ctx).colorScheme.error,
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isArabic
-                  ? 'هل أنت متأكد من رغبتك في حذف المندوب "${delegate.fullName}"؟'
-                  : 'Are you sure you want to permanently delete delegate "${delegate.fullName}"?',
-              style: const TextStyle(
-                fontSize: 14.5,
-                height: 1.4,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              isArabic
-                  ? '⚠️ سيتم حذف ملف المندوب ومستنداته نهائياً من قاعدة البيانات ولا يمكن التراجع عن هذه العملية.'
-                  : '⚠️ This will permanently delete the delegate and all associated documents from the database. This action cannot be undone.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Theme.of(ctx).colorScheme.error,
-                height: 1.3,
-              ),
-            ),
-          ],
+        title: Text(isArabic ? 'حذف المندوب' : 'Delete Delegate'),
+        content: Text(
+          isArabic
+              ? 'هيتحذف ملف المندوب "${delegate.fullName}" ومستنداته نهائياً، ومش هينفع ترجّعهم.'
+              : 'Delegate "${delegate.fullName}" and all their documents will be deleted permanently. This cannot be undone.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(isArabic ? 'إلغاء' : 'Cancel'),
           ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
-              foregroundColor: Colors.white,
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            icon: const Icon(Icons.delete_forever_rounded, size: 18),
-            label: Text(isArabic ? 'تأكيد الحذف' : 'Delete'),
+            child: Text(isArabic ? 'حذف المندوب' : 'Delete delegate'),
           ),
         ],
       ),
@@ -652,14 +682,11 @@ class _ProfileBody extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const CircularProgressIndicator(color: Colors.red),
-                const SizedBox(height: 18),
+                const CircularProgressIndicator(),
+                const SizedBox(height: TashilSpacing.lg),
                 Text(
                   isArabic ? 'جاري حذف المندوب...' : 'Deleting delegate...',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                  ),
+                  style: Theme.of(ctx).textTheme.titleSmall,
                 ),
               ],
             ),
@@ -673,20 +700,13 @@ class _ProfileBody extends StatelessWidget {
 
       // 1. Delete from organizations subcollection
       if (delegate.companyUID.isNotEmpty) {
-        final orgsSnap = await firestore.collection('organizations').get();
-        for (final orgDoc in orgsSnap.docs) {
-          final delRef = firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(delegate.companyUID)
-              .collection('delegates')
-              .doc(delegate.uid);
-          final check = await delRef.get();
-          if (check.exists) {
-            await delRef.delete();
-          }
-        }
+        // TAS-536: every chain copy read in parallel, same docs as before.
+        final copies = await findDelegateChainCopies(
+          firestore,
+          companyUID: delegate.companyUID,
+          uid: delegate.uid,
+        );
+        await Future.wait(copies.map((c) => c.reference.delete()));
       }
 
       // 2. CollectionGroup query deletion to ensure no orphan doc exists
@@ -702,30 +722,63 @@ class _ProfileBody extends StatelessWidget {
 
       // 3. Delete from delegate_requests if exists
       try {
-        final reqRef =
-            firestore.collection('delegate_requests').doc(delegate.uid);
+        final reqRef = firestore
+            .collection('delegate_requests')
+            .doc(delegate.uid);
         final reqSnap = await reqRef.get();
         if (reqSnap.exists) {
           await reqRef.delete();
         }
-        if (delegate.nationalityID.isNotEmpty) {
-          final reqById = await firestore
-              .collection('delegate_requests')
-              .where('nationalId', isEqualTo: delegate.nationalityID.trim())
-              .get();
-          for (final doc in reqById.docs) {
-            await doc.reference.delete();
+        // Company is the tenant: company staff list by companyUID (any chain).
+        // Org-admin lists by organizationUID. Never run an unscoped list query.
+        Query<Map<String, dynamic>>? cleanupRequestsQuery() {
+          Query<Map<String, dynamic>> q = firestore.collection(
+            'delegate_requests',
+          );
+          Delegate? me;
+          try {
+            final state = context.read<AuthBloc>().state;
+            if (state is AuthAuthenticated) me = state.delegate;
+          } catch (_) {}
+          if (me != null &&
+              (me.role == UserRole.superAdmin ||
+                  me.role == UserRole.technicalSupport)) {
+            if (delegate.companyUID.isNotEmpty) {
+              return q.where('companyUID', isEqualTo: delegate.companyUID);
+            }
+            return q;
           }
+          if (me != null && me.role == UserRole.organizationAdmin) {
+            final org = me.organizationUID.isNotEmpty
+                ? me.organizationUID
+                : delegate.organizationUID;
+            if (org.isEmpty) return null;
+            return q.where('organizationUID', isEqualTo: org);
+          }
+          if (delegate.companyUID.isEmpty) return null;
+          return q.where('companyUID', isEqualTo: delegate.companyUID);
         }
-        if (delegate.phoneNumber.isNotEmpty) {
-          final cleanPhone =
-              delegate.phoneNumber.replaceAll(RegExp(r'\s+'), '').trim();
-          final reqByPhone = await firestore
-              .collection('delegate_requests')
-              .where('phoneNumber', isEqualTo: cleanPhone)
-              .get();
-          for (final doc in reqByPhone.docs) {
-            await doc.reference.delete();
+
+        final cleanupQuery = cleanupRequestsQuery();
+        if (cleanupQuery != null) {
+          if (delegate.nationalityID.isNotEmpty) {
+            final reqById = await cleanupQuery
+                .where('nationalId', isEqualTo: delegate.nationalityID.trim())
+                .get();
+            for (final doc in reqById.docs) {
+              await doc.reference.delete();
+            }
+          }
+          if (delegate.phoneNumber.isNotEmpty) {
+            final cleanPhone = delegate.phoneNumber
+                .replaceAll(RegExp(r'\s+'), '')
+                .trim();
+            final reqByPhone = await cleanupQuery
+                .where('phoneNumber', isEqualTo: cleanPhone)
+                .get();
+            for (final doc in reqByPhone.docs) {
+              await doc.reference.delete();
+            }
           }
         }
       } catch (_) {}
@@ -770,16 +823,19 @@ class _ProfileBody extends StatelessWidget {
         Navigator.pop(context); // Dismiss progress dialog
         AppSnackBar.showSuccess(
           context,
-          isArabic ? '✅ تم حذف المندوب بنجاح' : '✅ Delegate deleted successfully',
+          isArabic
+              ? '✅ تم حذف المندوب بنجاح'
+              : '✅ Delegate deleted successfully',
         );
         Navigator.pop(context, true); // Return to previous screen with true
       }
-    } catch (e) {
+    } catch (e, st) {
       if (context.mounted) {
         Navigator.pop(context); // Dismiss progress dialog
+        // TAS-451: no raw error text (10.2).
         AppSnackBar.showError(
           context,
-          isArabic ? 'فشل حذف المندوب: $e' : 'Failed to delete delegate: $e',
+          unexpectedProblemText(e, st, 'deleteDelegate'),
         );
       }
     }
@@ -803,8 +859,7 @@ class _ProfileBody extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               l10n.noDocumentsUploaded,
-              style: TextStyle(
-                fontSize: 16,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
               ),
@@ -824,11 +879,15 @@ class _ProfileBody extends StatelessWidget {
       ),
       itemCount: displayDocs.length,
       itemBuilder: (context, index) {
+        final canReview = _docApproverUid(context) != null;
         final item = displayDocs[index];
         return _DocumentCard(
           item: item,
           l10n: l10n,
           onEdit: () => _handleEditDocument(context, item),
+          onReview: canReview && item.status == DocumentStatus.pending
+              ? (approve) => _reviewDocument(context, item, approve)
+              : null,
         );
       },
     );
@@ -843,7 +902,7 @@ class _ProfileBody extends StatelessWidget {
           _DisplayDocument(
             id: 'personalPhoto',
             title: l10n.personalPhoto,
-            imageUrl: doc.documentURL,
+            imageUrl: doc.displayUrl,
             status: doc.documentStatus,
             docType: 'personalPhoto',
             uploadedAt: doc.uploadedAt,
@@ -856,7 +915,7 @@ class _ProfileBody extends StatelessWidget {
           _DisplayDocument(
             id: 'nationalIdFront',
             title: 'بطاقة الرقم القومي (الوجه)',
-            imageUrl: doc.documentURL,
+            imageUrl: doc.displayUrl,
             status: doc.documentStatus,
             docType: 'nationalIdFront',
             uploadedAt: doc.uploadedAt,
@@ -864,12 +923,12 @@ class _ProfileBody extends StatelessWidget {
             defaultIcon: Icons.credit_card_outlined,
           ),
         );
-        if (doc.secondaryURL != null && doc.secondaryURL!.isNotEmpty) {
+        if (doc.secondaryDisplayUrl.isNotEmpty) {
           list.add(
             _DisplayDocument(
               id: 'nationalIdBack',
               title: 'بطاقة الرقم القومي (الظهر)',
-              imageUrl: doc.secondaryURL!,
+              imageUrl: doc.secondaryDisplayUrl,
               status: doc.documentStatus,
               docType: 'nationalIdBack',
               uploadedAt: doc.uploadedAt,
@@ -883,7 +942,7 @@ class _ProfileBody extends StatelessWidget {
           _DisplayDocument(
             id: doc.documentKey.name,
             title: _getDocumentTitleHelper(doc.documentKey, l10n),
-            imageUrl: doc.documentURL,
+            imageUrl: doc.displayUrl,
             status: doc.documentStatus,
             docType: doc.documentKey.name,
             uploadedAt: doc.uploadedAt,
@@ -896,10 +955,89 @@ class _ProfileBody extends StatelessWidget {
     return list;
   }
 
+  /// uid when the viewer may approve documents: super-admin or technical
+  /// support only (Mohamed 2026-11-15). Supervisors re-upload as pending;
+  /// SA/tech approve.
+  String? _docApproverUid(BuildContext context) {
+    try {
+      final state = context.read<AuthBloc>().state;
+      if (state is! AuthAuthenticated) return null;
+      final me = state.delegate;
+      if (me.uid == delegate.uid) return null;
+      if (me.role == UserRole.superAdmin ||
+          me.role == UserRole.technicalSupport) {
+        return me.uid;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _reviewDocument(
+    BuildContext context,
+    _DisplayDocument item,
+    bool approve,
+  ) async {
+    final reviewerUid = _docApproverUid(context);
+    if (reviewerUid == null) return;
+    String? reason;
+    if (!approve) {
+      final controller = TextEditingController();
+      reason = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('سبب الرفض'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLines: 3,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: const Text('رفض'),
+            ),
+          ],
+        ),
+      );
+      if (reason == null || reason.isEmpty) return;
+    }
+    try {
+      await PrivilegedDelegateDocReuploadRemote().reviewDocument(
+        uid: delegate.uid,
+        organizationUID: delegate.organizationUID,
+        companyUID: delegate.companyUID,
+        docType: item.docType,
+        approve: approve,
+        rejectionReason: reason,
+      );
+      if (!context.mounted) return;
+      AppSnackBar.showSuccess(
+        context,
+        approve ? 'تم اعتماد ${item.title}' : 'تم رفض ${item.title}',
+      );
+      context.read<ProfileBloc>().add(
+        LoadProfile(
+          uid: delegate.uid,
+          organizationUID: delegate.organizationUID,
+          companyUID: delegate.companyUID,
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackBar.showError(context, supervisorDocReplaceErrorMessage(e));
+      }
+    }
+  }
+
   Future<void> _handleEditDocument(
     BuildContext context,
     _DisplayDocument item,
   ) async {
+    final approverUid = _docApproverUid(context);
     final picker = ImagePicker();
     final ImageSource? source = await showModalBottomSheet<ImageSource>(
       context: context,
@@ -914,21 +1052,21 @@ class _ProfileBody extends StatelessWidget {
             children: [
               Text(
                 'تحديث ${item.title}',
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(
+                  ctx,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Theme.of(ctx).colorScheme.primaryContainer,
+                    color: Theme.of(ctx).colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.camera_alt_rounded,
-                    color: Theme.of(ctx).colorScheme.primary,
+                    color: Theme.of(ctx).colorScheme.onPrimary,
                   ),
                 ),
                 title: const Text('التقاط صورة بالكاميرا'),
@@ -957,10 +1095,7 @@ class _ProfileBody extends StatelessWidget {
 
     if (source == null) return;
 
-    final picked = await picker.pickImage(
-      source: source,
-      imageQuality: 85,
-    );
+    final picked = await picker.pickImage(source: source, imageQuality: 85);
     if (picked == null) return;
 
     if (!context.mounted) return;
@@ -987,132 +1122,174 @@ class _ProfileBody extends StatelessWidget {
 
     try {
       final file = File(picked.path);
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final storageRef = FirebaseStorage.instance.ref(
-        'delegate_documents/${delegate.uid}/${item.docType}_$timestamp.jpg',
-      );
-      final uploadTask = await storageRef.putFile(file);
-      final newUrl = await uploadTask.ref.getDownloadURL();
 
       final firestore = FirebaseFirestore.instance;
+
+      final authState = context.read<AuthBloc>().state;
+      final viewer = authState is AuthAuthenticated ? authState.delegate : null;
+      final supervisorPendingReupload =
+          shouldSupervisorMarkDelegatePendingOnDocReplace(
+            target: delegate,
+            viewerRole: viewer?.role,
+            viewerUid: viewer?.uid ?? '',
+            viewerCompanyUID: viewer?.companyUID,
+            viewerIsDocApprover: approverUid != null,
+          );
+
+      if (supervisorPendingReupload) {
+        await SupervisorDelegateDocReuploadRemote().replaceWithFile(
+          uid: delegate.uid,
+          organizationUID: delegate.organizationUID,
+          companyUID: delegate.companyUID,
+          docType: item.docType,
+          file: file,
+        );
+        if (context.mounted) {
+          Navigator.pop(context);
+          // TAS-373: only a new ID card stops the delegate until review.
+          AppSnackBar.showSuccess(
+            context,
+            supervisorReuploadSendsDelegateToReview(item.docType)
+                ? 'تم تحديث ${item.title}. المندوب هيقف لحد ما الإدارة تراجع البطاقة.'
+                : 'تم تحديث ${item.title} وهيتراجع من الإدارة، والمندوب يفضل شغال.',
+          );
+          context.read<ProfileBloc>().add(
+            LoadProfile(
+              uid: delegate.uid,
+              organizationUID: delegate.organizationUID,
+              companyUID: delegate.companyUID,
+            ),
+          );
+        }
+        return;
+      }
+
+      if (approverUid != null) {
+        await PrivilegedDelegateDocReuploadRemote().replaceWithFile(
+          uid: delegate.uid,
+          organizationUID: delegate.organizationUID,
+          companyUID: delegate.companyUID,
+          docType: item.docType,
+          file: file,
+        );
+        if (context.mounted) {
+          Navigator.pop(context);
+          AppSnackBar.showSuccess(context, 'تم تحديث ${item.title} بنجاح!');
+          context.read<ProfileBloc>().add(
+            LoadProfile(
+              uid: delegate.uid,
+              organizationUID: delegate.organizationUID,
+              companyUID: delegate.companyUID,
+            ),
+          );
+        }
+        return;
+      }
+
+      // TAS-72 (a): a delegate in several companies viewing a secondary
+      // profile uploads into its own sign-in folder (Storage only lets the
+      // caller write delegate_documents/<auth.uid>/). Same person, same ID.
+      final folderUid = await resolveDelegateDocumentFolder(delegate.uid);
+      final storagePath = delegateDocumentStoragePath(
+        delegateUid: folderUid,
+        docType: item.docType,
+      );
+      final newUrl = await uploadDelegateDocumentFile(
+        folderId: folderUid,
+        companyUID: delegate.companyUID,
+        storagePath: storagePath,
+        file: file,
+      );
 
       final Map<String, dynamic> updateFields = {
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
+      // TAS-331: the Storage path next to each URL field; the URL is ''
+      // when write_legacy_storage_urls is off.
       if (item.docType == 'personalPhoto') {
         updateFields['profileImageUrl'] = newUrl;
         updateFields['personalPhotoURL'] = newUrl;
+        updateFields['profileImagePath'] = storagePath;
       } else if (item.docType == 'nationalIdFront') {
         updateFields['nationalIdFrontUrl'] = newUrl;
+        updateFields['nationalIdFrontPath'] = storagePath;
       } else if (item.docType == 'nationalIdBack') {
         updateFields['nationalIdBackUrl'] = newUrl;
+        updateFields['nationalIdBackPath'] = storagePath;
       } else if (item.docType == 'paymentReceipt') {
         updateFields['receiptImageUrl'] = newUrl;
+        updateFields['receiptImagePath'] = storagePath;
       }
 
-      final List<Map<String, dynamic>> updatedDocs = [];
-      bool foundMatchingDoc = false;
-      for (final doc in delegate.documents) {
-        if (item.docType == 'personalPhoto' &&
-            doc.documentKey == DocumentKey.personalPhoto) {
-          foundMatchingDoc = true;
-          updatedDocs.add({
-            'documentKey': 'personalPhoto',
-            'documentStatus': 'approved',
-            'documentURL': newUrl,
-            'uploadedAt': DateTime.now().toIso8601String(),
-          });
-        } else if ((item.docType == 'nationalIdFront' ||
-                item.docType == 'nationalIdBack') &&
-            doc.documentKey == DocumentKey.nationalityId) {
-          foundMatchingDoc = true;
-          final front =
-              item.docType == 'nationalIdFront' ? newUrl : doc.documentURL;
-          final back = item.docType == 'nationalIdBack'
-              ? newUrl
-              : (doc.secondaryURL ?? '');
-          updatedDocs.add({
-            'documentKey': 'nationalityId',
-            'documentStatus': 'approved',
-            'documentURL': front,
-            'secondaryURL': back,
-            'uploadedAt': DateTime.now().toIso8601String(),
-          });
-        } else {
-          updatedDocs.add({
-            'documentKey': doc.documentKey.name,
-            'documentStatus': doc.documentStatus.name,
-            'documentURL': doc.documentURL,
-            if (doc.secondaryURL != null) 'secondaryURL': doc.secondaryURL,
-            'uploadedAt': doc.uploadedAt?.toIso8601String() ??
-                DateTime.now().toIso8601String(),
-          });
-        }
-      }
-
-      if (!foundMatchingDoc) {
-        if (item.docType == 'personalPhoto') {
-          updatedDocs.add({
-            'documentKey': 'personalPhoto',
-            'documentStatus': 'approved',
-            'documentURL': newUrl,
-            'uploadedAt': DateTime.now().toIso8601String(),
-          });
-        } else if (item.docType == 'nationalIdFront' ||
-            item.docType == 'nationalIdBack') {
-          updatedDocs.add({
-            'documentKey': 'nationalityId',
-            'documentStatus': 'approved',
-            'documentURL': item.docType == 'nationalIdFront' ? newUrl : '',
-            'secondaryURL': item.docType == 'nationalIdBack' ? newUrl : '',
-            'uploadedAt': DateTime.now().toIso8601String(),
-          });
-        }
-      }
-
-      updateFields['documents'] = updatedDocs;
+      // Docs-pending (Mohamed 2026-11-04): a delegate's own re-upload is
+      // written as 'pending'; privileged staff use the server callable.
 
       // Update in all organizations where this company & delegate reside
       if (delegate.companyUID.isNotEmpty) {
-        final orgsSnap = await firestore.collection('organizations').get();
-        for (final orgDoc in orgsSnap.docs) {
-          final delRef = firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(delegate.companyUID)
-              .collection('delegates')
-              .doc(delegate.uid);
-          final check = await delRef.get();
-          if (check.exists) {
-            await delRef.set(updateFields, SetOptions(merge: true));
-          }
+        // TAS-536: every chain copy read in parallel, same docs as before.
+        final copies = await findDelegateChainCopies(
+          firestore,
+          companyUID: delegate.companyUID,
+          uid: delegate.uid,
+        );
+        await Future.wait(
+          copies.map(
+            (check) => check.reference.set({
+              ...updateFields,
+              'documents': mergeReuploadedDocument(
+                check.data()?['documents'],
+                docType: item.docType,
+                newUrl: newUrl,
+                newPath: storagePath,
+                approverUid: null,
+              ),
+            }, SetOptions(merge: true)),
+          ),
+        );
+      }
+
+      // TAS-72: update the users doc only when it is the caller's own and
+      // already exists; a merge-set used to create a role-less users doc.
+      if (item.docType == 'personalPhoto' &&
+          callerOwnsDocumentFolder(delegate.uid)) {
+        final usersRef = firestore.collection('users').doc(delegate.uid);
+        if ((await usersRef.get()).exists) {
+          await usersRef.update({
+            'photoURL': newUrl,
+            'profileImageUrl': newUrl,
+            'profileImagePath': storagePath,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
         }
       }
 
-      if (item.docType == 'personalPhoto') {
-        try {
-          await firestore.collection('users').doc(delegate.uid).set({
-            'photoURL': newUrl,
-            'profileImageUrl': newUrl,
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-        } catch (_) {}
-      }
-
       try {
-        final reqRef =
-            firestore.collection('delegate_requests').doc(delegate.uid);
+        final reqRef = firestore
+            .collection('delegate_requests')
+            .doc(delegate.uid);
         final reqSnap = await reqRef.get();
         if (reqSnap.exists) {
-          await reqRef.set(updateFields, SetOptions(merge: true));
+          await reqRef.set({
+            ...updateFields,
+            'documents': mergeReuploadedDocument(
+              reqSnap.data()?['documents'],
+              docType: item.docType,
+              newUrl: newUrl,
+              newPath: storagePath,
+              approverUid: null,
+            ),
+          }, SetOptions(merge: true));
         }
       } catch (_) {}
 
       if (context.mounted) {
         Navigator.pop(context); // dismiss progress dialog
-        AppSnackBar.showSuccess(context, 'تم تحديث ${item.title} بنجاح!');
+        AppSnackBar.showSuccess(
+          context,
+          // TAS-467 (9.3).
+          'اترفع ${item.title}، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع',
+        );
         context.read<ProfileBloc>().add(
           LoadProfile(
             uid: delegate.uid,
@@ -1124,7 +1301,7 @@ class _ProfileBody extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         Navigator.pop(context); // dismiss progress dialog
-        AppSnackBar.showError(context, 'فشل تحديث المستند: $e');
+        AppSnackBar.showError(context, supervisorDocReplaceErrorMessage(e));
       }
     }
   }
@@ -1144,8 +1321,7 @@ class _ProfileBody extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             l10n.noRequestsYet,
-            style: TextStyle(
-              fontSize: 16,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
@@ -1182,16 +1358,15 @@ class _SectionCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
+                    color: colorScheme.primary,
+                    borderRadius: BorderRadius.circular(TashilRadius.medium),
                   ),
-                  child: Icon(icon, color: colorScheme.primary, size: 22),
+                  child: Icon(icon, color: colorScheme.onPrimary, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 17,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.onSurface,
                   ),
@@ -1234,10 +1409,10 @@ class _InfoRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
+                  color: colorScheme.primary,
+                  borderRadius: BorderRadius.circular(TashilRadius.medium),
                 ),
-                child: Icon(icon, color: colorScheme.primary, size: 20),
+                child: Icon(icon, color: colorScheme.onPrimary, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1246,8 +1421,7 @@ class _InfoRow extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1255,8 +1429,7 @@ class _InfoRow extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       value,
-                      style: TextStyle(
-                        fontSize: 15,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
@@ -1346,6 +1519,20 @@ Color _getStatusColorHelper(DocumentStatus status, ColorScheme colorScheme) {
   }
 }
 
+/// The `on` role that pairs with [_getStatusColorHelper] (TAS-600).
+Color _getStatusOnColorHelper(DocumentStatus status, ColorScheme colorScheme) {
+  switch (status) {
+    case DocumentStatus.approved:
+      return colorScheme.onTertiary;
+    case DocumentStatus.rejected:
+      return colorScheme.onError;
+    case DocumentStatus.pending:
+      return colorScheme.onSecondary;
+    case DocumentStatus.notProvided:
+      return colorScheme.surface;
+  }
+}
+
 IconData _getStatusIconHelper(DocumentStatus status) {
   switch (status) {
     case DocumentStatus.approved:
@@ -1377,11 +1564,13 @@ class _DocumentCard extends StatelessWidget {
   final _DisplayDocument item;
   final AppLocalizations l10n;
   final VoidCallback onEdit;
+  final void Function(bool approve)? onReview;
 
   const _DocumentCard({
     required this.item,
     required this.l10n,
     required this.onEdit,
+    this.onReview,
   });
 
   @override
@@ -1417,46 +1606,51 @@ class _DocumentCard extends StatelessWidget {
             child: InkWell(
               onTap: hasImage
                   ? () =>
-                      _showFullScreenImage(context, item.title, item.imageUrl)
+                        _showFullScreenImage(context, item.title, item.imageUrl)
                   : null,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   hasImage
-                      ? CachedNetworkImage(
-                          imageUrl: item.imageUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(
-                            color: colorScheme.surfaceContainerHighest,
-                            child: const Center(
-                              child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
+                      ? StorageResolvedImage.wrap(
+                          pathOrUrl: item.imageUrl,
+                          builder: (context, resolvedUrl) => CachedNetworkImage(
+                            imageUrl: resolvedUrl,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Container(
+                              color: colorScheme.surfaceContainerHighest,
+                              child: const Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          errorWidget: (context, url, error) => Container(
-                            color: colorScheme.surfaceContainerHighest,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.broken_image_outlined,
-                                  size: 32,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'فشل التحميل',
-                                  style: TextStyle(
-                                    fontSize: 10,
+                            errorWidget: (context, url, error) => Container(
+                              color: colorScheme.surfaceContainerHighest,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.broken_image_outlined,
+                                    size: 32,
                                     color: colorScheme.onSurfaceVariant,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'فشل التحميل',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         )
@@ -1480,26 +1674,29 @@ class _DocumentCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: statusColor,
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: statusColor.withValues(alpha: 0.4),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(statusIcon, size: 10, color: Colors.white),
+                          Icon(
+                            statusIcon,
+                            size: 12,
+                            color: _getStatusOnColorHelper(
+                              item.status,
+                              colorScheme,
+                            ),
+                          ),
                           const SizedBox(width: 3),
                           Text(
                             statusText,
-                            style: const TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: _getStatusOnColorHelper(
+                                    item.status,
+                                    colorScheme,
+                                  ),
+                                ),
                           ),
                         ],
                       ),
@@ -1513,13 +1710,15 @@ class _DocumentCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(6),
+                          color: colorScheme.inverseSurface,
+                          borderRadius: BorderRadius.circular(
+                            TashilRadius.small,
+                          ),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.zoom_in_rounded,
                           size: 16,
-                          color: Colors.white,
+                          color: colorScheme.onInverseSurface,
                         ),
                       ),
                     ),
@@ -1539,8 +1738,7 @@ class _DocumentCard extends StatelessWidget {
                 children: [
                   Text(
                     item.title,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
                     ),
@@ -1559,12 +1757,51 @@ class _DocumentCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             DateFormat('yyyy/MM/dd').format(item.uploadedAt!),
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (onReview != null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 26,
+                            child: FilledButton(
+                              key: const Key('doc_approve_button'),
+                              style: FilledButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              onPressed: () => onReview!(true),
+                              child: Text(
+                                'اعتماد',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: SizedBox(
+                            height: 26,
+                            child: OutlinedButton(
+                              key: const Key('doc_reject_button'),
+                              style: OutlinedButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                                foregroundColor: colorScheme.error,
+                              ),
+                              onPressed: () => onReview!(false),
+                              child: Text(
+                                'رفض',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -1582,10 +1819,9 @@ class _DocumentCard extends StatelessWidget {
                       ),
                       onPressed: onEdit,
                       icon: const Icon(Icons.edit_rounded, size: 13),
-                      label: const Text(
+                      label: Text(
                         'تعديل / استبدال',
-                        style: TextStyle(
-                          fontSize: 10,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1600,8 +1836,16 @@ class _DocumentCard extends StatelessWidget {
     );
   }
 
-  void _showFullScreenImage(BuildContext context, String title, String url) {
-    Navigator.of(context).push(
+  Future<void> _showFullScreenImage(
+    BuildContext context,
+    String title,
+    String stored,
+  ) async {
+    // TAS-331: a stored Storage path opens through the Storage rules.
+    final url =
+        await StorageMediaResolver.instance.tryResolve(stored) ?? stored;
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
         barrierDismissible: true,
@@ -1691,9 +1935,8 @@ class _FullScreenImageViewer extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   'فشل تحميل الصورة',
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: colorScheme.onInverseSurface.withValues(alpha: 0.54),
-                    fontSize: 16,
                   ),
                 ),
               ],

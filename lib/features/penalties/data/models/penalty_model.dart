@@ -6,6 +6,7 @@ class PenaltyModel extends PenaltyEntity {
     required super.penaltyId,
     required super.companyId,
     required super.companyName,
+    super.organizationId,
     super.branchId,
     super.branchName,
     required super.createdById,
@@ -29,6 +30,13 @@ class PenaltyModel extends PenaltyEntity {
     super.isConfidential = false,
     required super.createdAt,
     required super.updatedAt,
+    super.issuedAt,
+    super.disputeReason,
+    super.disputedAt,
+    super.disputeResolution,
+    super.disputeResolutionReason,
+    super.disputeResolvedByName,
+    super.deductionMonth,
   });
 
   factory PenaltyModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -56,6 +64,7 @@ class PenaltyModel extends PenaltyEntity {
       penaltyId: data['penaltyId'] ?? doc.id,
       companyId: data['companyId'] ?? '',
       companyName: data['companyName'] ?? '',
+      organizationId: _nonEmpty(data['organizationId']),
       branchId: data['branchId'],
       branchName: data['branchName'],
       createdById: data['createdById'] ?? '',
@@ -81,6 +90,13 @@ class PenaltyModel extends PenaltyEntity {
       isConfidential: data['isConfidential'] ?? false,
       createdAt: parseTimestamp(data['createdAt']),
       updatedAt: parseTimestamp(data['updatedAt']),
+      issuedAt: parseNullableTimestamp(data['issuedAt']),
+      disputeReason: _nonEmpty(data['disputeReason']),
+      disputedAt: parseNullableTimestamp(data['disputedAt']),
+      disputeResolution: _nonEmpty(data['disputeResolution']),
+      disputeResolutionReason: _nonEmpty(data['disputeResolutionReason']),
+      disputeResolvedByName: _nonEmpty(data['disputeResolvedByName']),
+      deductionMonth: _nonEmpty(data['deductionMonth']),
     );
   }
 
@@ -89,6 +105,8 @@ class PenaltyModel extends PenaltyEntity {
       'penaltyId': penaltyId,
       'companyId': companyId,
       'companyName': companyName,
+      if (organizationId != null && organizationId!.isNotEmpty)
+        'organizationId': organizationId,
       if (branchId != null) 'branchId': branchId,
       if (branchName != null) 'branchName': branchName,
       'createdById': createdById,
@@ -124,6 +142,7 @@ class PenaltyModel extends PenaltyEntity {
       penaltyId: entity.penaltyId,
       companyId: entity.companyId,
       companyName: entity.companyName,
+      organizationId: entity.organizationId,
       branchId: entity.branchId,
       branchName: entity.branchName,
       createdById: entity.createdById,
@@ -147,6 +166,18 @@ class PenaltyModel extends PenaltyEntity {
       isConfidential: entity.isConfidential,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
+      issuedAt: entity.issuedAt,
+      disputeReason: entity.disputeReason,
+      disputedAt: entity.disputedAt,
+      disputeResolution: entity.disputeResolution,
+      disputeResolutionReason: entity.disputeResolutionReason,
+      disputeResolvedByName: entity.disputeResolvedByName,
+      deductionMonth: entity.deductionMonth,
     );
   }
+}
+
+String? _nonEmpty(Object? v) {
+  final s = v?.toString().trim() ?? '';
+  return s.isEmpty ? null : s;
 }

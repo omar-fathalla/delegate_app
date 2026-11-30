@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
@@ -11,6 +13,11 @@ class MockAuthRemoteDataSource implements AuthRemoteDataSource {
   Future<List<DelegateModel>> Function(String)? getDelegatesByPhoneStub;
   String? lastPhoneNumber;
   int callCount = 0;
+
+  List<DelegateModel> refreshResult = const [];
+
+  @override
+  Future<List<DelegateModel>> refreshDelegateProfiles(String phoneNumber) async => refreshResult;
 
   @override
   Future<List<DelegateModel>> getDelegatesByPhone(String phoneNumber) {
@@ -140,6 +147,24 @@ void main() {
     documents: const [],
   );
 
+  // TAS-272: a delegate refreshes its own chains (staff lookup returned none).
+  group('refreshDelegateProfiles', () {
+    test('returns the delegate copies, without suspended / rejected ones', () async {
+      final suspended = tDelegateModel.copyWith(uid: '2', organizationUID: 'org2', status: DelegateStatus.suspended);
+      final rejected = tDelegateModel.copyWith(uid: '3', organizationUID: 'org3', status: DelegateStatus.rejected);
+      final other = tDelegateModel.copyWith(uid: '4', organizationUID: 'org4');
+      mockRemoteDataSource.refreshResult = [tDelegateModel, suspended, rejected, other];
+      final result = await repository.refreshDelegateProfiles(tPhoneNumber);
+      result.fold((l) => fail('Should be right'), (r) => expect(r.map((d) => d.uid), ['1', '4']));
+    });
+
+    test('an empty refresh is a valid empty list (not a failure)', () async {
+      mockRemoteDataSource.refreshResult = const [];
+      final result = await repository.refreshDelegateProfiles(tPhoneNumber);
+      expect(result.isRight(), isTrue);
+    });
+  });
+
   group('getDelegatesByPhone', () {
     test(
       'should return list of delegates when phone number is found',
@@ -188,7 +213,7 @@ void main() {
     );
 
     test(
-      'should return ServerFailure when an unexpected exception is thrown',
+      'unexpected exception: a short problem number, no raw text (TAS-449)',
       () async {
         // arrange
         mockRemoteDataSource.getDelegatesByPhoneStub = (_) =>
@@ -198,7 +223,10 @@ void main() {
         // assert
         expect(result, isA<Left<Failure, dynamic>>());
         final failure = (result as Left).value;
-        expect(failure, isA<ServerFailure>());
+        expect(failure, isA<AuthFailure>());
+        expect((failure as AuthFailure).code, 'unexpected');
+        expect(failure.message, matches(RegExp(r'^[A-Z2-9]{6}$')));
+        expect(failure.message, isNot(contains('Unexpected error')));
       },
     );
   });
@@ -278,5 +306,64 @@ void main() {
       expect(mockLocalDataSource.clearCallCount, 1);
       expect(mockLocalDataSource.cachedDelegate, isNull);
     });
+
+    test('marks the cache reset first and runs it last (TAS-240, TAS-241)', () async {
+      final order = <String>[];
+      final loggingOut = AuthRepositoryImpl(
+        remoteDataSource: mockRemoteDataSource,
+        localDataSource: mockLocalDataSource,
+        clearPushRegistration: (_) async => order.add('push'),
+        markFirestoreCacheReset: () async => order.add(
+          'mark:signOut=${mockRemoteDataSource.signOutCount}'
+          ',clear=${mockLocalDataSource.clearCallCount}',
+        ),
+        runFirestoreCacheReset: () async => order.add(
+          'run:signOut=${mockRemoteDataSource.signOutCount}'
+          ',clear=${mockLocalDataSource.clearCallCount}',
+        ),
+      );
+
+      await loggingOut.logout(userId: 'delegate-1');
+
+      // Mark before the slow offline steps, so closing the app mid-logout
+      // keeps it; run after sign-out, when the login screen is already up.
+      expect(order, ['mark:signOut=0,clear=0', 'push', 'run:signOut=1,clear=1']);
+    });
+
+    test('marks the reset even when push cleanup never finishes (TAS-241)', () async {
+      var marked = false;
+      final loggingOut = AuthRepositoryImpl(
+        remoteDataSource: mockRemoteDataSource,
+        localDataSource: mockLocalDataSource,
+        clearPushRegistration: (_) => Completer<void>().future,
+        markFirestoreCacheReset: () async => marked = true,
+      );
+
+      unawaited(loggingOut.logout(userId: 'delegate-1'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(marked, isTrue);
+    });
+
+    test('a failing cache reset run does not fail the logout (TAS-240)', () async {
+      final loggingOut = AuthRepositoryImpl(
+        remoteDataSource: mockRemoteDataSource,
+        localDataSource: mockLocalDataSource,
+        runFirestoreCacheReset: () async => throw Exception('terminate'),
+      );
+
+      expect(await loggingOut.logout(userId: 'delegate-1'), const Right(null));
+    });
+
+    test('a failing reset mark does not fail the logout (TAS-76)', () async {
+      final loggingOut = AuthRepositoryImpl(
+        remoteDataSource: mockRemoteDataSource,
+        localDataSource: mockLocalDataSource,
+        markFirestoreCacheReset: () async => throw Exception('prefs'),
+      );
+
+      expect(await loggingOut.logout(userId: 'delegate-1'), const Right(null));
+    });
   });
 }
+

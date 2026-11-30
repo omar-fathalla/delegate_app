@@ -3,6 +3,7 @@ import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
 import 'package:delegate_app/features/attendance/data/models/attendance_model.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -12,6 +13,72 @@ void main() {
   setUp(() {
     fakeFirestore = FakeFirebaseFirestore();
     dataSource = AttendanceRemoteDataSourceImpl(firestore: fakeFirestore);
+  });
+
+  group('supervisor attendance alerts (TAS-71)', () {
+    test('check-in writes one supervisor_<company> broadcast with createdBy, no users reads', () async {
+      dataSource = AttendanceRemoteDataSourceImpl(
+        firestore: fakeFirestore,
+        auth: MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'auth_user1')),
+      );
+      await dataSource.checkIn(
+        'user1',
+        10.0,
+        20.0,
+        companyId: 'company1',
+        organizationId: 'org1',
+        deviceInfo: 'device1',
+        branchName: 'branchA',
+      );
+      // The alert is fire-and-forget; let it finish.
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      final notifs = await fakeFirestore.collection('notifications').get();
+      expect(notifs.docs, hasLength(1));
+      final n = notifs.docs.single.data();
+      expect(n['delegateUid'], 'supervisor_company1');
+      expect(n['createdBy'], 'auth_user1');
+      expect(n['companyUID'], 'company1');
+      expect(n['companyId'], 'company1');
+      expect(n['organizationUID'], 'org1');
+      expect(n['type'], 'attendance_check_in');
+      expect(n['attendanceType'], 'check_in');
+      expect(n['targetDelegateId'], 'user1');
+      expect(n['senderRole'], 'delegate');
+    });
+
+    test('createdBy falls back to the delegate user id without auth', () async {
+      await dataSource.checkIn(
+        'user1',
+        10.0,
+        20.0,
+        companyId: 'company1',
+        organizationId: 'org1',
+        deviceInfo: 'device1',
+        branchName: 'branchA',
+      );
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      final n = (await fakeFirestore.collection('notifications').get()).docs.single.data();
+      expect(n['createdBy'], 'user1');
+    });
+
+    test('no company means no alert', () async {
+      await dataSource.checkIn(
+        'user1',
+        10.0,
+        20.0,
+        companyId: '',
+        organizationId: 'org1',
+        deviceInfo: 'device1',
+        branchName: 'branchA',
+      );
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect((await fakeFirestore.collection('notifications').get()).docs, isEmpty);
+    });
   });
 
   test('checkIn should create a document', () async {
@@ -216,4 +283,91 @@ void main() {
       expect(active, isNull);
     },
   );
+
+  group('cross-chain history keeps the branch reference (TAS-248)', () {
+    Future<AttendanceModel> checkInAtBranch() => dataSource.checkIn(
+          'user1',
+          10.0,
+          20.0,
+          companyId: 'company1',
+          organizationId: 'org_b',
+          deviceInfo: 'device1',
+          branchName: 'فرع تجريبي DEV',
+          branchId: 'br_1',
+          branchOrganizationUID: 'org_b',
+        );
+
+    test('open session loaded with organizationId "" keeps org and branch',
+        () async {
+      await checkInAtBranch();
+
+      // The attendance tab loads history for all chains with org ''.
+      final history = await dataSource.getHistory('user1', '');
+      final active = history.singleWhere((a) => a.checkOutTime == null);
+
+      expect(active.organizationId, 'org_b');
+      expect(active.branchId, 'br_1');
+      expect(active.branchOrganizationUID, 'org_b');
+      expect(active.branchName, 'فرع تجريبي DEV');
+    });
+
+    test('closed session loaded with organizationId "" keeps branch', () async {
+      final checkIn = await checkInAtBranch();
+      await dataSource.checkOut(checkIn.id, 'org_b', 11.0, 21.0);
+
+      final history = await dataSource.getHistory('user1', '');
+      expect(history.single.organizationId, 'org_b');
+      expect(history.single.branchId, 'br_1');
+      expect(history.single.branchOrganizationUID, 'org_b');
+    });
+  });
+
+  // TAS-451 review (Codex 2): the check-out is saved; an old check-in log
+  // without location / timestamp must still return a model, not a failure.
+  test('checkOut of an old log without location or timestamp still succeeds', () async {
+    final ref = fakeFirestore.collection(kAttendanceCollection).doc('old-log');
+    await ref.set({
+      'delegateId': 'user1',
+      'organizationId': 'org1',
+      'type': 'check_in',
+      'branchName': 'branchA',
+    });
+    final result = await dataSource.checkOut('old-log', 'org1', 11.0, 21.0);
+    expect(result.id, 'old-log');
+    expect(result.checkOutTime, isNotNull);
+    final saved = await ref.get();
+    expect(saved.data()!['checkOutTime'], isNotNull);
+    final outs = await fakeFirestore
+        .collection(kAttendanceCollection)
+        .where('type', isEqualTo: 'check_out')
+        .get();
+    expect(outs.docs.length, 1);
+  });
+
+  // TAS-467 (Grok on #639): the retry path, a check-out that already landed.
+  test('a landed check-out of an old log without timestamp/location returns a model, no new record', () async {
+    final ref = fakeFirestore.collection(kAttendanceCollection).doc('old-log');
+    await ref.set({
+      'delegateId': 'user1',
+      'organizationId': 'org1',
+      'type': 'check_in',
+      'checkOutTime': Timestamp.now(),
+      'checkOutDocId': 'old-log_out',
+    });
+    final result = await dataSource.checkOut('old-log', 'org1', 11.0, 21.0);
+    expect(result.id, 'old-log');
+    expect(result.checkInTime, result.checkOutTime);
+    final outs = await fakeFirestore
+        .collection(kAttendanceCollection)
+        .where('type', isEqualTo: 'check_out')
+        .get();
+    expect(outs.docs, isEmpty);
+  });
+
+  test('checkInCoord reads only a map of numbers', () {
+    expect(checkInCoord({'location': {'latitude': 30.1}}, 'latitude'), 30.1);
+    expect(checkInCoord({'location': const GeoPoint(30, 31)}, 'latitude'), isNull);
+    expect(checkInCoord({'location': {'latitude': 'x'}}, 'latitude'), isNull);
+    expect(checkInCoord({}, 'latitude'), isNull);
+  });
 }

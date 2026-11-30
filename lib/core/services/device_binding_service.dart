@@ -2,8 +2,11 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 /// نتيجة التحقق من بصمة الجهاز
@@ -42,12 +45,120 @@ class DeviceBindingService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final DeviceInfoPlugin _deviceInfoPlugin = DeviceInfoPlugin();
 
+  /// TAS-261: Android's Settings.Secure.ANDROID_ID through MainActivity.
+  static const MethodChannel _deviceIdChannel = MethodChannel('tashil/device_id');
+
+  /// Prefix of the new Android device id, so the server can tell it from the
+  /// legacy Build.ID value and migrate an old binding once.
+  static const String androidIdPrefix = 'aid_';
+
+  /// Pure choice of the ids for tests: [androidId] may be empty when the
+  /// platform call fails, then the legacy Build.ID stays the device id.
+  static Map<String, String> androidIds({
+    required String androidId,
+    required String buildId,
+  }) {
+    final aid = androidId.trim();
+    final legacy = buildId.trim();
+    if (aid.isEmpty) return {'deviceId': legacy, 'legacyDeviceId': ''};
+    return {'deviceId': '$androidIdPrefix$aid', 'legacyDeviceId': legacy};
+  }
+
+  /// TAS-409: prefix of the iOS id kept in the Keychain. The value is
+  /// `ikc_` + the identifierForVendor of the install that made it, so it
+  /// survives an uninstall while the IDFV changes.
+  static const String iosKeychainPrefix = 'ikc_';
+
+  static const String _iosKeychainKey = 'tashil_device_id_v1';
+
+  /// An iOS identifierForVendor: a plain UUID with no prefix (as `isIdfv` on
+  /// the server).
+  static final RegExp _idfvPattern = RegExp(
+    r'^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$',
+    caseSensitive: false,
+  );
+
+  /// ThisDeviceOnly: a backup restored on another iPhone does not carry the
+  /// id (and so the binding) to that phone. Not synchronizable (no iCloud).
+  static const FlutterSecureStorage _keychain = FlutterSecureStorage(
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+  );
+
+  /// TAS-409: choice of the iOS ids, with the Keychain passed in for tests.
+  ///
+  /// - A stored `ikc_` id is the device id; the IDFV goes as the legacy id so
+  ///   the server can move an IDFV binding once.
+  /// - No stored id: write `ikc_<IDFV>`, read it back, and use it only when
+  ///   the read-back is the same value.
+  /// - Any Keychain error (read, write or a different read-back): send the
+  ///   IDFV alone, as before, and never a fresh `ikc_` id.
+  /// - No IDFV: empty ids, so the caller keeps its `uuid_` fallback.
+  static Future<Map<String, String>> iosIds({
+    required String identifierForVendor,
+    required Future<String?> Function() readKeychain,
+    required Future<void> Function(String value) writeKeychain,
+  }) async {
+    final vendor = identifierForVendor.trim();
+    if (vendor.isEmpty) return {'deviceId': '', 'legacyDeviceId': ''};
+    final vendorOnly = {'deviceId': vendor, 'legacyDeviceId': ''};
+
+    String stored;
+    try {
+      stored = (await readKeychain())?.trim() ?? '';
+    } catch (e) {
+      debugPrint('Keychain read failed, using IDFV: $e');
+      return vendorOnly;
+    }
+    if (stored.startsWith(iosKeychainPrefix) && stored.length > iosKeychainPrefix.length) {
+      return {'deviceId': stored, 'legacyDeviceId': vendor};
+    }
+
+    final created = '$iosKeychainPrefix$vendor';
+    try {
+      await writeKeychain(created);
+      final readBack = (await readKeychain())?.trim() ?? '';
+      if (readBack == created) {
+        return {'deviceId': created, 'legacyDeviceId': vendor};
+      }
+      debugPrint('Keychain read-back differs, using IDFV');
+    } catch (e) {
+      debugPrint('Keychain write failed, using IDFV: $e');
+    }
+    return vendorOnly;
+  }
+
+  /// True when [boundDeviceId] is this device: the current id, or (until the
+  /// server migrates the binding) the legacy Android Build.ID or iOS IDFV.
+  /// Mirrors `decideDeviceBinding` on the server.
+  static bool isSameDevice({
+    required String boundDeviceId,
+    required String currentDeviceId,
+    String legacyDeviceId = '',
+  }) {
+    final bound = boundDeviceId.trim();
+    if (bound.isEmpty) return false;
+    final current = currentDeviceId.trim();
+    if (bound == current) return true;
+    // TAS-409: an old build, or a Keychain error, sends the IDFV that the
+    // bound ikc_ id was made from (same install).
+    if (current.isNotEmpty && bound == '$iosKeychainPrefix$current') return true;
+    // TAS-409: an IDFV binding whose ikc_ id was made on an earlier install
+    // (the server moves it once: requested === "ikc_" + stored).
+    if (_idfvPattern.hasMatch(bound) && current == '$iosKeychainPrefix$bound') return true;
+    final legacy = legacyDeviceId.trim();
+    return legacy.isNotEmpty &&
+        !bound.startsWith(androidIdPrefix) &&
+        !bound.startsWith(iosKeychainPrefix) &&
+        bound == legacy;
+  }
+
   /// رقم الدعم الفني المعتمد لفك ربط الأجهزة
   static const String technicalSupportPhone = '01211857725';
 
   /// استخراج بصمة ومعلومات العتاد للجهاز الحالي
   static Future<Map<String, String>> getCurrentDeviceDetails() async {
     String deviceId = '';
+    String legacyDeviceId = '';
     String deviceModel = 'Unknown Device';
     String brand = '';
     String osVersion = '';
@@ -60,14 +171,26 @@ class DeviceBindingService {
         osVersion = 'Web';
       } else if (Platform.isAndroid) {
         final androidInfo = await _deviceInfoPlugin.androidInfo;
-        deviceId = androidInfo.id;
+        String androidId = '';
+        try {
+          androidId = (await _deviceIdChannel.invokeMethod<String>('androidId')) ?? '';
+        } catch (_) {}
+        final ids = androidIds(androidId: androidId, buildId: androidInfo.id);
+        deviceId = ids['deviceId']!;
+        legacyDeviceId = ids['legacyDeviceId']!;
         brand = androidInfo.brand;
         final model = androidInfo.model;
         deviceModel = brand.isNotEmpty ? '$brand $model'.trim() : model;
         osVersion = 'Android ${androidInfo.version.release} (SDK ${androidInfo.version.sdkInt})';
       } else if (Platform.isIOS) {
         final iosInfo = await _deviceInfoPlugin.iosInfo;
-        deviceId = iosInfo.identifierForVendor ?? '';
+        final ids = await iosIds(
+          identifierForVendor: iosInfo.identifierForVendor ?? '',
+          readKeychain: () => _keychain.read(key: _iosKeychainKey),
+          writeKeychain: (value) => _keychain.write(key: _iosKeychainKey, value: value),
+        );
+        deviceId = ids['deviceId']!;
+        legacyDeviceId = ids['legacyDeviceId']!;
         brand = 'Apple';
         final name = iosInfo.name;
         final model = iosInfo.model;
@@ -94,6 +217,7 @@ class DeviceBindingService {
 
     return {
       'deviceId': deviceId.trim(),
+      'legacyDeviceId': legacyDeviceId.trim(),
       'deviceModel': deviceModel.trim(),
       'brand': brand.trim(),
       'osVersion': osVersion.trim(),
@@ -104,6 +228,14 @@ class DeviceBindingService {
   static Future<DeviceVerificationResult> verifyOrBindDevice({
     required Delegate delegate,
   }) async {
+    // Web never reads a device id, compares a binding, or writes one.
+    if (!WebRuntimePolicy.delegateDeviceBindingEnabled) {
+      return const DeviceVerificationResult(
+        status: DeviceVerificationStatus.bypassed,
+        message: 'تم تجاوز فحص الجهاز على الويب',
+      );
+    }
+
     // 1. استثناء الرتب الإدارية والمشرفين (الحماية تطبق فقط على المندوب)
     if (delegate.role != UserRole.delegate) {
       return const DeviceVerificationResult(
@@ -115,6 +247,7 @@ class DeviceBindingService {
     // 2. استخراج بيانات الجهاز الحالي
     final deviceDetails = await getCurrentDeviceDetails();
     final currentDeviceId = deviceDetails['deviceId'] ?? '';
+    final legacyDeviceId = deviceDetails['legacyDeviceId'] ?? '';
     final currentDeviceModel = deviceDetails['deviceModel'] ?? 'جهاز غير معروف';
 
     final boundDeviceId = delegate.boundDeviceId?.trim() ?? '';
@@ -123,7 +256,12 @@ class DeviceBindingService {
     // The server binds on delegateLoginV2. An empty field means there is no
     // legacy binding to compare (or the mirror has not arrived). Do not write
     // the binding from the client.
-    if (boundDeviceId.isEmpty || boundDeviceId == currentDeviceId) {
+    if (boundDeviceId.isEmpty ||
+        isSameDevice(
+          boundDeviceId: boundDeviceId,
+          currentDeviceId: currentDeviceId,
+          legacyDeviceId: legacyDeviceId,
+        )) {
       return DeviceVerificationResult(
         status: boundDeviceId.isEmpty
             ? DeviceVerificationStatus.boundNew
@@ -219,13 +357,10 @@ class DeviceBindingService {
       return;
     }
 
-    final snap = await _firestore.collectionGroup('delegates').get();
-    for (final doc in snap.docs) {
-      if (doc.id == delegateUid) {
-        await doc.reference.update(resetData);
-        return;
-      }
-    }
+    // TAS-75: no unscoped collection-group scan to find the doc. The rules
+    // deny that list, and the approved device_unbind_requests doc already
+    // tells the server to replace the binding.
+    debugPrint('Device binding mirror skipped for $delegateUid: no org/company.');
   }
   static Future<void> _logUnauthorizedDeviceAttempt({
     required Delegate delegate,
@@ -263,23 +398,34 @@ class DeviceBindingService {
     } catch (_) {}
   }
 
-  /// التحقق مما إذا كان لدى المندوب طلب فك ارتباط معلق حالياً
+  /// التحقق مما إذا كان لدى المندوب طلب فك ارتباط معلق حالياً.
+  /// `delegateLoginV2` auto-upserts a pending doc on a device mismatch.
   static Future<bool> hasPendingUnbindRequest(String delegateUid) async {
     try {
-      final snap = await _firestore
-          .collection('device_unbind_requests')
-          .where('delegateUid', isEqualTo: delegateUid)
-          .where('status', isEqualTo: 'pending')
-          .limit(1)
-          .get();
-      return snap.docs.isNotEmpty;
+      return await _pendingUnbindExists(delegateUid);
     } catch (e) {
       debugPrint('Error checking pending unbind request: $e');
       return false;
     }
   }
 
-  /// إرسال طلب فك ارتباط الجهاز القديم من قبل المندوب
+  static Future<bool> _pendingUnbindExists(String delegateUid) async {
+    final snap = await _firestore
+        .collection('device_unbind_requests')
+        .where('delegateUid', isEqualTo: delegateUid)
+        .where('status', isEqualTo: 'pending')
+        .limit(1)
+        .get();
+    return snap.docs.isNotEmpty;
+  }
+
+  /// إرسال طلب فك ارتباط الجهاز القديم من قبل المندوب.
+  ///
+  /// Idempotent with `delegateLoginV2`: if a pending request already
+  /// exists (including one the server upserted on mismatch), this does
+  /// not create a second document and returns false. If the pending
+  /// lookup fails, it also skips create so a second request cannot be
+  /// written by accident.
   static Future<bool> submitUnbindRequest({
     required Delegate delegate,
     String? currentDeviceModel,
@@ -287,8 +433,12 @@ class DeviceBindingService {
     String? reason,
   }) async {
     try {
-      final isPending = await hasPendingUnbindRequest(delegate.uid);
-      if (isPending) return false;
+      try {
+        if (await _pendingUnbindExists(delegate.uid)) return false;
+      } catch (e) {
+        debugPrint('Error checking pending unbind request before submit: $e');
+        return false;
+      }
 
       String devModel = currentDeviceModel ?? '';
       String devId = currentDeviceId ?? '';
@@ -324,6 +474,21 @@ class DeviceBindingService {
     }
   }
 
+  /// The caller's own `organizationUID` / `companyUID` from a users doc.
+  @visibleForTesting
+  static Map<String, String> callerTenantFields(Map<String, dynamic> user) {
+    String pick(String a, String b) {
+      final v = (user[a] ?? user[b] ?? '').toString().trim();
+      return v == 'all' ? '' : v;
+    }
+    final org = pick('organizationUID', 'organizationId');
+    final co = pick('companyUID', 'companyId');
+    return {
+      if (org.isNotEmpty) 'organizationUID': org,
+      if (co.isNotEmpty) 'companyUID': co,
+    };
+  }
+
   /// الموافقة على طلب فك الارتباط من قِبل الإدارة
   static Future<void> approveUnbindRequest({
     required String requestId,
@@ -350,23 +515,9 @@ class DeviceBindingService {
       'resolvedAt': FieldValue.serverTimestamp(),
       'resolvedBy': adminUid,
       'resolvedByName': adminName,
+      // TAS-371: the server (onUnbindRequestDecided) tells the delegate.
+      'notifyByServer': true,
     });
-
-    // 3. إرسال إشعار للمندوب
-    try {
-      await _firestore.collection('notifications').add({
-        'delegateUid': delegateUid,
-        'title': 'تمت الموافقة على فك ربط جهازك',
-        'body': 'تم فك ربط هاتفك القديم بنجاح. يمكنك الآن تسجيل الدخول من جهازك الجديد وسيتم اعتماده تلقائياً.',
-        'type': 'device_unbound',
-        'isRead': false,
-        'createdAt': FieldValue.serverTimestamp(),
-        'createdBy': adminUid,
-        'senderName': adminName,
-      });
-    } catch (e) {
-      debugPrint('Error sending unbind approval notification: $e');
-    }
   }
 
   /// رفض طلب فك الارتباط من قِبل الإدارة
@@ -388,22 +539,8 @@ class DeviceBindingService {
       'resolvedAt': FieldValue.serverTimestamp(),
       'resolvedBy': adminUid,
       'resolvedByName': adminName,
+      // TAS-371: the server (onUnbindRequestDecided) tells the delegate.
+      'notifyByServer': true,
     });
-
-    // 2. إرسال إشعار للمندوب
-    try {
-      await _firestore.collection('notifications').add({
-        'delegateUid': delegateUid,
-        'title': 'تم رفض طلب فك ربط الجهاز',
-        'body': rejectMsg,
-        'type': 'device_unbind_rejected',
-        'isRead': false,
-        'createdAt': FieldValue.serverTimestamp(),
-        'createdBy': adminUid,
-        'senderName': adminName,
-      });
-    } catch (e) {
-      debugPrint('Error sending unbind rejection notification: $e');
-    }
   }
 }

@@ -1,12 +1,27 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
+import 'package:delegate_app/core/l10n/display_names.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:intl/intl.dart' hide Bidi, TextDirection;
+import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'dart:io';
+import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:delegate_app/config/theme/app_motion.dart';
-import 'package:delegate_app/core/widgets/app_loading_indicator.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
+import '../../data/services/photo_watermark.dart';
 import '../widgets/sync_status_banner.dart';
+import '../widgets/captured_photo_full_screen_viewer.dart';
 import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
 
@@ -21,18 +36,123 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
   });
 
   @override
-  State<DelegateCameraCaptureScreen> createState() => _DelegateCameraCaptureScreenState();
+  State<DelegateCameraCaptureScreen> createState() =>
+      _DelegateCameraCaptureScreenState();
+
+  /// TAS-597 / TAS-610: the capture screen the person is looking at, if
+  /// any: its selected permission and whether it holds work not sent yet
+  /// (photos, a photo being stamped, or a typed note), so a push alert never
+  /// throws it away. A route the screen opened itself (the full-screen photo
+  /// viewer) still counts as the capture screen; null when another page is
+  /// on top of it (for example a list page was pushed).
+  static ({String? permissionId, bool hasUnsentWork})? topSnapshot() {
+    for (final state in _open.reversed) {
+      if (!state.mounted) continue;
+      final isCurrent = ModalRoute.of(state.context)?.isCurrent == true;
+      if (!isCurrent && state._ownRoutesOpen == 0) continue;
+      return (
+        permissionId: state._selectedPermission?.uid,
+        hasUnsentWork: state._hasUnsentWork,
+      );
+    }
+    return null;
+  }
+
+  static final List<_DelegateCameraCaptureScreenState> _open = [];
+
+  /// Test hooks (TAS-610): the newest open capture screen.
+  @visibleForTesting
+  static void debugSetUnsentWork({String? note, bool? stamping}) {
+    final state = _open.last;
+    if (note != null) state._commentController.text = note;
+    if (stamping != null) state._isStamping = stamping;
+  }
+
+  /// Opens [route] from the newest capture screen the way the screen opens
+  /// its own routes (the photo viewer).
+  @visibleForTesting
+  static Future<T?> debugPushOwnRoute<T>(Route<T> route) {
+    final state = _open.last;
+    return state._pushOwn(() => Navigator.of(state.context).push(route));
+  }
 }
 
-class _DelegateCameraCaptureScreenState extends State<DelegateCameraCaptureScreen> {
+class _DelegateCameraCaptureScreenState
+    extends State<DelegateCameraCaptureScreen> {
   List<PhotoPermission>? _cachedPermissions;
   PhotoPermission? _selectedPermission;
   String? _selectedBranchId;
-  String? _selectedBranchName;
-  final List<File> _capturedPhotos = [];
+
+  /// TAS-302: each shot keeps the camera original, its capture time and the
+  /// stamped copy (branch + date burned in). Only stamped copies are uploaded.
+  final List<_StampedShot> _shots = [];
+  List<File> get _capturedPhotos => [for (final s in _shots) s.stamped];
+  bool _isStamping = false;
+
+  /// TAS-610: photos, a photo being stamped, or a typed note not sent yet.
+  bool get _hasUnsentWork =>
+      _shots.isNotEmpty ||
+      _isStamping ||
+      _commentController.text.trim().isNotEmpty;
   int _selectedPhotoIndex = 0;
   final TextEditingController _commentController = TextEditingController();
+
+  /// TAS-610: routes this screen opened itself and that are still open (the
+  /// full-screen photo viewer). The screen is not the current route then,
+  /// but it is still what the person is working on.
+  int _ownRoutesOpen = 0;
+
+  Future<T?> _pushOwn<T>(Future<T?> Function() open) async {
+    _ownRoutesOpen++;
+    try {
+      return await open();
+    } finally {
+      _ownRoutesOpen--;
+    }
+  }
   Map<String, String>? _orgBranchesMap;
+
+  /// TAS-387 (user review 27 Nov 2026): the chain is picked first, then a
+  /// branch of that chain. Each entry is this person's membership in one
+  /// chain (its own company and delegate id there).
+  late final List<Delegate> _chains = _loadChains();
+  late Delegate _chain = _chains.firstWhere(
+    (d) => d.organizationUID == widget.delegate.organizationUID,
+    orElse: () => _chains.first,
+  );
+
+  List<Delegate> _loadChains() {
+    final out = <Delegate>[widget.delegate];
+    try {
+      if (di.sl.isRegistered<AuthLocalDataSource>()) {
+        final me = widget.delegate;
+        for (final d
+            in di.sl<AuthLocalDataSource>().getCachedAllDelegatesData()) {
+          final same =
+              d.uid == me.uid ||
+              (me.nationalityID.isNotEmpty &&
+                  d.nationalityID == me.nationalityID);
+          if (!same || d.organizationUID.isEmpty) continue;
+          if (out.any((c) => c.organizationUID == d.organizationUID)) continue;
+          out.add(d);
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  void _selectChain(Delegate chain) {
+    if (chain.organizationUID == _chain.organizationUID) return;
+    setState(() {
+      _chain = chain;
+      _cachedPermissions = null;
+      _selectedPermission = null;
+      _selectedBranchId = null;
+      _orgBranchesMap = null;
+    });
+    _loadOrganizationBranches();
+    _loadOngoingPermissions();
+  }
 
   @override
   void initState() {
@@ -42,32 +162,43 @@ class _DelegateCameraCaptureScreenState extends State<DelegateCameraCaptureScree
     }
     _loadOrganizationBranches();
     _loadOngoingPermissions();
+    // TAS-613: registered last, so a screen whose initState threw (and is
+    // never disposed) is not left in the list.
+    DelegateCameraCaptureScreen._open.add(this);
   }
 
   Future<void> _loadOrganizationBranches() async {
     try {
-      final orgUID = widget.delegate.organizationUID.trim();
-      final orgName = widget.delegate.organizationName.trim().toLowerCase();
+      final orgUID = _chain.organizationUID.trim();
+      final orgName = _chain.organizationName.trim().toLowerCase();
 
-      final snapshot = await FirebaseFirestore.instance.collection('branches').get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection('branches')
+          .get();
       final map = <String, String>{};
       for (final doc in snapshot.docs) {
         final data = doc.data();
         final bOrgUID = (data['organizationUID'] as String?)?.trim() ?? '';
-        final bOrgName = ((data['organizationName'] as String?) ??
-                (data['orgName'] as String?))
-            ?.trim()
-            .toLowerCase() ??
+        final bOrgName =
+            ((data['organizationName'] as String?) ??
+                    (data['orgName'] as String?))
+                ?.trim()
+                .toLowerCase() ??
             '';
 
         final matchUID = orgUID.isNotEmpty && bOrgUID == orgUID;
-        final matchName = orgName.isNotEmpty &&
+        // An empty chain name on a branch used to match every chain
+        // ('x'.contains('') is true), so other chains' branches showed up.
+        final matchName =
+            orgName.isNotEmpty &&
+            bOrgName.isNotEmpty &&
             (bOrgName == orgName ||
                 bOrgName.contains(orgName) ||
                 orgName.contains(bOrgName));
 
         if (matchUID || matchName) {
-          final branchName = (data['branchName'] as String?) ??
+          final branchName =
+              (data['branchName'] as String?) ??
               (data['name'] as String?) ??
               (data['title'] as String?) ??
               doc.id;
@@ -75,7 +206,7 @@ class _DelegateCameraCaptureScreenState extends State<DelegateCameraCaptureScree
         }
       }
 
-      if (mounted) {
+      if (mounted && orgUID == _chain.organizationUID.trim()) {
         setState(() {
           _orgBranchesMap = map;
         });
@@ -85,19 +216,22 @@ class _DelegateCameraCaptureScreenState extends State<DelegateCameraCaptureScree
 
   void _loadOngoingPermissions() {
     context.read<PhotoPermissionBloc>().add(
-          LoadOngoingPermissionsRequested(
-            organizationUID: widget.delegate.organizationUID,
-          ),
-        );
+      LoadOngoingPermissionsRequested(organizationUID: _chain.organizationUID),
+    );
   }
 
   @override
   void dispose() {
+    DelegateCameraCaptureScreen._open.remove(this);
     _commentController.dispose();
     super.dispose();
   }
 
-  Future<void> _capturePhoto({bool isAddingMore = true}) async {
+  Future<void> _capturePhoto({
+    bool isAddingMore = true,
+    required String branchName,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
     final ImagePicker picker = ImagePicker();
     try {
       // إجبار المستخدم على الكاميرا فقط لضمان مصداقية التوثيق الميداني
@@ -109,956 +243,739 @@ class _DelegateCameraCaptureScreenState extends State<DelegateCameraCaptureScree
       );
 
       if (photo != null) {
+        // Trusted (server-calibrated) clock. TAS-537: the instant is what is
+        // stored; the stamp shows it as Cairo wall time.
+        final takenAt = photoTakenAtNow();
+        final original = File(photo.path);
+        setState(() => _isStamping = true);
+        final shot = await _stamp(original, takenAt, branchName);
+        if (!mounted) return;
         setState(() {
-          final file = File(photo.path);
-          if (isAddingMore || _capturedPhotos.isEmpty) {
-            _capturedPhotos.add(file);
-            _selectedPhotoIndex = _capturedPhotos.length - 1;
+          _isStamping = false;
+          if (isAddingMore || _shots.isEmpty) {
+            _shots.add(shot);
+            _selectedPhotoIndex = _shots.length - 1;
           } else {
-            _capturedPhotos[_selectedPhotoIndex] = file;
+            _shots[_selectedPhotoIndex] = shot;
           }
         });
       }
-    } catch (e) {
-      _showErrorSnackBar('فشل في فتح الكاميرا: $e');
+    } catch (e, st) {
+      if (mounted) setState(() => _isStamping = false);
+      _showErrorSnackBar(l10n.cameraOpenFailed(reportProblemCode(e, st, 'cameraOpen')));
     }
+  }
+
+  /// TAS-302: opens the selected photo on the whole screen; the viewer can
+  /// ask to retake or delete it.
+  Future<void> _openFullScreen(String branchName) async {
+    if (_shots.isEmpty) return;
+    final index = _selectedPhotoIndex;
+    final action = await _pushOwn(
+      () => CapturedPhotoFullScreenViewer.open(
+        context,
+        photo: _shots[index].stamped,
+        photoNumber: index + 1,
+      ),
+    );
+    if (!mounted || action == null || index >= _shots.length) return;
+    switch (action) {
+      case CapturedPhotoViewerAction.retake:
+        setState(() => _selectedPhotoIndex = index);
+        await _capturePhoto(isAddingMore: false, branchName: branchName);
+      case CapturedPhotoViewerAction.delete:
+        _removePhotoAt(index);
+    }
+  }
+
+  /// Burns [branchName] and [takenAt] (as Cairo time) into [original]. If
+  /// stamping fails the original is kept (the visit is still recorded), the
+  /// shot is marked `watermarkFailed` and the user is told.
+  Future<_StampedShot> _stamp(
+    File original,
+    DateTime takenAt,
+    String branchName,
+  ) async {
+    final display = BranchDisplayCache.instance.displayName(
+      branchName,
+      fallback: branchName,
+    );
+    try {
+      final stamped = await PhotoWatermark.stampFile(
+        original,
+        branchName: display,
+        capturedAt: SubscriptionCycleHelper.cairoTime(takenAt),
+      );
+      return _StampedShot(original, takenAt, stamped, branchName);
+    } catch (e) {
+      debugPrint('TAS-302: photo stamp failed: $e');
+      if (mounted) {
+        _showErrorSnackBar(AppLocalizations.of(context)!.photoStampFailed);
+      }
+      return _StampedShot(
+        original,
+        takenAt,
+        original,
+        branchName,
+        watermarkFailed: true,
+      );
+    }
+  }
+
+  /// Re-stamps every shot whose stamp names another branch (the user changed
+  /// the branch after taking photos). Capture times stay as they were.
+  Future<void> _restampForBranch(String branchName) async {
+    if (_shots.every((s) => s.branchName == branchName)) return;
+    setState(() => _isStamping = true);
+    for (var i = 0; i < _shots.length; i++) {
+      final shot = _shots[i];
+      if (shot.branchName == branchName) continue;
+      final updated = await _stamp(shot.original, shot.takenAt, branchName);
+      if (!mounted) return;
+      if (i < _shots.length && identical(_shots[i], shot)) _shots[i] = updated;
+    }
+    if (mounted) setState(() => _isStamping = false);
   }
 
   void _removePhotoAt(int index) {
     if (index < 0 || index >= _capturedPhotos.length) return;
     setState(() {
-      _capturedPhotos.removeAt(index);
+      _shots.removeAt(index);
       if (_selectedPhotoIndex >= _capturedPhotos.length) {
-        _selectedPhotoIndex = _capturedPhotos.isEmpty ? 0 : _capturedPhotos.length - 1;
+        _selectedPhotoIndex = _capturedPhotos.isEmpty
+            ? 0
+            : _capturedPhotos.length - 1;
       }
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('تم حذف الصورة من الجلسة.'),
-        duration: Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
+    showTashilSnackBar(
+      context,
+      AppLocalizations.of(context)!.photoRemovedFromSession,
     );
   }
 
   void _showErrorSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    // TAS-354 (C-30): kit snackbar, text only.
+    showTashilSnackBar(context, message);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final isSupervisor = widget.delegate.role == UserRole.admin;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          isSupervisor ? 'تصوير العروض الميدانية (مشرف)' : 'تصوير العروض الميدانية',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          isSupervisor ? l10n.offerPhotosSupervisor : l10n.offerPhotosTitle,
         ),
       ),
       body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
         listener: (context, state) {
-          if (state is PhotoBatchUploadSuccess) {
-            final isOffline = state.isOffline;
-            final count = state.uploadedCount;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Row(
-                  children: [
-                    Icon(
-                      isOffline ? Icons.cloud_off_rounded : Icons.cloud_done_rounded,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        isOffline
-                            ? '⏳ تم حفظ $count صور محلياً بأمان، وسيتم رفعها تلقائياً للسيرفر فور توفر الإنترنت.'
-                            : '✅ تم رفع $count صور وحفظ التقرير الميداني بنجاح على السيرفر.',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
-                backgroundColor: isOffline ? Colors.orange.shade800 : Colors.green.shade700,
-                behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 4),
-              ),
+          if (state is PhotoBatchUploadSuccess || state is PhotoUploadSuccess) {
+            final offline = state is PhotoBatchUploadSuccess
+                ? state.isOffline
+                : (state as PhotoUploadSuccess).isOffline;
+            showTashilSnackBar(
+              context,
+              state is PhotoBatchUploadSuccess
+                  ? (offline
+                        ? l10n.photosSavedOffline(state.uploadedCount)
+                        : l10n.photosUploaded(state.uploadedCount))
+                  : (offline ? l10n.photoSavedOffline : l10n.photoUploaded),
             );
+            // TAS-467 (5.4): photos that were not saved stay on screen.
+            final failed = state is PhotoBatchUploadSuccess
+                ? state.failedFiles.map((f) => f.path).toSet()
+                : const <String>{};
             setState(() {
-              _capturedPhotos.clear();
+              _shots.removeWhere((s) => !failed.contains(s.stamped.path));
               _selectedPhotoIndex = 0;
-              _commentController.clear();
+              if (failed.isEmpty) _commentController.clear();
             });
-            _loadOngoingPermissions();
-          } else if (state is PhotoUploadSuccess) {
-            final isOffline = state.isOffline;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Row(
-                  children: [
-                    Icon(
-                      isOffline ? Icons.cloud_off_rounded : Icons.cloud_done_rounded,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        isOffline
-                            ? '⏳ تم حفظ الصورة محلياً بأمان، وسيتم رفعها تلقائياً للسيرفر فور توفر الإنترنت.'
-                            : '✅ تم رفع الصورة وحفظ التقرير بنجاح على السيرفر.',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
+            if (failed.isNotEmpty) {
+              _showErrorSnackBar(
+                l10n.photosNotSaved(
+                  failed.length,
+                  (state as PhotoBatchUploadSuccess).problemCode ?? '-',
                 ),
-                backgroundColor: isOffline ? Colors.orange.shade800 : Colors.green.shade700,
-                behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 4),
-              ),
-            );
-            setState(() {
-              _capturedPhotos.clear();
-              _selectedPhotoIndex = 0;
-              _commentController.clear();
-            });
+              );
+            }
             _loadOngoingPermissions();
           } else if (state is PhotoPermissionError) {
-            _showErrorSnackBar(state.message);
+            final problem = state.problem;
+            if (problem != null) {
+              // TAS-467: the delegate's message, nothing retries here.
+              showDelegateMessage(
+                context,
+                problem.problem,
+                args: problem.args,
+                canRetry: false,
+              );
+            } else {
+              _showErrorSnackBar(state.message);
+            }
           }
         },
         builder: (context, state) {
           if (state is OngoingPermissionsLoaded) {
             _cachedPermissions = state.permissions;
           }
-
-          if (state is PhotoPermissionLoading && _cachedPermissions == null) {
-            return const Center(
-              child: AppLoadingIndicator(
-                style: AppLoadingStyle.threeArchedCircle,
-                label: 'جاري جلب معلومات أذونات التصوير...',
-              ),
+          final permissions = _cachedPermissions;
+          if (permissions == null) {
+            // Known layout: skeletons of the two steps (P-08).
+            return ListView(
+              key: const Key('capture_skeleton'),
+              padding: const EdgeInsets.all(TashilSpacing.page),
+              children: const [
+                SummaryCardSkeleton(facts: 2),
+                SizedBox(height: TashilSpacing.lg),
+                Skeleton(height: 200, radius: TashilRadius.large),
+              ],
             );
           }
 
-          final permissionsToUse = _cachedPermissions ??
-              (state is OngoingPermissionsLoaded ? state.permissions : null);
+          // Permissions of this person's company in the selected chain.
+          final mine = permissions.where((p) {
+            final byUid =
+                _chain.companyUID.isNotEmpty &&
+                p.companyUID == _chain.companyUID;
+            final byName =
+                p.companyName.trim().toLowerCase() ==
+                _chain.companyName.trim().toLowerCase();
+            return byUid || byName;
+          }).toList();
+          final available = mine.isNotEmpty
+              ? mine
+              : (widget.initialPermission != null &&
+                        widget.initialPermission!.organizationUID ==
+                            _chain.organizationUID
+                    ? [widget.initialPermission!]
+                    : <PhotoPermission>[]);
 
-          if (permissionsToUse != null) {
-            // تصفية الأذونات لتظهر فقط الأذونات الممنوحة لشركة المندوب / المشرف (بالـ UID، الكود، أو اسم الشركة)
-            final delegatePermissions = permissionsToUse.where((p) {
-              final matchUID = widget.delegate.companyUID.isNotEmpty && p.companyUID == widget.delegate.companyUID;
-              final matchName = p.companyName.trim().toLowerCase() == widget.delegate.companyName.trim().toLowerCase();
-              return matchUID || matchName;
-            }).toList();
-
-            if (delegatePermissions.isEmpty && widget.initialPermission == null) {
-              return _buildNoPermissionsState(theme);
-            }
-
-            final availablePermissions = delegatePermissions.isNotEmpty
-                ? delegatePermissions
-                : (widget.initialPermission != null ? [widget.initialPermission!] : <PhotoPermission>[]);
-
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SyncStatusBanner(),
-                  // Multiple Permissions Selector (if more than 1 active permission exists)
-                  if (availablePermissions.length > 1) ...[
-                    DropdownButtonFormField<PhotoPermission>(
-                      initialValue: _selectedPermission ?? availablePermissions.first,
-                      decoration: InputDecoration(
-                        labelText: 'اختر إذن / حملة التصوير المعتمدة *',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        prefixIcon: const Icon(Icons.assignment_turned_in_rounded),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                      ),
-                      items: availablePermissions.map((p) {
-                        final dept = (p.department != null && p.department!.trim().isNotEmpty)
-                            ? ' (${p.department})'
-                            : '';
-                        return DropdownMenuItem<PhotoPermission>(
-                          value: p,
-                          child: Text('${p.companyName}$dept - ${p.branchNames.length} فرع'),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            _selectedPermission = val;
-                            _selectedBranchId = null;
-                            _selectedBranchName = null;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-
-                  // Auto-selected permission/campaign info
-                  ...(() {
-                    final activePermission = _selectedPermission ?? availablePermissions.first;
-
-                    // Deduplicate and sanitize branches strictly scoped to the delegate's active organization
-                    final Map<String, String> uniqueBranches = {};
-                    for (int i = 0; i < activePermission.branchIds.length; i++) {
-                      final bId = activePermission.branchIds[i].trim();
-                      if (bId.isEmpty) continue;
-                      final bName = i < activePermission.branchNames.length &&
-                              activePermission.branchNames[i].trim().isNotEmpty
-                          ? activePermission.branchNames[i].trim()
-                          : 'فرع $bId';
-
-                      // If organization branches are loaded, strictly filter by delegate's active organization
-                      if (_orgBranchesMap != null && _orgBranchesMap!.isNotEmpty) {
-                        final matchesOrg = _orgBranchesMap!.containsKey(bId) ||
-                            _orgBranchesMap!.values.any((name) =>
-                                name.trim().toLowerCase() == bName.trim().toLowerCase());
-                        if (!matchesOrg) {
-                          continue; // Exclude branches belonging to other organizations
-                        }
-                      }
-
-                      if (!uniqueBranches.containsKey(bId)) {
-                        uniqueBranches[bId] = (_orgBranchesMap != null && _orgBranchesMap!.containsKey(bId))
-                            ? _orgBranchesMap![bId]!
-                            : bName;
-                      }
-                    }
-
-                    // Fallback: If permission had all branches from an old request or none matched directly by ID,
-                    // but organization branches exist, populate from the delegate's active organization branches
-                    if (uniqueBranches.isEmpty && _orgBranchesMap != null && _orgBranchesMap!.isNotEmpty) {
-                      uniqueBranches.addAll(_orgBranchesMap!);
-                    }
-
-                    // Sort branches alphabetically for a clean, professional user experience
-                    final sortedBranches = uniqueBranches.entries.toList()
-                      ..sort((a, b) => a.value.compareTo(b.value));
-
-                    // Auto-select if there is exactly 1 branch and no branch is selected
-                    String? effectiveBranchId = _selectedBranchId;
-                    if (effectiveBranchId == null || !uniqueBranches.containsKey(effectiveBranchId)) {
-                      if (sortedBranches.length == 1) {
-                        effectiveBranchId = sortedBranches.first.key;
-                      } else {
-                        effectiveBranchId = null;
-                      }
-                    }
-                    final effectiveBranchName = effectiveBranchId != null
-                        ? (uniqueBranches[effectiveBranchId] ?? effectiveBranchId)
-                        : null;
-
-                    return [
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.verified_rounded, color: colorScheme.primary, size: 20),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'إذن تصوير العروض: ${activePermission.companyName}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                      color: colorScheme.onSurface,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'الشركة: ${activePermission.companyName}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            if (activePermission.department != null && activePermission.department!.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                'القسم: ${activePermission.department}',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 4),
-                            Text(
-                              'تاريخ الإذن: من ${activePermission.startDate.toString().split(' ').first} إلى ${activePermission.endDate.toString().split(' ').first}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Branch selector dropdown or empty branch warning
-                      if (sortedBranches.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.amber.shade300),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.warning_amber_rounded, color: Colors.amber.shade800, size: 22),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  widget.delegate.organizationName.isNotEmpty
-                                      ? 'لا توجد فروع مسجلة لـ (${widget.delegate.organizationName}) في هذا الإذن.'
-                                      : 'لا توجد فروع محددة لهذا الإذن حالياً. يرجى التواصل مع مشرف الشركة لإضافة الفروع المعتمدة.',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.amber.shade900,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        DropdownButtonFormField<String>(
-                          key: ValueKey('branch_dropdown_${activePermission.uid}_${sortedBranches.length}'),
-                          initialValue: effectiveBranchId,
-                          decoration: InputDecoration(
-                            labelText: widget.delegate.organizationName.isNotEmpty
-                                ? 'اختر الفرع (${widget.delegate.organizationName}) *'
-                                : 'اختر الفرع *',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            prefixIcon: const Icon(Icons.store_rounded),
-                            filled: true,
-                            fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-                          ),
-                          items: sortedBranches.map((entry) {
-                            return DropdownMenuItem<String>(
-                              value: entry.key,
-                              child: Text(entry.value),
-                            );
-                          }).toList(),
-                          onChanged: (value) {
-                            if (value == null) return;
-                            setState(() {
-                              _selectedBranchId = value;
-                              _selectedBranchName = uniqueBranches[value] ?? value;
-                            });
-                          },
-                        ),
-
-                      const SizedBox(height: 20),
-
-                      // Camera capture preview area OR Branch selection guidance
-                      if (effectiveBranchId != null) ...[
-                        if (_capturedPhotos.isEmpty)
-                          InkWell(
-                            onTap: () => _capturePhoto(isAddingMore: true),
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              height: 230,
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: colorScheme.outlineVariant,
-                                  width: 1.5,
-                                  strokeAlign: BorderSide.strokeAlignInside,
-                                ),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(16),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.primaryContainer.withValues(alpha: 0.45),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      Icons.camera_alt_rounded,
-                                      size: 46,
-                                      color: colorScheme.primary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Text(
-                                    'التقاط صور العرض الميداني بالكاميرا',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                      color: colorScheme.onSurface,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'يمكنك التقاط عدة صور لمنتجات وستاندات هذا الفرع دفعة واحدة',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  FilledButton.tonalIcon(
-                                    onPressed: () => _capturePhoto(isAddingMore: true),
-                                    icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-                                    label: const Text('بدء التقاط أول صورة'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        else ...[
-                          // Multi-Photo Gallery Controls & Header Pill
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.primaryContainer.withValues(alpha: 0.45),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.photo_library_rounded, size: 18, color: colorScheme.primary),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        '${_selectedPhotoIndex + 1} / ${_capturedPhotos.length}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                          color: colorScheme.primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'معرض صور الزيارة',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: colorScheme.onSurface,
-                                    ),
-                                  ),
-                                ),
-                                FilledButton.tonalIcon(
-                                  onPressed: () => _capturePhoto(isAddingMore: true),
-                                  icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-                                  label: const Text('إضافة صورة'),
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Big Active Photo Showcase Preview with AnimatedSwitcher
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              height: 270,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: colorScheme.outlineVariant),
-                              ),
-                              child: Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: AnimatedSwitcher(
-                                      duration: AppMotionDurations.medium2,
-                                      switchInCurve: AppMotionCurves.emphasizedDecelerate,
-                                      switchOutCurve: AppMotionCurves.emphasizedAccelerate,
-                                      transitionBuilder: (child, animation) {
-                                        return FadeTransition(
-                                          opacity: animation,
-                                          child: child,
-                                        );
-                                      },
-                                      child: Image.file(
-                                        _capturedPhotos[_selectedPhotoIndex],
-                                        key: ValueKey(_capturedPhotos[_selectedPhotoIndex].path),
-                                        fit: BoxFit.cover,
-                                        width: double.infinity,
-                                        height: double.infinity,
-                                      ),
-                                    ),
-                                  ),
-                                  // Top-End Badge
-                                  PositionedDirectional(
-                                    top: 12,
-                                    end: 12,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(alpha: 0.65),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-                                      ),
-                                      child: Text(
-                                        'صورة ${_selectedPhotoIndex + 1}',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  // Bottom Action Bar Overlay
-                                  Positioned(
-                                    bottom: 0,
-                                    left: 0,
-                                    right: 0,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            Colors.transparent,
-                                            Colors.black.withValues(alpha: 0.75),
-                                          ],
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          TextButton.icon(
-                                            onPressed: () => _capturePhoto(isAddingMore: false),
-                                            icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 18),
-                                            label: const Text(
-                                              'إعادة التقاط هذه الصورة',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                            style: TextButton.styleFrom(
-                                              backgroundColor: Colors.white.withValues(alpha: 0.2),
-                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                            ),
-                                          ),
-                                          const Spacer(),
-                                          IconButton.filledTonal(
-                                            onPressed: () => _removePhotoAt(_selectedPhotoIndex),
-                                            icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                                            style: IconButton.styleFrom(
-                                              backgroundColor: Colors.red.withValues(alpha: 0.8),
-                                              foregroundColor: Colors.white,
-                                            ),
-                                            tooltip: 'حذف هذه الصورة',
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Horizontal Thumbnail Strip with M3 animated selection
-                          SizedBox(
-                            height: 74,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: _capturedPhotos.length + 1,
-                              separatorBuilder: (context, index) => const SizedBox(width: 10),
-                              itemBuilder: (context, index) {
-                                if (index == _capturedPhotos.length) {
-                                  // Add photo thumbnail card
-                                  return InkWell(
-                                    onTap: () => _capturePhoto(isAddingMore: true),
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Container(
-                                      width: 70,
-                                      height: 74,
-                                      decoration: BoxDecoration(
-                                        color: colorScheme.surfaceContainerLow,
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: colorScheme.primary.withValues(alpha: 0.5),
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Icons.add_a_photo_rounded, size: 22, color: colorScheme.primary),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'إضافة',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: colorScheme.primary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }
-
-                                final isSelected = index == _selectedPhotoIndex;
-                                return GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      _selectedPhotoIndex = index;
-                                    });
-                                  },
-                                  child: AnimatedContainer(
-                                    duration: AppMotionDurations.short3,
-                                    curve: AppMotionCurves.standard,
-                                    width: 70,
-                                    height: 74,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: isSelected
-                                            ? colorScheme.primary
-                                            : colorScheme.outlineVariant.withValues(alpha: 0.5),
-                                        width: isSelected ? 2.5 : 1,
-                                      ),
-                                      boxShadow: isSelected
-                                          ? [
-                                              BoxShadow(
-                                                color: colorScheme.primary.withValues(alpha: 0.25),
-                                                blurRadius: 6,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ]
-                                          : null,
-                                    ),
-                                    child: Stack(
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(12),
-                                          child: Image.file(
-                                            _capturedPhotos[index],
-                                            fit: BoxFit.cover,
-                                            width: double.infinity,
-                                            height: double.infinity,
-                                          ),
-                                        ),
-                                        PositionedDirectional(
-                                          top: 4,
-                                          end: 4,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: isSelected
-                                                  ? colorScheme.primary
-                                                  : Colors.black.withValues(alpha: 0.6),
-                                              borderRadius: BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              '${index + 1}',
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-
-                          // Unified Comment input
-                          TextField(
-                            controller: _commentController,
-                            maxLines: 3,
-                            decoration: InputDecoration(
-                              labelText: 'ملاحظات الزيارة الميدانية (${_capturedPhotos.length} صور) (اختياري)',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                              hintText: 'مثال: تم عرض المنتجات وتنسيق الرف بشكل كامل والتأكد من وضوح الأسعار...',
-                              prefixIcon: const Icon(Icons.comment_outlined),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-
-                          // Batch upload status / submit button
-                          if (state is PhotoBatchUploadInProgress)
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: colorScheme.primaryContainer.withValues(alpha: 0.3),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
-                              ),
-                              child: Column(
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      AppLoadingIndicator(
-                                        size: 22,
-                                        color: colorScheme.primary,
-                                        style: AppLoadingStyle.threeArchedCircle,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Text(
-                                        'جاري رفع وإرسال الصورة ${state.current} من ${state.total}...',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: colorScheme.primary,
-                                          fontSize: 14.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(6),
-                                    child: LinearProgressIndicator(
-                                      value: state.total > 0 ? (state.current / state.total) : null,
-                                      minHeight: 6,
-                                      backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
-                                      color: colorScheme.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else if (state is PhotoPermissionUploadInProgress)
-                            Container(
-                              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                              decoration: BoxDecoration(
-                                color: colorScheme.primaryContainer.withValues(alpha: 0.3),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  AppLoadingIndicator(
-                                    size: 24,
-                                    color: colorScheme.primary,
-                                    style: AppLoadingStyle.threeArchedCircle,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    'جاري رفع الصور إلى السيرفر وحفظ التقرير...',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.primary,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                final currentPerm = _selectedPermission ?? availablePermissions.first;
-                                final orgUID = currentPerm.organizationUID.isNotEmpty
-                                    ? currentPerm.organizationUID
-                                    : widget.delegate.organizationUID;
-                                final compUID = currentPerm.companyUID.isNotEmpty
-                                    ? currentPerm.companyUID
-                                    : widget.delegate.companyUID;
-                                final compName = currentPerm.companyName.isNotEmpty
-                                    ? currentPerm.companyName
-                                    : widget.delegate.companyName;
-                                final compCode = currentPerm.companyCode;
-                                final uploaderName = widget.delegate.role == UserRole.admin
-                                    ? '${widget.delegate.fullName} (مشرف الشركة)'
-                                    : widget.delegate.fullName;
-
-                                final finalBranchId = effectiveBranchId ?? _selectedBranchId ?? '';
-                                final finalBranchName = effectiveBranchName ?? _selectedBranchName ?? finalBranchId;
-
-                                if (finalBranchId.isEmpty) {
-                                  _showErrorSnackBar('يرجى اختيار الفرع أولاً.');
-                                  return;
-                                }
-
-                                if (_capturedPhotos.isEmpty) {
-                                  _showErrorSnackBar('يرجى التقاط صورة واحدة على الأقل قبل الحفظ.');
-                                  return;
-                                }
-
-                                context.read<PhotoPermissionBloc>().add(
-                                      UploadBatchPhotosRequested(
-                                        organizationUID: orgUID,
-                                        companyUID: compUID,
-                                        companyName: compName,
-                                        companyCode: compCode,
-                                        permissionId: currentPerm.uid,
-                                        branchId: finalBranchId,
-                                        branchName: finalBranchName,
-                                        delegateUID: widget.delegate.uid,
-                                        delegateName: uploaderName,
-                                        imageFiles: List<File>.from(_capturedPhotos),
-                                        comment: _commentController.text,
-                                        latitude: 0.0,
-                                        longitude: 0.0,
-                                      ),
-                                    );
-                              },
-                              icon: const Icon(Icons.cloud_upload_rounded),
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              label: Text(
-                                'تسجيل التقرير الميداني (${_capturedPhotos.length} صور)',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                              ),
-                            ),
-                        ],
-                      ] else ...[
-                        // Guidance card when no branch is selected yet
-                        Container(
-                          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.primaryContainer.withValues(alpha: 0.35),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.store_mall_directory_rounded,
-                                  size: 40,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              Text(
-                                'يرجى اختيار الفرع أولاً للبدء بالتصوير',
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'حدد الفرع الذي تتواجد فيه من القائمة أعلاه لتفعيل زر التقاط صورة العرض الميداني بالكاميرا.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: colorScheme.onSurfaceVariant,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ];
-                  })(),
-                ],
-              ),
-            );
-          }
-
-          return const Center(child: Text('جاري جلب معلومات أذونات التصوير...'));
+          return ListView(
+            key: const Key('capture_page'),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              TashilSpacing.page,
+              TashilSpacing.sm,
+              TashilSpacing.page,
+              TashilSpacing.xxl,
+            ),
+            children: [
+              const SyncStatusBanner(),
+              _stepTitle(1, l10n.captureStepPlace),
+              _buildPlaceCard(context, available),
+              const SizedBox(height: TashilSpacing.xl),
+              _stepTitle(2, l10n.captureStepPhotos),
+              ..._buildPhotosStep(context, state, available),
+            ],
+          );
         },
       ),
     );
   }
 
-  Widget _buildNoPermissionsState(ThemeData theme) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+  /// «1 · المكان», «2 · الصور»: numbered steps (same title style as home).
+  Widget _stepTitle(int n, String title) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: TashilSpacing.xs,
+        bottom: TashilSpacing.sm,
+        top: TashilSpacing.sm,
+      ),
+      child: Row(
         children: [
-          Icon(
-            Icons.lock_rounded,
-            size: 80,
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'لا توجد أذونات تصوير نشطة لشركتك',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onSurfaceVariant,
+          CircleAvatar(
+            radius: 12,
+            backgroundColor: cs.primary,
+            child: Text(
+              Bidi.ltr('$n'),
+              style: tt.labelMedium?.copyWith(color: cs.onPrimary),
             ),
           ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
+          const SizedBox(width: TashilSpacing.sm),
+          Text(title, style: tt.titleSmall),
+        ],
+      ),
+    );
+  }
+
+  PhotoPermission? _activePermission(List<PhotoPermission> available) {
+    if (available.isEmpty) return null;
+    final sel = _selectedPermission;
+    if (sel != null && available.any((p) => p.uid == sel.uid)) {
+      return available.firstWhere((p) => p.uid == sel.uid);
+    }
+    return available.first;
+  }
+
+  /// The permission's branches in the selected chain, sorted by name.
+  List<MapEntry<String, String>> _branchesOf(PhotoPermission perm) {
+    final unique = <String, String>{};
+    for (var i = 0; i < perm.branchIds.length; i++) {
+      final id = perm.branchIds[i].trim();
+      if (id.isEmpty) continue;
+      final name =
+          i < perm.branchNames.length && perm.branchNames[i].trim().isNotEmpty
+          ? perm.branchNames[i].trim()
+          : AppLocalizations.of(context)!.branchWithId(id);
+      final map = _orgBranchesMap;
+      if (map != null && map.isNotEmpty) {
+        final inChain =
+            map.containsKey(id) ||
+            map.values.any((n) => n.trim().toLowerCase() == name.toLowerCase());
+        if (!inChain) continue;
+      }
+      unique.putIfAbsent(id, () => _orgBranchesMap?[id] ?? name);
+    }
+    if (unique.isEmpty && (_orgBranchesMap?.isNotEmpty ?? false)) {
+      unique.addAll(_orgBranchesMap!);
+    }
+    return unique.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+  }
+
+  /// The selected branch, or the only one when there is just one.
+  MapEntry<String, String>? _effectiveBranch(PhotoPermission? perm) {
+    if (perm == null) return null;
+    final branches = _branchesOf(perm);
+    final sel = _selectedBranchId;
+    if (sel != null) {
+      for (final b in branches) {
+        if (b.key == sel) return b;
+      }
+    }
+    return branches.length == 1 ? branches.first : null;
+  }
+
+  /// Step 1: chain, then branch (C-10 DropdownMenus), the permission when
+  /// there are several, and its facts as icon + text.
+  Widget _buildPlaceCard(
+    BuildContext context,
+    List<PhotoPermission> available,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).languageCode;
+    final perm = _activePermission(available);
+    final branches = perm == null
+        ? const <MapEntry<String, String>>[]
+        : _branchesOf(perm);
+    final branch = _effectiveBranch(perm);
+
+    Widget fact(IconData icon, String text) => Padding(
+      padding: const EdgeInsetsDirectional.only(top: TashilSpacing.xs),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: cs.onSurfaceVariant),
+          const SizedBox(width: TashilSpacing.xs),
+          Expanded(
             child: Text(
-              'يرجى التواصل مع مشرف الشركة لتقديم طلب إذن تصوير، والتأكد من اعتماده من إدارة التسويق.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
-              ),
-              textAlign: TextAlign.center,
+              text,
+              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ),
         ],
       ),
     );
+
+    return Card.filled(
+      key: const Key('capture_place_card'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(TashilSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownMenu<String>(
+              key: const Key('photo_chain_menu'),
+              initialSelection: _chain.organizationUID,
+              expandedInsets: EdgeInsets.zero,
+              requestFocusOnTap: false,
+              enabled: _chains.length > 1,
+              label: Text(l10n.attChainLabel),
+              leadingIcon: const Icon(Symbols.hub_rounded),
+              dropdownMenuEntries: [
+                for (final c in _chains)
+                  DropdownMenuEntry<String>(
+                    value: c.organizationUID,
+                    label: localizeChainName(c.organizationName, l10n),
+                  ),
+              ],
+              onSelected: (v) {
+                if (v == null) return;
+                _selectChain(_chains.firstWhere((c) => c.organizationUID == v));
+              },
+            ),
+            const SizedBox(height: TashilSpacing.md),
+            if (perm == null)
+              EmptyState(
+                key: const Key('capture_no_permission'),
+                icon: Symbols.lock_rounded,
+                title: l10n.noPhotoPermissions,
+                message: l10n.askSupervisorForPermission,
+              )
+            else ...[
+              if (available.length > 1) ...[
+                DropdownMenu<String>(
+                  key: const Key('photo_permission_menu'),
+                  initialSelection: perm.uid,
+                  expandedInsets: EdgeInsets.zero,
+                  requestFocusOnTap: false,
+                  label: Text(l10n.choosePhotoPermission),
+                  leadingIcon: const Icon(Symbols.assignment_turned_in_rounded),
+                  dropdownMenuEntries: [
+                    for (final p in available)
+                      DropdownMenuEntry<String>(
+                        value: p.uid,
+                        label: l10n.permissionOption(
+                          p.companyName,
+                          (p.department ?? '').trim().isNotEmpty
+                              ? ' (${p.department})'
+                              : '',
+                          p.branchNames.length,
+                        ),
+                      ),
+                  ],
+                  onSelected: (v) {
+                    if (v == null) return;
+                    setState(() {
+                      _selectedPermission = available.firstWhere(
+                        (p) => p.uid == v,
+                      );
+                      _selectedBranchId = null;
+                    });
+                  },
+                ),
+                const SizedBox(height: TashilSpacing.md),
+              ],
+              if (branches.isEmpty)
+                Builder(
+                  builder: (context) {
+                    final sem = Theme.of(
+                      context,
+                    ).extension<TashilSemanticColors>();
+                    return MaterialBanner(
+                      key: const Key('capture_no_branches'),
+                      backgroundColor:
+                          sem?.warningContainer ?? cs.tertiaryContainer,
+                      leading: Icon(
+                        Symbols.warning_rounded,
+                        color:
+                            sem?.onWarningContainer ?? cs.onTertiaryContainer,
+                      ),
+                      content: Text(
+                        l10n.noBranchesInPermissionFor(_chain.organizationName),
+                        style: tt.bodyMedium?.copyWith(
+                          color:
+                              sem?.onWarningContainer ?? cs.onTertiaryContainer,
+                        ),
+                      ),
+                      actions: const [SizedBox.shrink()],
+                    );
+                  },
+                )
+              else
+                DropdownMenu<String>(
+                  key: ValueKey(
+                    'branch_dropdown_${_chain.organizationUID}_${perm.uid}',
+                  ),
+                  initialSelection: branch?.key,
+                  expandedInsets: EdgeInsets.zero,
+                  requestFocusOnTap: false,
+                  enableFilter: branches.length > 6,
+                  label: Text(l10n.attBranchLabel),
+                  leadingIcon: const Icon(Symbols.storefront_rounded),
+                  dropdownMenuEntries: [
+                    for (final b in branches)
+                      DropdownMenuEntry<String>(
+                        value: b.key,
+                        label: BranchDisplayCache.instance.displayName(b.value),
+                      ),
+                  ],
+                  onSelected: (v) {
+                    if (v == null) return;
+                    final name = branches.firstWhere((b) => b.key == v).value;
+                    setState(() => _selectedBranchId = v);
+                    _restampForBranch(name);
+                  },
+                ),
+              const SizedBox(height: TashilSpacing.sm),
+              fact(
+                Symbols.verified_rounded,
+                l10n.offerPhotoPermissionOf(perm.companyName),
+              ),
+              if ((perm.department ?? '').trim().isNotEmpty)
+                fact(
+                  Symbols.groups_rounded,
+                  l10n.departmentLabel(perm.department!),
+                ),
+              fact(
+                Symbols.event_available_rounded,
+                l10n.capturePermissionUntil(
+                  DateFormat('d MMMM', locale).format(perm.endDate),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
+
+  /// Step 2: the photos as a grid (same as the photo report), the add tile,
+  /// the visit notes and the send button; upload progress is a determinate
+  /// linear indicator (the count is known).
+  List<Widget> _buildPhotosStep(
+    BuildContext context,
+    PhotoPermissionState state,
+    List<PhotoPermission> available,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final perm = _activePermission(available);
+    final branch = _effectiveBranch(perm);
+
+    if (perm == null || branch == null) {
+      return [
+        Card.outlined(
+          key: const Key('capture_choose_branch_first'),
+          margin: EdgeInsets.zero,
+          child: EmptyState(
+            icon: Symbols.storefront_rounded,
+            title: l10n.chooseBranchToStart,
+            message: l10n.chooseBranchHint,
+          ),
+        ),
+      ];
+    }
+
+    final branchName = branch.value;
+    Widget addTile({bool big = false}) => Card.outlined(
+      key: Key(big ? 'capture_first_photo' : 'capture_add_photo'),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _isStamping
+            ? null
+            : () => _capturePhoto(isAddingMore: true, branchName: branchName),
+        child: Padding(
+          padding: EdgeInsets.all(big ? TashilSpacing.xl : TashilSpacing.sm),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(TashilSpacing.md),
+                decoration: BoxDecoration(
+                  color: cs.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Symbols.add_a_photo_rounded,
+                  color: cs.onPrimary,
+                  size: big ? 32 : 20,
+                ),
+              ),
+              const SizedBox(height: TashilSpacing.sm),
+              Text(
+                big ? l10n.takeFirstPhoto : l10n.addPhoto,
+                style: (big ? tt.titleSmall : tt.labelMedium),
+                textAlign: TextAlign.center,
+              ),
+              if (big) ...[
+                const SizedBox(height: TashilSpacing.xs),
+                Text(
+                  l10n.multiPhotoHint,
+                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (_shots.isEmpty) {
+      return [
+        if (_isStamping)
+          const Skeleton(height: 180, radius: TashilRadius.large)
+        else
+          addTile(big: true),
+      ];
+    }
+
+    final uploading = state is PhotoBatchUploadInProgress ? state : null;
+    final singleUploading = state is PhotoPermissionUploadInProgress;
+
+    return [
+      GridView.count(
+        key: const Key('capture_grid'),
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: TashilSpacing.sm,
+        crossAxisSpacing: TashilSpacing.sm,
+        children: [
+          for (var i = 0; i < _shots.length; i++)
+            ClipRRect(
+              key: ValueKey('capture_shot_$i'),
+              borderRadius: BorderRadius.circular(TashilRadius.medium),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Material(
+                    color: cs.surfaceContainerHighest,
+                    child: InkWell(
+                      onTap: () {
+                        setState(() => _selectedPhotoIndex = i);
+                        _openFullScreen(branchName);
+                      },
+                      child: Ink.image(
+                        image: FileImage(_shots[i].stamped),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    top: TashilSpacing.xs,
+                    end: TashilSpacing.xs,
+                    child: CircleAvatar(
+                      radius: 11,
+                      backgroundColor: cs.primary,
+                      child: Text(
+                        Bidi.ltr('${i + 1}'),
+                        style: tt.labelSmall?.copyWith(color: cs.onPrimary),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_isStamping)
+            const Skeleton(radius: TashilRadius.medium, height: double.infinity)
+          else
+            addTile(),
+        ],
+      ),
+      const SizedBox(height: TashilSpacing.xs),
+      Text(
+        l10n.captureTapToReview,
+        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+      ),
+      const SizedBox(height: TashilSpacing.lg),
+      TextField(
+        key: const Key('capture_notes'),
+        controller: _commentController,
+        minLines: 2,
+        maxLines: 4,
+        decoration: InputDecoration(
+          border: const OutlineInputBorder(),
+          labelText: l10n.visitNotesLabel(_shots.length),
+          hintText: l10n.visitNotesHint,
+        ),
+      ),
+      const SizedBox(height: TashilSpacing.xl),
+      if (uploading != null) ...[
+        Text(
+          l10n.uploadingPhotoXofY(uploading.current, uploading.total),
+          style: tt.titleSmall,
+        ),
+        const SizedBox(height: TashilSpacing.sm),
+        LinearProgressIndicator(
+          key: const Key('capture_upload_progress'),
+          value: uploading.total > 0
+              ? uploading.current / uploading.total
+              : null,
+        ),
+      ] else if (singleUploading) ...[
+        Text(l10n.uploadingPhotosReport, style: tt.titleSmall),
+        const SizedBox(height: TashilSpacing.sm),
+        const LinearProgressIndicator(key: Key('capture_upload_progress')),
+      ] else
+        FilledButton.icon(
+          key: const Key('photo_submit_button'),
+          onPressed: _isStamping ? null : () => _submit(context, perm, branch),
+          icon: const Icon(Symbols.cloud_upload_rounded),
+          label: Text(l10n.submitReportCount(_shots.length)),
+        ),
+    ];
+  }
+
+  Future<void> _submit(
+    BuildContext context,
+    PhotoPermission perm,
+    MapEntry<String, String> branch,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    if (_capturedPhotos.isEmpty) {
+      _showErrorSnackBar(l10n.takeAtLeastOnePhoto);
+      return;
+    }
+    // TAS-302: every uploaded photo must carry the branch it is sent for.
+    await _restampForBranch(branch.value);
+    if (!context.mounted || _capturedPhotos.isEmpty) return;
+    final uploaderName = widget.delegate.role == UserRole.admin
+        ? l10n.nameCompanySupervisor(_chain.fullName)
+        : _chain.fullName;
+    context.read<PhotoPermissionBloc>().add(
+      UploadBatchPhotosRequested(
+        organizationUID: perm.organizationUID.isNotEmpty
+            ? perm.organizationUID
+            : _chain.organizationUID,
+        companyUID: perm.companyUID.isNotEmpty
+            ? perm.companyUID
+            : _chain.companyUID,
+        companyName: perm.companyName.isNotEmpty
+            ? perm.companyName
+            : _chain.companyName,
+        companyCode: perm.companyCode,
+        permissionId: perm.uid,
+        branchId: branch.key,
+        branchName: branch.value,
+        delegateUID: _chain.uid,
+        delegateName: uploaderName,
+        shots: [
+          for (final s in _shots)
+            PhotoShot(
+              file: s.stamped,
+              capturedAt: s.takenAt,
+              watermarkFailed: s.watermarkFailed,
+            ),
+        ],
+        comment: _commentController.text,
+        latitude: 0.0,
+        longitude: 0.0,
+      ),
+    );
+  }
+}
+
+/// TAS-537: the instant a photo is taken: the calibrated clock as UTC, not
+/// [SubscriptionCycleHelper.cairoTime] (Cairo wall time as a local DateTime,
+/// which is not the real moment when the phone is set to another zone).
+@visibleForTesting
+DateTime photoTakenAtNow() => SubscriptionCycleHelper.currentTime();
+
+/// TAS-302: one captured photo and its stamped copy.
+class _StampedShot {
+  final File original;
+
+  /// TAS-537: the instant the photo was taken (calibrated clock, UTC). The
+  /// stamp shows it as Cairo time; the upload stores it as-is.
+  final DateTime takenAt;
+  final File stamped;
+  final String branchName;
+
+  /// TAS-537: stamping failed, [stamped] is the original.
+  final bool watermarkFailed;
+  const _StampedShot(
+    this.original,
+    this.takenAt,
+    this.stamped,
+    this.branchName, {
+    this.watermarkFailed = false,
+  });
 }

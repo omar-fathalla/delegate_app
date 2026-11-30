@@ -1,6 +1,12 @@
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/core/storage/storage_media.dart';
+import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -12,9 +18,7 @@ class PenaltyEvidenceViewer {
     required PenaltyEntity penalty,
   }) {
     if (penalty.evidenceFiles.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد مستندات مرفقة لهذه المخالفة')),
-      );
+      showTashilSnackBar(context, AppLocalizations.of(context)!.noViolationDocs);
       return;
     }
 
@@ -50,9 +54,9 @@ class PenaltyEvidenceViewer {
     String? subtitle,
     String? fileName,
   }) {
-    showDialog(
+    showDialog<void>(
       context: context,
-      barrierColor: Colors.black87,
+      barrierColor: _overlay.scrim.withValues(alpha: 0.87),
       builder: (ctx) {
         return Dialog(
           backgroundColor: Colors.transparent,
@@ -64,7 +68,7 @@ class PenaltyEvidenceViewer {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.8),
+                  color: _overlay.scrim.withValues(alpha: 0.8),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                 ),
                 child: Row(
@@ -74,22 +78,15 @@ class PenaltyEvidenceViewer {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            title ?? 'إيصال / مستند المخالفة',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
+                            title ?? AppLocalizations.of(context)!.violationReceipt,
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(color: _overlay.onSurface, fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           if (subtitle != null && subtitle.isNotEmpty)
                             Text(
                               subtitle,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.75),
-                                fontSize: 12,
-                              ),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: _overlay.onSurfaceVariant),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -97,8 +94,8 @@ class PenaltyEvidenceViewer {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
-                      tooltip: 'إغلاق',
+                      icon: Icon(Icons.close_rounded, color: _overlay.onSurface),
+                      tooltip: AppLocalizations.of(context)!.closeAction,
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -109,7 +106,7 @@ class PenaltyEvidenceViewer {
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
                   child: Container(
-                    color: Colors.black,
+                    color: _overlay.scrim,
                     constraints: BoxConstraints(
                       maxHeight: MediaQuery.of(context).size.height * 0.7,
                       maxWidth: double.infinity,
@@ -117,13 +114,13 @@ class PenaltyEvidenceViewer {
                     child: InteractiveViewer(
                       minScale: 0.8,
                       maxScale: 5.0,
-                      child: CachedNetworkImage(
-                        imageUrl: imageUrl,
+                      child: StorageResolvedImage(pathOrUrl: imageUrl, builder: (_, resolved) => CachedNetworkImage(
+                        imageUrl: resolved,
                         fit: BoxFit.contain,
-                        placeholder: (context, url) => const Center(
+                        placeholder: (context, url) => Center(
                           child: Padding(
                             padding: EdgeInsets.all(40),
-                            child: CircularProgressIndicator(color: Colors.white),
+                            child: CircularProgressIndicator(color: _overlay.onSurface),
                           ),
                         ),
                         errorWidget: (context, url, error) => Center(
@@ -132,17 +129,17 @@ class PenaltyEvidenceViewer {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.broken_image_rounded,
-                                    color: Colors.white54, size: 48),
+                                Icon(Icons.broken_image_rounded,
+                                    color: _overlay.onSurfaceVariant, size: 48),
                                 const SizedBox(height: 12),
-                                const Text(
-                                  'تعذّر عرض الصورة من الخادم',
-                                  style: TextStyle(color: Colors.white70),
+                                Text(
+                                  AppLocalizations.of(context)!.imageLoadFailed,
+                                  style: TextStyle(color: _overlay.onSurfaceVariant),
                                 ),
                                 const SizedBox(height: 8),
                                 TextButton.icon(
                                   onPressed: () async {
-                                    final uri = Uri.parse(imageUrl);
+                                    final uri = Uri.parse(resolved);
                                     if (await canLaunchUrl(uri)) {
                                       await launchUrl(uri,
                                           mode: LaunchMode.externalApplication);
@@ -150,13 +147,13 @@ class PenaltyEvidenceViewer {
                                   },
                                   icon: const Icon(Icons.open_in_browser_rounded,
                                       size: 16),
-                                  label: const Text('فتح في المتصفح'),
+                                  label: Text(AppLocalizations.of(context)!.openInBrowser),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      ),
+                      ),),
                     ),
                   ),
                 ),
@@ -174,9 +171,9 @@ class PenaltyEvidenceViewer {
     required File file,
   }) {
     final fileName = file.path.split('/').last.split('\\').last;
-    showDialog(
+    showDialog<void>(
       context: context,
-      barrierColor: Colors.black87,
+      barrierColor: _overlay.scrim.withValues(alpha: 0.87),
       builder: (ctx) {
         return Dialog(
           backgroundColor: Colors.transparent,
@@ -187,7 +184,7 @@ class PenaltyEvidenceViewer {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.8),
+                  color: _overlay.scrim.withValues(alpha: 0.8),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                 ),
                 child: Row(
@@ -195,17 +192,13 @@ class PenaltyEvidenceViewer {
                     Expanded(
                       child: Text(
                         fileName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: _overlay.onSurface, fontWeight: FontWeight.bold),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      icon: Icon(Icons.close_rounded, color: _overlay.onSurface),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -215,7 +208,7 @@ class PenaltyEvidenceViewer {
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
                   child: Container(
-                    color: Colors.black,
+                    color: _overlay.scrim,
                     constraints: BoxConstraints(
                       maxHeight: MediaQuery.of(context).size.height * 0.7,
                       maxWidth: double.infinity,
@@ -293,7 +286,7 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(TashilRadius.medium),
                 ),
                 child: Icon(
                   Icons.receipt_long_rounded,
@@ -307,7 +300,7 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'المستندات والإيصالات المرفقة',
+                      AppLocalizations.of(context)!.attachedDocuments,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -360,28 +353,28 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                       _openFile(file.fileUrl);
                     }
                   },
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(TashilRadius.large),
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(16),
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(TashilRadius.large),
                       border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                        color: colorScheme.outlineVariant,
                       ),
                     ),
                     child: Row(
                       children: [
                         // Thumbnail Preview
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(TashilRadius.medium),
                           child: Container(
                             width: 60,
                             height: 60,
                             color: colorScheme.surfaceContainerHighest,
                             child: isImage
-                                ? CachedNetworkImage(
-                                    imageUrl: file.fileUrl,
+                                ? StorageResolvedImage(pathOrUrl: file.fileUrl, builder: (_, resolved) => CachedNetworkImage(
+                                    imageUrl: resolved,
                                     fit: BoxFit.cover,
                                     placeholder: (context, url) => const Center(
                                       child: SizedBox(
@@ -394,7 +387,7 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                                       Icons.image_rounded,
                                       color: colorScheme.primary,
                                     ),
-                                  )
+                                  ),)
                                 : Icon(
                                     file.fileType == 'PDF'
                                         ? Icons.picture_as_pdf_rounded
@@ -413,11 +406,8 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                               Text(
                                 file.fileName.isNotEmpty
                                     ? file.fileName
-                                    : 'إيصال / مستند #${index + 1}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 14,
-                                ),
+                                    : AppLocalizations.of(context)!.receiptNumber(index + 1),
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -431,26 +421,19 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                                       color: isImage
                                           ? colorScheme.primaryContainer
                                           : colorScheme.tertiaryContainer,
-                                      borderRadius: BorderRadius.circular(6),
+                                      borderRadius: BorderRadius.circular(TashilRadius.small),
                                     ),
                                     child: Text(
-                                      isImage ? 'صورة / إيصال' : file.fileType,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: isImage
+                                      isImage ? AppLocalizations.of(context)!.photoReceipt : file.fileType,
+                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold, color: isImage
                                             ? colorScheme.onPrimaryContainer
-                                            : colorScheme.onTertiaryContainer,
-                                      ),
+                                            : colorScheme.onTertiaryContainer),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    isImage ? 'اضغط للمعاينة والتكبير' : 'اضغط للفتح',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
+                                    isImage ? AppLocalizations.of(context)!.tapToPreview : AppLocalizations.of(context)!.tapToOpen,
+                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colorScheme.onSurfaceVariant),
                                   ),
                                 ],
                               ),
@@ -491,10 +474,17 @@ class _EvidenceListBottomSheet extends StatelessWidget {
     );
   }
 
-  void _openFile(String url) async {
+  void _openFile(String pathOrUrl) async {
+    // TAS-42: a stored Storage path is resolved through the rules first.
+    final url = await StorageMediaResolver.instance.tryResolve(pathOrUrl);
+    if (url == null) return;
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 }
+
+/// The viewer sits over photos: dark theme roles, not Colors.black / white
+/// (TAS-357).
+final ColorScheme _overlay = AppTheme.darkTheme().colorScheme;

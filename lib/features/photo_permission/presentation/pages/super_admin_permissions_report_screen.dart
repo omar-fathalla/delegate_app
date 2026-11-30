@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -7,6 +7,21 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
+
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+bool _isGlobalReportViewer(Delegate d) =>
+    d.role == UserRole.superAdmin || d.role == UserRole.technicalSupport;
+
+/// TAS-266: only super admin / technical support may load the unfiltered
+/// report. Everyone else (branches marketing manager, marketing, org admin)
+/// is scoped to their own organization, or their company when they have one.
+@visibleForTesting
+String reportOrgScope(Delegate d) =>
+    _isGlobalReportViewer(d) ? '' : d.organizationUID;
+
+@visibleForTesting
+String reportCompanyScope(Delegate d) =>
+    _isGlobalReportViewer(d) ? '' : d.companyUID;
 
 class SuperAdminPermissionsReportScreen extends StatefulWidget {
   final Delegate delegate;
@@ -31,9 +46,9 @@ class _SuperAdminPermissionsReportScreenState
 
   void _loadData() {
     context.read<PhotoPermissionBloc>().add(
-          const LoadPermissionsRequested(
-            organizationUID: '',
-            companyUID: '',
+          LoadPermissionsRequested(
+            organizationUID: reportOrgScope(widget.delegate),
+            companyUID: reportCompanyScope(widget.delegate),
           ),
         );
   }
@@ -107,16 +122,7 @@ class _SuperAdminPermissionsReportScreenState
       }
     } catch (e) {
       if (mounted) {
-        final colorScheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.',
-              style: TextStyle(color: colorScheme.onError),
-            ),
-            backgroundColor: colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, 'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.');
       }
     }
   }
@@ -315,7 +321,7 @@ class _SuperAdminPermissionsReportScreenState
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              IconButton.filledTonal(
+                              IconButton.filled(
                                 onPressed: () => _exportToCSV(activePermissions),
                                 icon: const Icon(Icons.file_download_rounded),
                                 tooltip: 'تصدير Excel',

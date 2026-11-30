@@ -171,15 +171,16 @@ void main() {
       expect(result, equals([tPenaltyModel]));
     });
 
-    test('should return empty list on generic exception', () async {
+    test('should propagate generic exception', () async {
       when(() => mockCollectionReference.where('companyId', isEqualTo: 'company_123'))
           .thenReturn(mockQuery);
       when(() => mockQuery.get(any()))
           .thenThrow(Exception('generic'));
 
-      final result = await dataSource.getCompanyPenalties('company_123');
-
-      expect(result, equals([]));
+      expect(
+        () => dataSource.getCompanyPenalties('company_123'),
+        throwsA(isA<Exception>()),
+      );
     });
 
     test('should throw ServerException on FirebaseException', () async {
@@ -264,6 +265,7 @@ void main() {
   group('uploadEvidenceFile', () {
     late MockReference mockRootReference;
     late MockReference mockPenaltiesReference;
+    late MockReference mockCompanyReference;
     late MockReference mockEvidenceReference;
     late MockReference mockIdReference;
     late MockReference mockFileReference;
@@ -273,6 +275,7 @@ void main() {
     setUp(() {
       mockRootReference = MockReference();
       mockPenaltiesReference = MockReference();
+      mockCompanyReference = MockReference();
       mockEvidenceReference = MockReference();
       mockIdReference = MockReference();
       mockFileReference = MockReference();
@@ -281,7 +284,8 @@ void main() {
 
       when(() => mockStorage.ref()).thenReturn(mockRootReference);
       when(() => mockRootReference.child('penalties')).thenReturn(mockPenaltiesReference);
-      when(() => mockPenaltiesReference.child('evidence')).thenReturn(mockEvidenceReference);
+      when(() => mockPenaltiesReference.child('coA')).thenReturn(mockCompanyReference);
+      when(() => mockCompanyReference.child('evidence')).thenReturn(mockEvidenceReference);
       when(() => mockEvidenceReference.child(any())).thenReturn(mockIdReference);
       when(() => mockIdReference.child(any())).thenReturn(mockFileReference);
       
@@ -292,10 +296,15 @@ void main() {
       when(() => mockFileReference.putFile(any())).thenAnswer((_) => FakeUploadTask(mockTaskSnapshot));
       when(() => mockTaskSnapshot.ref).thenReturn(mockFileReference);
       when(() => mockFileReference.getDownloadURL()).thenAnswer((_) async => 'http://test.com/my_image.jpg');
+      when(() => mockFileReference.fullPath)
+          .thenReturn('penalties/coA/evidence/test_id/1_my_image.jpg');
 
-      final result = await dataSource.uploadEvidenceFile(file: mockFile, penaltyId: 'test_id');
+      final result = await dataSource.uploadEvidenceFile(file: mockFile, penaltyId: 'test_id', companyId: 'coA');
 
-      expect(result.fileUrl, equals('http://test.com/my_image.jpg'));
+      // TAS-42: the object path is kept; the URL only for old app versions.
+      expect(result.fileUrl, equals('penalties/coA/evidence/test_id/1_my_image.jpg'));
+      expect(result.legacyUrl, equals('http://test.com/my_image.jpg'));
+      expect(result.toJson()['filePath'], result.fileUrl);
       expect(result.fileName, equals('my_image.jpg'));
       expect(result.fileType, equals('IMAGE'));
     });
@@ -305,7 +314,12 @@ void main() {
 
       final call = dataSource.uploadEvidenceFile;
 
-      expect(() => call(file: mockFile, penaltyId: 'test_id'), throwsA(isA<ServerException>()));
+      expect(() => call(file: mockFile, penaltyId: 'test_id', companyId: 'coA'), throwsA(isA<ServerException>()));
+    });
+
+    test('should throw ServerException when companyId is empty', () async {
+      final call = dataSource.uploadEvidenceFile;
+      expect(() => call(file: mockFile, penaltyId: 'test_id', companyId: ''), throwsA(isA<ServerException>()));
     });
   });
 }

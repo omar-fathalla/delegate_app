@@ -1,19 +1,26 @@
 import 'dart:async';
 
 import 'package:bloc/bloc.dart';
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
+import 'package:delegate_app/core/config/debug_stall.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/usecases/usecase.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
 import 'package:delegate_app/features/auth/domain/delegate_otp_config.dart';
+import 'package:delegate_app/features/auth/domain/mfa_required_failure.dart';
+import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
 import 'package:delegate_app/features/auth/domain/usecases/login.dart';
 import 'package:delegate_app/features/auth/domain/usecases/check_auto_login.dart';
 import 'package:delegate_app/features/auth/domain/usecases/logout.dart';
 import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
 import 'package:delegate_app/features/auth/domain/usecases/cache_all_delegates.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 
 part 'auth_event.dart';
 part 'auth_state.dart';
@@ -24,6 +31,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       'انتهت جلسة الدخول السابقة. يرجى تسجيل الدخول من جديد.\n'
       'Your previous session has ended. Please sign in again.';
 
+  /// Shown when a cached delegate has no Firebase sign-in on this phone,
+  /// e.g. after Android restored the app data on a new phone (TAS-287).
+  static const sessionLostMessage =
+      'انتهت جلستك على هذا الجهاز. سجّل الدخول برقم الموبايل والرقم القومي.\n'
+      'Your session on this phone has ended. Please sign in again.';
+
+  /// TAS-581: the same for a staff account, which signs in with a password.
+  static const staffSessionLostMessage =
+      'انتهت جلستك على هذا الجهاز. سجّل الدخول برقم الموبايل وكلمة المرور.\n'
+      'Your session on this phone has ended. Please sign in again.';
+
+  /// The «session lost» text for [role] (TAS-581).
+  static String sessionLostMessageFor(UserRole role) =>
+      role == UserRole.delegate ? sessionLostMessage : staffSessionLostMessage;
+
   final Login loginUseCase;
   final CheckAutoLogin checkAutoLoginUseCase;
   final Logout logoutUseCase;
@@ -33,12 +55,35 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final Future<void> Function()? signOutAuth;
   final Stream<bool>? anonymousSessionRestored;
 
+  /// TAS-583: whether Firebase Auth has a user, distinct. A null user while
+  /// signed in means the session is gone (revoked, disabled, deleted).
+  final Stream<bool>? authUserPresent;
+
+  /// Time to let Firebase settle before acting on a lost user (a re-sign-in,
+  /// e.g. changing the password, may pass through null). Tests set zero.
+  static Duration sessionLostGrace = const Duration(seconds: 2);
+
+  /// Resolves whether Firebase Auth has a signed-in user on this device.
+  /// Null skips the check (older tests). Wired to FirebaseAuth in DI.
+  final Future<bool> Function()? hasAuthUser;
+
+  /// Test seams; default to the real services.
+  final Future<SessionVerificationResult> Function(Delegate delegate)
+      sessionCheck;
+  final Future<DeviceVerificationResult> Function(Delegate delegate)
+      deviceCheck;
+
   StreamSubscription<bool>? _anonymousAuthSub;
+  StreamSubscription<bool>? _authUserSub;
 
   /// True after the user confirms logout, until the next successful sign-in.
   /// Blocks cache restore and the anonymous-session handler from navigating
   /// again or signing the user back in.
   bool _explicitLogout = false;
+
+  /// Bumped per auto-login run and on cancel; a run whose generation is stale
+  /// must not log out or emit.
+  int _autoLoginGen = 0;
 
   AuthBloc({
     required this.loginUseCase,
@@ -49,14 +94,30 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this.isAnonymousSession,
     this.signOutAuth,
     this.anonymousSessionRestored,
-  }) : super(AuthInitial()) {
+    this.authUserPresent,
+    this.hasAuthUser,
+    Future<SessionVerificationResult> Function(Delegate delegate)?
+        sessionCheck,
+    Future<DeviceVerificationResult> Function(Delegate delegate)? deviceCheck,
+  })  : sessionCheck = sessionCheck ??
+            ((d) => SessionManagementService.checkSessionStatus(delegate: d)),
+        deviceCheck = deviceCheck ??
+            ((d) => DeviceBindingService.verifyOrBindDevice(delegate: d)),
+        super(AuthInitial()) {
     on<LoginRequested>(_onLoginRequested);
-    on<CheckAutoLoginRequested>(_onCheckAutoLogin);
+    // restartable: a Retry while a check is in flight cancels the old
+    // handler (its emits become no-ops) and runs a fresh one.
+    on<CheckAutoLoginRequested>(_onCheckAutoLogin, transformer: restartable());
+    on<AutoLoginCancelled>(_onAutoLoginCancelled);
     on<LogoutRequested>(_onLogoutRequested);
     on<OrganizationSelected>(_onOrganizationSelected);
     on<AnonymousSessionDetected>(_onAnonymousSessionDetected);
+    on<HeldSessionDetected>(_onHeldSessionDetected);
+    on<SessionLostDetected>(_onSessionLostDetected);
     on<PhoneOtpVerified>(_onPhoneOtpVerified);
     on<PhoneOtpCancelled>(_onPhoneOtpCancelled);
+    on<MfaVerified>(_onMfaVerified);
+    on<MfaCancelled>(_onMfaCancelled);
 
     final restored = anonymousSessionRestored;
     if (restored != null) {
@@ -64,11 +125,102 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         if (isAnonymous) add(const AnonymousSessionDetected());
       }, onError: (_) {});
     }
+    final present = authUserPresent;
+    if (present != null) {
+      _authUserSub = present.listen((hasUser) {
+        if (!hasUser && !isClosed) add(const SessionLostDetected());
+      }, onError: (_) {});
+    }
+  }
+
+  void _startHoldWatch(Delegate delegate) {
+    if (delegate.role != UserRole.delegate) return;
+    try {
+      SessionManagementService.watchDelegateStatus(
+        delegate: delegate,
+        onHeld: (reason, kind) {
+          if (isClosed) return;
+          add(HeldSessionDetected(message: reason, messageKind: kind));
+        },
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _onHeldSessionDetected(
+    HeldSessionDetected event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (state is AuthUnauthenticated) return;
+    _explicitLogout = true;
+    try {
+      await FirestoreSessionSubscriptions.instance.cancelAll();
+    } catch (_) {}
+    emit(
+      AuthUnauthenticated(
+        message: event.message ?? SessionManagementService.heldSessionMessage,
+        fromLogout: true,
+        messageKind: event.messageKind ?? DelegateMessage.accountStopped,
+      ),
+    );
+    try {
+      await logoutUseCase(const LogoutParams());
+    } catch (_) {}
+    try {
+      await signOutAuth?.call();
+    } catch (_) {}
+  }
+
+  /// TAS-583: the Firebase user went away while signed in. Only a signed-in
+  /// state reacts (login, OTP, MFA, auto-login and explicit logout pass
+  /// through null on purpose), after a short grace and a second check.
+  Future<void> _onSessionLostDetected(
+    SessionLostDetected event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (state is! AuthAuthenticated || _explicitLogout) return;
+    if (sessionLostGrace > Duration.zero) {
+      await Future<void>.delayed(sessionLostGrace);
+    }
+    final current = state;
+    if (current is! AuthAuthenticated || _explicitLogout) return;
+    final check = hasAuthUser;
+    if (check == null || await check()) return;
+    if (state is! AuthAuthenticated || _explicitLogout) return;
+    _explicitLogout = true;
+    try {
+      await FirestoreSessionSubscriptions.instance.cancelAll();
+    } catch (_) {}
+    emit(
+      AuthUnauthenticated(
+        message: sessionLostMessageFor(current.delegate.role),
+        fromLogout: true,
+      ),
+    );
+    // The token docs cannot be deleted without a user (rules need
+    // signedIn()); the reads are guarded and deleteToken still drops this
+    // device's FCM token, so the old account's pushes stop arriving.
+    try {
+      await logoutUseCase(LogoutParams(userId: current.delegate.uid));
+    } catch (_) {}
+  }
+
+  /// TAS-548: keep the signed-in user in memory for this run, whether or
+  /// not «تذكرني» saved it (the marketing company scope reads it).
+  @override
+  void onChange(Change<AuthState> change) {
+    super.onChange(change);
+    final next = change.nextState;
+    if (next is AuthAuthenticated) {
+      CurrentSession.set(next.delegate);
+    } else if (next is AuthUnauthenticated) {
+      CurrentSession.clear();
+    }
   }
 
   @override
   Future<void> close() {
     _anonymousAuthSub?.cancel();
+    _authUserSub?.cancel();
     return super.close();
   }
 
@@ -82,15 +234,27 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         phoneNumber: event.phoneNumber,
         password: event.password,
         rememberMe: event.rememberMe,
+        mode: event.mode,
       ),
     );
 
     await result.fold(
       (failure) async {
+        if (failure is MfaRequiredFailure &&
+            failure.pendingDelegates.isNotEmpty) {
+          emit(
+            AuthMfaRequired(
+              challenge: failure,
+              rememberMe: event.rememberMe,
+            ),
+          );
+          return;
+        }
         emit(
           AuthError(
             message: failure.message,
             code: failure is AuthFailure ? failure.code : null,
+            deviceMismatch: failure is DeviceMismatchFailure ? failure : null,
           ),
         );
       },
@@ -150,6 +314,49 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(const AuthUnauthenticated(fromLogout: true));
   }
 
+  Future<void> _onMfaVerified(
+    MfaVerified event,
+    Emitter<AuthState> emit,
+  ) async {
+    final pending = state;
+    if (pending is! AuthMfaRequired) return;
+    final pendingDelegates = pending.challenge.pendingDelegates;
+    // TAS-314: the pending profile may be the email-only placeholder; now
+    // that the user is signed in, load the full profile.
+    final resolved = await loginUseCase.resolveSignedInStaff(
+      pendingDelegates.first.phoneNumber,
+      pendingDelegates,
+    );
+    final delegates = resolved.fold((_) => null, (d) => d);
+    if (delegates == null) {
+      await _signOutIncompleteSession();
+      final failure = resolved.fold((f) => f, (_) => null);
+      emit(
+        AuthError(
+          message: failure?.message ?? '',
+          code: failure is AuthFailure ? failure.code : null,
+        ),
+      );
+      return;
+    }
+    _explicitLogout = false;
+    await cacheAllDelegatesUseCase(delegates);
+    await _continueAfterCredentials(
+      delegates: delegates,
+      rememberMe: pending.rememberMe,
+      emit: emit,
+    );
+  }
+
+  Future<void> _onMfaCancelled(
+    MfaCancelled event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (state is! AuthMfaRequired) return;
+    await _signOutIncompleteSession();
+    emit(const AuthUnauthenticated(fromLogout: true));
+  }
+
   Future<void> _signOutIncompleteSession() async {
     _explicitLogout = true;
     try {
@@ -185,16 +392,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         await cacheDelegateUseCase(delegate);
       }
 
-      final deviceCheck = await DeviceBindingService.verifyOrBindDevice(
-        delegate: delegate,
-      );
-      if (deviceCheck.isMismatched) {
+      final device = await deviceCheck(delegate);
+      if (device.isMismatched) {
         emit(
           AuthDeviceMismatchState(
             delegate: delegate,
-            boundDeviceModel: deviceCheck.boundDeviceModel,
-            currentDeviceModel: deviceCheck.currentDeviceModel,
-            message: deviceCheck.message ?? 'هذا الحساب مقترن بجهاز آخر',
+            boundDeviceModel: device.boundDeviceModel,
+            currentDeviceModel: device.currentDeviceModel,
+            message: device.message ?? 'هذا الحساب مقترن بجهاز آخر',
           ),
         );
         return;
@@ -207,6 +412,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       ).ignore();
 
       emit(AuthAuthenticated(delegate: delegate));
+    _startHoldWatch(delegate);
       return;
     }
 
@@ -264,53 +470,138 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(const AuthUnauthenticated(fromLogout: true));
       return;
     }
+    final gen = ++_autoLoginGen;
     emit(AuthLoading());
     if (isAnonymousSession?.call() == true) {
       await _signOutAnonymousSession(emit);
       return;
     }
+    if (debugStallActive) {
+      // DEV-only (?debugStall=1): hang auto-login so the splash stall UI can
+      // be exercised. Compiled out of prod (AppEnv.isDev is const false).
+      await Completer<void>().future;
+    }
+    Delegate? cached;
+    final _AutoLoginDecision decision;
+    try {
+      decision = await _resolveAutoLogin(
+        (d) => cached = d,
+        gen,
+      ).timeout(autoLoginTimeout);
+    } on TimeoutException {
+      if (gen != _autoLoginGen) return;
+      // Network hang: never log out or unbind on a timeout. Keep the cached
+      // session if we have one; otherwise send the user to login.
+      final d = cached;
+      if (d != null && _delegateSessionBlockedOnWeb(d)) {
+        try {
+          await logoutUseCase(const LogoutParams());
+        } catch (_) {}
+        emit(
+          const AuthUnauthenticated(
+            message: WebRuntimePolicy.delegateLoginWebMessage,
+          ),
+        );
+        return;
+      }
+      emit(
+        d != null
+            ? AuthAuthenticated(delegate: d)
+            : const AuthUnauthenticated(),
+      );
+      if (d != null) _startHoldWatch(d);
+      return;
+    }
+    if (gen != _autoLoginGen) return;
+    if (decision.logout) {
+      await logoutUseCase(const LogoutParams());
+    }
+    emit(decision.state);
+    final authed = decision.state;
+    if (authed is AuthAuthenticated) _startHoldWatch(authed.delegate);
+  }
+
+  Future<void> _onAutoLoginCancelled(
+    AutoLoginCancelled event,
+    Emitter<AuthState> emit,
+  ) async {
+    _autoLoginGen++; // any in-flight auto-login result is now ignored
+    try {
+      await logoutUseCase(const LogoutParams());
+    } catch (_) {}
+    emit(const AuthUnauthenticated());
+  }
+
+  /// Overall cap on auto-login (cache read + session check + device check).
+  static Duration autoLoginTimeout = const Duration(seconds: 10);
+
+  /// Computes the auto-login outcome without emitting or logging out, so a
+  /// late result after [autoLoginTimeout] has no side effects.
+  Future<_AutoLoginDecision> _resolveAutoLogin(
+    void Function(Delegate) onCached,
+    int gen,
+  ) async {
     final result = await checkAutoLoginUseCase(NoParams());
+    final delegate = result.fold((_) => null, (d) => d);
+    if (delegate == null) {
+      return const _AutoLoginDecision(AuthUnauthenticated());
+    }
+    // A cached delegate session must not land on /home in the web build.
+    // Device binding is bypassed on web, so reject the role here and sign out.
+    if (_delegateSessionBlockedOnWeb(delegate)) {
+      return const _AutoLoginDecision(
+        AuthUnauthenticated(message: WebRuntimePolicy.delegateLoginWebMessage),
+        logout: true,
+      );
+    }
+    onCached(delegate);
 
-    await result.fold(
-      (failure) async {
-        emit(const AuthUnauthenticated());
-      },
-      (delegate) async {
-        if (delegate != null) {
-          // 1. فحص إبطال الجلسة أو الخروج الإجباري من الإدارة
-          final sessionCheck =
-              await SessionManagementService.checkSessionStatus(
-                delegate: delegate,
-              );
-          if (!sessionCheck.isValid) {
-            await logoutUseCase(const LogoutParams());
-            emit(AuthUnauthenticated(message: sessionCheck.reason));
-            return;
-          }
+    // 0. A cached session with no Firebase user can read nothing and every
+    // write is permission-denied (TAS-286). Send them to sign in again.
+    // TAS-300: staff too (a company supervisor hit «خطأ في الصلاحيات» on
+    // photo permissions with an empty list): every staff account signs in to
+    // Firebase with email + password, so a missing user is a lost session.
+    final check = hasAuthUser;
+    if (check != null && !await check()) {
+      return _AutoLoginDecision(
+        AuthUnauthenticated(message: sessionLostMessageFor(delegate.role)),
+        logout: true,
+      );
+    }
 
-          // 2. فحص بصمة الجهاز للتسجيل التلقائي
-          final deviceCheck = await DeviceBindingService.verifyOrBindDevice(
-            delegate: delegate,
-          );
-          if (deviceCheck.isMismatched) {
-            await logoutUseCase(const LogoutParams());
-            emit(
-              AuthDeviceMismatchState(
-                delegate: delegate,
-                boundDeviceModel: deviceCheck.boundDeviceModel,
-                currentDeviceModel: deviceCheck.currentDeviceModel,
-                message: deviceCheck.message ?? 'هذا الحساب مقترن بجهاز آخر',
-              ),
-            );
-            return;
-          }
+    // 1. فحص إبطال الجلسة أو الخروج الإجباري من الإدارة
+    final session = await sessionCheck(delegate);
+    if (!session.isValid) {
+      return _AutoLoginDecision(
+        AuthUnauthenticated(
+          message: session.reason,
+          messageKind: session.messageKind,
+          detail: session.adminReason,
+        ),
+        logout: true,
+      );
+    }
 
-          emit(AuthAuthenticated(delegate: delegate));
-        } else {
-          emit(const AuthUnauthenticated());
-        }
-      },
-    );
+    // 2. فحص بصمة الجهاز للتسجيل التلقائي
+    // A stale (timed-out, cancelled or restarted) run must not touch the
+    // device binding.
+    if (gen != _autoLoginGen) {
+      return _AutoLoginDecision(AuthAuthenticated(delegate: delegate));
+    }
+    final device = await deviceCheck(delegate);
+    if (device.isMismatched) {
+      return _AutoLoginDecision(
+        AuthDeviceMismatchState(
+          delegate: delegate,
+          boundDeviceModel: device.boundDeviceModel,
+          currentDeviceModel: device.currentDeviceModel,
+          message: device.message ?? 'هذا الحساب مقترن بجهاز آخر',
+        ),
+        logout: true,
+      );
+    }
+
+    return _AutoLoginDecision(AuthAuthenticated(delegate: delegate));
   }
 
   Future<void> _onLogoutRequested(
@@ -318,11 +609,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     _explicitLogout = true;
-    emit(AuthLoading());
+    // Emit first so widgets stop rendering signed-in streams, cancel
+    // registered Firestore listeners *before* signOut (M31 ce97cb3:
+    // leave_requests + users/{uid} were still denied ~3s after logout
+    // when we relied on dispose alone), then drop the FCM token while
+    // still signed in, then signOut.
+    emit(const AuthUnauthenticated(fromLogout: true));
+    try {
+      await FirestoreSessionSubscriptions.instance.cancelAll();
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 400));
     try {
       await logoutUseCase(LogoutParams(userId: event.userId));
     } catch (_) {}
-    emit(const AuthUnauthenticated(fromLogout: true));
   }
 
   Future<void> _onOrganizationSelected(
@@ -331,16 +630,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     final delegate = event.delegate;
     // التحقق من بصمة الجهاز عند اختيار المنظمة
-    final deviceCheck = await DeviceBindingService.verifyOrBindDevice(
-      delegate: delegate,
-    );
-    if (deviceCheck.isMismatched) {
+    final device = await deviceCheck(delegate);
+    if (device.isMismatched) {
       emit(
         AuthDeviceMismatchState(
           delegate: delegate,
-          boundDeviceModel: deviceCheck.boundDeviceModel,
-          currentDeviceModel: deviceCheck.currentDeviceModel,
-          message: deviceCheck.message ?? 'هذا الحساب مقترن بجهاز آخر',
+          boundDeviceModel: device.boundDeviceModel,
+          currentDeviceModel: device.currentDeviceModel,
+          message: device.message ?? 'هذا الحساب مقترن بجهاز آخر',
         ),
       );
       return;
@@ -358,5 +655,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     ).ignore();
 
     emit(AuthAuthenticated(delegate: delegate));
+    _startHoldWatch(delegate);
   }
+}
+
+bool _delegateSessionBlockedOnWeb(Delegate delegate) =>
+    WebRuntimePolicy.isWeb && delegate.role == UserRole.delegate;
+
+class _AutoLoginDecision {
+  final AuthState state;
+  final bool logout;
+  const _AutoLoginDecision(this.state, {this.logout = false});
 }

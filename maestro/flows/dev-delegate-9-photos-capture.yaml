@@ -1,0 +1,59 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 9: photo reports (months, grouping, photo
+# details, next / previous) and the capture screen up to the camera
+# (step 1: chain / permission / branch). Nothing is saved to the gallery,
+# shared or opened in Maps (those leave the app).
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- tapOn: "تقارير الصور(\\n.*)?"
+- extendedWaitUntil:
+    visible: ".*إجمالي الصور.*"
+    timeout: 30000
+
+# Months: back one, then back to the current one.
+- tapOn: "الشهر السابق"
+- extendedWaitUntil:
+    visible: "الشهر الحالي"
+    timeout: 15000
+- tapOn: "الشهر الحالي"
+- extendedWaitUntil:
+    notVisible: "الشهر الحالي"
+    timeout: 15000
+
+# Grouping.
+- tapOn: "حسب الفرع"
+- tapOn: "حسب التاريخ"
+
+# A photo's details, then the next one.
+- runFlow:
+    when:
+      visible: ".*فرع تجريبي DEV.*"
+    commands:
+      - tapOn:
+          text: ".*فرع تجريبي DEV.*ص|.*فرع تجريبي DEV.*م"
+          index: 0
+      - extendedWaitUntil:
+          visible: "حفظ الصورة|.*مشاركة.*"
+          timeout: 30000
+      - runFlow:
+          when:
+            visible: "الصورة التالية"
+          commands:
+            - tapOn: "الصورة التالية"
+      - tapOn: "رجوع|Back"
+
+# Capture screen from the home card.
+- tapOn: "الرئيسية(\\n.*)?"
+- scrollUntilVisible:
+    element: ".*تصوير العروض.*|.*ابدأ التصوير.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: ".*ابدأ التصوير.*|.*تصوير العروض.*"
+# TAS-561: the permission picker shows only with more than one permission;
+# with exactly one the screen opens on it («إذن التصوير: …»).
+- extendedWaitUntil:
+    visible: ".*اختر إذن التصوير.*|.*إذن التصوير: .*|.*لا توجد أذونات تصوير حاليًا.*"
+    timeout: 30000
+- tapOn: "رجوع|Back|إغلاق"

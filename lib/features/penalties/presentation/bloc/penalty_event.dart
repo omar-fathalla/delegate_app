@@ -26,15 +26,26 @@ class LoadDelegatePenaltiesEvent extends PenaltyEvent {
 
 class LoadCompanyPenaltiesEvent extends PenaltyEvent {
   final String companyId;
+  final String? organizationId;
 
-  const LoadCompanyPenaltiesEvent(this.companyId);
+  const LoadCompanyPenaltiesEvent(this.companyId, {this.organizationId});
 
   @override
-  List<Object?> get props => [companyId];
+  List<Object?> get props => [companyId, organizationId];
 }
 
 class LoadAllPenaltiesEvent extends PenaltyEvent {
   const LoadAllPenaltiesEvent();
+}
+
+/// Penalties issued to [user] (a staff member such as HR), never anyone else's.
+class LoadOwnPenaltiesEvent extends PenaltyEvent {
+  final Delegate user;
+
+  const LoadOwnPenaltiesEvent(this.user);
+
+  @override
+  List<Object?> get props => [user.uid, user.companyUID, user.phoneNumber];
 }
 
 class CreatePenaltyRequestedEvent extends PenaltyEvent {
@@ -89,3 +100,23 @@ class UpdatePenaltyRequestedEvent extends PenaltyEvent {
   List<Object?> get props => [penalty, newEvidenceFilesToUpload];
 }
 
+
+/// TAS-365: what a respondToPenalty call does.
+enum PenaltyResponseAction { acknowledge, dispute, upholdDispute, cancelPenalty }
+
+/// TAS-365: the delegate acknowledges / disputes its penalty, or a super
+/// admin / chain admin decides a dispute.
+class RespondToPenaltyEvent extends PenaltyEvent {
+  final String penaltyId;
+  final PenaltyResponseAction action;
+  final String? reason;
+
+  const RespondToPenaltyEvent({
+    required this.penaltyId,
+    required this.action,
+    this.reason,
+  });
+
+  @override
+  List<Object?> get props => [penaltyId, action, reason];
+}

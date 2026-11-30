@@ -29,10 +29,11 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
 
   @override
   Future<Either<Failure, List<PenaltyEntity>>> getCompanyPenalties(
-    String companyId,
-  ) async {
+    String companyId, {
+    String? organizationId,
+  }) async {
     try {
-      final list = await remoteDataSource.getCompanyPenalties(companyId);
+      final list = await remoteDataSource.getCompanyPenalties(companyId, organizationId: organizationId);
       return Right(list);
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
@@ -60,6 +61,26 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
       return Left(ServerFailure(e.message));
     } catch (_) {
       return const Left(ServerFailure('حدث خطأ أثناء جلب مخالفات المندوب.'));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<PenaltyEntity>>> getOwnPenalties({
+    required String uid,
+    required String companyId,
+    String? phoneNumber,
+  }) async {
+    try {
+      final list = await remoteDataSource.getOwnPenalties(
+        uid: uid,
+        companyId: companyId,
+        phoneNumber: phoneNumber,
+      );
+      return Right(list);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure('حدث خطأ أثناء جلب مخالفاتك.'));
     }
   }
 
@@ -98,6 +119,28 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
   }
 
   @override
+  Future<Either<Failure, String>> respondToPenalty({
+    required String penaltyId,
+    required String action,
+    String? reason,
+    String? decision,
+  }) async {
+    try {
+      final status = await remoteDataSource.respondToPenalty(
+        penaltyId: penaltyId,
+        action: action,
+        reason: reason,
+        decision: decision,
+      );
+      return Right(status);
+    } on ServerException catch (e) {
+      return Left(ServerFailure(e.message));
+    } catch (_) {
+      return const Left(ServerFailure('تعذر إرسال الرد على الجزاء. حاول تاني.'));
+    }
+  }
+
+  @override
   Future<Either<Failure, Unit>> deletePenalty(String penaltyId) async {
     try {
       await remoteDataSource.deletePenalty(penaltyId);
@@ -126,11 +169,13 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
   Future<Either<Failure, EvidenceFile>> uploadEvidenceFile({
     required File file,
     required String penaltyId,
+    required String companyId,
   }) async {
     try {
       final evidence = await remoteDataSource.uploadEvidenceFile(
         file: file,
         penaltyId: penaltyId,
+        companyId: companyId,
       );
       return Right(evidence);
     } on ServerException catch (e) {

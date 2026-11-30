@@ -1,0 +1,127 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-393 marketing journey 3/5: photo permissions (search, filter, pin,
+# branches dialog, field photos, supervisor dialog, edit dates) and the
+# Private Label tab (locked tools, read-only catalog).
+# Data: seed-fake-tas392-pp1 (approved, Fake Branch Alpha) + 2 field photos.
+- runFlow:
+    file: ../subflows/login-marketing.yaml
+
+- tapOn: "أذونات التصوير(\\n.*)?"
+- extendedWaitUntil:
+    visible: ".*Fake Company Alpha.*"
+    timeout: 60000
+
+# Search by company code, then clear.
+- tapOn: "البحث بكود الشركة أو اسم الشركة"
+- inputText: "FAKE"
+- extendedWaitUntil:
+    visible: ".*Fake Company Alpha.*"
+    timeout: 15000
+# «مسح البحث» drops the focus (marketing_permissions_screen.dart), so no
+# hideKeyboard: with no keyboard open it is a back press and leaves the app on
+# Android (TAS-552 run on the M31).
+- tapOn: "مسح البحث"
+
+# Department filter: pick «marketing», pin it, unpin it, back to all.
+- tapOn: "كل الأقسام"
+- extendedWaitUntil:
+    visible: "تصفية وتثبيت الأقسام"
+    timeout: 15000
+- tapOn: "معلبات"
+- tapOn: "تطبيق.*"
+- extendedWaitUntil:
+    visible: "معلبات"
+    timeout: 15000
+- tapOn: "تثبيت الفلتر"
+- extendedWaitUntil:
+    visible: "إلغاء تثبيت الفلتر"
+    timeout: 15000
+- tapOn: "إلغاء تثبيت الفلتر"
+- tapOn: "معلبات"
+- extendedWaitUntil:
+    visible: "تصفية وتثبيت الأقسام"
+    timeout: 15000
+- tapOn:
+    text: "كل الأقسام"
+    index: 1
+- tapOn: "عرض كل الأقسام"
+
+# TAS-552: every step below works on the seed permission (pp1) by its ids:
+# the list shows the newest first, and another approved permission on Fake
+# Company Alpha (a sweep's, with no photos) can come before it.
+- scrollUntilVisible:
+    element:
+      id: "permission_photos_seed-fake-tas392-pp1"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+
+# Approved branches dialog.
+- tapOn:
+    id: "permission_branches_seed-fake-tas392-pp1"
+- extendedWaitUntil:
+    visible: ".*الفروع المعتمدة.*"
+    timeout: 15000
+- tapOn: "إغلاق"
+
+# Field photos of the permission.
+- tapOn:
+    id: "permission_photos_seed-fake-tas392-pp1"
+- extendedWaitUntil:
+    visible: ".*تقارير الصور.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Fake Delegate alpha 1.*"
+    timeout: 30000
+- tapOn: "رجوع|Back"
+
+# Company supervisor dialog. Back from the photos the list keeps its place;
+# bring the card back into view in case it moved.
+- scrollUntilVisible:
+    element:
+      id: "permission_call_seed-fake-tas392-pp1"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "permission_call_seed-fake-tas392-pp1"
+- extendedWaitUntil:
+    visible: ".*مشرف.*"
+    timeout: 30000
+- tapOn: "إغلاق"
+
+# Edit dates: open and cancel (marketing may edit dates only).
+- tapOn:
+    id: "permission_menu_seed-fake-tas392-pp1"
+- tapOn: "تعديل المدة"
+- extendedWaitUntil:
+    visible: "تعديل مدة إذن التصوير"
+    timeout: 15000
+- tapOn: "إلغاء"
+
+# Private Label: a locked tool explains why; the catalog opens read-only.
+- extendedWaitUntil:
+    notVisible: "تعديل مدة إذن التصوير"
+    timeout: 15000
+# TAS-403: the search field no longer takes focus back after a dialog, so
+# the bottom bar is reachable without hideKeyboard.
+- tapOn: "Private Label\\n.*"
+- extendedWaitUntil:
+    visible: "الأدوات"
+    timeout: 30000
+- tapOn: "Private Label Audit(\\n.*)*"
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تتطلب صلاحية خاصة.*"
+- scrollUntilVisible:
+    element: "Private Label Catalog(\\n.*)*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Private Label Catalog(\\n.*)*"
+- extendedWaitUntil:
+    visible: ".*وضع العرض فقط.*"
+    timeout: 30000
+- assertNotVisible: ".*إضافة منتج.*"
+- tapOn: "رجوع|Back"

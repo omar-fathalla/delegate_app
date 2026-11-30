@@ -1,5 +1,9 @@
+import 'package:delegate_app/core/time/cairo_clock.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
+import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
@@ -9,12 +13,59 @@ import '../models/delegate_tracking_session_model.dart';
 import '../../domain/entities/delegate_tracking_session.dart';
 import '../../domain/entities/tracking_breadcrumb.dart';
 import '../models/tracking_breadcrumb_model.dart';
+import 'package:delegate_app/core/security/delegate_identity.dart';
+
+/// TAS-82: breadcrumbs are fetched newest-first (so `limit` keeps the most
+/// recent points) and drawn oldest-first; this flips a newest-first page.
+List<TrackingBreadcrumb> latestBreadcrumbsInOrder(
+  List<TrackingBreadcrumb> newestFirst,
+) =>
+    newestFirst.reversed.toList(growable: false);
 
 class DelegateTrackingService {
   final FirebaseFirestore _firestore;
 
-  DelegateTrackingService({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+  /// Signed-in user, for `createdBy` / `delegateUid` on alerts and audit
+  /// logs (TAS-71). Null only in tests without Firebase; the session's
+  /// delegate id is used then.
+  final FirebaseAuth? _auth;
+
+  DelegateTrackingService({FirebaseFirestore? firestore, FirebaseAuth? auth})
+      : _firestore = firestore ?? FirebaseFirestore.instance,
+        _auth = auth;
+
+  String _writerUid(DelegateTrackingSession session) {
+    try {
+      // TAS-28: delegateId claim (same as the uid for today's tokens).
+      return DelegateIdentity.current(_auth ?? FirebaseAuth.instance) ??
+          session.delegateId;
+    } catch (_) {
+      // No Firebase app (unit tests).
+      return session.delegateId;
+    }
+  }
+
+  /// Audit log write that can never abort the location update around it.
+  /// The rules need `delegateUid` (== auth uid) and company/org ids so the
+  /// company's supervisors can read it (TAS-71).
+  Future<void> _addAuditLog(
+    DelegateTrackingSession session,
+    Map<String, dynamic> fields,
+  ) async {
+    try {
+      await _auditLogsCollection.add({
+        ...fields,
+        'delegateUid': _writerUid(session),
+        'delegateId': session.delegateId,
+        'companyUID': session.companyId,
+        'companyId': session.companyId,
+        'organizationUID': session.organizationId,
+        'organizationId': session.organizationId,
+      });
+    } catch (e) {
+      debugPrint('security audit log failed (${fields['action']}): $e');
+    }
+  }
 
   CollectionReference<Map<String, dynamic>> get _trackingCollection =>
       _firestore.collection('delegate_tracking');
@@ -33,15 +84,29 @@ class DelegateTrackingService {
     Query<Map<String, dynamic>> query = _trackingCollection;
 
     if (companyId != null && companyId.isNotEmpty) {
-      query = query.where('companyId', isEqualTo: companyId);
+      query = query.where('companyUID', isEqualTo: companyId);
     } else if (organizationId != null && organizationId.isNotEmpty) {
       query = query.where('organizationId', isEqualTo: organizationId);
     }
 
     return query.snapshots().map((snapshot) {
-      return snapshot.docs
-          .map((doc) => DelegateTrackingSessionModel.fromFirestore(doc))
+      // TAS-48: staff screens show the server verdict when it exists.
+      final sessions = snapshot.docs
+          .map((doc) =>
+              DelegateTrackingSessionModel.fromFirestore(doc).preferServerVerdict())
           .toList();
+      // Dual-layer company isolation (AGENTS.md): query + in-memory guard.
+      if (companyId != null && companyId.isNotEmpty) {
+        return sessions
+            .where((s) => s.companyId == companyId)
+            .toList(growable: false);
+      }
+      if (organizationId != null && organizationId.isNotEmpty) {
+        return sessions
+            .where((s) => s.organizationId == organizationId)
+            .toList(growable: false);
+      }
+      return sessions;
     });
   }
 
@@ -145,8 +210,10 @@ class DelegateTrackingService {
       final isInside = distance <= (geofenceRadius + 50.0);
 
       final sessionDoc = await _trackingCollection.doc(delegateId).get();
-      final bool previousEnabled =
-          sessionDoc.exists ? (sessionDoc.data()?['isTrackingEnabled'] == true) : false;
+      // TAS-364: a new shift always starts enabled. The supervisor's switch
+      // (toggleTracking) pauses one shift; a check-out never turns it off,
+      // so an old `false` from the previous shift no longer stops tracking.
+      const bool previousEnabled = true;
       final existingAvatar = sessionDoc.data()?['avatarUrl']?.toString();
       final effectiveAvatar = (avatarUrl != null && avatarUrl.isNotEmpty)
           ? avatarUrl
@@ -185,6 +252,7 @@ class DelegateTrackingService {
         'companyUID': companyId,
         'organizationId': organizationId,
         'organizationUID': organizationId,
+        'checkOutTime': FieldValue.delete(),
       }, SetOptions(merge: true));
 
       // تسجيل أول نقطة مسار (First Breadcrumb)
@@ -201,9 +269,13 @@ class DelegateTrackingService {
           'distanceMeters': distance,
           'isInside': isInside,
         });
-      } catch (_) {}
-    } catch (e) {
-      debugPrint('Error initializing tracking session: $e');
+      } catch (e, st) {
+        debugPrint(
+          'DelegateTrackingService: failed writing first breadcrumb: $e\n$st',
+        );
+      }
+    } catch (e, st) {
+      debugPrint('DelegateTrackingService: error initializing session: $e\n$st');
     }
   }
 
@@ -233,19 +305,17 @@ class DelegateTrackingService {
         await _sendGeofenceNotification(
           title: '🚨 تحذير أمني: رصد موقع وهمي (Mock Location)',
           body:
-              'تم رصد استخدام برنامج تزييف موقع (Fake GPS) بواسطة المندوب ${session.delegateName} في فرع (${session.branchName}).',
+              'تم رصد استخدام برنامج تزييف موقع (Fake GPS) بواسطة المندوب ${session.delegateName} في فرع (${BranchDisplayCache.instance.displayName(session.branchName)}).',
           type: 'mock_location_alert',
           session: session,
           breachDistance: 0,
         );
 
-        await _auditLogsCollection.add({
+        await _addAuditLog(session, {
           'action': 'mock_location_detected_during_tracking',
           'type': 'security_violation',
-          'delegateId': session.delegateId,
           'delegateName': session.delegateName,
           'delegatePhone': session.delegatePhone,
-          'companyId': session.companyId,
           'branchName': session.branchName,
           'latitude': currentLat,
           'longitude': currentLng,
@@ -314,20 +384,17 @@ class DelegateTrackingService {
           await _sendGeofenceNotification(
             title: '⚠️ تنبيه خروج مؤكد عن نطاق الفرع',
             body:
-                'المندوب ${session.delegateName} تجاوز نطاق فرع (${session.branchName}) بـ $breachMeters متر ومستمر خارج النطاق منذ $timeStr.',
+                'المندوب ${session.delegateName} تجاوز نطاق فرع (${BranchDisplayCache.instance.displayName(session.branchName)}) بـ $breachMeters متر ومستمر خارج النطاق منذ $timeStr.',
             type: 'geofence_breach',
             session: session,
             breachDistance: breachMeters,
           );
 
-          await _auditLogsCollection.add({
+          await _addAuditLog(session, {
             'action': 'confirmed_geofence_breach_after_grace',
             'type': 'geofence_violation',
-            'delegateId': session.delegateId,
             'delegateName': session.delegateName,
             'delegatePhone': session.delegatePhone,
-            'companyId': session.companyId,
-            'organizationId': session.organizationId,
             'branchName': session.branchName,
             'geofenceRadius': session.geofenceRadius,
             'breachDistanceMeters': breachMeters,
@@ -361,7 +428,7 @@ class DelegateTrackingService {
           await _sendGeofenceNotification(
             title: '🟢 عودة المندوب لنطاق الفرع',
             body:
-                'عاد المندوب ${session.delegateName} إلى داخل نطاق فرع (${session.branchName}) في تمام الساعة $timeStr.',
+                'عاد المندوب ${session.delegateName} إلى داخل نطاق فرع (${BranchDisplayCache.instance.displayName(session.branchName)}) في تمام الساعة $timeStr.',
             type: 'geofence_return',
             session: session,
             breachDistance: 0,
@@ -396,6 +463,8 @@ class DelegateTrackingService {
           'batteryLevel': ?batteryLevel,
           'distanceMeters': distance,
           'isInside': isNowInside,
+          // TAS-364: the phone's own flag on every point (real detection: TAS-372).
+          if (isMocked) 'isMocked': true,
         });
       } catch (err) {
         debugPrint('Error recording breadcrumb: $err');
@@ -410,15 +479,18 @@ class DelegateTrackingService {
     required String delegateId,
     int limit = 200,
   }) {
+    // TAS-82: newest [limit] points, returned oldest→newest for drawing the
+    // trail. Ascending + limit returned the *first* points of the day, so the
+    // map showed where the delegate started, not where they are now.
     return _trackingCollection
         .doc(delegateId)
         .collection('breadcrumbs')
-        .orderBy('timestamp', descending: false)
+        .orderBy('timestamp', descending: true)
         .limit(limit)
         .snapshots()
-        .map((snap) => snap.docs
+        .map((snap) => latestBreadcrumbsInOrder(snap.docs
             .map((doc) => TrackingBreadcrumbModel.fromFirestore(doc))
-            .toList());
+            .toList()));
   }
 
   /// 4.2 جلب مسار تحرك المندوب لليوم
@@ -427,16 +499,17 @@ class DelegateTrackingService {
     int limit = 300,
   }) async {
     try {
+      // TAS-82: newest [limit] points, oldest→newest (see streamBreadcrumbs).
       final snap = await _trackingCollection
           .doc(delegateId)
           .collection('breadcrumbs')
-          .orderBy('timestamp', descending: false)
+          .orderBy('timestamp', descending: true)
           .limit(limit)
           .get();
 
-      return snap.docs
+      return latestBreadcrumbsInOrder(snap.docs
           .map((doc) => TrackingBreadcrumbModel.fromFirestore(doc))
-          .toList();
+          .toList());
     } catch (e) {
       debugPrint('Error fetching breadcrumbs: $e');
       return [];
@@ -516,7 +589,11 @@ class DelegateTrackingService {
         'currentStatus': 'offline',
         'lastOfflineAt': FieldValue.serverTimestamp(),
       });
-    } catch (_) {}
+    } catch (e, st) {
+      debugPrint(
+        'DelegateTrackingService: failed marking delegate offline: $e\n$st',
+      );
+    }
   }
 
   /// 6. تخزين مسارات الـ GPS محلياً أثناء انقطاع الإنترنت (Offline Breadcrumbs)
@@ -536,7 +613,11 @@ class DelegateTrackingService {
         existing.removeRange(0, existing.length - 100);
       }
       await prefs.setStringList(key, existing);
-    } catch (_) {}
+    } catch (e, st) {
+      debugPrint(
+        'DelegateTrackingService: failed recording offline breadcrumb: $e\n$st',
+      );
+    }
   }
 
   /// 7. مزامنة البيانات والمسار المسجل أثناء انقطاع النت فور استعادة الاتصال
@@ -593,7 +674,7 @@ class DelegateTrackingService {
         await _sendGeofenceNotification(
           title: '⚠️ تنبيه خروج موثق (أثناء انقطاع الاتصال)',
           body:
-              'تم رصد مغادرة المندوب ${session.delegateName} لنطاق فرع (${session.branchName}) أثناء انقطاع النت (وقت الخروج: $breachTimeStr).',
+              'تم رصد مغادرة المندوب ${session.delegateName} لنطاق فرع (${BranchDisplayCache.instance.displayName(session.branchName)}) أثناء انقطاع النت (وقت الخروج: $breachTimeStr).',
           type: 'geofence_breach_offline_sync',
           session: session,
           breachDistance: (maxBreachDistance - session.geofenceRadius).toInt(),
@@ -614,51 +695,25 @@ class DelegateTrackingService {
   }) async {
     try {
       final now = DateTime.now();
-
-      // 1. إرسال للمشرفين المباشرين لشركة المندوب
-      if (session.companyId.isNotEmpty) {
-        final supervisorSnap = await _firestore
-            .collection('users')
-            .where('companyUID', isEqualTo: session.companyId)
-            .get();
-
-        for (final doc in supervisorSnap.docs) {
-          final data = doc.data();
-          final role = (data['role'] ?? '').toString().toLowerCase();
-          final pos = (data['position'] ?? '').toString().toLowerCase();
-
-          if (role.contains('admin') ||
-              role.contains('supervisor') ||
-              pos.contains('supervisor')) {
-            await _notificationsCollection.add({
-              'title': title,
-              'body': body,
-              'type': type,
-              'delegateUid': doc.id,
-              'companyId': session.companyId,
-              'organizationId': session.organizationId,
-              'targetDelegateId': session.delegateId,
-              'targetDelegateName': session.delegateName,
-              'targetDelegatePhone': session.delegatePhone,
-              'branchName': session.branchName,
-              'breachDistanceMeters': breachDistance,
-              'isRead': false,
-              'read': false,
-              'createdAt': Timestamp.fromDate(now),
-              'deletedBy': <String>[],
-            });
-          }
-        }
+      // TAS-71: a delegate cannot list `users` under the rules, so the
+      // per-supervisor fan-out is gone. One `supervisor_<companyUID>`
+      // broadcast is what the supervisor inbox reads; the create rule needs
+      // `createdBy` == auth uid and the delegate's own company.
+      if (session.companyId.isEmpty) {
+        debugPrint('geofence alert skipped ($type): session has no company');
+        return;
       }
 
-      // 2. إرسال لبث المشرفين العام للشركة
       await _notificationsCollection.add({
         'title': title,
         'body': body,
         'type': type,
         'delegateUid': 'supervisor_${session.companyId}',
+        'createdBy': _writerUid(session),
         'companyId': session.companyId,
+        'companyUID': session.companyId,
         'organizationId': session.organizationId,
+        'organizationUID': session.organizationId,
         'targetDelegateId': session.delegateId,
         'targetDelegateName': session.delegateName,
         'targetDelegatePhone': session.delegatePhone,
@@ -666,7 +721,7 @@ class DelegateTrackingService {
         'breachDistanceMeters': breachDistance,
         'isRead': false,
         'read': false,
-        'createdAt': Timestamp.fromDate(now),
+        'createdAt': FieldValue.serverTimestamp(),
         'deletedBy': <String>[],
       });
     } catch (e) {
@@ -680,9 +735,8 @@ class DelegateTrackingService {
     required String? organizationId,
   }) async {
     try {
-      final now = DateTime.now();
-      final startOfDay = DateTime(now.year, now.month, now.day);
-      final endOfDay = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
+      CairoClock.ensureInitialized();
+      final nowUtc = DateTime.now().toUtc();
 
       // جلب الفروع للحصول على إحداثياتها ونصف قطر الزون
       final branchesSnap = await _firestore.collection('branches').get();
@@ -748,10 +802,9 @@ class DelegateTrackingService {
           logTime = DateTime.tryParse(data['createdAt'].toString());
         }
 
-        if (logTime != null) {
-          if (logTime.isBefore(startOfDay) || logTime.isAfter(endOfDay)) {
-            continue;
-          }
+        if (logTime != null &&
+            !CairoClock.isSameCairoCalendarDay(logTime, nowUtc)) {
+          continue;
         }
 
         if (type == 'check_out') {
@@ -864,7 +917,11 @@ class DelegateTrackingService {
                 }
               }
             }
-          } catch (_) {}
+          } catch (e, st) {
+            debugPrint(
+              'DelegateTrackingService: populate nested delegate lookup failed: $e\n$st',
+            );
+          }
 
           if (name.isEmpty || phone.isEmpty || avatarUrl.isEmpty) {
             try {
@@ -879,7 +936,11 @@ class DelegateTrackingService {
               if (avatarUrl.isEmpty) {
                 avatarUrl = extractPhotoUrl(userData);
               }
-            } catch (_) {}
+            } catch (e, st) {
+              debugPrint(
+                'DelegateTrackingService: populate users lookup failed: $e\n$st',
+              );
+            }
           }
         }
         if (name.isEmpty) name = 'مندوب';
@@ -889,11 +950,13 @@ class DelegateTrackingService {
             ? checkInTs.toDate()
             : (checkInTs is String ? DateTime.tryParse(checkInTs) : null);
 
-        // إذا كان المندوب قد انصرف أو انتهت ورديته (9 ساعات كاملة)، لا نضيفه للمتابعة الحية
+        // إذا كان المندوب قد انصرف أو انتهت ورديته (11.5 ساعة كاملة)، لا نضيفه للمتابعة الحية
         final outTime = latestCheckOuts[delegateId];
         if (checkInTime != null) {
           if (outTime != null && outTime.isAfter(checkInTime)) continue;
-          if (now.difference(checkInTime) >= const Duration(hours: 9)) continue;
+          if (nowUtc.difference(checkInTime.toUtc()) >= kAttendanceAutoCloseAfter) {
+            continue;
+          }
         }
 
         await initializeTrackingSession(
@@ -910,11 +973,13 @@ class DelegateTrackingService {
           geofenceRadius: geofenceRadius,
           currentLat: currentLat,
           currentLng: currentLng,
-          checkInTime: checkInTime ?? now,
+          checkInTime: checkInTime ?? nowUtc,
         );
       }
-    } catch (e) {
-      debugPrint('Error populating today attendance to tracking: $e');
+    } catch (e, st) {
+      debugPrint(
+        'DelegateTrackingService: error populating today attendance: $e\n$st',
+      );
     }
   }
 
@@ -949,6 +1014,24 @@ class DelegateTrackingService {
         }
       }
     }
-    return '';
+    return storedPhotoPath(data);
   }
+}
+
+/// TAS-331: the delegate photo's Storage path (`profileImagePath`, or the
+/// personalPhoto entry's `documentPath`) when no URL is stored; '' if none.
+/// AppAvatar resolves it through the Storage rules.
+String storedPhotoPath(Map<String, dynamic> data) {
+  final top = data['profileImagePath'];
+  if (top is String && top.trim().isNotEmpty) return top.trim();
+  final docs = data['documents'];
+  if (docs is List) {
+    for (final doc in docs) {
+      if (doc is Map && doc['documentKey'] == 'personalPhoto') {
+        final p = doc['documentPath'];
+        if (p is String && p.trim().isNotEmpty) return p.trim();
+      }
+    }
+  }
+  return '';
 }

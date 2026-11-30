@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/tasks/domain/task_image_paths.dart';
 import 'package:equatable/equatable.dart';
 
 enum TaskPriority { high, medium, low }
@@ -22,6 +23,33 @@ class TaskEntity extends Equatable {
   completedBy; // If assigned to 'all', who completed it? (or just for standard tracking)
   final String? notes;
 
+  /// Download URL of the image the sender attached, if any.
+  final String? imageUrl;
+
+  /// Storage path of the first attached image (legacy single-image field).
+  /// Prefer [resolvedImagePaths] for display.
+  final String? imagePath;
+
+  /// Storage paths of all attached images (Phase 3, max [kMaxTaskImages]).
+  /// Empty on old documents that only have [imagePath].
+  final List<String> imagePaths;
+
+  /// Set when the sender edits the title, description or image.
+  final DateTime? editedAt;
+
+  /// TAS-368: the sender asked for a proof photo before «تم». Missing on old
+  /// tasks = false. The rules enforce it on shared-task completions.
+  final bool proofRequired;
+
+  /// Paths to show or edit, from [imagePaths] or the legacy [imagePath].
+  List<String> get resolvedImagePaths =>
+      resolveTaskImagePaths(imagePath: imagePath, imagePaths: imagePaths);
+
+  bool get hasImage =>
+      resolvedImagePaths.isNotEmpty ||
+      (imageUrl != null && imageUrl!.isNotEmpty);
+  bool get isEdited => editedAt != null;
+
   const TaskEntity({
     required this.uid,
     required this.title,
@@ -38,6 +66,11 @@ class TaskEntity extends Equatable {
     this.completedAt,
     this.completedBy,
     this.notes,
+    this.imageUrl,
+    this.imagePath,
+    this.imagePaths = const [],
+    this.editedAt,
+    this.proofRequired = false,
   });
 
   TaskEntity copyWith({
@@ -56,6 +89,13 @@ class TaskEntity extends Equatable {
     DateTime? completedAt,
     String? completedBy,
     String? notes,
+    String? imageUrl,
+    String? imagePath,
+    List<String>? imagePaths,
+    DateTime? editedAt,
+    bool? proofRequired,
+    bool clearImage = false,
+    bool clearImageUrl = false,
   }) {
     return TaskEntity(
       uid: uid ?? this.uid,
@@ -73,6 +113,13 @@ class TaskEntity extends Equatable {
       completedAt: completedAt ?? this.completedAt,
       completedBy: completedBy ?? this.completedBy,
       notes: notes ?? this.notes,
+      imageUrl: clearImage || clearImageUrl
+          ? null
+          : (imageUrl ?? this.imageUrl),
+      imagePath: clearImage ? null : (imagePath ?? this.imagePath),
+      imagePaths: clearImage ? const [] : (imagePaths ?? this.imagePaths),
+      editedAt: editedAt ?? this.editedAt,
+      proofRequired: proofRequired ?? this.proofRequired,
     );
   }
 
@@ -93,5 +140,10 @@ class TaskEntity extends Equatable {
     completedAt,
     completedBy,
     notes,
+    imageUrl,
+    imagePath,
+    imagePaths,
+    editedAt,
+    proofRequired,
   ];
 }

@@ -1,6 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// نافذة أمان مخصصة عند محاولة الدخول من جهاز غير مطابق لجهاز المندوب المعتمد
 class DeviceLockDialog extends StatefulWidget {
@@ -10,6 +19,15 @@ class DeviceLockDialog extends StatefulWidget {
   final Delegate? delegate;
   final bool requestAlreadyFiled;
 
+  /// TAS-457: who to call and since when, from delegateLoginV2.
+  final DeviceMismatchFailure? mismatch;
+
+  /// Opens the dialer (replaced in tests).
+  final Future<void> Function(Uri uri)? launch;
+
+  /// Clock for "waiting for X hours" (replaced in tests).
+  final DateTime Function()? now;
+
   const DeviceLockDialog({
     super.key,
     this.boundDeviceModel,
@@ -17,6 +35,9 @@ class DeviceLockDialog extends StatefulWidget {
     this.delegateName,
     this.delegate,
     this.requestAlreadyFiled = false,
+    this.mismatch,
+    this.launch,
+    this.now,
   });
 
   static Future<void> show(
@@ -26,8 +47,10 @@ class DeviceLockDialog extends StatefulWidget {
     String? delegateName,
     Delegate? delegate,
     bool requestAlreadyFiled = false,
+    DeviceMismatchFailure? mismatch,
   }) {
-    return showDialog<void>(
+    // TAS-349 (C-27): kit dialog transition.
+    return showTashilDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => DeviceLockDialog(
@@ -36,6 +59,7 @@ class DeviceLockDialog extends StatefulWidget {
         delegateName: delegateName,
         delegate: delegate,
         requestAlreadyFiled: requestAlreadyFiled,
+        mismatch: mismatch,
       ),
     );
   }
@@ -66,7 +90,9 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
       return;
     }
     if (widget.delegate != null && widget.delegate!.uid.isNotEmpty) {
-      final pending = await DeviceBindingService.hasPendingUnbindRequest(widget.delegate!.uid);
+      final pending = await DeviceBindingService.hasPendingUnbindRequest(
+        widget.delegate!.uid,
+      );
       if (mounted) {
         setState(() {
           _isPending = pending;
@@ -80,270 +106,240 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
     }
   }
 
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
+  void _closeWithSubmittedMessage() {
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final message = _l10n.deviceLockRequestSent;
+    Navigator.of(context).pop();
+    // TAS-349 (C-30): text only, styled by the theme like showTashilSnackBar
+    // (the dialog context is gone after pop, so the messenger is used).
+    scaffoldMessenger.removeCurrentSnackBar();
+    showTashilSnackBarOn(scaffoldMessenger, message);
+  }
+
   Future<void> _handleSendUnbindRequest() async {
+    // Idempotent with delegateLoginV2, which already upserts a pending
+    // unbind request on a device mismatch. If a request is already filed
+    // (or the dialog was opened from AuthError(device_mismatch) without a
+    // Delegate), just close and confirm — do not create a second doc.
     if (widget.delegate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر تحديد بيانات المندوب لإرسال الطلب')),
-      );
+      if (widget.requestAlreadyFiled || _isPending) {
+        _closeWithSubmittedMessage();
+        return;
+      }
+      showTashilSnackBar(context, _l10n.deviceLockCannotIdentifyDelegate);
       return;
     }
 
     setState(() => _isSubmitting = true);
     try {
-      final success = await DeviceBindingService.submitUnbindRequest(
+      await DeviceBindingService.submitUnbindRequest(
         delegate: widget.delegate!,
         currentDeviceModel: widget.currentDeviceModel,
       );
-
       if (!mounted) return;
-
-      final scaffoldMessenger = ScaffoldMessenger.of(context);
-      final primaryColor = Theme.of(context).colorScheme.primary;
-
-      // إغلاق النافذة المنبثقة تلقائياً فور إرسال الطلب كما طلب المستخدم
-      Navigator.of(context).pop();
-
-      final message = success
-          ? 'تم إرسال طلب فك الارتباط بنجاح، وسيتم فك الارتباط خلال 5 دقائق لتتمكن من تسجيل الدخول.'
-          : 'طلب فك الارتباط قيد المراجعة لدى الإدارة بالفعل، وسيتم فك الارتباط خلال 5 دقائق.';
-
-      scaffoldMessenger.showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(
-                success ? Icons.check_circle_rounded : Icons.hourglass_top_rounded,
-                color: Colors.white,
-                size: 22,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  message,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: primaryColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          duration: const Duration(seconds: 5),
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
-      );
-    } catch (e) {
+      _closeWithSubmittedMessage();
+    } catch (e, st) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('حدث خطأ أثناء إرسال الطلب: $e'),
-          backgroundColor: Theme.of(context).colorScheme.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
+      // TAS-467 review: a problem number for support, never the exception.
+      showTashilSnackBar(
+        context,
+        _l10n.deviceLockSendError(reportProblemCode(e, st, 'deviceUnbind')),
       );
     }
+  }
+
+  /// TAS-457: the supervisor's phone, or technical support when the server
+  /// sent none.
+  Future<void> _callSupervisor() async {
+    final phone = widget.mismatch?.supervisorPhone ?? '';
+    final number = phone.isNotEmpty
+        ? phone
+        : DeviceBindingService.technicalSupportPhone;
+    final uri = Uri.parse('tel:${number.replaceAll(RegExp(r'[^\d+]'), '')}');
+    final open =
+        widget.launch ??
+        (Uri u) async {
+          try {
+            await launchUrl(u);
+          } catch (_) {}
+        };
+    await open(uri);
+  }
+
+  /// Who to call and how long the request has waited (TAS-457).
+  Widget? _contactBlock(TextTheme tt, ColorScheme colorScheme) {
+    final m = widget.mismatch;
+    if (m == null) return null;
+    final lines = <String>[];
+    if (m.supervisorName.isNotEmpty) {
+      lines.add(_l10n.deviceLockSupervisorName(Bidi.auto(m.supervisorName)));
+    }
+    if (m.supervisorPhone.isNotEmpty) {
+      lines.add(_l10n.deviceLockSupervisorPhone(Bidi.ltr(m.supervisorPhone)));
+    }
+    final at = m.requestCreatedAtMs;
+    if (at != null) {
+      final hours = (widget.now?.call() ?? DateTime.now())
+          .difference(DateTime.fromMillisecondsSinceEpoch(at))
+          .inHours;
+      if (hours >= 1) lines.add(_l10n.deviceLockWaitingHours(hours));
+    }
+    final hasPhone = m.supervisorPhone.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final line in lines)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.xs),
+            child: Text(
+              line,
+              textAlign: TextAlign.center,
+              style: tt.bodyMedium?.copyWith(color: colorScheme.onSurface),
+            ),
+          ),
+        const SizedBox(height: TashilSpacing.sm),
+        OutlinedButton.icon(
+          key: const Key('device_lock_call'),
+          onPressed: _callSupervisor,
+          icon: const Icon(Icons.call_rounded),
+          label: Text(
+            hasPhone
+                ? _l10n.deviceLockCallSupervisor
+                : _l10n.deviceLockCallSupport,
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final boundModel = (widget.boundDeviceModel != null && widget.boundDeviceModel!.trim().isNotEmpty)
+    final boundModel =
+        (widget.boundDeviceModel != null &&
+            widget.boundDeviceModel!.trim().isNotEmpty)
         ? widget.boundDeviceModel!
         : 'جهاز معتمد سابق';
 
+    final tt = theme.textTheme;
+    final sem = theme.extension<TashilSemanticColors>();
+    // TAS-349: kit dialog shape and colours from the theme; the lock is a
+    // warning (not an error); text from the textTheme; theme buttons.
+    Widget deviceRow(
+      IconData icon,
+      Color iconColor,
+      String label,
+      String value,
+    ) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: iconColor, size: 18),
+            const SizedBox(width: TashilSpacing.sm),
+            Text(label, style: tt.labelLarge),
+          ],
+        ),
+        const SizedBox(height: TashilSpacing.xs),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 26),
+          child: Text(
+            value,
+            style: tt.bodyMedium?.copyWith(color: colorScheme.onSurface),
+          ),
+        ),
+      ],
+    );
+
     return PopScope(
-      canPop: true,
+      canPop: false,
       child: Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        elevation: 0,
-        backgroundColor: colorScheme.surfaceContainerHigh,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+        // TAS-457: the supervisor block makes it taller; scroll on short screens.
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(TashilSpacing.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // 1. Header Shield / Lock Icon
               Container(
-                width: 72,
-                height: 72,
+                padding: const EdgeInsets.all(TashilSpacing.lg),
                 decoration: BoxDecoration(
-                  color: colorScheme.errorContainer.withValues(alpha: 0.7),
+                  color: sem?.warningContainer ?? colorScheme.tertiaryContainer,
                   shape: BoxShape.circle,
-                  border: Border.all(color: colorScheme.error.withValues(alpha: 0.3), width: 1.5),
                 ),
                 child: Icon(
                   Icons.phonelink_lock_rounded,
-                  color: colorScheme.error,
-                  size: 38,
+                  color:
+                      sem?.onWarningContainer ??
+                      colorScheme.onTertiaryContainer,
+                  size: 36,
                 ),
               ),
-              const SizedBox(height: 18),
-
-              // 2. Title
+              const SizedBox(height: TashilSpacing.lg),
               Text(
-                'تنبيه أمان: الحساب مقترن بجهاز آخر',
+                _l10n.deviceLockTitle,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
+                style: tt.headlineSmall?.copyWith(color: colorScheme.onSurface),
               ),
-              const SizedBox(height: 10),
-
-              // 3. Explanation
+              const SizedBox(height: TashilSpacing.sm),
               Text(
                 'عزيزي المندوب، هذا الحساب مصرح له بالعمل فقط من خلال جهازك المعتمد المسجل مسبقاً لدى النظام.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
+                style: tt.bodyMedium?.copyWith(
                   color: colorScheme.onSurfaceVariant,
-                  height: 1.4,
                 ),
               ),
-              const SizedBox(height: 14),
-
-              // 4. Device Info Card
+              const SizedBox(height: TashilSpacing.md),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(TashilSpacing.md),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(TashilRadius.medium),
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Icon(Icons.check_circle_rounded, color: colorScheme.primary, size: 18),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'الجهاز المعتمد للحساب:',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                        ),
-                      ],
+                    deviceRow(
+                      Icons.check_circle_rounded,
+                      colorScheme.primary,
+                      'الجهاز المعتمد للحساب:',
+                      boundModel,
                     ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 26),
-                        child: Text(
-                          boundModel,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (widget.currentDeviceModel != null && widget.currentDeviceModel!.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Divider(height: 1, color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(Icons.cancel_rounded, color: colorScheme.error, size: 18),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'الجهاز الحالي المستخدم:',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(start: 26),
-                          child: Text(
-                            widget.currentDeviceModel!,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.error,
-                            ),
-                          ),
-                        ),
+                    if (widget.currentDeviceModel != null &&
+                        widget.currentDeviceModel!.isNotEmpty) ...[
+                      const Divider(height: TashilSpacing.lg),
+                      deviceRow(
+                        Icons.cancel_rounded,
+                        colorScheme.onSurfaceVariant,
+                        'الجهاز الحالي المستخدم:',
+                        widget.currentDeviceModel!,
                       ),
                     ],
                   ],
                 ),
               ),
-
-              const SizedBox(height: 14),
-
+              const SizedBox(height: TashilSpacing.md),
               Text(
                 'إذا قمت بتغيير هاتفك أو استبداله، يمكنك إرسال طلب لفك ارتباط جهازك القديم ليتم اعتماده من قِبل الإدارة.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
+                style: tt.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
-                  height: 1.4,
                 ),
               ),
-
-              const SizedBox(height: 18),
-
-              // 5. Action: Send Unbind Request OR Pending Status
+              if (_contactBlock(tt, colorScheme) case final block?) ...[
+                const SizedBox(height: TashilSpacing.md),
+                block,
+              ],
+              const SizedBox(height: TashilSpacing.lg),
+              // Mandatory unbind-request button (not dismissible).
               if (_isChecking)
                 const SizedBox(
                   height: 48,
-                  child: Center(child: CircularProgressIndicator.adaptive()),
-                )
-              else if (_isPending)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.hourglass_top_rounded, color: colorScheme.primary, size: 24),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'طلب فك الارتباط قيد المراجعة',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                color: colorScheme.onPrimaryContainer,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'تم استلام طلبك وبانتظار موافقة الإدارة. سيتم فك الارتباط خلال 5 دقائق لتتمكن من تسجيل الدخول.',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: colorScheme.onPrimaryContainer.withValues(alpha: 0.85),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: Center(child: LoadingIndicator(size: 32)),
                 )
               else
                 SizedBox(
@@ -351,33 +347,24 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
                   child: FilledButton.icon(
                     onPressed: _isSubmitting ? null : _handleSendUnbindRequest,
                     icon: _isSubmitting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.phonelink_erase_rounded, size: 20),
+                        : Icon(
+                            _isPending
+                                ? Icons.hourglass_top_rounded
+                                : Icons.phonelink_erase_rounded,
+                          ),
                     label: Text(
-                      _isSubmitting ? 'جاري إرسال الطلب...' : 'إرسال طلب لفك الارتباط',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      _isSubmitting
+                          ? _l10n.deviceLockSubmitting
+                          : (_isPending
+                                ? _l10n.deviceLockPendingUnbindButton
+                                : _l10n.deviceLockSendUnbindButton),
                     ),
                   ),
                 ),
-
-              const SizedBox(height: 8),
-
-              // 6. Close Button
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(
-                  'إغلاق',
-                  style: TextStyle(color: colorScheme.onSurfaceVariant),
-                ),
-              ),
             ],
           ),
         ),

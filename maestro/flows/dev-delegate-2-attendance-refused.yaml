@@ -1,0 +1,31 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 2/5: check-in far from the branch is refused.
+# The M31 sits ~178 km from br_dev_test (30.0444, 31.2357), so the app's
+# own geofence check refuses it before any server call. This is the app's
+# refusal, not delegateCheckIn's: the server path is covered by
+# dev-delegate-geo-checkin.yaml (emulator, geo fix) and the functions tests.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- tapOn: "الحضور(\\n.*)?"
+- extendedWaitUntil:
+    visible: ".*أنت خارج نطاق العمل.*"
+    timeout: 60000
+- assertVisible: ".*المسافة:.*"
+
+# The location spinner keeps the screen busy until the short snackbar is
+# gone; do not wait for it to settle, or the message is missed.
+- tapOn:
+    text: "تسجيل الحضور"
+    waitToSettleTimeoutMs: 500
+# The refusal snackbar is short and its timing on a real phone varies
+# (location fix first), so it is not asserted here (the emulator flow
+# dev-delegate-geo-same-day.yaml asserts the snackbar). The lasting proof:
+# the «outside» card stays and the delegate is still not checked in.
+- extendedWaitUntil:
+    visible: "تسجيل الحضور"
+    timeout: 30000
+- assertVisible: ".*أنت خارج نطاق العمل.*"
+# Still not checked in: the same button is there.
+- assertVisible: "تسجيل الحضور"

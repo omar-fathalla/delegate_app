@@ -2,12 +2,45 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import 'firestore_client_health.dart';
+
 /// Helper and extension providing Resilient Multi-Layered Firestore Architecture:
 /// 1. Server-First with smart timeout and graceful Cache-Fallback
 /// 2. Instant Cache Rendering (0 ms) with Live Background Synchronization (SWR)
 /// 3. Hard Refresh & Invalidation for Pull-to-Refresh triggers
 class FirestoreResilienceHelper {
   static const Duration defaultTimeout = Duration(seconds: 4);
+
+  /// Cache fallback is for timeouts and offline, not for security denials.
+  static bool isSecurityError(Object e) {
+    return e is FirebaseException &&
+        (e.code == 'permission-denied' || e.code == 'unauthenticated');
+  }
+
+  /// On web, Dart `.timeout` does not cancel the underlying JS `get`, so the
+  /// old "server get -> on timeout start a cache get" pattern left two watch
+  /// targets open on the same query. With many short-lived targets this
+  /// triggers the Firestore JS SDK race (INTERNAL ASSERTION FAILED ca9 -> b815)
+  /// that kills the client until reload. On web we therefore issue exactly one
+  /// `get` at a time: a single `serverAndCache` get (the SDK itself falls back
+  /// to cache when offline), and only after it has settled with an error do we
+  /// try the cache. Mobile behaviour is unchanged.
+  @visibleForTesting
+  static bool? debugIsWebOverride;
+
+  static bool get _isWeb => debugIsWebOverride ?? kIsWeb;
+
+  static Future<S> _webSingleGet<S>(Future<S> Function(GetOptions) get) async {
+    try {
+      return await get(const GetOptions(source: Source.serverAndCache));
+    } catch (e) {
+      if (isSecurityError(e)) rethrow;
+      if (FirestoreClientHealth.report(e)) rethrow; // dead client: don't retry
+      // The first get has settled (failed), so there is no overlap now.
+      debugPrint('FirestoreResilienceHelper(web): get failed ($e). Trying cache.');
+      return await get(const GetOptions(source: Source.cache));
+    }
+  }
 
   /// Executes a query trying the live server first.
   /// If the server doesn't respond within [timeout] or device is offline,
@@ -17,6 +50,7 @@ class FirestoreResilienceHelper {
     Duration timeout = defaultTimeout,
     bool forceServer = true,
   }) async {
+    if (_isWeb) return _webSingleGet<QuerySnapshot<T>>(query.get);
     if (forceServer) {
       try {
         final serverSnapshot = await query
@@ -24,10 +58,12 @@ class FirestoreResilienceHelper {
             .timeout(timeout);
         return serverSnapshot;
       } catch (e) {
+        if (isSecurityError(e)) rethrow;
         debugPrint('FirestoreResilienceHelper: Server query failed or timed out ($e). Falling back to local cache.');
         try {
           return await query.get(const GetOptions(source: Source.cache));
         } catch (cacheError) {
+          if (isSecurityError(cacheError)) rethrow;
           debugPrint('FirestoreResilienceHelper: Cache query failed ($cacheError). Attempting default serverAndCache.');
           return await query.get(const GetOptions(source: Source.serverAndCache));
         }
@@ -37,6 +73,7 @@ class FirestoreResilienceHelper {
       try {
         return await query.get(const GetOptions(source: Source.serverAndCache)).timeout(timeout);
       } catch (e) {
+        if (isSecurityError(e)) rethrow;
         return await query.get(const GetOptions(source: Source.cache));
       }
     }
@@ -48,16 +85,19 @@ class FirestoreResilienceHelper {
     Duration timeout = defaultTimeout,
     bool forceServer = true,
   }) async {
+    if (_isWeb) return _webSingleGet<DocumentSnapshot<T>>(docRef.get);
     if (forceServer) {
       try {
         return await docRef
             .get(const GetOptions(source: Source.server))
             .timeout(timeout);
       } catch (e) {
+        if (isSecurityError(e)) rethrow;
         debugPrint('FirestoreResilienceHelper: Server doc query failed ($e). Falling back to local cache.');
         try {
           return await docRef.get(const GetOptions(source: Source.cache));
         } catch (cacheError) {
+          if (isSecurityError(cacheError)) rethrow;
           return await docRef.get(const GetOptions(source: Source.serverAndCache));
         }
       }
@@ -65,6 +105,7 @@ class FirestoreResilienceHelper {
       try {
         return await docRef.get(const GetOptions(source: Source.serverAndCache)).timeout(timeout);
       } catch (e) {
+        if (isSecurityError(e)) rethrow;
         return await docRef.get(const GetOptions(source: Source.cache));
       }
     }
@@ -77,7 +118,12 @@ class FirestoreResilienceHelper {
     Query<T> query, {
     bool includeMetadataChanges = true,
   }) {
-    return query.snapshots(includeMetadataChanges: includeMetadataChanges);
+    return query
+        .snapshots(includeMetadataChanges: includeMetadataChanges)
+        .handleError((Object e, StackTrace st) {
+      FirestoreClientHealth.report(e);
+      Error.throwWithStackTrace(e, st);
+    });
   }
 }
 

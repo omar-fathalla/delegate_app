@@ -1,12 +1,26 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
+import 'package:delegate_app/core/org/org_scope.dart';
+import 'package:delegate_app/core/constants/cloud_functions.dart';
+import 'package:delegate_app/features/notifications/data/send_staff_notification_request.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// مركز بث وإرسال الإشعارات السحابية الشامل
 /// يتيح للسوبر أدمن والدعم الفني إرسال إشعارات فورية لجميع الأجهزة (Android & iOS)
 /// مع محاكي حي لشكل الإشعار وقوالب جاهزة للتحديثات والصيانة.
+/// Sent-log time for newest-first sorting; pending server timestamps first.
+@visibleForTesting
+DateTime sentAtOf(QueryDocumentSnapshot doc) {
+  final data = doc.data() as Map<String, dynamic>?;
+  final t = data?['createdAt'];
+  return t is Timestamp ? t.toDate() : DateTime(9999);
+}
+
 class SendNotificationScreen extends StatefulWidget {
   final Delegate senderDelegate;
   final bool showAppBar;
@@ -41,6 +55,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
   @override
   void initState() {
     super.initState();
+    // App update notices are for global staff only (TAS-268).
+    if (!_isGlobalSender) _selectedType = 'announcement';
     _tabController = TabController(length: 2, vsync: this);
     _titleController.addListener(_onTextChanged);
     _bodyController.addListener(_onTextChanged);
@@ -50,6 +66,17 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
   void _onTextChanged() {
     if (mounted) setState(() {});
   }
+
+  /// TAS-268: null for global staff (super admin / technical support);
+  /// otherwise the only organization this sender may target.
+  late final String? _orgScope = orgScopeFor(widget.senderDelegate);
+
+  // Decision 2026-11-23 (TAS-216): only super admin / technical support
+  // broadcast to the whole app; "all" from anyone else is their own scope
+  // (the callable resolves it to their company or organization).
+  bool get _isGlobalSender => _orgScope == null;
+  bool get _isCompanySender =>
+      widget.senderDelegate.companyUID.trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -64,15 +91,39 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
 
   Future<void> _fetchOrganizations() async {
     try {
-      final snap =
-          await FirebaseFirestore.instance.collection('organizations').get();
-      final orgs = snap.docs.map((doc) {
-        final data = doc.data();
-        return {
-          'uid': doc.id,
-          'name': data['name'] ?? data['title'] ?? doc.id,
-        };
-      }).toList();
+      final List<Map<String, dynamic>> orgs;
+      final scope = _orgScope;
+      if (scope != null) {
+        // TAS-268: non-global staff only see their own organization.
+        if (scope.isEmpty) {
+          orgs = [];
+        } else {
+          final doc = await FirebaseFirestore.instance
+              .collection('organizations')
+              .doc(scope)
+              .get();
+          final data = doc.data() ?? const <String, dynamic>{};
+          orgs = [
+            {
+              'uid': scope,
+              'name': data['name'] ??
+                  data['organizationName'] ??
+                  data['title'] ??
+                  widget.senderDelegate.organizationName,
+            },
+          ];
+        }
+      } else {
+        final snap =
+            await FirebaseFirestore.instance.collection('organizations').get();
+        orgs = snap.docs.map((doc) {
+          final data = doc.data();
+          return {
+            'uid': doc.id,
+            'name': data['name'] ?? data['title'] ?? doc.id,
+          };
+        }).toList();
+      }
 
       if (mounted) {
         setState(() {
@@ -83,8 +134,26 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           _isLoadingOrgs = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _isLoadingOrgs = false);
+    } catch (e) {
+      debugPrint('SendNotificationScreen: load organizations failed: $e');
+      if (mounted) {
+        setState(() {
+          _isLoadingOrgs = false;
+          final scope = _orgScope;
+          if (scope != null && scope.isNotEmpty) {
+            // Still let the sender target their own org by id.
+            _organizations = [
+              {
+                'uid': scope,
+                'name': widget.senderDelegate.organizationName.isNotEmpty
+                    ? widget.senderDelegate.organizationName
+                    : scope,
+              },
+            ];
+            _selectedOrgUID = scope;
+          }
+        });
+      }
     }
   }
 
@@ -97,114 +166,10 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
     setState(() {
       _titleController.text = title;
       _bodyController.text = body;
-      _selectedType = type;
+      _selectedType = (!_isGlobalSender && type == 'update') ? 'announcement' : type;
       _targetAudience = audience;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم تطبيق قالب: $title'),
-        duration: const Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  String _formatUserNameAndRole(Map<String, dynamic> data) {
-    final role = (data['role'] ?? '').toString();
-    final displayName = (data['displayName'] ?? '').toString().trim();
-    final fullName = (data['fullName'] ?? data['name'] ?? '').toString().trim();
-
-    final normRole = role.toLowerCase().replaceAll('-', '_');
-    if (normRole == 'super_admin' || normRole == 'superadmin') {
-      return 'Super Admin';
-    }
-    if (role == 'technicalSupport' || role == 'technical-support') {
-      return 'Technical Support';
-    }
-    if (role == 'organization-admin' || role == 'organizationAdmin') {
-      return fullName.isNotEmpty && fullName != 'admin' ? 'مدير عام ($fullName)' : 'مدير عام';
-    }
-    if (role == 'company-admin' || role == 'admin') {
-      return fullName.isNotEmpty && fullName != 'admin' ? 'مشرف شركة ($fullName)' : 'مشرف شركة';
-    }
-    if (role == 'marketing') {
-      return fullName.isNotEmpty ? 'تسويق الفروع ($fullName)' : 'تسويق الفروع';
-    }
-    if (role == 'marketing_promotion' || role == 'marketingPromotion') {
-      return fullName.isNotEmpty ? 'تسويق العروض ($fullName)' : 'تسويق العروض';
-    }
-
-    if (displayName.isNotEmpty && displayName != 'admin' && displayName != 'user') {
-      return displayName;
-    }
-    if (fullName.isNotEmpty && fullName != 'admin' && fullName != 'user') {
-      return fullName;
-    }
-    return 'مستخدم';
-  }
-
-  Future<Map<String, dynamic>?> _findUserByPhone(String rawPhone) async {
-    final cleanPhone = rawPhone.replaceAll(RegExp(r'\s+'), '').trim();
-    if (cleanPhone.isEmpty) return null;
-
-    final variations = <String>{
-      cleanPhone,
-      cleanPhone.startsWith('0') ? cleanPhone.substring(1) : '0$cleanPhone',
-      if (!cleanPhone.startsWith('+')) '+20$cleanPhone',
-      if (!cleanPhone.startsWith('+') && cleanPhone.startsWith('0'))
-        '+20${cleanPhone.substring(1)}',
-      if (!cleanPhone.startsWith('+')) '+971$cleanPhone',
-    };
-
-    final firestore = FirebaseFirestore.instance;
-
-    for (final phoneVar in variations) {
-      for (final field in ['phoneNumber', 'phone', 'mobile', 'mobileNumber']) {
-        final query =
-            await firestore
-                .collection('users')
-                .where(field, isEqualTo: phoneVar)
-                .limit(1)
-                .get();
-        if (query.docs.isNotEmpty) {
-          final doc = query.docs.first;
-          final data = doc.data();
-          return {
-            'uid': data['uid'] ?? doc.id,
-            'name': _formatUserNameAndRole(data),
-            'phone': phoneVar,
-            'organizationUID': data['organizationUID'] ?? '',
-            'companyUID': data['companyUID'] ?? '',
-            'role': data['role'] ?? 'user',
-          };
-        }
-      }
-    }
-
-    for (final phoneVar in variations) {
-      for (final field in ['phoneNumber', 'phone', 'mobile', 'mobileNumber']) {
-        final query =
-            await firestore
-                .collectionGroup('delegates')
-                .where(field, isEqualTo: phoneVar)
-                .limit(1)
-                .get();
-        if (query.docs.isNotEmpty) {
-          final doc = query.docs.first;
-          final data = doc.data();
-          return {
-            'uid': data['uid'] ?? doc.id,
-            'name': _formatUserNameAndRole(data),
-            'phone': phoneVar,
-            'organizationUID': data['organizationUID'] ?? '',
-            'companyUID': data['companyUID'] ?? '',
-            'role': data['role'] ?? 'delegate',
-          };
-        }
-      }
-    }
-
-    return null;
+    showTashilSnackBar(context, 'تم تطبيق قالب: $title');
   }
 
   Future<void> _sendNotification() async {
@@ -213,191 +178,38 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
 
     final title = _titleController.text.trim();
     final body = _bodyController.text.trim();
-    final firestore = FirebaseFirestore.instance;
 
     try {
-      int sentCount = 0;
-      String targetName = 'جميع مستخدمي التطبيق (الكل)';
-      String targetDetails = '';
-      String? targetUid;
+      // TAS-216: targeting and writes run in the scoped callable. The
+      // server reads the sender's role and scope from users/{uid}.
+      final payload = buildSendStaffNotificationPayload(
+        title: title,
+        body: body,
+        type: _selectedType,
+        audience: _targetAudience,
+        role: _selectedRole,
+        organizationUid: _selectedOrgUID,
+        phone: _phoneController.text,
+      );
+      final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
+          .httpsCallable(
+            CloudCallableNames.sendStaffNotification,
+            // Up to 10000 recipients: the server may take minutes.
+            options: HttpsCallableOptions(timeout: const Duration(minutes: 5)),
+          )
+          .call<dynamic>(payload);
+      final data = result.data is Map
+          ? Map<String, dynamic>.from(result.data as Map)
+          : const <String, dynamic>{};
+      final sentCount = (data['sent'] as num?)?.toInt() ?? 0;
+      final targetName = (data['targetName'] as String?) ?? '';
 
-      final sentLogRef = firestore.collection('sent_notifications').doc();
-      final String broadcastId = sentLogRef.id;
-
-      if (_targetAudience == 'all') {
-        targetName = 'جميع مستخدمي التطبيق (بث عام)';
-        targetDetails = 'بث مباشر عبر FCM Topic (app_updates) لجميع هواتف Android و iOS';
-
-        // 1. Write single global broadcast document
-        // This triggers Cloud Function `onNotificationCreated` which broadcasts to topic 'app_updates'
-        await firestore.collection('notifications').add({
-          'delegateUid': 'all',
-          'organizationId': '',
-          'companyId': '',
-          'title': title,
-          'body': body,
-          'type': _selectedType,
-          'isRead': false,
-          'createdAt': FieldValue.serverTimestamp(),
-          'senderName': widget.senderDelegate.fullName,
-          'senderRole': widget.senderDelegate.role.name,
-          'senderUid': widget.senderDelegate.uid,
-          'broadcastId': broadcastId,
-        });
-
-        sentCount = 1;
-      } else if (_targetAudience == 'org' && _selectedOrgUID != null) {
-        final org = _organizations.firstWhere(
-          (o) => o['uid'] == _selectedOrgUID,
-          orElse: () => {'name': _selectedOrgUID},
-        );
-        targetName = 'منظمة: ${org['name']}';
-        targetDetails = 'جميع أعضاء ومناديب ${org['name']}';
-
-        final snap = await firestore.collectionGroup('delegates').get();
-        final batch = firestore.batch();
-        int count = 0;
-
-        for (final doc in snap.docs) {
-          final data = doc.data();
-          final pathParts = doc.reference.path.split('/');
-          final docOrgUid =
-              data['organizationUID'] ??
-              (pathParts.length > 1 ? pathParts[1] : '');
-
-          if (docOrgUid == _selectedOrgUID) {
-            final uid = data['uid'] ?? doc.id;
-            final compId = data['companyUID'] ?? '';
-            final newRef = firestore.collection('notifications').doc();
-            batch.set(newRef, {
-              'delegateUid': uid,
-              'organizationId': _selectedOrgUID,
-              'companyId': compId,
-              'title': title,
-              'body': body,
-              'type': _selectedType,
-              'isRead': false,
-              'createdAt': FieldValue.serverTimestamp(),
-              'senderName': widget.senderDelegate.fullName,
-              'senderRole': widget.senderDelegate.role.name,
-              'senderUid': widget.senderDelegate.uid,
-              'broadcastId': broadcastId,
-            });
-            count++;
-            if (count % 450 == 0) {
-              await batch.commit();
-            }
-          }
+      if (sentCount == 0) {
+        if (mounted) {
+          showTashilSnackBar(context, 'لم يتم العثور على مستلمين لهذا الاختيار داخل نطاقك.');
         }
-        await batch.commit();
-        sentCount = count;
-      } else if (_targetAudience == 'role') {
-        final roleLabel = _getRoleLabel(_selectedRole);
-        targetName = 'فئة: $roleLabel';
-        targetDetails = 'جميع المستخدمين الحاملين لرتبة $roleLabel';
-
-        final usersSnap = await firestore
-            .collection('users')
-            .where('role', isEqualTo: _selectedRole)
-            .get();
-        final batch = firestore.batch();
-        int count = 0;
-
-        for (final doc in usersSnap.docs) {
-          final data = doc.data();
-          final uid = data['uid'] ?? doc.id;
-          final newRef = firestore.collection('notifications').doc();
-          batch.set(newRef, {
-            'delegateUid': uid,
-            'organizationId': data['organizationUID'] ?? '',
-            'companyId': data['companyUID'] ?? '',
-            'title': title,
-            'body': body,
-            'type': _selectedType,
-            'isRead': false,
-            'createdAt': FieldValue.serverTimestamp(),
-            'senderName': widget.senderDelegate.fullName,
-            'senderRole': widget.senderDelegate.role.name,
-            'senderUid': widget.senderDelegate.uid,
-            'broadcastId': broadcastId,
-          });
-          count++;
-          if (count % 450 == 0) {
-            await batch.commit();
-          }
-        }
-        await batch.commit();
-        sentCount = count;
-      } else if (_targetAudience == 'user') {
-        final phoneInput = _phoneController.text.trim();
-        final matchedUser = await _findUserByPhone(phoneInput);
-
-        if (matchedUser != null) {
-          targetUid = matchedUser['uid'];
-          final uName = matchedUser['name'] ?? 'مستخدم';
-          final uPhone = matchedUser['phone'] ?? phoneInput;
-          targetName = uName;
-          targetDetails = 'مستخدم محدد: $uName';
-
-          await firestore.collection('notifications').add({
-            'delegateUid': targetUid,
-            'phoneNumber': uPhone,
-            'organizationId': matchedUser['organizationUID'] ?? '',
-            'companyId': matchedUser['companyUID'] ?? '',
-            'title': title,
-            'body': body,
-            'type': _selectedType,
-            'isRead': false,
-            'createdAt': FieldValue.serverTimestamp(),
-            'senderName': widget.senderDelegate.fullName,
-            'senderRole': widget.senderDelegate.role.name,
-            'senderUid': widget.senderDelegate.uid,
-            'broadcastId': broadcastId,
-          });
-          sentCount = 1;
-        } else {
-          targetUid = 'phone_$phoneInput';
-          targetName = 'رقم الهاتف: $phoneInput';
-          targetDetails = 'مستخدم برقم الهاتف: $phoneInput';
-
-          await firestore.collection('notifications').add({
-            'delegateUid': targetUid,
-            'phoneNumber': phoneInput,
-            'organizationId': '',
-            'companyId': '',
-            'title': title,
-            'body': body,
-            'type': _selectedType,
-            'isRead': false,
-            'createdAt': FieldValue.serverTimestamp(),
-            'senderName': widget.senderDelegate.fullName,
-            'senderRole': widget.senderDelegate.role.name,
-            'senderUid': widget.senderDelegate.uid,
-            'broadcastId': broadcastId,
-          });
-          sentCount = 1;
-        }
+        return;
       }
-
-      // Record Sent Log Entry in sent_notifications
-      await sentLogRef.set({
-        'broadcastId': broadcastId,
-        'title': title,
-        'body': body,
-        'type': _selectedType,
-        'senderUid': widget.senderDelegate.uid,
-        'senderName': widget.senderDelegate.fullName,
-        'senderRole': widget.senderDelegate.role.name,
-        'targetAudience': _targetAudience,
-        'targetName': targetName,
-        'targetDetails': targetDetails,
-        'targetUid': targetUid,
-        'targetRole': _targetAudience == 'role' ? _selectedRole : null,
-        'targetPhone': _targetAudience == 'user' ? _phoneController.text.trim() : null,
-        'targetOrgId': _targetAudience == 'org' ? _selectedOrgUID : null,
-        'sentCount': sentCount,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
 
       // Optional local test chime on sender device
       try {
@@ -410,10 +222,10 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
         );
         const notificationDetails = NotificationDetails(android: androidDetails);
         await flutterLocalNotificationsPlugin.show(
-          DateTime.now().millisecondsSinceEpoch ~/ 1000,
-          title,
-          body,
-          notificationDetails,
+          id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          title: title,
+          body: body,
+          notificationDetails: notificationDetails,
         );
       } catch (_) {}
 
@@ -422,56 +234,27 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
         _bodyController.clear();
         _phoneController.clear();
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('تم إرسال الإشعار السحابي بنجاح إلى $targetName 🚀'),
-                ),
-              ],
-            ),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
+        showTashilSnackBar(
+          context,
+          'تم إرسال الإشعار السحابي بنجاح إلى $targetName',
         );
 
         _tabController.animateTo(1);
       }
-    } catch (e) {
+    } on FirebaseFunctionsException catch (e) {
+      final details = e.details;
+      final reason =
+          details is Map ? details['reason']?.toString() : null;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('حدث خطأ أثناء إرسال الإشعار: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, sendStaffNotificationErrorMessage(e.code, reason));
+      }
+    } catch (e, st) {
+      debugPrint('SendNotificationScreen: send failed: $e\n$st');
+      if (mounted) {
+        showTashilSnackBar(context, sendNotificationErrorMessage(e));
       }
     } finally {
       if (mounted) setState(() => _isSending = false);
-    }
-  }
-
-  String _getRoleLabel(String role) {
-    switch (role) {
-      case 'delegate':
-        return 'المناديب';
-      case 'supervisor':
-        return 'المشرفين';
-      case 'marketing':
-        return 'مسؤولي تسويق الفروع';
-      case 'marketing_promotion':
-        return 'مسؤولي العروض الترويجية';
-      case 'admin':
-        return 'مشرفي الشركات';
-      case 'organizationAdmin':
-        return 'مدراء المنظمات';
-      default:
-        return role;
     }
   }
 
@@ -632,6 +415,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
+              // TAS-268: app update templates are for global staff only.
+              if (_isGlobalSender) ...[
               _buildPresetChip(
                 label: '🚀 تحديث إلزامي فوري',
                 colorScheme: colorScheme,
@@ -654,6 +439,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                 ),
               ),
               const SizedBox(width: 8),
+              ],
               _buildPresetChip(
                 label: '⚙️ صيانة مجدولة',
                 colorScheme: colorScheme,
@@ -730,16 +516,18 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(
-                child: _buildTypeSelectTile(
-                  title: 'تحديث تطبيق',
-                  subtitle: 'مع زر للمتجر',
-                  value: 'update',
-                  icon: Icons.system_update_rounded,
-                  colorScheme: colorScheme,
+              if (_isGlobalSender) ...[
+                Expanded(
+                  child: _buildTypeSelectTile(
+                    title: 'تحديث تطبيق',
+                    subtitle: 'مع زر للمتجر',
+                    value: 'update',
+                    icon: Icons.system_update_rounded,
+                    colorScheme: colorScheme,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: _buildTypeSelectTile(
                   title: 'إعلان عام',
@@ -853,8 +641,12 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
             child: Column(
               children: [
                 _buildAudienceOptionTile(
-                  title: 'جميع مستخدمي التطبيق (بث شامل)',
-                  subtitle: 'يصل فورياً لجميع هواتف Android و iOS عبر موضوع app_updates',
+                  title: _isGlobalSender
+                      ? 'جميع مستخدمي التطبيق (بث شامل)'
+                      : (_isCompanySender ? 'جميع مستخدمي شركتك' : 'جميع مستخدمي منظمتك'),
+                  subtitle: _isGlobalSender
+                      ? 'يصل فورياً لجميع هواتف Android و iOS عبر موضوع app_updates'
+                      : 'الإرسال داخل نطاقك فقط',
                   value: 'all',
                   icon: Icons.public_rounded,
                   badge: 'الأشمل',
@@ -1526,12 +1318,28 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
   // ----------------------------------------------------
   // Sent History / Outbox Tab with Realtime Read Status
   // ----------------------------------------------------
+  /// The outbox lists the most recent sent notifications only (TAS-90).
+  static const int _sentHistoryLimit = 50;
+
   Widget _buildSentHistoryTab() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('sent_notifications')
-          .orderBy('createdAt', descending: true)
-          .snapshots(),
+    // Subscribed once, not on every build: the compose form calls setState
+    // on every keystroke (TAS-90).
+    return KeyedStreamBuilder<QuerySnapshot>(
+      streamKey: 'sent_notifications',
+      // TAS-268: non-global senders see only what they sent (the rules allow
+      // reading own entries only). Sorted on the client so no
+      // senderUid+createdAt index is needed.
+      create: () => _isGlobalSender
+          ? FirebaseFirestore.instance
+              .collection('sent_notifications')
+              .orderBy('createdAt', descending: true)
+              .limit(_sentHistoryLimit)
+              .snapshots()
+          : FirebaseFirestore.instance
+              .collection('sent_notifications')
+              .where('senderUid', isEqualTo: widget.senderDelegate.uid)
+              .limit(_sentHistoryLimit)
+              .snapshots(),
       builder: (context, snapshot) {
         final colorScheme = Theme.of(context).colorScheme;
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -1547,7 +1355,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           );
         }
 
-        final docs = snapshot.data?.docs ?? [];
+        final docs = [...?snapshot.data?.docs]
+          ..sort((a, b) => sentAtOf(b).compareTo(sentAtOf(a)));
         if (docs.isEmpty) {
           return Center(
             child: Column(
@@ -1586,7 +1395,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
               onResend: (t, b, type, aud, ph) {
                 _titleController.text = t;
                 _bodyController.text = b;
-                _selectedType = type;
+                _selectedType =
+                    (!_isGlobalSender && type == 'update') ? 'announcement' : type;
                 _targetAudience = aud;
                 _phoneController.text = ph;
                 _tabController.animateTo(0);
@@ -1747,7 +1557,7 @@ class _SentNotificationCard extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton.filledTonal(
+                  IconButton.filled(
                     style: IconButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.all(8),
@@ -1901,4 +1711,19 @@ class _SentNotificationCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// TAS-268: a clear Arabic message for a failed send (never the raw error).
+@visibleForTesting
+String sendNotificationErrorMessage(Object error) {
+  if (error is FirebaseException) {
+    switch (error.code) {
+      case 'permission-denied':
+        return 'ليس لديك صلاحية لإرسال هذا الإشعار لهذه الفئة. تواصل مع الإدارة.';
+      case 'unavailable':
+      case 'deadline-exceeded':
+        return 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.';
+    }
+  }
+  return 'تعذّر إرسال الإشعار. حاول مرة أخرى.';
 }

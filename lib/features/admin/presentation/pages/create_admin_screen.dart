@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import '../bloc/create_admin_bloc.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class CreateAdminScreen extends StatelessWidget {
   final String organizationUID;
   final Delegate? currentDelegate;
@@ -90,17 +91,13 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedRole != 'super-admin' &&
         (_selectedOrgUID == null || _selectedOrgUID!.isEmpty)) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('يرجى اختيار المنظمة')));
+      showTashilSnackBar(context, 'يرجى اختيار المنظمة');
       return;
     }
 
     if (_selectedRole == 'hr') {
       if (_selectedCompanyUID == null || _selectedCompanyUID!.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('يرجى اختيار الشركة التابع لها مسؤول الموارد البشرية')),
-        );
+        showTashilSnackBar(context, 'يرجى اختيار الشركة التابع لها مسؤول الموارد البشرية');
         return;
       }
     }
@@ -184,22 +181,9 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
               _selectedOrgUID = null;
             }
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                l10n.adminCreatedSuccessfully,
-                style: TextStyle(color: colorScheme.onPrimaryContainer),
-              ),
-              backgroundColor: colorScheme.primaryContainer,
-            ),
-          );
+          showTashilSnackBar(context, l10n.adminCreatedSuccessfully);
         } else if (state is CreateAdminError) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: colorScheme.error,
-            ),
-          );
+          showTashilSnackBar(context, state.message);
         }
       },
       builder: (context, state) {
@@ -721,9 +705,7 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
             InkWell(
               onTap: () {
                 if (_selectedOrgUID == null || _selectedOrgUID!.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('يرجى اختيار المنظمة أولاً لعرض شركاتها')),
-                  );
+                  showTashilSnackBar(context, 'يرجى اختيار المنظمة أولاً لعرض شركاتها');
                   return;
                 }
                 if (_companies.isEmpty) {

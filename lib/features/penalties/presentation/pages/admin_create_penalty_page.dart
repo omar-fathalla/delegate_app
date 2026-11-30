@@ -1,10 +1,13 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:delegate_app/core/org/org_scope.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/penalties/data/models/penalty_rule_model.dart';
@@ -14,6 +17,7 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_evidence_viewer.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class AdminCreatePenaltyPage extends StatefulWidget {
   final Delegate adminDelegate;
   final PenaltyEntity? penaltyToEdit;
@@ -128,9 +132,14 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       _isConfidential = p.isConfidential;
       _existingEvidenceFiles = List<EvidenceFile>.from(p.evidenceFiles);
 
-      // Match official violation if possible
+      // Match official violation if possible. TAS-404: the exact title match
+      // (officialViolationForTitle, same as the penalty details) wins; the
+      // loose `contains` match stays only as a fallback for old titles.
+      _selectedOfficialViolation = officialViolationForTitle(p.title);
       final cleanTitle = p.title.replaceAll('(مخالفة مكررة)', '').trim();
-      for (var v in officialViolationsSchedule) {
+      for (var v in _selectedOfficialViolation != null
+          ? const <StandardViolation>[]
+          : officialViolationsSchedule) {
         if (v.title.trim().toLowerCase() == cleanTitle.toLowerCase() ||
             p.title.trim().toLowerCase() == v.title.trim().toLowerCase() ||
             cleanTitle.toLowerCase().contains(v.title.trim().toLowerCase()) ||
@@ -231,7 +240,14 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     try {
       final snapshot = await FirebaseFirestore.instance.collection('branches').get();
       if (!mounted) return;
-      final list = snapshot.docs.map((doc) {
+      // TAS-267: non-global staff only see their own organization's branches.
+      final orgScope = orgScopeFor(widget.adminDelegate);
+      final scopedDocs = orgScope == null
+          ? snapshot.docs
+          : snapshot.docs
+              .where((d) => branchBelongsToOrg(d.data(), orgScope))
+              .toList();
+      final list = scopedDocs.map((doc) {
         final data = doc.data();
         final name = (data['branchName'] as String?) ??
             (data['name'] as String?) ??
@@ -307,10 +323,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         initialSelectedId = pinnedIds.first;
         final match = list.firstWhere((b) => b['id'] == pinnedIds.first);
         initialSelectedName = match['name'];
-      } else if (list.isNotEmpty) {
-        initialSelectedId = list.first['id'];
-        initialSelectedName = list.first['name'];
       }
+      // TAS-267: no silent default to the first branch; the user must choose.
 
       setState(() {
         _branches = list;
@@ -328,6 +342,13 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   }
 
   String _effectiveOrgUid = '';
+
+  /// TAS-73: the organization the selected company was loaded from, saved
+  /// on the penalty so org-admin can create and list it. Null when unknown.
+  String? _penaltyOrgId() {
+    final org = _effectiveOrgUid.trim();
+    return org.isEmpty ? null : org;
+  }
 
   Future<String> _getEffectiveOrgUid() async {
     if (_effectiveOrgUid.isNotEmpty) return _effectiveOrgUid;
@@ -540,35 +561,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         }
       } catch (_) {}
 
-      // Strategy 3: Also query users matching companyName
-      if (_selectedCompanyName != null && _selectedCompanyName!.isNotEmpty) {
-        try {
-          final nameSnapshot = await firestore
-              .collection('users')
-              .where('companyName', isEqualTo: _selectedCompanyName)
-              .get();
-
-          for (var doc in nameSnapshot.docs) {
-            final data = doc.data();
-            final role = data['role']?.toString().toLowerCase() ?? '';
-            if (role.contains('admin') || role.contains('supervisor') || role.contains('manager')) {
-              continue;
-            }
-
-            final name = data['displayName']?.toString() ??
-                data['fullName']?.toString() ??
-                data['name']?.toString() ??
-                doc.id;
-            final phone = data['phoneNumber']?.toString() ?? data['phone']?.toString() ?? '';
-
-            delegatesMap[doc.id] = {
-              'id': doc.id,
-              'name': name,
-              'phone': phone,
-            };
-          }
-        } catch (_) {}
-      }
+      // TAS-73: no users-by-companyName lookup. A name is not a tenant (two
+      // companies can share it) and the rules deny that unscoped list.
 
       final list = delegatesMap.values.toList();
       list.sort((a, b) => (a['name'] ?? '').compareTo(b['name'] ?? ''));
@@ -652,17 +646,16 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         _fineAmountController.text = '0';
       }
 
-      if (violation.action2 != null && violation.action2!.isNotEmpty) {
-        _descriptionController.text = violation.action2!;
-      } else {
-        _descriptionController.text = '${violation.action1} (مخالفة مكررة)';
-      }
     } else {
       _fineAmountController.text = violation.defaultFine > 0
           ? violation.defaultFine.toStringAsFixed(0)
           : '0';
-      _descriptionController.text = violation.action1;
     }
+    // TAS-404: «تفاصيل الواقعة» is what happened, written by the person (the
+    // delegate gets it as the reason). Picking a violation or toggling
+    // «مكررة» never writes the schedule action into it, so typed text and an
+    // edited penalty's description are kept. The action shows read-only
+    // under the violation (scheduleActionFor).
   }
 
   Future<void> _pickFiles() async {
@@ -760,16 +753,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   void _submitForm() {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCompanyId == null || _selectedCompanyId!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الرجاء اختيار الشركة المستهدفة')),
-      );
+      showTashilSnackBar(context, 'الرجاء اختيار الشركة المستهدفة');
       return;
     }
 
     if (_selectedBranchId == null || _selectedBranchId!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الرجاء اختيار الفرع الذي حدثت به الواقعة')),
-      );
+      showTashilSnackBar(context, 'الرجاء اختيار الفرع الذي حدثت به الواقعة');
       return;
     }
 
@@ -778,9 +767,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         : _titleController.text.trim();
 
     if (rawTitle.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الرجاء اختيار المخالفة من اللائحة الرسمية')),
-      );
+      showTashilSnackBar(context, 'الرجاء اختيار المخالفة من اللائحة الرسمية');
       return;
     }
 
@@ -793,6 +780,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         penaltyId: old.penaltyId,
         companyId: _selectedCompanyId!,
         companyName: _selectedCompanyName ?? _selectedCompanyId!,
+        organizationId: old.organizationId ?? _penaltyOrgId(),
         branchId: _selectedBranchId,
         branchName: _selectedBranchName,
         createdById: old.createdById,
@@ -830,6 +818,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         penaltyId: '',
         companyId: _selectedCompanyId!,
         companyName: _selectedCompanyName ?? _selectedCompanyId!,
+        organizationId: _penaltyOrgId(),
         branchId: _selectedBranchId,
         branchName: _selectedBranchName,
         createdById: widget.adminDelegate.uid,
@@ -884,23 +873,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       body: BlocListener<PenaltyBloc, PenaltyState>(
         listener: (context, state) {
           if (state is PenaltyActionSuccessState) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  state.message,
-                  style: TextStyle(color: colorScheme.onPrimaryContainer),
-                ),
-                backgroundColor: colorScheme.primaryContainer,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
             Navigator.of(context).pop(true);
           } else if (state is PenaltyErrorState) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: colorScheme.error,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
           }
         },
         child: SafeArea(
@@ -1140,9 +1116,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                         )
                       : DropdownButtonFormField<String>(
                           key: ValueKey(_selectedBranchId),
+                          // TAS-401: show the hint until the user picks a
+                          // branch; showing the first one looked selected
+                          // while _selectedBranchId stayed null (TAS-267).
                           initialValue: _branches.any((b) => b['id'] == _selectedBranchId)
                               ? _selectedBranchId
-                              : (_branches.isNotEmpty ? _branches.first['id'] : null),
+                              : null,
                           isExpanded: true,
                           decoration: InputDecoration(
                             hintText: 'اختر الفرع...',
@@ -1396,6 +1375,32 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       ),
                     ],
                   ),
+                  if (_selectedOfficialViolation != null &&
+                      scheduleActionFor(_selectedOfficialViolation!,
+                              repeated: _isRepeated) !=
+                          null) ...[
+                    const SizedBox(height: 12),
+                    // TAS-404: the schedule action (e.g. «block all») is shown
+                    // read-only here instead of filling «تفاصيل الواقعة».
+                    Row(
+                      key: const Key('penalty_prescribed_action'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.gavel_rounded,
+                            size: 20, color: colorScheme.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${AppLocalizations.of(context)!.prescribedActionLabel}: '
+                            '${scheduleActionFor(_selectedOfficialViolation!, repeated: _isRepeated)}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 20),
 
                   // 4. Fine Amount
@@ -1447,7 +1452,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     controller: _descriptionController,
                     maxLines: 4,
                     decoration: InputDecoration(
-                      hintText: 'أدخل تفاصيل الواقعة وملاحظات المخالفة...',
+                      hintText: AppLocalizations.of(context)!.incidentDetailsHint,
                       alignLabelWithHint: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -1541,13 +1546,13 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                     if (isImg)
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(6),
-                                        child: CachedNetworkImage(
-                                          imageUrl: ev.fileUrl,
+                                        child: StorageResolvedImage(pathOrUrl: ev.fileUrl, builder: (_, resolved) => CachedNetworkImage(
+                                          imageUrl: resolved,
                                           width: 28,
                                           height: 28,
                                           fit: BoxFit.cover,
                                           errorWidget: (context, url, error) => const Icon(Icons.broken_image_rounded, size: 20),
-                                        ),
+                                        ),),
                                       )
                                     else
                                       Icon(

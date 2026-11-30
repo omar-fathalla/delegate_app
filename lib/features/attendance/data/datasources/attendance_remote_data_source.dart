@@ -1,6 +1,18 @@
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
+import 'package:delegate_app/core/attendance/attendance_branch_resolve.dart';
+import 'package:delegate_app/core/services/branches_session_cache.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
+import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
+import 'package:delegate_app/core/services/branch_display_cache.dart';
+
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:battery_plus/battery_plus.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:delegate_app/core/constants.dart';
@@ -12,6 +24,9 @@ import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/features/attendance/data/models/attendance_model.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/core/security/delegate_identity.dart';
+import 'package:delegate_app/features/attendance/data/datasources/attendance_server_api.dart';
+import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 
 abstract class AttendanceRemoteDataSource {
   Future<AttendanceModel> checkIn(
@@ -22,10 +37,13 @@ abstract class AttendanceRemoteDataSource {
     required String organizationId,
     required String deviceInfo,
     String? branchName,
+    String? branchId,
+    String? branchOrganizationUID,
     String? delegateName,
     String? phoneNumber,
     String? companyName,
     String? personalPhotoURL,
+    Map<String, dynamic>? qrProof,
   });
   Future<AttendanceModel> checkOut(
     String attendanceId,
@@ -46,6 +64,16 @@ abstract class AttendanceRemoteDataSource {
     String? phoneNumber,
     int limit = 20,
     DocumentSnapshot? startAfter,
+  });
+
+  /// Fetches ALL attendance sessions whose check-in falls in [month]
+  /// (device-local calendar month) across all affiliated organizations.
+  /// Used for the monthly summary so figures never depend on pagination.
+  Future<List<AttendanceModel>> getHistoryForMonth(
+    String userId, {
+    required DateTime month,
+    String? nationalityID,
+    String? phoneNumber,
   });
 
   /// Fetches recent attendance sessions across all affiliated organizations (for the home brief).
@@ -70,11 +98,23 @@ abstract class AttendanceRemoteDataSource {
     String organizationId,
   );
 
-  /// Syncs an offline queue of attendance actions to Firestore.
-  Future<void> syncOfflineQueue(List<Map<String, dynamic>> queue);
+  /// TAS-363: sends one check-in / check-out saved on the phone without
+  /// network, through `delegateCheckIn` / `delegateCheckOut` (never a direct
+  /// write). Returns when the server wrote it or had it already; throws a
+  /// [ServerFailure] with the server's message when it was refused (the item
+  /// is dropped), and [AttendanceServerUncertain] /
+  /// [AttendanceServerUnavailable] when it must stay queued.
+  Future<void> sendOfflineAction(OfflineAttendanceAction action);
 
-  /// Fetches branch details by name.
+  /// Fetches branch details by name (legacy; prefer [resolveBranch]).
   Future<Map<String, dynamic>?> getBranchByName(String branchName);
+
+  /// Resolves a branch by id and/or name scoped to an organization.
+  Future<ResolvedBranchDocument?> resolveBranch({
+    String? branchId,
+    String? organizationUID,
+    String? branchName,
+  });
 
   /// Saves or updates a branch with its geofence data.
   Future<void> saveBranch({
@@ -82,13 +122,28 @@ abstract class AttendanceRemoteDataSource {
     required double latitude,
     required double longitude,
     required double geofenceRadius,
+    String? branchId,
+    String? organizationUID,
   });
 }
 
 class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   final FirebaseFirestore firestore;
 
-  AttendanceRemoteDataSourceImpl({required this.firestore});
+  /// Signed-in user, for `createdBy` on supervisor alerts (TAS-71). Falls
+  /// back to the delegate's user id when no auth is available (tests).
+  final FirebaseAuth? auth;
+
+  /// Server side of attendance (TAS-361). Null in tests and until the app is
+  /// wired: the old direct write is used then, and also when the callable is
+  /// not deployed on the project yet.
+  final AttendanceServerApi? serverApi;
+
+  AttendanceRemoteDataSourceImpl({
+    required this.firestore,
+    this.auth,
+    this.serverApi,
+  });
 
   /// Helper: Get the attendance_logs collection
   /// Path: /attendance_logs
@@ -105,60 +160,93 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     required String organizationId,
     required String deviceInfo,
     String? branchName,
+    String? branchId,
+    String? branchOrganizationUID,
     String? delegateName,
     String? phoneNumber,
     String? companyName,
     String? personalPhotoURL,
+    Map<String, dynamic>? qrProof,
   }) async {
     try {
-      // Guard against duplicate active check-in in Firestore
+      final trustedNow = _trustedNow();
+      final pendingKey = _pendingCheckInKey(userId, trustedNow);
+      final pendingId = _pendingCheckInIds[pendingKey];
+
+      // Guard against duplicate active check-in, decided on the server only.
+      // If the server can't be reached nothing is written.
+      AttendanceModel? existingActive;
       try {
-        final existingActive = await findActiveAttendance(
+        existingActive = await findActiveAttendance(
           userId,
           organizationId,
-        ).timeout(const Duration(seconds: 4));
+        ).timeout(const Duration(seconds: 8));
+      } catch (e) {
+        debugPrint('Active check-in verification failed: $e');
+        throw const AttendanceOfflineFailure(kCheckInOfflineMessage);
+      }
 
-        if (existingActive != null) {
-          DateTime now;
-          try {
-            now = sl<TrustedTimeService>().now;
-          } catch (_) {
-            now = DateTime.now();
-          }
+      if (existingActive != null) {
+        // A previous attempt that timed out has landed: that IS this check-in.
+        if (pendingId != null && existingActive.id == pendingId) {
+          _pendingCheckInIds.remove(pendingKey);
+          return existingActive;
+        }
 
-          final isSameDay = existingActive.checkInTime.year == now.year &&
-              existingActive.checkInTime.month == now.month &&
-              existingActive.checkInTime.day == now.day;
+        final isSameDay =
+            existingActive.checkInTime.year == trustedNow.year &&
+            existingActive.checkInTime.month == trustedNow.month &&
+            existingActive.checkInTime.day == trustedNow.day;
 
-          if (isSameDay) {
-            if (existingActive.branchName == branchName) {
-              throw const ServerFailure(
-                'أنت مسجل حضور بالفعل في هذا الفرع وما زالت الجلسة جارية.',
-              );
-            } else {
-              throw ServerFailure(
-                'لديك تسجيل حضور نشط في فرع ${existingActive.branchName ?? "آخر"}. يرجى تسجيل الانصراف أولاً.',
-              );
-            }
+        if (isSameDay) {
+          final activeRef = AttendanceBranchRef.fromAttendanceLog({
+            'branchId': existingActive.branchId,
+            'branchOrganizationUID': existingActive.branchOrganizationUID,
+            'organizationId': existingActive.organizationId,
+            'branchName': existingActive.branchName,
+          });
+          final incomingRef = AttendanceBranchRef(
+            branchId: branchId,
+            branchOrganizationUID: (branchOrganizationUID ?? organizationId)
+                .trim(),
+            branchName: branchName ?? '',
+          );
+          if (attendanceSameBranch(activeRef, incomingRef)) {
+            throw const DelegateProblemFailure(
+              'أنت مسجل حضور بالفعل في هذا الفرع وما زالت الجلسة جارية.',
+              DelegateMessage.alreadyCheckedIn,
+            );
+          } else {
+            final other = existingActive.branchName == null
+                ? 'آخر'
+                : BranchDisplayCache.instance.displayName(
+                    existingActive.branchName!,
+                  );
+            throw DelegateProblemFailure(
+              'لديك تسجيل حضور نشط في فرع $other. يرجى تسجيل الانصراف أولاً.',
+              DelegateMessage.activeElsewhere,
+              args: {'branch': other},
+            );
           }
         }
-      } on Failure {
-        rethrow;
-      } catch (e) {
-        debugPrint('Active check-in verification warning: $e');
       }
 
       final Map<String, dynamic> checkInPayload = {
-            'delegateId': userId,
-            'userId': userId,
-            'companyId': companyId,
-            'organizationId': organizationId,
-            'timestamp': FieldValue.serverTimestamp(),
-            'type': 'check_in',
-            'location': {'latitude': lat, 'longitude': long},
-            'deviceInfo': deviceInfo,
-            'branchName': branchName,
-          };
+        'delegateId': userId,
+        'userId': userId,
+        'companyId': companyId,
+        'organizationId': organizationId,
+        'timestamp': FieldValue.serverTimestamp(),
+        'type': 'check_in',
+        'location': {'latitude': lat, 'longitude': long},
+        'deviceInfo': deviceInfo,
+        'branchName': branchName,
+        if (branchId != null && branchId.trim().isNotEmpty)
+          'branchId': branchId.trim(),
+        if ((branchOrganizationUID ?? organizationId).trim().isNotEmpty)
+          'branchOrganizationUID': (branchOrganizationUID ?? organizationId)
+              .trim(),
+      };
       // Fix3: denormalize display fields so marketing cards skip N+1 profile reads.
       final trimmedName = delegateName?.trim();
       if (trimmedName != null && trimmedName.isNotEmpty) {
@@ -177,9 +265,43 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         checkInPayload['personalPhotoURL'] = trimmedPhoto;
       }
 
-      final docRef = await _attendanceCollection(organizationId)
-          .add(checkInPayload)
-          .timeout(const Duration(seconds: 15));
+      // Idempotent write: a retry after an unconfirmed attempt reuses the same
+      // document ID, so a queued (offline-persisted) write can never become a
+      // second check-in.
+      final docId = pendingId ?? _attendanceCollection(organizationId).doc().id;
+      _pendingCheckInIds[pendingKey] = docId;
+      final docRef = _attendanceCollection(organizationId).doc(docId);
+      final byServer = await _serverCheckIn(
+        docRef: docRef,
+        data: {
+          'requestId': docId,
+          'organizationId': organizationId,
+          'companyId': companyId,
+          'branchId': ?branchId?.trim(),
+          'branchOrganizationUID': (branchOrganizationUID ?? organizationId)
+              .trim(),
+          'branchName': branchName ?? '',
+          'lat': lat,
+          'lng': long,
+          'deviceInfo': deviceInfo,
+          'delegateName': ?trimmedName,
+          'phoneNumber': ?trimmedPhone,
+          'companyName': ?trimmedCompany,
+          'personalPhotoURL': ?trimmedPhoto,
+          // TAS-372: the scanned QR, checked by delegateCheckIn.
+          'qr': ?qrProof,
+        },
+      );
+      if (!byServer) {
+        try {
+          await docRef.set(checkInPayload).timeout(const Duration(seconds: 15));
+        } on TimeoutException {
+          if (!await _existsOnServer(docRef)) {
+            throw const ServerFailure(kCheckInUnknownMessage);
+          }
+        }
+      }
+      _pendingCheckInIds.remove(pendingKey);
 
       DateTime currentTime;
       try {
@@ -204,7 +326,12 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
           userId: userId,
           companyId: companyId,
           organizationId: organizationId,
-          branchName: branchName,
+          branchRef: AttendanceBranchRef(
+            branchId: branchId,
+            branchOrganizationUID: (branchOrganizationUID ?? organizationId)
+                .trim(),
+            branchName: branchName ?? '',
+          ),
           lat: lat,
           long: long,
           time: currentTime,
@@ -219,15 +346,28 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         latitude: lat,
         longitude: long,
         branchName: branchName,
+        branchId: branchId,
+        branchOrganizationUID: branchOrganizationUID ?? organizationId,
       );
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
+      // TAS-451 review: an unclassified code gets a problem number, never
+      // the raw «رمز الخطأ» text.
+      if (!isClassifiedFirestoreCode(e.code)) {
+        throw attendanceUnexpected(e, st, 'فشل في تسجيل الحضور. حاول مرة أخرى.');
+      }
       throwFirestoreFailure(e, 'فشل في تسجيل الحضور. حاول مرة أخرى.');
     } on TimeoutException {
       throwTimeoutFailure();
     } on Failure {
       rethrow;
-    } catch (_) {
-      throwUnexpectedFailure('حدث خطأ غير متوقع أثناء تسجيل الحضور.');
+    } catch (e, st) {
+      // TAS-451 (3.19): the raw error goes to Crashlytics with a short
+      // problem number; the delegate sees the number only.
+      throw attendanceUnexpected(
+        e,
+        st,
+        'حدث خطأ غير متوقع أثناء تسجيل الحضور.',
+      );
     }
   }
 
@@ -239,47 +379,100 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     double long,
   ) async {
     try {
-      final lastCheckInSnapshot = await _attendanceCollection(
+      final checkInRef = _attendanceCollection(
         organizationId,
-      ).doc(attendanceId).get().timeout(const Duration(seconds: 15));
+      ).doc(attendanceId);
+      // Deterministic ID: repeating the same check-out can't add a 2nd record.
+      final outRef = _attendanceCollection(
+        organizationId,
+      ).doc('${attendanceId}_out');
+
+      // Decide on the server only, never on the offline cache.
+      final DocumentSnapshot<Map<String, dynamic>> lastCheckInSnapshot;
+      try {
+        lastCheckInSnapshot = await checkInRef
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 8));
+      } catch (e) {
+        debugPrint('Check-out server read failed: $e');
+        throw const AttendanceOfflineFailure(kCheckOutOfflineMessage);
+      }
 
       if (!lastCheckInSnapshot.exists) {
         throw const ServerFailure('سجل الحضور غير موجود.');
       }
       final lastData = lastCheckInSnapshot.data()!;
+      if (lastData['checkOutTime'] != null) {
+        if (lastData['checkOutDocId'] == outRef.id) {
+          // An earlier attempt that timed out has landed.
+          return _checkedOutModel(attendanceId, organizationId, lastData);
+        }
+        throw const ServerFailure(kAlreadyCheckedOutMessage);
+      }
       final userId = lastData['delegateId'] ?? lastData['userId'];
       final companyId = lastData['companyId'];
+
+      // TAS-361: the server writes the check-out (never refused for the
+      // distance, flagged for HR instead). Old direct write when the
+      // callable is not deployed yet.
+      final byServer = await _serverCheckOut(
+        checkInRef: checkInRef,
+        outDocId: outRef.id,
+        data: {'attendanceId': attendanceId, 'lat': lat, 'lng': long},
+      );
 
       // Keep a separate check_out log for history/HR, and denormalize
       // checkOutTime onto the check-in doc so marketing today-views skip
       // the historical follow-up query.
-      final outRef = _attendanceCollection(organizationId).doc();
-      final checkInRef = _attendanceCollection(organizationId).doc(attendanceId);
-      final batch = firestore.batch();
-      batch.set(outRef, {
-        'delegateId': userId,
-        'userId': userId,
-        'companyId': companyId,
-        'organizationId': organizationId,
-        'timestamp': FieldValue.serverTimestamp(),
-        'type': 'check_out',
-        'location': {'latitude': lat, 'longitude': long},
-        'relatedCheckInId': attendanceId,
-        if (lastData['branchName'] != null) 'branchName': lastData['branchName'],
-      });
-      batch.update(checkInRef, {
-        'checkOutTime': FieldValue.serverTimestamp(),
-        'checkOutLocation': {'latitude': lat, 'longitude': long},
-        'checkOutDocId': outRef.id,
-      });
-      await batch.commit().timeout(const Duration(seconds: 15));
+      if (!byServer) {
+        final batch = firestore.batch();
+        batch.set(outRef, {
+          'delegateId': userId,
+          'userId': userId,
+          'companyId': companyId,
+          'organizationId': organizationId,
+          'timestamp': FieldValue.serverTimestamp(),
+          'type': 'check_out',
+          'location': {'latitude': lat, 'longitude': long},
+          'relatedCheckInId': attendanceId,
+          if (lastData['branchName'] != null)
+            'branchName': lastData['branchName'],
+          if (lastData['branchId'] != null) 'branchId': lastData['branchId'],
+          if (lastData['branchOrganizationUID'] != null)
+            'branchOrganizationUID': lastData['branchOrganizationUID'],
+        });
+        batch.update(checkInRef, {
+          'checkOutTime': FieldValue.serverTimestamp(),
+          'checkOutLocation': {'latitude': lat, 'longitude': long},
+          'checkOutDocId': outRef.id,
+        });
+        try {
+          await batch.commit().timeout(const Duration(seconds: 15));
+        } on TimeoutException {
+          final confirmed = await _serverDocData(checkInRef);
+          if (confirmed?['checkOutDocId'] != outRef.id) {
+            throw const ServerFailure(kCheckOutUnknownMessage);
+          }
+        }
+      }
 
       // Auto-resolve any orphaned unclosed check-in for the same user and branch today
       try {
-        final orphanedSnaps = await _attendanceCollection(organizationId)
-            .where('delegateId', isEqualTo: userId)
-            .where('type', isEqualTo: 'check_in')
-            .where('branchName', isEqualTo: lastData['branchName'])
+        final lastBranchId = lastData['branchId']?.toString().trim();
+        Query<Map<String, dynamic>> orphanQuery =
+            _attendanceCollection(organizationId)
+                .where('delegateId', isEqualTo: userId)
+                .where('type', isEqualTo: 'check_in');
+        if (lastBranchId != null && lastBranchId.isNotEmpty) {
+          orphanQuery = orphanQuery.where('branchId', isEqualTo: lastBranchId);
+        } else if (lastData['branchName'] != null) {
+          orphanQuery = orphanQuery.where(
+            'branchName',
+            isEqualTo: lastData['branchName'],
+          );
+        }
+
+        final orphanedSnaps = await orphanQuery
             .limit(5)
             .get()
             .timeout(const Duration(seconds: 4));
@@ -304,7 +497,12 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
                 'type': 'check_out',
                 'location': {'latitude': lat, 'longitude': long},
                 'relatedCheckInId': doc.id,
-                if (lastData['branchName'] != null) 'branchName': lastData['branchName'],
+                if (lastData['branchName'] != null)
+                  'branchName': lastData['branchName'],
+                if (lastData['branchId'] != null)
+                  'branchId': lastData['branchId'],
+                if (lastData['branchOrganizationUID'] != null)
+                  'branchOrganizationUID': lastData['branchOrganizationUID'],
                 'autoClosedDuplicate': true,
               });
               orphanBatch.update(doc.reference, {
@@ -339,28 +537,45 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         ),
       );
 
-      unawaited(
-        _syncDelegateTrackingCheckOut(
-          userId: userId,
-        ),
-      );
+      unawaited(_syncDelegateTrackingCheckOut(userId: userId));
 
+      // TAS-451 review (Codex 2): the check-out is already saved here, so
+      // an old log with a missing field must not turn into «attendance
+      // failed». Read what is there; fall back for the rest.
+      double coord(String key, double fallback) =>
+          checkInCoord(lastData, key) ?? fallback;
+      final checkInStamp = lastData['timestamp'];
       return AttendanceModel(
         id: attendanceId,
         userId: userId,
         organizationId: organizationId,
-        checkInTime: (lastData['timestamp'] as Timestamp).toDate(),
+        checkInTime: checkInStamp is Timestamp
+            ? checkInStamp.toDate()
+            : currentOutTime,
         checkOutTime: currentOutTime,
-        latitude: (lastData['location']['latitude'] as num).toDouble(),
-        longitude: (lastData['location']['longitude'] as num).toDouble(),
-        branchName: lastData['branchName'],
+        latitude: coord('latitude', lat),
+        longitude: coord('longitude', long),
+        branchName: lastData['branchName'] as String?,
       );
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
+      // TAS-451 review: an unclassified code gets a problem number, never
+      // the raw «رمز الخطأ» text.
+      if (!isClassifiedFirestoreCode(e.code)) {
+        throw attendanceUnexpected(e, st, 'فشل في تسجيل الانصراف. حاول مرة أخرى.');
+      }
       throwFirestoreFailure(e, 'فشل في تسجيل الانصراف. حاول مرة أخرى.');
     } on TimeoutException {
       throwTimeoutFailure();
-    } catch (_) {
-      throwUnexpectedFailure('حدث خطأ غير متوقع أثناء تسجيل الانصراف.');
+    } on Failure {
+      rethrow;
+    } catch (e, st) {
+      // TAS-451 (3.19): the raw error goes to Crashlytics with a short
+      // problem number; the delegate sees the number only.
+      throw attendanceUnexpected(
+        e,
+        st,
+        'حدث خطأ غير متوقع أثناء تسجيل الانصراف.',
+      );
     }
   }
 
@@ -371,6 +586,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     String? nationalityID,
     String? phoneNumber,
   }) async {
+    // TAS-362: start date of the «forgotten session = zero» rule.
+    await MissingCheckOutRule.ensureLoaded(firestore);
     final response = await getHistoryPaginated(
       userId,
       organizationId,
@@ -414,54 +631,14 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     int limit = 20,
     DocumentSnapshot? startAfter,
   }) async {
+    // TAS-362: start date of the «forgotten session = zero» rule.
+    await MissingCheckOutRule.ensureLoaded(firestore);
     try {
-      final Set<String> identifiers = {userId};
-
-      if (nationalityID != null && nationalityID.trim().isNotEmpty) {
-        final cleanNat = nationalityID.trim();
-        identifiers.add(cleanNat);
-
-        // Resolve any other delegate UIDs registered under this National ID
-        try {
-          final natSnap = await firestore
-              .collectionGroup('delegates')
-              .where('nationalityID', isEqualTo: cleanNat)
-              .limit(10)
-              .getResilient(
-                timeout: const Duration(seconds: 4),
-                forceServer: true,
-              );
-          for (final doc in natSnap.docs) {
-            identifiers.add(doc.id);
-          }
-        } catch (_) {}
-      }
-
-      if (phoneNumber != null && phoneNumber.trim().isNotEmpty) {
-        final cleanPhone = phoneNumber.trim();
-        final normalizedPhone = _normalizePhone(cleanPhone);
-        identifiers.add(cleanPhone);
-        if (normalizedPhone.isNotEmpty) {
-          identifiers.add(normalizedPhone);
-        }
-
-        // Resolve any other delegate UIDs registered under this phone number
-        try {
-          final phoneSnap = await firestore
-              .collectionGroup('delegates')
-              .where('phoneNumber', isEqualTo: normalizedPhone)
-              .limit(10)
-              .getResilient(
-                timeout: const Duration(seconds: 4),
-                forceServer: true,
-              );
-          for (final doc in phoneSnap.docs) {
-            identifiers.add(doc.id);
-          }
-        } catch (_) {}
-      }
-
-      final queryList = identifiers.where((id) => id.isNotEmpty).take(30).toList();
+      final queryList = await _resolveHistoryIdentifiers(
+        userId,
+        nationalityID: nationalityID,
+        phoneNumber: phoneNumber,
+      );
       final cleanOrgId = organizationId.trim();
 
       Query<Map<String, dynamic>> query = _attendanceCollection(organizationId);
@@ -486,11 +663,14 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
           forceServer: true,
         );
       } catch (err) {
-        debugPrint('Query with organizationId fallback to in-memory filter: $err');
-        Query<Map<String, dynamic>> fallbackQuery = _attendanceCollection(organizationId)
-            .where('delegateId', whereIn: queryList)
-            .orderBy('timestamp', descending: true)
-            .limit(limit * 2);
+        debugPrint(
+          'Query with organizationId fallback to in-memory filter: $err',
+        );
+        Query<Map<String, dynamic>> fallbackQuery =
+            _attendanceCollection(organizationId)
+                .where('delegateId', whereIn: queryList)
+                .orderBy('timestamp', descending: true)
+                .limit(limit * 2);
         if (startAfter != null) {
           fallbackQuery = fallbackQuery.startAfterDocument(startAfter);
         }
@@ -525,6 +705,70 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     }
   }
 
+  /// Attendance `whereIn` may only contain owned UIDs. National ID and
+  /// phone are not valid `delegateId` values for the security rules, and
+  /// a collection-group scan by those fields is not query-provable
+  /// without a matching claim (M31 3ff8e5d).
+  Future<List<String>> _resolveHistoryIdentifiers(
+    String userId, {
+    String? nationalityID,
+    String? phoneNumber,
+  }) async {
+    return {userId}.where((id) => id.isNotEmpty).take(30).toList();
+  }
+
+  @override
+  Future<List<AttendanceModel>> getHistoryForMonth(
+    String userId, {
+    required DateTime month,
+    String? nationalityID,
+    String? phoneNumber,
+  }) async {
+    // TAS-362: start date of the «forgotten session = zero» rule.
+    await MissingCheckOutRule.ensureLoaded(firestore);
+    final queryList = await _resolveHistoryIdentifiers(
+      userId,
+      nationalityID: nationalityID,
+      phoneNumber: phoneNumber,
+    );
+    final monthStart = DateTime(month.year, month.month);
+    final monthEnd = DateTime(month.year, month.month + 1);
+    // Check-outs of the month's last overnight session land after monthEnd,
+    // so widen the upper bound by one day; sessions are filtered by check-in.
+    final upper = monthEnd.add(const Duration(days: 1));
+
+    final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    DocumentSnapshot? cursor;
+    const pageSize = 300;
+    while (true) {
+      Query<Map<String, dynamic>> query = _attendanceCollection('')
+          .where('delegateId', whereIn: queryList)
+          .where(
+            'timestamp',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(monthStart),
+          )
+          .where('timestamp', isLessThan: Timestamp.fromDate(upper))
+          .orderBy('timestamp', descending: true)
+          .limit(pageSize);
+      if (cursor != null) query = query.startAfterDocument(cursor);
+      final snap = await query.getResilient(
+        timeout: const Duration(seconds: 10),
+        forceServer: true,
+      );
+      docs.addAll(snap.docs);
+      if (snap.docs.length < pageSize) break;
+      cursor = snap.docs.last;
+    }
+
+    return _pairAttendanceDocs(docs, userId, '')
+        .where(
+          (a) =>
+              !a.checkInTime.isBefore(monthStart) &&
+              a.checkInTime.isBefore(monthEnd),
+        )
+        .toList();
+  }
+
   @override
   Future<List<AttendanceModel>> getRecentSessionsAcrossOrgs(
     String userId, {
@@ -533,17 +777,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     int limit = 6,
   }) async {
     try {
-      final Set<String> identifiers = {userId};
-      if (nationalityID != null && nationalityID.trim().isNotEmpty) {
-        identifiers.add(nationalityID.trim());
-      }
-      if (phoneNumber != null && phoneNumber.trim().isNotEmpty) {
-        final cleanPhone = phoneNumber.trim();
-        identifiers.add(cleanPhone);
-        final normalized = _normalizePhone(cleanPhone);
-        if (normalized.isNotEmpty) identifiers.add(normalized);
-      }
-      final queryList = identifiers.where((id) => id.isNotEmpty).take(30).toList();
+      // Only owned UIDs. NID/phone in the same whereIn is rejected by rules.
+      final queryList = await _resolveHistoryIdentifiers(userId);
 
       final querySnapshot = await firestore
           .collection(kAttendanceCollection)
@@ -593,7 +828,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     for (var doc in checkIns) {
       final checkInId = doc.id;
       final data = doc.data();
-      final docOrg = (data['organizationId'] as String?)?.trim() ??
+      final docOrg =
+          (data['organizationId'] as String?)?.trim() ??
           (data['organizationUID'] as String?)?.trim() ??
           '';
 
@@ -611,6 +847,12 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       final lng = (data['location']?['longitude'] as num?)?.toDouble() ?? 0.0;
       final branchName = data['branchName'];
       final targetOrgId = docOrg.isNotEmpty ? docOrg : organizationId;
+      // Keep the branch reference: the attendance tab loads history for
+      // all chains (organizationId ''), and check-out compares the open
+      // session's branch with the current one (TAS-248).
+      final branchId = data['branchId'] as String?;
+      final branchOrganizationUID =
+          (data['branchOrganizationUID'] as String?) ?? targetOrgId;
 
       // Prefer denormalized checkOutTime on the check-in doc (fix2),
       // fall back to paired check_out log for older records.
@@ -639,13 +881,16 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
             latitude: lat,
             longitude: lng,
             branchName: branchName,
+            branchId: branchId,
+            branchOrganizationUID: branchOrganizationUID,
             isAutoCheckOut: isAuto,
             autoCheckOutReason: autoReason,
           ),
         );
       } else {
-        // إذا مر أكثر من 9 ساعات على وقت تسجيل الحضور ولم يسجل انصراف، يتم إغلاقه ديناميكياً
-        final isExpired = DateTime.now().difference(checkInTime) >= const Duration(hours: 9);
+        // إذا مر أكثر من 11.5 ساعة على وقت تسجيل الحضور ولم يسجل انصراف، يتم إغلاقه ديناميكياً
+        final isExpired =
+            DateTime.now().difference(checkInTime) >= kAttendanceAutoCloseAfter;
         if (isExpired) {
           history.add(
             AttendanceModel(
@@ -653,12 +898,14 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
               userId: userId,
               organizationId: targetOrgId,
               checkInTime: checkInTime,
-              checkOutTime: checkInTime.add(const Duration(hours: 9)),
+              checkOutTime: checkInTime.add(kAttendanceAutoCloseAfter),
               latitude: lat,
               longitude: lng,
               branchName: branchName,
+              branchId: branchId,
+              branchOrganizationUID: branchOrganizationUID,
               isAutoCheckOut: true,
-              autoCheckOutReason: 'نهاية شيفت العمل (9 ساعات) - إغلاق تلقائي',
+              autoCheckOutReason: kAttendanceAutoCloseReasonAr,
             ),
           );
         } else {
@@ -666,11 +913,13 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
             AttendanceModel(
               id: checkInId,
               userId: userId,
-              organizationId: organizationId,
+              organizationId: targetOrgId,
               checkInTime: checkInTime,
               latitude: lat,
               longitude: lng,
               branchName: branchName,
+              branchId: branchId,
+              branchOrganizationUID: branchOrganizationUID,
             ),
           );
         }
@@ -691,10 +940,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
           .where('delegateId', isEqualTo: userId)
           .orderBy('timestamp', descending: true)
           .limit(1)
-          .getResilient(
-            timeout: const Duration(seconds: 5),
-            forceServer: true,
-          );
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 6));
 
       if (querySnapshot.docs.isEmpty) return null;
 
@@ -703,7 +950,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
 
       if (data['type'] == 'check_in') {
         // Denormalized checkout on the check-in doc (fix2) means session is closed.
-        if (data['checkOutTime'] != null) {
+        // TAS-362: so does a forgotten session the server marked.
+        if (data['checkOutTime'] != null || data['missingCheckOut'] == true) {
           return null;
         }
 
@@ -718,13 +966,17 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
           nowTime = DateTime.now();
         }
 
-        if (nowTime.difference(checkInTime) >= const Duration(hours: 9)) {
-          // انتهت مدة الشفت (9 ساعات) - إغلاق الجلسة تلقائياً في الخلفية وتحرير المندوب
+        if (nowTime.difference(checkInTime) >= kAttendanceAutoCloseAfter) {
+          // TAS-362: under the new rule the server job marks the session
+          // (zero hours, HR sets the check-out); the app writes nothing.
+          await MissingCheckOutRule.ensureLoaded(firestore);
+          if (MissingCheckOutRule.from != null) return null;
+          // انتهت مدة الشفت (11.5 ساعة) - إغلاق الجلسة تلقائياً في الخلفية وتحرير المندوب
           unawaited(
             _autoCheckOutExpiredSession(
               checkInDoc: doc,
               organizationId: organizationId,
-              autoCheckOutTime: checkInTime.add(const Duration(hours: 9)),
+              autoCheckOutTime: checkInTime.add(kAttendanceAutoCloseAfter),
             ),
           );
           return null;
@@ -739,6 +991,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
           longitude:
               (data['location']?['longitude'] as num?)?.toDouble() ?? 0.0,
           branchName: data['branchName'],
+          branchId: data['branchId'] as String?,
+          branchOrganizationUID:
+              (data['branchOrganizationUID'] as String?) ??
+              data['organizationId'] as String?,
         );
       }
 
@@ -750,6 +1006,110 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     } catch (_) {
       throwUnexpectedFailure();
     }
+  }
+
+  /// In-flight check-in attempts whose result is unknown (timed out), keyed
+  /// by delegate + day, so a retry reuses the same document ID.
+  static final Map<String, String> _pendingCheckInIds = {};
+
+  @visibleForTesting
+  static void resetPendingAttempts() => _pendingCheckInIds.clear();
+
+  static String _pendingCheckInKey(String userId, DateTime now) =>
+      '$userId|${now.year}-${now.month}-${now.day}';
+
+  DateTime _trustedNow() {
+    try {
+      return sl<TrustedTimeService>().now;
+    } catch (_) {
+      return DateTime.now();
+    }
+  }
+
+  Future<Map<String, dynamic>?> _serverDocData(
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async {
+    try {
+      final snap = await ref
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 6));
+      return snap.exists ? snap.data() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// TAS-361: check-in through `delegateCheckIn`. Returns false when the
+  /// old direct write must be used (no server API, no branch id, callable not
+  /// deployed). Refusals throw the server's message as a [ServerFailure].
+  Future<bool> _serverCheckIn({
+    required DocumentReference<Map<String, dynamic>> docRef,
+    required Map<String, dynamic> data,
+  }) async {
+    final api = serverApi;
+    final branchId = data['branchId'];
+    if (api == null || branchId is! String || branchId.isEmpty) return false;
+    try {
+      await api.checkIn(data);
+      return true;
+    } on AttendanceServerUnavailable {
+      return false;
+    } on AttendanceServerUncertain {
+      if (await _existsOnServer(docRef)) return true;
+      throw const ServerFailure(kCheckInUnknownMessage);
+    }
+  }
+
+  /// TAS-361: check-out through `delegateCheckOut` (see [_serverCheckIn]).
+  Future<bool> _serverCheckOut({
+    required DocumentReference<Map<String, dynamic>> checkInRef,
+    required String outDocId,
+    required Map<String, dynamic> data,
+  }) async {
+    final api = serverApi;
+    if (api == null) return false;
+    try {
+      await api.checkOut(data);
+      return true;
+    } on AttendanceServerUnavailable {
+      return false;
+    } on AttendanceServerUncertain {
+      final confirmed = await _serverDocData(checkInRef);
+      if (confirmed?['checkOutDocId'] == outDocId) return true;
+      throw const ServerFailure(kCheckOutUnknownMessage);
+    }
+  }
+
+  Future<bool> _existsOnServer(
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async => await _serverDocData(ref) != null;
+
+  AttendanceModel _checkedOutModel(
+    String attendanceId,
+    String organizationId,
+    Map<String, dynamic> data,
+  ) {
+    final out = data['checkOutTime'];
+    final checkOutTime = out is Timestamp ? out.toDate() : _trustedNow();
+    // TAS-451 review: the check-out already landed; an old log without
+    // `timestamp` must not turn into «attendance failed».
+    final inStamp = data['timestamp'];
+    return AttendanceModel(
+      id: attendanceId,
+      userId: (data['delegateId'] ?? data['userId'] ?? '').toString(),
+      organizationId: organizationId,
+      checkInTime: inStamp is Timestamp ? inStamp.toDate() : checkOutTime,
+      checkOutTime: checkOutTime,
+      // TAS-467: the same safe read as the normal path (a GeoPoint or any
+      // other shape must not throw after the check-out landed).
+      latitude: checkInCoord(data, 'latitude') ?? 0.0,
+      longitude: checkInCoord(data, 'longitude') ?? 0.0,
+      branchName: data['branchName'],
+      branchId: data['branchId'] as String?,
+      branchOrganizationUID:
+          (data['branchOrganizationUID'] as String?) ??
+          data['organizationId'] as String?,
+    );
   }
 
   Future<void> _autoCheckOutExpiredSession({
@@ -777,7 +1137,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         'location': {'latitude': lat, 'longitude': lng},
         'relatedCheckInId': checkInDoc.id,
         'isAutoCheckOut': true,
-        'autoCheckOutReason': 'نهاية شيفت العمل (9 ساعات) - إغلاق تلقائي',
+        'autoCheckOutReason': kAttendanceAutoCloseReasonAr,
         'branchName': ?branchName,
       });
       autoBatch.update(checkInDoc.reference, {
@@ -785,13 +1145,11 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         'checkOutLocation': {'latitude': lat, 'longitude': lng},
         'checkOutDocId': autoOutRef.id,
         'isAutoCheckOut': true,
-        'autoCheckOutReason': 'نهاية شيفت العمل (9 ساعات) - إغلاق تلقائي',
+        'autoCheckOutReason': kAttendanceAutoCloseReasonAr,
       });
       await autoBatch.commit();
 
-      unawaited(
-        _syncDelegateTrackingCheckOut(userId: userId),
-      );
+      unawaited(_syncDelegateTrackingCheckOut(userId: userId));
     } catch (e) {
       debugPrint('Error auto checking out expired session: $e');
     }
@@ -822,10 +1180,15 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
               checkInTime: data['timestamp'] != null
                   ? (data['timestamp'] as Timestamp).toDate()
                   : DateTime.now(),
-              latitude: (data['location']?['latitude'] as num?)?.toDouble() ?? 0.0,
+              latitude:
+                  (data['location']?['latitude'] as num?)?.toDouble() ?? 0.0,
               longitude:
                   (data['location']?['longitude'] as num?)?.toDouble() ?? 0.0,
               branchName: data['branchName'],
+              branchId: data['branchId'] as String?,
+              branchOrganizationUID:
+                  (data['branchOrganizationUID'] as String?) ??
+                  data['organizationId'] as String?,
             );
           }
           return null;
@@ -833,102 +1196,103 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   }
 
   @override
-  Future<void> syncOfflineQueue(List<Map<String, dynamic>> queue) async {
-    try {
-      final batch = firestore.batch();
-      for (var action in queue) {
-        final organizationId = action['organizationId'] as String? ?? '';
-        final newDocRef = _attendanceCollection(organizationId).doc();
-        final Map<String, dynamic> data = {
-          'delegateId': action['delegateId'],
-          'userId': action['delegateId'],
-          'companyId': action['companyId'],
-          'organizationId': organizationId,
-          'timestamp': FieldValue.serverTimestamp(),
-          'type': action['type'],
-          'location': action['location'],
-        };
-
-        if (action['deviceInfo'] != null) {
-          data['deviceInfo'] = action['deviceInfo'];
-        }
-        if (action['branchName'] != null) {
-          data['branchName'] = action['branchName'];
-        }
-        if (action['relatedCheckInId'] != null) {
-          data['relatedCheckInId'] = action['relatedCheckInId'];
-        }
-        // Fix3: pass through denormalized display fields when queued offline.
-        for (final key in [
-          'delegateName',
-          'phoneNumber',
-          'companyName',
-          'personalPhotoURL',
-        ]) {
-          final v = action[key];
-          if (v is String && v.trim().isNotEmpty) {
-            data[key] = v.trim();
-          }
-        }
-
-        batch.set(newDocRef, data);
-
-        // Denormalize checkout onto the related check-in (fix2).
-        if (action['type'] == 'check_out' &&
-            action['relatedCheckInId'] is String &&
-            (action['relatedCheckInId'] as String).isNotEmpty) {
-          final relatedId = action['relatedCheckInId'] as String;
-          batch.update(
-            _attendanceCollection(organizationId).doc(relatedId),
-            {
-              'checkOutTime': FieldValue.serverTimestamp(),
-              'checkOutDocId': newDocRef.id,
-              if (action['location'] != null) 'checkOutLocation': action['location'],
-            },
-          );
-        }
-      }
-
-      await batch.commit().timeout(const Duration(seconds: 20));
-    } on FirebaseException catch (e) {
-      throwFirestoreFailure(e, 'فشل في مزامنة البيانات المؤجلة.');
-    } on TimeoutException {
-      throwTimeoutFailure('انتهت مهلة الاتصال بالخادم أثناء المزامنة.');
-    } catch (_) {
-      throwUnexpectedFailure('حدث خطأ غير متوقع أثناء المزامنة.');
+  Future<void> sendOfflineAction(OfflineAttendanceAction action) async {
+    final api = serverApi;
+    if (api == null) throw const AttendanceServerUnavailable();
+    final data = action.toCallableData();
+    if (action.isCheckIn) {
+      await api.checkIn(data);
+    } else {
+      await api.checkOut(data);
     }
   }
 
   @override
-  Future<Map<String, dynamic>?> getBranchByName(String branchName) async {
+  Future<ResolvedBranchDocument?> resolveBranch({
+    String? branchId,
+    String? organizationUID,
+    String? branchName,
+  }) async {
     try {
-      final querySnapshot = await firestore
-          .collection('branches')
-          .where('branchName', isEqualTo: branchName.trim())
-          .limit(1)
-          .getResilient(
-            timeout: const Duration(seconds: 5),
-            forceServer: true,
-          );
+      final trimmedId = branchId?.trim() ?? '';
+      final trimmedOrg = organizationUID?.trim() ?? '';
+      final trimmedName = branchName?.trim() ?? '';
 
-      if (querySnapshot.docs.isEmpty) {
-        final groupSnap = await firestore
-            .collectionGroup('branches')
-            .where('branchName', isEqualTo: branchName.trim())
+      if (trimmedId.isNotEmpty) {
+        if (trimmedOrg.isNotEmpty) {
+          final nestedRef = firestore
+              .collection('organizations')
+              .doc(trimmedOrg)
+              .collection('branches')
+              .doc(trimmedId);
+          final nestedSnap = await nestedRef
+              .get(const GetOptions(source: Source.server))
+              .timeout(const Duration(seconds: 5));
+          if (nestedSnap.exists && nestedSnap.data() != null) {
+            return ResolvedBranchDocument(
+              documentId: nestedSnap.id,
+              data: {...nestedSnap.data()!, 'organizationUID': trimmedOrg},
+            );
+          }
+        }
+
+        final rootDoc = await firestore
+            .collection('branches')
+            .doc(trimmedId)
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 5));
+        if (rootDoc.exists && rootDoc.data() != null) {
+          final data = rootDoc.data()!;
+          if (trimmedOrg.isNotEmpty) {
+            final docOrg = (data['organizationUID'] ?? data['organizationId'])
+                ?.toString()
+                .trim();
+            if (docOrg != null && docOrg.isNotEmpty && docOrg != trimmedOrg) {
+              return null;
+            }
+          }
+          return ResolvedBranchDocument(documentId: rootDoc.id, data: data);
+        }
+      }
+
+      if (trimmedName.isNotEmpty && trimmedOrg.isNotEmpty) {
+        final scopedSnap = await firestore
+            .collection('branches')
+            .where('branchName', isEqualTo: trimmedName)
+            .where('organizationUID', isEqualTo: trimmedOrg)
             .limit(1)
             .getResilient(
               timeout: const Duration(seconds: 5),
               forceServer: true,
             );
-        if (groupSnap.docs.isNotEmpty) {
-          return groupSnap.docs.first.data();
+        if (scopedSnap.docs.isNotEmpty) {
+          final doc = scopedSnap.docs.first;
+          return ResolvedBranchDocument(documentId: doc.id, data: doc.data());
         }
-        return null;
+
+        final nestedSnap = await firestore
+            .collection('organizations')
+            .doc(trimmedOrg)
+            .collection('branches')
+            .where('branchName', isEqualTo: trimmedName)
+            .limit(1)
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 5));
+        if (nestedSnap.docs.isNotEmpty) {
+          final doc = nestedSnap.docs.first;
+          return ResolvedBranchDocument(
+            documentId: doc.id,
+            data: {...doc.data(), 'organizationUID': trimmedOrg},
+          );
+        }
       }
 
-      return querySnapshot.docs.first.data();
+      return null;
     } on FirebaseException catch (e) {
-      throwFirestoreFailure(e, 'فشل في جلب بيانات الفرع. يرجى المحاولة مرة أخرى.');
+      throwFirestoreFailure(
+        e,
+        'فشل في جلب بيانات الفرع. يرجى المحاولة مرة أخرى.',
+      );
     } on TimeoutException {
       throwTimeoutFailure('انتهت مهلة الاتصال بالخادم أثناء جلب بيانات الفرع.');
     } catch (_) {
@@ -937,39 +1301,65 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   }
 
   @override
+  Future<Map<String, dynamic>?> getBranchByName(String branchName) async {
+    final resolved = await resolveBranch(branchName: branchName);
+    return resolved?.data;
+  }
+
+  @override
   Future<void> saveBranch({
     required String branchName,
     required double latitude,
     required double longitude,
     required double geofenceRadius,
+    String? branchId,
+    String? organizationUID,
   }) async {
     try {
-      final querySnapshot = await firestore
-          .collection('branches')
-          .where('branchName', isEqualTo: branchName)
-          .limit(1)
-          .getResilient(
-            timeout: const Duration(seconds: 5),
-            forceServer: true,
-          );
-
+      final trimmedId = branchId?.trim() ?? '';
+      final trimmedOrg = organizationUID?.trim() ?? '';
       final Map<String, dynamic> data = {
         'branchName': branchName,
         'location': {'latitude': latitude, 'longitude': longitude},
         'geofenceRadius': geofenceRadius,
         'updatedAt': FieldValue.serverTimestamp(),
+        if (trimmedOrg.isNotEmpty) 'organizationUID': trimmedOrg,
       };
 
-      if (querySnapshot.docs.isEmpty) {
+      if (trimmedId.isNotEmpty) {
         await firestore
             .collection('branches')
-            .add(data)
+            .doc(trimmedId)
+            .set(data, SetOptions(merge: true))
             .timeout(const Duration(seconds: 15));
-      } else {
-        await querySnapshot.docs.first.reference
-            .update(data)
-            .timeout(const Duration(seconds: 15));
+        BranchesSessionCache.invalidate();
+        return;
       }
+
+      if (trimmedOrg.isNotEmpty) {
+        final querySnapshot = await firestore
+            .collection('branches')
+            .where('branchName', isEqualTo: branchName)
+            .where('organizationUID', isEqualTo: trimmedOrg)
+            .limit(1)
+            .getResilient(
+              timeout: const Duration(seconds: 5),
+              forceServer: true,
+            );
+        if (querySnapshot.docs.isNotEmpty) {
+          await querySnapshot.docs.first.reference
+              .update(data)
+              .timeout(const Duration(seconds: 15));
+          BranchesSessionCache.invalidate();
+          return;
+        }
+      }
+
+      await firestore
+          .collection('branches')
+          .add(data)
+          .timeout(const Duration(seconds: 15));
+      BranchesSessionCache.invalidate();
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في حفظ بيانات الفرع.');
     } catch (_) {
@@ -994,7 +1384,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         final userDoc = await firestore.collection('users').doc(userId).get();
         if (userDoc.exists) {
           final data = userDoc.data();
-          final name = data?['fullName'] ??
+          final name =
+              data?['fullName'] ??
               data?['name'] ??
               '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim();
           if (name is String && name.trim().isNotEmpty) {
@@ -1005,13 +1396,17 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
 
       // Format time in Arabic: e.g. 02:00 م
       final isAm = time.hour < 12;
-      final hour12 = time.hour == 0 ? 12 : (time.hour > 12 ? time.hour - 12 : time.hour);
+      final hour12 = time.hour == 0
+          ? 12
+          : (time.hour > 12 ? time.hour - 12 : time.hour);
       final hourStr = hour12.toString().padLeft(2, '0');
       final minStr = time.minute.toString().padLeft(2, '0');
       final periodStr = isAm ? 'ص' : 'م';
       final formattedTime = '$hourStr:$minStr $periodStr';
       final safeBranchName =
-          (branchName != null && branchName.trim().isNotEmpty) ? branchName.trim() : 'الفرع';
+          (branchName != null && branchName.trim().isNotEmpty)
+          ? branchName.trim()
+          : 'الفرع';
 
       final bool isCheckIn = type == 'check_in';
       final title = isCheckIn
@@ -1020,89 +1415,51 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       final body = isCheckIn
           ? 'قام المندوب $delegateName بتسجيل الحضور بنجاح في فرع ($safeBranchName) الساعة $formattedTime.'
           : 'قام المندوب $delegateName بتسجيل الانصراف بنجاح من فرع ($safeBranchName) الساعة $formattedTime.';
-      final notifType = isCheckIn ? 'attendance_check_in' : 'attendance_check_out';
+      final notifType = isCheckIn
+          ? 'attendance_check_in'
+          : 'attendance_check_out';
 
-      final notifiedSupervisorUids = <String>{};
-
-      // 2. Direct Supervisor Notifications from users collection
-      final supervisorQueries = [
-        firestore.collection('users').where('companyUID', isEqualTo: companyId),
-        firestore.collection('users').where('companyId', isEqualTo: companyId),
-      ];
-
-      for (final q in supervisorQueries) {
-        try {
-          final snap = await q.get();
-          for (final doc in snap.docs) {
-            if (notifiedSupervisorUids.contains(doc.id)) continue;
-            final uData = doc.data();
-            final role = uData['role']?.toString().toLowerCase() ?? '';
-            final pos = uData['position']?.toString().toLowerCase() ?? '';
-            if (role.contains('supervisor') ||
-                role.contains('admin') ||
-                role.contains('company') ||
-                pos.contains('supervisor') ||
-                role == 'admin') {
-              notifiedSupervisorUids.add(doc.id);
-              final phone =
-                  (uData['phoneNumber'] ?? uData['phone'] ?? uData['mobileNumber']) as String?;
-              await firestore.collection('notifications').add({
-                'title': title,
-                'body': body,
-                'type': notifType,
-                'attendanceType': type,
-                'companyId': companyId,
-                'organizationId': organizationId,
-                'branchName': safeBranchName,
-                'targetDelegateId': userId,
-                'targetDelegateName': delegateName,
-                'senderName': delegateName,
-                'senderRole': 'delegate',
-                'delegateUid': doc.id,
-                if (phone != null && phone.isNotEmpty) 'phoneNumber': phone,
-                'isRead': false,
-                'read': false,
-                'createdAt': Timestamp.fromDate(time),
-                'deletedBy': <String>[],
-              });
-            }
-          }
-        } catch (_) {}
-      }
-
-      // 3. Broadcast channels for company & supervisors
-      for (final targetKey in [
-        'supervisor_$companyId',
-        'company_$companyId',
-        'all_company_supervisors',
-      ]) {
-        await firestore.collection('notifications').add({
-          'title': title,
-          'body': body,
-          'type': notifType,
-          'attendanceType': type,
-          'companyId': companyId,
-          'organizationId': organizationId,
-          'branchName': safeBranchName,
-          'targetDelegateId': userId,
-          'targetDelegateName': delegateName,
-          'senderName': delegateName,
-          'senderRole': 'delegate',
-          'delegateUid': targetKey,
-          'isRead': false,
-          'read': false,
-          'createdAt': Timestamp.fromDate(time),
-          'deletedBy': <String>[],
-        });
-      }
-    } catch (_) {}
+      // TAS-71: one broadcast to the company's supervisors. A delegate cannot
+      // list `users` under the rules, and the per-supervisor fan-out needed
+      // that list. `supervisor_<companyUID>` is what the supervisor inbox
+      // already reads, and the create rule needs `createdBy` == auth uid plus
+      // the delegate's own company. The old `company_<id>` copy was readable
+      // by every delegate in the company and the `all_company_supervisors`
+      // copy was a duplicate, so neither is written any more.
+      await firestore.collection('notifications').add({
+        'title': title,
+        'body': body,
+        'type': notifType,
+        'attendanceType': type,
+        'companyId': companyId,
+        'companyUID': companyId,
+        'organizationId': organizationId,
+        'organizationUID': organizationId,
+        'branchName': safeBranchName,
+        'targetDelegateId': userId,
+        'targetDelegateName': delegateName,
+        'senderName': delegateName,
+        'senderRole': 'delegate',
+        'delegateUid': 'supervisor_$companyId',
+        // TAS-28: own delegate id (delegateId claim), not the Auth uid.
+        'createdBy':
+            (auth != null ? DelegateIdentity.current(auth) : null) ?? userId,
+        'isRead': false,
+        'read': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'deletedBy': <String>[],
+      });
+    } catch (e) {
+      // Not fatal for the check-in itself, but it must not vanish silently.
+      debugPrint('attendance supervisor alert failed ($type): $e');
+    }
   }
 
   Future<void> _syncDelegateTrackingCheckIn({
     required String userId,
     required String companyId,
     required String organizationId,
-    required String? branchName,
+    required AttendanceBranchRef branchRef,
     required double lat,
     required double long,
     required DateTime time,
@@ -1122,81 +1479,142 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
               .get();
           if (nestedDoc.exists) {
             final data = nestedDoc.data();
-            final rawFull = (data?['fullName'] ?? data?['name'])?.toString().trim();
-            final combined = '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim();
-            delegateName = (rawFull != null && rawFull.isNotEmpty) ? rawFull : (combined.isNotEmpty ? combined : 'مندوب');
-            delegatePhone = (data?['phoneNumber'] ?? data?['phone'] ?? data?['mobileNumber'] ?? '').toString();
+            final rawFull = (data?['fullName'] ?? data?['name'])
+                ?.toString()
+                .trim();
+            final combined =
+                '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim();
+            delegateName = (rawFull != null && rawFull.isNotEmpty)
+                ? rawFull
+                : (combined.isNotEmpty ? combined : 'مندوب');
+            delegatePhone =
+                (data?['phoneNumber'] ??
+                        data?['phone'] ??
+                        data?['mobileNumber'] ??
+                        '')
+                    .toString();
           }
         }
 
         if (delegateName == 'مندوب') {
-          final delDoc = await firestore.collection('delegates').doc(userId).get();
+          final delDoc = await firestore
+              .collection('delegates')
+              .doc(userId)
+              .get();
           if (delDoc.exists) {
             final data = delDoc.data();
-            final rawFull = (data?['fullName'] ?? data?['name'])?.toString().trim();
-            final combined = '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim();
-            delegateName = (rawFull != null && rawFull.isNotEmpty) ? rawFull : (combined.isNotEmpty ? combined : 'مندوب');
-            delegatePhone = (data?['phoneNumber'] ?? data?['phone'] ?? data?['mobileNumber'] ?? '').toString();
+            final rawFull = (data?['fullName'] ?? data?['name'])
+                ?.toString()
+                .trim();
+            final combined =
+                '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim();
+            delegateName = (rawFull != null && rawFull.isNotEmpty)
+                ? rawFull
+                : (combined.isNotEmpty ? combined : 'مندوب');
+            delegatePhone =
+                (data?['phoneNumber'] ??
+                        data?['phone'] ??
+                        data?['mobileNumber'] ??
+                        '')
+                    .toString();
           } else {
-            final userDoc = await firestore.collection('users').doc(userId).get();
+            final userDoc = await firestore
+                .collection('users')
+                .doc(userId)
+                .get();
             if (userDoc.exists) {
               final data = userDoc.data();
-              delegateName = (data?['fullName'] ??
-                      data?['name'] ??
-                      '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim())
-                  .toString();
-              delegatePhone = (data?['phoneNumber'] ??
-                      data?['phone'] ??
-                      data?['mobileNumber'] ??
-                      '')
-                  .toString();
+              delegateName =
+                  (data?['fullName'] ??
+                          data?['name'] ??
+                          '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'
+                              .trim())
+                      .toString();
+              delegatePhone =
+                  (data?['phoneNumber'] ??
+                          data?['phone'] ??
+                          data?['mobileNumber'] ??
+                          '')
+                      .toString();
             }
           }
         }
-      } catch (_) {}
-
-      double branchLat = lat;
-      double branchLng = long;
-      double geofenceRadius = 100.0;
-      String branchId = '';
-
-      if (branchName != null && branchName.trim().isNotEmpty) {
-        try {
-          final branchQuery = await firestore
-              .collection('branches')
-              .where('branchName', isEqualTo: branchName.trim())
-              .limit(1)
-              .get();
-          if (branchQuery.docs.isNotEmpty) {
-            final bDoc = branchQuery.docs.first;
-            final bData = bDoc.data();
-            branchId = bDoc.id;
-            branchLat = (bData['latitude'] as num?)?.toDouble() ?? lat;
-            branchLng = (bData['longitude'] as num?)?.toDouble() ?? long;
-            geofenceRadius =
-                (bData['geofenceRadius'] as num?)?.toDouble() ?? 100.0;
-          }
-        } catch (_) {}
+      } catch (e, st) {
+        debugPrint(
+          'AttendanceTrackingSync: failed loading delegate profile on check-in: $e\n$st',
+        );
       }
 
+      double branchLat = 0.0;
+      double branchLng = 0.0;
+      double geofenceRadius = 100.0;
+      String resolvedBranchId = branchRef.branchId ?? '';
+
+      try {
+        final resolved = await resolveBranch(
+          branchId: branchRef.branchId,
+          organizationUID: branchRef.branchOrganizationUID,
+          branchName: branchRef.branchName,
+        );
+        if (resolved != null) {
+          resolvedBranchId = resolved.documentId;
+          final bData = resolved.data;
+          final loc = bData['location'];
+          if (loc is Map) {
+            branchLat =
+                (loc['latitude'] as num?)?.toDouble() ??
+                (loc['lat'] as num?)?.toDouble() ??
+                0.0;
+            branchLng =
+                (loc['longitude'] as num?)?.toDouble() ??
+                (loc['lng'] as num?)?.toDouble() ??
+                0.0;
+          }
+          branchLat = branchLat != 0.0
+              ? branchLat
+              : (bData['latitude'] as num?)?.toDouble() ?? 0.0;
+          branchLng = branchLng != 0.0
+              ? branchLng
+              : (bData['longitude'] as num?)?.toDouble() ?? 0.0;
+          geofenceRadius =
+              (bData['geofenceRadius'] as num?)?.toDouble() ?? 100.0;
+        }
+      } catch (e, st) {
+        debugPrint(
+          'AttendanceTrackingSync: failed loading branch on check-in: $e\n$st',
+        );
+      }
+
+      final branchName = branchRef.branchName;
+
       // احتساب المسافة الدقيقة عن الفرع ونسبة البطارية الحقيقية
-      final exactDist =
-          Geolocator.distanceBetween(lat, long, branchLat, branchLng);
+      final exactDist = Geolocator.distanceBetween(
+        lat,
+        long,
+        branchLat,
+        branchLng,
+      );
       final isInside = exactDist <= (geofenceRadius + 50.0);
 
       int? batteryLevel;
       try {
         batteryLevel = await Battery().batteryLevel;
-      } catch (_) {}
+      } catch (e, st) {
+        debugPrint(
+          'AttendanceTrackingSync: failed reading battery on check-in: $e\n$st',
+        );
+      }
 
       await firestore.collection('delegate_tracking').doc(userId).set({
         'delegateId': userId,
         'delegateName': delegateName,
         'delegatePhone': delegatePhone,
         'companyId': companyId,
+        'companyUID': companyId,
         'organizationId': organizationId,
-        'branchId': branchId,
-        'branchName': branchName ?? 'الفرع الميداني',
+        'organizationUID': organizationId,
+        'branchId': resolvedBranchId,
+        'branchName': branchName.isNotEmpty ? branchName : 'الفرع الميداني',
         'branchLat': branchLat,
         'branchLng': branchLng,
         'geofenceRadius': geofenceRadius,
@@ -1209,6 +1627,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         'isMoving': false,
         'lastUpdated': FieldValue.serverTimestamp(),
         'checkInTime': Timestamp.fromDate(time),
+        'checkOutTime': FieldValue.delete(),
         'isOnline': true,
       }, SetOptions(merge: true));
 
@@ -1219,38 +1638,64 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
             .doc(userId)
             .collection('breadcrumbs')
             .add({
-          'latitude': lat,
-          'longitude': long,
-          'timestamp': FieldValue.serverTimestamp(),
-          'speed': 0.0,
-          'batteryLevel': ?batteryLevel,
-          'distanceMeters': exactDist,
-          'isInside': isInside,
-        });
-      } catch (_) {}
+              'latitude': lat,
+              'longitude': long,
+              'timestamp': FieldValue.serverTimestamp(),
+              'speed': 0.0,
+              'batteryLevel': ?batteryLevel,
+              'distanceMeters': exactDist,
+              'isInside': isInside,
+            });
+      } catch (e, st) {
+        debugPrint(
+          'AttendanceTrackingSync: failed writing check-in breadcrumb: $e\n$st',
+        );
+      }
 
       // بدء محرك التتبع الدوري في جهاز المندوب
       try {
         unawaited(
           DelegateTrackingEngine().startTrackingSession(delegateId: userId),
         );
-      } catch (_) {}
-    } catch (e) {
-      debugPrint('Error syncing delegate tracking on checkIn: $e');
+      } catch (e, st) {
+        debugPrint(
+          'AttendanceTrackingSync: failed starting tracking engine: $e\n$st',
+        );
+      }
+    } catch (e, st) {
+      // Never fail the attendance write because of tracking sync.
+      debugPrint(
+        'AttendanceTrackingSync: error syncing delegate tracking on check-in: $e\n$st',
+      );
     }
   }
 
-  Future<void> _syncDelegateTrackingCheckOut({
-    required String userId,
-  }) async {
+  Future<void> _syncDelegateTrackingCheckOut({required String userId}) async {
     try {
       DelegateTrackingEngine().stopTrackingSession();
       await firestore.collection('delegate_tracking').doc(userId).update({
         'currentStatus': 'checked_out',
-        'isTrackingEnabled': false,
+        // TAS-364: the session ends by status; isTrackingEnabled is the
+        // supervisor's switch and a check-out no longer touches it.
+        'isOnline': false,
         'checkOutTime': FieldValue.serverTimestamp(),
         'lastUpdated': FieldValue.serverTimestamp(),
       });
-    } catch (_) {}
+    } catch (e, st) {
+      // Never fail the attendance write because of tracking sync.
+      debugPrint(
+        'AttendanceTrackingSync: error syncing delegate tracking on check-out: $e\n$st',
+      );
+    }
   }
+}
+
+/// A check-in log's `location.latitude` / `.longitude`, or null when the
+/// field is missing or not a map of numbers (old logs, TAS-451 / TAS-467).
+@visibleForTesting
+double? checkInCoord(Map<String, dynamic> log, String key) {
+  final location = log['location'];
+  if (location is! Map) return null;
+  final v = location[key];
+  return v is num ? v.toDouble() : null;
 }

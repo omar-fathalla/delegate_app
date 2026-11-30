@@ -1,9 +1,15 @@
+import 'package:delegate_app/core/storage/storage_media.dart';
+import 'package:delegate_app/core/l10n/display_names.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/widgets/session_user_doc_builder.dart';
+import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -15,7 +21,8 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 /// 2. اسم المستخدم فوق بخط واضح وعريض
 /// 3. شارة نوع الحساب (الدور) والمنظمة/المنظمات تحت الاسم
 /// 4. زر قائمة همبرجر موحد (3 شروط) على الطرف المقابل
-class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget {
+class UniversalAppHeader extends StatelessWidget
+    implements PreferredSizeWidget {
   final Delegate delegate;
   final String? customTitle;
   final String? customSubtitle;
@@ -25,6 +32,18 @@ class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget 
   final bool showBackButton;
   final VoidCallback? onBackPressed;
   final FirebaseFirestore? firestore;
+
+  /// إظهار شريحة المنظمة النشطة بجانب الدور (تُخفى في هيدر مشرف/مسؤول الشركة).
+  final bool showActiveOrganization;
+
+  /// M3 layout used by the delegate workspace: `leading` opens
+  /// [Scaffold.drawer] (start edge, so right in RTL), `actions` hold the
+  /// extra actions and the avatar. Other roles keep the popup menu.
+  final bool useDrawer;
+
+  /// Replaces the default popup on one surface. The HR web overflow menu
+  /// uses this so it can paint its own panel. Null keeps [menuItems].
+  final Widget? menuButton;
 
   const UniversalAppHeader({
     super.key,
@@ -37,72 +56,124 @@ class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget 
     this.showBackButton = false,
     this.onBackPressed,
     this.firestore,
+    this.showActiveOrganization = true,
+    this.useDrawer = false,
+    this.menuButton,
   });
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
-  String _getRoleLabel(BuildContext context, Delegate del) {
+  String _getRoleLabel(
+    BuildContext context,
+    Delegate del, [
+    Map<String, dynamic>? userData,
+  ]) {
     final l10n = AppLocalizations.of(context);
-    switch (del.role) {
+    final label = roleLabelFor(
+      del.role,
+      position: del.position,
+      rawRole: userData?['role'] as String?,
+      accountantLabel: l10n?.accountant,
+      marketingPromotionLabel: l10n?.roleMarketingPromotion,
+      branchesMarketingManagerLabel: l10n?.roleBranchesMarketingManager,
+    );
+    return localizeRoleLabel(label, l10n);
+  }
+
+  /// Glossary: one role name per locale («مندوب» / Delegate; never «مروج»).
+  static String localizeRoleLabel(String label, AppLocalizations? l10n) {
+    if (l10n == null) return label;
+    switch (label) {
+      case 'مندوب':
+      case 'مروج':
+        return l10n.roleDelegate;
+      case 'مشرف الشركة':
+      case 'مسؤول الشركة / المشرف':
+      case 'مسؤول شركة':
+        return l10n.roleCompanyAdmin2;
+      case 'مشرف':
+        return l10n.roleSupervisor;
+      case 'سوبر أدمن':
+        return l10n.roleSuperAdmin;
+      case 'أدمن منظمة':
+        return l10n.roleOrgAdmin;
+      case 'دعم فني':
+        return l10n.roleTechSupport;
+      case 'تسويق':
+        return l10n.roleMarketing;
+      case 'موارد بشرية (HR)':
+        return l10n.roleHr;
+    }
+    return label;
+  }
+
+  /// يحوّل دور المستخدم إلى تسمية عربية قصيرة تظهر تحت الاسم في الهيدر.
+  /// Company admin and company supervisor are one UserRole.admin: the label
+  /// does not depend on the raw Firestore role string or job-title position.
+  static String roleLabelFor(
+    UserRole role, {
+    DelegatePosition? position,
+    String? rawRole,
+    String? accountantLabel,
+    String? marketingPromotionLabel,
+    String? branchesMarketingManagerLabel,
+  }) {
+    // rawRole is kept on the API so callers can pass the Firestore string;
+    // it must not split company admin vs company supervisor labels.
+    rawRole;
+    switch (role) {
       case UserRole.accountant:
-        return l10n?.accountant ?? 'إدارة الحسابات';
+        return accountantLabel ?? 'إدارة الحسابات';
       case UserRole.superAdmin:
         return 'سوبر أدمن';
       case UserRole.organizationAdmin:
         return 'أدمن منظمة';
       case UserRole.admin:
-        if (del.position == DelegatePosition.supervisor) {
-          return 'مشرف';
-        }
-        return 'مسؤول شركة';
+        return 'مشرف الشركة';
       case UserRole.technicalSupport:
         return 'دعم فني';
       case UserRole.marketingPromotion:
-        return l10n?.roleMarketingPromotion ?? 'تسويق العروض';
+        return marketingPromotionLabel ?? 'تسويق العروض';
       case UserRole.marketing:
         return 'تسويق';
       case UserRole.branchesMarketingManager:
-        return l10n?.roleBranchesMarketingManager ?? 'مدير تسويق الفروع';
+        return branchesMarketingManagerLabel ?? 'مدير تسويق الفروع';
       case UserRole.hr:
         return 'موارد بشرية (HR)';
       case UserRole.delegate:
-        if (del.position == DelegatePosition.supervisor) {
-          return 'مشرف';
-        } else if (del.position == DelegatePosition.promoter) {
-          return 'مروج';
-        }
+        // TAS-434 (user decision 2026-11-28): there is no "supervisor
+        // delegate"; the position job title never changes the label.
         return 'مندوب';
     }
   }
 
-  String _formatOrgLabel(String raw) {
-    final clean = raw.trim();
-    final lower = clean.toLowerCase();
-    if (lower.contains('fathalla') ||
-        clean.contains('فتح الله') ||
-        clean.contains('فتح_الله')) {
-      return 'فتح الله ماركت';
+  /// اسم العرض في الهيدر بنفس ترتيب شاشة الملف الشخصي:
+  /// fullName من المستند ← اسم الجلسة ← name/displayName من المستند.
+  @visibleForTesting
+  static String resolveDisplayName(
+    Delegate del,
+    Map<String, dynamic>? userData,
+  ) {
+    String? clean(Object? v) {
+      final t = (v is String) ? v.trim() : '';
+      return t.isEmpty ? null : t;
     }
-    if (lower.contains('gomla') ||
-        lower.contains('jomla') ||
-        clean.contains('جملة') ||
-        clean.contains('جمله')) {
-      return 'جملة ماركت';
-    }
-    if (lower.contains('zahran') || clean.contains('زهران')) {
-      return 'زهران ماركت';
-    }
-    if (lower.contains('carrefour') || clean.contains('كارفور')) {
-      return 'كارفور';
-    }
-    if (lower.contains('beit') || clean.contains('بيت الجملة')) {
-      return 'بيت الجملة';
-    }
-    return clean;
+
+    return clean(userData?['fullName']) ??
+        clean(del.fullName) ??
+        clean(del.firstName) ??
+        clean(userData?['name']) ??
+        clean(userData?['displayName']) ??
+        'مستخدم';
   }
 
-  String _getActiveOrganizationLabel(Delegate del, Map<String, dynamic>? userData) {
+  String _formatOrgLabel(String raw) => chainDisplayName(raw);
+
+  String _getActiveOrganizationLabel(
+    Delegate del,
+    Map<String, dynamic>? userData,
+  ) {
     // إظهار المنظمة النشطة الحالية فقط في الهيدر العلوي
     if (del.organizationName.trim().isNotEmpty) {
       return _formatOrgLabel(del.organizationName);
@@ -126,6 +197,14 @@ class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget 
   String? _resolvePhotoUrl(Delegate del, Map<String, dynamic>? userData) {
     // 1. تحقق من بيانات فايرستور المباشرة
     if (userData != null) {
+      // TAS-331: the Storage path first, unless a newer URL replaced it.
+      final path = userData['profileImagePath'];
+      if (path is String && path.trim().isNotEmpty) {
+        final url = [userData['photoURL'], userData['profileImageUrl'], userData['personalPhotoURL']]
+            .whereType<String>()
+            .firstWhere((u) => u.trim().isNotEmpty, orElse: () => '');
+        return StorageMediaRef.pickFresh(path: path, url: url);
+      }
       final p1 = userData['photoURL'] as String?;
       if (p1 != null && p1.trim().isNotEmpty) return p1.trim();
       final p2 = userData['profileImageUrl'] as String?;
@@ -147,7 +226,12 @@ class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget 
               (doc['documentKey'] == 'personalPhoto' ||
                   doc['key'] == 'personalPhoto' ||
                   doc['type'] == 'personalPhoto')) {
-            final url = doc['documentURL'] as String? ??
+            final fresh = StorageMediaRef.pickFresh(
+              path: doc['documentPath'],
+              url: doc['documentURL'],
+            );
+            final url =
+                (fresh.isEmpty ? null : fresh) ??
                 doc['url'] as String? ??
                 doc['downloadUrl'] as String?;
             if (url != null && url.trim().isNotEmpty) {
@@ -170,17 +254,20 @@ class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget 
     } catch (_) {}
 
     // 3. تحقق من الصورة في كائن المندوب
-    if (del.personalPhotoUrl != null && del.personalPhotoUrl!.trim().isNotEmpty) {
+    if (del.personalPhotoUrl != null &&
+        del.personalPhotoUrl!.trim().isNotEmpty) {
       return del.personalPhotoUrl!.trim();
     }
 
     // 4. تحقق من قائمة المستندات في كائن المندوب
     final docPhoto = del.documents
-        .where((d) =>
-            d.documentKey == DocumentKey.personalPhoto &&
-            d.documentURL.isNotEmpty)
+        .where(
+          (d) =>
+              d.documentKey == DocumentKey.personalPhoto &&
+              d.displayUrl.isNotEmpty,
+        )
         .firstOrNull
-        ?.documentURL;
+        ?.displayUrl;
     if (docPhoto != null && docPhoto.trim().isNotEmpty) {
       return docPhoto.trim();
     }
@@ -191,25 +278,37 @@ class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return AppBar(
-      backgroundColor: colorScheme.surfaceContainer,
-      surfaceTintColor: Colors.transparent,
+      // TAS-350 (C-21): colours from the theme's app bar (surface, and
+      // surfaceContainer when content scrolls under it); no own border.
       elevation: 0,
       scrolledUnderElevation: 2.0,
+      automaticallyImplyLeading: false,
       leading: showBackButton
           ? IconButton(
               icon: const BackButtonIcon(),
               onPressed: onBackPressed ?? () => Navigator.of(context).pop(),
             )
+          : useDrawer
+          ? Builder(
+              // Same Maestro id as the popup menu: drawer roles (delegates)
+              // have no popup menu, so the id stays unique on screen.
+              builder: (ctx) => tashilMaestroDevSemantics(
+                identifier: 'tashil_main_menu_button',
+                label: 'القائمة الرئيسية',
+                button: true,
+                child: IconButton(
+                  icon: const Icon(Symbols.menu_rounded),
+                  tooltip: AppLocalizations.of(ctx)?.mainMenu,
+                  onPressed: () => Scaffold.of(ctx).openDrawer(),
+                ),
+              ),
+            )
           : null,
-      titleSpacing: showBackButton ? 0 : null,
-      shape: Border(
-        bottom: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-          width: 0.8,
-        ),
-      ),
+      titleSpacing: showBackButton || useDrawer ? 0 : null,
+
       title: customTitle != null
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,11 +317,8 @@ class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget 
               children: [
                 Text(
                   customTitle!,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.bold,
+                  style: textTheme.titleMedium?.copyWith(
                     color: colorScheme.onSurface,
-                    letterSpacing: -0.2,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -230,8 +326,7 @@ class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget 
                 if (customSubtitle != null)
                   Text(
                     customSubtitle!,
-                    style: TextStyle(
-                      fontSize: 11,
+                    style: textTheme.labelSmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
@@ -239,230 +334,168 @@ class UniversalAppHeader extends StatelessWidget implements PreferredSizeWidget 
                   ),
               ],
             )
-          : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: () {
-                try {
-                  return (firestore ?? FirebaseFirestore.instance)
-                      .collection('users')
-                      .doc(delegate.uid)
-                      .snapshots();
-                } catch (_) {
-                  return const Stream<DocumentSnapshot<Map<String, dynamic>>>.empty();
-                }
-              }(),
+          : SessionUserDocBuilder(
+              uid: delegate.uid,
+              subscriptionKey: 'header.title.users.${delegate.uid}',
+              firestore: firestore,
               builder: (context, snapshot) {
-          final userData = snapshot.data?.data();
+                final userData = snapshot?.data();
 
-          // حل الصورة الحية
-          final photoUrl = _resolvePhotoUrl(delegate, userData);
+                // حل الصورة الحية
+                final photoUrl = _resolvePhotoUrl(delegate, userData);
 
-          // حل الاسم
-          final rawName = userData?['fullName'] as String? ??
-              userData?['name'] as String? ??
-              userData?['displayName'] as String? ??
-              (delegate.fullName.isNotEmpty
-                  ? delegate.fullName
-                  : delegate.firstName);
-          final displayName = rawName.isNotEmpty ? rawName : 'مستخدم';
+                // حل الاسم
+                final resolvedName = resolveDisplayName(delegate, userData);
+                final displayName = nameForLocale(
+                  resolvedName,
+                  resolvedName,
+                  isArabic:
+                      Localizations.localeOf(context).languageCode == 'ar',
+                );
 
-          // حل الدور والمنظمة
-          final roleLabel = _getRoleLabel(context, delegate);
-          final activeOrgName = _getActiveOrganizationLabel(delegate, userData);
+                final roleLabel = _getRoleLabel(context, delegate, userData);
+                final activeOrgName = showActiveOrganization
+                    ? localizeChainName(
+                        _getActiveOrganizationLabel(delegate, userData),
+                        AppLocalizations.of(context),
+                      )
+                    : '';
 
-          return Row(
-            children: [
-              GestureDetector(
-                onTap: () => context.push('/user-profile', extra: delegate),
-                child: AppAvatar(
-                  imageUrl: photoUrl,
-                  fallbackText: displayName.isNotEmpty ? displayName[0] : 'U',
-                  radius: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => context.push('/user-profile', extra: delegate),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        displayName,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
+                return Row(
+                  children: [
+                    if (!useDrawer) ...[
+                      GestureDetector(
+                        onTap: () =>
+                            context.push('/user-profile', extra: delegate),
+                        child: AppAvatar(
+                          imageUrl: photoUrl,
+                          fallbackText: displayName.characters.first,
+                          radius: 20,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 2),
-                      Row(
+                      const SizedBox(width: 12),
+                    ],
+                    // TAS-384: the name and role open the profile; the
+                    // organization next to them is information only, so a
+                    // tap on it no longer opens the profile.
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
+                          GestureDetector(
+                            onTap: () =>
+                                context.push('/user-profile', extra: delegate),
                             child: Text(
-                              roleLabel,
-                              style: TextStyle(
-                                fontSize: 11,
+                              displayName,
+                              style: textTheme.titleSmall?.copyWith(
+                                color: colorScheme.onSurface,
                                 fontWeight: FontWeight.w600,
-                                color: colorScheme.onPrimaryContainer,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (activeOrgName.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: _PulsingActiveOrgChip(
-                                organizationName: activeOrgName,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: GestureDetector(
+                                  onTap: () => context.push(
+                                    '/user-profile',
+                                    extra: delegate,
+                                  ),
+                                  child: Text(
+                                    roleLabel,
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                              if (activeOrgName.isNotEmpty) ...[
+                                const SizedBox(width: TashilSpacing.sm),
+                                Flexible(
+                                  child: ActiveOrganizationLabel(
+                                    organizationName: activeOrgName,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  ],
+                );
+              },
+            ),
+      // TAS-384: the delegate header keeps only the notifications; the
+      // profile stays one tap away from the name and the menu.
+      actions: useDrawer
+          ? [
+              ...?extraActions,
+              const SizedBox(width: TashilSpacing.sm),
+            ]
+          : [
+              ...?extraActions,
+              tashilMaestroDevSemantics(
+                identifier: 'tashil_main_menu_button',
+                label: 'القائمة الرئيسية',
+                button: true,
+                child:
+                    menuButton ??
+                    PopupMenuButton<String>(
+                      icon: const Icon(Symbols.menu_rounded),
+                      tooltip:
+                          AppLocalizations.of(context)?.mainMenu ??
+                          'القائمة الرئيسية',
+                      onSelected: onMenuSelected,
+                      itemBuilder: (_) => menuItems,
+                    ),
               ),
+              const SizedBox(width: 4),
             ],
-          );
-        },
-      ),
-      actions: [
-        ...?extraActions,
-        PopupMenuButton<String>(
-          icon: const Icon(Icons.menu_rounded),
-          tooltip: 'القائمة الرئيسية',
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          onSelected: onMenuSelected,
-          itemBuilder: (_) => menuItems,
+    );
+  }
+}
+
+/// The active organization next to the role (TAS-384). Read-only, so it is
+/// a label and not a chip (M3 chips are always interactive, see
+/// docs/design/design-system.md): store icon in primary, name in
+/// onSurfaceVariant, no border, glow or animation.
+class ActiveOrganizationLabel extends StatelessWidget {
+  const ActiveOrganizationLabel({super.key, required this.organizationName});
+
+  final String organizationName;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Symbols.storefront_rounded,
+          size: 14,
+          color: colorScheme.primary,
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: TashilSpacing.xs),
+        Flexible(
+          child: Text(
+            organizationName,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }
 }
 
-/// شريحة المنظمة النشطة المضيئة مع أنيميشن إضاءة متوهجة ناعمة تظهر وتختفي (Pulsing Glow)
-class _PulsingActiveOrgChip extends StatefulWidget {
-  final String organizationName;
-
-  const _PulsingActiveOrgChip({required this.organizationName});
-
-  @override
-  State<_PulsingActiveOrgChip> createState() => _PulsingActiveOrgChipState();
-}
-
-class _PulsingActiveOrgChipState extends State<_PulsingActiveOrgChip>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _glowAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
-
-    _glowAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeInOut,
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return AnimatedBuilder(
-      animation: _glowAnimation,
-      builder: (context, child) {
-        final progress = _glowAnimation.value;
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHigh.withValues(
-              alpha: 0.75 + 0.25 * progress,
-            ),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: colorScheme.primary.withValues(
-                alpha: 0.35 + 0.45 * progress,
-              ),
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: colorScheme.primary.withValues(
-                  alpha: 0.12 + 0.22 * progress,
-                ),
-                blurRadius: 4.0 + 4.0 * progress,
-                spreadRadius: 0.5 * progress,
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // نقطة إضاءة خضراء حية نابضة
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF10B981).withValues(
-                    alpha: 0.6 + 0.4 * progress,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF10B981).withValues(
-                        alpha: 0.5 * progress,
-                      ),
-                      blurRadius: 4,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 4.5),
-              Icon(
-                Icons.storefront_rounded,
-                size: 12,
-                color: colorScheme.primary,
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  widget.organizationName,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}

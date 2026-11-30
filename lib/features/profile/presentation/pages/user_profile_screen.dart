@@ -1,26 +1,82 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
+import 'package:delegate_app/features/wallet/presentation/pages/delegate_my_salary_screen.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:intl/intl.dart' hide TextDirection, Bidi;
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
+import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/profile/data/delegate_chain_copies.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:delegate_app/features/profile/presentation/utils/document_review.dart';
+import 'package:delegate_app/features/profile/presentation/utils/change_password_errors.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
+import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
+import 'package:delegate_app/features/auth/presentation/widgets/totp_code_form.dart';
+import 'package:delegate_app/features/profile/presentation/widgets/totp_enrollment_sheet.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
+import 'package:delegate_app/features/profile/data/staff_contact_api.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
 import '../../../../l10n/app_localizations.dart';
+import 'package:delegate_app/features/profile/presentation/widgets/delegate_phone_change_sheet.dart';
+import 'package:delegate_app/core/security/delegate_identity.dart';
 
 /// صفحة الملف الشخصي للمستخدم
 /// User Profile Screen with ability to change password and photo
+/// TAS-72: whether the profile screen offers the name / email / phone edit.
+/// Delegates cannot change these on their delegate documents (only the
+/// staff-only `editDelegateProfile` callable may), so they ask a supervisor.
+bool profileIdentityEditable(UserRole? role) => role != UserRole.delegate;
+
+/// TAS-360: whether the profile shows the «الأمان» card (change password).
+/// A delegate signs in with phone + national ID through a custom token
+/// (`delegateLoginV2`), so there is no password to change: the card is hidden.
+/// With no role known (empty cache), fall back to the real condition for
+/// `updatePassword`: the signed-in Firebase user has a `password` provider.
+bool profileShowsPasswordChange(
+  UserRole? role, {
+  Iterable<String> Function()? providerIds,
+}) {
+  if (role == UserRole.delegate) return false;
+  if (role != null) return true;
+  Iterable<String> ids;
+  try {
+    ids = providerIds?.call() ??
+        (FirebaseAuth.instance.currentUser?.providerData
+                .map((p) => p.providerId) ??
+            const <String>[]);
+  } catch (_) {
+    ids = const <String>[];
+  }
+  return ids.contains('password');
+}
+
 class UserProfileScreen extends StatefulWidget {
   final Delegate? delegate;
 
-  const UserProfileScreen({super.key, this.delegate});
+  /// False inside the web HR shell, where the inner page breadcrumb carries
+  /// the title and the back button (TAS-157).
+  final bool showAppBar;
+
+  const UserProfileScreen({super.key, this.delegate, this.showAppBar = true});
 
   @override
   State<UserProfileScreen> createState() => _UserProfileScreenState();
@@ -30,6 +86,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   final _auth = FirebaseAuth.instance;
   User? _currentUser;
   Delegate? _delegate;
+
+  /// The national ID is masked until the person asks to see it.
+  bool _showNationalId = false;
   Map<String, dynamic>? _firestoreUserData;
   bool _isLoading = true;
   bool _isUploadingPhoto = false;
@@ -39,6 +98,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     super.initState();
     _delegate = widget.delegate;
     _loadUserData();
+  }
+
+  Future<void> _changeDelegatePhone(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final newPhone = await showDelegatePhoneChangeSheet(context);
+    if (newPhone == null || !mounted) return;
+    setState(() {
+      _firestoreUserData = {...?_firestoreUserData, 'phoneNumber': newPhone};
+    });
+    showTashilSnackBarOn(messenger, l10n.phoneChangeDone);
+    await _loadUserData();
   }
 
   Future<void> _loadUserData() async {
@@ -67,7 +138,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Future<void> _fetchFirestoreData() async {
     try {
       final firestore = FirebaseFirestore.instance;
-      final targetUid = _delegate?.uid ?? _currentUser?.uid;
+      final targetUid = _delegate?.uid ?? DelegateIdentity.current(_auth);
       final targetPhone = _delegate?.phoneNumber ?? _currentUser?.phoneNumber;
       final targetEmail = _delegate?.email ?? _currentUser?.email;
 
@@ -80,7 +151,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         }
       }
 
-      if (docSnap == null && targetPhone != null && targetPhone.isNotEmpty) {
+      // Delegates have no staff users doc; listing users by phone/email is
+      // denied (M31 f7dbcf37) and is not needed for own-profile display.
+      final isDelegateProfile = _delegate?.role == UserRole.delegate;
+      if (!isDelegateProfile &&
+          docSnap == null && targetPhone != null && targetPhone.isNotEmpty) {
         final query = await firestore
             .collection('users')
             .where('phoneNumber', isEqualTo: targetPhone)
@@ -103,7 +178,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         }
       }
 
-      if (docSnap == null && targetEmail != null && targetEmail.isNotEmpty) {
+      if (!isDelegateProfile &&
+          docSnap == null && targetEmail != null && targetEmail.isNotEmpty) {
         final queryEmail = await firestore
             .collection('users')
             .where('email', isEqualTo: targetEmail)
@@ -119,6 +195,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         setState(() {
           _firestoreUserData = data;
         });
+
+        // TAS-49: copy a confirmed new Auth email into users/{uid}.
+        if (!isDelegateProfile &&
+            staffEmailNeedsSync(FirebaseAuth.instance.currentUser?.email, data['email'])) {
+          StaffContactApi().syncEmail().catchError((Object _) {});
+        }
 
         // Synchronize local cache if applicable
         if (_delegate is DelegateModel) {
@@ -159,29 +241,42 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     if (_isLoading) {
       return Scaffold(
         backgroundColor: colorScheme.surface,
-        appBar: AppBar(
-          title: Text(l10n.profile),
-          backgroundColor: colorScheme.surface,
+        appBar: widget.showAppBar
+            ? AppBar(
+                title: Text(l10n.profile),
+                backgroundColor: colorScheme.surface,
+              )
+            : null,
+        // Known layout: skeletons of the header and the info card (P-08).
+        body: ListView(
+          key: const Key('profile_skeleton'),
+          padding: const EdgeInsets.all(TashilSpacing.page),
+          children: const [
+            SummaryCardSkeleton(facts: 0),
+            SizedBox(height: TashilSpacing.xl),
+            SummaryCardSkeleton(facts: 2),
+          ],
         ),
-        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_currentUser == null && _delegate == null && _firestoreUserData == null) {
       return Scaffold(
         backgroundColor: colorScheme.surface,
-        appBar: AppBar(
-          title: Text(l10n.profile),
-          backgroundColor: colorScheme.surface,
-        ),
+        appBar: widget.showAppBar
+            ? AppBar(
+                title: Text(l10n.profile),
+                backgroundColor: colorScheme.surface,
+              )
+            : null,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.error_outline, size: 64, color: colorScheme.error),
-              const SizedBox(height: 16),
+              const SizedBox(height: TashilSpacing.lg),
               Text(
-                'لم يتم العثور على المستخدم',
+                AppLocalizations.of(context)!.userNotFound,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: colorScheme.error,
                 ),
@@ -194,13 +289,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        title: Text(l10n.profile),
-        backgroundColor: colorScheme.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 1,
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: Text(l10n.profile),
+            )
+          : null,
       body: BlocBuilder<AuthBloc, AuthState>(
         builder: (context, state) {
           Delegate? blocDelegate;
@@ -210,22 +303,36 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           final effectiveDelegate = _delegate ?? blocDelegate;
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(TashilSpacing.page),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Profile Header
                 _buildProfileHeader(colorScheme, theme, effectiveDelegate),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: TashilSpacing.xl),
 
                 // Personal Information Card
                 _buildPersonalInfoCard(colorScheme, theme, l10n, effectiveDelegate),
 
-                const SizedBox(height: 16),
+                // TAS-387: the delegate's own data that was stored but never
+                // shown (code, national ID, city, chains, join date).
+                ..._buildWorkInfo(colorScheme, theme, l10n, effectiveDelegate),
 
-                // Security Card
-                _buildSecurityCard(colorScheme, theme, l10n, effectiveDelegate),
+                // TAS-366: «مرتبي» (expected net) for delegate tokens, field
+                // and supervisor delegates alike.
+                if (effectiveDelegate?.role == UserRole.delegate) ...[
+                  const SizedBox(height: TashilSpacing.xl),
+                  _buildMySalaryCard(colorScheme, l10n, effectiveDelegate!),
+                ],
+
+                // Security Card (TAS-360: staff only; delegates have no
+                // password).
+                if (profileShowsPasswordChange(effectiveDelegate?.role)) ...[
+                  const SizedBox(height: TashilSpacing.xl),
+                  _buildSecurityCard(
+                      colorScheme, theme, l10n, effectiveDelegate),
+                ],
               ],
             ),
           );
@@ -249,10 +356,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       setState(() => _isUploadingPhoto = true);
 
       final file = File(picked.path);
-      final uid = _delegate?.uid ?? delegate?.uid ?? _firestoreUserData?['uid'] ?? _currentUser?.uid;
+      final uid = _delegate?.uid ?? delegate?.uid ?? _firestoreUserData?['uid'] ?? DelegateIdentity.current(_auth);
       if (uid == null || uid.isEmpty || uid == 'super-admin-login') {
         if (mounted) {
-          AppSnackBar.showError(context, 'تعذر تحديد الحساب');
+          AppSnackBar.showError(context, AppLocalizations.of(context)!.accountNotIdentified);
         }
         return;
       }
@@ -263,82 +370,93 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         'delegate_documents/$effectiveUid/personalPhoto_$timestamp.jpg',
       );
       final uploadTask = await storageRef.putFile(file);
-      final downloadUrl = await uploadTask.ref.getDownloadURL();
+      // TAS-331: the path is the source of truth; the download URL is only
+      // written for older app versions while write_legacy_storage_urls is on.
+      final photoPath = uploadTask.ref.fullPath;
+      final downloadUrl = await LegacyStorageUrls.urlFor(uploadTask.ref) ?? '';
 
       final firestore = FirebaseFirestore.instance;
 
-      // 1. تحديث وثيقة المستخدم المحددة فقط في users
-      await firestore.collection('users').doc(effectiveUid).set({
-        'photoURL': downloadUrl,
-        'profileImageUrl': downloadUrl,
-        'personalPhotoURL': downloadUrl,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-
       // 2. تحديث وثيقة المندوب/المشرف في الشركات والمنظمات
       if (delegate != null && delegate.companyUID.isNotEmpty) {
-        final orgsSnap = await firestore.collection('organizations').get();
-        for (final orgDoc in orgsSnap.docs) {
-          final delRef = firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(delegate.companyUID)
-              .collection('delegates')
-              .doc(delegate.uid);
-          final check = await delRef.get();
-          if (check.exists) {
-            final currentDocs = (check.data()?['documents'] as List<dynamic>?) ?? [];
-            final updatedDocs = <Map<String, dynamic>>[];
-            bool found = false;
-            for (final d in currentDocs) {
-              if (d is Map && d['documentKey'] == 'personalPhoto') {
-                found = true;
-                updatedDocs.add({
-                  ...Map<String, dynamic>.from(d),
-                  'documentURL': downloadUrl,
-                  'documentStatus': 'approved',
-                  'uploadedAt': DateTime.now().toIso8601String(),
-                });
-              } else if (d is Map) {
-                updatedDocs.add(Map<String, dynamic>.from(d));
-              }
-            }
-            if (!found) {
-              updatedDocs.add({
-                'documentKey': 'personalPhoto',
-                'documentStatus': 'approved',
-                'documentURL': downloadUrl,
-                'uploadedAt': DateTime.now().toIso8601String(),
-              });
-            }
-
-            await delRef.set({
+        // TAS-536: every chain copy read in parallel, same docs as before.
+        final copies = await findDelegateChainCopies(
+          firestore,
+          companyUID: delegate.companyUID,
+          uid: delegate.uid,
+        );
+        await Future.wait(
+          copies.map((check) {
+            // Docs-pending: a re-upload from this screen is always
+            // 'pending' until a supervisor / admin approves it; other
+            // entries are copied exactly as stored.
+            final updatedDocs = mergeReuploadedDocument(
+              check.data()?['documents'],
+              docType: 'personalPhoto',
+              newUrl: downloadUrl,
+              newPath: photoPath,
+            );
+            return check.reference.set({
               'profileImageUrl': downloadUrl,
               'personalPhotoURL': downloadUrl,
               'photoURL': downloadUrl,
+              'profileImagePath': photoPath,
               'documents': updatedDocs,
               'updatedAt': FieldValue.serverTimestamp(),
             }, SetOptions(merge: true));
-          }
-        }
+          }),
+        );
       }
 
-      // 3. تحديث delegate_requests إن وجد
+      // 1b. users doc is written after the delegate doc so a denied write
+      // does not leave the two out of sync. TAS-72: only update an existing
+      // doc, and only the signed-in user's own one; a merge-set here used to
+      // create a role-less users doc (or be denied for a secondary profile).
+      try {
+        final usersRef = firestore.collection('users').doc(effectiveUid);
+        if (_currentUser?.uid == effectiveUid &&
+            (await usersRef.get()).exists) {
+          await usersRef.update({
+            'photoURL': downloadUrl,
+            'profileImageUrl': downloadUrl,
+            'personalPhotoURL': downloadUrl,
+            'profileImagePath': photoPath,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      } on FirebaseException catch (e) {
+        throw Exception(e.message ?? 'فشل تحديث ملف المستخدم');
+      }
+
+      // 3. تحديث delegate_requests إن وجد. TAS-72: the rule only accepts a
+      // new photo URL when the request's `documents` list carries a matching
+      // pending entry, so send the merged list with it.
       try {
         final reqRef = firestore.collection('delegate_requests').doc(effectiveUid);
         final reqSnap = await reqRef.get();
         if (reqSnap.exists) {
           await reqRef.set({
             'profileImageUrl': downloadUrl,
+            'personalPhotoURL': downloadUrl,
+            'profileImagePath': photoPath,
+            'documents': mergeReuploadedDocument(
+              reqSnap.data()?['documents'],
+              docType: 'personalPhoto',
+              newUrl: downloadUrl,
+              newPath: photoPath,
+            ),
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('delegate_requests photo sync failed: $e');
+      }
 
       // 4. تحديث حساب Firebase Auth (فقط إذا كان نفس المستخدم صاحب الجلسة)
       try {
-        if (_currentUser != null && _currentUser!.uid == effectiveUid) {
+        if (_currentUser != null &&
+            _currentUser!.uid == effectiveUid &&
+            downloadUrl.isNotEmpty) {
           await _currentUser?.updatePhotoURL(downloadUrl);
           await _currentUser?.reload();
           _currentUser = _auth.currentUser;
@@ -352,23 +470,25 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           _firestoreUserData!['photoURL'] = downloadUrl;
           _firestoreUserData!['profileImageUrl'] = downloadUrl;
           _firestoreUserData!['personalPhotoURL'] = downloadUrl;
+          _firestoreUserData!['profileImagePath'] = photoPath;
         });
 
         if (_delegate is DelegateModel) {
           final json = (_delegate as DelegateModel).toLocalJson();
           json['personalPhotoURL'] = downloadUrl;
           json['photoURL'] = downloadUrl;
+          json['profileImagePath'] = photoPath;
           final updated = DelegateModel.fromJson(json, effectiveUid);
           _delegate = updated;
           di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
         }
 
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
-        AppSnackBar.showSuccess(context, '✅ تم تحديث الصورة الشخصية بنجاح');
+        AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoUpdated);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, 'فشل رفع الصورة: $e');
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoUploadFailed(reportProblemCode(e, st, 'staffPhotoUpload')));
       }
     } finally {
       if (mounted) {
@@ -380,47 +500,50 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Future<void> _removePhoto(Delegate? delegate) async {
     try {
       setState(() => _isUploadingPhoto = true);
-      final uid = _delegate?.uid ?? delegate?.uid ?? _firestoreUserData?['uid'] ?? _currentUser?.uid;
+      final uid = _delegate?.uid ?? delegate?.uid ?? _firestoreUserData?['uid'] ?? DelegateIdentity.current(_auth);
       if (uid == null || uid.isEmpty || uid == 'super-admin-login') {
         if (mounted) {
-          AppSnackBar.showError(context, 'تعذر تحديد الحساب');
+          AppSnackBar.showError(context, AppLocalizations.of(context)!.accountNotIdentified);
         }
         return;
       }
       final effectiveUid = uid;
 
       final firestore = FirebaseFirestore.instance;
-      // 1. حذف الصورة من وثيقة المستخدم المحددة فقط في users
-      await firestore.collection('users').doc(effectiveUid).set({
-        'photoURL': FieldValue.delete(),
-        'profileImageUrl': FieldValue.delete(),
-        'personalPhotoURL': FieldValue.delete(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      // 1. حذف الصورة من وثيقة المستخدم المحددة فقط في users. TAS-72: only
+      // the signed-in user's own existing doc (no role-less create).
+      final usersRef = firestore.collection('users').doc(effectiveUid);
+      if (_currentUser?.uid == effectiveUid && (await usersRef.get()).exists) {
+        await usersRef.update({
+          'photoURL': FieldValue.delete(),
+          'profileImageUrl': FieldValue.delete(),
+          'personalPhotoURL': FieldValue.delete(),
+          'profileImagePath': FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
 
       if (delegate != null && delegate.companyUID.isNotEmpty) {
-        final orgsSnap = await firestore.collection('organizations').get();
-        for (final orgDoc in orgsSnap.docs) {
-          final delRef = firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(delegate.companyUID)
-              .collection('delegates')
-              .doc(delegate.uid);
-          final check = await delRef.get();
-          if (check.exists) {
+        // TAS-536: every chain copy read in parallel, same docs as before.
+        final copies = await findDelegateChainCopies(
+          firestore,
+          companyUID: delegate.companyUID,
+          uid: delegate.uid,
+        );
+        await Future.wait(
+          copies.map((check) {
             final currentDocs = (check.data()?['documents'] as List<dynamic>?) ?? [];
             final updatedDocs = currentDocs.where((d) => d is Map && d['documentKey'] != 'personalPhoto').toList();
-            await delRef.set({
+            return check.reference.set({
               'profileImageUrl': FieldValue.delete(),
               'personalPhotoURL': FieldValue.delete(),
               'photoURL': FieldValue.delete(),
+              'profileImagePath': FieldValue.delete(),
               'documents': updatedDocs,
               'updatedAt': FieldValue.serverTimestamp(),
             }, SetOptions(merge: true));
-          }
-        }
+          }),
+        );
       }
 
       try {
@@ -450,11 +573,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         }
 
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
-        AppSnackBar.showSuccess(context, 'تم حذف الصورة الشخصية');
+        AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoDeleted);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, 'فشل حذف الصورة: $e');
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoDeleteFailed(reportProblemCode(e, st, 'staffPhotoDelete')));
       }
     } finally {
       if (mounted) {
@@ -463,56 +586,57 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
+  /// TAS-331: the photo on the users doc, path first; null when unset
+  /// (an empty URL written while write_legacy_storage_urls is off falls
+  /// through to the next source).
+  String? _userDocPhoto() {
+    final d = _firestoreUserData;
+    if (d == null) return null;
+    String? firstUrl;
+    for (final k in const ['photoURL', 'profileImageUrl', 'personalPhotoURL']) {
+      final v = d[k];
+      if (v is String && v.trim().isNotEmpty) {
+        firstUrl = v.trim();
+        break;
+      }
+    }
+    final v = StorageMediaRef.pickFresh(path: d['profileImagePath'], url: firstUrl);
+    return v.isEmpty ? null : v;
+  }
+
   void _showPhotoOptionsSheet(BuildContext context, Delegate? delegate) {
-    final photoUrl = _firestoreUserData?['photoURL'] ??
-        _firestoreUserData?['profileImageUrl'] ??
-        _firestoreUserData?['personalPhotoURL'] ??
+    final photoUrl = _userDocPhoto() ??
         delegate?.personalPhotoUrl ??
-        (delegate?.documents
-            .where((d) =>
-                d.documentKey == DocumentKey.personalPhoto &&
-                d.documentURL.isNotEmpty)
-            .firstOrNull
-            ?.documentURL) ??
         _currentUser?.photoURL;
     final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
 
+    // TAS-355 (C-28): one drag handle (the theme's), shape from the theme;
+    // neutral icons, the destructive "remove" in error.
+    final cs = Theme.of(context).colorScheme;
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+              Text(
+                AppLocalizations.of(context)!.profilePhoto,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'الصورة الشخصية',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: TashilSpacing.md),
               ListTile(
-                leading: const Icon(Icons.camera_alt_rounded, color: Colors.blue),
-                title: const Text('التقاط صورة بالكاميرا'),
+                leading: Icon(Icons.camera_alt_rounded, color: cs.onSurfaceVariant),
+                title: Text(AppLocalizations.of(context)!.takePhotoCamera),
                 onTap: () {
                   Navigator.pop(ctx);
                   _pickAndUploadImage(ImageSource.camera, delegate);
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_rounded, color: Colors.purple),
-                title: const Text('اختيار من معرض الصور'),
+                leading: Icon(Icons.photo_library_rounded, color: cs.onSurfaceVariant),
+                title: Text(AppLocalizations.of(context)!.chooseFromGallery),
                 onTap: () {
                   Navigator.pop(ctx);
                   _pickAndUploadImage(ImageSource.gallery, delegate);
@@ -520,8 +644,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
               if (hasPhoto)
                 ListTile(
-                  leading: const Icon(Icons.delete_outline_rounded, color: Colors.red),
-                  title: const Text('حذف الصورة الحالية', style: TextStyle(color: Colors.red)),
+                  leading: Icon(Icons.delete_outline_rounded, color: cs.error),
+                  title: Text(
+                    AppLocalizations.of(context)!.removeCurrentPhoto,
+                    style: TextStyle(color: cs.error),
+                  ),
                   onTap: () {
                     Navigator.pop(ctx);
                     _removePhoto(delegate);
@@ -537,30 +664,33 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   String _getRoleDisplayName(Delegate? delegate, Map<String, dynamic>? firestoreData) {
     final roleStr = firestoreData?['role']?.toString().toLowerCase() ?? '';
     if (delegate?.role == UserRole.superAdmin || roleStr == 'super-admin' || roleStr == 'super_admin') {
-      return 'المشرف العام (Super Admin)';
+      return AppLocalizations.of(context)!.roleSuperAdmin2;
     }
     if (delegate?.role == UserRole.technicalSupport || roleStr.contains('technical')) {
-      return 'الدعم الفني (Technical Support)';
+      return AppLocalizations.of(context)!.roleTechSupport2;
     }
     if (delegate?.role == UserRole.organizationAdmin || roleStr.contains('organization')) {
-      return 'مسؤول المنظمة (Organization Admin)';
+      return AppLocalizations.of(context)!.roleOrgAdmin2;
     }
     if (delegate?.role == UserRole.admin || roleStr.contains('company-admin')) {
-      return 'مشرف الشركة (Company Admin)';
+      return AppLocalizations.of(context)!.roleCompanyAdmin2;
     }
     if (delegate?.role == UserRole.hr || roleStr == 'hr' || roleStr.contains('hr')) {
-      return 'مسؤول موارد بشرية (HR)';
+      return AppLocalizations.of(context)!.roleHrOfficer;
     }
     if (delegate?.role == UserRole.accountant || roleStr.contains('account')) {
-      return 'إدارة الحسابات (Accountant)';
+      return AppLocalizations.of(context)!.roleAccountant;
     }
     if (delegate?.role == UserRole.marketing || delegate?.role == UserRole.marketingPromotion || roleStr.contains('marketing')) {
-      return 'التسويق والعلاقات (Marketing)';
+      return AppLocalizations.of(context)!.roleMarketing2;
     }
-    if (delegate?.position == DelegatePosition.supervisor) {
-      return 'مشرف (Supervisor)';
+    // TAS-434: «مشرف» only for a staff model (position supervisor), never
+    // for a delegate account whatever its position.
+    if (delegate?.role != UserRole.delegate &&
+        delegate?.position == DelegatePosition.supervisor) {
+      return AppLocalizations.of(context)!.roleSupervisor;
     }
-    return 'مندوب (Delegate)';
+    return AppLocalizations.of(context)!.roleDelegate;
   }
 
   // ─── Profile Header ─────────────────────────────────────────────
@@ -569,190 +699,157 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     ThemeData theme,
     Delegate? delegate,
   ) {
+    final l10n = AppLocalizations.of(context)!;
+    final tt = theme.textTheme;
     final rawName = _firestoreUserData?['displayName'] ??
         _firestoreUserData?['fullName'] ??
         delegate?.fullName ??
         _currentUser?.displayName ??
         '';
-    final displayName = rawName.isNotEmpty ? rawName : 'مستخدم';
+    final displayName = rawName.isNotEmpty ? rawName : l10n.defaultUserName;
 
-    final rawEmail = _firestoreUserData?['email'] ??
-        delegate?.email ??
-        _currentUser?.email ??
-        '';
-    final email = rawEmail;
-
-    final photoUrl = _firestoreUserData?['photoURL'] ??
-        _firestoreUserData?['profileImageUrl'] ??
-        _firestoreUserData?['personalPhotoURL'] ??
+    final photoUrl = _userDocPhoto() ??
         delegate?.personalPhotoUrl ??
-        (delegate?.documents
-            .where((d) =>
-                d.documentKey == DocumentKey.personalPhoto &&
-                d.documentURL.isNotEmpty)
-            .firstOrNull
-            ?.documentURL) ??
         _currentUser?.photoURL;
     final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
+    const avatar = 72.0;
 
-    return Card(
-      elevation: 0,
-      color: colorScheme.primaryContainer.withValues(alpha: 0.3),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    Widget initial() => CircleAvatar(
+      radius: avatar / 2,
+      backgroundColor: colorScheme.primaryContainer,
+      child: Text(
+        displayName.isNotEmpty ? displayName.substring(0, 1) : '؟',
+        style: tt.headlineSmall?.copyWith(
+          color: colorScheme.onPrimaryContainer,
+        ),
+      ),
+    );
+
+    // Read-only values: an icon and text, never a chip (TAS-384).
+    Widget fact(IconData icon, String text, {Key? key}) => Padding(
+      padding: const EdgeInsetsDirectional.only(top: TashilSpacing.xs),
+      child: Row(
+        key: key,
+        children: [
+          Icon(icon, size: 16, color: colorScheme.onSurfaceVariant),
+          const SizedBox(width: TashilSpacing.xs),
+          Flexible(
+            child: Text(
+              text,
+              style: tt.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final org = (delegate?.companyName.isNotEmpty ?? false)
+        ? delegate!.companyName
+        : (delegate?.organizationName ?? '');
+
+    // TAS-387 (user review 27 Nov 2026): a compact header like the home
+    // card: avatar on the start side, the name in titleMedium (was a bold
+    // headline), role and organisation as icon + text.
+    return Card.filled(
+      key: const Key('profile_header'),
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
+        padding: const EdgeInsets.all(TashilSpacing.lg),
+        child: Row(
           children: [
-            // Avatar with edit/camera button
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colorScheme.primary, width: 3),
-                  ),
-                  child: hasPhoto
-                      ? ClipOval(
-                          child: CachedNetworkImage(
-                            imageUrl: photoUrl,
-                            width: 96,
-                            height: 96,
-                            fit: BoxFit.cover,
-                            placeholder: (context, url) => Container(
-                              width: 96,
-                              height: 96,
-                              color: colorScheme.surfaceContainerHighest,
-                              child: const Center(
-                                child: SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                                ),
-                              ),
-                            ),
-                            errorWidget: (context, url, error) => CircleAvatar(
-                              radius: 48,
-                              backgroundColor: colorScheme.primaryContainer,
-                              child: Text(
-                                displayName.isNotEmpty
-                                    ? displayName[0].toUpperCase()
-                                    : 'O',
-                                style: theme.textTheme.headlineLarge?.copyWith(
-                                  color: colorScheme.onPrimaryContainer,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        )
-                      : CircleAvatar(
-                          radius: 48,
-                          backgroundColor: colorScheme.primaryContainer,
-                          child: Text(
-                            displayName.isNotEmpty
-                                ? displayName[0].toUpperCase()
-                                : 'O',
-                            style: theme.textTheme.headlineLarge?.copyWith(
-                              color: colorScheme.onPrimaryContainer,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+            SizedBox.square(
+              dimension: avatar + TashilSpacing.sm,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  if (hasPhoto)
+                    ClipOval(
+                      child: StorageResolvedImage.wrap(
+                        pathOrUrl: photoUrl,
+                        builder: (context, resolvedUrl) => CachedNetworkImage(
+                          imageUrl: resolvedUrl,
+                          width: avatar,
+                          height: avatar,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) =>
+                              const Skeleton.circle(size: avatar),
+                          errorWidget: (context, url, error) => initial(),
                         ),
-                ),
-                if (_isUploadingPhoto)
-                  Positioned.fill(
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        color: Colors.black54,
-                        shape: BoxShape.circle,
                       ),
-                      child: const Center(
-                        child: SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 3,
-                          ),
-                        ),
+                    )
+                  else
+                    initial(),
+                  if (_isUploadingPhoto)
+                    const SizedBox.square(
+                      dimension: avatar,
+                      child: Center(
+                        child: LoadingIndicator(size: 40, contained: true),
                       ),
                     ),
-                  ),
-                PositionedDirectional(
-                  bottom: 0,
-                  end: 0,
-                  child: Material(
-                    color: colorScheme.primary,
-                    shape: const CircleBorder(),
-                    elevation: 3,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: _isUploadingPhoto
+                  PositionedDirectional(
+                    bottom: -TashilSpacing.xs,
+                    end: -TashilSpacing.xs,
+                    // Card-icon rule: IconButton.filled with a tooltip.
+                    child: IconButton.filled(
+                      key: const Key('profile_photo_button'),
+                      tooltip: l10n.profilePhoto,
+                      style: IconButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      iconSize: 18,
+                      onPressed: _isUploadingPhoto
                           ? null
                           : () => _showPhotoOptionsSheet(context, delegate),
-                      child: const Padding(
-                        padding: EdgeInsets.all(7),
-                        child: Icon(
-                          Icons.camera_alt_rounded,
-                          size: 17,
-                          color: Colors.white,
-                        ),
-                      ),
+                      icon: const Icon(Symbols.photo_camera_rounded),
                     ),
                   ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // Display Name
-            Text(
-              displayName,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-              textAlign: TextAlign.center,
-            ),
-
-            const SizedBox(height: 6),
-
-            // Role Badge
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: colorScheme.primary.withValues(alpha: 0.3),
-                  width: 1,
-                ),
-              ),
-              child: Text(
-                _getRoleDisplayName(delegate, _firestoreUserData),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.primary,
-                ),
+                ],
               ),
             ),
-
-            const SizedBox(height: 6),
-
-            // Email
-            if (email.isNotEmpty)
-              Text(
-                email,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
+            const SizedBox(width: TashilSpacing.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    displayName,
+                    key: const Key('profile_name'),
+                    // Same size as the home greeting (user review 27 Nov).
+                    style: tt.titleMedium,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  fact(
+                    Symbols.badge_rounded,
+                    _getRoleDisplayName(delegate, _firestoreUserData),
+                    key: const Key('profile_role'),
+                  ),
+                  if (org.isNotEmpty) fact(Symbols.storefront_rounded, org),
+                ],
               ),
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// A section title above its card (same as «آخر النشاط» on home).
+  Widget _sectionTitle(IconData icon, String title) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: TashilSpacing.xs,
+        bottom: TashilSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: cs.primary),
+          const SizedBox(width: TashilSpacing.sm),
+          Text(title, style: Theme.of(context).textTheme.titleSmall),
+        ],
       ),
     );
   }
@@ -769,105 +866,273 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         delegate?.fullName ??
         _currentUser?.displayName ??
         '';
-    final displayName = rawName.isNotEmpty ? rawName : 'مستخدم';
-
-    final rawEmail = _firestoreUserData?['email'] ??
+    final displayName = rawName.isNotEmpty ? rawName : l10n.defaultUserName;
+    final String email = _firestoreUserData?['email'] ??
         delegate?.email ??
         _currentUser?.email ??
         '';
-    final email = rawEmail;
-
-    final rawPhone = _firestoreUserData?['phoneNumber'] ??
+    final String phone = _firestoreUserData?['phoneNumber'] ??
         delegate?.phoneNumber ??
         _currentUser?.phoneNumber ??
         '';
-    final phone = rawPhone;
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Section Title
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.person_outline_rounded,
-                    color: colorScheme.primary,
-                    size: 22,
-                  ),
+    // TAS-72: a delegate cannot change its own name, email or phone on the
+    // delegate documents (only the staff callable can); they ask their
+    // supervisor. Phone changes with OTP come with TAS-112.
+    final canEditIdentity = profileIdentityEditable(delegate?.role);
+
+    final rows = <Widget>[
+      // The name is in the header; it is repeated here only where it can be
+      // edited.
+      if (canEditIdentity)
+        _buildInfoRow(
+          icon: Symbols.badge_rounded,
+          label: l10n.nameLabel,
+          value: displayName,
+          colorScheme: colorScheme,
+          theme: theme,
+          onEdit: () => _showEditInfoSheet(
+            context,
+            fieldType: 'name',
+            initialValue: displayName,
+            delegate: delegate,
+          ),
+        ),
+      _buildInfoRow(
+        icon: Symbols.call_rounded,
+        label: l10n.phoneNumberLabel,
+        value: phone,
+        colorScheme: colorScheme,
+        theme: theme,
+        maestroValueIdentifier: 'tashil_profile_phone_value',
+        // TAS-112: a delegate changes its phone with an OTP on the new
+        // number (server callables); staff keep the direct edit.
+        onEdit: !canEditIdentity
+            ? (delegate?.role == UserRole.delegate
+                ? () => _changeDelegatePhone(context)
+                : null)
+            : () => _showEditInfoSheet(
+                  context,
+                  fieldType: 'phone',
+                  initialValue: phone,
+                  delegate: delegate,
                 ),
-                const SizedBox(width: 12),
-                Text(
-                  'المعلومات الشخصية',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
+      ),
+      // An empty e-mail row said nothing; it shows only when there is one
+      // or it can be added.
+      if (email.isNotEmpty || canEditIdentity)
+        _buildInfoRow(
+          icon: Symbols.mail_rounded,
+          label: l10n.emailLabel,
+          value: email,
+          colorScheme: colorScheme,
+          theme: theme,
+          onEdit: !canEditIdentity
+              ? null
+              : () => _showEditInfoSheet(
+                    context,
+                    fieldType: 'email',
+                    initialValue: email,
+                    delegate: delegate,
+                  ),
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionTitle(Symbols.person_rounded, l10n.personalInfo),
+        Card.filled(
+          key: const Key('profile_info_card'),
+          margin: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, indent: TashilSpacing.xxl * 2),
+                rows[i],
+              ],
+            ],
+          ),
+        ),
+        if (!canEditIdentity)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              TashilSpacing.xs,
+              TashilSpacing.sm,
+              TashilSpacing.xs,
+              0,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Symbols.info_rounded,
+                  size: 16,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: TashilSpacing.xs),
+                Expanded(
+                  child: Text(
+                    l10n.profileIdentityEditViaSupervisor,
+                    key: const Key('profile_identity_locked_hint'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
             ),
+          ),
+      ],
+    );
+  }
 
-            const SizedBox(height: 20),
+  /// «بيانات العمل»: only for a field delegate or supervisor with data.
+  /// Read-only list items (C-23); the code can be copied, the national ID
+  /// is masked with a show/hide button.
+  List<Widget> _buildWorkInfo(
+    ColorScheme colorScheme,
+    ThemeData theme,
+    AppLocalizations l10n,
+    Delegate? delegate,
+  ) {
+    if (delegate == null || delegate.role != UserRole.delegate) return const [];
+    final locale = Localizations.localeOf(context).languageCode;
 
-            // Display Name
-            _buildInfoRow(
-              icon: Icons.badge_outlined,
-              label: 'الاسم',
-              value: displayName,
-              colorScheme: colorScheme,
-              theme: theme,
-              onEdit: () => _showEditInfoSheet(
-                context,
-                fieldType: 'name',
-                initialValue: displayName,
-                delegate: delegate,
-              ),
+    // Every chain this person works in (cached memberships), own first.
+    final chains = <String>[];
+    void addChain(String name) {
+      final n = name.trim();
+      if (n.isNotEmpty && !chains.contains(n)) chains.add(n);
+    }
+
+    addChain(delegate.organizationName);
+    try {
+      if (di.sl.isRegistered<AuthLocalDataSource>()) {
+        for (final d in di.sl<AuthLocalDataSource>().getCachedAllDelegatesData()) {
+          if (d.uid == delegate.uid ||
+              (delegate.nationalityID.isNotEmpty &&
+                  d.nationalityID == delegate.nationalityID)) {
+            addChain(d.organizationName);
+          }
+        }
+      }
+    } catch (_) {}
+
+    final id = delegate.nationalityID.trim();
+    final maskedId = id.length > 4
+        ? '${'•' * (id.length - 4)}${id.substring(id.length - 4)}'
+        : id;
+
+    Widget tile(IconData icon, String label, String value,
+            {Widget? trailing, Key? key}) =>
+        ListTile(
+          key: key,
+          leading: Icon(icon, color: colorScheme.primary),
+          title: Text(value, style: theme.textTheme.bodyLarge),
+          subtitle: Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
             ),
+          ),
+          trailing: trailing,
+        );
 
-            // Email
-            _buildInfoRow(
-              icon: Icons.email_outlined,
-              label: 'البريد الإلكتروني',
-              value: email,
-              colorScheme: colorScheme,
-              theme: theme,
-              onEdit: () => _showEditInfoSheet(
-                context,
-                fieldType: 'email',
-                initialValue: email,
-                delegate: delegate,
-              ),
+    final rows = <Widget>[
+      if (delegate.delegatePublicId.trim().isNotEmpty)
+        tile(
+          Symbols.tag_rounded,
+          l10n.profileDelegateCode,
+          delegate.delegatePublicId.trim(),
+          key: const Key('profile_delegate_code'),
+          trailing: IconButton(
+            tooltip: l10n.profileCopy,
+            icon: const Icon(Symbols.content_copy_rounded),
+            onPressed: () async {
+              await Clipboard.setData(
+                ClipboardData(text: delegate.delegatePublicId.trim()),
+              );
+              if (mounted) showTashilSnackBar(context, l10n.profileCopied);
+            },
+          ),
+        ),
+      if (id.isNotEmpty)
+        tile(
+          Symbols.id_card_rounded,
+          l10n.nationalId,
+          // A number reads left to right inside Arabic text (F-13).
+          Bidi.ltr(_showNationalId ? id : maskedId),
+          key: const Key('profile_national_id'),
+          trailing: IconButton(
+            tooltip: _showNationalId ? l10n.profileHideId : l10n.profileShowId,
+            icon: Icon(
+              _showNationalId
+                  ? Symbols.visibility_off_rounded
+                  : Symbols.visibility_rounded,
             ),
+            onPressed: () =>
+                setState(() => _showNationalId = !_showNationalId),
+          ),
+        ),
+      if (delegate.city.trim().isNotEmpty)
+        tile(Symbols.location_city_rounded, l10n.cityLabel, delegate.city.trim()),
+      if (chains.isNotEmpty)
+        tile(
+          Symbols.hub_rounded,
+          l10n.profileChains,
+          chains.join('، '),
+          key: const Key('profile_chains'),
+        ),
+      tile(
+        Symbols.event_available_rounded,
+        l10n.joinDate,
+        DateFormat('d MMMM y', locale).format(delegate.createdAt),
+        key: const Key('profile_join_date'),
+      ),
+    ];
 
-            // Phone Number
-            _buildInfoRow(
-              icon: Icons.phone_outlined,
-              label: 'رقم الموبايل',
-              value: phone,
-              colorScheme: colorScheme,
-              theme: theme,
-              onEdit: () => _showEditInfoSheet(
-                context,
-                fieldType: 'phone',
-                initialValue: phone,
-                delegate: delegate,
-              ),
-              showDivider: false,
-            ),
+    return [
+      const SizedBox(height: TashilSpacing.xl),
+      _sectionTitle(Symbols.work_rounded, l10n.profileWorkInfo),
+      Card.filled(
+        key: const Key('profile_work_card'),
+        margin: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const Divider(height: 1, indent: TashilSpacing.xxl * 2),
+              rows[i],
+            ],
           ],
+        ),
+      ),
+    ];
+  }
+
+  // ─── My salary (TAS-366) ───────────────────────────────────────
+  Widget _buildMySalaryCard(
+    ColorScheme colorScheme,
+    AppLocalizations l10n,
+    Delegate delegate,
+  ) {
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        key: const Key('profileMySalaryTile'),
+        leading: Icon(Symbols.payments_rounded, color: colorScheme.primary),
+        title: Text(l10n.mySalary),
+        subtitle: const Text('الصافي المتوقع للشهر ده واللي فات'),
+        trailing: Icon(
+          Symbols.chevron_right_rounded,
+          color: colorScheme.onSurfaceVariant,
+        ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => DelegateMySalaryScreen(delegate: delegate),
+          ),
         ),
       ),
     );
@@ -880,77 +1145,62 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     AppLocalizations l10n,
     Delegate? delegate,
   ) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Section Title
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.security_rounded,
-                    color: colorScheme.secondary,
-                    size: 22,
-                  ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionTitle(Symbols.shield_rounded, l10n.securitySection),
+        Card.filled(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              // A settings-style list item (C-23) instead of a wide button.
+              ListTile(
+                key: const Key('profileChangePasswordButton'),
+                leading: Icon(Symbols.lock_reset_rounded, color: colorScheme.primary),
+                title: Text(l10n.changePassword),
+                // Symbols chevrons mirror in RTL: «forward» points left.
+                trailing: Icon(
+                  Symbols.chevron_right_rounded,
+                  color: colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 12),
-                Text(
-                  'الأمان',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
-                  ),
+                onTap: () => _showChangePasswordSheet(context, delegate),
+              ),
+              // TAS-207: TOTP enrollment, super admin only.
+              Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: TashilSpacing.lg,
                 ),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-
-            // Change Password Button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _showChangePasswordSheet(context, delegate),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colorScheme.secondaryContainer,
-                  foregroundColor: colorScheme.onSecondaryContainer,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 16,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.lock_reset_rounded),
-                label: const Text(
-                  'تغيير كلمة المرور',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                child: TwoStepVerificationButton(
+                  role: delegate?.role,
+                  rawRole: _firestoreUserData?['role']?.toString(),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
-
   // ─── Info Row Widget ────────────────────────────────────────────
+  Widget _buildInfoValueText({
+    required String value,
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+    String? maestroValueIdentifier,
+  }) {
+    final text = Text(value, style: theme.textTheme.bodyLarge);
+    if (maestroValueIdentifier == null) return text;
+    return tashilMaestroDevSemantics(
+      identifier: maestroValueIdentifier,
+      label: value,
+      child: text,
+    );
+  }
+
+  /// One official list item (C-23): leading icon in primary, the value as
+  /// the headline, the label under it, edit as a trailing icon button.
   Widget _buildInfoRow({
     required IconData icon,
     required String label,
@@ -958,61 +1208,29 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     required ColorScheme colorScheme,
     required ThemeData theme,
     VoidCallback? onEdit,
-    bool showDivider = true,
+    String? maestroValueIdentifier,
   }) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: colorScheme.primary, size: 20),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      value,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (onEdit != null)
-                IconButton(
-                  icon: Icon(
-                    Icons.edit_outlined,
-                    color: colorScheme.primary,
-                    size: 20,
-                  ),
-                  tooltip: 'تعديل $label',
-                  onPressed: onEdit,
-                ),
-            ],
-          ),
+    return ListTile(
+      leading: Icon(icon, color: colorScheme.primary),
+      title: _buildInfoValueText(
+        value: value.isEmpty ? '—' : value,
+        theme: theme,
+        colorScheme: colorScheme,
+        maestroValueIdentifier: maestroValueIdentifier,
+      ),
+      subtitle: Text(
+        label,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurfaceVariant,
         ),
-        if (showDivider) Divider(height: 1, color: colorScheme.outlineVariant),
-      ],
+      ),
+      trailing: onEdit == null
+          ? null
+          : IconButton(
+              icon: const Icon(Symbols.edit_rounded),
+              tooltip: AppLocalizations.of(context)!.editField(label),
+              onPressed: onEdit,
+            ),
     );
   }
 
@@ -1027,8 +1245,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _EditInfoBottomSheet(
+      builder: (context) => EditInfoBottomSheet(
         fieldType: fieldType,
         initialValue: initialValue,
         delegate: delegate,
@@ -1056,7 +1273,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               } else if (fType == 'phone') {
                 json['phoneNumber'] = nVal;
               }
-              final uid = _delegate?.uid ?? _firestoreUserData?['uid'] ?? _currentUser?.uid ?? '';
+              final uid = _delegate?.uid ?? _firestoreUserData?['uid'] ?? DelegateIdentity.current(_auth) ?? '';
               final updated = DelegateModel.fromJson(json, uid);
               _delegate = updated;
               di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
@@ -1069,21 +1286,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   // ─── Change Password Sheet ──────────────────────────────────────
   void _showChangePasswordSheet(BuildContext context, Delegate? delegate) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _ChangePasswordBottomSheet(
-        delegate: delegate,
-        firestoreData: _firestoreUserData,
-        onPasswordChanged: (newPass) {
-          setState(() {
-            _firestoreUserData ??= {};
-            _firestoreUserData!['password'] = newPass;
-          });
-        },
-      ),
+    showUserChangePasswordSheet(
+      context,
+      delegate: delegate,
+      firestoreData: _firestoreUserData,
     );
   }
 
@@ -1093,29 +1299,44 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 // Edit Email / Phone / Name Bottom Sheet
 // ═══════════════════════════════════════════════════════════════════
 
-class _EditInfoBottomSheet extends StatefulWidget {
+/// Public only for widget tests (TAS-483); the profile screen opens it.
+@visibleForTesting
+class EditInfoBottomSheet extends StatefulWidget {
   final String fieldType; // 'name', 'email', or 'phone'
   final String initialValue;
   final Delegate? delegate;
   final Map<String, dynamic>? firestoreData;
   final void Function(String fieldType, String newValue)? onUpdated;
 
-  const _EditInfoBottomSheet({
+  /// Tests pass a fake; the app uses the real callable.
+  final StaffContactApi? staffContactApi;
+
+  /// TAS-510: tests pass a fake; the app uses [requestStaffEmailChange].
+  final Future<void> Function(String email)? requestEmailChange;
+
+  const EditInfoBottomSheet({
+    super.key,
     required this.fieldType,
     required this.initialValue,
     this.delegate,
     this.firestoreData,
     this.onUpdated,
+    this.staffContactApi,
+    this.requestEmailChange,
   });
 
   @override
-  State<_EditInfoBottomSheet> createState() => _EditInfoBottomSheetState();
+  State<EditInfoBottomSheet> createState() => _EditInfoBottomSheetState();
 }
 
-class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
+class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _controller;
   bool _isLoading = false;
+
+  /// TAS-483: the save failure, shown on the field inside the sheet. A
+  /// snackbar from here lands on the screen under the modal and is hidden.
+  String? _serverError;
 
   @override
   void initState() {
@@ -1130,6 +1351,13 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
   }
 
   Future<void> _updateInfo() async {
+    if (_serverError != null) {
+      // forceErrorText skips the validator and fails validate() until the
+      // field rebuilds without it, so clear it first (retry, same value).
+      setState(() => _serverError = null);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
@@ -1138,141 +1366,157 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
       final isName = widget.fieldType == 'name';
       final isEmail = widget.fieldType == 'email';
 
-      final db = FirebaseFirestore.instance;
-      final fbUser = FirebaseAuth.instance.currentUser;
+      var storedValue = newValue;
 
-      // Determine effective user doc id
-      String? effectiveDocId = widget.firestoreData?['uid'] ?? widget.delegate?.uid;
+      if (isEmail) {
+        // TAS-49: the email changes in Firebase Auth only after the user
+        // confirms it from the link; the profile then copies it into
+        // users/{uid} (staffEmailNeedsSync + updateOwnStaffContact).
+        await (widget.requestEmailChange ?? requestStaffEmailChange)(newValue);
+        if (mounted) {
+          final sent = AppLocalizations.of(context)!.staffEmailLinkSentIfFree;
+          Navigator.pop(context);
+          // TAS-510: with email enumeration protection a used address gets
+          // no error and no link, so the text does not promise one.
+          showTashilSnackBar(context, sent);
+        }
+        return;
+      }
 
-      // 1. Update direct doc in users if known
-      if (effectiveDocId != null && effectiveDocId.isNotEmpty && effectiveDocId != 'super-admin-login') {
-        final docRef = db.collection('users').doc(effectiveDocId);
-        final docSnap = await docRef.get();
-        if (docSnap.exists) {
+      if (!isName) {
+        // TAS-49: phone goes through the server (uniqueness check). Other
+        // users' docs and delegate docs are no longer rewritten from here.
+        storedValue = await (widget.staffContactApi ?? StaffContactApi()).updatePhone(newValue);
+      } else {
+        final db = FirebaseFirestore.instance;
+        final fbUser = FirebaseAuth.instance.currentUser;
+
+        // Determine effective user doc id
+        String? effectiveDocId = widget.firestoreData?['uid'] ?? widget.delegate?.uid;
+
+        // 1. Update direct doc in users if known
+        if (effectiveDocId != null && effectiveDocId.isNotEmpty && effectiveDocId != 'super-admin-login') {
+          final docRef = db.collection('users').doc(effectiveDocId);
+          final docSnap = await docRef.get();
+          if (docSnap.exists) {
+            if (isName) {
+              await docRef.set({
+                'displayName': newValue,
+                'fullName': newValue,
+                'name': newValue,
+                'updatedAt': FieldValue.serverTimestamp(),
+              }, SetOptions(merge: true));
+            } else {
+              final fieldName = isEmail ? 'email' : 'phoneNumber';
+              await docRef.set({
+                fieldName: newValue,
+                'updatedAt': FieldValue.serverTimestamp(),
+              }, SetOptions(merge: true));
+            }
+          }
+        }
+
+        // 2. Query users collection by phone / email to ensure complete sync
+        // Skip for delegates: users-list queries are unprovable and denied.
+        final phone = widget.firestoreData?['phoneNumber'] ?? widget.delegate?.phoneNumber;
+        final email = widget.firestoreData?['email'] ?? widget.delegate?.email;
+
+        final queryDocs = <DocumentReference>[];
+        final isDelegateUpdate = widget.delegate?.role == UserRole.delegate;
+        if (!isDelegateUpdate && phone != null && phone.isNotEmpty) {
+          final q = await db.collection('users').where('phoneNumber', isEqualTo: phone).get();
+          queryDocs.addAll(q.docs.map((d) => d.reference));
+        }
+        if (!isDelegateUpdate && email != null && email.isNotEmpty) {
+          final q = await db.collection('users').where('email', isEqualTo: email).get();
+          queryDocs.addAll(q.docs.map((d) => d.reference));
+        }
+
+        for (final ref in queryDocs) {
+          if (ref.id != effectiveDocId) {
+            if (isName) {
+              await ref.set({
+                'displayName': newValue,
+                'fullName': newValue,
+                'name': newValue,
+                'updatedAt': FieldValue.serverTimestamp(),
+              }, SetOptions(merge: true));
+            } else {
+              final fieldName = isEmail ? 'email' : 'phoneNumber';
+              await ref.set({
+                fieldName: newValue,
+                'updatedAt': FieldValue.serverTimestamp(),
+              }, SetOptions(merge: true));
+            }
+          }
+        }
+
+        // 3. Update delegates collection if applicable
+        if (phone != null && phone.isNotEmpty) {
+          final delegateQuery = await db
+              .collectionGroup('delegates')
+              .where('phoneNumber', isEqualTo: phone)
+              .get();
+          for (final dDoc in delegateQuery.docs) {
+            if (isName) {
+              final names = newValue.split(RegExp(r'\s+'));
+              final firstName = names.isNotEmpty ? names.first : newValue;
+              final lastName = names.length > 1 ? names.last : '';
+              final secondName = names.length > 2 ? names[1] : '';
+              final thirdName = names.length > 3 ? names[2] : '';
+              await dDoc.reference.update({
+                'fullName': newValue,
+                'firstName': firstName,
+                'secondName': secondName,
+                'thirdName': thirdName,
+                'lastName': lastName,
+                'updatedAt': FieldValue.serverTimestamp(),
+              });
+            } else {
+              final fieldName = isEmail ? 'email' : 'phoneNumber';
+              await dDoc.reference.update({
+                fieldName: newValue,
+                'updatedAt': FieldValue.serverTimestamp(),
+              });
+            }
+          }
+        }
+
+        // 4. Update Firebase Auth if applicable
+        if (fbUser != null) {
           if (isName) {
-            await docRef.set({
-              'displayName': newValue,
-              'fullName': newValue,
-              'name': newValue,
-              'updatedAt': FieldValue.serverTimestamp(),
-            }, SetOptions(merge: true));
-          } else {
-            final fieldName = isEmail ? 'email' : 'phoneNumber';
-            await docRef.set({
-              fieldName: newValue,
-              'updatedAt': FieldValue.serverTimestamp(),
-            }, SetOptions(merge: true));
+            try {
+              await fbUser.updateDisplayName(newValue);
+            } catch (_) {}
           }
         }
       }
 
-      // 2. Query users collection by phone / email to ensure complete sync
-      final phone = widget.firestoreData?['phoneNumber'] ?? widget.delegate?.phoneNumber;
-      final email = widget.firestoreData?['email'] ?? widget.delegate?.email;
-
-      final queryDocs = <DocumentReference>[];
-      if (phone != null && phone.isNotEmpty) {
-        final q = await db.collection('users').where('phoneNumber', isEqualTo: phone).get();
-        queryDocs.addAll(q.docs.map((d) => d.reference));
-      }
-      if (email != null && email.isNotEmpty) {
-        final q = await db.collection('users').where('email', isEqualTo: email).get();
-        queryDocs.addAll(q.docs.map((d) => d.reference));
-      }
-
-      for (final ref in queryDocs) {
-        if (ref.id != effectiveDocId) {
-          if (isName) {
-            await ref.set({
-              'displayName': newValue,
-              'fullName': newValue,
-              'name': newValue,
-              'updatedAt': FieldValue.serverTimestamp(),
-            }, SetOptions(merge: true));
-          } else {
-            final fieldName = isEmail ? 'email' : 'phoneNumber';
-            await ref.set({
-              fieldName: newValue,
-              'updatedAt': FieldValue.serverTimestamp(),
-            }, SetOptions(merge: true));
-          }
-        }
-      }
-
-      // 3. Update delegates collection if applicable
-      if (phone != null && phone.isNotEmpty) {
-        final delegateQuery = await db
-            .collectionGroup('delegates')
-            .where('phoneNumber', isEqualTo: phone)
-            .get();
-        for (final dDoc in delegateQuery.docs) {
-          if (isName) {
-            final names = newValue.split(RegExp(r'\s+'));
-            final firstName = names.isNotEmpty ? names.first : newValue;
-            final lastName = names.length > 1 ? names.last : '';
-            final secondName = names.length > 2 ? names[1] : '';
-            final thirdName = names.length > 3 ? names[2] : '';
-            await dDoc.reference.update({
-              'fullName': newValue,
-              'firstName': firstName,
-              'secondName': secondName,
-              'thirdName': thirdName,
-              'lastName': lastName,
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
-          } else {
-            final fieldName = isEmail ? 'email' : 'phoneNumber';
-            await dDoc.reference.update({
-              fieldName: newValue,
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
-          }
-        }
-      }
-
-      // 4. Update Firebase Auth if applicable
-      if (fbUser != null) {
-        if (isName) {
-          try {
-            await fbUser.updateDisplayName(newValue);
-          } catch (_) {}
-        } else if (isEmail) {
-          try {
-            await fbUser.verifyBeforeUpdateEmail(newValue);
-          } catch (_) {}
-        }
-      }
-
-      widget.onUpdated?.call(widget.fieldType, newValue);
+      widget.onUpdated?.call(widget.fieldType, storedValue);
 
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isName
-                  ? '✅ تم تحديث الاسم بنجاح'
+        showTashilSnackBar(context, isName
+                  ? AppLocalizations.of(context)!.nameUpdated
                   : (isEmail
-                      ? '✅ تم تحديث البريد الإلكتروني بنجاح'
-                      : '✅ تم تحديث رقم الموبايل بنجاح'),
-            ),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+                      ? AppLocalizations.of(context)!.emailUpdated
+                      : AppLocalizations.of(context)!.phoneUpdated));
 
         // Trigger auth reload
         context.read<AuthBloc>().add(CheckAutoLoginRequested());
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ حدث خطأ أثناء التحديث: ${e.toString().replaceAll('Exception: ', '')}'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        final l10n = AppLocalizations.of(context)!;
+        setState(() => _serverError = switch (e) {
+          FirebaseFunctionsException() => staffContactErrorMessage(e, l10n),
+          // TAS-510: known Auth codes (network, sign in again, ...) get
+          // their own text and no Crashlytics problem number.
+          FirebaseAuthException(:final code) =>
+            staffEmailAuthErrorMessage(code, l10n) ??
+                unexpectedProblemText(e, st, 'updateStaffContact'),
+          _ => unexpectedProblemText(e, st, 'updateStaffContact'),
+        });
       }
     } finally {
       if (mounted) {
@@ -1289,21 +1533,24 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
     final isName = widget.fieldType == 'name';
     final isEmail = widget.fieldType == 'email';
     final title = isName
-        ? 'تعديل الاسم'
-        : (isEmail ? 'تعديل البريد الإلكتروني' : 'تعديل رقم الموبايل');
+        ? AppLocalizations.of(context)!.editName2
+        : (isEmail ? AppLocalizations.of(context)!.editEmail : AppLocalizations.of(context)!.editPhone);
     final label = isName
-        ? 'الاسم بالكامل'
-        : (isEmail ? 'البريد الإلكتروني الجديد' : 'رقم الموبايل الجديد');
+        ? AppLocalizations.of(context)!.fullName2
+        : (isEmail ? AppLocalizations.of(context)!.newEmail : AppLocalizations.of(context)!.newPhone);
     final icon = isName
         ? Icons.badge_outlined
         : (isEmail ? Icons.email_outlined : Icons.phone_outlined);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+    // TAS-355 (C-28): the sheet's colour, shape and drag handle come from
+    // the theme; no second hand-drawn handle.
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        TashilSpacing.xl,
+        0,
+        TashilSpacing.xl,
+        TashilSpacing.xl + bottomInset,
       ),
-      padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottomInset),
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -1311,107 +1558,69 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(icon, size: 28, color: colorScheme.primary),
-                  const SizedBox(width: 12),
-                  Text(
-                    title,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
+                  const SizedBox(width: TashilSpacing.md),
+                  Text(title, style: theme.textTheme.headlineSmall),
                 ],
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: TashilSpacing.xl),
               TextFormField(
                 controller: _controller,
                 keyboardType: isName
                     ? TextInputType.name
                     : (isEmail ? TextInputType.emailAddress : TextInputType.phone),
+                // TAS-355 (C-08): outlined like every other field.
                 decoration: InputDecoration(
-                  labelText: label,
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  prefixIcon: Icon(icon, color: colorScheme.onSurfaceVariant),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: colorScheme.outlineVariant, width: 1),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: colorScheme.primary, width: 2),
-                  ),
+                  labelText: '$label *',
+                  prefixIcon: Icon(icon),
+                  border: const OutlineInputBorder(),
+                  // TAS-483: the support number at the end of the
+                  // unexpected-problem text must not be cut off.
+                  errorMaxLines: 3,
                 ),
+                forceErrorText: _serverError,
+                onChanged: (_) {
+                  if (_serverError != null) setState(() => _serverError = null);
+                },
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
-                    if (isName) return 'يرجى إدخال الاسم';
-                    return isEmail ? 'يرجى إدخال البريد الإلكتروني' : 'يرجى إدخال رقم الموبايل';
+                    if (isName) return AppLocalizations.of(context)!.enterName;
+                    return isEmail ? AppLocalizations.of(context)!.enterEmail : AppLocalizations.of(context)!.enterPhone;
                   }
                   if (isName && value.trim().length < 3) {
-                    return 'يجب أن يتكون الاسم من 3 أحرف على الأقل';
+                    return AppLocalizations.of(context)!.nameMin3;
                   }
                   if (isEmail && !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value.trim())) {
-                    return 'يرجى إدخال بريد إلكتروني صحيح';
+                    return AppLocalizations.of(context)!.invalidEmail2;
                   }
                   if (!isEmail && !isName && value.trim().length < 10) {
-                    return 'يرجى إدخال رقم موبايل صحيح';
+                    return AppLocalizations.of(context)!.invalidPhone;
                   }
                   return null;
                 },
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: TashilSpacing.xl),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
                       onPressed: _isLoading ? null : () => Navigator.pop(context),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: const Text('إلغاء', style: TextStyle(fontSize: 16)),
+                      child: Text(AppLocalizations.of(context)!.cancel),
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: TashilSpacing.lg),
                   Expanded(
                     child: FilledButton(
                       onPressed: _isLoading ? null : _updateInfo,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
                       child: _isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('حفظ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          : Text(AppLocalizations.of(context)!.saveAction),
                     ),
                   ),
                 ],
@@ -1428,15 +1637,118 @@ class _EditInfoBottomSheetState extends State<_EditInfoBottomSheet> {
 // Change Password Bottom Sheet
 // ═══════════════════════════════════════════════════════════════════
 
+/// Opens the profile screen's change-password sheet. The new password stays
+/// in Firebase Auth only.
+void showUserChangePasswordSheet(
+  BuildContext context, {
+  Delegate? delegate,
+  Map<String, dynamic>? firestoreData,
+  void Function(String newPassword)? onPasswordChanged,
+  Future<bool> Function(String current, String next)? changePasswordAction,
+}) {
+  // Wide web windows get a dialog with the buttons in its footer (TAS-158).
+  // Mobile and narrow windows keep the original bottom sheet unchanged.
+  if (HrSheet.useDesktop(context)) {
+    _showChangePasswordDialog(
+      context,
+      delegate: delegate,
+      firestoreData: firestoreData,
+      onPasswordChanged: onPasswordChanged,
+      changePasswordAction: changePasswordAction,
+    );
+    return;
+  }
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (context) => _ChangePasswordBottomSheet(
+      delegate: delegate,
+      firestoreData: firestoreData,
+      onPasswordChanged: onPasswordChanged ?? (_) {},
+      changePasswordAction: changePasswordAction,
+    ),
+  );
+}
+
+void _showChangePasswordDialog(
+  BuildContext context, {
+  Delegate? delegate,
+  Map<String, dynamic>? firestoreData,
+  void Function(String newPassword)? onPasswordChanged,
+  Future<bool> Function(String current, String next)? changePasswordAction,
+}) {
+  final l10n = AppLocalizations.of(context)!;
+  final formKey = GlobalKey<_ChangePasswordBottomSheetState>();
+  // Mirrors the form's busy state for the footer buttons. Not disposed on
+  // close: a submit still in flight may report to it after the dialog pops.
+  final busy = ValueNotifier<bool>(false);
+  showHrAdaptiveSheet<void>(
+    context: context,
+    title: l10n.changePassword,
+    dialogWidth: 480,
+    builder: (_) => _ChangePasswordBottomSheet(
+      key: formKey,
+      delegate: delegate,
+      firestoreData: firestoreData,
+      onPasswordChanged: onPasswordChanged ?? (_) {},
+      changePasswordAction: changePasswordAction,
+      inDialog: true,
+      busy: busy,
+    ),
+    actions: (dialogContext) => [
+      ValueListenableBuilder<bool>(
+        valueListenable: busy,
+        builder: (_, isBusy, _) => TextButton(
+          key: const ValueKey('change_password_cancel'),
+          onPressed: isBusy ? null : () => Navigator.of(dialogContext).pop(),
+          child: const Text('إلغاء'),
+        ),
+      ),
+      ValueListenableBuilder<bool>(
+        valueListenable: busy,
+        builder: (_, isBusy, _) => FilledButton(
+          key: const ValueKey('change_password_submit'),
+          onPressed: isBusy
+              ? null
+              : () => formKey.currentState?._changePassword(),
+          child: isBusy
+              ? const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(l10n.saveAction),
+        ),
+      ),
+    ],
+  );
+}
+
 class _ChangePasswordBottomSheet extends StatefulWidget {
   final Delegate? delegate;
   final Map<String, dynamic>? firestoreData;
   final void Function(String newPassword)? onPasswordChanged;
 
+  /// True inside the web dialog: only the fields are built, the dialog frame
+  /// draws the title and the buttons.
+  final bool inDialog;
+
+  /// Receives the busy state so the dialog footer can disable its buttons.
+  final ValueNotifier<bool>? busy;
+
+  /// TAS-505: tests pass a fake. Changes the password from the current one
+  /// and returns false when the person cancels the two-step code. Null in
+  /// the app: Firebase Auth with the two-step check (TAS-207).
+  final Future<bool> Function(String current, String next)? changePasswordAction;
+
   const _ChangePasswordBottomSheet({
+    super.key,
     this.delegate,
     this.firestoreData,
     this.onPasswordChanged,
+    this.inDialog = false,
+    this.busy,
+    this.changePasswordAction,
   });
 
   @override
@@ -1454,6 +1766,12 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
 
+  /// TAS-505: the save failure, shown inside the sheet / dialog: on the
+  /// current or new password field, or under the fields.
+  String? _currentError;
+  String? _newError;
+  String? _generalError;
+
   @override
   void dispose() {
     _currentPasswordController.dispose();
@@ -1462,73 +1780,134 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
     super.dispose();
   }
 
+  void _setLoading(bool value) {
+    setState(() => _isLoading = value);
+    widget.busy?.value = value;
+  }
+
   Future<void> _changePassword() async {
+    if (_currentError != null || _newError != null || _generalError != null) {
+      // forceErrorText skips the validator and fails validate() until the
+      // fields rebuild without it, so clear the errors first (retry).
+      setState(() {
+        _currentError = null;
+        _newError = null;
+        _generalError = null;
+      });
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _isLoading = true);
+    _setLoading(true);
 
     try {
       final String currentPass = _currentPasswordController.text.trim();
       final String newPass = _newPasswordController.text.trim();
 
-      final fbUser = FirebaseAuth.instance.currentUser;
-      final email = (fbUser?.email ??
-              widget.firestoreData?['email'] ??
-              widget.delegate?.email ??
-              '')
-          .toString()
-          .trim();
-      if (email.isEmpty) {
-        throw Exception('لا يوجد بريد إلكتروني مرتبط بهذا الحساب');
-      }
-
-      User user;
-      if (fbUser != null && fbUser.email == email) {
-        user = fbUser;
-      } else {
-        final signedIn = await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: email,
-          password: currentPass,
-        );
-        final signedInUser = signedIn.user;
-        if (signedInUser == null) {
-          throw Exception('كلمة المرور الحالية غير صحيحة');
-        }
-        user = signedInUser;
-      }
-
-      final credential = EmailAuthProvider.credential(
-        email: email,
-        password: currentPass,
+      final done = await (widget.changePasswordAction ?? _firebaseChangePassword)(
+        currentPass,
+        newPass,
       );
-      await user.reauthenticateWithCredential(credential);
-      await user.updatePassword(newPass);
+      // The two-step code was cancelled: no error.
+      if (!done) return;
 
       widget.onPasswordChanged?.call(newPass);
 
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ تم تغيير كلمة المرور بنجاح'),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, AppLocalizations.of(context)!.passwordChanged);
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ ${e.toString().replaceAll('Exception: ', '')}'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        final known = changePasswordErrorFor(e, AppLocalizations.of(context)!);
+        setState(() {
+          switch (known?.field) {
+            case ChangePasswordErrorField.current:
+              _currentError = known!.text;
+            case ChangePasswordErrorField.next:
+              _newError = known!.text;
+            case ChangePasswordErrorField.general:
+            case null:
+              _generalError =
+                  known?.text ?? unexpectedProblemText(e, st, 'changePassword');
+          }
+        });
       }
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        _setLoading(false);
       }
+    }
+  }
+
+  /// The app's password change: re-authenticates with [currentPass] (and the
+  /// two-step code when the account has one), then sets [newPass]. False
+  /// when the person cancels the code step.
+  Future<bool> _firebaseChangePassword(String currentPass, String newPass) async {
+    final fbUser = FirebaseAuth.instance.currentUser;
+    final email = (fbUser?.email ??
+            widget.firestoreData?['email'] ??
+            widget.delegate?.email ??
+            '')
+        .toString()
+        .trim();
+    if (email.isEmpty) {
+      throw const ChangePasswordException(ChangePasswordFailure.noEmail);
+    }
+
+    User user;
+    if (fbUser != null && fbUser.email == email) {
+      user = fbUser;
+    } else {
+      final signedIn = await _withTwoStep(
+        () => FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: currentPass,
+        ),
+      );
+      if (signedIn == null) return false;
+      final signedInUser = signedIn.user;
+      if (signedInUser == null) {
+        throw const ChangePasswordException(ChangePasswordFailure.wrongCurrent);
+      }
+      user = signedInUser;
+    }
+
+    final credential = EmailAuthProvider.credential(
+      email: email,
+      password: currentPass,
+    );
+    final reauthed = await _withTwoStep(
+      () => user.reauthenticateWithCredential(credential),
+    );
+    if (reauthed == null) return false;
+    await user.updatePassword(newPass);
+    return true;
+  }
+
+  /// Runs [action]. When the account has two-step verification (TAS-207),
+  /// asks for the TOTP code and finishes the sign-in with it. Null when the
+  /// user cancels the code step.
+  Future<UserCredential?> _withTwoStep(
+    Future<UserCredential> Function() action,
+  ) async {
+    try {
+      return await action();
+    } on FirebaseAuthMultiFactorException catch (error) {
+      if (!mounted) return null;
+      final resolver = error.resolver;
+      if (totpHint(resolver.hints) == null) {
+        throw const ChangePasswordException(ChangePasswordFailure.mfaUnsupported);
+      }
+      UserCredential? resolved;
+      final ok = await showTotpCodeSheet(
+        context,
+        subtitle: '$totpCodeHint\nمطلوب لتأكيد تغيير كلمة المرور.',
+        onSubmit: (code) async {
+          resolved = await resolveTotpSignIn(resolver, code);
+        },
+      );
+      return ok ? resolved : null;
     }
   }
 
@@ -1539,51 +1918,155 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
     required VoidCallback onToggleVisibility,
     required String? Function(String?) validator,
     required ColorScheme colorScheme,
+    String? forceErrorText,
+    ValueChanged<String>? onChanged,
   }) {
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
+      forceErrorText: forceErrorText,
+      onChanged: onChanged,
+      // TAS-355 (C-08): outlined; the eye button has a tooltip.
       decoration: InputDecoration(
-        labelText: label,
-        filled: true,
-        fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        prefixIcon: Icon(Icons.lock_outline, color: colorScheme.onSurfaceVariant),
+        labelText: '$label *',
+        prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
+          tooltip: obscureText
+              ? AppLocalizations.of(context)!.showAction
+              : AppLocalizations.of(context)!.hideAction,
           icon: Icon(
             obscureText ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-            color: colorScheme.onSurfaceVariant,
           ),
           onPressed: onToggleVisibility,
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: colorScheme.outlineVariant, width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: colorScheme.primary, width: 2),
-        ),
+        border: const OutlineInputBorder(),
+        // TAS-505: room for a long message.
+        errorMaxLines: 3,
       ),
       validator: validator,
     );
+  }
+
+  /// The three password fields with their validators.
+  List<Widget> _buildFields(BuildContext context, ColorScheme colorScheme) {
+    return [
+      // Current Password
+      _buildTextField(
+        controller: _currentPasswordController,
+        label: AppLocalizations.of(context)!.currentPassword,
+        obscureText: _obscureCurrentPassword,
+        colorScheme: colorScheme,
+        forceErrorText: _currentError,
+        onChanged: (_) => _clearErrors(current: true),
+        onToggleVisibility: () {
+          setState(() => _obscureCurrentPassword = !_obscureCurrentPassword);
+        },
+        validator: (value) {
+          if (value == null || value.isEmpty) {
+            return AppLocalizations.of(context)!.enterCurrentPassword;
+          }
+          return null;
+        },
+      ),
+
+      const SizedBox(height: TashilSpacing.lg),
+
+      // New Password
+      _buildTextField(
+        controller: _newPasswordController,
+        label: AppLocalizations.of(context)!.newPassword,
+        obscureText: _obscureNewPassword,
+        colorScheme: colorScheme,
+        forceErrorText: _newError,
+        onChanged: (_) => _clearErrors(next: true),
+        onToggleVisibility: () {
+          setState(() => _obscureNewPassword = !_obscureNewPassword);
+        },
+        validator: (value) {
+          if (value == null || value.isEmpty) {
+            return AppLocalizations.of(context)!.enterNewPassword;
+          }
+          // TAS-505: the trimmed value is what gets sent.
+          if (value.trim().length < 6) {
+            return AppLocalizations.of(context)!.passwordMin6;
+          }
+          return null;
+        },
+      ),
+
+      const SizedBox(height: TashilSpacing.lg),
+
+      // Confirm Password
+      _buildTextField(
+        controller: _confirmPasswordController,
+        label: AppLocalizations.of(context)!.confirmPassword,
+        obscureText: _obscureConfirmPassword,
+        colorScheme: colorScheme,
+        onChanged: (_) => _clearErrors(),
+        onToggleVisibility: () {
+          setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
+        },
+        validator: (value) {
+          if (value == null || value.isEmpty) {
+            return AppLocalizations.of(context)!.enterConfirmPassword;
+          }
+          if (value != _newPasswordController.text) {
+            return AppLocalizations.of(context)!.passwordsDontMatch;
+          }
+          return null;
+        },
+      ),
+
+      // TAS-505: a failure that is not about one field (no network, too
+      // many tries, a problem number). Here so the dialog shows it too.
+      if (_generalError != null) ...[
+        const SizedBox(height: TashilSpacing.lg),
+        Text(
+          _generalError!,
+          key: const ValueKey('change_password_error'),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.error),
+        ),
+      ],
+    ];
+  }
+
+  /// Typing clears the field's own error and the general one.
+  void _clearErrors({bool current = false, bool next = false}) {
+    final clearCurrent = current && _currentError != null;
+    final clearNext = next && _newError != null;
+    if (!clearCurrent && !clearNext && _generalError == null) return;
+    setState(() {
+      if (clearCurrent) _currentError = null;
+      if (clearNext) _newError = null;
+      _generalError = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    if (widget.inDialog) {
+      return Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _buildFields(context, colorScheme),
+        ),
+      );
+    }
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+    // TAS-355 (C-28): the sheet's colour, shape and drag handle come from
+    // the theme; no second hand-drawn handle.
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        TashilSpacing.xl,
+        0,
+        TashilSpacing.xl,
+        TashilSpacing.xl + bottomInset,
       ),
-      padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottomInset),
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -1591,98 +2074,24 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Drag Handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
               
               // Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.lock_reset_rounded, size: 28, color: colorScheme.primary),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: TashilSpacing.md),
                   Text(
-                    'تغيير كلمة المرور',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
+                    AppLocalizations.of(context)!.changePassword,
+                    style: theme.textTheme.headlineSmall,
                   ),
                 ],
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: TashilSpacing.xl),
 
-              // Current Password
-              _buildTextField(
-                controller: _currentPasswordController,
-                label: 'كلمة المرور الحالية',
-                obscureText: _obscureCurrentPassword,
-                colorScheme: colorScheme,
-                onToggleVisibility: () {
-                  setState(() => _obscureCurrentPassword = !_obscureCurrentPassword);
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'يرجى إدخال كلمة المرور الحالية';
-                  }
-                  return null;
-                },
-              ),
+              ..._buildFields(context, colorScheme),
 
-              const SizedBox(height: 16),
-
-              // New Password
-              _buildTextField(
-                controller: _newPasswordController,
-                label: 'كلمة المرور الجديدة',
-                obscureText: _obscureNewPassword,
-                colorScheme: colorScheme,
-                onToggleVisibility: () {
-                  setState(() => _obscureNewPassword = !_obscureNewPassword);
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'يرجى إدخال كلمة المرور الجديدة';
-                  }
-                  if (value.length < 6) {
-                    return 'كلمة المرور يجب أن تكون 6 أحرف على الأقل';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Confirm Password
-              _buildTextField(
-                controller: _confirmPasswordController,
-                label: 'تأكيد كلمة المرور',
-                obscureText: _obscureConfirmPassword,
-                colorScheme: colorScheme,
-                onToggleVisibility: () {
-                  setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'يرجى تأكيد كلمة المرور';
-                  }
-                  if (value != _newPasswordController.text) {
-                    return 'كلمة المرور غير متطابقة';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 32),
+              const SizedBox(height: TashilSpacing.xl),
 
               // Action Buttons
               Row(
@@ -1690,32 +2099,19 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
                   Expanded(
                     child: OutlinedButton(
                       onPressed: _isLoading ? null : () => Navigator.pop(context),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: const Text('إلغاء', style: TextStyle(fontSize: 16)),
+                      child: Text(AppLocalizations.of(context)!.cancel),
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: TashilSpacing.lg),
                   Expanded(
                     child: FilledButton(
                       onPressed: _isLoading ? null : _changePassword,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
                       child: _isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('تغيير', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          : Text(AppLocalizations.of(context)!.saveAction),
                     ),
                   ),
                 ],

@@ -1,32 +1,50 @@
-import 'package:flutter/material.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/core/l10n/display_names.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/features/hr/presentation/hr_account_pages.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/widgets/m3/m3_expressive.dart';
+import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'dart:async';
+import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/photo_permission/presentation/widgets/sync_status_banner.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:intl/intl.dart' hide TextDirection;
+import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_local_data_source.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
-import 'package:delegate_app/features/attendance/domain/usecases/get_history.dart';
+import 'package:delegate_app/features/attendance/domain/usecases/get_history_for_month.dart';
+import 'package:delegate_app/features/attendance/domain/monthly_attendance_stats.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
+import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
 import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart';
+import 'package:delegate_app/features/home/data/supervisor_cards_api.dart';
+import 'package:delegate_app/features/home/presentation/widgets/chain_branches_sheet.dart';
 
 class DelegateHomeScreen extends StatefulWidget {
   final Delegate delegate;
   final VoidCallback? onNavigateToAttendance;
-  final VoidCallback? onNavigateToLeaves;
+
+  /// The delegate's copy in every chain (`MainScreen._allDelegates`, keyed
+  /// by `organizationUID`): the source of the «chains and branches» sheet
+  /// on the welcome card (TAS-416).
+  final List<Delegate> memberships;
 
   const DelegateHomeScreen({
     super.key,
     required this.delegate,
     this.onNavigateToAttendance,
-    this.onNavigateToLeaves,
+    this.memberships = const [],
   });
 
   @override
@@ -36,6 +54,7 @@ class DelegateHomeScreen extends StatefulWidget {
 class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     with AutomaticKeepAliveClientMixin {
   static final Map<String, List<Map<String, dynamic>>> _supervisorsCache = {};
+  final SupervisorCardsApi _supervisorCardsApi = SupervisorCardsApi();
   static final Map<String, DateTime> _supervisorsCacheTime = {};
 
   List<Map<String, dynamic>> _supervisorsData = [];
@@ -47,6 +66,15 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
   int _approvedLeavesThisMonth = 0;
 
   List<Attendance> _recentSessions = [];
+
+  /// Skeletons until the first numbers / sessions arrive (playground «هيكل
+  /// التحميل», TAS-387), so the card never flashes «0» first.
+  bool _statsLoaded = false;
+  bool _recentLoaded = false;
+  /// Follows [DelegateHomeScreen.memberships], so an open chains sheet
+  /// updates when the server refresh lands (TAS-416).
+  late final ValueNotifier<List<Delegate>> _memberships =
+      ValueNotifier(widget.memberships);
   static final Map<String, String> _orgNamesCache = {
     'PiioBFgxaHAeuRdjlDgj': 'فتح الله ماركت',
     '5DE6702w6hFwycJfZyqM': 'جملة ماركت',
@@ -69,8 +97,17 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
   }
 
   @override
+  void dispose() {
+    _memberships.dispose();
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant DelegateHomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.memberships, widget.memberships)) {
+      _memberships.value = widget.memberships;
+    }
     if (oldWidget.delegate.organizationUID != widget.delegate.organizationUID ||
         oldWidget.delegate.companyUID != widget.delegate.companyUID) {
       final cacheKey = '${widget.delegate.organizationUID}_${widget.delegate.companyUID}';
@@ -108,18 +145,34 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
       String companySupervisorName = widget.delegate.supervisorName ?? '';
       String companyName = widget.delegate.companyName;
 
+      // TAS-72: a delegate may only read its own users doc and list users
+      // with its own phone/email, so every users get/query below is denied
+      // for it (and was swallowed). Delegates read the company's `admins`
+      // subcollection instead, which the rules open to the same org.
+      final isDelegateViewer = widget.delegate.role == UserRole.delegate;
+
       // 0. Direct lookup by delegate's assigned supervisor UID if present
       final directSupervisorUid = widget.delegate.supervisorUid;
       if (directSupervisorUid != null && directSupervisorUid.isNotEmpty) {
         try {
-          final supDoc = await FirebaseFirestore.instance
-              .collection('users')
-              .doc(directSupervisorUid)
-              .getResilient(forceServer: forceRefresh);
+          final supRef = isDelegateViewer
+              ? FirebaseFirestore.instance
+                  .collection('organizations')
+                  .doc(orgId)
+                  .collection('companies')
+                  .doc(compId)
+                  .collection('admins')
+                  .doc(directSupervisorUid)
+              : FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(directSupervisorUid);
+          final supDoc = await supRef.getResilient(forceServer: forceRefresh);
           if (supDoc.exists) {
             final sData = supDoc.data()!;
             final name = _extractPersonName(sData, companyName);
+            // `admins/{uid}` stores the number as `phone`.
             final phone = (sData['phoneNumber'] as String?)?.trim() ??
+                (sData['phone'] as String?)?.trim() ??
                 (widget.delegate.supervisorPhone ?? '');
             fetchedSupervisors.add({
               ...sData,
@@ -137,7 +190,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
       }
 
       // Also check supervisor from delegate's supervisorPhone if UID lookup didn't yield a supervisor
-      if (fetchedSupervisors.isEmpty &&
+      if (!isDelegateViewer &&
+          fetchedSupervisors.isEmpty &&
           widget.delegate.supervisorPhone != null &&
           widget.delegate.supervisorPhone!.trim().isNotEmpty) {
         try {
@@ -210,8 +264,10 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         }
       } catch (_) {}
 
-      // 2. Query the users collection for company admins/supervisors (cross-organization query by companyUID)
+      // 2. Query the users collection for company admins/supervisors.
+      // Delegates must not list company users (rules deny it; M31 f7dbcf37).
       try {
+        if (widget.delegate.role != UserRole.delegate) {
         final userRoles = [
           'company-admin',
           'company_admin',
@@ -254,41 +310,43 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
             }
           }
         }
+        } // skip company-users list for delegates
       } catch (_) {}
 
-      // 3. Query delegates subcollection for supervisors
+      // 3. Delegates: the company's staff supervisors from the callable
       if (fetchedSupervisors.isEmpty ||
           fetchedSupervisors.every(
             (s) => (s['displayName'] as String? ?? '').isEmpty,
           )) {
         try {
-          final delSnapshot = await FirebaseFirestore.instance
-              .collection('organizations')
-              .doc(orgId)
-              .collection('companies')
-              .doc(compId)
-              .collection('delegates')
-              .where('position', whereIn: ['supervisor', 'Supervisor', 'مشرف'])
-              .getResilient(forceServer: forceRefresh);
-
-          for (final doc in delSnapshot.docs) {
-            final delData = doc.data();
-            final phone = (delData['phoneNumber'] as String?)?.trim() ?? '';
-            final name = _extractPersonName(delData, companyName);
-
-            final exists = fetchedSupervisors.any(
-              (s) =>
-                  (s['phoneNumber'] as String? ?? '') == phone &&
-                  phone.isNotEmpty,
+          // TAS-55 / TAS-434: a delegate (any position: there is no
+          // "supervisor delegate", user decision 2026-11-28) gets the
+          // company's staff supervisors' name / phone / email / photo from
+          // the getMySupervisorCards callable. Staff already listed the
+          // company's supervisor accounts in step 2 and never query the
+          // delegates by position.
+          if (isDelegateViewer) {
+            final cards = await _supervisorCardsApi.fetch(
+              organizationUID: orgId,
+              companyUID: compId,
             );
-
-            if (!exists) {
+            for (final card in cards) {
+              final exists = fetchedSupervisors.any(
+                (s) =>
+                    (s['phoneNumber'] as String? ?? '') == card.phoneNumber &&
+                    card.phoneNumber.isNotEmpty,
+              );
+              if (exists) continue;
               fetchedSupervisors.add({
-                ...delData,
-                'displayName':
-                    name.isNotEmpty ? name : companySupervisorName,
-                'phoneNumber': phone.isNotEmpty ? phone : companyPhone,
-                'email': (delData['email'] as String?)?.trim() ?? companyEmail,
+                'uid': card.uid,
+                'displayName': card.displayName.isNotEmpty
+                    ? card.displayName
+                    : companySupervisorName,
+                'phoneNumber': card.phoneNumber.isNotEmpty
+                    ? card.phoneNumber
+                    : companyPhone,
+                'email': card.email.isNotEmpty ? card.email : companyEmail,
+                'profileImageUrl': card.photoUrl,
                 'companyName': companyName,
               });
             }
@@ -297,7 +355,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
       }
 
       // 4. If companyPhone exists, also try lookup in users collection by phoneNumber
-      if (companyPhone.isNotEmpty &&
+      if (!isDelegateViewer &&
+          companyPhone.isNotEmpty &&
           (fetchedSupervisors.isEmpty ||
               fetchedSupervisors.every(
                 (s) => (s['displayName'] as String? ?? '').isEmpty,
@@ -430,7 +489,7 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: RefreshIndicator(
+      body: M3Refresh(
         onRefresh: () async {
           await Future.wait([
             _fetchSupervisors(forceRefresh: true),
@@ -440,23 +499,47 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.all(TashilSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SyncStatusBanner(),
-              _buildWelcomeHeroCard(context),
-              const SizedBox(height: 16),
-              _buildMonthlyAttendanceSummaryCard(context),
-              const SizedBox(height: 14),
-              _buildRecentActivityBriefCard(context),
-              const SizedBox(height: 14),
-              _buildLeavesAndRequestsCard(context),
-              const SizedBox(height: 16),
-              ..._buildSupervisorsList(context),
-              const SizedBox(height: 12),
-              _buildPhotoCaptureCard(context),
-              const SizedBox(height: 80), // Padding for bottom nav
+              M3StaggeredItem(index: 0, child: _buildWelcomeHeroCard(context)),
+              const SizedBox(height: TashilSpacing.lg),
+              M3StaggeredItem(
+                  index: 1, child: _buildMonthlyAttendanceSummaryCard(context)),
+              if (_recentSessions.isNotEmpty || !_recentLoaded)
+                const SizedBox(height: TashilSpacing.lg),
+              M3StaggeredItem(
+                  index: 2, child: _buildRecentActivityBriefCard(context)),
+              const SizedBox(height: TashilSpacing.lg),
+              M3StaggeredItem(
+                  index: 3, child: _buildFeedbackCard(context)),
+              const SizedBox(height: TashilSpacing.xl),
+              M3StaggeredItem(
+                index: 4,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: TashilSpacing.xs,
+                        bottom: TashilSpacing.sm,
+                      ),
+                      child: Text(AppLocalizations.of(context)!.homeSupervisorsTitle,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                    ..._buildSupervisorsList(context),
+                  ],
+                ),
+              ),
+              const SizedBox(height: TashilSpacing.lg),
+              M3StaggeredItem(index: 4, child: _buildPhotoCaptureCard(context)),
+              const SizedBox(height: TashilSpacing.xl),
             ],
           ),
         ),
@@ -464,27 +547,27 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     );
   }
 
+  /// Foreground for the home hero. Uses the screen's [context] theme
+  /// directly so it is correct in both modes: onPrimary on the light
+  /// primary hero, onPrimaryContainer on the dark primaryContainer hero.
+  Color _heroOn(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return isDark ? cs.onPrimaryContainer : cs.onPrimary;
+  }
+
   Widget _buildWelcomeHeroCard(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(TashilSpacing.xl),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [colorScheme.primary, colorScheme.tertiary],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.primary.withValues(alpha: 0.3),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        // Dark: primaryContainer (no glare); light unchanged.
+        color: theme.brightness == Brightness.dark
+            ? colorScheme.primaryContainer
+            : colorScheme.primary,
+        borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,96 +580,59 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // User review 27 Nov: one line only, smaller; a long name
+                    // ends with «…» instead of wrapping and pushing the card.
                     Text(
-                      isArabic
-                          ? 'أهلاً بك، ${widget.delegate.firstName}'
-                          : 'Welcome, ${widget.delegate.firstName}',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                      AppLocalizations.of(context)!.homeGreeting(
+                        firstNameForLocale(
+                          widget.delegate.fullName,
+                          widget.delegate.firstName,
+                          isArabic:
+                              Localizations.localeOf(context).languageCode ==
+                              'ar',
+                        ),
+                      ),
+                      key: const Key('home_greeting'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: _heroOn(context),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                      stream: FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(widget.delegate.uid)
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        final userData = snapshot.data?.data();
-                        final positionLabel = widget.delegate.position ==
+                    const SizedBox(height: TashilSpacing.sm),
+                    Builder(
+                      builder: (context) {
+                        // TAS-434: a delegate is «مندوب» whatever its
+                        // position (no "supervisor delegate"); only a staff
+                        // model (position supervisor) keeps its old label.
+                        final positionLabel = widget.delegate.role ==
+                                    UserRole.delegate ||
+                                widget.delegate.position ==
                                     DelegatePosition.promoter ||
                                 widget.delegate.role ==
                                     UserRole.marketingPromotion
-                            ? (isArabic ? 'مروج ميداني' : 'Field Promoter')
+                            ? AppLocalizations.of(context)!.roleDelegate
                             : widget.delegate.position ==
                                     DelegatePosition.supervisor
-                                ? (isArabic ? 'مشرف ميداني' : 'Field Supervisor')
-                                : (isArabic ? 'مندوب ميداني' : 'Field Delegate');
+                                ? AppLocalizations.of(context)!.roleFieldSupervisor
+                                : AppLocalizations.of(context)!.roleDelegate;
 
-                        final activeOrg = widget.delegate.organizationName.trim();
-                        final affiliatedOrgs = <String>{};
-
-                        if (activeOrg.isNotEmpty) {
-                          affiliatedOrgs.add(activeOrg);
-                        }
-
-                        if (userData != null) {
-                          final rawList = userData['organizationNames'] ??
-                              userData['organizations'];
-                          if (rawList is List) {
-                            for (final item in rawList) {
-                              if (item is String && item.trim().isNotEmpty) {
-                                affiliatedOrgs.add(item.trim());
-                              }
-                            }
-                          }
-                        }
-
-                        for (final name in widget.delegate.allOrganizationNames) {
-                          if (name.trim().isNotEmpty) {
-                            affiliatedOrgs.add(name.trim());
-                          }
-                        }
-
-                        final orgsList = affiliatedOrgs.toList();
-
-                        if (orgsList.length <= 1) {
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _buildPositionChip(positionLabel),
-                              if (orgsList.isNotEmpty)
-                                _buildWelcomeOrgChip(
-                                  orgName: orgsList.first,
-                                  isActive: true,
-                                  isArabic: isArabic,
-                                ),
-                            ],
-                          );
-                        }
-
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        // TAS-416: only the chain open now; the others and
+                        // their branches are in the sheet behind the chip.
+                        return Wrap(
+                          spacing: TashilSpacing.sm,
+                          runSpacing: TashilSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             _buildPositionChip(positionLabel),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                for (final org in orgsList)
-                                  _buildWelcomeOrgChip(
-                                    orgName: org,
-                                    isActive: org == activeOrg,
-                                    isArabic: isArabic,
-                                  ),
-                              ],
-                            ),
+                            if (widget.delegate.organizationName
+                                .trim()
+                                .isNotEmpty)
+                              HomeChainChip(
+                                current: widget.delegate,
+                                memberships: _memberships,
+                              ),
                           ],
                         );
                       },
@@ -600,76 +646,52 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                       (widget.delegate.documents
                           .where((d) =>
                               d.documentKey == DocumentKey.personalPhoto &&
-                              d.documentURL.isNotEmpty)
+                              d.displayUrl.isNotEmpty)
                           .firstOrNull
-                          ?.documentURL) ??
+                          ?.displayUrl) ??
                       FirebaseAuth.instance.currentUser?.photoURL;
 
-                  return Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.4),
-                        width: 2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: AppAvatar(
-                      imageUrl: photoUrl,
-                      fallbackText: widget.delegate.firstName,
-                      radius: 26,
-                      backgroundColor: Colors.white.withValues(alpha: 0.22),
-                      foregroundColor: Colors.white,
-                      fallbackIcon: Icons.person_pin_rounded,
-                    ),
+                  return AppAvatar(
+                    imageUrl: photoUrl,
+                    fallbackText: widget.delegate.firstName,
+                    radius: 26,
+                    backgroundColor: colorScheme.secondaryContainer,
+                    foregroundColor: colorScheme.onSecondaryContainer,
+                    fallbackIcon: Symbols.person_pin_rounded,
                   );
                 },
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          const Divider(color: Colors.white24, height: 1),
-          const SizedBox(height: 14),
+          const SizedBox(height: TashilSpacing.lg),
+          Divider(color: colorScheme.outlineVariant, height: 1),
+          const SizedBox(height: TashilSpacing.lg),
 
           // Core Duties Summary
-          Text(
-            isArabic ? 'المهام الأساسية للمندوب:' : 'Core Delegate Duties:',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+          Text(AppLocalizations.of(context)!.homeCoreDuties,
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: _heroOn(context),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: TashilSpacing.sm),
 
           _buildDutyItem(
-            icon: Icons.location_on_rounded,
+            icon: Symbols.location_on_rounded,
             text:
-                isArabic
-                    ? 'تسجيل الحضور والانصراف المعتمد جغرافياً عند الوصول إلى الفرع.'
-                    : 'Geofenced attendance check-in & check-out at branches.',
+                AppLocalizations.of(context)!.homeDutyAttendance,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: TashilSpacing.sm),
           _buildDutyItem(
-            icon: Icons.assignment_turned_in_rounded,
+            icon: Symbols.assignment_turned_in_rounded,
             text:
-                isArabic
-                    ? 'متابعة وتنفيذ المهام اليومية الموكلة بدقة.'
-                    : 'Review and complete assigned daily tasks accurately.',
+                AppLocalizations.of(context)!.homeDutyTasks,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: TashilSpacing.sm),
           _buildDutyItem(
-            icon: Icons.camera_alt_rounded,
+            icon: Symbols.camera_alt_rounded,
             text:
-                isArabic
-                    ? 'توثيق وتصوير العروض والبرندات الميدانية داخل الهايبر ماركت والفروع.'
-                    : 'Capture & document approved offers and brands in hypermarkets.',
+                AppLocalizations.of(context)!.homeDutyPhotos,
           ),
         ],
       ),
@@ -677,152 +699,87 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
   }
 
   Widget _buildDutyItem({required IconData icon, required String text}) {
+    // TAS-384: every duty on one line, cut with an ellipsis.
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: Colors.white.withValues(alpha: 0.9)),
-        const SizedBox(width: 8),
+        Icon(icon, size: 18, color: _heroOn(context)),
+        const SizedBox(width: TashilSpacing.sm),
         Expanded(
           child: Text(
             text,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.white.withValues(alpha: 0.9),
-              height: 1.35,
-            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: _heroOn(context),
+                ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildPositionChip(String label) {
+  /// Chip on the hero: secondaryContainer with its on colour, no border.
+  Widget _buildHeroChip({
+    required IconData icon,
+    required String label,
+    FontWeight? fontWeight,
+    Widget? trailing,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 3,
+        horizontal: TashilSpacing.sm,
+        vertical: TashilSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.3),
-        ),
+        color: colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(TashilRadius.small),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.badge_rounded,
-            size: 14,
-            color: Colors.white,
-          ),
-          const SizedBox(width: 6),
+          Icon(icon, size: 16, color: colorScheme.onSecondaryContainer),
+          const SizedBox(width: TashilSpacing.xs),
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: fontWeight,
+                  color: colorScheme.onSecondaryContainer,
+                ),
           ),
+          if (trailing != null) ...[
+            const SizedBox(width: TashilSpacing.xs),
+            trailing,
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildWelcomeOrgChip({
-    required String orgName,
-    required bool isActive,
-    required bool isArabic,
-  }) {
-    if (isActive) {
-      return Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 3,
-        ),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFBBF24).withValues(alpha: 0.22),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: const Color(0xFFFDE68A).withValues(alpha: 0.7),
-            width: 1.2,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.domain_rounded,
-              size: 14,
-              color: Color(0xFFFEF3C7),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              orgName,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFFEF3C7),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              width: 5.5,
-              height: 5.5,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: Color(0xFF10B981),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 3,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.35),
-          width: 1.0,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.storefront_outlined,
-            size: 14,
-            color: Colors.white.withValues(alpha: 0.85),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            orgName,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Colors.white.withValues(alpha: 0.95),
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _buildPositionChip(String label) {
+    return _buildHeroChip(icon: Symbols.badge_rounded, label: label);
   }
 
   List<Widget> _buildSupervisorsList(BuildContext context) {
     if (_loadingSupervisor) {
+      // Layout is known → skeleton (never together with an indicator).
       return [
-        const Center(
-          child: Padding(
-            padding: EdgeInsets.all(16.0),
-            child: CircularProgressIndicator(),
+        M3Card(
+          child: Row(
+            children: const [
+              M3Skeleton(height: 40, width: 40, radius: 20),
+              SizedBox(width: TashilSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    M3Skeleton(height: 14, width: 140),
+                    SizedBox(height: TashilSpacing.sm),
+                    M3Skeleton(height: 12, width: 100),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ];
@@ -839,47 +796,41 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
 
   Widget _buildEmptySupervisorCard(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context)!;
+    final companyName = widget.delegate.companyName.trim();
+    final supervisorTitle = companyName.isEmpty
+        ? l10n.companySupervisor
+        : l10n.companySupervisorWithName(companyName);
 
-    return Card(
-      elevation: 0,
-      color: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      margin: const EdgeInsets.only(bottom: 12),
+    return Card.filled(
+      margin: const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(TashilSpacing.lg),
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: colorScheme.errorContainer.withValues(
-                alpha: 0.2,
-              ),
-              foregroundColor: colorScheme.error,
-              child: const Icon(Icons.person_off_rounded),
+              backgroundColor: colorScheme.surface,
+              foregroundColor: colorScheme.onSurfaceVariant,
+              child: const Icon(Symbols.person_off_rounded),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'مشرف الشركة (${widget.delegate.companyName})',
-                    style: TextStyle(
-                      fontSize: 10,
+                    supervisorTitle,
+                    style: textTheme.labelSmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: TashilSpacing.xs),
                   Text(
                     _supervisorError != null
-                        ? 'خطأ: $_supervisorError'
-                        : 'لا يوجد مشرف مسجل لهذه الشركة حالياً\n(Company ID: ${widget.delegate.companyUID})',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                        ? AppLocalizations.of(context)!.errorWithMessage(_supervisorError ?? '')
+                        : AppLocalizations.of(context)!.noSupervisorForCompany,
+                    style: textTheme.bodySmall?.copyWith(
                       color:
                           _supervisorError != null
                               ? colorScheme.error
@@ -900,7 +851,7 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     Map<String, dynamic> supervisorData,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final textTheme = Theme.of(context).textTheme;
     final rawName = (supervisorData['displayName'] as String?)?.trim() ??
         (supervisorData['fullName'] as String?)?.trim() ??
         (supervisorData['name'] as String?)?.trim() ??
@@ -911,59 +862,47 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
 
     final displayName = rawName.isNotEmpty
         ? rawName
-        : (isArabic ? 'مشرف الشركة' : 'Company Supervisor');
+        : AppLocalizations.of(context)!.companySupervisor;
 
     final subtitleText = companyName.isNotEmpty
-        ? (isArabic
-            ? 'مشرف شركة $companyName'
-            : 'Supervisor - $companyName')
-        : (isArabic ? 'مشرف الشركة المنتدبة' : 'Assigned Company Supervisor');
+        ? AppLocalizations.of(context)!.supervisorOfCompany(companyName)
+        : AppLocalizations.of(context)!.assignedCompanySupervisor;
 
-    return Card(
-      elevation: 0,
-      color: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      margin: const EdgeInsets.only(bottom: 12),
+    return Card.filled(
+      margin: const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(TashilSpacing.lg),
         child: Row(
           children: [
+            // TAS-384: primary fill, readable on the filled card.
             CircleAvatar(
-              backgroundColor: colorScheme.primaryContainer,
-              foregroundColor: colorScheme.onPrimaryContainer,
-              child: const Icon(Icons.person_rounded),
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+              child: const Icon(Symbols.person_rounded),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     displayName,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
+                    style: textTheme.titleSmall?.copyWith(
                       color: colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: TashilSpacing.xs),
                   Text(
                     subtitleText,
-                    style: TextStyle(
-                      fontSize: 11,
+                    style: textTheme.labelSmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   if (phone.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: TashilSpacing.xs),
                     Text(
                       phone,
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
                       textDirection: TextDirection.ltr,
@@ -974,24 +913,18 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
               ),
             ),
             if (phone.isNotEmpty) ...[
-              IconButton(
+              // TAS-384: icons on cards are primary with onPrimary.
+              IconButton.filled(
                 onPressed: () => _callNumber(phone),
-                icon: const Icon(Icons.phone_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: colorScheme.tertiaryContainer,
-                  foregroundColor: colorScheme.onTertiaryContainer,
-                ),
+                icon: const Icon(Symbols.phone_rounded),
+                tooltip: AppLocalizations.of(context)!.callAction,
               ),
-              const SizedBox(width: 8),
-              IconButton(
+              const SizedBox(width: TashilSpacing.sm),
+              // TAS-384: icons on cards are primary with onPrimary.
+              IconButton.filled(
                 onPressed: () => _openWhatsApp(phone),
-                icon: const Icon(Icons.chat_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: const Color(
-                    0xFF25D366,
-                  ).withValues(alpha: 0.2),
-                  foregroundColor: const Color(0xFF1DA851),
-                ),
+                icon: const Icon(Symbols.chat_rounded),
+                tooltip: AppLocalizations.of(context)!.whatsapp,
               ),
             ],
           ],
@@ -1003,83 +936,49 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
   Widget _buildPhotoCaptureCard(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
-    return Card(
-      elevation: 2,
-      shadowColor: colorScheme.primary.withValues(alpha: 0.2),
+    return M3PressScale(scale: 0.98, child: Card.filled(
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: colorScheme.primary.withValues(alpha: 0.35),
-          width: 1.5,
-        ),
-      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           context.push('/photo-permissions/delegate', extra: widget.delegate);
         },
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: LinearGradient(
-              colors: [
-                colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                colorScheme.primaryContainer.withValues(alpha: 0.15),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.all(TashilSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(TashilSpacing.md),
                     decoration: BoxDecoration(
                       color: colorScheme.primary,
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: colorScheme.primary.withValues(alpha: 0.35),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
                     ),
-                    child: const Icon(
-                      Icons.camera_alt_rounded,
-                      color: Colors.white,
-                      size: 26,
+                    child: Icon(
+                      Symbols.photo_camera_rounded,
+                      color: colorScheme.onPrimary,
+                      size: 24,
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: TashilSpacing.lg),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          isArabic
-                              ? 'تصوير العروض الميدانية'
-                              : 'Field Offer Photos',
+                        Text(AppLocalizations.of(context)!.offerPhotosTitle,
                           style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isArabic
-                              ? 'التقاط وإرسال صور العروض والبرندات المعتمدة داخل الهايبر ماركت'
-                              : 'Capture & upload approved brand photos inside hypermarket',
+                        const SizedBox(height: TashilSpacing.xs),
+                        Text(AppLocalizations.of(context)!.offerPhotosSubtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
-                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -1087,55 +986,29 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Container(
+              const SizedBox(height: TashilSpacing.lg),
+              // TAS-384: the screen's one main action, a real FilledButton.
+              SizedBox(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  vertical: 10,
-                  horizontal: 16,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: colorScheme.primary.withValues(alpha: 0.25),
+                child: FilledButton.icon(
+                  key: const Key('home_start_photos_button'),
+                  onPressed: () => context.push(
+                    '/photo-permissions/delegate',
+                    extra: widget.delegate,
                   ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.touch_app_rounded,
-                      size: 18,
-                      color: colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      isArabic
-                          ? 'اضغط هنا لبدء التصوير داخل الهايبر ماركت'
-                          : 'Tap here to start photographing inside hypermarket',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      isArabic
-                          ? Icons.arrow_back_rounded
-                          : Icons.arrow_forward_rounded,
-                      size: 16,
-                      color: colorScheme.primary,
-                    ),
-                  ],
+                  icon: const Icon(Symbols.photo_camera_rounded),
+                  label: Text(
+                    AppLocalizations.of(context)!.startPhotosCta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],
           ),
         ),
       ),
-    );
+    ));
   }
 
   // --- Monthly Attendance Summary Logic & UI ---
@@ -1190,14 +1063,15 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
       approvedLeaves = count;
     } catch (_) {}
 
-    // 3. Remote fetch cross-organization attendance for unified monthly stats
+    // 3. Remote fetch: every session of the current month across all
+    // affiliated organizations (not a paginated slice), shared with the
+    // Attendance tab so both screens always show the same figures.
     try {
-      if (sl.isRegistered<GetHistory>()) {
-        final getHistory = sl<GetHistory>();
-        final result = await getHistory(
-          GetHistoryParams(
+      if (sl.isRegistered<GetHistoryForMonth>()) {
+        final result = await sl<GetHistoryForMonth>()(
+          GetHistoryForMonthParams(
             userId: widget.delegate.uid,
-            organizationId: '', // Empty means all affiliated organizations
+            month: _getTrustedNow(),
             nationalityID: widget.delegate.nationalityID,
             phoneNumber: widget.delegate.phoneNumber,
           ),
@@ -1210,29 +1084,14 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         );
       }
     } catch (_) {}
+    // Nothing came back (offline, error): show the numbers we have.
+    if (mounted && !_statsLoaded) setState(() => _statsLoaded = true);
   }
 
   void _computeStats(List<Attendance> history, {int? approvedLeavesCount}) {
     final trustedNow = _getTrustedNow();
-    final currentMonth = trustedNow.month;
-    final currentYear = trustedNow.year;
-    final currentDay = trustedNow.day;
-    final totalDaysInMonth = DateUtils.getDaysInMonth(currentYear, currentMonth);
 
-    // Filter unique days attended in current month across ALL affiliated organizations
-    final daySet = <String>{};
-    for (final item in history) {
-      if (item.checkInTime.month == currentMonth &&
-          item.checkInTime.year == currentYear &&
-          item.userId == widget.delegate.uid) {
-        final dayKey =
-            '${item.checkInTime.year}-${item.checkInTime.month}-${item.checkInTime.day}';
-        daySet.add(dayKey);
-      }
-    }
-    final attended = daySet.length;
-
-    // Active days for new delegates (using earliest registration date across all chains)
+    // Earliest registration date across all chains (new delegates).
     DateTime earliestCreatedAt = widget.delegate.createdAt;
     try {
       if (sl.isRegistered<AuthLocalDataSource>()) {
@@ -1245,26 +1104,23 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
       }
     } catch (_) {}
 
-    int activeDays = currentDay;
-    if (earliestCreatedAt.year == currentYear &&
-        earliestCreatedAt.month == currentMonth &&
-        earliestCreatedAt.day > 1) {
-      activeDays = (currentDay - earliestCreatedAt.day + 1)
-          .clamp(1, totalDaysInMonth);
-    }
-
     final leavesThisMonth = approvedLeavesCount ?? _approvedLeavesThisMonth;
-    // 4 off days per month (~1 every 7 days)
-    final offSoFar = (activeDays / 7).floor().clamp(0, 4);
-    // Working days elapsed excludes regular off days and approved leave days
-    final elapsedWorkDays = (activeDays - offSoFar - leavesThisMonth).clamp(0, 26);
-    final absent = (elapsedWorkDays - attended).clamp(0, 26);
+    final stats = MonthlyAttendanceStats.compute(
+      sessions: history,
+      month: trustedNow,
+      now: trustedNow,
+      approvedLeaveDays: leavesThisMonth,
+      createdAt: earliestCreatedAt,
+    );
+    final attended = stats.presentDays;
+    final absent = stats.absentDays;
 
     if (mounted) {
       setState(() {
         _attendedDays = attended;
         _absentDays = absent;
         _approvedLeavesThisMonth = leavesThisMonth;
+        _statsLoaded = true;
       });
     }
   }
@@ -1272,157 +1128,139 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
   Widget _buildMonthlyAttendanceSummaryCard(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final trustedNow = _getTrustedNow();
     final monthName =
         DateFormat('MMMM yyyy', isArabic ? 'ar' : 'en').format(trustedNow);
 
-    return InkWell(
-      onTap: widget.onNavigateToAttendance,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Header Row: Title & Link to Attendance Tab
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.insights_rounded,
-                      size: 20,
-                      color: colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      isArabic
-                          ? 'ملخص الحضور والغياب ($monthName)'
-                          : 'Attendance Summary ($monthName)',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-                if (widget.onNavigateToAttendance != null)
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onNavigateToAttendance,
+        child: Padding(
+          padding: const EdgeInsets.all(TashilSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header Row: Title & Link to Attendance Tab
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
                   Row(
                     children: [
-                      Text(
-                        isArabic ? 'التفاصيل' : 'Details',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
                       Icon(
-                        isArabic
-                            ? Icons.chevron_left_rounded
-                            : Icons.chevron_right_rounded,
+                        Symbols.insights_rounded,
                         size: 20,
                         color: colorScheme.primary,
                       ),
+                      const SizedBox(width: TashilSpacing.sm),
+                      Text(AppLocalizations.of(context)!.homeAttendanceSummary(monthName),
+                        style: textTheme.titleSmall?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
                     ],
                   ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // 3 Stat Badges: Attendance, Absence, Off Days
-            Row(
-              children: [
-                // 1. أيام الحضور
-                Expanded(
-                  child: _buildAttendanceStatPill(
-                    context,
-                    title: isArabic ? 'أيام الحضور' : 'Attended',
-                    value: isArabic ? '$_attendedDays يوم' : '$_attendedDays d',
-                    icon: Icons.check_circle_rounded,
-                    containerColor: colorScheme.primaryContainer,
-                    iconColor: colorScheme.primary,
-                    textColor: colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(width: 8),
-
-                // 2. أيام الغياب
-                Expanded(
-                  child: _buildAttendanceStatPill(
-                    context,
-                    title: isArabic ? 'أيام الغياب' : 'Absent',
-                    value: isArabic ? '$_absentDays يوم' : '$_absentDays d',
-                    icon: Icons.cancel_rounded,
-                    containerColor: colorScheme.errorContainer,
-                    iconColor: colorScheme.onErrorContainer,
-                    textColor: _absentDays > 0
-                        ? colorScheme.error
-                        : colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(width: 8),
-
-                // 3. أيام الإجازة
-                Expanded(
-                  child: _buildAttendanceStatPill(
-                    context,
-                    title: isArabic ? 'أيام الإجازة' : 'Days Off',
-                    value: isArabic
-                        ? '$_approvedLeavesThisMonth من 4 أيام'
-                        : '$_approvedLeavesThisMonth of 4 days',
-                    icon: Icons.event_available_rounded,
-                    containerColor: colorScheme.tertiaryContainer,
-                    iconColor: colorScheme.onTertiaryContainer,
-                    textColor: colorScheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 10),
-
-            // Clarification Note
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(10),
+                  if (widget.onNavigateToAttendance != null)
+                    Row(
+                      children: [
+                        Text(AppLocalizations.of(context)!.detailsAction,
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                        Icon(Symbols.chevron_right_rounded,
+                          size: 20,
+                          color: colorScheme.primary,
+                        ),
+                      ],
+                    ),
+                ],
               ),
-              child: Row(
+              const SizedBox(height: TashilSpacing.lg),
+
+              // 3 Stat Badges: Attendance, Absence, Off Days
+              Row(
                 children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 13,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
+                  // 1. أيام الحضور
                   Expanded(
-                    child: Text(
-                      isArabic
-                          ? 'نظام 26 يوم عمل شهرياً • 4 أيام إجازة مستبعدة من الغياب'
-                          : '26 work days/month • 4 off days excluded from absence',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    child: _buildAttendanceStatPill(
+                      context,
+                      title: AppLocalizations.of(context)!.statAttended,
+                      // TAS-384: number only, HR web icons.
+                      value: '$_attendedDays',
+                      icon: Symbols.how_to_reg_rounded,
+                      containerColor: colorScheme.surface,
+                      iconColor: colorScheme.onSurfaceVariant,
+                      textColor: colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: TashilSpacing.sm),
+
+                  // 2. أيام الغياب: neutral, absence is not an error
+                  // (F-04, TAS-174: "not recorded" is grey).
+                  Expanded(
+                    child: _buildAttendanceStatPill(
+                      context,
+                      title: AppLocalizations.of(context)!.statAbsent,
+                      value: '$_absentDays',
+                      icon: Symbols.person_off_rounded,
+                      containerColor: colorScheme.surface,
+                      iconColor: colorScheme.onSurfaceVariant,
+                      textColor: colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: TashilSpacing.sm),
+
+                  // 3. أيام الإجازة
+                  Expanded(
+                    child: _buildAttendanceStatPill(
+                      context,
+                      title: AppLocalizations.of(context)!.statDaysOff,
+                      value: Bidi.ltr('$_approvedLeavesThisMonth/4'),
+                      icon: Symbols.event_available_rounded,
+                      containerColor: colorScheme.surface,
+                      iconColor: colorScheme.onSurfaceVariant,
+                      textColor: colorScheme.onSurface,
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+
+              const SizedBox(height: TashilSpacing.md),
+
+              // Clarification Note
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TashilSpacing.md,
+                  vertical: TashilSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.surface,
+                  borderRadius: BorderRadius.circular(TashilRadius.small),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Symbols.info_rounded,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: TashilSpacing.sm),
+                    Expanded(
+                      child: Text(AppLocalizations.of(context)!.workPolicyNote,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1446,6 +1284,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
       }
     } catch (e) {
       debugPrint('Error loading recent activity: $e');
+    } finally {
+      if (mounted && !_recentLoaded) setState(() => _recentLoaded = true);
     }
   }
 
@@ -1472,32 +1312,16 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         bLower.startsWith('جمله ماركت') ||
         bLower.startsWith('gomla market') ||
         bLower.startsWith('jomla market')) {
-      return isArabic ? 'جملة ماركت' : 'Gomla Market';
+      return AppLocalizations.of(context)!.chainGomlaMarket;
     }
     if (bLower.startsWith('فتح الله') || bLower.startsWith('fathalla')) {
-      return isArabic ? 'فتح الله ماركت' : 'Fathalla Market';
+      return AppLocalizations.of(context)!.chainFathallaMarket;
     }
     if (bLower.startsWith('زهران') || bLower.startsWith('zahran')) {
-      return isArabic ? 'زهران ماركت' : 'Zahran Market';
+      return AppLocalizations.of(context)!.chainZahranMarket;
     }
 
-    final rClean = raw.trim();
-    final lower = rClean.toLowerCase();
-    if (lower.contains('fathalla') ||
-        rClean.contains('فتح الله') ||
-        rClean.contains('فتح_الله')) {
-      return isArabic ? 'فتح الله ماركت' : 'Fathalla Market';
-    }
-    if (lower.contains('gomla') ||
-        lower.contains('jomla') ||
-        rClean.contains('جملة') ||
-        rClean.contains('جمله')) {
-      return isArabic ? 'جملة ماركت' : 'Gomla Market';
-    }
-    if (lower.contains('zahran') || rClean.contains('زهران')) {
-      return isArabic ? 'زهران ماركت' : 'Zahran Market';
-    }
-    return rClean;
+    return localizeChainName(raw, AppLocalizations.of(context));
   }
 
   String _cleanBranchName(String rawBranchName) {
@@ -1511,357 +1335,120 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     return cleaned.isNotEmpty ? cleaned : trimmed;
   }
 
-  (Color bg, Color fg, Color border) _getChainBadgeColors(
-    BuildContext context,
-    String chainName,
-  ) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final lower = chainName.toLowerCase().trim();
-
-    if (lower.contains('جملة') ||
-        lower.contains('جمله') ||
-        lower.contains('gomla') ||
-        lower.contains('jomla')) {
-      return isDark
-          ? (
-              const Color(0xFF143823),
-              const Color(0xFF81C784),
-              const Color(0xFF2E7D32),
-            )
-          : (
-              const Color(0xFFE8F5E9),
-              const Color(0xFF1B5E20),
-              const Color(0xFF81C784),
-            );
-    }
-
-    if (lower.contains('فتح الله') || lower.contains('fathalla')) {
-      return isDark
-          ? (
-              const Color(0xFF102844),
-              const Color(0xFF90CAF9),
-              const Color(0xFF1976D2),
-            )
-          : (
-              const Color(0xFFE3F2FD),
-              const Color(0xFF0D47A1),
-              const Color(0xFF64B5F6),
-            );
-    }
-
-    if (lower.contains('زهران') || lower.contains('zahran')) {
-      return isDark
-          ? (
-              const Color(0xFF3E240D),
-              const Color(0xFFFFB74D),
-              const Color(0xFFF57C00),
-            )
-          : (
-              const Color(0xFFFFF3E0),
-              const Color(0xFFE65100),
-              const Color(0xFFFFB74D),
-            );
-    }
-
-    final cs = theme.colorScheme;
-    return (
-      cs.secondaryContainer.withValues(alpha: 0.6),
-      cs.onSecondaryContainer,
-      cs.secondary.withValues(alpha: 0.35),
-    );
-  }
-
+  /// Last sessions on home (user review 27 Nov 2026, TAS-387): a section
+  /// header and one SummaryCard (P-07) per session, the same card as the
+  /// attendance tab, instead of small rows inside another card.
   Widget _buildRecentActivityBriefCard(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context)!;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final locale = isArabic ? 'ar' : 'en';
 
-    if (_recentSessions.isEmpty) {
+    if (_recentSessions.isEmpty && _recentLoaded) {
       return const SizedBox.shrink();
     }
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+    final now = _getTrustedNow();
+    String dateLabel(DateTime d) {
+      final today = DateTime(now.year, now.month, now.day);
+      final day = DateTime(d.year, d.month, d.day);
+      if (day == today) return l10n.today;
+      if (day == today.subtract(const Duration(days: 1))) return l10n.yesterday;
+      return DateFormat('EEE، d MMM', locale).format(d);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(
+              Symbols.history_toggle_off_rounded,
+              size: 20,
+              color: colorScheme.primary,
+            ),
+            const SizedBox(width: TashilSpacing.sm),
+            Expanded(
+              child: Text(
+                l10n.recentBranchActivity,
+                style: textTheme.titleSmall,
+              ),
+            ),
+            if (widget.onNavigateToAttendance != null)
+              TextButton(
+                key: const Key('home_view_log'),
+                onPressed: widget.onNavigateToAttendance,
+                child: Text(l10n.viewLog),
+              ),
+          ],
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.history_toggle_off_rounded,
-                    size: 20,
-                    color: colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    isArabic
-                        ? 'آخر الفروع والنشاط الميداني'
-                        : 'Recent Branch Activity',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-              if (widget.onNavigateToAttendance != null)
-                InkWell(
-                  onTap: widget.onNavigateToAttendance,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          isArabic ? 'عرض السجل' : 'View Log',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: colorScheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Icon(
-                          isArabic
-                              ? Icons.chevron_left_rounded
-                              : Icons.chevron_right_rounded,
-                          size: 16,
-                          color: colorScheme.primary,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Session Items (latest 2-3 sessions)
-          ..._recentSessions.take(3).map((session) {
-            final rawBranchName = session.branchName ??
-                (isArabic ? 'فرع غير محدد' : 'Unknown Branch');
-            final cleanBranchName = _cleanBranchName(rawBranchName);
-            final orgName = _resolveOrgLabel(
-              session.organizationId,
-              branchName: session.branchName,
-              isArabic: isArabic,
-            );
-            final (chipBg, chipFg, chipBorder) = _getChainBadgeColors(
-              context,
-              orgName,
-            );
-            final checkInStr =
-                DateFormat('hh:mm a', isArabic ? 'ar' : 'en').format(session.checkInTime);
-            final checkOutStr = session.checkOutTime != null
-                ? DateFormat('hh:mm a', isArabic ? 'ar' : 'en').format(session.checkOutTime!)
-                : (isArabic ? 'قيد العمل' : 'Active');
-
-            // Format date relative (اليوم، أمس، أو التاريخ)
-            final now = _getTrustedNow();
-            final isToday = session.checkInTime.year == now.year &&
-                session.checkInTime.month == now.month &&
-                session.checkInTime.day == now.day;
-            final isYesterday = session.checkInTime.year == now.year &&
-                session.checkInTime.month == now.month &&
-                session.checkInTime.day == now.day - 1;
-
-            final dateLabel = isToday
-                ? (isArabic ? 'اليوم' : 'Today')
-                : isYesterday
-                    ? (isArabic ? 'أمس' : 'Yesterday')
-                    : DateFormat('EEE، d MMM', isArabic ? 'ar' : 'en').format(session.checkInTime);
-
-            // Compute Duration
-            String durationLabel = '';
-            if (session.checkOutTime != null) {
-              final diff = session.checkOutTime!.difference(session.checkInTime);
-              final hours = diff.inHours;
-              final minutes = diff.inMinutes % 60;
-              durationLabel = isArabic
-                  ? '$hours س $minutes د'
-                  : '${hours}h ${minutes}m';
-            }
-
-            return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: colorScheme.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Row 1: Chain Chip + Clean Branch Name
-                  Row(
-                    children: [
-                      if (orgName.isNotEmpty) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: chipBg,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: chipBorder,
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.storefront_rounded,
-                                size: 12,
-                                color: chipFg,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                orgName,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: chipFg,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Icon(
-                        Icons.location_on_rounded,
-                        size: 15,
-                        color: colorScheme.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          isArabic
-                              ? 'الفرع: $cleanBranchName'
-                              : 'Branch: $cleanBranchName',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-
-                  // Row 2: Date + In/Out Times + Duration
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      // Date pill
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          dateLabel,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      // Check-in
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.login_rounded,
-                            size: 12,
-                            color: Color(0xFF10B981),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            checkInStr,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      // Check-out
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.logout_rounded,
-                            size: 12,
-                            color: session.checkOutTime != null
-                                ? colorScheme.error
-                                : const Color(0xFF10B981),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            checkOutStr,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: session.checkOutTime == null
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: session.checkOutTime != null
-                                  ? colorScheme.onSurfaceVariant
-                                  : const Color(0xFF10B981),
-                            ),
-                          ),
-                        ],
-                      ),
-                      // Duration
-                      if (durationLabel.isNotEmpty)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.timelapse_rounded,
-                              size: 12,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              durationLabel,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          }),
+        const SizedBox(height: TashilSpacing.sm),
+        if (!_recentLoaded) ...const [
+          SummaryCardSkeleton(key: Key('home_recent_skeleton')),
+          SummaryCardSkeleton(),
         ],
-      ),
+        for (final session in _recentSessions.take(3))
+          Builder(
+            builder: (context) {
+              final branch = _cleanBranchName(
+                session.branchName ?? l10n.unknownBranch,
+              );
+              final orgName = _resolveOrgLabel(
+                session.organizationId,
+                branchName: session.branchName,
+                isArabic: isArabic,
+              );
+              // TAS-575 / TAS-618: one rule with the attendance tab: hh:mm,
+              // 00:00 for a forgotten session, --:-- while it is open (the
+              // open state is the «نشط» label, not text in the value).
+              final out = session.effectiveCheckOutTime;
+              final duration = Bidi.ltr(sessionDurationLabel(session));
+              final subtitle = [
+                if (orgName.isNotEmpty) orgName,
+                dateLabel(session.checkInTime),
+              ].join(' · ');
+              return SummaryCard(
+                icon: Symbols.storefront_rounded,
+                title: branch,
+                subtitle: subtitle,
+                trailingValue: duration,
+                trailingCaption: l10n.attDurationLabel,
+                trailingIcon: Symbols.timer_rounded,
+                trailingMuted: out == null,
+                labels: [
+                  if (session.isActive)
+                    SummaryLabel(
+                      l10n.active,
+                      container: colorScheme.tertiaryContainer,
+                      onContainer: colorScheme.onTertiaryContainer,
+                    ),
+                  if (session.isMissingCheckOut)
+                    SummaryLabel(
+                      l10n.missingCheckOut,
+                      container: colorScheme.surfaceContainerHighest,
+                      onContainer: colorScheme.onSurfaceVariant,
+                    ),
+                ],
+                facts: [
+                  SummaryFact(
+                    icon: Symbols.login_rounded,
+                    label: l10n.attCheckInLabel,
+                    value: DateFormat('h:mm a', locale)
+                        .format(session.checkInTime),
+                  ),
+                  SummaryFact(
+                    icon: Symbols.logout_rounded,
+                    label: l10n.attCheckOutLabel,
+                    value: out != null
+                        ? DateFormat('h:mm a', locale).format(out)
+                        : Bidi.ltr('--:--'),
+                  ),
+                ],
+              );
+            },
+          ),
+      ],
     );
   }
 
@@ -1875,183 +1462,114 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     required Color textColor,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      padding: const EdgeInsets.symmetric(
+        vertical: TashilSpacing.md,
+        horizontal: TashilSpacing.sm,
+      ),
       decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-        ),
+        color: containerColor,
+        borderRadius: BorderRadius.circular(TashilRadius.medium),
       ),
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: containerColor,
-              shape: BoxShape.circle,
+          Icon(icon, size: 24, color: iconColor),
+          const SizedBox(height: TashilSpacing.xs),
+          SkeletonSwitcher(
+            loading: !_statsLoaded,
+            skeleton: const Padding(
+              padding: EdgeInsets.symmetric(vertical: TashilSpacing.xs),
+              child: Skeleton(width: 40, height: 24),
             ),
-            child: Icon(icon, size: 16, color: iconColor),
+            child: Text(
+              value,
+              style: tt.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: TashilSpacing.xs),
           Text(
             title,
-            style: TextStyle(
-              fontSize: 10.5,
+            style: tt.labelMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
             ),
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: textColor,
-            ),
-            textAlign: TextAlign.center,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLeavesAndRequestsCard(BuildContext context) {
+  /// TAS-384: «طلباتي» is already in the navigation bar, so the home card
+  /// sends feedback instead (the same page as in settings).
+  Widget _buildFeedbackCard(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final l10n = AppLocalizations.of(context)!;
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('leave_requests')
-          .where('companyUID', isEqualTo: widget.delegate.companyUID)
-          .where('delegateUid', isEqualTo: widget.delegate.uid)
-          .snapshots(),
-      builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? [];
-        int pendingCount = 0;
-        for (final doc in docs) {
-          final data = doc.data();
-          if (data['status'] == 'pending') {
-            pendingCount++;
-          }
-        }
-
-        return Card(
-          elevation: 0,
-          color: colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(
-              color: pendingCount > 0
-                  ? Colors.amber.withValues(alpha: 0.6)
-                  : colorScheme.outlineVariant.withValues(alpha: 0.45),
-              width: pendingCount > 0 ? 1.5 : 1.0,
-            ),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () {
-              if (widget.onNavigateToLeaves != null) {
-                widget.onNavigateToLeaves!();
-              } else {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => DelegateLeavesAndRequestsScreen(
-                      delegate: widget.delegate,
-                    ),
-                  ),
-                );
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      Icons.event_note_rounded,
-                      size: 26,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              isArabic
-                                  ? 'طلباتي (الإجازات والأعذار)'
-                                  : 'My Requests & Leaves',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                            if (pendingCount > 0) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.amber.shade800,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  '$pendingCount معلق',
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isArabic
-                              ? 'تقديم ومتابعة طلبات الإجازة والأعذار ورصيدك السنوي'
-                              : 'Submit & track your leave and excuse requests',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    isArabic
-                        ? Icons.chevron_left_rounded
-                        : Icons.chevron_right_rounded,
-                    color: colorScheme.outline,
-                  ),
-                ],
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('home_send_feedback_card'),
+        onTap: () => HrAccountPages.openSendFeedback(context, widget.delegate),
+        child: Padding(
+          padding: const EdgeInsets.all(TashilSpacing.lg),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(TashilSpacing.md),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Symbols.feedback_rounded,
+                  size: 24,
+                  color: colorScheme.onPrimary,
+                ),
               ),
-            ),
+              const SizedBox(width: TashilSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.sendFeedback,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: TashilSpacing.xs),
+                    Text(
+                      l10n.feedbackIntro,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: TashilSpacing.sm),
+              Icon(
+                Symbols.chevron_right_rounded,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
-

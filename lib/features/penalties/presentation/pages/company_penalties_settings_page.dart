@@ -1,4 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/money.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,13 +20,16 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.d
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_evidence_viewer.dart';
+import 'package:delegate_app/features/penalties/presentation/widgets/penalty_response_panel.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_creator_helper.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_list_scope.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/admin_create_penalty_page.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/penalty_rules_settings_page.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/penalty_rules_catalog_page.dart';
 
 class CompanyPenaltiesSettingsPage extends StatefulWidget {
   final Delegate delegate;
+
   /// إظهار AppBar المخصص للصفحة (false عند الاستخدام داخل AdminMainScreen)
   final bool showAppBar;
 
@@ -60,19 +73,19 @@ class _CompanyPenaltiesSettingsPageState
         }
       }
 
-      final snapshot = await FirebaseFirestore.instance.collection('branches').get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection('branches')
+          .get();
       if (!mounted) return;
 
       final list = snapshot.docs.map((doc) {
         final data = doc.data();
-        final name = (data['branchName'] as String?) ??
+        final name =
+            (data['branchName'] as String?) ??
             (data['name'] as String?) ??
             (data['title'] as String?) ??
             doc.id;
-        return {
-          'id': doc.id,
-          'name': name,
-        };
+        return {'id': doc.id, 'name': name};
       }).toList();
       list.sort((a, b) => (a['name'] ?? '').compareTo(b['name'] ?? ''));
 
@@ -95,7 +108,8 @@ class _CompanyPenaltiesSettingsPageState
         }
         _isLoadingBranches = false;
       });
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('CompanyPenalties: _loadBranchesAndPinned failed: $e\n$st');
       if (!mounted) return;
       setState(() {
         _isLoadingBranches = false;
@@ -111,11 +125,9 @@ class _CompanyPenaltiesSettingsPageState
 
   Future<void> _togglePinCurrentBranches() async {
     if (_selectedBranchIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يرجى تحديد فرع أو أكثر لتثبيتها كقطاع افتراضي'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penSelectBranchesFirst,
       );
       return;
     }
@@ -132,11 +144,9 @@ class _CompanyPenaltiesSettingsPageState
       setState(() {
         _pinnedBranchIds.clear();
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم إلغاء تثبيت القطاع الافتراضي للفروع'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penDefaultUnpinned,
       );
     } else {
       // Pin
@@ -152,16 +162,10 @@ class _CompanyPenaltiesSettingsPageState
 
       final count = _selectedBranchIds.length;
       final msg = count == 1
-          ? 'تم تثبيت الفرع كفرع افتراضي لقسم الغرامات'
-          : 'تم تثبيت ($count فروع) كقطاع افتراضي لقسم الغرامات';
+          ? AppLocalizations.of(context)!.penBranchPinned
+          : AppLocalizations.of(context)!.penBranchesPinned(count);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(msg),
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, msg);
     }
   }
 
@@ -186,253 +190,330 @@ class _CompanyPenaltiesSettingsPageState
             }).toList();
 
             final selectedCount = tempSelection.length;
-            final isAllSelected = tempSelection.isEmpty ||
+            final isAllSelected =
+                tempSelection.isEmpty ||
                 (tempSelection.length == _availableBranches.length &&
                     _availableBranches.isNotEmpty);
 
             return Material(
               color: colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
               clipBehavior: Clip.antiAlias,
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.78,
                 child: Column(
-                children: [
-                  Container(
-                    margin: const EdgeInsets.only(top: 10, bottom: 6),
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(2),
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.only(top: 10, bottom: 6),
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    child: Row(
-                      children: [
-                        Icon(Icons.hub_rounded, color: colorScheme.primary, size: 24),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.hub_rounded,
+                            color: colorScheme.primary,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.penSelectDisplayBranches,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                                Text(
+                                  selectedCount == 0
+                                      ? AppLocalizations.of(
+                                          context,
+                                        )!.penShowingAllBranches
+                                      : AppLocalizations.of(
+                                          context,
+                                        )!.penBranchesSelected(selectedCount),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (selectedCount > 0)
+                            TextButton.icon(
+                              onPressed: () {
+                                setSheetState(() {
+                                  tempSelection.clear();
+                                });
+                              },
+                              icon: const Icon(
+                                Icons.clear_all_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                AppLocalizations.of(context)!.clearSelection,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: searchController,
+                            onChanged: (_) => setSheetState(() {}),
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            decoration: InputDecoration(
+                              hintText: AppLocalizations.of(
+                                context,
+                              )!.searchBranchName,
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                size: 20,
+                              ),
+                              suffixIcon: searchController.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(
+                                        Icons.clear_rounded,
+                                        size: 18,
+                                      ),
+                                      onPressed: () {
+                                        searchController.clear();
+                                        setSheetState(() {});
+                                      },
+                                    )
+                                  : null,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              filled: true,
+                              fillColor: colorScheme.surfaceContainerHighest,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  TashilRadius.medium,
+                                ),
+                                borderSide: BorderSide(
+                                  color: colorScheme.outlineVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
                             children: [
-                              const Text(
-                                'تحديد فروع العرض (قطاع الفروع)',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                              ActionChip(
+                                avatar: Icon(
+                                  isAllSelected
+                                      ? Icons.check_circle_rounded
+                                      : Icons.radio_button_unchecked_rounded,
+                                  size: 16,
+                                  color: isAllSelected
+                                      ? colorScheme.primary
+                                      : null,
                                 ),
-                              ),
-                              Text(
-                                selectedCount == 0
-                                    ? 'يتم عرض جميع الفروع حالياً'
-                                    : 'تم تحديد $selectedCount فرع للفلترة',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: colorScheme.onSurfaceVariant,
+                                label: Text(
+                                  AppLocalizations.of(context)!.allBranchesAll,
+                                  style: Theme.of(context).textTheme.bodySmall,
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (selectedCount > 0)
-                          TextButton.icon(
-                            onPressed: () {
-                              setSheetState(() {
-                                tempSelection.clear();
-                              });
-                            },
-                            icon: const Icon(Icons.clear_all_rounded, size: 18),
-                            label: const Text('مسح التحديد'),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: searchController,
-                          onChanged: (_) => setSheetState(() {}),
-                          style: const TextStyle(fontSize: 13),
-                          decoration: InputDecoration(
-                            hintText: 'بحث باسم الفرع...',
-                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                            suffixIcon: searchController.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear_rounded, size: 18),
-                                    onPressed: () {
-                                      searchController.clear();
-                                      setSheetState(() {});
-                                    },
-                                  )
-                                : null,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            filled: true,
-                            fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(
-                                  color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            ActionChip(
-                              avatar: Icon(
-                                isAllSelected
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                size: 16,
-                                color: isAllSelected ? colorScheme.primary : null,
-                              ),
-                              label: const Text('جميع الفروع (الكل)', style: TextStyle(fontSize: 12)),
-                              backgroundColor: isAllSelected
-                                  ? colorScheme.primaryContainer
-                                  : colorScheme.surfaceContainerHigh,
-                              onPressed: () {
-                                setSheetState(() {
-                                  tempSelection.clear();
-                                });
-                              },
-                            ),
-                            const SizedBox(width: 8),
-                            ActionChip(
-                              avatar: const Icon(Icons.select_all_rounded, size: 16),
-                              label: const Text('تحديد الكل', style: TextStyle(fontSize: 12)),
-                              onPressed: () {
-                                setSheetState(() {
-                                  tempSelection.clear();
-                                  for (final b in _availableBranches) {
-                                    tempSelection.add(b['id']!);
-                                  }
-                                });
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: filteredBranches.isEmpty
-                        ? Center(
-                            child: Text(
-                              'لا توجد فروع مطابقة للبحث',
-                              style: TextStyle(color: colorScheme.onSurfaceVariant),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: filteredBranches.length,
-                            itemBuilder: (context, index) {
-                              final b = filteredBranches[index];
-                              final branchId = b['id']!;
-                              final branchName = b['name'] ?? '';
-                              final isChecked = tempSelection.contains(branchId);
-                              final isPinned = _pinnedBranchIds.contains(branchId);
-
-                              return CheckboxListTile(
-                                value: isChecked,
-                                activeColor: colorScheme.primary,
-                                title: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        branchName,
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight:
-                                              isChecked ? FontWeight.bold : FontWeight.normal,
-                                        ),
-                                      ),
-                                    ),
-                                    if (isPinned)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: colorScheme.primary.withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          'ضمن الافتراضي',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: colorScheme.primary,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                subtitle: Text(
-                                  'كود: $branchId',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                                  ),
-                                ),
-                                onChanged: (val) {
+                                backgroundColor: isAllSelected
+                                    ? colorScheme.primaryContainer
+                                    : colorScheme.surfaceContainerHigh,
+                                onPressed: () {
                                   setSheetState(() {
-                                    if (val == true) {
-                                      tempSelection.add(branchId);
-                                    } else {
-                                      tempSelection.remove(branchId);
+                                    tempSelection.clear();
+                                  });
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                              ActionChip(
+                                avatar: const Icon(
+                                  Icons.select_all_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  AppLocalizations.of(context)!.selectAll,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                onPressed: () {
+                                  setSheetState(() {
+                                    tempSelection.clear();
+                                    for (final b in _availableBranches) {
+                                      tempSelection.add(b['id']!);
                                     }
                                   });
                                 },
-                              );
-                            },
+                              ),
+                            ],
                           ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerLow,
-                      border: Border(
-                        top: BorderSide(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                        ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
+                    Expanded(
+                      child: filteredBranches.isEmpty
+                          ? Center(
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.noMatchingBranches,
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: filteredBranches.length,
+                              itemBuilder: (context, index) {
+                                final b = filteredBranches[index];
+                                final branchId = b['id']!;
+                                final branchName = b['name'] ?? '';
+                                final isChecked = tempSelection.contains(
+                                  branchId,
+                                );
+                                final isPinned = _pinnedBranchIds.contains(
+                                  branchId,
+                                );
+
+                                return CheckboxListTile(
+                                  value: isChecked,
+                                  activeColor: colorScheme.primary,
+                                  title: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          branchName,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: isChecked
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                              ),
+                                        ),
+                                      ),
+                                      if (isPinned)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: colorScheme.primary,
+                                            borderRadius: BorderRadius.circular(
+                                              TashilRadius.small,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            AppLocalizations.of(
+                                              context,
+                                            )!.inDefault,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: colorScheme.primary,
+                                                ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  subtitle: Text(
+                                    AppLocalizations.of(
+                                      context,
+                                    )!.codeLabel(branchId),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                  onChanged: (val) {
+                                    setSheetState(() {
+                                      if (val == true) {
+                                        tempSelection.add(branchId);
+                                      } else {
+                                        tempSelection.remove(branchId);
+                                      }
+                                    });
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLow,
+                        border: Border(
+                          top: BorderSide(color: colorScheme.outlineVariant),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.extraLarge,
+                                  ),
+                                ),
+                              ),
+                              onPressed: () {
+                                Navigator.pop(sheetContext);
+                                setState(() {
+                                  _selectedBranchIds = Set.from(tempSelection);
+                                  _selectedCompanyFilter = 'all';
+                                });
+                              },
+                              icon: const Icon(Icons.check_rounded, size: 18),
+                              label: Text(
+                                tempSelection.isEmpty
+                                    ? AppLocalizations.of(
+                                        context,
+                                      )!.confirmShowAllBranches
+                                    : AppLocalizations.of(
+                                        context,
+                                      )!.confirmFilterCount(
+                                        tempSelection.length,
+                                      ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                            onPressed: () {
-                              Navigator.pop(sheetContext);
-                              setState(() {
-                                _selectedBranchIds = Set.from(tempSelection);
-                                _selectedCompanyFilter = 'all';
-                              });
-                            },
-                            icon: const Icon(Icons.check_rounded, size: 18),
-                            label: Text(
-                              tempSelection.isEmpty
-                                  ? 'تأكيد (عرض جميع الفروع)'
-                                  : 'تأكيد الفلترة (${tempSelection.length} فروع)',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
+            );
           },
         );
       },
@@ -443,7 +524,10 @@ class _CompanyPenaltiesSettingsPageState
     if (p.targetDelegateId != null && p.targetDelegateId!.trim().isNotEmpty) {
       final tid = p.targetDelegateId!.trim();
       if (tid == delegate.uid) return true;
-      if (delegate.delegatePublicId.isNotEmpty && tid == delegate.delegatePublicId) return true;
+      if (delegate.delegatePublicId.isNotEmpty &&
+          tid == delegate.delegatePublicId) {
+        return true;
+      }
 
       final cleanTid = tid.replaceAll(RegExp(r'\D'), '');
       final cleanDelPhone = delegate.phoneNumber.replaceAll(RegExp(r'\D'), '');
@@ -456,12 +540,15 @@ class _CompanyPenaltiesSettingsPageState
       }
     }
 
-    if (p.targetDelegateName != null && p.targetDelegateName!.trim().isNotEmpty) {
+    if (p.targetDelegateName != null &&
+        p.targetDelegateName!.trim().isNotEmpty) {
       final tName = p.targetDelegateName!.trim().toLowerCase();
       final delName = delegate.fullName.trim().toLowerCase();
       if (tName == delName) return true;
 
-      final combined = '${delegate.firstName} ${delegate.lastName}'.trim().toLowerCase();
+      final combined = '${delegate.firstName} ${delegate.lastName}'
+          .trim()
+          .toLowerCase();
       if (combined.isNotEmpty && tName == combined) return true;
     }
 
@@ -483,8 +570,12 @@ class _CompanyPenaltiesSettingsPageState
 
     // 3. The Company Supervisor of that company
     if (user.role == UserRole.admin) {
-      final compId = user.companyUID.isNotEmpty ? user.companyUID : user.organizationUID;
-      if (compId.isNotEmpty && (compId == p.companyId || compId.toLowerCase() == p.companyName.toLowerCase())) {
+      final compId = user.companyUID.isNotEmpty
+          ? user.companyUID
+          : user.organizationUID;
+      if (compId.isNotEmpty &&
+          (compId == p.companyId ||
+              compId.toLowerCase() == p.companyName.toLowerCase())) {
         return true;
       }
     }
@@ -496,22 +587,25 @@ class _CompanyPenaltiesSettingsPageState
   void _loadData() {
     if (widget.delegate.role == UserRole.marketingPromotion) return;
     if (widget.delegate.role == UserRole.delegate) {
-      context.read<PenaltyBloc>().add(LoadDelegatePenaltiesEvent(widget.delegate));
+      context.read<PenaltyBloc>().add(
+        LoadDelegatePenaltiesEvent(widget.delegate),
+      );
       return;
     }
-    final canViewAll = widget.delegate.role == UserRole.organizationAdmin ||
-        widget.delegate.role == UserRole.superAdmin ||
-        widget.delegate.role == UserRole.technicalSupport ||
-        widget.delegate.role == UserRole.branchesMarketingManager ||
-        widget.delegate.role == UserRole.marketing;
-    if (canViewAll) {
-      context.read<PenaltyBloc>().add(const LoadAllPenaltiesEvent());
-    } else {
-      final companyId = widget.delegate.companyUID.isNotEmpty
-          ? widget.delegate.companyUID
-          : widget.delegate.organizationUID;
-      context.read<PenaltyBloc>().add(LoadCompanyPenaltiesEvent(companyId));
+    // Org-admin cannot list the whole penalties collection; rules require orgScoped.
+    if (widget.delegate.role == UserRole.organizationAdmin) {
+      final companyId = widget.delegate.companyUID;
+      context.read<PenaltyBloc>().add(
+        LoadCompanyPenaltiesEvent(
+          companyId,
+          organizationId: widget.delegate.organizationUID,
+        ),
+      );
+      return;
     }
+    // TAS-73: global staff list everything; company staff their company;
+    // org-scoped staff their organization (an org id is never a company id).
+    context.read<PenaltyBloc>().add(penaltyListEventFor(widget.delegate));
   }
 
   @override
@@ -524,24 +618,26 @@ class _CompanyPenaltiesSettingsPageState
         backgroundColor: colorScheme.surfaceContainerLowest,
         appBar: widget.showAppBar
             ? AppBar(
-                title: const Text('قسم الغرامات والمخالفات'),
+                title: Text(AppLocalizations.of(context)!.finesSection),
                 backgroundColor: colorScheme.surfaceContainer,
                 elevation: 0,
                 shape: Border(
                   bottom: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    color: colorScheme.outlineVariant,
                     width: 1,
                   ),
                 ),
               )
             : null,
-        body: const Center(
+        body: Center(
           child: Padding(
             padding: EdgeInsets.all(16.0),
             child: Text(
-              'غير مسموح لحسابات تسويق العروض الوصول لنظام الغرامات والمخالفات',
+              AppLocalizations.of(context)!.promoNoFinesAccess,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
         ),
@@ -549,11 +645,13 @@ class _CompanyPenaltiesSettingsPageState
     }
 
     final isDelegate = widget.delegate.role == UserRole.delegate;
-    final canCreatePenalty = widget.delegate.role == UserRole.organizationAdmin ||
+    final canCreatePenalty =
+        widget.delegate.role == UserRole.organizationAdmin ||
         widget.delegate.role == UserRole.superAdmin ||
         widget.delegate.role == UserRole.technicalSupport ||
         widget.delegate.role == UserRole.marketing;
-    final isOrgAdmin = widget.delegate.role == UserRole.organizationAdmin ||
+    final isOrgAdmin =
+        widget.delegate.role == UserRole.organizationAdmin ||
         widget.delegate.role == UserRole.superAdmin ||
         widget.delegate.role == UserRole.technicalSupport;
 
@@ -564,28 +662,25 @@ class _CompanyPenaltiesSettingsPageState
               backgroundColor: colorScheme.surfaceContainer,
               elevation: 0,
               shape: Border(
-                bottom: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-                  width: 1,
-                ),
+                bottom: BorderSide(color: colorScheme.outlineVariant, width: 1),
               ),
               title: Text(
                 isDelegate
-                    ? 'سجل مخالفاتي وغراماتي'
-                    : 'سجل المخالفات والغرامات',
+                    ? AppLocalizations.of(context)!.myViolationsTitle
+                    : AppLocalizations.of(context)!.violationsRecord,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               leading: Navigator.canPop(context)
                   ? IconButton(
                       icon: const Icon(Icons.arrow_back_rounded),
-                      tooltip: 'رجوع',
+                      tooltip: AppLocalizations.of(context)!.backAction,
                       onPressed: () => Navigator.of(context).pop(),
                     )
                   : null,
               actions: [
                 IconButton(
                   icon: const Icon(Icons.menu_book_rounded),
-                  tooltip: 'لائحة الغرامات المعتمدة',
+                  tooltip: AppLocalizations.of(context)!.violationsPolicy,
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -596,22 +691,24 @@ class _CompanyPenaltiesSettingsPageState
                     );
                   },
                 ),
-                if (widget.delegate.role == UserRole.superAdmin ||
-                    widget.delegate.role == UserRole.technicalSupport)
+                // TAS-50: only a super-admin edits the shared catalog.
+                if (widget.delegate.role == UserRole.superAdmin)
                   IconButton(
                     icon: const Icon(Icons.tune_rounded),
-                    tooltip: 'إعدادات ولائحة الغرامات',
+                    tooltip: AppLocalizations.of(context)!.finesSettings,
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => PenaltyRulesSettingsPage(adminDelegate: widget.delegate),
+                          builder: (_) => PenaltyRulesSettingsPage(
+                            adminDelegate: widget.delegate,
+                          ),
                         ),
                       );
                     },
                   ),
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded),
-                  tooltip: 'تحديث',
+                  tooltip: AppLocalizations.of(context)!.refreshPolicy,
                   onPressed: () {
                     _loadData();
                     _loadBranchesAndPinned();
@@ -639,10 +736,28 @@ class _CompanyPenaltiesSettingsPageState
                 }
               },
               icon: const Icon(Icons.add_rounded),
-              label: const Text('تسجيل مخالفة'),
+              label: Text(AppLocalizations.of(context)!.recordViolation),
             )
           : null,
-      body: BlocBuilder<PenaltyBloc, PenaltyState>(
+      // TAS-266: approve / reject emit PenaltyActionSuccessState. The page
+      // had no case for it and went blank without reloading. Keep the list
+      // on screen, confirm, and reload.
+      body: BlocConsumer<PenaltyBloc, PenaltyState>(
+        listenWhen: (_, state) =>
+            state is PenaltyActionSuccessState ||
+            state is PenaltyActionFailedState,
+        listener: (context, state) {
+          if (state is PenaltyActionSuccessState) {
+            showTashilSnackBar(context, state.message);
+            _loadData();
+          } else if (state is PenaltyActionFailedState) {
+            // TAS-365: keep the list, say why (e.g. the window closed).
+            showTashilSnackBar(context, state.message);
+          }
+        },
+        buildWhen: (_, state) =>
+            state is! PenaltyActionSuccessState &&
+            state is! PenaltyActionFailedState,
         builder: (context, state) {
           if (state is PenaltyLoadingState) {
             return const Center(child: CircularProgressIndicator());
@@ -653,8 +768,11 @@ class _CompanyPenaltiesSettingsPageState
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline_rounded,
-                      size: 54, color: colorScheme.error),
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 54,
+                    color: colorScheme.error,
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     state.message,
@@ -662,10 +780,11 @@ class _CompanyPenaltiesSettingsPageState
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
-                  ElevatedButton.icon(
+                  // TAS-357 (C-01): retry is a tonal button, not Elevated.
+                  FilledButton.tonalIcon(
                     onPressed: _loadData,
                     icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('إعادة المحاولة'),
+                    label: Text(AppLocalizations.of(context)!.retry),
                   ),
                 ],
               ),
@@ -689,27 +808,37 @@ class _CompanyPenaltiesSettingsPageState
             }).toList();
 
             // Multi-Branch Filter
-            if (_selectedBranchIds.isNotEmpty && !_selectedBranchIds.contains('all')) {
-              penalties = penalties.where((p) =>
-                (p.branchId != null && _selectedBranchIds.contains(p.branchId)) ||
-                (p.branchName != null &&
-                    _availableBranches.any((b) =>
-                        _selectedBranchIds.contains(b['id']) &&
-                        b['name'] == p.branchName))
-              ).toList();
+            if (_selectedBranchIds.isNotEmpty &&
+                !_selectedBranchIds.contains('all')) {
+              penalties = penalties
+                  .where(
+                    (p) =>
+                        (p.branchId != null &&
+                            _selectedBranchIds.contains(p.branchId)) ||
+                        (p.branchName != null &&
+                            _availableBranches.any(
+                              (b) =>
+                                  _selectedBranchIds.contains(b['id']) &&
+                                  b['name'] == p.branchName,
+                            )),
+                  )
+                  .toList();
             }
 
             // Group penalties by company name
             final Map<String, List<PenaltyEntity>> groupedByCompany = {};
             for (var p in penalties) {
-              final compName =
-                  p.companyName.isNotEmpty ? p.companyName : 'شركة غير محددة';
+              final compName = p.companyName.isNotEmpty
+                  ? p.companyName
+                  : AppLocalizations.of(context)!.unknownCompany;
               groupedByCompany.putIfAbsent(compName, () => []).add(p);
             }
 
             // Recalculate totals for the filtered subset
-            final filteredTotalFines =
-                penalties.fold<double>(0.0, (total, p) => total + p.fineAmount);
+            final filteredTotalFines = penalties.fold<double>(
+              0.0,
+              (total, p) => total + p.fineAmount,
+            );
             final filteredDeducted = penalties
                 .where((p) => p.status == PenaltyStatus.deducted)
                 .fold<double>(0.0, (total, p) => total + p.fineAmount);
@@ -718,15 +847,15 @@ class _CompanyPenaltiesSettingsPageState
             final entriesToDisplay = _selectedCompanyFilter == 'all'
                 ? groupedByCompany.entries.toList()
                 : groupedByCompany.entries
-                    .where((e) => e.key == _selectedCompanyFilter)
-                    .toList();
+                      .where((e) => e.key == _selectedCompanyFilter)
+                      .toList();
 
             final isPinned = _isCurrentSelectionPinned;
             final selectedCount = _selectedBranchIds.length;
 
             String branchLabel;
             if (selectedCount == 0) {
-              branchLabel = 'جميع الفروع (عرض شامل)';
+              branchLabel = AppLocalizations.of(context)!.allBranchesOverview;
             } else if (selectedCount == 1) {
               final singleId = _selectedBranchIds.first;
               final match = _availableBranches.firstWhere(
@@ -735,10 +864,12 @@ class _CompanyPenaltiesSettingsPageState
               );
               branchLabel = match['name'] ?? singleId;
             } else {
-              branchLabel = 'قطاع محدد: ($selectedCount فروع)';
+              branchLabel = AppLocalizations.of(
+                context,
+              )!.selectedGroupCount(selectedCount);
             }
 
-            return RefreshIndicator(
+            return PullToRefresh(
               onRefresh: () async {
                 _loadData();
                 await _loadBranchesAndPinned();
@@ -746,11 +877,23 @@ class _CompanyPenaltiesSettingsPageState
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
-                  // Official Rules Catalog Quick Link Banner
+                  // Official rules catalog link (TAS-392: kit SummaryCard).
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: InkWell(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        TashilSpacing.lg,
+                        TashilSpacing.md,
+                        TashilSpacing.lg,
+                        TashilSpacing.xs,
+                      ),
+                      child: SummaryCard(
+                        key: const Key('penalties_rules_link'),
+                        icon: Icons.menu_book_rounded,
+                        title: AppLocalizations.of(context)!.violationsPolicy,
+                        subtitle: AppLocalizations.of(
+                          context,
+                        )!.finesPolicyCardSubtitle,
+                        margin: EdgeInsets.zero,
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
@@ -760,77 +903,252 @@ class _CompanyPenaltiesSettingsPageState
                             ),
                           );
                         },
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primaryContainer.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: colorScheme.primary.withValues(alpha: 0.22),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.menu_book_rounded,
-                                  color: colorScheme.onPrimary,
-                                  size: 16,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'لائحة الغرامات والجزاءات الرسمية',
-                                      style: theme.textTheme.labelLarge?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: colorScheme.onSurface,
-                                      ),
-                                    ),
-                                    Text(
-                                      'استعراض بنود التجاوزات وقيم الخصم المعتمدة للمرة الأولى والتكرار',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 14,
-                                color: colorScheme.primary,
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
                   ),
                   // 0. Multi-Branch Selector & Pin Bar (Reserved for Supervisors & Admins)
                   if (!isDelegate)
                     SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.large,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.storefront_rounded,
+                                    color: colorScheme.primary,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    AppLocalizations.of(
+                                      context,
+                                    )!.showViolationsFor,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  IconButton(
+                                    isSelected: isPinned,
+                                    tooltip: isPinned
+                                        ? AppLocalizations.of(
+                                            context,
+                                          )!.unpinDefaultGroup
+                                        : AppLocalizations.of(
+                                            context,
+                                          )!.pinSelectedAsDefault,
+                                    icon: const Icon(Icons.push_pin_outlined),
+                                    selectedIcon: const Icon(
+                                      Icons.push_pin_rounded,
+                                    ),
+                                    onPressed: _togglePinCurrentBranches,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  IconButton(
+                                    tooltip: AppLocalizations.of(
+                                      context,
+                                    )!.refreshFinesData,
+                                    icon: const Icon(Icons.refresh_rounded),
+                                    onPressed: () {
+                                      _loadData();
+                                      _loadBranchesAndPinned();
+                                      showTashilSnackBar(
+                                        context,
+                                        AppLocalizations.of(
+                                          context,
+                                        )!.finesDataRefreshed,
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              _isLoadingBranches
+                                  ? const LinearProgressIndicator()
+                                  : InkWell(
+                                      onTap: _openMultiBranchPickerSheet,
+                                      borderRadius: BorderRadius.circular(
+                                        TashilRadius.medium,
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: colorScheme.surface,
+                                          borderRadius: BorderRadius.circular(
+                                            TashilRadius.medium,
+                                          ),
+                                          border: Border.all(
+                                            color: isPinned
+                                                ? colorScheme.primary
+                                                : colorScheme.outlineVariant,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(
+                                                    branchLabel,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .bodyMedium
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                  ),
+                                                  if (isPinned)
+                                                    Text(
+                                                      AppLocalizations.of(
+                                                        context,
+                                                      )!.pinnedDefaultGroup,
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .labelSmall
+                                                          ?.copyWith(
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: colorScheme
+                                                                .primary,
+                                                          ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                            Icon(
+                                              Icons.arrow_drop_down_rounded,
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                              if (_selectedBranchIds.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: [
+                                      ..._selectedBranchIds.map((branchId) {
+                                        final bObj = _availableBranches
+                                            .firstWhere(
+                                              (b) => b['id'] == branchId,
+                                              orElse: () => {'name': branchId},
+                                            );
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsetsDirectional.only(
+                                                start: 6,
+                                              ),
+                                          child: Chip(
+                                            avatar: Icon(
+                                              Icons.location_on_rounded,
+                                              size: 13,
+                                              color: colorScheme.primary,
+                                            ),
+                                            label: Text(
+                                              bObj['name'] ?? branchId,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
+                                            deleteIcon: const Icon(
+                                              Icons.close_rounded,
+                                              size: 14,
+                                            ),
+                                            onDeleted: () {
+                                              setState(() {
+                                                _selectedBranchIds.remove(
+                                                  branchId,
+                                                );
+                                              });
+                                            },
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 0,
+                                            ),
+                                            backgroundColor:
+                                                colorScheme.surface,
+                                          ),
+                                        );
+                                      }),
+                                      Padding(
+                                        padding:
+                                            const EdgeInsetsDirectional.only(
+                                              start: 6,
+                                            ),
+                                        child: ActionChip(
+                                          label: Text(
+                                            AppLocalizations.of(
+                                              context,
+                                            )!.showAll,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.labelMedium,
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          onPressed: () {
+                                            setState(() {
+                                              _selectedBranchIds.clear();
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  // 1. Overall Summary Card
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      padding: const EdgeInsets.all(16.0),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.all(20),
+                        // TAS-357 (F-04): the summary is a filled surface card,
+                        // not an error gradient; totals are not errors.
                         decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isPinned
-                                ? Colors.teal.shade600
-                                : colorScheme.outlineVariant.withValues(alpha: 0.5),
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(
+                            TashilRadius.extraLarge,
                           ),
                         ),
                         child: Column(
@@ -839,327 +1157,84 @@ class _CompanyPenaltiesSettingsPageState
                             Row(
                               children: [
                                 Icon(
-                                  Icons.storefront_rounded,
-                                  color: isPinned ? Colors.teal.shade700 : colorScheme.primary,
-                                  size: 20,
+                                  isDelegate
+                                      ? (filteredTotalFines > 0
+                                            ? Icons.warning_amber_rounded
+                                            : Icons.verified_user_rounded)
+                                      : Icons.warning_amber_rounded,
+                                  // F-04: penalties are not errors.
+                                  color: isDelegate && filteredTotalFines == 0
+                                      ? _kSuccess(context)
+                                      : colorScheme.onSurfaceVariant,
+                                  size: 28,
                                 ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'عرض مخالفات الفرع / القطاع:',
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onSurface,
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    isDelegate
+                                        ? AppLocalizations.of(
+                                            context,
+                                          )!.mySummary
+                                        : (_selectedBranchIds.isNotEmpty
+                                              ? AppLocalizations.of(
+                                                  context,
+                                                )!.finesSummaryOf(branchLabel)
+                                              : (isOrgAdmin
+                                                    ? AppLocalizations.of(
+                                                        context,
+                                                      )!.companiesFinesSummary
+                                                    : AppLocalizations.of(
+                                                        context,
+                                                      )!.finesSummary)),
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: colorScheme.onSurface,
+                                        ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
-                                const Spacer(),
-                                IconButton.filledTonal(
-                                  tooltip: isPinned
-                                      ? 'إلغاء تثبيت القطاع الافتراضي'
-                                      : 'تثبيت الفروع المحددة كقطاع افتراضي',
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: isPinned
-                                        ? colorScheme.tertiaryContainer
-                                        : colorScheme.surface,
-                                    foregroundColor: isPinned
-                                        ? colorScheme.onTertiaryContainer
-                                        : colorScheme.onSurfaceVariant,
-                                    visualDensity: VisualDensity.compact,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      side: BorderSide(
-                                        color: isPinned
-                                            ? colorScheme.tertiary
-                                            : colorScheme.outlineVariant,
-                                      ),
-                                    ),
-                                  ),
-                                  icon: Icon(
-                                    Icons.push_pin_rounded,
-                                    size: 16,
-                                    color: isPinned ? colorScheme.tertiary : null,
-                                  ),
-                                  onPressed: _togglePinCurrentBranches,
-                                ),
-                                const SizedBox(width: 6),
-                                IconButton.filledTonal(
-                                  tooltip: 'تحديث بيانات الغرامات',
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: colorScheme.surface,
-                                    foregroundColor: colorScheme.primary,
-                                    visualDensity: VisualDensity.compact,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      side: BorderSide(
-                                        color: colorScheme.outlineVariant,
-                                      ),
-                                    ),
-                                  ),
-                                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                                  onPressed: () {
-                                    _loadData();
-                                    _loadBranchesAndPinned();
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('تم تحديث بيانات وسجلات الغرامات بنجاح'),
-                                        duration: Duration(seconds: 1),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  },
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                          _isLoadingBranches
-                              ? const LinearProgressIndicator()
-                              : InkWell(
-                                  onTap: _openMultiBranchPickerSheet,
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.surface,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: isPinned
-                                            ? colorScheme.primary
-                                            : colorScheme.outlineVariant.withValues(alpha: 0.7),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                branchLabel,
-                                                style: const TextStyle(
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                              if (isPinned)
-                                                Text(
-                                                  'القطاع الافتراضي المثبت',
-                                                  style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: colorScheme.primary,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                        Icon(
-                                          Icons.arrow_drop_down_rounded,
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                          if (_selectedBranchIds.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  ..._selectedBranchIds.map((branchId) {
-                                    final bObj = _availableBranches.firstWhere(
-                                      (b) => b['id'] == branchId,
-                                      orElse: () => {'name': branchId},
-                                    );
-                                    return Padding(
-                                      padding: const EdgeInsetsDirectional.only(start: 6),
-                                      child: Chip(
-                                        avatar: Icon(Icons.location_on_rounded,
-                                            size: 13, color: colorScheme.primary),
-                                        label: Text(
-                                          bObj['name'] ?? branchId,
-                                          style: const TextStyle(
-                                              fontSize: 11, fontWeight: FontWeight.bold),
-                                        ),
-                                        deleteIcon: const Icon(Icons.close_rounded, size: 14),
-                                        onDeleted: () {
-                                          setState(() {
-                                            _selectedBranchIds.remove(branchId);
-                                          });
-                                        },
-                                        visualDensity: VisualDensity.compact,
-                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                                        backgroundColor: colorScheme.surface,
-                                      ),
-                                    );
-                                  }),
-                                  Padding(
-                                    padding: const EdgeInsetsDirectional.only(start: 6),
-                                    child: ActionChip(
-                                      label: const Text('عرض الكل', style: TextStyle(fontSize: 11)),
-                                      visualDensity: VisualDensity.compact,
-                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      onPressed: () {
-                                        setState(() {
-                                          _selectedBranchIds.clear();
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                // 1. Overall Summary Card
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            colorScheme.errorContainer,
-                            colorScheme.surfaceContainerHighest,
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: colorScheme.error.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                isDelegate
-                                    ? (filteredTotalFines > 0
-                                        ? Icons.warning_amber_rounded
-                                        : Icons.verified_user_rounded)
-                                    : Icons.warning_amber_rounded,
-                                color: isDelegate
-                                    ? (filteredTotalFines > 0
-                                        ? colorScheme.error
-                                        : Colors.teal.shade700)
-                                    : colorScheme.error,
-                                size: 28,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  isDelegate
-                                      ? 'ملخص مخالفاتي وغراماتي الشخصية'
-                                      : (_selectedBranchIds.isNotEmpty
-                                          ? 'ملخص الغرامات ($branchLabel)'
-                                          : (isOrgAdmin
-                                              ? 'ملخص غرامات ومخالفات الشركات'
-                                              : 'ملخص الغرامات والمخالفات')),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onErrorContainer,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      isDelegate ? 'إجمالي غراماتي' : 'إجمالي الغرامات',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      filteredTotalFines.toStringAsFixed(2),
-                                      style: theme.textTheme.titleLarge?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: filteredTotalFines > 0
-                                            ? colorScheme.error
-                                            : Colors.teal.shade700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                width: 1,
-                                height: 40,
-                                color: colorScheme.outlineVariant,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      isDelegate ? 'المخصوم مني' : 'المخصوم',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      filteredDeducted.toStringAsFixed(2),
-                                      style: theme.textTheme.titleLarge?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.green.shade700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (isDelegate) ...[
-                                Container(
-                                  width: 1,
-                                  height: 40,
-                                  color: colorScheme.outlineVariant,
-                                ),
-                                const SizedBox(width: 12),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'عدد المخالفات',
-                                        style: theme.textTheme.bodySmall?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
+                                        isDelegate
+                                            ? AppLocalizations.of(
+                                                context,
+                                              )!.myTotalFines
+                                            : AppLocalizations.of(
+                                                context,
+                                              )!.totalFines,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                            ),
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '${penalties.length}',
-                                        style: theme.textTheme.titleLarge?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: colorScheme.primary,
-                                        ),
+                                        Money.formatEgp(filteredTotalFines),
+                                        style: theme.textTheme.titleLarge
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              // Zero is neutral (F-04).
+                                              color: filteredTotalFines > 0
+                                                  ? colorScheme.onSurface
+                                                  : colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ] else if (isOrgAdmin) ...[
                                 Container(
                                   width: 1,
                                   height: 40,
@@ -1172,205 +1247,239 @@ class _CompanyPenaltiesSettingsPageState
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'عدد الشركات',
+                                        isDelegate
+                                            ? AppLocalizations.of(
+                                                context,
+                                              )!.deductedFromMe
+                                            : AppLocalizations.of(
+                                                context,
+                                              )!.deducted,
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                            ),
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '${groupedByCompany.keys.length} شركة',
+                                        Money.formatEgp(filteredDeducted),
                                         style: theme.textTheme.titleLarge
                                             ?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: colorScheme.primary,
-                                        ),
+                                              fontWeight: FontWeight.bold,
+                                              color: filteredDeducted > 0
+                                                  ? colorScheme.onSurface
+                                                  : colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                // 2. Filter Chips Row by Company
-                if (isOrgAdmin && groupedByCompany.length > 1)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16.0,
-                        vertical: 4.0,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'تصفية حسب الشركة:',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                ChoiceChip(
-                                  label: Text(
-                                    'جميع الشركات (${penalties.length})',
-                                    style: TextStyle(
-                                      color: _selectedCompanyFilter == 'all'
-                                          ? colorScheme.onPrimary
-                                          : colorScheme.onSurface,
-                                      fontWeight: _selectedCompanyFilter == 'all'
-                                          ? FontWeight.bold
-                                          : FontWeight.normal,
+                                if (isDelegate) ...[
+                                  Container(
+                                    width: 1,
+                                    height: 40,
+                                    color: colorScheme.outlineVariant,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          AppLocalizations.of(
+                                            context,
+                                          )!.violationsCountLabel,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${penalties.length}',
+                                          style: theme.textTheme.titleLarge
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                                color: colorScheme.primary,
+                                              ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  selected: _selectedCompanyFilter == 'all',
-                                  selectedColor: colorScheme.primary,
-                                  checkmarkColor: colorScheme.onPrimary,
-                                  onSelected: (val) {
-                                    if (val) {
-                                      setState(
-                                          () => _selectedCompanyFilter = 'all');
-                                    }
-                                  },
-                                ),
-                                ...groupedByCompany.entries.map((entry) {
-                                  final compName = entry.key;
-                                  final count = entry.value.length;
-                                  final isSelected =
-                                      _selectedCompanyFilter == compName;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 8.0),
-                                    child: ChoiceChip(
-                                      label: Text(
-                                        '$compName ($count)',
-                                        style: TextStyle(
-                                          color: isSelected
-                                              ? colorScheme.onPrimary
-                                              : colorScheme.onSurface,
-                                          fontWeight: isSelected
-                                              ? FontWeight.bold
-                                              : FontWeight.normal,
+                                ] else if (isOrgAdmin) ...[
+                                  Container(
+                                    width: 1,
+                                    height: 40,
+                                    color: colorScheme.outlineVariant,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          AppLocalizations.of(
+                                            context,
+                                          )!.companiesCount,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
                                         ),
-                                      ),
-                                      selected: isSelected,
-                                      selectedColor: colorScheme.primary,
-                                      checkmarkColor: colorScheme.onPrimary,
-                                      onSelected: (val) {
-                                        if (val) {
-                                          setState(() =>
-                                              _selectedCompanyFilter =
-                                                  compName);
-                                        }
-                                      },
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          AppLocalizations.of(
+                                            context,
+                                          )!.companiesN(
+                                            groupedByCompany.keys.length,
+                                          ),
+                                          style: theme.textTheme.titleLarge
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                                color: colorScheme.primary,
+                                              ),
+                                        ),
+                                      ],
                                     ),
-                                  );
-                                }),
+                                  ),
+                                ],
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                // 3. Company Breakdown Cards, Direct Delegate List, or Empty State
-                if (penalties.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24.0),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary.withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.verified_user_rounded,
-                                size: 56,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              isDelegate
-                                  ? 'سجلك نظيف ومتميز!'
-                                  : (isOrgAdmin
-                                      ? 'لا توجد مخالفات مسجلة على أية شركة بعد'
-                                      : 'لا توجد مخالفات مسجلة على هذه الشركة'),
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                            if (isDelegate) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                'لا توجد أي مخالفات أو غرامات مسجلة بحقك حتى الآن.',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       ),
                     ),
-                  )
-                else if (isDelegate)
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
+                  ),
+
+                  // 2. Filter Chips Row by Company
+                  if (isOrgAdmin && groupedByCompany.length > 1)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0,
+                          vertical: 4.0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppLocalizations.of(context)!.filterByCompany,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  FilterChip(
+                                    label: Text(
+                                      AppLocalizations.of(
+                                        context,
+                                      )!.allCompaniesCount(penalties.length),
+                                    ),
+                                    selected: _selectedCompanyFilter == 'all',
+                                    onSelected: (val) {
+                                      if (val) {
+                                        setState(
+                                          () => _selectedCompanyFilter = 'all',
+                                        );
+                                      }
+                                    },
+                                  ),
+                                  ...groupedByCompany.entries.map((entry) {
+                                    final compName = entry.key;
+                                    final count = entry.value.length;
+                                    final isSelected =
+                                        _selectedCompanyFilter == compName;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(
+                                        right: 8.0,
+                                      ),
+                                      child: FilterChip(
+                                        label: Text('$compName ($count)'),
+                                        selected: isSelected,
+                                        onSelected: (val) {
+                                          if (val) {
+                                            setState(
+                                              () => _selectedCompanyFilter =
+                                                  compName,
+                                            );
+                                          }
+                                        },
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  // 3. Company Breakdown Cards, Direct Delegate List, or Empty State
+                  if (penalties.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: EmptyState(
+                          icon: Icons.verified_user_rounded,
+                          title: isDelegate
+                              ? AppLocalizations.of(context)!.recordClean
+                              : (isOrgAdmin
+                                    ? AppLocalizations.of(
+                                        context,
+                                      )!.noViolationsAnyCompany
+                                    : AppLocalizations.of(
+                                        context,
+                                      )!.noViolationsThisCompany),
+                          message: isDelegate
+                              ? AppLocalizations.of(
+                                  context,
+                                )!.noViolationsRecorded
+                              : null,
+                        ),
+                      ),
+                    )
+                  else if (isDelegate)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
                           return _PenaltyCard(
                             penalty: penalties[index],
                             currentDelegate: widget.delegate,
                           );
-                        },
-                        childCount: penalties.length,
+                        }, childCount: penalties.length),
                       ),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
                           final entry = entriesToDisplay[index];
                           return _CompanyPenaltiesGroupCard(
                             companyName: entry.key,
                             penalties: entry.value,
                             currentDelegate: widget.delegate,
                           );
-                        },
-                        childCount: entriesToDisplay.length,
+                        }, childCount: entriesToDisplay.length),
                       ),
                     ),
-                  ),
-              ],
-            ),
-          );
-        }
+                ],
+              ),
+            );
+          }
 
           return const SizedBox.shrink();
         },
@@ -1383,10 +1492,7 @@ class _PenaltyCard extends StatefulWidget {
   final PenaltyEntity penalty;
   final Delegate? currentDelegate;
 
-  const _PenaltyCard({
-    required this.penalty,
-    this.currentDelegate,
-  });
+  const _PenaltyCard({required this.penalty, this.currentDelegate});
 
   @override
   State<_PenaltyCard> createState() => _PenaltyCardState();
@@ -1398,74 +1504,79 @@ class _PenaltyCardState extends State<_PenaltyCard> {
   @override
   void initState() {
     super.initState();
-    final requiresAction = (widget.currentDelegate?.role == UserRole.branchesMarketingManager &&
+    final requiresAction =
+        (widget.currentDelegate?.role == UserRole.branchesMarketingManager &&
             widget.penalty.status == PenaltyStatus.pendingBranchesMarketing) ||
         ((widget.currentDelegate?.role == UserRole.organizationAdmin ||
                 widget.currentDelegate?.role == UserRole.superAdmin ||
                 widget.currentDelegate?.role == UserRole.technicalSupport) &&
-            widget.penalty.status == PenaltyStatus.pendingGeneralManager);
+            widget.penalty.status == PenaltyStatus.pendingGeneralManager) ||
+        // TAS-365: a new penalty for the delegate, a dispute for a decider.
+        (PenaltyResponsePanel.isPenaltyDelegate(widget.currentDelegate) &&
+            widget.penalty.status == PenaltyStatus.issued) ||
+        (PenaltyResponsePanel.isDecider(widget.currentDelegate) &&
+            widget.penalty.status == PenaltyStatus.disputed);
     _isExpanded = requiresAction;
   }
 
+  /// TAS-357: status colours from the scheme / TashilSemanticColors.
+  /// Only a rejection is an error; pending is a warning, issued and
+  /// deducted are success, the rest neutral or tertiary.
   Color _getStatusColor(PenaltyStatus status) {
+    final cs = Theme.of(context).colorScheme;
+    final sem = Theme.of(context).extension<TashilSemanticColors>();
     switch (status) {
       case PenaltyStatus.pendingBranchesMarketing:
-        return Colors.orange.shade800;
-      case PenaltyStatus.rejectedByBranchesMarketing:
-        return Colors.red.shade800;
       case PenaltyStatus.pendingGeneralManager:
-        return Colors.amber.shade900;
+        return sem?.warning ?? cs.tertiary;
+      case PenaltyStatus.rejectedByBranchesMarketing:
       case PenaltyStatus.rejectedByGeneralManager:
-        return Colors.red.shade900;
+        return cs.error;
       case PenaltyStatus.issued:
-        return Colors.green.shade700;
-      case PenaltyStatus.acknowledged:
-        return Colors.blue.shade700;
       case PenaltyStatus.deducted:
-        return Colors.teal.shade700;
+        return sem?.success ?? cs.primary;
+      case PenaltyStatus.acknowledged:
+        return cs.primary;
       case PenaltyStatus.disputed:
-        return Colors.purple.shade700;
+        return cs.tertiary;
       case PenaltyStatus.cancelled:
-        return Colors.grey.shade600;
+        return cs.onSurfaceVariant;
     }
   }
 
   void _showRejectionDialog(BuildContext context, PenaltyStatus nextStatus) {
     final controller = TextEditingController();
-    showDialog(
+    // TAS-357 (C-27): kit dialog, text buttons, confirm last.
+    showTashilDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('سبب الرفض'),
+        title: Text(AppLocalizations.of(context)!.rejectionReason),
         content: TextField(
           controller: controller,
           maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'يرجى كتابة سبب رفض المخالفة...',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            hintText: AppLocalizations.of(context)!.rejectionReasonHint,
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('إلغاء'),
+            child: Text(AppLocalizations.of(context)!.cancel),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
+          TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               context.read<PenaltyBloc>().add(
-                    UpdatePenaltyStatusEvent(
-                      penaltyId: widget.penalty.penaltyId,
-                      status: nextStatus,
-                      rejectionReason: controller.text.trim(),
-                      reviewerName: widget.currentDelegate?.fullName,
-                    ),
-                  );
+                UpdatePenaltyStatusEvent(
+                  penaltyId: widget.penalty.penaltyId,
+                  status: nextStatus,
+                  rejectionReason: controller.text.trim(),
+                  reviewerName: widget.currentDelegate?.fullName,
+                ),
+              );
             },
-            child: const Text('تأكيد الرفض'),
+            child: Text(AppLocalizations.of(context)!.confirmRejection),
           ),
         ],
       ),
@@ -1481,23 +1592,23 @@ class _PenaltyCardState extends State<_PenaltyCard> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final statusColor = _getStatusColor(widget.penalty.status);
-    final dateStr = DateFormat('yyyy/MM/dd HH:mm').format(widget.penalty.createdAt);
+    final dateStr = DateFormat(
+      'yyyy/MM/dd HH:mm',
+    ).format(widget.penalty.createdAt);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
-      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      color: colorScheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(TashilRadius.large),
         side: BorderSide(
-          color: _isExpanded
-              ? colorScheme.primary.withValues(alpha: 0.5)
-              : colorScheme.outlineVariant.withValues(alpha: 0.4),
+          color: _isExpanded ? colorScheme.primary : colorScheme.outlineVariant,
         ),
       ),
       child: InkWell(
         onTap: () => setState(() => _isExpanded = !_isExpanded),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(TashilRadius.large),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Column(
@@ -1507,17 +1618,19 @@ class _PenaltyCardState extends State<_PenaltyCard> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    // TAS-357: compact status label, no tint or border.
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: TashilSpacing.sm,
+                      vertical: TashilSpacing.xs / 2,
+                    ),
                     decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(TashilRadius.small),
                     ),
                     child: Text(
                       widget.penalty.status.displayName,
-                      style: TextStyle(
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: statusColor,
-                        fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -1525,42 +1638,52 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                   if (widget.penalty.isRepeated) ...[
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: colorScheme.error.withValues(alpha: 0.5)),
+                        borderRadius: BorderRadius.circular(
+                          TashilRadius.medium,
+                        ),
+                        border: Border.all(color: colorScheme.error),
                       ),
                       child: Text(
-                        'مخالفة مكررة',
-                        style: TextStyle(
-                          color: colorScheme.onErrorContainer,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        AppLocalizations.of(context)!.repeatedViolation,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: colorScheme.onErrorContainer,
+                              fontWeight: FontWeight.bold,
+                            ),
                       ),
                     ),
                   ],
                   if (widget.penalty.isConfidential) ...[
                     const SizedBox(width: 6),
+                    // TAS-357: compact label in the tertiary pair.
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: TashilSpacing.sm,
+                        vertical: TashilSpacing.xs / 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: Colors.purple.shade900.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.purple.shade400.withValues(alpha: 0.4)),
+                        color: colorScheme.tertiaryContainer,
+                        borderRadius: BorderRadius.circular(TashilRadius.small),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.lock_rounded, size: 12, color: Colors.purple.shade700),
-                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.lock_rounded,
+                            size: 12,
+                            color: colorScheme.onTertiaryContainer,
+                          ),
+                          const SizedBox(width: TashilSpacing.xs),
                           Text(
-                            'سرية ومقيدة',
-                            style: TextStyle(
-                              color: Colors.purple.shade700,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                            AppLocalizations.of(context)!.confidential,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onTertiaryContainer,
                             ),
                           ),
                         ],
@@ -1569,10 +1692,11 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                   ],
                   const Spacer(),
                   Text(
-                    widget.penalty.fineAmount.toStringAsFixed(2),
+                    Money.formatEgp(widget.penalty.fineAmount),
+                    // TAS-357 (F-04): an amount is not an error.
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: colorScheme.error,
+                      color: colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -1593,12 +1717,12 @@ class _PenaltyCardState extends State<_PenaltyCard> {
               Text(
                 widget.penalty.title,
                 maxLines: _isExpanded ? null : 2,
-                overflow: _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.5,
+                overflow: _isExpanded
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: colorScheme.onSurface,
-                  height: 1.35,
                 ),
               ),
               const SizedBox(height: 4),
@@ -1623,7 +1747,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       ),
                       decoration: BoxDecoration(
                         color: colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(TashilRadius.small),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1636,11 +1760,11 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                           const SizedBox(width: 3),
                           Text(
                             widget.penalty.branchName!,
-                            style: TextStyle(
-                              color: colorScheme.onSecondaryContainer,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: colorScheme.onSecondaryContainer,
+                                  fontWeight: FontWeight.bold,
+                                ),
                           ),
                         ],
                       ),
@@ -1653,11 +1777,16 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.person_pin_rounded,
-                        size: 14, color: colorScheme.primary),
+                    Icon(
+                      Icons.person_pin_rounded,
+                      size: 14,
+                      color: colorScheme.primary,
+                    ),
                     const SizedBox(width: 4),
                     Text(
-                      'المندوب المستهدف: ${widget.penalty.targetDelegateName}',
+                      AppLocalizations.of(context)!.targetDelegate(
+                        widget.penalty.targetDelegateName ?? '',
+                      ),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.primary,
                         fontWeight: FontWeight.bold,
@@ -1674,7 +1803,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                 const SizedBox(height: 10),
                 if (widget.penalty.incidentDescription.isNotEmpty) ...[
                   Text(
-                    'تفاصيل المخالفة:',
+                    AppLocalizations.of(context)!.violationDetails,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.bold,
@@ -1698,15 +1827,18 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                     padding: const EdgeInsets.all(8),
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red.shade200),
+                      color: Theme.of(context).colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(TashilRadius.small),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
                     ),
                     child: Text(
-                      'سبب الرفض: ${widget.penalty.rejectionReason}',
-                      style: TextStyle(
-                        color: Colors.red.shade800,
-                        fontSize: 12,
+                      AppLocalizations.of(context)!.rejectReasonLabel(
+                        widget.penalty.rejectionReason ?? '',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onErrorContainer,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -1716,18 +1848,22 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                 // Audit Trail Info
                 if (widget.penalty.branchesMarketingApprovedBy != null) ...[
                   Text(
-                    'موافقة مدير تسويق الفروع: ${widget.penalty.branchesMarketingApprovedBy}',
+                    AppLocalizations.of(context)!.branchesMarketingApproval(
+                      widget.penalty.branchesMarketingApprovedBy ?? '',
+                    ),
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.green.shade800,
+                      color: _kOnSuccessContainer(context),
                     ),
                   ),
                   const SizedBox(height: 4),
                 ],
                 if (widget.penalty.generalManagerApprovedBy != null) ...[
                   Text(
-                    'اعتماد المدير العام: ${widget.penalty.generalManagerApprovedBy}',
+                    AppLocalizations.of(context)!.generalManagerApproval(
+                      widget.penalty.generalManagerApprovedBy ?? '',
+                    ),
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.green.shade900,
+                      color: _kOnSuccessContainer(context),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -1740,11 +1876,9 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                      ),
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(TashilRadius.medium),
+                      border: Border.all(color: colorScheme.outlineVariant),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1758,20 +1892,22 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'المرفقات والمستندات (${widget.penalty.evidenceFiles.length})',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
+                              AppLocalizations.of(context)!.attachmentsCount(
+                                widget.penalty.evidenceFiles.length,
                               ),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.primary,
+                                  ),
                             ),
                             const Spacer(),
                             Text(
-                              'اضغط للمعاينة والتكبير',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                              AppLocalizations.of(context)!.tapToPreview2,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                             ),
                           ],
                         ),
@@ -1779,10 +1915,13 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
-                          children: widget.penalty.evidenceFiles.asMap().entries.map((entry) {
+                          children: widget.penalty.evidenceFiles.asMap().entries.map((
+                            entry,
+                          ) {
                             final idx = entry.key;
                             final file = entry.value;
-                            final isImage = file.fileType.toUpperCase() == 'IMAGE' ||
+                            final isImage =
+                                file.fileType.toUpperCase() == 'IMAGE' ||
                                 file.fileType.toUpperCase() == 'IMG' ||
                                 file.fileName.toLowerCase().endsWith('.jpg') ||
                                 file.fileName.toLowerCase().endsWith('.jpeg') ||
@@ -1804,63 +1943,94 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                   _showEvidenceSheet(context, widget.penalty);
                                 }
                               },
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(
+                                TashilRadius.medium,
+                              ),
                               child: Container(
                                 width: 68,
                                 height: 68,
                                 decoration: BoxDecoration(
                                   color: colorScheme.surface,
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.medium,
+                                  ),
                                   border: Border.all(
-                                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                                    color: colorScheme.outlineVariant,
                                   ),
                                 ),
                                 child: Stack(
                                   children: [
                                     Positioned.fill(
                                       child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(
+                                          TashilRadius.medium,
+                                        ),
                                         child: isImage
-                                            ? CachedNetworkImage(
-                                                imageUrl: file.fileUrl,
-                                                fit: BoxFit.cover,
-                                                placeholder: (context, url) => Center(
-                                                  child: SizedBox(
-                                                    width: 18,
-                                                    height: 18,
-                                                    child: CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                      color: colorScheme.primary,
+                                            ? StorageResolvedImage(
+                                                pathOrUrl: file.fileUrl,
+                                                builder: (_, resolved) =>
+                                                    CachedNetworkImage(
+                                                      imageUrl: resolved,
+                                                      fit: BoxFit.cover,
+                                                      placeholder:
+                                                          (
+                                                            context,
+                                                            url,
+                                                          ) => Center(
+                                                            child: SizedBox(
+                                                              width: 18,
+                                                              height: 18,
+                                                              child: CircularProgressIndicator(
+                                                                strokeWidth: 2,
+                                                                color:
+                                                                    colorScheme
+                                                                        .primary,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                      errorWidget:
+                                                          (
+                                                            context,
+                                                            url,
+                                                            err,
+                                                          ) => Center(
+                                                            child: Icon(
+                                                              Icons
+                                                                  .broken_image_rounded,
+                                                              size: 24,
+                                                              color: colorScheme
+                                                                  .error,
+                                                            ),
+                                                          ),
                                                     ),
-                                                  ),
-                                                ),
-                                                errorWidget: (context, url, err) => Center(
-                                                  child: Icon(
-                                                    Icons.broken_image_rounded,
-                                                    size: 24,
-                                                    color: colorScheme.error,
-                                                  ),
-                                                ),
                                               )
                                             : Center(
                                                 child: Column(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
                                                   children: [
                                                     Icon(
                                                       file.fileType == 'PDF'
-                                                          ? Icons.picture_as_pdf_rounded
-                                                          : Icons.insert_drive_file_rounded,
-                                                      color: colorScheme.primary,
+                                                          ? Icons
+                                                                .picture_as_pdf_rounded
+                                                          : Icons
+                                                                .insert_drive_file_rounded,
+                                                      color:
+                                                          colorScheme.primary,
                                                       size: 26,
                                                     ),
                                                     const SizedBox(height: 2),
                                                     Text(
                                                       file.fileType,
-                                                      style: TextStyle(
-                                                        fontSize: 9,
-                                                        fontWeight: FontWeight.bold,
-                                                        color: colorScheme.primary,
-                                                      ),
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .labelSmall
+                                                          ?.copyWith(
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: colorScheme
+                                                                .primary,
+                                                          ),
                                                     ),
                                                   ],
                                                 ),
@@ -1874,13 +2044,15 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                         child: Container(
                                           padding: const EdgeInsets.all(2),
                                           decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.55),
+                                            color: _kOverlay.scrim.withValues(
+                                              alpha: 0.55,
+                                            ),
                                             shape: BoxShape.circle,
                                           ),
-                                          child: const Icon(
+                                          child: Icon(
                                             Icons.zoom_in_rounded,
                                             size: 13,
-                                            color: Colors.white,
+                                            color: _kOverlay.onSurface,
                                           ),
                                         ),
                                       ),
@@ -1897,25 +2069,26 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                 ] else ...[
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(TashilRadius.small),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.attach_file_rounded,
                           size: 13,
-                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: colorScheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'لا توجد مستندات أو صور مرفقة بهذه المخالفة',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                          ),
+                          AppLocalizations.of(context)!.noViolationDocs,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -1926,41 +2099,56 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                 Row(
                   children: [
                     if (widget.penalty.createdByName.isNotEmpty) ...[
-                      Icon(Icons.badge_rounded, size: 13, color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.badge_rounded,
+                        size: 13,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          'المحرر: ${widget.penalty.createdByName}',
+                          AppLocalizations.of(
+                            context,
+                          )!.editorName(widget.penalty.createdByName),
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ),
                       const SizedBox(width: 6),
                       InkWell(
                         onTap: () => _callCreator(context, widget.penalty),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(TashilRadius.small),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: Colors.green.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: Colors.green.withValues(alpha: 0.35)),
+                            color: _kSuccessContainer(context),
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.small,
+                            ),
+                            border: Border.all(
+                              color: _kSuccessContainer(context),
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.phone_in_talk_rounded, size: 11, color: Colors.green.shade700),
+                              Icon(
+                                Icons.phone_in_talk_rounded,
+                                size: 11,
+                                color: _kOnSuccessContainer(context),
+                              ),
                               const SizedBox(width: 3),
                               Text(
-                                'اتصال',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.green.shade700,
-                                ),
+                                AppLocalizations.of(context)!.callAction,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: _kOnSuccessContainer(context),
+                                    ),
                               ),
                             ],
                           ),
@@ -1968,14 +2156,16 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       ),
                       const Spacer(),
                     ],
-                    Icon(Icons.calendar_today_rounded,
-                        size: 13, color: colorScheme.onSurfaceVariant),
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: 13,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       dateStr,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
-                        fontSize: 11,
                       ),
                     ),
                     if (widget.penalty.createdByName.isEmpty) const Spacer(),
@@ -1985,36 +2175,52 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                         style: OutlinedButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.medium,
+                            ),
                           ),
                         ),
-                        onPressed: () => _showEvidenceSheet(context, widget.penalty),
+                        onPressed: () =>
+                            _showEvidenceSheet(context, widget.penalty),
                         icon: const Icon(Icons.attach_file_rounded, size: 15),
                         label: Text(
-                          'المستندات (${widget.penalty.evidenceFiles.length})',
-                          style: const TextStyle(fontSize: 11.5),
+                          AppLocalizations.of(context)!.documentsCount(
+                            widget.penalty.evidenceFiles.length,
+                          ),
+                          style: Theme.of(context).textTheme.labelMedium,
                         ),
                       ),
                     ],
                   ],
                 ),
 
+                // TAS-365: acknowledge / dispute (delegate), decide (super
+                // admin, chain admin).
+                PenaltyResponsePanel(
+                  penalty: widget.penalty,
+                  currentDelegate: widget.currentDelegate,
+                ),
+
                 // Approval Action Buttons per Role
                 if (widget.currentDelegate != null) ...[
                   // Phase 1: Branch Marketing Manager Approval
-                  if (widget.currentDelegate!.role == UserRole.branchesMarketingManager &&
-                      widget.penalty.status == PenaltyStatus.pendingBranchesMarketing) ...[
+                  if (widget.currentDelegate!.role ==
+                          UserRole.branchesMarketingManager &&
+                      widget.penalty.status ==
+                          PenaltyStatus.pendingBranchesMarketing) ...[
                     Container(
                       margin: const EdgeInsets.only(top: 14),
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(
+                          TashilRadius.extraLarge,
                         ),
+                        border: Border.all(color: colorScheme.outlineVariant),
                       ),
                       child: Row(
                         children: [
@@ -2023,24 +2229,30 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                               style: FilledButton.styleFrom(
                                 backgroundColor: colorScheme.primary,
                                 foregroundColor: colorScheme.onPrimary,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(24),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.extraLarge,
+                                  ),
                                 ),
                                 elevation: 0,
                               ),
                               onPressed: () {
-                                final isDirectApproval = widget.penalty.fineAmount <= 1000.0;
+                                final isDirectApproval =
+                                    widget.penalty.fineAmount <= 1000.0;
                                 final nextStatus = isDirectApproval
                                     ? PenaltyStatus.issued
                                     : PenaltyStatus.pendingGeneralManager;
                                 context.read<PenaltyBloc>().add(
-                                      UpdatePenaltyStatusEvent(
-                                        penaltyId: widget.penalty.penaltyId,
-                                        status: nextStatus,
-                                        reviewerName: widget.currentDelegate!.fullName,
-                                      ),
-                                    );
+                                  UpdatePenaltyStatusEvent(
+                                    penaltyId: widget.penalty.penaltyId,
+                                    status: nextStatus,
+                                    reviewerName:
+                                        widget.currentDelegate!.fullName,
+                                  ),
+                                );
                               },
                               icon: Icon(
                                 widget.penalty.fineAmount <= 1000.0
@@ -2048,10 +2260,10 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                     : Icons.arrow_forward_rounded,
                                 size: 18,
                               ),
-                              label: const Text(
-                                'اعتماد',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 13),
+                              label: Text(
+                                AppLocalizations.of(context)!.approveAction,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -2061,9 +2273,13 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                               style: FilledButton.styleFrom(
                                 backgroundColor: colorScheme.errorContainer,
                                 foregroundColor: colorScheme.onErrorContainer,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(24),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.extraLarge,
+                                  ),
                                 ),
                                 elevation: 0,
                               ),
@@ -2072,10 +2288,10 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                 PenaltyStatus.rejectedByBranchesMarketing,
                               ),
                               icon: const Icon(Icons.cancel_rounded, size: 18),
-                              label: const Text(
-                                'رفض',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 13),
+                              label: Text(
+                                AppLocalizations.of(context)!.rejectAction,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -2085,20 +2301,24 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                   ],
 
                   // Phase 2: General Manager / Super Admin Approval
-                  if ((widget.currentDelegate!.role == UserRole.organizationAdmin ||
+                  if ((widget.currentDelegate!.role ==
+                              UserRole.organizationAdmin ||
                           widget.currentDelegate!.role == UserRole.superAdmin ||
-                          widget.currentDelegate!.role == UserRole.technicalSupport) &&
-                      (widget.penalty.status == PenaltyStatus.pendingGeneralManager ||
-                          widget.penalty.status == PenaltyStatus.pendingBranchesMarketing)) ...[
+                          widget.currentDelegate!.role ==
+                              UserRole.technicalSupport) &&
+                      (widget.penalty.status ==
+                              PenaltyStatus.pendingGeneralManager ||
+                          widget.penalty.status ==
+                              PenaltyStatus.pendingBranchesMarketing)) ...[
                     Container(
                       margin: const EdgeInsets.only(top: 14),
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(
+                          TashilRadius.extraLarge,
                         ),
+                        border: Border.all(color: colorScheme.outlineVariant),
                       ),
                       child: Row(
                         children: [
@@ -2107,26 +2327,34 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                               style: FilledButton.styleFrom(
                                 backgroundColor: colorScheme.primary,
                                 foregroundColor: colorScheme.onPrimary,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(24),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.extraLarge,
+                                  ),
                                 ),
                                 elevation: 0,
                               ),
                               onPressed: () {
                                 context.read<PenaltyBloc>().add(
-                                      UpdatePenaltyStatusEvent(
-                                        penaltyId: widget.penalty.penaltyId,
-                                        status: PenaltyStatus.issued,
-                                        reviewerName: widget.currentDelegate!.fullName,
-                                      ),
-                                    );
+                                  UpdatePenaltyStatusEvent(
+                                    penaltyId: widget.penalty.penaltyId,
+                                    status: PenaltyStatus.issued,
+                                    reviewerName:
+                                        widget.currentDelegate!.fullName,
+                                  ),
+                                );
                               },
-                              icon: const Icon(Icons.verified_rounded, size: 18),
-                              label: const Text(
-                                'اعتماد',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 13),
+                              icon: const Icon(
+                                Icons.verified_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                AppLocalizations.of(context)!.approveAction,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -2136,9 +2364,13 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                               style: FilledButton.styleFrom(
                                 backgroundColor: colorScheme.errorContainer,
                                 foregroundColor: colorScheme.onErrorContainer,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(24),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.extraLarge,
+                                  ),
                                 ),
                                 elevation: 0,
                               ),
@@ -2147,10 +2379,10 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                 PenaltyStatus.rejectedByGeneralManager,
                               ),
                               icon: const Icon(Icons.cancel_rounded, size: 18),
-                              label: const Text(
-                                'رفض',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 13),
+                              label: Text(
+                                AppLocalizations.of(context)!.rejectAction,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -2231,10 +2463,8 @@ class _CompanyPenaltiesGroupCardState
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 2,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
+        borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: Theme(
         data: theme.copyWith(dividerColor: Colors.transparent),
@@ -2243,8 +2473,8 @@ class _CompanyPenaltiesGroupCardState
           leading: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: colorScheme.errorContainer.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(14),
+              color: colorScheme.errorContainer,
+              borderRadius: BorderRadius.circular(TashilRadius.large),
             ),
             child: Icon(
               Icons.business_rounded,
@@ -2265,14 +2495,18 @@ class _CompanyPenaltiesGroupCardState
               runSpacing: 4,
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(TashilRadius.medium),
                   ),
                   child: Text(
-                    'المخالفات: ${widget.penalties.length}',
+                    AppLocalizations.of(
+                      context,
+                    )!.violationsWithCount(widget.penalties.length),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.bold,
@@ -2280,14 +2514,18 @@ class _CompanyPenaltiesGroupCardState
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
-                    color: colorScheme.errorContainer.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(12),
+                    color: colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(TashilRadius.medium),
                   ),
                   child: Text(
-                    'الإجمالي: ${totalFine.toStringAsFixed(2)}',
+                    AppLocalizations.of(
+                      context,
+                    )!.totalWithValue(Money.formatEgp(totalFine)),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.error,
                       fontWeight: FontWeight.bold,
@@ -2297,15 +2535,19 @@ class _CompanyPenaltiesGroupCardState
                 if (totalDeducted > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 2),
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(12),
+                      color: _kSuccessContainer(context),
+                      borderRadius: BorderRadius.circular(TashilRadius.medium),
                     ),
                     child: Text(
-                      'المخصوم: ${totalDeducted.toStringAsFixed(2)}',
+                      AppLocalizations.of(
+                        context,
+                      )!.deductedWithValue(Money.formatEgp(totalDeducted)),
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: Colors.green.shade700,
+                        color: _kOnSuccessContainer(context),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -2332,3 +2574,18 @@ class _CompanyPenaltiesGroupCardState
     );
   }
 }
+
+// TAS-357: semantic colours with a fallback when a test theme has no
+// TashilSemanticColors extension.
+Color _kSuccess(BuildContext context) =>
+    Theme.of(context).extension<TashilSemanticColors>()?.success ??
+    Theme.of(context).colorScheme.primary;
+Color _kSuccessContainer(BuildContext context) =>
+    Theme.of(context).extension<TashilSemanticColors>()?.successContainer ??
+    Theme.of(context).colorScheme.primaryContainer;
+Color _kOnSuccessContainer(BuildContext context) =>
+    Theme.of(context).extension<TashilSemanticColors>()?.onSuccessContainer ??
+    Theme.of(context).colorScheme.onPrimaryContainer;
+
+/// Content drawn over a photo: the dark theme's roles (TAS-357).
+final ColorScheme _kOverlay = AppTheme.darkTheme().colorScheme;

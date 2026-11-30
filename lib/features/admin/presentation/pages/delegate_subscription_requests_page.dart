@@ -1,21 +1,39 @@
+import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
+import 'package:delegate_app/core/storage/storage_media.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
+import 'package:delegate_app/web/hr_system/delegate_subscription_requests_web.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
-import 'package:delegate_app/core/widgets/tashil_button_group.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/subscription_request_status_widgets.dart';
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/features/admin/domain/services/subscription_payment_gateway.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:delegate_app/features/admin/data/repositories/delegate_profile_edit_repository.dart';
+import 'package:delegate_app/features/admin/domain/entities/delegate_profile_edit_access.dart';
+import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
 import 'super_admin_subscription_financial_report_screen.dart';
 
 class DelegateSubscriptionRequestsPage extends StatefulWidget {
   final Delegate currentAdmin;
 
+  /// Web only: the tab to open first. Mobile ignores it.
+  final SubscriptionRequestsWebTab initialTab;
+
   const DelegateSubscriptionRequestsPage({
     super.key,
     required this.currentAdmin,
+    this.initialTab = SubscriptionRequestsWebTab.delegates,
   });
 
   @override
@@ -50,6 +68,14 @@ class _DelegateSubscriptionRequestsPageState
 
   @override
   Widget build(BuildContext context) {
+    if (WebRuntimePolicy.isWeb) {
+      return DelegateSubscriptionRequestsWeb(
+        currentAdmin: widget.currentAdmin,
+        onApprove: _handleApprove,
+        onReject: _handleReject,
+        initialTab: widget.initialTab,
+      );
+    }
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final repo = sl<DelegateSubscriptionRepository>();
@@ -62,11 +88,9 @@ class _DelegateSubscriptionRequestsPageState
           widget.currentAdmin.role == UserRole.admin
               ? 'متابعة اعتمادات وطلبات المناديب'
               : 'طلبات تسجيل واشتراك المناديب',
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14.5,
-            letterSpacing: -0.2,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         elevation: 0,
@@ -92,11 +116,19 @@ class _DelegateSubscriptionRequestsPageState
       body: StreamBuilder<List<DelegateSubscriptionRequest>>(
         stream: repo.getSubscriptionRequestsStream(
           statusFilter: null,
-          companyUID: widget.currentAdmin.role == UserRole.admin
-              ? widget.currentAdmin.companyUID
-              : null,
-          organizationUID: widget.currentAdmin.role == UserRole.organizationAdmin
-              ? widget.currentAdmin.organizationUID
+          companyUID:
+              (widget.currentAdmin.role == UserRole.superAdmin ||
+                  widget.currentAdmin.role == UserRole.technicalSupport ||
+                  widget.currentAdmin.role == UserRole.organizationAdmin)
+              ? null
+              : (widget.currentAdmin.companyUID.isNotEmpty
+                    ? widget.currentAdmin.companyUID
+                    : null),
+          organizationUID:
+              widget.currentAdmin.role == UserRole.organizationAdmin
+              ? (widget.currentAdmin.organizationUID.isNotEmpty
+                    ? widget.currentAdmin.organizationUID
+                    : null)
               : null,
         ),
         builder: (context, snapshot) {
@@ -111,11 +143,18 @@ class _DelegateSubscriptionRequestsPageState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 48,
+                      color: colorScheme.error,
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       'حدث خطأ أثناء تحميل الطلبات: ${snapshot.error}',
-                      style: TextStyle(color: colorScheme.error, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        color: colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -125,6 +164,14 @@ class _DelegateSubscriptionRequestsPageState
           }
 
           var allRequests = snapshot.data ?? [];
+
+          // TAS-534: doc_reupload requests are reviewed by the super admin
+          // and the technical support only.
+          if (widget.currentAdmin.role != UserRole.superAdmin &&
+              widget.currentAdmin.role != UserRole.technicalSupport) {
+            allRequests =
+                allRequests.where((r) => !r.isDocReuploadRequest).toList();
+          }
 
           // Dual-layer company isolation
           if (widget.currentAdmin.role == UserRole.admin &&
@@ -188,11 +235,14 @@ class _DelegateSubscriptionRequestsPageState
                 child: displayedRequests.isEmpty
                     ? _buildEmptyState(context, colorScheme)
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         itemCount: displayedRequests.length,
                         itemBuilder: (context, index) {
                           final request = displayedRequests[index];
-                          return _SubscriptionRequestCard(
+                          return SubscriptionRequestListCard(
                             request: request,
                             currentAdmin: widget.currentAdmin,
                             onApprove: () => _handleApprove(request),
@@ -221,47 +271,41 @@ class _DelegateSubscriptionRequestsPageState
     final searchWidget = _buildSearchField(colorScheme);
     final countBadge = _buildSummaryCountBadge(colorScheme, totalCount);
 
-    final statusButtonGroup = TashilConnectedButtonGroup<SubscriptionRequestStatus?>(
-      height: 44.0,
-      width: isWide ? null : double.infinity,
-      isScrollable: false,
-      selectedValue: _statusFilter,
-      onSelected: (val) => setState(() => _statusFilter = val),
+    // TAS-601: the kit's connected ButtonGroup (C-06) for the 4 exclusive
+    // status filters; counts in the labels, Western digits.
+    final statusGroup = ButtonGroup<SubscriptionRequestStatus?>(
+      key: const Key('subscription_requests_status_group'),
+      variant: ButtonGroupVariant.connected,
+      selected: {_statusFilter},
+      onSelectionChanged: (val) => setState(() => _statusFilter = val.first),
       items: [
-        TashilConnectedButtonItem<SubscriptionRequestStatus?>(
+        ButtonGroupItem<SubscriptionRequestStatus?>(
           value: null,
-          label: 'الكل',
-          count: totalCount,
-          icon: Icons.filter_list_rounded,
-          activeColor: colorScheme.primary,
-          activeForegroundColor: colorScheme.onPrimary,
+          label: 'الكل ${Bidi.ltr('$totalCount')}',
         ),
-        TashilConnectedButtonItem<SubscriptionRequestStatus?>(
+        ButtonGroupItem<SubscriptionRequestStatus?>(
           value: SubscriptionRequestStatus.pending,
-          label: 'قيد الانتظار',
-          count: pendingCount,
-          icon: Icons.hourglass_top_rounded,
-          activeColor: colorScheme.primary,
-          activeForegroundColor: colorScheme.onPrimary,
+          label: 'قيد الانتظار ${Bidi.ltr('$pendingCount')}',
         ),
-        TashilConnectedButtonItem<SubscriptionRequestStatus?>(
+        ButtonGroupItem<SubscriptionRequestStatus?>(
           value: SubscriptionRequestStatus.approved,
-          label: 'المعتمدة',
-          count: approvedCount,
-          icon: Icons.verified_rounded,
-          activeColor: colorScheme.primary,
-          activeForegroundColor: colorScheme.onPrimary,
+          label: 'المعتمدة ${Bidi.ltr('$approvedCount')}',
         ),
-        TashilConnectedButtonItem<SubscriptionRequestStatus?>(
+        ButtonGroupItem<SubscriptionRequestStatus?>(
           value: SubscriptionRequestStatus.rejected,
-          label: 'المرفوضة',
-          count: rejectedCount,
-          icon: Icons.cancel_rounded,
-          activeColor: colorScheme.primary,
-          activeForegroundColor: colorScheme.onPrimary,
+          label: 'المرفوضة ${Bidi.ltr('$rejectedCount')}',
         ),
       ],
     );
+
+    // Full labels on phones: the group scrolls sideways instead of
+    // squeezing «قيد الانتظار» into a quarter of the width.
+    final statusButtonGroup = isWide
+        ? statusGroup
+        : SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: statusGroup,
+          );
 
     if (isWide) {
       return Padding(
@@ -315,21 +359,21 @@ class _DelegateSubscriptionRequestsPageState
       child: TextField(
         controller: _searchController,
         focusNode: _searchFocusNode,
-        style: TextStyle(
-          fontSize: 13.5,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
           fontWeight: FontWeight.w500,
           color: colorScheme.onSurface,
         ),
         decoration: InputDecoration(
           hintText: 'البحث باسم المندوب، الشركة، أو الهاتف...',
-          hintStyle: TextStyle(
-            fontSize: 12.5,
+          hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           ),
           prefixIcon: Icon(
             Icons.search_rounded,
             size: 20,
-            color: _isSearchFocused ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            color: _isSearchFocused
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant,
           ),
           suffixIcon: AnimatedSwitcher(
             duration: AppMotionDurations.short3,
@@ -338,7 +382,11 @@ class _DelegateSubscriptionRequestsPageState
             child: _searchQuery.isNotEmpty
                 ? IconButton(
                     key: const ValueKey('clear_search_btn'),
-                    icon: Icon(Icons.close_rounded, size: 18, color: colorScheme.onSurfaceVariant),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     onPressed: () {
                       _searchController.clear();
                       setState(() => _searchQuery = '');
@@ -347,9 +395,13 @@ class _DelegateSubscriptionRequestsPageState
                 : const SizedBox.shrink(key: ValueKey('empty_search_suffix')),
           ),
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 10,
+          ),
         ),
-        onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
+        onChanged: (val) =>
+            setState(() => _searchQuery = val.trim().toLowerCase()),
       ),
     );
   }
@@ -373,8 +425,7 @@ class _DelegateSubscriptionRequestsPageState
           const SizedBox(width: 6),
           Text(
             'الإجمالي: $totalCount',
-            style: TextStyle(
-              fontSize: 12,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.primary,
             ),
@@ -427,17 +478,12 @@ class _DelegateSubscriptionRequestsPageState
                   color: colorScheme.outlineVariant.withValues(alpha: 0.35),
                 ),
               ),
-              child: Icon(
-                icon,
-                size: 38,
-                color: colorScheme.primary,
-              ),
+              child: Icon(icon, size: 38, color: colorScheme.primary),
             ),
             const SizedBox(height: 16),
             Text(
               title,
-              style: TextStyle(
-                fontSize: 16,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onSurface,
               ),
@@ -446,8 +492,7 @@ class _DelegateSubscriptionRequestsPageState
             const SizedBox(height: 6),
             Text(
               subtitle,
-              style: TextStyle(
-                fontSize: 12.5,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
@@ -456,7 +501,9 @@ class _DelegateSubscriptionRequestsPageState
               const SizedBox(height: 18),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                   side: BorderSide(color: colorScheme.outlineVariant),
                 ),
                 onPressed: () {
@@ -467,7 +514,10 @@ class _DelegateSubscriptionRequestsPageState
                   });
                 },
                 icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('عرض جميع الطلبات', style: TextStyle(fontSize: 12.5)),
+                label: Text(
+                  'عرض جميع الطلبات',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
               ),
             ],
           ],
@@ -476,36 +526,52 @@ class _DelegateSubscriptionRequestsPageState
     );
   }
 
-  Future<void> _handleApprove(DelegateSubscriptionRequest request) async {
-    final isDelete = request.requestType == 'delete_delegate';
+  void _showDecisionFailure(String message, Future<void> Function() retry) {
+    if (!mounted) return;
+    if (!WebRuntimePolicy.isWeb) {
+      AppSnackBar.showError(context, message);
+      return;
+    }
+    showSubscriptionDecisionFailure(context, message, () {
+      retry();
+    });
+  }
 
-    final confirm = await showDialog<bool>(
+  Future<bool?> _handleNationalIdReview(
+    DelegateSubscriptionRequest request, {
+    required bool approve,
+  }) async {
+    final reasonController = TextEditingController();
+    final confirm = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(
-          children: [
-            Icon(
-              isDelete ? Icons.delete_forever_rounded : Icons.check_circle_rounded,
-              color: isDelete ? Colors.red : Colors.green,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              isDelete ? 'تأكيد حذف المندوب نهائياً' : 'تأكيد الاعتماد',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-          ],
+        title: Text(
+          approve ? 'اعتماد تعديل الرقم القومي' : 'رفض تعديل الرقم القومي',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
-        content: Text(
-          isDelete
-              ? 'هل أنت متأكد من الموافقة على طلب الحذف للمندوب "${request.fullName}" المقدم من المشرف ${request.supervisorName}؟\n\n'
-                  '⚠️ تحذير: سيتم حذف المندوب وكافة بياناته وسجلاته نهائياً من قاعدة البيانات والمنظومة، ولا يمكن التراجع عن هذا الإجراء.\n\n'
-                  '${request.rejectionReason?.isNotEmpty == true ? "سبب طلب الحذف: ${request.rejectionReason}" : ""}'
-              : request.requestType == 'add_organization'
-                  ? 'هل أنت متأكد من الموافقة على ربط المندوب "${request.fullName}" بسلسلة "${request.organizationName}" وتفعيل اشتراكه بقيمة ${request.fee.toInt()} ج.م (${request.remainingMonths} أشهر)؟\n\n'
-                      'طريقة الدفع: ${request.paymentMethod.displayName}${request.receiptCode != null ? " (كود: ${request.receiptCode})" : ""}'
-                  : 'هل أنت متأكد من اعتماد المندوب "${request.fullName}" وتفعيل اشتراكه بقيمة ${request.fee.toInt()} ج.م (${request.remainingMonths} أشهر) حتى نهاية دورة ${request.subscriptionCycle}؟\n\n'
-                      'طريقة الدفع: ${request.paymentMethod.displayName}${request.receiptCode != null ? " (كود: ${request.receiptCode})" : ""}',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              approve
+                  ? 'اعتماد تغيير الرقم القومي للمندوب "${request.fullName}" من ${request.nationalId} إلى ${request.proposedNationalId}؟ سيتم التحديث في كل سجلات الشركة بعد التحقق من عدم التكرار.'
+                  : 'رفض طلب تعديل الرقم القومي للمندوب "${request.fullName}" (المقترح: ${request.proposedNationalId}).',
+            ),
+            if (!approve) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'اكتب سبب الرفض هنا...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ],
         ),
         actions: [
           TextButton(
@@ -514,7 +580,208 @@ class _DelegateSubscriptionRequestsPageState
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: isDelete ? Colors.red.shade700 : Colors.green,
+              backgroundColor: approve
+                  ? TashilSemanticColors.of(context).success
+                  : Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () {
+              if (!approve && reasonController.text.trim().isEmpty) {
+                AppSnackBar.showError(ctx, 'يرجى إدخال سبب الرفض');
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
+            child: Text(approve ? 'اعتماد التعديل' : 'تأكيد الرفض'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return null;
+    final reason = reasonController.text.trim();
+    return _submitNationalIdReview(request, approve: approve, reason: reason);
+  }
+
+  /// TAS-534: review the documents a supervisor replaced (all at once).
+  Future<bool?> _handleDocReuploadReview(
+    DelegateSubscriptionRequest request, {
+    required bool approve,
+  }) async {
+    final reasonController = TextEditingController();
+    final confirm = await showTashilDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(approve ? 'اعتماد المستندات' : 'رفض المستندات'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              approve
+                  ? 'اعتماد ${request.docReuploadLabel} للمندوب "${request.fullName}". لو البطاقة اتغيرت، المندوب هيقدر يدخل تاني.'
+                  : 'رفض ${request.docReuploadLabel} للمندوب "${request.fullName}". المشرف يقدر يرفع غيرها.',
+            ),
+            if (!approve) ...[
+              const SizedBox(height: TashilSpacing.sm),
+              TextField(
+                controller: reasonController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'سبب الرفض',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (!approve && reasonController.text.trim().isEmpty) {
+                AppSnackBar.showError(ctx, 'يرجى إدخال سبب الرفض');
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
+            child: Text(approve ? 'اعتماد المستندات' : 'رفض المستندات'),
+          ),
+        ],
+      ),
+    );
+    final reason = reasonController.text.trim();
+    reasonController.dispose();
+    if (confirm != true || !mounted) return null;
+    return _submitDocReuploadReview(request, approve: approve, reason: reason);
+  }
+
+  Future<bool> _submitDocReuploadReview(
+    DelegateSubscriptionRequest request, {
+    required bool approve,
+    required String reason,
+  }) async {
+    try {
+      await DelegateProfileEditRepository().reviewDocReuploadRequest(
+        requestId: request.id,
+        approve: approve,
+        rejectionReason: approve ? null : reason,
+        lastUploadAt: request.lastUploadAt,
+      );
+      if (!mounted) return false;
+      AppSnackBar.showSuccess(
+        context,
+        approve ? 'تم اعتماد المستندات.' : 'تم رفض المستندات.',
+      );
+      return true;
+    } on DelegateProfileEditException catch (e) {
+      if (!mounted) return false;
+      _showDecisionFailure(
+        e.message,
+        () => _submitDocReuploadReview(request, approve: approve, reason: reason),
+      );
+      return false;
+    } catch (_) {
+      if (!mounted) return false;
+      _showDecisionFailure(
+        'تعذر إتمام المراجعة. حاول مرة أخرى.',
+        () => _submitDocReuploadReview(request, approve: approve, reason: reason),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> _submitNationalIdReview(
+    DelegateSubscriptionRequest request, {
+    required bool approve,
+    required String reason,
+  }) async {
+    try {
+      await DelegateProfileEditRepository().reviewNationalIdUpdate(
+        requestId: request.id,
+        approve: approve,
+        rejectionReason: approve ? null : reason,
+      );
+      if (!mounted) return false;
+      AppSnackBar.showSuccess(
+        context,
+        approve
+            ? 'تم اعتماد الرقم القومي الجديد وتحديثه في كل السلاسل.'
+            : 'تم رفض طلب تعديل الرقم القومي.',
+      );
+      return true;
+    } on DelegateProfileEditException catch (e) {
+      if (!mounted) return false;
+      _showDecisionFailure(
+        e.message,
+        () =>
+            _submitNationalIdReview(request, approve: approve, reason: reason),
+      );
+      return false;
+    } catch (_) {
+      if (!mounted) return false;
+      _showDecisionFailure(
+        'تعذر إتمام المراجعة. حاول مرة أخرى.',
+        () =>
+            _submitNationalIdReview(request, approve: approve, reason: reason),
+      );
+      return false;
+    }
+  }
+
+  Future<bool?> _handleApprove(DelegateSubscriptionRequest request) async {
+    if (request.isNationalIdUpdateRequest) {
+      return _handleNationalIdReview(request, approve: true);
+    }
+    if (request.isDocReuploadRequest) {
+      return _handleDocReuploadReview(request, approve: true);
+    }
+    final isDelete = request.requestType == 'delete_delegate';
+
+    final confirm = await showTashilDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              isDelete
+                  ? Icons.delete_forever_rounded
+                  : Icons.check_circle_rounded,
+              color: isDelete
+                  ? Theme.of(context).colorScheme.error
+                  : TashilSemanticColors.of(context).success,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              isDelete ? 'تأكيد حذف المندوب نهائياً' : 'تأكيد الاعتماد',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        content: Text(
+          isDelete
+              ? 'هل أنت متأكد من الموافقة على طلب الحذف للمندوب "${request.fullName}" المقدم من المشرف ${request.supervisorName}؟\n\n'
+                    '⚠️ تحذير: سيتم حذف المندوب وكافة بياناته وسجلاته نهائياً من قاعدة البيانات والمنظومة، ولا يمكن التراجع عن هذا الإجراء.\n\n'
+                    '${request.rejectionReason?.isNotEmpty == true ? "سبب طلب الحذف: ${request.rejectionReason}" : ""}'
+              : request.requestType == 'add_organization'
+              ? 'هل أنت متأكد من الموافقة على ربط المندوب "${request.fullName}" بسلسلة "${request.organizationName}"؟ (بدون رسوم: الاشتراك الواحد يغطي كل السلاسل)\n\n'
+                    'طريقة الدفع: ${request.paymentMethod.displayName}${request.receiptCode != null ? " (كود: ${request.receiptCode})" : ""}'
+              : 'هل أنت متأكد من اعتماد المندوب "${request.fullName}" وتفعيل اشتراكه بقيمة ${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} أشهر، ${request.paymentStatus.arabicLabel}) حتى نهاية دورة ${request.subscriptionCycle}؟\n\n'
+                    'طريقة الدفع: ${request.paymentMethod.displayName}${request.receiptCode != null ? " (كود: ${request.receiptCode})" : ""}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: isDelete
+                  ? Theme.of(context).colorScheme.error
+                  : TashilSemanticColors.of(context).success,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(isDelete ? 'تأكيد الحذف النهائي' : 'اعتماد وتفعيل'),
@@ -523,42 +790,116 @@ class _DelegateSubscriptionRequestsPageState
       ),
     );
 
-    if (confirm != true || !mounted) return;
+    if (confirm != true || !mounted) return null;
+    return _submitApprove(request, isDelete: isDelete);
+  }
 
+  Future<bool> _submitApprove(
+    DelegateSubscriptionRequest request, {
+    required bool isDelete,
+  }) async {
     final repo = sl<DelegateSubscriptionRepository>();
     final result = await repo.approveSubscriptionRequest(
       request: request,
       reviewerUid: widget.currentAdmin.uid,
       reviewerName: widget.currentAdmin.fullName,
+      reviewerRole: widget.currentAdmin.role.name,
     );
 
-    if (!mounted) return;
+    if (!mounted) return false;
 
-    result.fold(
-      (failure) => AppSnackBar.showError(context, failure.message),
-      (_) => AppSnackBar.showSuccess(
-        context,
-        isDelete
-            ? 'تم حذف المندوب ${request.fullName} نهائياً من المنظومة بنجاح.'
-            : 'تم اعتماد المندوب ${request.fullName} بنجاح وتفعيل حسابه!',
-      ),
+    final failure = result.fold((f) => f, (_) => null);
+    if (failure is ApprovalFollowUpFailure) {
+      await _retryApprovalFollowUps(failure);
+      return true;
+    }
+    return result.fold(
+      (failure) {
+        _showDecisionFailure(
+          failure.message,
+          () => _submitApprove(request, isDelete: isDelete),
+        );
+        return false;
+      },
+      (_) {
+        AppSnackBar.showSuccess(
+          context,
+          isDelete
+              ? (WebRuntimePolicy.isWeb
+                    ? subscriptionDecisionSuccessMessage(request, deleted: true)
+                    : 'تم حذف المندوب ${request.fullName} نهائياً من المنظومة بنجاح.')
+              : (WebRuntimePolicy.isWeb
+                    ? subscriptionDecisionSuccessMessage(
+                        request,
+                        deleted: false,
+                      )
+                    : 'تم اعتماد المندوب ${request.fullName} بنجاح وتفعيل حسابه!'),
+        );
+        return true;
+      },
     );
   }
 
-  Future<void> _handleReject(DelegateSubscriptionRequest request) async {
+  /// The approval committed but the delegate's account record did not; keep
+  /// offering a retry of the follow-up writes until they succeed or the
+  /// reviewer closes the dialog.
+  Future<void> _retryApprovalFollowUps(ApprovalFollowUpFailure failure) async {
+    var message = failure.message;
+    while (mounted) {
+      final retry = await showTashilDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Text('إكمال اعتماد المندوب'),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إغلاق'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
+      );
+      if (retry != true || !mounted) return;
+      final r = await failure.retry();
+      if (!mounted) return;
+      final f = r.fold((f) => f, (_) => null);
+      if (f == null) {
+        AppSnackBar.showSuccess(context, 'تم إكمال بيانات حساب المندوب بنجاح.');
+        return;
+      }
+      message = f.message;
+    }
+  }
+
+  Future<bool?> _handleReject(DelegateSubscriptionRequest request) async {
+    if (request.isNationalIdUpdateRequest) {
+      return _handleNationalIdReview(request, approve: false);
+    }
+    if (request.isDocReuploadRequest) {
+      return _handleDocReuploadReview(request, approve: false);
+    }
     final isDelete = request.requestType == 'delete_delegate';
     final reasonController = TextEditingController();
-    final confirm = await showDialog<bool>(
+    final confirm = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
-            const Icon(Icons.cancel_rounded, color: Colors.red),
+            Icon(
+              Icons.cancel_rounded,
+              color: Theme.of(context).colorScheme.error,
+            ),
             const SizedBox(width: 8),
             Text(
               isDelete ? 'رفض طلب حذف المندوب' : 'رفض طلب المندوب',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -588,7 +929,9 @@ class _DelegateSubscriptionRequestsPageState
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
             onPressed: () {
               if (reasonController.text.trim().isEmpty) {
                 AppSnackBar.showError(ctx, 'يرجى إدخال سبب الرفض');
@@ -602,44 +945,76 @@ class _DelegateSubscriptionRequestsPageState
       ),
     );
 
-    if (confirm != true || !mounted) return;
+    if (confirm != true || !mounted) return null;
+    final reason = reasonController.text.trim();
+    return _submitReject(request, reason: reason, isDelete: isDelete);
+  }
 
+  Future<bool> _submitReject(
+    DelegateSubscriptionRequest request, {
+    required String reason,
+    required bool isDelete,
+  }) async {
     final repo = sl<DelegateSubscriptionRepository>();
     final result = await repo.rejectSubscriptionRequest(
       request: request,
-      reason: reasonController.text.trim(),
+      reason: reason,
       reviewerUid: widget.currentAdmin.uid,
       reviewerName: widget.currentAdmin.fullName,
     );
 
-    if (!mounted) return;
+    if (!mounted) return false;
 
-    result.fold(
-      (failure) => AppSnackBar.showError(context, failure.message),
-      (_) => AppSnackBar.showSuccess(
-        context,
-        isDelete
-            ? 'تم رفض طلب حذف المندوب ${request.fullName}.'
-            : 'تم رفض الطلب وإشعار المشرف بالسبب.',
-      ),
+    return result.fold(
+      (failure) {
+        _showDecisionFailure(
+          failure.message,
+          () => _submitReject(request, reason: reason, isDelete: isDelete),
+        );
+        return false;
+      },
+      (_) {
+        AppSnackBar.showSuccess(
+          context,
+          isDelete
+              ? 'تم رفض طلب حذف المندوب ${request.fullName}.'
+              : 'تم رفض الطلب وإشعار المشرف بالسبب.',
+        );
+        return true;
+      },
     );
   }
 }
 
-class _SubscriptionRequestCard extends StatelessWidget {
+/// Live request card on this page, including the IntrinsicHeight + 3.5px
+/// status stripe. Tests must pump this widget (not only
+/// [SubscriptionRequestPaymentCard]) so LayoutBuilder/intrinsic bugs surface.
+class SubscriptionRequestListCard extends StatelessWidget {
   final DelegateSubscriptionRequest request;
   final Delegate currentAdmin;
   final VoidCallback onApprove;
   final VoidCallback onReject;
 
-  const _SubscriptionRequestCard({
+  const SubscriptionRequestListCard({
     required this.request,
     required this.currentAdmin,
     required this.onApprove,
     required this.onReject,
   });
 
-  void _showImageDialog(BuildContext context, String title, String imageUrl) {
+  /// TAS-331: a stored Storage path opens through the Storage rules.
+  void _showImageDialog(BuildContext context, String title, String stored) {
+    StorageMediaResolver.instance.tryResolve(stored).then((url) {
+      if (!context.mounted) return;
+      _showResolvedImageDialog(context, title, url ?? stored);
+    });
+  }
+
+  void _showResolvedImageDialog(
+    BuildContext context,
+    String title,
+    String imageUrl,
+  ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     showDialog(
@@ -667,8 +1042,7 @@ class _SubscriptionRequestCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: TextStyle(
-                        fontSize: 14.5,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
                       ),
@@ -677,7 +1051,11 @@ class _SubscriptionRequestCard extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close_rounded, size: 20, color: colorScheme.onSurfaceVariant),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     tooltip: 'إغلاق',
                     onPressed: () => Navigator.pop(ctx),
                   ),
@@ -707,11 +1085,18 @@ class _SubscriptionRequestCard extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.broken_image_outlined, size: 44, color: colorScheme.error),
+                            Icon(
+                              Icons.broken_image_outlined,
+                              size: 44,
+                              color: colorScheme.error,
+                            ),
                             const SizedBox(height: 8),
                             Text(
                               'فشل تحميل الصورة',
-                              style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                             ),
                           ],
                         ),
@@ -731,19 +1116,28 @@ class _SubscriptionRequestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final dateStr = DateFormat('yyyy/MM/dd • hh:mm a').format(request.createdAt);
+    final isWide = MediaQuery.sizeOf(context).width >= 768;
+    final dateStr = DateFormat(
+      'yyyy/MM/dd • hh:mm a',
+    ).format(request.createdAt);
 
     final Color statusColor;
     if (request.requestType == 'delete_delegate') {
       switch (request.status) {
         case SubscriptionRequestStatus.pending:
-          statusColor = Colors.red.shade700;
+          statusColor = Theme.of(context).colorScheme.error;
           break;
         case SubscriptionRequestStatus.approved:
-          statusColor = Colors.grey.shade600;
+          statusColor = Theme.of(context).colorScheme.onSurfaceVariant;
           break;
         case SubscriptionRequestStatus.rejected:
           statusColor = colorScheme.error;
+          break;
+        case SubscriptionRequestStatus.cancelled:
+          statusColor = Theme.of(context).colorScheme.onSurfaceVariant;
+          break;
+        case SubscriptionRequestStatus.expired:
+          statusColor = TashilSemanticColors.of(context).warning;
           break;
       }
     } else {
@@ -752,10 +1146,16 @@ class _SubscriptionRequestCard extends StatelessWidget {
           statusColor = colorScheme.primary;
           break;
         case SubscriptionRequestStatus.approved:
-          statusColor = const Color(0xFF16A34A);
+          statusColor = TashilSemanticColors.of(context).success;
           break;
         case SubscriptionRequestStatus.rejected:
           statusColor = colorScheme.error;
+          break;
+        case SubscriptionRequestStatus.cancelled:
+          statusColor = Theme.of(context).colorScheme.onSurfaceVariant;
+          break;
+        case SubscriptionRequestStatus.expired:
+          statusColor = TashilSemanticColors.of(context).warning;
           break;
       }
     }
@@ -776,10 +1176,7 @@ class _SubscriptionRequestCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 3.5px start border stripe for status indication (Single-Seed Standard)
-            Container(
-              width: 3.5,
-              color: statusColor,
-            ),
+            Container(width: 3.5, color: statusColor),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -789,12 +1186,15 @@ class _SubscriptionRequestCard extends StatelessWidget {
                     if (request.requestType == 'delete_delegate') ...[
                       Container(
                         margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
-                          color: Colors.red.shade50,
+                          color: Theme.of(context).colorScheme.errorContainer,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: Colors.red.shade300,
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
                         child: Row(
@@ -802,17 +1202,111 @@ class _SubscriptionRequestCard extends StatelessWidget {
                             Icon(
                               Icons.delete_forever_rounded,
                               size: 16,
-                              color: Colors.red.shade800,
+                              color: Theme.of(context).colorScheme.error,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'طلب حذف مندوب نهائياً من المنظومة',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.red.shade900,
-                                ),
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onErrorContainer,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (request.isRenewalRequest) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.tertiaryContainer.withValues(
+                            alpha: 0.35,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: colorScheme.tertiary.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.autorenew_rounded,
+                              size: 16,
+                              color: colorScheme.tertiary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'طلب تجديد (${request.items.length} مندوب) • ${request.paymentStatus.arabicLabel} • يُعتمد تلقائياً بعد الدفع',
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.onSurface,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (request.isDocReuploadRequest) ...[
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
+                        child: Row(
+                          children: [
+                            Icon(Icons.assignment_returned_outlined, size: 16, color: colorScheme.primary),
+                            const SizedBox(width: TashilSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'المشرف غيّر ${request.docReuploadLabel}، ومستنية المراجعة',
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (request.isNationalIdUpdateRequest) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.secondaryContainer.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: colorScheme.secondary.withValues(
+                              alpha: 0.35,
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.badge_outlined,
+                              size: 16,
+                              color: colorScheme.secondary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'طلب تعديل الرقم القومي: ${request.nationalId} إلى ${request.proposedNationalId}',
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.onSurface,
+                                    ),
                               ),
                             ),
                           ],
@@ -821,16 +1315,21 @@ class _SubscriptionRequestCard extends StatelessWidget {
                     ] else if (request.requestType == 'add_organization') ...[
                       Container(
                         margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+                          color: colorScheme.primaryContainer.withValues(
+                            alpha: 0.35,
+                          ),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: colorScheme.primary.withValues(alpha: 0.3),
                           ),
                         ),
+                        width: double.infinity,
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.add_business_rounded,
@@ -841,11 +1340,11 @@ class _SubscriptionRequestCard extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 'طلب ربط بسلسلة إضافية: ${request.currentOrganizationName?.isNotEmpty == true ? request.currentOrganizationName! : "المنظمة الحالية"} ➔ ${request.organizationName}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.primary,
-                                ),
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.primary,
+                                    ),
                               ),
                             ),
                           ],
@@ -853,55 +1352,8 @@ class _SubscriptionRequestCard extends StatelessWidget {
                       ),
                     ],
 
-                    // Row 1: Badges (Org + Company + Status)
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primaryContainer.withValues(alpha: 0.65),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.corporate_fare_rounded, size: 13, color: colorScheme.primary),
-                              const SizedBox(width: 4),
-                              Text(
-                                request.organizationName,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            request.companyName,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        _buildStatusBadge(
-                          request.status,
-                          colorScheme,
-                          isDeleteRequest: request.requestType == 'delete_delegate',
-                        ),
-                      ],
-                    ),
+                    // Row 1: Org + company chips + status badge (shrinks/wraps, F11).
+                    SubscriptionRequestCardHeader(request: request),
                     const SizedBox(height: 10),
 
                     // Row 2: Avatar + Delegate info
@@ -911,27 +1363,40 @@ class _SubscriptionRequestCard extends StatelessWidget {
                           onTap: () => _showImageDialog(
                             context,
                             'الصورة الشخصية - ${request.fullName}',
-                            request.profileImageUrl,
+                            request.profileImageDisplay,
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: CachedNetworkImage(
-                              imageUrl: request.profileImageUrl,
-                              width: 50,
-                              height: 50,
-                              fit: BoxFit.cover,
-                              placeholder: (context, url) => Container(
-                                width: 50,
-                                height: 50,
-                                color: colorScheme.surfaceContainerHighest,
-                                child: Icon(Icons.person_rounded, color: colorScheme.outlineVariant),
-                              ),
-                              errorWidget: (context, url, error) => Container(
-                                width: 50,
-                                height: 50,
-                                color: colorScheme.surfaceContainerHighest,
-                                child: Icon(Icons.person_rounded, color: colorScheme.outlineVariant),
-                              ),
+                            child: StorageResolvedImage.wrap(
+                              pathOrUrl: request.profileImageDisplay,
+                              builder: (context, resolvedUrl) =>
+                                  CachedNetworkImage(
+                                    imageUrl: resolvedUrl,
+                                    width: 50,
+                                    height: 50,
+                                    fit: BoxFit.cover,
+                                    placeholder: (context, url) => Container(
+                                      width: 50,
+                                      height: 50,
+                                      color:
+                                          colorScheme.surfaceContainerHighest,
+                                      child: Icon(
+                                        Icons.person_rounded,
+                                        color: colorScheme.outlineVariant,
+                                      ),
+                                    ),
+                                    errorWidget: (context, url, error) =>
+                                        Container(
+                                          width: 50,
+                                          height: 50,
+                                          color: colorScheme
+                                              .surfaceContainerHighest,
+                                          child: Icon(
+                                            Icons.person_rounded,
+                                            color: colorScheme.outlineVariant,
+                                          ),
+                                        ),
+                                  ),
                             ),
                           ),
                         ),
@@ -942,33 +1407,42 @@ class _SubscriptionRequestCard extends StatelessWidget {
                             children: [
                               Text(
                                 request.fullName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 2),
                               Row(
                                 children: [
-                                  Icon(Icons.phone_rounded, size: 12, color: colorScheme.outline),
+                                  Icon(
+                                    Icons.phone_rounded,
+                                    size: 12,
+                                    color: colorScheme.outline,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     request.phoneNumber,
-                                    style: TextStyle(fontSize: 11.5, color: colorScheme.outline),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: colorScheme.outline),
                                   ),
                                   const SizedBox(width: 8),
-                                  Icon(Icons.badge_rounded, size: 12, color: colorScheme.outline),
+                                  Icon(
+                                    Icons.badge_rounded,
+                                    size: 12,
+                                    color: colorScheme.outline,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     request.nationalId,
-                                    style: TextStyle(fontSize: 11.5, color: colorScheme.outline),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: colorScheme.outline),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${request.supervisorName} • $dateStr',
-                                style: TextStyle(fontSize: 10, color: colorScheme.outline),
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(color: colorScheme.outline),
                               ),
                             ],
                           ),
@@ -983,61 +1457,94 @@ class _SubscriptionRequestCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
                               decoration: BoxDecoration(
-                                color: Colors.red.shade50.withValues(alpha: 0.5),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.errorContainer,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.red.shade200),
+                                border: Border.all(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(Icons.info_outline_rounded, size: 16, color: Colors.red.shade700),
+                                  Icon(
+                                    Icons.info_outline_rounded,
+                                    size: 16,
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      request.rejectionReason != null && request.rejectionReason!.trim().isNotEmpty
+                                      request.rejectionReason != null &&
+                                              request.rejectionReason!
+                                                  .trim()
+                                                  .isNotEmpty
                                           ? 'سبب طلب الحذف: ${request.rejectionReason}'
                                           : 'طلب حذف مقدم من المشرف بدون سبب إضافي',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.red.shade900,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onErrorContainer,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
-                          if (request.nationalIdFrontUrl.isNotEmpty || request.nationalIdBackUrl.isNotEmpty) ...[
+                          if (request.nationalIdFrontDisplay.isNotEmpty ||
+                              request.nationalIdBackDisplay.isNotEmpty) ...[
                             const SizedBox(width: 8),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (request.nationalIdFrontUrl.isNotEmpty)
+                                if (request.nationalIdFrontDisplay.isNotEmpty)
                                   IconButton.outlined(
-                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 32,
+                                      minHeight: 32,
+                                    ),
                                     padding: EdgeInsets.zero,
                                     tooltip: 'وجه البطاقة',
-                                    icon: const Icon(Icons.badge_outlined, size: 16),
+                                    icon: const Icon(
+                                      Icons.badge_outlined,
+                                      size: 16,
+                                    ),
                                     onPressed: () => _showImageDialog(
                                       context,
                                       'بطاقة الرقم القومي (الوجه) - ${request.fullName}',
-                                      request.nationalIdFrontUrl,
+                                      request.nationalIdFrontDisplay,
                                     ),
                                   ),
-                                if (request.nationalIdBackUrl.isNotEmpty) ...[
+                                if (request
+                                    .nationalIdBackDisplay
+                                    .isNotEmpty) ...[
                                   const SizedBox(width: 4),
                                   IconButton.outlined(
-                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 32,
+                                      minHeight: 32,
+                                    ),
                                     padding: EdgeInsets.zero,
                                     tooltip: 'ظهر البطاقة',
-                                    icon: const Icon(Icons.flip_rounded, size: 16),
+                                    icon: const Icon(
+                                      Icons.flip_rounded,
+                                      size: 16,
+                                    ),
                                     onPressed: () => _showImageDialog(
                                       context,
                                       'بطاقة الرقم القومي (الظهر) - ${request.fullName}',
-                                      request.nationalIdBackUrl,
+                                      request.nationalIdBackDisplay,
                                     ),
                                   ),
                                 ],
@@ -1046,185 +1553,101 @@ class _SubscriptionRequestCard extends StatelessWidget {
                           ],
                         ],
                       )
+                    // TAS-534 review: a doc_reupload request has no payment
+                    // (not_required), so its files are shown here, each only
+                    // when the request carries it (like the web detail).
+                    else if (request.isDocReuploadRequest)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Wrap(
+                          spacing: TashilSpacing.xs,
+                          runSpacing: TashilSpacing.xs,
+                          children: [
+                            for (final doc in [
+                              (
+                                'وجه البطاقة',
+                                Icons.badge_outlined,
+                                'بطاقة الرقم القومي (الوجه)',
+                                request.nationalIdFrontDisplay,
+                              ),
+                              (
+                                'ظهر البطاقة',
+                                Icons.flip_rounded,
+                                'بطاقة الرقم القومي (الظهر)',
+                                request.nationalIdBackDisplay,
+                              ),
+                              (
+                                'الصورة الشخصية',
+                                Icons.person_outline_rounded,
+                                'الصورة الشخصية',
+                                request.profileImageDisplay,
+                              ),
+                              (
+                                'إيصال الدفع',
+                                Icons.receipt_long_rounded,
+                                'إيصال الدفع',
+                                request.receiptImageDisplay,
+                              ),
+                            ])
+                              if (doc.$4.trim().isNotEmpty)
+                                IconButton.outlined(
+                                  key: ValueKey('doc_reupload_${doc.$1}'),
+                                  tooltip: doc.$1,
+                                  icon: Icon(doc.$2, size: 18),
+                                  onPressed: () => _showImageDialog(
+                                    context,
+                                    '${doc.$3} - ${request.fullName}',
+                                    doc.$4,
+                                  ),
+                                ),
+                          ],
+                        ),
+                      )
                     else
                       Row(
                         children: [
                           // Payment Method & Fee
                           Expanded(
-                            child: Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: [
-                                if (request.paymentMethod == SubscriptionPaymentMethod.freePromotion)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFDCFCE7),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: const Color(0xFF86EFAC)),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.card_giftcard_rounded, size: 13, color: Color(0xFF16A34A)),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'عرض مجاني (0 ج.م)',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF15803D),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  )
-                                else if (request.paymentMethod == SubscriptionPaymentMethod.companyDeduction)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      'خصم شركة',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: colorScheme.onSecondaryContainer,
-                                      ),
-                                    ),
-                                  )
-                                else if (request.paymentMethod == SubscriptionPaymentMethod.instaPay) ...[
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF6B21A8).withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: const Color(0xFF9333EA).withValues(alpha: 0.3)),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Image.asset(
-                                          'assets/images/instapay_logo.png',
-                                          width: 14,
-                                          height: 14,
-                                          fit: BoxFit.contain,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        const Text(
-                                          'انستاباي',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF9333EA),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (request.receiptImageUrl != null)
-                                    IconButton.filledTonal(
-                                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                      padding: EdgeInsets.zero,
-                                      tooltip: 'عرض إشعار تحويل انستاباي',
-                                      icon: const Icon(Icons.receipt_long_rounded, size: 16),
-                                      onPressed: () => _showImageDialog(
-                                        context,
-                                        'إشعار تحويل انستاباي - ${request.fullName}',
-                                        request.receiptImageUrl!,
-                                      ),
-                                    ),
-                                ] else ...[
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      'إيصال إلكتروني',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: colorScheme.onPrimaryContainer,
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      'كود: ${request.receiptCode ?? "-"}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                  if (request.receiptImageUrl != null)
-                                    IconButton.filledTonal(
-                                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                      padding: EdgeInsets.zero,
-                                      tooltip: 'عرض الإيصال الإلكتروني',
-                                      icon: const Icon(Icons.receipt_long_rounded, size: 16),
-                                      onPressed: () => _showImageDialog(
-                                        context,
-                                        'إيصال إلكتروني - كود ${request.receiptCode}',
-                                        request.receiptImageUrl!,
-                                      ),
-                                    ),
-                                ],
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    '${request.fee.toInt()} ج.م (${request.remainingMonths} ش)',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            child: SubscriptionRequestPaymentChips(
+                              request: request,
+                              onReceiptTap: (title, url) =>
+                                  _showImageDialog(context, title, url),
                             ),
                           ),
-
                           // Documents viewer buttons (Icon-Only with tooltips)
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton.outlined(
-                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
                                 padding: EdgeInsets.zero,
                                 tooltip: 'وجه البطاقة',
-                                icon: const Icon(Icons.badge_outlined, size: 16),
+                                icon: const Icon(
+                                  Icons.badge_outlined,
+                                  size: 16,
+                                ),
                                 onPressed: () => _showImageDialog(
                                   context,
                                   'بطاقة الرقم القومي (الوجه) - ${request.fullName}',
-                                  request.nationalIdFrontUrl,
+                                  request.nationalIdFrontDisplay,
                                 ),
                               ),
                               const SizedBox(width: 4),
                               IconButton.outlined(
-                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
                                 padding: EdgeInsets.zero,
                                 tooltip: 'ظهر البطاقة',
                                 icon: const Icon(Icons.flip_rounded, size: 16),
                                 onPressed: () => _showImageDialog(
                                   context,
                                   'بطاقة الرقم القومي (الظهر) - ${request.fullName}',
-                                  request.nationalIdBackUrl,
+                                  request.nationalIdBackDisplay,
                                 ),
                               ),
                             ],
@@ -1233,96 +1656,75 @@ class _SubscriptionRequestCard extends StatelessWidget {
                       ),
 
                     // Row 4: Action Buttons or Status Message
-                    if (request.status == SubscriptionRequestStatus.pending) ...[
+                    if (request.status ==
+                        SubscriptionRequestStatus.pending) ...[
                       const SizedBox(height: 12),
-                      if (currentAdmin.role == UserRole.superAdmin ||
-                          currentAdmin.role == UserRole.technicalSupport)
-                        Row(
-                          children: [
-                            Expanded(
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: request.requestType == 'delete_delegate'
-                                      ? Colors.red.shade700
-                                      : const Color(0xFF16A34A),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 9),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                ),
-                                onPressed: onApprove,
-                                icon: Icon(
-                                  request.requestType == 'delete_delegate'
-                                      ? Icons.delete_forever_rounded
-                                      : Icons.verified_rounded,
-                                  size: 17,
-                                ),
-                                label: Text(
-                                  request.requestType == 'delete_delegate'
-                                      ? 'اعتماد الحذف النهائي'
-                                      : 'اعتماد وتفعيل',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: colorScheme.error,
-                                  side: BorderSide(color: colorScheme.error.withValues(alpha: 0.7)),
-                                  padding: const EdgeInsets.symmetric(vertical: 9),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                ),
-                                onPressed: onReject,
-                                icon: const Icon(Icons.cancel_rounded, size: 17),
-                                label: Text(
-                                  request.requestType == 'delete_delegate'
-                                      ? 'رفض طلب الحذف'
-                                      : 'رفض الطلب',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      else
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primaryContainer.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: colorScheme.primary.withValues(alpha: 0.2)),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.hourglass_top_rounded, size: 16, color: colorScheme.primary),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'الطلب قيد الانتظار وبانتظار المراجعة والاعتماد.',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: colorScheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                      SubscriptionRequestPendingActions(
+                        request: request,
+                        role: currentAdmin.role,
+                        isWide: isWide,
+                        onApprove: onApprove,
+                        onReject: onReject,
+                      ),
+                      // TAS-609: the company pays (again) from the request card:
+                      // the first checkout did not start, failed, expired, or
+                      // Paymob refunded it before the approval.
+                      if (RequestPayNowButton.visibleFor(request, currentAdmin.role)) ...[
+                        const SizedBox(height: 8),
+                        RequestPayNowButton(
+                          request: request,
+                          role: currentAdmin.role,
+                          onPay: () => startRequestPayment(context, request.id),
                         ),
-                    ] else if (request.status == SubscriptionRequestStatus.approved) ...[
+                      ],
+                      if (canSupervisorEditSubscriptionRequest(
+                        request,
+                        role: currentAdmin.role,
+                        callerCompanyUID: currentAdmin.companyUID,
+                      )) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final result = await Navigator.of(context)
+                                .push<bool>(
+                                  MaterialPageRoute(
+                                    builder: (_) => EditDelegateProfileScreen(
+                                      supervisor: currentAdmin,
+                                      request: request,
+                                    ),
+                                  ),
+                                );
+                            if (result == true) {
+                              // stream rebuilds the list
+                            }
+                          },
+                          icon: const Icon(Icons.edit_rounded, size: 16),
+                          label: const Text('تعديل بيانات الطلب'),
+                        ),
+                      ],
+                    ] else if (request.status ==
+                        SubscriptionRequestStatus.approved) ...[
                       const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: request.requestType == 'delete_delegate'
-                              ? Colors.grey.shade100
-                              : const Color(0xFF16A34A).withValues(alpha: 0.12),
+                              ? Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHigh
+                              : TashilSemanticColors.of(
+                                  context,
+                                ).successContainer,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: request.requestType == 'delete_delegate'
-                                ? Colors.grey.shade300
-                                : const Color(0xFF16A34A).withValues(alpha: 0.25),
+                                ? Theme.of(context).colorScheme.outlineVariant
+                                : TashilSemanticColors.of(
+                                    context,
+                                  ).success.withValues(alpha: 0.4),
                           ),
                         ),
                         child: Row(
@@ -1333,51 +1735,75 @@ class _SubscriptionRequestCard extends StatelessWidget {
                                   : Icons.check_circle_rounded,
                               size: 16,
                               color: request.requestType == 'delete_delegate'
-                                  ? Colors.grey.shade700
-                                  : const Color(0xFF16A34A),
+                                  ? Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant
+                                  : TashilSemanticColors.of(context).success,
                             ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 request.requestType == 'delete_delegate'
                                     ? 'تم تنفيذ الحذف النهائي للمندوب بنجاح${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}!'
+                                    : request.isNationalIdUpdateRequest
+                                    ? 'تم اعتماد الرقم القومي الجديد${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
+                                    : request.isDocReuploadRequest
+                                    ? 'تم اعتماد المستندات${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
                                     : 'تم اعتماد وتفعيل المندوب بنجاح${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}!',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: request.requestType == 'delete_delegate'
-                                      ? Colors.grey.shade800
-                                      : const Color(0xFF16A34A),
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      color:
+                                          request.requestType ==
+                                              'delete_delegate'
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant
+                                          : TashilSemanticColors.of(
+                                              context,
+                                            ).success,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ] else if (request.status == SubscriptionRequestStatus.rejected) ...[
+                    ] else if (request.status ==
+                        SubscriptionRequestStatus.rejected) ...[
                       const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
-                          color: colorScheme.errorContainer.withValues(alpha: 0.4),
+                          color: colorScheme.errorContainer.withValues(
+                            alpha: 0.4,
+                          ),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: colorScheme.error.withValues(alpha: 0.25)),
+                          border: Border.all(
+                            color: colorScheme.error.withValues(alpha: 0.25),
+                          ),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.cancel_rounded, size: 16, color: colorScheme.error),
+                            Icon(
+                              Icons.cancel_rounded,
+                              size: 16,
+                              color: colorScheme.error,
+                            ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 request.requestType == 'delete_delegate'
                                     ? 'تم رفض طلب الحذف: ${request.rejectionReason ?? "بدون سبب"}${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
                                     : 'تم رفض الطلب: ${request.rejectionReason ?? "بدون سبب"}${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: colorScheme.onErrorContainer,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      color: colorScheme.onErrorContainer,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                               ),
                             ),
                           ],
@@ -1393,82 +1819,15 @@ class _SubscriptionRequestCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildStatusBadge(
-    SubscriptionRequestStatus status,
-    ColorScheme colorScheme, {
-    bool isDeleteRequest = false,
-  }) {
-    Color bg;
-    Color fg;
-    String label;
-    IconData icon;
-
-    if (isDeleteRequest) {
-      switch (status) {
-        case SubscriptionRequestStatus.pending:
-          bg = Colors.red.withValues(alpha: 0.12);
-          fg = Colors.red.shade700;
-          label = 'معلق للحذف';
-          icon = Icons.delete_sweep_rounded;
-          break;
-        case SubscriptionRequestStatus.approved:
-          bg = Colors.grey.withValues(alpha: 0.14);
-          fg = Colors.grey.shade700;
-          label = 'تم الحذف';
-          icon = Icons.check_circle_rounded;
-          break;
-        case SubscriptionRequestStatus.rejected:
-          bg = colorScheme.error.withValues(alpha: 0.12);
-          fg = colorScheme.error;
-          label = 'مرفوض';
-          icon = Icons.cancel_rounded;
-          break;
-      }
-    } else {
-      switch (status) {
-        case SubscriptionRequestStatus.pending:
-          bg = colorScheme.primary.withValues(alpha: 0.12);
-          fg = colorScheme.primary;
-          label = 'قيد الانتظار';
-          icon = Icons.hourglass_top_rounded;
-          break;
-        case SubscriptionRequestStatus.approved:
-          bg = const Color(0xFF16A34A).withValues(alpha: 0.14);
-          fg = const Color(0xFF16A34A);
-          label = 'معتمد';
-          icon = Icons.verified_rounded;
-          break;
-        case SubscriptionRequestStatus.rejected:
-          bg = colorScheme.error.withValues(alpha: 0.12);
-          fg = colorScheme.error;
-          label = 'مرفوض';
-          icon = Icons.cancel_rounded;
-          break;
-      }
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: fg.withValues(alpha: 0.25),
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: fg),
-          ),
-        ],
-      ),
-    );
-  }
+/// TAS-609: starts the Paymob checkout of a pending new-delegate request (the
+/// server quotes the amount) and opens the payment page.
+Future<void> startRequestPayment(BuildContext context, String requestId) async {
+  final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(requestId: requestId);
+  if (!context.mounted) return;
+  checkout.fold(
+    (f) => AppSnackBar.showError(context, f.message),
+    (c) => launchUrl(c.checkoutUrl, mode: LaunchMode.externalApplication),
+  );
 }

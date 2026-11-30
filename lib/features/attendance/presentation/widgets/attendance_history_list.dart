@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -28,7 +29,7 @@ class AttendanceHistoryList extends StatelessWidget {
                 color: theme.colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.history, color: theme.colorScheme.primary),
+              child: Icon(Symbols.history_rounded, color: theme.colorScheme.primary),
             ),
             title: Text(DateFormat('yyyy-MM-dd').format(item.checkInTime)),
             subtitle: Column(
@@ -40,10 +41,10 @@ class AttendanceHistoryList extends StatelessWidget {
                     DateFormat('HH:mm').format(item.checkInTime),
                     item.effectiveCheckOutTime != null
                         ? DateFormat('HH:mm').format(item.effectiveCheckOutTime!)
-                        : l10n.active,
+                        : (item.isMissingCheckOut ? l10n.missingCheckOut : l10n.active),
                   ),
                 ),
-                if (item.isEffectiveAutoCheckOut) ...[
+                if (item.showsAutoClosedBadge) ...[
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -55,10 +56,10 @@ class AttendanceHistoryList extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.auto_mode_rounded, size: 12, color: Colors.amber[800]),
+                        Icon(Symbols.auto_mode_rounded, size: 12, color: Colors.amber[800]),
                         const SizedBox(width: 4),
                         Text(
-                          'إغلاق تلقائي (9 س)',
+                          AppLocalizations.of(context)!.autoClosedAuto,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
@@ -73,15 +74,15 @@ class AttendanceHistoryList extends StatelessWidget {
             ),
             trailing: item.isActive
                 ? Icon(
-                    Icons.circle,
+                    Symbols.circle_rounded,
                     color: theme.colorScheme.secondary,
                     size: 12,
                   )
                 : Icon(
-                    item.isEffectiveAutoCheckOut
-                        ? Icons.auto_mode_rounded
-                        : Icons.check_circle,
-                    color: item.isEffectiveAutoCheckOut
+                    item.showsAutoClosedBadge
+                        ? Symbols.auto_mode_rounded
+                        : Symbols.check_circle_rounded,
+                    color: item.showsAutoClosedBadge
                         ? Colors.amber[800]
                         : theme.colorScheme.outlineVariant,
                     size: 16,

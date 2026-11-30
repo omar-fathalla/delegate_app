@@ -1,6 +1,7 @@
+import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -172,7 +173,20 @@ class _SuperAdminSubscriptionFinancialReportScreenState
         ),
       ),
       body: StreamBuilder<List<DelegateSubscriptionRequest>>(
-        stream: repo.getSubscriptionRequestsStream(),
+        stream: repo.getSubscriptionRequestsStream(
+          companyUID: (widget.adminDelegate.role == UserRole.superAdmin ||
+                  widget.adminDelegate.role == UserRole.technicalSupport ||
+                  widget.adminDelegate.role == UserRole.organizationAdmin)
+              ? null
+              : (widget.adminDelegate.companyUID.isNotEmpty
+                  ? widget.adminDelegate.companyUID
+                  : null),
+          organizationUID: widget.adminDelegate.role == UserRole.organizationAdmin
+              ? (widget.adminDelegate.organizationUID.isNotEmpty
+                  ? widget.adminDelegate.organizationUID
+                  : null)
+              : null,
+        ),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator.adaptive());
@@ -275,6 +289,8 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           branchReceiptAmount += req.fee;
           break;
         case SubscriptionPaymentMethod.freePromotion:
+        case SubscriptionPaymentMethod.paymob:
+        case SubscriptionPaymentMethod.notRequired:
           break;
       }
     }
@@ -306,6 +322,8 @@ class _SuperAdminSubscriptionFinancialReportScreenState
             branchAmt += r.fee;
             break;
           case SubscriptionPaymentMethod.freePromotion:
+          case SubscriptionPaymentMethod.paymob:
+          case SubscriptionPaymentMethod.notRequired:
             break;
         }
       }
@@ -1057,7 +1075,7 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           _buildPaymentMethodBadge(req.paymentMethod, isMini: true),
 
           // Receipt Image button if available
-          if (req.receiptImageUrl != null && req.receiptImageUrl!.isNotEmpty) ...[
+          if (req.receiptImageDisplay.isNotEmpty) ...[
             const SizedBox(width: 4),
             InkWell(
               onTap: () => _showReceiptImageDialog(context, req),
@@ -1239,7 +1257,7 @@ class _SuperAdminSubscriptionFinancialReportScreenState
               ),
             ],
 
-            if (req.receiptImageUrl != null && req.receiptImageUrl!.isNotEmpty) ...[
+            if (req.receiptImageDisplay.isNotEmpty) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 icon: const Icon(Icons.image_search_rounded, size: 16),
@@ -1310,10 +1328,22 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           colorScheme.tertiaryContainer.withValues(alpha: 0.4),
         ),
       SubscriptionPaymentMethod.freePromotion => (
-          'عرض مجاني',
+          'مجاني (سجل 2026)',
           Icons.card_giftcard_rounded,
           const Color(0xFF16A34A),
           const Color(0xFFDCFCE7),
+        ),
+      SubscriptionPaymentMethod.paymob => (
+          'Paymob',
+          Icons.credit_card_rounded,
+          colorScheme.primary,
+          colorScheme.primaryContainer.withValues(alpha: 0.4),
+        ),
+      SubscriptionPaymentMethod.notRequired => (
+          'بدون رسوم',
+          Icons.link_rounded,
+          colorScheme.onSurfaceVariant,
+          colorScheme.surfaceContainerHigh,
         ),
     };
 
@@ -1374,6 +1404,18 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           colorScheme.error,
           colorScheme.errorContainer.withValues(alpha: 0.4),
         ),
+      SubscriptionRequestStatus.cancelled => (
+          'ملغى',
+          Icons.block_rounded,
+          Colors.grey.shade700,
+          Colors.grey.withValues(alpha: 0.14),
+        ),
+      SubscriptionRequestStatus.expired => (
+          'منتهٍ',
+          Icons.timer_off_rounded,
+          Colors.orange.shade800,
+          Colors.orange.withValues(alpha: 0.14),
+        ),
     };
 
     return Container(
@@ -1399,7 +1441,19 @@ class _SuperAdminSubscriptionFinancialReportScreenState
 
   // ================= RECEIPT IMAGE DIALOG =================
   void _showReceiptImageDialog(BuildContext context, DelegateSubscriptionRequest req) {
-    if (req.receiptImageUrl == null || req.receiptImageUrl!.isEmpty) return;
+    if (req.receiptImageDisplay.isEmpty) return;
+    // TAS-331: a stored Storage path opens through the Storage rules.
+    StorageMediaResolver.instance.tryResolve(req.receiptImageDisplay).then((url) {
+      if (!context.mounted) return;
+      _showResolvedReceiptDialog(context, req, url ?? req.receiptImageDisplay);
+    });
+  }
+
+  void _showResolvedReceiptDialog(
+    BuildContext context,
+    DelegateSubscriptionRequest req,
+    String receiptUrl,
+  ) {
 
     showDialog(
       context: context,
@@ -1441,7 +1495,7 @@ class _SuperAdminSubscriptionFinancialReportScreenState
               minScale: 1.0,
               maxScale: 4.0,
               child: CachedNetworkImage(
-                imageUrl: req.receiptImageUrl!,
+                imageUrl: receiptUrl,
                 fit: BoxFit.contain,
                 height: 380,
                 placeholder: (context, url) => const Center(
@@ -1491,13 +1545,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           SubscriptionPaymentMethod.companyDeduction => 'خصم من حساب الشركة',
           SubscriptionPaymentMethod.instaPay => 'تحويل انستاباي',
           SubscriptionPaymentMethod.branchReceipt => 'إيصال إلكتروني من تسويق الفرع',
-          SubscriptionPaymentMethod.freePromotion => 'عرض ترويجي مجاني',
+          SubscriptionPaymentMethod.freePromotion => 'مجاني (سجل 2026)',
+          SubscriptionPaymentMethod.paymob => 'دفع إلكتروني Paymob',
+          SubscriptionPaymentMethod.notRequired => 'بدون رسوم',
         };
 
         final statusText = switch (req.status) {
           SubscriptionRequestStatus.approved => 'معتمد',
           SubscriptionRequestStatus.pending => 'قيد الانتظار',
           SubscriptionRequestStatus.rejected => 'مرفوض',
+          SubscriptionRequestStatus.cancelled => 'ملغى',
+          SubscriptionRequestStatus.expired => 'منتهٍ',
         };
 
         buffer.writeln(

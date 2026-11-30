@@ -11,6 +11,8 @@ import 'package:delegate_app/features/attendance/domain/usecases/get_history_pag
 import 'package:delegate_app/features/attendance/domain/usecases/sync_attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart'
+    show OfflineAttendanceRejected;
 import 'package:mocktail/mocktail.dart';
 
 class MockCheckIn extends Mock implements CheckIn {}
@@ -73,6 +75,7 @@ void main() {
     registerFallbackValue(FakeGetHistoryParams());
     registerFallbackValue(FakeGetHistoryPaginatedParams());
     registerFallbackValue(FakeNoParams());
+    registerFallbackValue(const SyncAttendanceParams(userId: 'u1'));
   });
 
   setUp(() {
@@ -149,6 +152,39 @@ void main() {
       expect: () => [
         AttendanceLoading(),
         const AttendanceError(message: 'أنت خارج نطاق الفرع'),
+      ],
+    );
+
+    blocTest<AttendanceBloc, AttendanceState>(
+      'TAS-397: a typed geofence refusal is flagged for «الفرع مكانه غلط؟»',
+      build: () {
+        when(() => mockCheckIn(any())).thenAnswer(
+          (_) async => const Left(
+            GeofenceOutsideFailure(
+              'أنت خارج نطاق الفرع (4200 متر).',
+              distanceMeters: 4200,
+              allowedMeters: 150,
+            ),
+          ),
+        );
+        return bloc;
+      },
+      act: (bloc) => bloc.add(
+        const CheckInRequested(
+          userId: 'user-1',
+          companyId: 'comp-1',
+          organizationId: 'org-1',
+          deviceInfo: 'Samsung Galaxy',
+          lat: 25.0,
+          long: 30.0,
+        ),
+      ),
+      expect: () => [
+        AttendanceLoading(),
+        const AttendanceError(
+          message: 'أنت خارج نطاق الفرع (4200 متر).',
+          outsideGeofence: true,
+        ),
       ],
     );
   });
@@ -278,6 +314,41 @@ void main() {
 
   group('SyncRequested', () {
     blocTest<AttendanceBloc, AttendanceState>(
+      'TAS-363: an offline record refused by the server shows why',
+      build: () {
+        when(() => mockSyncAttendance(any())).thenAnswer(
+          (_) async => const Left(OfflineAttendanceRejected('اترفض')),
+        );
+        return bloc;
+      },
+      seed: () => AttendanceHistoryLoaded(history: tHistory),
+      act: (bloc) => bloc.add(const SyncRequested(userId: 'u1')),
+      expect: () => [
+        AttendanceHistoryLoaded(
+          history: tHistory,
+          syncStatus: SyncStatus.inProgress,
+        ),
+        const AttendanceError(message: 'اترفض'),
+        AttendanceHistoryLoaded(
+          history: tHistory,
+          syncStatus: SyncStatus.inProgress,
+        ),
+        AttendanceHistoryLoaded(
+          history: tHistory,
+          syncStatus: SyncStatus.failure,
+        ),
+      ],
+    );
+
+    blocTest<AttendanceBloc, AttendanceState>(
+      'TAS-363: no user, nothing is sent',
+      build: () => bloc,
+      act: (bloc) => bloc.add(const SyncRequested()),
+      expect: () => const <AttendanceState>[],
+      verify: (_) => verifyNever(() => mockSyncAttendance(any())),
+    );
+
+    blocTest<AttendanceBloc, AttendanceState>(
       'emits SyncStatus changes if current state is AttendanceHistoryLoaded',
       build: () {
         when(
@@ -289,7 +360,7 @@ void main() {
         history: tHistory,
         activeAttendance: tAttendance,
       ),
-      act: (bloc) => bloc.add(const SyncRequested()),
+      act: (bloc) => bloc.add(const SyncRequested(userId: 'u1')),
       expect: () => [
         AttendanceHistoryLoaded(
           history: tHistory,
@@ -316,7 +387,7 @@ void main() {
         history: tHistory,
         activeAttendance: tAttendance,
       ),
-      act: (bloc) => bloc.add(const SyncRequested()),
+      act: (bloc) => bloc.add(const SyncRequested(userId: 'u1')),
       expect: () => [
         AttendanceHistoryLoaded(
           history: tHistory,
@@ -330,5 +401,106 @@ void main() {
         ),
       ],
     );
+  });
+  group('CheckOutAndCheckInRequested (TAS-337)', () {
+    final openAtOldBranch = Attendance(
+      id: 'att-old',
+      userId: 'user-1',
+      organizationId: 'org-1',
+      checkInTime: DateTime.now().subtract(const Duration(hours: 1)),
+      branchName: 'Old Branch',
+    );
+    final closedOld = Attendance(
+      id: 'att-old',
+      userId: 'user-1',
+      organizationId: 'org-1',
+      checkInTime: openAtOldBranch.checkInTime,
+      checkOutTime: DateTime.now(),
+      branchName: 'Old Branch',
+    );
+    final newSession = Attendance(
+      id: 'att-new',
+      userId: 'user-1',
+      organizationId: 'org-1',
+      checkInTime: DateTime.now(),
+      branchName: 'New Branch',
+    );
+
+    blocTest<AttendanceBloc, AttendanceState>(
+      'hands check-in a history where the old session is already closed',
+      build: () {
+        when(
+          () => mockCheckOut(any()),
+        ).thenAnswer((_) async => Right(closedOld));
+        when(
+          () => mockCheckIn(any()),
+        ).thenAnswer((_) async => Right(newSession));
+        return bloc;
+      },
+      seed: () => AttendanceHistoryLoaded(
+        history: [openAtOldBranch],
+        activeAttendance: openAtOldBranch,
+      ),
+      act: (bloc) => bloc.add(
+        const CheckOutAndCheckInRequested(
+          oldAttendanceId: 'att-old',
+          userId: 'user-1',
+          companyId: 'co-1',
+          organizationId: 'org-1',
+          deviceInfo: 'test',
+          lat: 30.0,
+          long: 31.0,
+          branchName: 'New Branch',
+        ),
+      ),
+      expect: () => [
+        AttendanceLoading(),
+        AttendanceCheckedIn(attendance: newSession),
+      ],
+      verify: (_) {
+        final params =
+            verify(() => mockCheckIn(captureAny())).captured.single
+                as CheckInParams;
+        final history = params.currentHistory!;
+        expect(history.where((a) => a.checkOutTime == null), isEmpty);
+        expect(history.single.id, 'att-old');
+      },
+    );
+  });
+
+  group('historyWithCheckedOut (TAS-337)', () {
+    test('replaces the old session and keeps the others', () {
+      final other = tAttendanceWithCheckOut;
+      final open = Attendance(
+        id: 'x',
+        userId: 'u',
+        organizationId: 'o',
+        checkInTime: DateTime(2026, 11, 25, 9),
+      );
+      final closed = Attendance(
+        id: 'x',
+        userId: 'u',
+        organizationId: 'o',
+        checkInTime: DateTime(2026, 11, 25, 9),
+        checkOutTime: DateTime(2026, 11, 25, 10),
+      );
+      final out = historyWithCheckedOut([open, other], 'x', closed)!;
+      expect(out, [closed, other]);
+    });
+
+    test('closes the session even if check-out returned no checkOutTime', () {
+      final open = Attendance(
+        id: 'x',
+        userId: 'u',
+        organizationId: 'o',
+        checkInTime: DateTime(2026, 11, 25, 9),
+      );
+      final out = historyWithCheckedOut([open], 'x', open)!;
+      expect(out.single.checkOutTime, isNotNull);
+    });
+
+    test('null history stays null', () {
+      expect(historyWithCheckedOut(null, 'x', tAttendance), isNull);
+    });
   });
 }

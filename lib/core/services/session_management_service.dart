@@ -1,11 +1,24 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'dart:async';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 /// نتيجة فحص صلاحية جلسة المندوب
 class SessionVerificationResult {
   final bool isValid;
   final String? reason;
+
+  /// What the delegate is told (TAS-449). [reason] stays the admin's own
+  /// words for a forced sign-out (shown under the fixed title), or the old
+  /// Arabic text for callers that still read it.
+  final DelegateMessage? messageKind;
+
+  /// The administration's own reason for a forced sign-out, when it wrote
+  /// one (no default text: the app's own words come from the ARB).
+  final String? adminReason;
   final bool companyChanged;
   final String? newCompanyUID;
   final String? newCompanyName;
@@ -13,6 +26,8 @@ class SessionVerificationResult {
   const SessionVerificationResult({
     required this.isValid,
     this.reason,
+    this.messageKind,
+    this.adminReason,
     this.companyChanged = false,
     this.newCompanyUID,
     this.newCompanyName,
@@ -21,12 +36,16 @@ class SessionVerificationResult {
   const SessionVerificationResult.valid()
       : isValid = true,
         reason = null,
+        messageKind = null,
+        adminReason = null,
         companyChanged = false,
         newCompanyUID = null,
         newCompanyName = null;
 
   const SessionVerificationResult.invalid({
     required this.reason,
+    this.messageKind,
+    this.adminReason,
     this.companyChanged = false,
     this.newCompanyUID,
     this.newCompanyName,
@@ -38,10 +57,121 @@ class SessionManagementService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static const String defaultOrgId = 'PiioBFgxaHAeuRdjlDgj';
 
+  /// Max wait for each Firestore read below. On timeout the session is
+  /// treated as valid (same as any other network error), never logged out.
+  static Duration sessionReadTimeout = const Duration(seconds: 5);
+
+  static const heldSessionMessage =
+      'تم إيقاف حسابك. يُرجى التواصل مع المشرف أو الإدارة.';
+
+  /// Treats suspended / rejected (any common spelling) as a held session.
+  static bool isHeldStatus(String? status) {
+    final s = (status ?? '').trim().toLowerCase().replaceAll('-', '_');
+    return s == 'suspended' || s == 'rejected';
+  }
+
+  /// TAS-367 (user decision 2026-11-27): the app follows the server's sign-in
+  /// rule, `status` only. In `shadow` mode the holds are written without
+  /// changing `status`, and the server lets the delegate in; the app used to
+  /// sign them out on any hold. In `authoritative` mode `status` is derived
+  /// from the holds, so nothing is lost. The holds only pick the message.
+  static bool isHeldSnapshot(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    return isHeldStatus(data['status']?.toString());
+  }
+
+  /// The reason the delegate sees when [isHeldSnapshot] is true, picked from
+  /// the holds (or the legacy statusReason).
+  static String heldMessageFor(Map<String, dynamic>? data) {
+    // TAS-450 review: one choice for both texts (heldDelegateMessage), in
+    // the server's order.
+    switch (heldDelegateMessage(data)) {
+      case DelegateMessage.suspended:
+        return 'الإدارة أوقفت حسابك. كلّم المشرف علشان تعرف السبب.';
+      case DelegateMessage.subscriptionExpired:
+        return 'اشتراك شركتك خلص، فحسابك واقف لحد ما الشركة تجدد. كلّم المشرف.';
+      case DelegateMessage.billingCycleReset:
+        return 'حسابك واقف لحد ما دورة الفوترة الجديدة تتدفع. كلّم المشرف.';
+      case DelegateMessage.rejected:
+        return 'طلب حسابك اترفض. كلّم المشرف علشان تعرف السبب.';
+      default:
+        return heldSessionMessage;
+    }
+  }
+
+
+  /// Live listener: signs the delegate out when the document becomes held.
+  /// Registered under [FirestoreSessionSubscriptions] so AuthBloc can cancel
+  /// it before [FirebaseAuth.signOut].
+  static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+      watchDelegateStatus({
+    required Delegate delegate,
+    required void Function(String reason, DelegateMessage kind) onHeld,
+    FirebaseFirestore? firestore,
+  }) {
+    if (delegate.role != UserRole.delegate) return null;
+    final orgId = delegate.organizationUID.trim();
+    final compId = delegate.companyUID.trim();
+    final uid = delegate.uid.trim();
+    if (orgId.isEmpty || compId.isEmpty || uid.isEmpty) return null;
+    final FirebaseFirestore fs;
+    try {
+      fs = firestore ?? FirebaseFirestore.instance;
+    } catch (_) {
+      // Widget/bloc tests have no [DEFAULT] Firebase app.
+      return null;
+    }
+    final sub = fs
+        .collection('organizations')
+        .doc(orgId)
+        .collection('companies')
+        .doc(compId)
+        .collection('delegates')
+        .doc(uid)
+        .snapshots()
+        .listen((snap) {
+      final data = snap.data();
+      if (data == null) return;
+      if (isHeldSnapshot(data)) {
+        onHeld(heldMessageFor(data), heldDelegateMessage(data));
+      }
+    }, onError: (_) {});
+    FirestoreSessionSubscriptions.instance
+        .register('delegate_hold_$uid', sub);
+    return sub;
+  }
+
+  /// TAS-273: when this device's session started. A forced logout applies
+  /// only to sessions that started before it. `delegate.createdAt` is the
+  /// oldest copy's creation date, so comparing with it logged the delegate
+  /// out on every launch, forever. Firebase Auth's last sign-in time moves
+  /// on every login (delegateLoginV2 custom token / staff password).
+  static DateTime sessionStartedAt(Delegate delegate, {DateTime? authLastSignIn}) {
+    return authLastSignIn ?? delegate.createdAt;
+  }
+
+  /// TAS-273: true when a reset stamp lands after this session started.
+  static bool forceLogoutApplies(DateTime? resetAt, DateTime sessionStart) {
+    return resetAt != null && resetAt.isAfter(sessionStart);
+  }
+
+  static DateTime? _authLastSignIn() {
+    try {
+      return FirebaseAuth.instance.currentUser?.metadata.lastSignInTime;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// فحص صلاحية جلسة المندوب المسجل محلياً
   static Future<SessionVerificationResult> checkSessionStatus({
     required Delegate delegate,
+    DateTime? authLastSignIn,
   }) async {
+    final sessionStart = sessionStartedAt(
+      delegate,
+      authLastSignIn: authLastSignIn ?? _authLastSignIn(),
+    );
     // الرتب الإدارية والمشرفون لا ينطبق عليهم خروج المناديب الإجباري
     if (delegate.role != UserRole.delegate) {
       return const SessionVerificationResult.valid();
@@ -58,18 +188,20 @@ class SessionManagementService {
         final globalConfigDoc = await _firestore
             .collection('system_config')
             .doc('session_control')
-            .get();
+            .get()
+            .timeout(sessionReadTimeout);
 
         if (globalConfigDoc.exists && globalConfigDoc.data() != null) {
           final gData = globalConfigDoc.data()!;
           final globalResetAt = gData['globalForceLogoutBefore'] as Timestamp?;
           if (globalResetAt != null) {
-            // إذا تم تفعيل إعادة التعيين العام بعد وقت إنشاء الجلسة، الجلسة ملغاة
-            final sessionCreatedAt = delegate.createdAt;
-            if (globalResetAt.toDate().isAfter(sessionCreatedAt)) {
+            // إذا تم تفعيل إعادة التعيين العام بعد بداية الجلسة، الجلسة ملغاة
+            if (forceLogoutApplies(globalResetAt.toDate(), sessionStart)) {
               return SessionVerificationResult.invalid(
                 reason: gData['reason'] as String? ??
                     'تم إنهاء الجلسة بواسطة الإدارة لتحديث عام في النظام. يُرجى تسجيل الدخول مجدداً.',
+                messageKind: DelegateMessage.signInAgain,
+                adminReason: gData['reason'] as String?,
               );
             }
           }
@@ -85,15 +217,27 @@ class SessionManagementService {
             .doc(compId)
             .collection('delegates')
             .doc(delegate.uid)
-            .get();
+            .get()
+            .timeout(sessionReadTimeout);
 
         if (delegateDoc.exists && delegateDoc.data() != null) {
           final data = delegateDoc.data()!;
+          if (isHeldSnapshot(data)) {
+            return SessionVerificationResult.invalid(
+              reason: heldMessageFor(data),
+              messageKind: heldDelegateMessage(data),
+            );
+          }
+
           final requireReLogin = data['requireReLogin'] == true;
           if (requireReLogin) {
             final reason = data['forceLogoutReason'] as String? ??
                 'تم إنهاء جلستك من الإدارة لتحديث بيانات الشركة. يُرجى إعادة تسجيل الدخول برقم الهاتف والرقم القومي.';
-            return SessionVerificationResult.invalid(reason: reason);
+            return SessionVerificationResult.invalid(
+              reason: reason,
+              messageKind: DelegateMessage.signInAgain,
+              adminReason: data['forceLogoutReason'] as String?,
+            );
           }
 
           // تحقق إضافي: هل تم تفعيل خروج جماعي لشركته؟
@@ -102,16 +246,18 @@ class SessionManagementService {
               .doc(orgId)
               .collection('companies')
               .doc(compId)
-              .get();
+              .get()
+            .timeout(sessionReadTimeout);
           if (companyDoc.exists && companyDoc.data() != null) {
             final compData = companyDoc.data()!;
             final compResetAt = compData['delegatesForceLogoutAt'] as Timestamp?;
             if (compResetAt != null) {
-              final sessionCreatedAt = delegate.createdAt;
-              if (compResetAt.toDate().isAfter(sessionCreatedAt)) {
+              if (forceLogoutApplies(compResetAt.toDate(), sessionStart)) {
                 return SessionVerificationResult.invalid(
                   reason: compData['forceLogoutReason'] as String? ??
                       'تم إنهاء جلسات مناديب الشركة لتحديث البيانات. يُرجى تسجيل الدخول برقم الهاتف والرقم القومي.',
+                  messageKind: DelegateMessage.signInAgain,
+                  adminReason: compData['forceLogoutReason'] as String?,
                 );
               }
             }
@@ -127,7 +273,8 @@ class SessionManagementService {
             .collectionGroup('delegates')
             .where('phoneNumber', isEqualTo: delegate.phoneNumber)
             .limit(1)
-            .get();
+            .get()
+            .timeout(sessionReadTimeout);
 
         if (querySnap.docs.isNotEmpty) {
           final newDoc = querySnap.docs.first;

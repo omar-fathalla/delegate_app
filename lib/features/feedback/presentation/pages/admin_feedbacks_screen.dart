@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:delegate_app/core/widgets/app_photo_image.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/features/feedback/domain/entities/feedback_entity.dart';
 import 'package:delegate_app/features/feedback/presentation/bloc/admin_feedback_bloc.dart';
@@ -6,6 +7,7 @@ import 'package:delegate_app/features/feedback/presentation/bloc/admin_feedback_
 import 'package:delegate_app/features/feedback/presentation/bloc/admin_feedback_state.dart';
 import 'package:intl/intl.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// صفحة لوحة التحكم للـ Super Admin لعرض وإدارة جميع المقترحات
 class AdminFeedbacksScreen extends StatefulWidget {
   const AdminFeedbacksScreen({super.key});
@@ -437,16 +439,9 @@ class _AdminFeedbacksScreenState extends State<AdminFeedbacksScreen> {
               context.read<AdminFeedbackBloc>().add(
                     DeleteFeedbackEvent(feedback.id ?? ''),
                   );
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    isArabic
+              showTashilSnackBar(context, isArabic
                         ? 'تم حذف المقترح بنجاح'
-                        : 'Feedback deleted successfully',
-                  ),
-                  backgroundColor: theme.colorScheme.error,
-                ),
-              );
+                        : 'Feedback deleted successfully');
             },
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
             label: Text(isArabic ? 'تأكيد الحذف' : 'Delete'),
@@ -786,8 +781,8 @@ class _FeedbackDetailsSheetState extends State<_FeedbackDetailsSheet> {
                         const SizedBox(height: 8),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            widget.feedback.screenshotUrl!,
+                          child: AppPhotoImage(
+                            photoUrl: widget.feedback.screenshotUrl!,
                             width: double.infinity,
                             fit: BoxFit.cover,
                           ),
@@ -891,20 +886,9 @@ class _FeedbackDetailsSheetState extends State<_FeedbackDetailsSheet> {
                                   ),
                                 );
                                 Navigator.pop(context);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      widget.isArabic
+                                showTashilSnackBar(context, widget.isArabic
                                           ? 'تم تحديث المقترح بنجاح'
-                                          : 'Feedback updated successfully',
-                                      style: TextStyle(
-                                        color: theme.colorScheme.onPrimaryContainer,
-                                      ),
-                                    ),
-                                    backgroundColor:
-                                        theme.colorScheme.primaryContainer,
-                                  ),
-                                );
+                                          : 'Feedback updated successfully');
                               },
                               icon: const Icon(Icons.save_rounded),
                               label: Text(

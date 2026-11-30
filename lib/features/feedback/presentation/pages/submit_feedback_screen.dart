@@ -1,5 +1,10 @@
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:delegate_app/features/feedback/domain/entities/feedback_entity.dart';
@@ -12,7 +17,15 @@ import 'package:go_router/go_router.dart';
 class SubmitFeedbackScreen extends StatefulWidget {
   final Delegate delegate;
 
-  const SubmitFeedbackScreen({super.key, required this.delegate});
+  /// False inside the web HR shell, where the inner page breadcrumb carries
+  /// the title and the back button (TAS-157).
+  final bool showAppBar;
+
+  const SubmitFeedbackScreen({
+    super.key,
+    required this.delegate,
+    this.showAppBar = true,
+  });
 
   @override
   State<SubmitFeedbackScreen> createState() => _SubmitFeedbackScreenState();
@@ -70,158 +83,125 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isArabic ? 'إرسال مقترح' : 'Submit Feedback'),
-        centerTitle: true,
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: Text(AppLocalizations.of(context)!.sendFeedback),
+              centerTitle: true,
+            )
+          : null,
       body: BlocListener<FeedbackBloc, FeedbackState>(
         listener: (context, state) {
           if (state is FeedbackSubmitted) {
-            _showSuccessDialog(context, isArabic);
+            _onSubmitted(context);
           } else if (state is FeedbackError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.red,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
           }
         },
         child: BlocBuilder<FeedbackBloc, FeedbackState>(
           builder: (context, state) {
             if (state is FeedbackSubmitting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: LoadingIndicator());
             }
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(TashilSpacing.page),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // رسالة ترحيبية
-                    Card(
-                      color: theme.colorScheme.primaryContainer,
+                    // TAS-358: intro on a filled card with the card-icon
+                    // rule (primary + onPrimary).
+                    Card.filled(
+                      margin: EdgeInsets.zero,
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(TashilSpacing.lg),
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.lightbulb_outline,
-                              size: 32,
-                              color: theme.colorScheme.primary,
+                            Container(
+                              padding: const EdgeInsets.all(TashilSpacing.sm),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.lightbulb_outline,
+                                color: theme.colorScheme.onPrimary,
+                              ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: TashilSpacing.md),
                             Expanded(
                               child: Text(
-                                isArabic
-                                    ? 'نحن نقدّر رأيك! ساعدنا في تحسين تجربتك'
-                                    : 'We value your opinion! Help us improve your experience',
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                ),
+                                AppLocalizations.of(context)!.feedbackIntro,
+                                style: theme.textTheme.bodyLarge,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: TashilSpacing.xl),
 
-                    // نوع المقترح
+                    // TAS-358 (C-11): one type, single-select FilterChips.
                     Text(
-                      isArabic ? 'نوع الرسالة' : 'Message Type',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      AppLocalizations.of(context)!.feedbackType,
+                      style: theme.textTheme.titleSmall,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: TashilSpacing.sm),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: TashilSpacing.sm,
+                      runSpacing: TashilSpacing.sm,
                       children: FeedbackType.values.map((type) {
-                        final isSelected = _selectedType == type;
-                        return ChoiceChip(
-                          label: Text(type.getLabel(isArabic)),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            if (selected) {
-                              setState(() {
-                                _selectedType = type;
-                              });
-                            }
-                          },
-                          selectedColor: theme.colorScheme.primaryContainer,
-                          labelStyle: TextStyle(
-                            color: isSelected
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurface,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
+                        return FilterChip(
+                          key: ValueKey('feedback_type_${type.name}'),
+                          avatar: Icon(_feedbackIcon(type)),
+                          label: Text(_feedbackLabel(context, type)),
+                          selected: _selectedType == type,
+                          onSelected: (_) =>
+                              setState(() => _selectedType = type),
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: TashilSpacing.xl),
 
-                    // محتوى الرسالة
-                    Text(
-                      isArabic ? 'رسالتك' : 'Your Message',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
+                    // TAS-358 (C-08): outlined from the theme, with a label.
                     TextFormField(
+                      key: const Key('feedback_message'),
                       controller: _contentController,
                       maxLines: 8,
                       maxLength: 1000,
                       decoration: InputDecoration(
-                        hintText: isArabic
-                            ? 'أخبرنا كيف يمكننا تحسين تجربتك...'
-                            : 'Tell us how we can improve your experience...',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        filled: true,
-                        fillColor: theme.colorScheme.surface,
+                        labelText: AppLocalizations.of(context)!.yourMessage,
+                        hintText: AppLocalizations.of(context)!.feedbackHint,
+                        alignLabelWithHint: true,
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return isArabic
-                              ? 'الرجاء كتابة رسالتك'
-                              : 'Please enter your message';
+                          return AppLocalizations.of(context)!.enterMessage;
                         }
                         if (value.trim().length < 10) {
-                          return isArabic
-                              ? 'الرسالة قصيرة جداً (10 أحرف على الأقل)'
-                              : 'Message is too short (at least 10 characters)';
+                          return AppLocalizations.of(context)!.messageTooShort;
                         }
                         return null;
                       },
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: TashilSpacing.xl),
 
                     // إرفاق صورة
                     Text(
-                      isArabic
-                          ? 'إرفاق لقطة شاشة (اختياري)'
-                          : 'Attach Screenshot (Optional)',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      AppLocalizations.of(context)!.screenshotOptional,
+                      style: theme.textTheme.titleSmall,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: TashilSpacing.sm),
                     if (_selectedImage != null)
                       Stack(
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.medium,
+                            ),
                             child: Image.file(
                               _selectedImage!,
                               height: 200,
@@ -229,16 +209,14 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
                               fit: BoxFit.cover,
                             ),
                           ),
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: IconButton(
+                          PositionedDirectional(
+                            top: TashilSpacing.sm,
+                            end: TashilSpacing.sm,
+                            child: IconButton.filledTonal(
+                              tooltip: MaterialLocalizations.of(context)
+                                  .deleteButtonTooltip,
                               onPressed: _removeImage,
                               icon: const Icon(Icons.close),
-                              style: IconButton.styleFrom(
-                                backgroundColor: Colors.black54,
-                                foregroundColor: Colors.white,
-                              ),
                             ),
                           ),
                         ],
@@ -247,33 +225,15 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
                       OutlinedButton.icon(
                         onPressed: _pickImage,
                         icon: const Icon(Icons.add_photo_alternate),
-                        label: Text(isArabic ? 'اختر صورة' : 'Choose Image'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.all(16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
+                        label: Text(AppLocalizations.of(context)!.chooseImage),
                       ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: TashilSpacing.xxl),
 
                     // زر الإرسال
                     FilledButton.icon(
                       onPressed: _submitFeedback,
                       icon: const Icon(Icons.send),
-                      label: Text(
-                        isArabic ? 'إرسال المقترح' : 'Submit Feedback',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.all(16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
+                      label: Text(AppLocalizations.of(context)!.sendAction),
                     ),
                   ],
                 ),
@@ -285,43 +245,38 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
     );
   }
 
-  void _showSuccessDialog(BuildContext context, bool isArabic) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.check_circle, color: Colors.green, size: 64),
-            const SizedBox(height: 16),
-            Text(
-              isArabic ? 'شكراً لك!' : 'Thank You!',
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              isArabic
-                  ? 'تم استلام مقترحك بنجاح. سنقوم بمراجعته قريباً.'
-                  : 'Your feedback has been received successfully. We will review it soon.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(); // إغلاق الـ Dialog
-              context.pop(); // العودة للصفحة السابقة
-            },
-            child: Text(isArabic ? 'حسناً' : 'OK'),
-          ),
-        ],
-      ),
+  /// TAS-358 (C-30): a short result is a snackbar (no dialog, no «!»),
+  /// shown on the app's messenger so it stays after the page closes. The
+  /// two ways back are unchanged: the router on mobile, the shell's inner
+  /// navigator on the web.
+  void _onSubmitted(BuildContext context) {
+    showTashilSnackBar(
+      context,
+      AppLocalizations.of(context)!.feedbackReceived,
     );
+    if (widget.showAppBar) {
+      context.pop();
+    } else {
+      Navigator.of(this.context).pop();
+    }
+  }
+
+  IconData _feedbackIcon(FeedbackType t) => switch (t) {
+        FeedbackType.featureRequest => Symbols.lightbulb_rounded,
+        FeedbackType.bugReport => Symbols.bug_report_rounded,
+        FeedbackType.generalQuestion => Symbols.help_rounded,
+        FeedbackType.improvement => Symbols.star_rounded,
+        FeedbackType.other => Symbols.edit_note_rounded,
+      };
+
+  String _feedbackLabel(BuildContext context, FeedbackType t) {
+    final l10n = AppLocalizations.of(context)!;
+    return switch (t) {
+      FeedbackType.featureRequest => l10n.feedbackTypeFeature,
+      FeedbackType.bugReport => l10n.feedbackTypeBug,
+      FeedbackType.generalQuestion => l10n.feedbackTypeQuestion,
+      FeedbackType.improvement => l10n.feedbackTypeImprovement,
+      FeedbackType.other => l10n.feedbackTypeOther,
+    };
   }
 }

@@ -1,0 +1,244 @@
+/**
+ * Pure helpers for createStaffUser / resendStaffSetupLink / claimInvite.
+ *
+ * Staff (admin) accounts only. Delegates keep phone + national ID login
+ * through delegateLoginV2; nothing here creates or changes delegates.
+ */
+import {isStaffRole, normalizeRoleKey} from "./staff_phone_lookup_logic";
+
+const SUPER = new Set(["super_admin", "superadmin"]);
+const ORG_ADMIN = new Set(["organization_admin", "organizationadmin", "org_admin"]);
+const TECH = new Set(["technical_support", "technicalsupport", "tech_support", "techsupport"]);
+const COMPANY_ADMIN = new Set(["company_admin", "companyadmin", "admin"]);
+const COMPANY_FIELD_MANAGER = new Set([
+  "supervisor", "company_supervisor", "hr", "company_hr", "human_resources",
+]);
+// Matches firestore.rules companyCanGrant: a company admin may grant only
+// supervisor/HR staff roles; supervisor/HR may grant field roles only, and
+// field roles are never created here (delegate flow), so they get nothing.
+const COMPANY_ADMIN_GRANTS = COMPANY_FIELD_MANAGER;
+const FIELD = new Set(["delegate", "promoter", ""]);
+
+export interface Caller {
+  role: unknown;
+  organizationUID?: unknown;
+  companyUID?: unknown;
+  isActive?: unknown;
+}
+
+export interface StaffTarget {
+  role: string;
+  organizationUID: string;
+  companyUID: string;
+}
+
+export type Decision = {ok: true} | {ok: false; reason: string};
+
+export function isSuperRole(role: unknown): boolean {
+  return SUPER.has(normalizeRoleKey(role));
+}
+
+function str(v: unknown): string {
+  return typeof v === "string" ? v.trim() : "";
+}
+
+/**
+ * TAS-515: an id usable as one Firestore document id: a non-empty string,
+ * exactly as stored (no surrounding spaces), without "/". Invite ids that fail
+ * this would point claimInvite at another path (or crash it).
+ */
+function docId(v: unknown): string {
+  return typeof v === "string" && v !== "" && v === v.trim() && !v.includes("/") ? v : "";
+}
+
+/** TAS-515: the organization / company an invite grants, or null when they are not usable ids. */
+export function inviteScope(invite: {roleToAssign?: unknown; organizationId?: unknown; companyId?: unknown} | undefined):
+    {organizationId: string; companyId: string | null} | null {
+  if (!invite) return null;
+  const org = docId(invite.organizationId);
+  if (!org) return null;
+  if (invite.roleToAssign !== "company-admin") return {organizationId: org, companyId: null};
+  const co = docId(invite.companyId);
+  return co ? {organizationId: org, companyId: co} : null;
+}
+
+/**
+ * TAS-471: the document whose `admins` counter a new staff account adds to:
+ * organizations/{o} for an organization admin, organizations/{o}/companies/{c}
+ * for a company admin, null for any other role. Same role lists the web's
+ * cleanupUserData decrements with (tashil-web functions/src/admin-counter-logic.ts).
+ */
+export function adminCounterPath(target: StaffTarget): string | null {
+  const t = normalizeRoleKey(target.role);
+  const org = str(target.organizationUID);
+  if (!org || org.includes("/")) return null;
+  if (ORG_ADMIN.has(t)) return `organizations/${org}`;
+  const co = str(target.companyUID);
+  if (COMPANY_ADMIN.has(t) && co && !co.includes("/")) return `organizations/${org}/companies/${co}`;
+  return null;
+}
+
+/**
+ * TAS-511: why an organization / company may not get a new staff account, or
+ * null when it may. Pass the organization first, then the company (if any).
+ * A missing document is scope_not_found; one being deleted (status
+ * "deleting", written by deleteOrganization / deleteCompany before any data
+ * is removed) is scope_deleting.
+ */
+export function scopeBlockReason(
+  snaps: ReadonlyArray<{exists: boolean; status?: unknown}>,
+): "scope_not_found" | "scope_deleting" | null {
+  for (const s of snaps) {
+    if (!s.exists) return "scope_not_found";
+    if (s.status === "deleting") return "scope_deleting";
+  }
+  return null;
+}
+
+/** Who may create (or resend a setup link for) which staff role. */
+export function decideStaffCreate(caller: Caller | null, target: StaffTarget): Decision {
+  if (!caller) return {ok: false, reason: "caller_not_staff"};
+  if (caller.isActive === false) return {ok: false, reason: "caller_inactive"};
+  const c = normalizeRoleKey(caller.role);
+  const t = normalizeRoleKey(target.role);
+  if (FIELD.has(t) || !isStaffRole(target.role)) return {ok: false, reason: "not_staff_role"};
+  if (SUPER.has(t)) return {ok: false, reason: "super_admin_not_creatable"};
+  if (COMPANY_ADMIN.has(t) && (!target.organizationUID || !target.companyUID)) {
+    return {ok: false, reason: "company_required"};
+  }
+  if (SUPER.has(c)) return {ok: true};
+  const co = str(caller.organizationUID);
+  const cc = str(caller.companyUID);
+  if (!co || target.organizationUID !== co) return {ok: false, reason: "out_of_scope"};
+  if (TECH.has(t) || ORG_ADMIN.has(t)) return {ok: false, reason: "role_not_allowed"};
+  if (ORG_ADMIN.has(c)) return {ok: true};
+  if (COMPANY_FIELD_MANAGER.has(c)) return {ok: false, reason: "role_not_allowed"};
+  if (COMPANY_ADMIN.has(c)) {
+    if (!cc || target.companyUID !== cc) return {ok: false, reason: "out_of_scope"};
+    if (!COMPANY_ADMIN_GRANTS.has(t)) return {ok: false, reason: "role_not_allowed"};
+    return {ok: true};
+  }
+  return {ok: false, reason: "caller_not_allowed"};
+}
+
+export function normalizeEmail(raw: unknown): string {
+  return str(raw).toLowerCase();
+}
+
+export function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+}
+
+export const SETUP_RATE_MAX = 5;
+export const SETUP_RATE_WINDOW_MS = 60 * 60 * 1000;
+
+/** Sliding counter per caller; returns the next state or null when over the limit. */
+export function nextRate(
+  prev: {count?: unknown; windowStart?: unknown} | undefined,
+  now: number,
+): {count: number; windowStart: number} | null {
+  const ws = typeof prev?.windowStart === "number" ? prev.windowStart : 0;
+  const count = typeof prev?.count === "number" ? prev.count : 0;
+  if (now - ws >= SETUP_RATE_WINDOW_MS) return {count: 1, windowStart: now};
+  if (count >= SETUP_RATE_MAX) return null;
+  return {count: count + 1, windowStart: ws};
+}
+
+export interface InviteData {
+  email?: unknown;
+  roleToAssign?: unknown;
+  organizationId?: unknown;
+  companyId?: unknown;
+  companyName?: unknown;
+  status?: unknown;
+  expiresAt?: unknown;
+  claimedBy?: unknown;
+  claimedByUid?: unknown;
+  claimedAt?: unknown;
+}
+
+/** Server-side kill switch: createStaffUser/resendStaffSetupLink stay off
+ * until the #204 rules are live (mail read lock + users write lock). Set
+ * STAFF_CREATE_ENABLED=true in functions/.env.<project> to enable. */
+export function staffCreateEnabled(env: Record<string, string | undefined>): boolean {
+  return env.STAFF_CREATE_ENABLED === "true";
+}
+
+/** claimInvite checks (E1/H3): never claimed, pending, unexpired, email match, roleToAssign only. */
+export function decideClaim(
+  invite: InviteData | undefined,
+  user: {email: string; emailVerified: boolean},
+  nowMs: number,
+  expiresAtMs: number | null,
+): Decision {
+  if (!invite) return {ok: false, reason: "invite_not_found"};
+  // TAS-68 (option A): the invite link only reaches the invited mailbox, and
+  // the signed-in email must equal the invite's email, so holding the link
+  // proves the email. finish-signup creates the account with a password, so
+  // the email is never verified at claim time. user.emailVerified is kept in
+  // the signature for callers but no longer blocks the claim.
+  void user.emailVerified;
+  if (invite.claimedBy || invite.claimedByUid || invite.claimedAt) {
+    return {ok: false, reason: "invite_already_claimed"};
+  }
+  if (invite.status !== "pending") return {ok: false, reason: "invite_not_pending"};
+  if (expiresAtMs === null || expiresAtMs <= nowMs) return {ok: false, reason: "invite_expired"};
+  if (normalizeEmail(invite.email) !== normalizeEmail(user.email) || !user.email) {
+    return {ok: false, reason: "email_mismatch"};
+  }
+  const role = invite.roleToAssign;
+  if (role !== "org-admin" && role !== "company-admin") return {ok: false, reason: "role_not_allowed"};
+  if (!inviteScope(invite)) return {ok: false, reason: "invite_invalid"};
+  return {ok: true};
+}
+
+export const INVITE_PASSWORD_MIN = 8;
+export const INVITE_PASSWORD_MAX = 128;
+
+/**
+ * TAS-17: registerInvitedAdmin creates the invited admin's Auth account on
+ * the server, so Identity Platform sign-up (disabledUserSignup) can be
+ * closed for browsers. Same invite checks as decideClaim, minus the email
+ * match: the account is created for the invite's own email and nothing
+ * else. An existing account is never touched (no password reset here).
+ */
+export function decideInviteRegistration(
+  invite: InviteData | undefined,
+  password: unknown,
+  nowMs: number,
+  expiresAtMs: number | null,
+): Decision {
+  if (typeof password !== "string" || password.length < INVITE_PASSWORD_MIN ||
+      password.length > INVITE_PASSWORD_MAX) {
+    return {ok: false, reason: "weak_password"};
+  }
+  if (!invite) return {ok: false, reason: "invite_not_found"};
+  if (invite.claimedBy || invite.claimedByUid || invite.claimedAt) {
+    return {ok: false, reason: "invite_already_claimed"};
+  }
+  if (invite.status !== "pending") return {ok: false, reason: "invite_not_pending"};
+  if (expiresAtMs === null || expiresAtMs <= nowMs) return {ok: false, reason: "invite_expired"};
+  if (!isValidEmail(normalizeEmail(invite.email))) return {ok: false, reason: "invite_invalid"};
+  const role = invite.roleToAssign;
+  if (role !== "org-admin" && role !== "company-admin") return {ok: false, reason: "role_not_allowed"};
+  if (!inviteScope(invite)) return {ok: false, reason: "invite_invalid"};
+  return {ok: true};
+}
+
+export function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (ch) => (
+    {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[ch] as string));
+}
+
+/** Setup email body. The link is only placed in the mail doc, never returned. */
+export function setupEmail(displayName: string, link: string): {subject: string; html: string} {
+  return {
+    subject: "Tashil - تفعيل حسابك",
+    html: `<div dir="rtl" style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
+<h2>مرحباً ${escapeHtml(displayName)}</h2>
+<p>تم إنشاء حساب لك على منصة تسهيل. اضغط الرابط لتعيين كلمة السر ثم سجّل الدخول.</p>
+<p><a href="${escapeHtml(link)}">تعيين كلمة السر</a></p>
+<p style="color:#999;font-size:12px">الرابط صالح لفترة محدودة. لو انتهى اطلب من المسؤول إعادة الإرسال.</p>
+</div>`,
+  };
+}

@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 class CompanyNameWithCode extends StatelessWidget {
   final String organizationUID;
@@ -24,12 +26,10 @@ class CompanyNameWithCode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    String codeLabel(String c) => l10n?.codeLabel(c) ?? 'كود: $c';
     final effectiveCodeStyle = codeStyle ??
-        TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w500,
-          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
-        );
+        Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w500, color: theme.colorScheme.onSurfaceVariant);
 
     Widget buildTwoLines(String? code) {
       return Column(
@@ -45,7 +45,7 @@ class CompanyNameWithCode extends StatelessWidget {
           if (code != null && code.isNotEmpty && code != '0') ...[
             const SizedBox(height: 2),
             Text(
-              'كود: $code',
+              codeLabel(code),
               style: effectiveCodeStyle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -60,50 +60,30 @@ class CompanyNameWithCode extends StatelessWidget {
         return buildTwoLines(companyCode.toString());
       }
       return Text(
-        '$companyName - كود: $companyCode',
+        '$companyName - ${codeLabel(companyCode.toString())}',
         style: style,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       );
     }
 
-    Future<String?> fetchCompanyCode() async {
-      try {
-        if (organizationUID.isNotEmpty && companyUID.isNotEmpty) {
-          final doc = await FirebaseFirestore.instance
-              .collection('organizations')
-              .doc(organizationUID)
-              .collection('companies')
-              .doc(companyUID)
-              .get();
-          if (doc.exists) {
-            final data = doc.data();
-            final code = data?['companyCodeInOrg']?.toString() ??
-                data?['companyCode']?.toString() ??
-                data?['code']?.toString();
-            if (code != null && code.isNotEmpty) return code;
-          }
-        }
-        if (companyUID.isNotEmpty) {
-          final query = await FirebaseFirestore.instance
-              .collectionGroup('companies')
-              .where(FieldPath.documentId, isEqualTo: companyUID)
-              .limit(1)
-              .get();
-          if (query.docs.isNotEmpty) {
-            final data = query.docs.first.data();
-            final code = data['companyCodeInOrg']?.toString() ??
-                data['companyCode']?.toString() ??
-                data['code']?.toString();
-            if (code != null && code.isNotEmpty) return code;
-          }
-        }
-      } catch (_) {}
-      return null;
+    // No company to look up: the name alone, no Firestore read (TAS-354).
+    if (companyUID.isEmpty || organizationUID.isEmpty) {
+      if (twoLines) return buildTwoLines(null);
+      return Text(
+        companyName,
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
     }
 
     return FutureBuilder<String?>(
-      future: fetchCompanyCode(),
+      future: fetchCompanyCode(
+        firestore: FirebaseFirestore.instance,
+        organizationUID: organizationUID,
+        companyUID: companyUID,
+      ),
       builder: (context, snapshot) {
         final code = snapshot.data;
         if (twoLines) {
@@ -111,7 +91,7 @@ class CompanyNameWithCode extends StatelessWidget {
         }
         String display = companyName;
         if (code != null && code.isNotEmpty && code != '0') {
-          display = '$companyName - كود: $code';
+          display = '$companyName - ${codeLabel(code)}';
         }
         return Text(
           display,
@@ -122,4 +102,51 @@ class CompanyNameWithCode extends StatelessWidget {
       },
     );
   }
+}
+
+
+String? companyCodeFromData(Map<String, dynamic>? data) {
+  if (data == null) return null;
+  for (final key in const ['companyCodeInOrg', 'companyCode', 'code']) {
+    final code = data[key]?.toString();
+    if (code != null && code.isNotEmpty && code != '0') return code;
+  }
+  return null;
+}
+
+/// Looks up a company's display code. Uses the nested document path when
+/// [organizationUID] is known. Collection-group fallback filters on the
+/// stored `uid` field — never `FieldPath.documentId()` with a bare id
+/// (that throws IllegalArgumentException: odd number of segments).
+@visibleForTesting
+Future<String?> fetchCompanyCode({
+  required FirebaseFirestore firestore,
+  required String organizationUID,
+  required String companyUID,
+}) async {
+  try {
+    if (organizationUID.isNotEmpty && companyUID.isNotEmpty) {
+      final doc = await firestore
+          .collection('organizations')
+          .doc(organizationUID)
+          .collection('companies')
+          .doc(companyUID)
+          .get();
+      if (doc.exists) {
+        final code = companyCodeFromData(doc.data());
+        if (code != null) return code;
+      }
+    }
+    if (companyUID.isNotEmpty) {
+      final query = await firestore
+          .collectionGroup('companies')
+          .where('uid', isEqualTo: companyUID)
+          .limit(1)
+          .get();
+      if (query.docs.isNotEmpty) {
+        return companyCodeFromData(query.docs.first.data());
+      }
+    }
+  } catch (_) {}
+  return null;
 }

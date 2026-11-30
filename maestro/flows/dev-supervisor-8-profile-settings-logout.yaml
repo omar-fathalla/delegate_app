@@ -1,0 +1,38 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-414 company supervisor journey 8/8: profile, settings, logout (ends
+# the run's only session).
+
+- runFlow:
+    file: ../subflows/resume-staff-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "الملف الشخصي(\\n.*)?"
+- extendedWaitUntil:
+    visible:
+      id: "tashil_profile_phone_value"
+    timeout: 60000
+- assertVisible: "[\\s\\S]*Fake Company Supervisor alpha[\\s\\S]*مشرف الشركة[\\s\\S]*"
+- assertVisible: "تغيير كلمة المرور"
+- runFlow:
+    file: ../subflows/pop-from-user-profile.yaml
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "الإعدادات(\\n.*)?"
+- extendedWaitUntil:
+    visible: "المظهر"
+    timeout: 60000
+- tapOn: "داكن"
+- tapOn: "تلقائي"
+- tapOn: "عالي"
+- tapOn: "عادي"
+- assertVisible: "إرسال ملاحظات"
+- runFlow:
+    file: ../subflows/logout-via-menu.yaml

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pinput/pinput.dart';
@@ -140,7 +140,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
             _sending = false;
             _error = error.failure == PhoneOtpLinkFailure.other
                 ? phoneOtpSendFailedMessage
-                : error.message;
+                : error.message; // own text: PhoneOtpLinkException (phone_otp.dart)
           });
           if (error.failure == PhoneOtpLinkFailure.expired) {
             _ticker?.cancel();
@@ -188,7 +188,8 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
       if (!mounted || _finished) return;
       setState(() {
         _confirming = false;
-        _error = error.message;
+        _error =
+            error.message; // own text: PhoneOtpLinkException (phone_otp.dart)
         if (error.failure == PhoneOtpLinkFailure.expired) {
           _secondsLeft = 0;
         }

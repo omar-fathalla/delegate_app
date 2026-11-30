@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/services/review_service.dart';
 import 'package:delegate_app/core/widgets/app_logout_modal.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -7,10 +9,15 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 
 import 'package:delegate_app/main.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/config/theme/color_schemes.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/features/hr/presentation/hr_account_pages.dart';
+import 'package:delegate_app/core/config/app_env.dart';
+import 'package:delegate_app/features/playground/playground_launcher.dart';
 
 class SettingsScreen extends StatelessWidget {
   final Delegate delegate;
@@ -27,21 +34,18 @@ class SettingsScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final isArabic = localeProvider.isArabic;
 
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    // TAS-358: the field delegate logs out from the navigation menu (TAS-350),
+    // so the row is not repeated here. Every staff role that opens this
+    // screen (HR, admin, accountant, marketing, web shells) keeps it.
+    final showLogout = delegate.role != UserRole.delegate;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: showAppBar
           ? AppBar(
-              title: Text(
-                l10n.settings,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              surfaceTintColor: Theme.of(context).colorScheme.surfaceTint,
-              elevation: 0,
-              centerTitle: false,
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: isArabic ? 'رجوع' : 'Back',
+              title: Text(l10n.settings),
+              leading: BackButton(
                 onPressed: () {
                   if (Navigator.of(context).canPop()) {
                     Navigator.of(context).pop();
@@ -52,384 +56,335 @@ class SettingsScreen extends StatelessWidget {
               ),
             )
           : null,
+      // TAS-387 (user review 27 Nov 2026): sections as cards with a title
+      // above each (same as the profile), the appearance choices on the page
+      // itself (no sheet), and the playground's contrast level.
       body: SafeArea(
-        child: Column(
+        child: ListView(
+          key: const Key('settings_list'),
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            TashilSpacing.page,
+            TashilSpacing.sm,
+            TashilSpacing.page,
+            TashilSpacing.xl,
+          ),
           children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest
-                            .withValues(alpha: 0.2),
-                      ),
-                      child: Column(
-                        children: [
-                          _buildSettingsTile(
-                            context: context,
-                            icon: Icons.translate_rounded,
-                            title: l10n.language,
-                            subtitle: isArabic ? l10n.arabic : l10n.english,
-                            onTap: () => _toggleLanguage(context),
-                            trailing: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                isArabic ? 'English' : 'العربية',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onPrimaryContainer,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                            indent: 64,
-                          ),
-                          _buildSettingsTile(
-                            context: context,
-                            icon: Icons.dark_mode_rounded,
-                            title: l10n.darkMode,
-                            subtitle:
-                                context.watch<ThemeCubit>().state.isDarkMode
-                                    ? 'On'
-                                    : 'Off',
-                            trailing: Switch(
-                              value:
-                                  context.watch<ThemeCubit>().state.isDarkMode,
-                              onChanged: (val) =>
-                                  context.read<ThemeCubit>().toggleTheme(),
-                              activeTrackColor: Theme.of(
-                                context,
-                              ).colorScheme.primary.withValues(alpha: 0.5),
-                              activeThumbColor: Theme.of(
-                                context,
-                              ).colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-
-                    // Section: Account
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _buildSectionHeader(context, l10n.account),
-                    ),
-                    const SizedBox(height: 12),
-
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest
-                            .withValues(alpha: 0.2),
-                      ),
-                      child: Column(
-                        children: [
-                          _buildSettingsTile(
-                            context: context,
-                            icon: Icons.privacy_tip_rounded,
-                            title: l10n.privacyPolicy,
-                            onTap: () => context.push('/privacy-policy'),
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                            indent: 64,
-                          ),
-                          _buildSettingsTile(
-                            context: context,
-                            icon: Icons.auto_awesome_rounded,
-                            title: isArabic ? 'ما الجديد؟' : "What's New?",
-                            onTap: () => context.push('/changelog'),
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                            indent: 64,
-                          ),
-                          _buildSettingsTile(
-                            context: context,
-                            icon: Icons.feedback_rounded,
-                            title: isArabic ? 'إرسال مقترح' : 'Submit Feedback',
-                            onTap: () => context.push(
-                              '/submit-feedback',
-                              extra: delegate,
-                            ),
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                            indent: 64,
-                          ),
-                          _buildSettingsTile(
-                            context: context,
-                            icon: Icons.star_rate_rounded,
-                            title: isArabic ? 'تقييم التطبيق على المتجر' : 'Rate Application',
-                            onTap: () => sl<ReviewService>().requestManualReview(),
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                            indent: 64,
-                          ),
-                          _buildSettingsTile(
-                            context: context,
-                            icon: Icons.history_rounded,
-                            title: delegate.role == UserRole.superAdmin
-                                ? (isArabic
-                                    ? 'إدارة المقترحات'
-                                    : 'Manage Feedbacks')
-                                : (isArabic ? 'مقترحاتي' : 'My Feedbacks'),
-                            onTap: () {
-                              if (delegate.role == UserRole.superAdmin) {
-                                context.push('/admin/feedbacks');
-                              } else {
-                                context.push('/my-feedbacks', extra: delegate);
-                              }
-                            },
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                            indent: 64,
-                          ),
-                          if (delegate.role == UserRole.delegate) ...[
-                            _buildSettingsTile(
-                              context: context,
-                              icon: Icons.camera_alt_rounded,
-                              title: isArabic ? 'أذونات التصوير المتاحة' : 'Photo Permissions',
-                              onTap: () => context.push('/photo-permissions/delegate', extra: delegate),
-                            ),
-                            Divider(
-                              height: 1,
-                              color: Theme.of(context).colorScheme.outlineVariant,
-                              indent: 64,
-                            ),
-                          ],
-
-                          _buildSettingsTile(
-                            context: context,
-                            icon: Icons.help_outline_rounded,
-                            title: l10n.helpCenter,
-                            onTap: () {},
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                            indent: 64,
-                          ),
-                          _buildSettingsTile(
-                            context: context,
-                            icon: Icons.logout_rounded,
-                            title: l10n.logout,
-                            iconColor: Theme.of(context).colorScheme.error,
-                            titleColor: Theme.of(context).colorScheme.error,
-                            onTap: () => _showLogoutConfirmation(context),
-                            hideTrailingIcon: true,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest
-                            .withValues(alpha: 0.2),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 16,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isArabic ? 'ألوان التطبيق' : 'App Colors',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
-                              children: AppColorSchemes.seedColors
-                                  .map((c) => _buildColorOption(context, c))
-                                  .toList(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 48),
-                    // Version Text
-                    FutureBuilder<PackageInfo>(
-                      future: PackageInfo.fromPlatform(),
-                      builder: (context, snapshot) {
-                        final version =
-                            snapshot.hasData ? snapshot.data!.version : '...';
-                        return Center(
-                          child: Text(
-                            l10n.version(version),
-                            style: TextStyle(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                              fontSize: 13,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 24),
+            _buildSectionHeader(context, l10n.settingsAppearance),
+            _card([
+              _choice(
+                context,
+                icon: Symbols.translate_rounded,
+                title: l10n.language,
+                child: ButtonGroup<String>(
+                  key: const Key('settings_language'),
+                  variant: ButtonGroupVariant.connected,
+                  expand: true,
+                  selected: {isArabic ? 'ar' : 'en'},
+                  onSelectionChanged: (v) {
+                    if ((v.first == 'ar') != isArabic) {
+                      _toggleLanguage(context);
+                    }
+                  },
+                  items: [
+                    ButtonGroupItem(value: 'ar', label: l10n.arabic),
+                    ButtonGroupItem(value: 'en', label: l10n.english),
                   ],
                 ),
               ),
-            ),
+              _choice(
+                context,
+                icon: Symbols.contrast_rounded,
+                title: l10n.themeModeTitle,
+                child: ButtonGroup<ThemeMode>(
+                  key: const Key('settings_theme_mode'),
+                  variant: ButtonGroupVariant.connected,
+                  expand: true,
+                  selected: {context.watch<ThemeCubit>().state.themeMode},
+                  onSelectionChanged: (v) =>
+                      context.read<ThemeCubit>().setThemeMode(v.first),
+                  items: [
+                    ButtonGroupItem(
+                      value: ThemeMode.system,
+                      label: l10n.settingsAuto,
+                      icon: Symbols.brightness_auto_rounded,
+                    ),
+                    ButtonGroupItem(
+                      value: ThemeMode.light,
+                      label: l10n.themeModeLight,
+                      icon: Symbols.light_mode_rounded,
+                    ),
+                    ButtonGroupItem(
+                      value: ThemeMode.dark,
+                      label: l10n.themeModeDark,
+                      icon: Symbols.dark_mode_rounded,
+                    ),
+                  ],
+                ),
+              ),
+              _choice(
+                context,
+                icon: Symbols.tonality_rounded,
+                title: l10n.settingsContrast,
+                subtitle: l10n.settingsContrastHint,
+                child: ButtonGroup<TashilContrast>(
+                  key: const Key('settings_contrast'),
+                  variant: ButtonGroupVariant.connected,
+                  expand: true,
+                  selected: {context.watch<ThemeCubit>().state.contrast},
+                  onSelectionChanged: (v) =>
+                      context.read<ThemeCubit>().setContrast(v.first),
+                  items: [
+                    ButtonGroupItem(
+                      value: TashilContrast.standard,
+                      label: l10n.settingsContrastStandard,
+                    ),
+                    ButtonGroupItem(
+                      value: TashilContrast.medium,
+                      label: l10n.settingsContrastMedium,
+                    ),
+                    ButtonGroupItem(
+                      value: TashilContrast.high,
+                      label: l10n.settingsContrastHigh,
+                    ),
+                  ],
+                ),
+              ),
+              _choice(
+                context,
+                icon: Symbols.palette_rounded,
+                title: l10n.appColor,
+                subtitle: l10n.settingsColorHint,
+                child: Wrap(
+                  key: const Key('settings_colors'),
+                  spacing: TashilSpacing.sm,
+                  runSpacing: TashilSpacing.sm,
+                  children: AppColorSchemes.seedColors
+                      .map((c) => _buildColorOption(context, c))
+                      .toList(),
+                ),
+              ),
+            ]),
+            const SizedBox(height: TashilSpacing.xl),
+            _buildSectionHeader(context, l10n.settingsGeneral),
+            _card([
+              if (delegate.role == UserRole.delegate)
+                _buildSettingsTile(
+                  context: context,
+                  icon: Symbols.photo_camera_rounded,
+                  title: l10n.offerPhotosTitle,
+                  onTap: () => context.push(
+                    '/photo-permissions/delegate',
+                    extra: delegate,
+                  ),
+                ),
+              _buildSettingsTile(
+                context: context,
+                icon: Symbols.rate_review_rounded,
+                title: l10n.sendFeedback,
+                // Inner page inside the web HR shell (TAS-157).
+                onTap: () => HrAccountPages.openSendFeedback(context, delegate),
+              ),
+              _buildSettingsTile(
+                context: context,
+                icon: Symbols.history_rounded,
+                title: delegate.role == UserRole.superAdmin
+                    ? l10n.manageFeedback
+                    : l10n.myFeedback,
+                onTap: () {
+                  if (delegate.role == UserRole.superAdmin) {
+                    context.push('/admin/feedbacks');
+                  } else {
+                    context.push('/my-feedbacks', extra: delegate);
+                  }
+                },
+              ),
+              // Store rating has no meaning in a browser (TAS-158).
+              if (!WebRuntimePolicy.isWeb)
+                _buildSettingsTile(
+                  context: context,
+                  icon: Symbols.star_rounded,
+                  title: l10n.rateTheApp,
+                  onTap: () => sl<ReviewService>().requestManualReview(),
+                ),
+            ]),
+            const SizedBox(height: TashilSpacing.xl),
+            _buildSectionHeader(context, l10n.settingsAbout),
+            _card([
+              _buildSettingsTile(
+                context: context,
+                icon: Symbols.privacy_tip_rounded,
+                title: l10n.privacyPolicy,
+                onTap: () => context.push('/privacy-policy'),
+              ),
+              // TAS-383: the m3-kit component playground, dev builds only
+              // (never in a store build).
+              if (AppEnv.isDev)
+                _buildSettingsTile(
+                  context: context,
+                  icon: Symbols.widgets_rounded,
+                  title: 'مكونات التصميم (نسخة المطورين)',
+                  onTap: () => PlaygroundLauncher.open(context),
+                ),
+              FutureBuilder<PackageInfo>(
+                future: PackageInfo.fromPlatform(),
+                builder: (context, snapshot) {
+                  final version = snapshot.hasData
+                      ? snapshot.data!.version
+                      : '…';
+                  return ListTile(
+                    key: const Key('settings_version'),
+                    leading: Icon(Symbols.info_rounded, color: cs.primary),
+                    // The web isn't the «مندوب تسهيل» app (TAS-158).
+                    title: Text(
+                      WebRuntimePolicy.isWeb
+                          ? l10n.webVersion(version)
+                          : l10n.version(version),
+                    ),
+                  );
+                },
+              ),
+            ]),
+            if (showLogout) ...[
+              const SizedBox(height: TashilSpacing.xl),
+              _card([
+                ListTile(
+                  key: const Key('settings_logout'),
+                  leading: Icon(Symbols.logout_rounded, color: cs.error),
+                  title: Text(
+                    l10n.logout,
+                    style: tt.bodyLarge?.copyWith(color: cs.error),
+                  ),
+                  onTap: () => _showLogoutConfirmation(context),
+                ),
+              ]),
+            ],
           ],
         ),
+      ),
+    );
+  }
+
+  /// One settings group: a Card.filled of list items with inset dividers.
+  Widget _card(List<Widget> children) => Card.filled(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const Divider(height: 1, indent: TashilSpacing.xxl * 2),
+          children[i],
+        ],
+      ],
+    ),
+  );
+
+  /// A setting chosen on the page itself: icon + title (+ hint) and the
+  /// control under them across the width.
+  Widget _choice(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    required Widget child,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        TashilSpacing.lg,
+        TashilSpacing.md,
+        TashilSpacing.lg,
+        TashilSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: cs.primary),
+              const SizedBox(width: TashilSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: tt.bodyLarge),
+                    if (subtitle != null)
+                      Text(
+                        subtitle,
+                        style: tt.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: TashilSpacing.md),
+          child,
+        ],
       ),
     );
   }
 
   Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 4),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        TashilSpacing.xs,
+        TashilSpacing.sm,
+        TashilSpacing.xs,
+        TashilSpacing.sm,
       ),
+      child: Text(title, style: Theme.of(context).textTheme.titleSmall),
     );
   }
 
+  /// TAS-358 (C-23): an official ListTile (was InkWell + Row).
   Widget _buildSettingsTile({
     required BuildContext context,
     required IconData icon,
     required String title,
     String? subtitle,
-    Widget? trailing,
-    Color? iconColor,
-    Color? titleColor,
     VoidCallback? onTap,
-    bool hideTrailingIcon = false,
   }) {
-    final theme = Theme.of(context);
-    final finalIconColor = iconColor ?? theme.colorScheme.onSurfaceVariant;
-    final finalTitleColor = titleColor ?? theme.colorScheme.onSurface;
-
-    return InkWell(
+    final cs = Theme.of(context).colorScheme;
+    return ListTile(
+      leading: Icon(icon, color: cs.primary),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      // Symbols chevrons mirror in RTL by themselves.
+      trailing: Icon(Symbols.chevron_right_rounded, color: cs.onSurfaceVariant),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Row(
-          children: [
-            Icon(icon, color: finalIconColor, size: 28),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w400,
-                      color: finalTitleColor,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            trailing ??
-                (!hideTrailingIcon
-                    ? Icon(
-                        Icons.chevron_right_rounded,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      )
-                    : const SizedBox.shrink()),
-          ],
-        ),
-      ),
     );
   }
 
+  /// One seed colour (48dp target, tooltip, selected state for screen
+  /// readers). The roles are generated from it (design rule).
   Widget _buildColorOption(BuildContext context, Color color) {
-    final themeCubit = context.watch<ThemeCubit>();
+    final cs = Theme.of(context).colorScheme;
     // ignore: deprecated_member_use
-    final isSelected = themeCubit.state.seedColor.value == color.value;
-
-    return GestureDetector(
-      onTap: () => context.read<ThemeCubit>().setSeedColor(color),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: isSelected
-              ? Border.all(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  width: 3,
-                )
-              : null,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
+    final selected =
+        context.watch<ThemeCubit>().state.seedColor.value ==
+        // ignore: deprecated_member_use
+        color.value;
+    final scheme = ColorScheme.fromSeed(seedColor: color);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: IconButton(
+        tooltip: AppLocalizations.of(context)!.appColor,
+        onPressed: () => context.read<ThemeCubit>().setSeedColor(color),
+        style: IconButton.styleFrom(
+          backgroundColor: scheme.primary,
+          minimumSize: const Size.square(48),
+          side: selected
+              ? BorderSide(color: cs.onSurface, width: 3)
+              : BorderSide.none,
         ),
-        child: isSelected
-            ? Icon(
-                Icons.check_rounded,
-                color: Theme.of(context).colorScheme.onPrimary,
-                size: 24,
-              )
-            : null,
+        icon: Icon(
+          selected ? Symbols.check_rounded : null,
+          color: scheme.onPrimary,
+        ),
       ),
     );
   }

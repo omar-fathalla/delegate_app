@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/marketing_search/presentation/widgets/delegate_result_card.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -62,9 +62,10 @@ void main() {
     expect(find.text('Test Delegate'), findsOneWidget);
     expect(find.text('01234567890'), findsOneWidget);
     expect(find.text('12345678901234'), findsOneWidget);
-    // english localization returns Male, Promoter
+    // english localization returns Male; TAS-434: every delegate is «Delegate» (no supervisor delegate)
     expect(find.text('Male'), findsOneWidget);
-    expect(find.text('Promoter'), findsOneWidget);
+    expect(find.text('Delegate'), findsOneWidget);
+    expect(find.text('Promoter'), findsNothing);
     expect(find.text('Cairo'), findsOneWidget);
     expect(find.text('Test Company'), findsOneWidget);
   });

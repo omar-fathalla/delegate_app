@@ -80,8 +80,25 @@ class AttendanceHistoryLoaded extends AttendanceState {
 class AttendanceError extends AttendanceState {
   final String message;
 
-  const AttendanceError({required this.message});
+  /// TAS-397: the refusal was «outside the branch's geofence», so the screen
+  /// offers «الفرع مكانه غلط؟» next to the message.
+  final bool outsideGeofence;
+
+  /// TAS-451: the delegate message to show instead of [message].
+  final DelegateProblemFailure? problem;
+
+  const AttendanceError({
+    required this.message,
+    this.outsideGeofence = false,
+    this.problem,
+  });
+
+  /// [message] plus the delegate message when [failure] carries one.
+  factory AttendanceError.fromFailure(Failure failure) => AttendanceError(
+    message: failure.message,
+    problem: failure is DelegateProblemFailure ? failure : null,
+  );
 
   @override
-  List<Object> get props => [message];
+  List<Object> get props => [message, outsideGeofence, problem ?? ''];
 }

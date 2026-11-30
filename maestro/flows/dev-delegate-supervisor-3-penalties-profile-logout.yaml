@@ -1,0 +1,49 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-415 / TAS-434 journey 3/3 (seed beta-4): penalties, profile, logout.
+# «مخالفاتي» is the delegate's own record and has no add button: only the
+# company supervisor / HR adds a penalty (user decision 2026-11-28,
+# TAS-424). TAS-434: no "supervisor delegate", so the profile shows the
+# «مندوب» role label, never «مشرف» (user_profile_screen).
+
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "مخالفاتي(\\n.*)?"
+- extendedWaitUntil:
+    visible: "سجل مخالفاتي وغراماتي"
+    timeout: 60000
+- assertVisible: ".*عدد المخالفات.*|عدد المخالفات"
+- assertNotVisible: ".*إضافة جزاء.*"
+- tapOn: "رجوع|Back"
+
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "لائحة المخالفات(\\n.*)?"
+- extendedWaitUntil:
+    visible: ".*لائحة.*"
+    timeout: 60000
+- assertNotVisible: ".*إضافة جزاء.*"
+- tapOn: "رجوع|Back"
+
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "الملف الشخصي(\\n.*)?"
+- extendedWaitUntil:
+    visible: ".*Fake Delegate beta 4.*مندوب.*Fake Company Beta.*"
+    timeout: 60000
+- assertNotVisible: ".*Fake Delegate beta 4.*مشرف.*"
+- assertVisible: "FAKE-BETA-4.*"
+- runFlow:
+    file: ../subflows/pop-from-user-profile.yaml
+
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+- runFlow:
+    file: ../subflows/logout-via-menu.yaml

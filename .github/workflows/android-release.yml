@@ -9,11 +9,18 @@ on:
         type: boolean
         default: false
 
+env:
+  # Public SHA-1 of the upload key reset on 2026-11-22 (TAS-12 / TAS-223). Not a secret.
+  UPLOAD_KEY_SHA1: "DE:FE:6A:AA:16:49:BB:E3:C2:C9:08:18:A2:61:9E:BA:92:B2:01:8A"
+
 permissions:
-  contents: write
+  contents: read
+  actions: write  # needed only to prune old app-release artifacts
 
 jobs:
   build:
+    # Release builds run only from main; dispatching on any other branch skips the job.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -42,74 +49,30 @@ jobs:
           sudo apt-get clean || true
           echo "After cleanup:" && df -h /
 
-      # Delete old artifacts to free up storage quota
-      - name: Delete old artifacts
+      # Fail early unless pubspec's build number (+N) is above the last released one.
+      # The last released versionCode is read from pubspec.yaml at the newest v* tag that does not contain HEAD
+      # (release tags are created on the release SHA after a successful build per docs/release/RELEASE_RUNBOOK.md).
+      - name: Check versionCode was bumped
         run: |
-          # Delete artifacts older than 7 days using GitHub CLI
-          gh api repos/${{ github.repository }}/actions/artifacts \
-            --paginate -q '.artifacts[] | select(.name | startswith("app-release")) | "\(.id)"' \
-            | xargs -I {} gh api --method DELETE repos/${{ github.repository }}/actions/artifacts/{} || true
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      # 0. تحديث رقم البناء (Build Number) في pubspec.yaml تلقائياً
-      - name: Auto-increment Build Number
-        run: |
-          CURRENT_VERSION=$(grep "^version:" pubspec.yaml | sed 's/version: //')
-          VERSION_NAME=$(echo "$CURRENT_VERSION" | cut -d'+' -f1)
-          CURRENT_BUILD=$(echo "$CURRENT_VERSION" | cut -d'+' -f2)
-          
-          # Parse Major, Minor, Patch
-          MAJOR=$(echo "$VERSION_NAME" | cut -d'.' -f1)
-          MINOR=$(echo "$VERSION_NAME" | cut -d'.' -f2)
-          PATCH=$(echo "$VERSION_NAME" | cut -d'.' -f3)
-
-          [ -z "$MAJOR" ] && MAJOR=1
-          [ -z "$MINOR" ] && MINOR=0
-          [ -z "$PATCH" ] && PATCH=0
-
-          # Get commits since last tag
-          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-          if [ -n "$LAST_TAG" ]; then
-            COMMITS=$(git log ${LAST_TAG}..HEAD --oneline)
-          else
-            COMMITS=$(git log --oneline)
+          CURRENT=$(grep -m1 "^version:" pubspec.yaml | sed 's/^version:[[:space:]]*//' | tr -d '\r ')
+          CURRENT_CODE="${CURRENT##*+}"
+          if ! [[ "$CURRENT_CODE" =~ ^[0-9]+$ ]]; then
+            echo "::error::pubspec.yaml version '$CURRENT' has no numeric +N build number"; exit 1
           fi
-          
-          # Determine version bump
-          BUMP="patch"
-          if echo "$COMMITS" | grep -qiE "(BREAKING CHANGE:|^[a-f0-9]+ [a-z]+\!:)"; then
-            BUMP="major"
-          elif echo "$COMMITS" | grep -qiE "^[a-f0-9]+ feat:"; then
-            BUMP="minor"
-          elif echo "$COMMITS" | grep -qiE "^[a-f0-9]+ fix:"; then
-            BUMP="patch"
+          # Ignore tags that already contain HEAD (tagged release, or a re-run / Play upload retry).
+          LAST_TAG=$(git tag -l 'v*' --sort=-v:refname --no-contains HEAD | head -n1)
+          if [ -z "$LAST_TAG" ]; then
+            echo "::error::No v* release tag found; cannot verify versionCode. Tag the last release first."; exit 1
           fi
-          
-          if [ "$BUMP" = "major" ]; then
-            MAJOR=$((MAJOR + 1))
-            MINOR=0
-            PATCH=0
-          elif [ "$BUMP" = "minor" ]; then
-            MINOR=$((MINOR + 1))
-            PATCH=0
-          elif [ "$BUMP" = "patch" ]; then
-            PATCH=$((PATCH + 1))
+          LAST=$(git show "${LAST_TAG}:pubspec.yaml" | grep -m1 "^version:" | sed 's/^version:[[:space:]]*//' | tr -d '\r ')
+          LAST_CODE="${LAST##*+}"
+          if ! [[ "$LAST_CODE" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not read build number from pubspec.yaml at ${LAST_TAG} ('$LAST')"; exit 1
           fi
-          
-          NEW_VERSION_NAME="${MAJOR}.${MINOR}.${PATCH}"
-          NEW_BUILD=$((CURRENT_BUILD + 1))
-          NEW_VERSION="${NEW_VERSION_NAME}+${NEW_BUILD}"
-          
-          sed -i "s/^version: .*/version: ${NEW_VERSION}/" pubspec.yaml
-          
-          echo "Updated version to $NEW_VERSION"
-          
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add pubspec.yaml
-          git commit -m "chore: auto-increment version to $NEW_VERSION [skip ci]"
-          git push
+          echo "Current: $CURRENT (code $CURRENT_CODE). Last release ${LAST_TAG}: $LAST (code $LAST_CODE)"
+          if [ "$CURRENT_CODE" -le "$LAST_CODE" ]; then
+            echo "::error::versionCode $CURRENT_CODE must be greater than $LAST_CODE (released in ${LAST_TAG}). Bump pubspec.yaml in a reviewed PR."; exit 1
+          fi
 
       # 1. إعداد جافا (الإصدار 21 كما هو في إعداداتك)
       - name: Set up JDK 21
@@ -122,7 +85,15 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # TAS-468: same pin as ci.yml; the lock needs Dart >= 3.12.
+          flutter-version: '3.50.1'
           channel: 'stable'
+
+      # TAS-468: flutter_local_notifications 23 builds against compileSdk 37.
+      - name: Install Android SDK platform 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0"
+          test -d "$ANDROID_HOME/platforms/android-37.0" || test -d "$ANDROID_HOME/platforms/android-37"
 
       # 3. جلب المكتبات
       - name: Install dependencies
@@ -136,26 +107,57 @@ jobs:
       - name: Decode Keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > android/app/upload-keystore.jks
-
-      # 6. إنشاء ملف key.properties ديناميكياً
-      - name: Create key.properties
         run: |
-          echo "storePassword=${{ secrets.STORE_PASSWORD }}" > android/key.properties
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/key.properties
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/key.properties
-          echo "storeFile=upload-keystore.jks" >> android/key.properties
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 secret is empty"; exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > android/app/upload-keystore.jks
+          if [ ! -s android/app/upload-keystore.jks ]; then
+            echo "::error::Decoded keystore is empty"; exit 1
+          fi
+
+      # 6. إنشاء ملف key.properties من env بنفس escaping بتاع java.util.Properties (TAS-442)،
+      # عشان أي backslash أو مسافة في الباسورد توصل للـ Gradle زي ما هي. القيم مابتتطبعش.
+      - name: Create key.properties
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: python3 scripts/ci/write_key_properties.py android/key.properties upload-keystore.jks
+
+      # 6b. التأكد إن الـ keystore هو مفتاح الرفع الجديد (TAS-12 / TAS-223): الـ alias فيه
+      # private key بيتفتح بـ KEY_PASSWORD، والبصمة هي المتوقعة. البصمة عامة (شهادة
+      # CN=Tashil Employee، اتسجلت في Play Console)، مش سر. المفتاح القديم 42:52:13:BF… بيفشل هنا.
+      - name: Verify upload key
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          EXPECTED_SHA1: ${{ env.UPLOAD_KEY_SHA1 }}
+        run: java scripts/ci/CheckUploadKey.java android/app/upload-keystore.jks
 
       # 7. بناء نسخة الـ App Bundle الموقعة
       - name: Build AAB
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --flavor prod --dart-define=ENV=prod
+
+      # 7b. الـ AAB الناتج لازم يكون موقّع بمفتاح الرفع نفسه قبل ما يتنشر كـ artifact أو يترفع.
+      - name: Verify AAB signature
+        run: |
+          set -euo pipefail
+          AAB=build/app/outputs/bundle/prodRelease/app-prod-release.aab
+          SHA1=$(keytool -printcert -jarfile "$AAB" | sed -n 's/^[[:space:]]*SHA1:[[:space:]]*//p' | head -n1 | tr -d '[:space:]')
+          if [ "$SHA1" != "$UPLOAD_KEY_SHA1" ]; then
+            echo "::error::AAB is signed with '$SHA1', expected the upload key $UPLOAD_KEY_SHA1"; exit 1
+          fi
+          echo "AAB signed with the upload key: $SHA1"
 
       # 8. رفع الملف الناتج كـ Artifact (لتتمكن من تحميله)
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-release-${{ github.run_number }}
-          path: build/app/outputs/bundle/release/app-release.aab
+          path: build/app/outputs/bundle/prodRelease/app-prod-release.aab
           retention-days: 7
 
       # 9. الرفع لـ Google Play (Internal Testing) بناءً على خيار التشغيل
@@ -165,7 +167,7 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.SERVICE_ACCOUNT_JSON }}
           packageName: com.tashil.delegate
-          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          releaseFiles: build/app/outputs/bundle/prodRelease/app-prod-release.aab
           track: internal
           status: completed
 
@@ -180,73 +182,3 @@ jobs:
             | xargs -I {} gh api --method DELETE repos/${{ github.repository }}/actions/artifacts/{} || true
         env:
           GH_TOKEN: ${{ github.token }}
-
-      # 10. إرسال "ما الجديد؟" تلقائياً للمندوبين عبر Firestore
-      - name: Authenticate with Google Cloud
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.SERVICE_ACCOUNT_JSON }}
-
-      - name: Publish Changelog to Firestore
-        run: |
-          # Get version from pubspec.yaml
-          VERSION=$(grep "^version:" pubspec.yaml | sed 's/version: //' | cut -d'+' -f1 | tr -d '\r\n ' )
-
-          # Get commit messages since last release tag (or last 10 commits)
-          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-          if [ -n "$LAST_TAG" ]; then
-            COMMITS=$(git log ${LAST_TAG}..HEAD --oneline --no-merges --grep="^chore" --invert-grep | head -10)
-          else
-            COMMITS=$(git log --oneline --no-merges --grep="^chore" --invert-grep -10)
-          fi
-
-          # Build highlights array from commit messages
-          HIGHLIGHTS=""
-          while IFS= read -r line; do
-            [ -z "$line" ] && continue
-            # Clean commit message: remove hash and conventional commit prefix
-            MSG=$(echo "$line" | sed 's/^[a-f0-9]* //' | sed 's/^feat[:(][^)]*)*: *//' | sed 's/^fix[:(][^)]*)*: *//' | sed 's/^refactor[:(][^)]*)*: *//' | sed 's/^ *//')
-            [ -z "$MSG" ] && continue
-            # Escape double quotes for JSON
-            MSG=$(echo "$MSG" | sed 's/"/\\"/g')
-            HIGHLIGHTS="${HIGHLIGHTS}{\"stringValue\":\"${MSG}\"},"
-          done <<< "$COMMITS"
-
-          # Remove trailing comma or provide fallback if empty
-          if [ -z "$HIGHLIGHTS" ]; then
-            HIGHLIGHTS="{\"stringValue\":\"تحسينات عامة والأداء\"}"
-          else
-            HIGHLIGHTS=$(echo "$HIGHLIGHTS" | sed 's/,$//')
-          fi
-
-          ACCESS_TOKEN=$(gcloud auth print-access-token)
-          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          DOC_ID="release_${VERSION}_$(date +%s)"
-
-          # Create Firestore document
-          curl --fail-with-body -sS -X POST \
-            "https://firestore.googleapis.com/v1/projects/practice-firebase-72df1/databases/(default)/documents/app_updates?documentId=${DOC_ID}" \
-            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d "{
-              \"fields\": {
-                \"title\": {\"stringValue\": \"تحديث الإصدار ${VERSION}\"},
-                \"titleEn\": {\"stringValue\": \"Version ${VERSION} Update\"},
-                \"description\": {\"stringValue\": \"تم إصدار نسخة جديدة من التطبيق\"},
-                \"descriptionEn\": {\"stringValue\": \"A new version of the app has been released\"},
-                \"highlights\": {\"arrayValue\": {\"values\": [${HIGHLIGHTS}]}},
-                \"highlightsEn\": {\"arrayValue\": {\"values\": [${HIGHLIGHTS}]}},
-                \"version\": {\"stringValue\": \"${VERSION}\"},
-                \"type\": {\"stringValue\": \"feature\"},
-                \"priority\": {\"stringValue\": \"normal\"},
-                \"createdAt\": {\"timestampValue\": \"${TIMESTAMP}\"},
-                \"isActive\": {\"booleanValue\": true}
-              }
-            }"
-
-          echo "Changelog published for version ${VERSION}"
-
-          # Tag this release for future changelog diffs
-          # Use -f to force update if tag already exists
-          git tag -f "v${VERSION}"
-          git push -f origin "v${VERSION}" || true

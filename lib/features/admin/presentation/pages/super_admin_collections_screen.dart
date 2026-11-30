@@ -1,5 +1,6 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
+import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:screenshot/screenshot.dart';
@@ -9,8 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:delegate_app/features/admin/data/collection_transactions_loader.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// صفحة ومنظومة التحصيلات والفواتير الرسمية المعكوسة على الرصيد المتبقي مع الطباعة والمشاركة
 class SuperAdminCollectionsScreen extends StatefulWidget {
   final Delegate delegate;
@@ -285,27 +288,7 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
       // 3. Fetch recorded collection transactions across all months
       List<Map<String, dynamic>> allTransactions = [];
       try {
-        final monthsSnapshot = await firestore.collection('monthly_collections').get();
-        for (final mDoc in monthsSnapshot.docs) {
-          final txSnapshot = await mDoc.reference
-              .collection('transactions')
-              .get();
-
-          for (final doc in txSnapshot.docs) {
-            final d = doc.data();
-            allTransactions.add({
-              'id': doc.id,
-              'periodKey': d['periodKey'] ?? mDoc.id,
-              ...d,
-            });
-          }
-        }
-
-        allTransactions.sort((a, b) {
-          final aTime = (a['createdAt'] as Timestamp?)?.toDate() ?? DateTime(2000);
-          final bTime = (b['createdAt'] as Timestamp?)?.toDate() ?? DateTime(2000);
-          return bTime.compareTo(aTime); // Latest first
-        });
+        allTransactions = await loadAllCollectionTransactions(firestore);
       } catch (e) {
         debugPrint('Transactions fetch notice: $e');
       }
@@ -960,12 +943,7 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
                         setAmt;
 
                     if (recQty <= 0 && recAmt <= 0 && adQty <= 0 && adAmt <= 0 && evQty <= 0 && evAmt <= 0 && setAmt <= 0 && totalAmt <= 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: const Text('Please enter at least one collection quantity or amount.'),
-                          backgroundColor: dialogColorScheme.error,
-                        ),
-                      );
+                      showTashilSnackBar(context, 'Please enter at least one collection quantity or amount.');
                       return;
                     }
 
@@ -1002,27 +980,16 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
 
                       if (mounted) {
                         nav.pop();
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Recorded collection of ${_formatCurrency(totalAmt)}'
+                        showTashilSnackBarOn(messenger, 'Recorded collection of ${_formatCurrency(totalAmt)}'
                               '${recQty > 0 ? ' ($recQty receipts)' : ''}'
                               '${adQty > 0 ? ' ($adQty ad companies)' : ''}'
                               '${evQty > 0 ? ' ($evQty events analytics)' : ''}'
-                              '${setAmt > 0 ? ' (settlement: ${_formatAmountOnly(setAmt)} EGP)' : ''}.',
-                            ),
-                          ),
-                        );
+                              '${setAmt > 0 ? ' (settlement: ${_formatAmountOnly(setAmt)} EGP)' : ''}.');
                         _fetchBillingAndCollectionsData();
                       }
                     } catch (e) {
                       if (mounted) {
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text('Error saving collection: $e'),
-                            backgroundColor: dialogColorScheme.error,
-                          ),
-                        );
+                        showTashilSnackBarOn(messenger, 'Error saving collection: $e');
                       }
                     }
                   },
@@ -1131,21 +1098,12 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
             .delete();
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Invoice deleted and balances restored.'),
-            ),
-          );
+          showTashilSnackBar(context, 'Invoice deleted and balances restored.');
           _fetchBillingAndCollectionsData();
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error deleting invoice: $e'),
-              backgroundColor: colorScheme.error,
-            ),
-          );
+          showTashilSnackBar(context, 'Error deleting invoice: $e');
         }
       }
     }
@@ -1161,20 +1119,7 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
 
       if (imageBytes == null) return;
 
-      final pdf = pw.Document();
-      final image = pw.MemoryImage(imageBytes);
-
-      pdf.addPage(
-        pw.Page(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(20),
-          build: (pw.Context context) {
-            return pw.Center(
-              child: pw.Image(image, fit: pw.BoxFit.contain),
-            );
-          },
-        ),
-      );
+      final pdf = buildInvoicePdf(imageBytes);
 
       final periodStr = DateFormat('yyyy-MM').format(_selectedPeriod);
       final docName = 'Invoice_${_showRemainingInvoice ? 'Remaining' : 'Total'}_$periodStr.pdf';
@@ -1185,12 +1130,7 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error printing invoice: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, 'Error printing invoice: $e');
       }
     }
   }
@@ -1220,12 +1160,7 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error sharing invoice: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, 'Error sharing invoice: $e');
       }
     }
   }
@@ -3146,4 +3081,24 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
       ),
     );
   }
+}
+
+/// One A4 page with the captured invoice image, for [Printing.layoutPdf].
+/// Kept top-level so the pdf / image packages can be tested without a
+/// printer (TAS-375).
+pw.Document buildInvoicePdf(Uint8List pngBytes) {
+  final pdf = pw.Document();
+  final image = pw.MemoryImage(pngBytes);
+  pdf.addPage(
+    pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(20),
+      build: (pw.Context context) {
+        return pw.Center(
+          child: pw.Image(image, fit: pw.BoxFit.contain),
+        );
+      },
+    ),
+  );
+  return pdf;
 }

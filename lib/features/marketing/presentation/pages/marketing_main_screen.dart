@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -156,7 +156,12 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
                 setState(() => _currentIndex = tabIndex);
               },
             ),
-            BranchHomeScreen(marketingUser: delegate),
+            // Index 1 of this list; its live listener runs only while the
+            // tab is selected (TAS-231).
+            BranchHomeScreen(
+              marketingUser: delegate,
+              isActive: _currentIndex == 1,
+            ),
             BlocProvider(
               create: (_) => di.sl<PhotoPermissionBloc>(),
               child: MarketingPermissionsScreen(marketingDelegate: delegate),
@@ -281,7 +286,11 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           ),
         ],
       ),
-      body: M3FadeThroughIndexedStack(index: _currentIndex, children: screens),
+      body: M3FadeThroughIndexedStack(
+        index: _currentIndex,
+        lazy: true,
+        children: screens,
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainer,

@@ -59,18 +59,6 @@ class MockAdminRemoteDataSource implements AdminRemoteDataSource {
   }
 
   @override
-  Future<void> sendActivationEmail({
-    required String email,
-    required String phoneNumber,
-    required String temporaryPassword,
-    required String displayName,
-    String? role,
-    String? companyName,
-  }) {
-    throw UnimplementedError();
-  }
-
-  @override
   Future<List<Map<String, dynamic>>> getCompaniesForOrg(
     String organizationUID,
   ) {
@@ -100,10 +88,14 @@ class MockAdminRemoteDataSource implements AdminRemoteDataSource {
   @override
   Future<List<DelegateModel>> getCompanyDelegates(
     String organizationUID,
-    String companyUID,
-  ) {
+    String companyUID, {
+    String preferOrganizationUID = '',
+  }) {
     throw UnimplementedError();
   }
+
+  @override
+  String? get lastDelegatesWarning => null;
 
   @override
   Future<int> getTodayCheckedInCount(String organizationId, String companyId) {
@@ -124,7 +116,10 @@ class MockAdminRemoteDataSource implements AdminRemoteDataSource {
 class MockManageMarketingRemoteDataSource
     implements ManageMarketingRemoteDataSource {
   @override
-  Future<List<AdminUserModel>> getMarketingEmployees() {
+  Future<List<AdminUserModel>> getMarketingEmployees({
+    String companyUID = '',
+    String organizationUID = '',
+  }) {
     throw UnimplementedError();
   }
 

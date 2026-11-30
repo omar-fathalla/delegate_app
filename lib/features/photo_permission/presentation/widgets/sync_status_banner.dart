@@ -1,4 +1,7 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/core/widgets/app_loading_indicator.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -54,8 +57,8 @@ class SyncStatusBanner extends StatelessWidget {
                     Expanded(
                       child: Text(
                         syncState.totalToSync > 0
-                            ? 'جاري مزامنة ورفع الصور (${syncState.syncedCount} من ${syncState.totalToSync})...'
-                            : 'جاري مزامنة الصور المتبقية مع السيرفر...',
+                            ? AppLocalizations.of(context)!.syncingPhotosXofY(syncState.syncedCount, syncState.totalToSync)
+                            : AppLocalizations.of(context)!.syncingRemainingPhotos,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -115,7 +118,7 @@ class SyncStatusBanner extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'توجد (${syncState.pendingCount}) صور محفوظة على الهاتف',
+                      AppLocalizations.of(context)!.photosSavedOnPhone(syncState.pendingCount),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
@@ -124,7 +127,10 @@ class SyncStatusBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'في انتظار رفعها للسيرفر فور الاتصال بالشبكة',
+                      // TAS-369: rows past the attempt limit wait for a tap.
+                      syncState.failedCount > 0
+                          ? AppLocalizations.of(context)!.photoSyncFailedRetry(syncState.failedCount)
+                          : AppLocalizations.of(context)!.waitingToUpload,
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.amber.shade900.withValues(alpha: 0.8),
@@ -136,7 +142,10 @@ class SyncStatusBanner extends StatelessWidget {
               const SizedBox(width: 8),
               FilledButton.tonal(
                 onPressed: () {
-                  syncManager.syncPendingPhotos();
+                  // TAS-649: neither future is awaited here.
+                  unawaited(syncState.failedCount > 0
+                      ? syncManager.retryFailed()
+                      : syncManager.requestSync());
                 },
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.amber.shade200,
@@ -148,13 +157,13 @@ class SyncStatusBanner extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.sync_rounded, size: 16),
                     SizedBox(width: 4),
                     Text(
-                      'مزامنة الآن',
+                      AppLocalizations.of(context)!.syncNow,
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ],

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,12 +32,14 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
   @override
   Future<void> cacheDelegateData(DelegateModel delegate) async {
+    // TAS-548: a chain switch or a profile edit is the current user too.
+    CurrentSession.set(delegate);
     try {
       final jsonMap = delegate.toLocalJson();
       final jsonString = json.encode(jsonMap);
       await sharedPreferences.setString(cachedDelegateKey, jsonString);
     } catch (e) {
-      throw CacheFailure('فشل في حفظ البيانات محلياً: $e');
+      throw const CacheFailure('فشل في حفظ البيانات محلياً');
     }
   }
 
@@ -59,7 +62,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
       final jsonString = json.encode(jsonList);
       await sharedPreferences.setString(cachedAllDelegatesKey, jsonString);
     } catch (e) {
-      throw CacheFailure('فشل في حفظ بيانات المنظمات: $e');
+      throw const CacheFailure('فشل في حفظ بيانات المنظمات');
     }
   }
 
@@ -84,13 +87,14 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
   @override
   Future<void> clearCachedData() async {
+    CurrentSession.clear();
     // 1. مسح المفاتيح الأساسية لبيانات المندوب والمنظمات
     await sharedPreferences.remove(cachedDelegateKey);
     await sharedPreferences.remove(cachedAllDelegatesKey);
 
     // 2. مسح شامل لكافة الكاشات والبيانات المرتبطة بالمستخدم والجلسة السابقة
     // مع الإبقاء الصارم على معرّف الجهاز الثابت (persistent_app_device_uuid)
-    // وإعدادات التطبيق العامة (الثيم، اللغة، إصدار سجل التغييرات)
+    // وإعدادات التطبيق العامة (الثيم، اللغة، وحالة طلب تقييم التطبيق)
     final allKeys = sharedPreferences.getKeys();
     final keysToRemove = <String>[];
 
@@ -101,7 +105,6 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
       if (key == 'persistent_app_device_uuid' ||
           key == 'app_theme_mode' ||
           key == 'locale_code' ||
-          key == 'last_seen_changelog_build' ||
           key.startsWith('review_service_')) {
         continue;
       }
@@ -110,7 +113,10 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
       if (key.startsWith('cachedAttendance') ||
           key.startsWith('cached_attendance') ||
           key.startsWith('activeAttendance') ||
-          key.startsWith('cachedOfflineQueue') ||
+          // TAS-363: the old single-device queue key (never filled). The
+          // per-delegate queue `offline_attendance_queue_v1_*` is kept on
+          // logout on purpose: it is sent at the same delegate's next login.
+          key == 'cachedOfflineAttendanceQueue' ||
           key.startsWith('cached_penalties') ||
           key.startsWith('cached_leaves') ||
           key.startsWith('cached_recent_photos') ||
@@ -127,6 +133,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
           key.startsWith('active_branch_') ||
           key.startsWith('cached_due_receipts_') ||
           key.startsWith('billing_') ||
+          // TAS-591: the company payment history cache.
+          key.startsWith('company_payment_history_') ||
           key.startsWith('company_penalties_') ||
           key.startsWith('pinned_violation_') ||
           key.startsWith('selected_departments_')) {

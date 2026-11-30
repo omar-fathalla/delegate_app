@@ -1,5 +1,7 @@
+import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
 import 'dart:async';
 import 'package:battery_plus/battery_plus.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
@@ -59,6 +61,7 @@ class DelegateTrackingEngine {
     required String delegateId,
     Duration interval = const Duration(minutes: 5),
   }) async {
+    if (!WebRuntimePolicy.liveTrackingEnabled) return;
     if (_isTracking && _activeDelegateId == delegateId) return;
 
     _activeDelegateId = delegateId;
@@ -114,6 +117,12 @@ class DelegateTrackingEngine {
         debugPrint(
             '⚠️ [DelegateTrackingEngine] Remote config subscription error: $err');
       });
+      // TAS-76: logout cancels it with the other session listeners.
+      final sub = _remoteConfigSubscription;
+      if (sub != null) {
+        FirestoreSessionSubscriptions.instance
+            .register('tracking_remote_config', sub);
+      }
     } catch (e) {
       debugPrint('⚠️ [DelegateTrackingEngine] Failed to listen to remote config: $e');
     }
@@ -138,6 +147,11 @@ class DelegateTrackingEngine {
           accuracy: LocationAccuracy.high,
           distanceFilter: 15, // إرسال تحديث عند التحرك 15 متراً
           intervalDuration: const Duration(seconds: 25),
+          // TAS-364 (user decision 2026-11-26, message 4.1): a foreground
+          // service with a fixed notification for the whole shift, so the
+          // location keeps updating with the screen off. Started while the
+          // app is open (check-in), so no ACCESS_BACKGROUND_LOCATION.
+          foregroundNotificationConfig: trackingForegroundNotification(),
         );
       } else if (defaultTargetPlatform == TargetPlatform.iOS) {
         locationSettings = AppleSettings(
@@ -285,3 +299,14 @@ class DelegateTrackingEngine {
     _lastPingTime = null;
   }
 }
+
+/// TAS-364: the shift notification (message 4.1 in
+/// USER-SCENARIOS/01-delegate-messages.md). Shown while tracking runs and
+/// removed when the session stops (check-out or logout).
+ForegroundNotificationConfig trackingForegroundNotification() =>
+    const ForegroundNotificationConfig(
+      notificationTitle: 'تسهيل: الشيفت شغال',
+      notificationText: 'موقعك بيتسجل لحد الانصراف',
+      enableWakeLock: true,
+      setOngoing: true,
+    );

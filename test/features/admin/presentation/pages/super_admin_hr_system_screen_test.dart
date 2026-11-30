@@ -1,7 +1,12 @@
 import 'package:delegate_app/features/admin/presentation/pages/super_admin_hr_system_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 void main() {
   late Delegate tSuperAdmin;
@@ -45,6 +50,14 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: SuperAdminHRSystemScreen(delegate: tSuperAdmin),
@@ -58,7 +71,8 @@ void main() {
 
     // Verify 5 HR modules
     expect(find.text('سجل الحضور والانصراف'), findsOneWidget);
-    expect(find.text('Live Tracking'), findsOneWidget);
+    // TAS-433: the title comes from l10n (liveTrackingTitle).
+    expect(find.text('التتبع المباشر'), findsOneWidget);
     expect(find.text('طلبات الإجازات والأعذار'), findsOneWidget);
     expect(find.text('مسير الرواتب والعمولات'), findsOneWidget);
     expect(find.text('سجل تعديلات الحضور والانصراف'), findsOneWidget);

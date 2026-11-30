@@ -1,0 +1,138 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 11: everything in profile, settings, feedback,
+# org switch and the logout dialog that journey 5 does not touch. Nothing
+# is sent outside the app: the phone-change sheet is closed before a code
+# is sent, the password dialog is cancelled.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+# ── Profile ───────────────────────────────────────────────────────────
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "الملف الشخصي(\\n.*)?"
+- extendedWaitUntil:
+    visible: "الملف الشخصي"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "نسخ"
+    commands:
+      - tapOn: "نسخ"
+- runFlow:
+    when:
+      visible: "إظهار الرقم"
+    commands:
+      - tapOn: "إظهار الرقم"
+- tapOn: "الصورة الشخصية"
+- extendedWaitUntil:
+    visible: "التقط صورة بالكاميرا"
+    timeout: 10000
+- pressKey: back
+- runFlow:
+    when:
+      visible: ".*تغيير كلمة المرور.*"
+    commands:
+      - tapOn: ".*تغيير كلمة المرور.*"
+      - tapOn: "إلغاء"
+- runFlow:
+    file: ../subflows/pop-from-user-profile.yaml
+
+# ── Settings: language, theme, contrast, my feedback ──────────────────
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "الإعدادات(\\n.*)?"
+- extendedWaitUntil:
+    visible: "الإعدادات"
+    timeout: 60000
+- tapOn: "English"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 15000
+- tapOn: "العربية"
+- extendedWaitUntil:
+    visible: "الإعدادات"
+    timeout: 15000
+- tapOn: "داكن"
+- tapOn: "فاتح"
+- tapOn: "تلقائي"
+- tapOn: "عالي"
+- tapOn: "عادي"
+- scrollUntilVisible:
+    element: "ملاحظاتي"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "ملاحظاتي"
+- extendedWaitUntil:
+    visible: "ملاحظاتي"
+    timeout: 15000
+- tapOn: "رجوع|Back"
+
+# Send feedback (one fake feedback doc per run).
+- scrollUntilVisible:
+    element: "إرسال ملاحظات"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "إرسال ملاحظات"
+- tapOn: "استفسار عام"
+- tapOn: "رسالتك.*|اكتب ملاحظتك"
+- inputText: "Maestro TAS-410 feedback test"
+- pressKey: back
+- scrollUntilVisible:
+    element: "إرسال"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "إرسال"
+- extendedWaitUntil:
+    notVisible: "استفسار عام"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "رجوع|Back"
+    commands:
+      - tapOn: "رجوع|Back"
+
+# ── Org switch: to another chain and back ─────────────────────────────
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "تبديل المنظمة(\\n.*)?"
+- tapOn: ".*سلسلة تجريبية للربط.*"
+- extendedWaitUntil:
+    visible: ".*تم التبديل إلى.*|الرئيسية(\\n.*)?"
+    timeout: 30000
+# TAS-611: a picked chain always shows «تم التبديل إلى» (main_screen.dart
+# _switchToOrganization); it stays (TAS-593), so close it by id. The subflow
+# waits up to 60s for it, so no race with «الرئيسية» showing first.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم التبديل إلى.*"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "تبديل المنظمة(\\n.*)?"
+- tapOn: ".*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}.*"
+# TAS-611 review 3: switching back shows «تم التبديل إلى» again; close it too.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم التبديل إلى.*"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+
+# ── Logout dialog: cancel ─────────────────────────────────────────────
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "تسجيل الخروج(\\n.*)?"
+- extendedWaitUntil:
+    visible:
+      id: "tashil_logout_confirm_button"
+    timeout: 15000
+- tapOn: "إلغاء|استنى"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml

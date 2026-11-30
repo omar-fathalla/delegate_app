@@ -28,10 +28,48 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     on<LoadDelegatePenaltiesEvent>(_onLoadDelegatePenalties);
     on<LoadCompanyPenaltiesEvent>(_onLoadCompanyPenalties);
     on<LoadAllPenaltiesEvent>(_onLoadAllPenalties);
+    on<LoadOwnPenaltiesEvent>(_onLoadOwnPenalties);
     on<CreatePenaltyRequestedEvent>(_onCreatePenaltyRequested);
     on<UpdatePenaltyRequestedEvent>(_onUpdatePenaltyRequested);
     on<UpdatePenaltyStatusEvent>(_onUpdatePenaltyStatus);
     on<DeletePenaltyEvent>(_onDeletePenalty);
+    on<RespondToPenaltyEvent>(_onRespondToPenalty);
+  }
+
+  /// TAS-365: messages 8.2 / 8.4 in USER-SCENARIOS/01-delegate-messages.md.
+  static String respondSuccessMessage(PenaltyResponseAction action) {
+    switch (action) {
+      case PenaltyResponseAction.acknowledge:
+        return 'تمام، اتسجل إنك اطلعت على الجزاء.';
+      case PenaltyResponseAction.dispute:
+        return 'اعتراضك اتبعت: الجزاء مش هيتخصم لحد ما الإدارة ترد.';
+      case PenaltyResponseAction.upholdDispute:
+        return 'اتسجل القرار: الجزاء هيتخصم في مرتب الشهر ده، والمندوب هيوصله إشعار.';
+      case PenaltyResponseAction.cancelPenalty:
+        return 'اتسجل القرار: الجزاء اتلغى، والمندوب هيوصله إشعار.';
+    }
+  }
+
+  Future<void> _onRespondToPenalty(
+    RespondToPenaltyEvent event,
+    Emitter<PenaltyState> emit,
+  ) async {
+    final (action, decision) = switch (event.action) {
+      PenaltyResponseAction.acknowledge => ('acknowledge', null),
+      PenaltyResponseAction.dispute => ('dispute', null),
+      PenaltyResponseAction.upholdDispute => ('resolve', 'uphold'),
+      PenaltyResponseAction.cancelPenalty => ('resolve', 'cancel'),
+    };
+    final result = await repository.respondToPenalty(
+      penaltyId: event.penaltyId,
+      action: action,
+      reason: event.reason,
+      decision: decision,
+    );
+    result.fold(
+      (failure) => emit(PenaltyActionFailedState(failure.message)),
+      (_) => emit(PenaltyActionSuccessState(respondSuccessMessage(event.action))),
+    );
   }
 
   Future<void> _onLoadDelegatePenalties(
@@ -82,7 +120,10 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     Emitter<PenaltyState> emit,
   ) async {
     emit(PenaltyLoadingState());
-    final result = await getCompanyPenaltiesUseCase(event.companyId);
+    final result = await getCompanyPenaltiesUseCase(
+      event.companyId,
+      organizationId: event.organizationId,
+    );
 
     result.fold(
       (failure) => emit(PenaltyErrorState(failure.message)),
@@ -139,6 +180,41 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     );
   }
 
+  Future<void> _onLoadOwnPenalties(
+    LoadOwnPenaltiesEvent event,
+    Emitter<PenaltyState> emit,
+  ) async {
+    emit(PenaltyLoadingState());
+    final result = await repository.getOwnPenalties(
+      uid: event.user.uid,
+      companyId: event.user.companyUID,
+      phoneNumber: event.user.phoneNumber,
+    );
+
+    result.fold(
+      (failure) => emit(PenaltyErrorState(failure.message)),
+      (penalties) {
+        double totalFine = 0.0;
+        double deductedFine = 0.0;
+        for (var p in penalties) {
+          if (p.status != PenaltyStatus.cancelled) {
+            totalFine += p.fineAmount;
+          }
+          if (p.status == PenaltyStatus.deducted) {
+            deductedFine += p.fineAmount;
+          }
+        }
+        emit(
+          PenaltyLoadedState(
+            penalties: penalties,
+            totalFineAmount: totalFine,
+            deductedAmount: deductedFine,
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _onCreatePenaltyRequested(
     CreatePenaltyRequestedEvent event,
     Emitter<PenaltyState> emit,
@@ -152,6 +228,7 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
         final uploadRes = await repository.uploadEvidenceFile(
           file: file,
           penaltyId: event.penalty.penaltyId,
+          companyId: event.penalty.companyId,
         );
         uploadRes.fold(
           (_) {}, // ignore error or continue
@@ -163,6 +240,7 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
         penaltyId: event.penalty.penaltyId,
         companyId: event.penalty.companyId,
         companyName: event.penalty.companyName,
+        organizationId: event.penalty.organizationId,
         branchId: event.penalty.branchId,
         branchName: event.penalty.branchName,
         createdById: event.penalty.createdById,
@@ -205,6 +283,7 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
         final uploadRes = await repository.uploadEvidenceFile(
           file: file,
           penaltyId: event.penalty.penaltyId,
+          companyId: event.penalty.companyId,
         );
         uploadRes.fold(
           (_) {},
@@ -216,6 +295,7 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
         penaltyId: event.penalty.penaltyId,
         companyId: event.penalty.companyId,
         companyName: event.penalty.companyName,
+        organizationId: event.penalty.organizationId,
         branchId: event.penalty.branchId,
         branchName: event.penalty.branchName,
         createdById: event.penalty.createdById,

@@ -1,0 +1,491 @@
+/**
+ * End-to-end delegate login on the emulators (auth + firestore), project
+ * demo-tashil-e2e. The real delegateLoginV2 handler from functions/lib runs
+ * in-process via its v1 callable .run() (the functions emulator's admin proxy
+ * drops admin.firestore.FieldValue, an emulator-only artifact), against the
+ * Auth and Firestore emulators. Proves P0 does not change delegate login:
+ *   delegateLoginV2 (phone + national ID) -> signInWithCustomToken ->
+ *   the real 1.14.3 collectionGroup('delegates').where(phoneNumber, whereIn, variants) query
+ *   -> direct get of own doc. Fake data only.
+ */
+const {test, before, after} = require("node:test");
+const assert = require("node:assert/strict");
+// Same firebase-admin instance the function uses.
+const admin = require("../../functions/node_modules/firebase-admin");
+const {initializeApp, deleteApp} = require("firebase/app");
+const {getAuth, connectAuthEmulator, signInWithCustomToken, signInAnonymously, signOut} = require("firebase/auth");
+const {getFirestore, connectFirestoreEmulator, collectionGroup, query, where, getDocs, doc, getDoc, updateDoc} = require("firebase/firestore");
+
+const PROJECT = process.env.GCLOUD_PROJECT || "demo-tashil-e2e";
+const PHONE = "01011112222";
+const NID = "29001011234567";
+
+// Verbatim port of 1.14.3 (abb1cb1) egyptianPhoneVariants.
+function egyptianPhoneVariants(p) {
+  const v = new Set([p]);
+  if (p.startsWith("0") && p.length === 11) {
+    const w = p.substring(1);
+    v.add(w); v.add("20" + w); v.add("+20" + w); v.add("0020" + w); v.add("+2" + p); v.add("002" + p);
+  }
+  return [...v];
+}
+
+let app; let auth; let db; let fnExports;
+before(async () => {
+  // functions/lib/index.js calls admin.initializeApp() with the emulator env.
+  fnExports = require("../../functions/lib/index.js");
+  const fs = admin.firestore();
+  await fs.doc("organizations/o1").set({name: "O1"});
+  await fs.doc("organizations/o1/companies/c1").set({name: "C1"});
+  await fs.doc("organizations/o1/companies/c1/delegates/e2e-del").set({
+    phoneNumber: PHONE, nationalityID: NID, organizationUID: "o1", companyUID: "c1",
+    status: "active", fullName: "E2E Fake Delegate",
+  });
+  await fs.doc("organizations/o1/companies/c1/delegates/e2e-other").set({
+    phoneNumber: "01099990000", nationalityID: "29001019999999", organizationUID: "o1", companyUID: "c1", status: "active",
+  });
+  app = initializeApp({projectId: PROJECT, apiKey: "fake-api-key"}, "e2e");
+  auth = getAuth(app);
+  connectAuthEmulator(auth, "http://" + process.env.FIREBASE_AUTH_EMULATOR_HOST.replace(/^localhost:/, "127.0.0.1:"), {disableWarnings: true});
+  db = getFirestore(app);
+  const [h0, p] = process.env.FIRESTORE_EMULATOR_HOST.split(":");
+  const h = h0 === "localhost" ? "127.0.0.1" : h0;
+  connectFirestoreEmulator(db, h, Number(p));
+});
+after(async () => {
+  await signOut(auth).catch(() => {});
+  await deleteApp(app);
+  await Promise.all(admin.apps.map((a) => a && a.delete()));
+});
+
+async function callLogin(payload) {
+  try {
+    const result = await fnExports.delegateLoginV2.run(payload, {rawRequest: {headers: {"x-forwarded-for": "127.0.0.1"}}});
+    return {status: 200, body: {result}};
+  } catch (e) {
+    return {status: 400, body: {error: {
+      status: e.code,
+      reason: e.details && e.details.reason,
+      inactiveReason: e.details && e.details.inactiveReason,
+      details: e.details,
+    }}};
+  }
+}
+
+test("anonymous client cannot read delegates (1.14.1 path is closed)", async () => {
+  await signInAnonymously(auth);
+  await assert.rejects(getDocs(query(collectionGroup(db, "delegates"), where("phoneNumber", "in", egyptianPhoneVariants(PHONE)))));
+  await signOut(auth);
+});
+
+test("delegateLoginV2 -> custom token -> 1.14.3 self-read query and own doc get", async () => {
+  const r = await callLogin({phone: PHONE, nationalId: NID, deviceId: "e2e-device-0001", deviceModel: "E2E"});
+  assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 200));
+  assert.ok(r.body.result && typeof r.body.result.token === "string");
+  assert.deepEqual(r.body.result.delegateIds, ["e2e-del"]);
+  const cred = await signInWithCustomToken(auth, r.body.result.token);
+  const tok = await cred.user.getIdTokenResult();
+  assert.equal(tok.claims.role, "delegate");
+
+  const snap = await getDocs(query(collectionGroup(db, "delegates"), where("phoneNumber", "in", egyptianPhoneVariants(PHONE))));
+  assert.equal(snap.size, 1);
+  assert.equal(snap.docs[0].id, "e2e-del");
+  const own = await getDoc(doc(db, "organizations/o1/companies/c1/delegates/e2e-del"));
+  assert.ok(own.exists());
+  // Not someone else's, and not the login fields.
+  await assert.rejects(getDocs(query(collectionGroup(db, "delegates"), where("phoneNumber", "in", ["01099990000"]))));
+  await assert.rejects(updateDoc(doc(db, "organizations/o1/companies/c1/delegates/e2e-del"), {nationalityID: "1"}));
+  await signOut(auth);
+});
+
+test("TAS-450: a pending delegate gets inactiveReason pending_review; wrong ID gets none", async () => {
+  const fs = admin.firestore();
+  const phone = "01044443333";
+  const nid = "29004443332211";
+  await fs.doc("organizations/o7/companies/c7").set({name: "C7"});
+  await fs.doc("organizations/o7/companies/c7/delegates/e2e-pending-450").set({
+    phoneNumber: phone,
+    nationalityID: nid,
+    organizationUID: "o7",
+    companyUID: "c7",
+    status: "pending",
+    fullName: "Pending 450",
+  });
+  const pending = await callLogin({phone, nationalId: nid, deviceId: "e2e-device-450", deviceModel: "E2E"});
+  assert.equal(pending.body.error && pending.body.error.reason, "account_inactive");
+  assert.equal(pending.body.error.inactiveReason, "pending_review");
+
+  const wrong = await callLogin({phone, nationalId: "29009999999999", deviceId: "e2e-device-450", deviceModel: "E2E"});
+  assert.equal(wrong.body.error && wrong.body.error.reason, "bad_credentials");
+  assert.equal(wrong.body.error.inactiveReason, undefined);
+});
+
+test("TAS-457: a delegate on a new device gets the company supervisor's phone", async () => {
+  const fs = admin.firestore();
+  const phone = "01022221111";
+  const nid = "29002221110099";
+  await fs.doc("organizations/o8/companies/c8").set({name: "C8"});
+  await fs.doc("organizations/o8/companies/c8/delegates/e2e-457").set({
+    phoneNumber: phone,
+    nationalityID: nid,
+    organizationUID: "o8",
+    companyUID: "c8",
+    status: "active",
+    fullName: "Delegate 457",
+  });
+  await fs.doc("users/e2e-457-hr").set({role: "company-hr", companyId: "c8", phone: "01099990000", fullName: "HR 457", createdAt: 200});
+  await fs.doc("users/e2e-457-sup").set({role: "companySupervisor", companyUID: "c8", phoneNumber: "01088880000", fullName: "Sup 457", createdAt: 100});
+  await fs.doc("users/e2e-457-chain").set({role: "organization_admin", companyUID: "c8", phoneNumber: "01077770000", createdAt: 1});
+  await fs.doc("users/e2e-457-other").set({role: "supervisor", companyUID: "c9", phoneNumber: "01066660000", createdAt: 1});
+  // Grok review: 60 delegates in users for the same company must not hide
+  // the supervisor behind the lookup limit.
+  const batch = fs.batch();
+  for (let i = 0; i < 60; i++) {
+    batch.set(fs.doc(`users/e2e-457-del-${String(i).padStart(2, "0")}`), {
+      role: "delegate", companyUID: "c8", phoneNumber: `0105555${String(i).padStart(4, "0")}`, createdAt: 0,
+    });
+  }
+  await batch.commit();
+
+  const first = await callLogin({phone, nationalId: nid, deviceId: "e2e-457-device-A", deviceModel: "E2E"});
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  const second = await callLogin({phone, nationalId: nid, deviceId: "e2e-457-device-B", deviceModel: "E2E"});
+  assert.equal(second.body.error && second.body.error.reason, "device_mismatch");
+  assert.equal(second.body.error.details.supervisorPhone, "01088880000");
+  assert.equal(second.body.error.details.supervisorName, "Sup 457");
+});
+
+test("wrong national ID is refused by delegateLoginV2", async () => {
+  const r = await callLogin({phone: "01099990000", nationalId: "29001010000000", deviceId: "e2e-device-0002"});
+  assert.notEqual(r.status, 200);
+});
+
+test("cross-company suspended profile blocks delegateLoginV2 for entire identity", async () => {
+  const fs = admin.firestore();
+  const crossPhone = "01077776666";
+  const crossNid = "29007776655443";
+  await fs.doc("organizations/o1/companies/c2").set({name: "C2"});
+  await fs.doc("organizations/o1/companies/c2/delegates/e2e-cross-active").set({
+    phoneNumber: crossPhone,
+    nationalityID: crossNid,
+    organizationUID: "o1",
+    companyUID: "c2",
+    status: "active",
+    fullName: "Cross Active",
+  });
+  await fs.doc("organizations/o2/companies/c9").set({name: "C9"});
+  await fs.doc("organizations/o2/companies/c9/delegates/e2e-cross-suspended").set({
+    phoneNumber: crossPhone,
+    nationalityID: crossNid,
+    organizationUID: "o2",
+    companyUID: "c9",
+    status: "suspended",
+    statusReason: "admin_suspend",
+    fullName: "Cross Suspended",
+  });
+
+  const r = await callLogin({
+    phone: crossPhone,
+    nationalId: crossNid,
+    deviceId: "e2e-device-cross-1",
+    deviceModel: "E2E",
+  });
+  assert.notEqual(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.error && r.body.error.reason, "account_inactive");
+  // TAS-450: the reason travels next to account_inactive.
+  assert.equal(r.body.error.inactiveReason, "admin_suspend");
+});
+
+test("suspended profile on another phone with same national id blocks login", async () => {
+  const fs = admin.firestore();
+  const loginPhone = "01055554444";
+  const suspendedPhone = "01033332222";
+  const sharedNid = "29005554443322";
+  await fs.doc("organizations/o3/companies/c3").set({name: "C3"});
+  await fs.doc("organizations/o3/companies/c3/delegates/e2e-diffphone-active").set({
+    phoneNumber: loginPhone,
+    nationalityID: sharedNid,
+    organizationUID: "o3",
+    companyUID: "c3",
+    status: "active",
+    fullName: "Company B Active",
+  });
+  await fs.doc("organizations/o4/companies/c4").set({name: "C4"});
+  await fs.doc("organizations/o4/companies/c4/delegates/e2e-diffphone-suspended").set({
+    phone: suspendedPhone,
+    nationalityID: sharedNid,
+    organizationUID: "o4",
+    companyUID: "c4",
+    status: "suspended",
+    statusReason: "admin_suspend",
+    fullName: "Company A Suspended",
+  });
+
+  const r = await callLogin({
+    phone: loginPhone,
+    nationalId: sharedNid,
+    deviceId: "e2e-device-diffphone-1",
+    deviceModel: "E2E",
+  });
+  assert.notEqual(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.error && r.body.error.reason, "account_inactive");
+});
+
+test("subscription_expired on another phone with same national id blocks login", async () => {
+  const fs = admin.firestore();
+  const loginPhone = "01088887777";
+  const expiredPhone = "01066665555";
+  const sharedNid = "29008887776655";
+  await fs.doc("organizations/o5/companies/c5").set({name: "C5"});
+  await fs.doc("organizations/o5/companies/c5/delegates/e2e-expdiff-active").set({
+    phoneNumber: loginPhone,
+    nationalityID: sharedNid,
+    organizationUID: "o5",
+    companyUID: "c5",
+    status: "active",
+    fullName: "Company B Active",
+  });
+  await fs.doc("organizations/o6/companies/c6").set({name: "C6"});
+  await fs.doc("organizations/o6/companies/c6/delegates/e2e-expdiff-expired").set({
+    phoneNumber: expiredPhone,
+    nationalityID: sharedNid,
+    organizationUID: "o6",
+    companyUID: "c6",
+    status: "suspended",
+    statusReason: "subscription_expired",
+    holds: { subscription_expired: { at: "2026-01-01T00:00:00.000Z" } },
+    fullName: "Company A Expired",
+  });
+
+  const r = await callLogin({
+    phone: loginPhone,
+    nationalId: sharedNid,
+    deviceId: "e2e-device-expdiff-1",
+    deviceModel: "E2E",
+  });
+  assert.notEqual(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.error && r.body.error.reason, "account_inactive");
+  // TAS-450 review: the expired profile is on another phone, so no reason.
+  assert.equal(r.body.error.inactiveReason, "other");
+});
+
+// TAS-486: if one lookup query fails (missing index, Firestore unavailable),
+// login stops with internal + reason "unavailable" instead of deciding on a
+// partial list, and it does not count as a wrong attempt.
+async function withFailingLookup(field, fn) {
+  const Query = admin.firestore.Query;
+  const original = Query.prototype.get;
+  Query.prototype.get = function patchedGet(...args) {
+    const filters = (this._queryOptions && this._queryOptions.filters) || [];
+    if (filters.some((f) => f.field && f.field.formattedName === field)) {
+      const err = new Error("9 FAILED_PRECONDITION: The query requires an index.");
+      err.code = 9;
+      return Promise.reject(err);
+    }
+    return original.apply(this, args);
+  };
+  try {
+    return await fn();
+  } finally {
+    Query.prototype.get = original;
+  }
+}
+
+test("TAS-486: a failed national ID lookup refuses login (fail closed), no attempt counted", async () => {
+  const fs = admin.firestore();
+  const loginPhone = "01066665555";
+  const suspendedPhone = "01022221111";
+  const sharedNid = "29006665554433";
+  await fs.doc("organizations/o5/companies/c5").set({name: "C5"});
+  await fs.doc("organizations/o5/companies/c5/delegates/e2e-486-active").set({
+    phoneNumber: loginPhone, nationalityID: sharedNid, organizationUID: "o5", companyUID: "c5",
+    status: "active", fullName: "486 Active",
+  });
+  await fs.doc("organizations/o6/companies/c6").set({name: "C6"});
+  // Only reachable through the national_id lookup (other phone, other field).
+  await fs.doc("organizations/o6/companies/c6/delegates/e2e-486-suspended").set({
+    phone: suspendedPhone, national_id: sharedNid, organizationUID: "o6", companyUID: "c6",
+    status: "suspended", statusReason: "admin_suspend", fullName: "486 Suspended",
+  });
+  const rateDocs = async () => (await fs.collection("delegate_login_rate_limits").get())
+    .docs.map((d) => JSON.stringify([d.id, d.data()])).sort();
+  const before = await rateDocs();
+
+  const failed = await withFailingLookup("national_id", () => callLogin({
+    phone: loginPhone, nationalId: sharedNid, deviceId: "e2e-device-486", deviceModel: "E2E",
+  }));
+  assert.notEqual(failed.status, 200, JSON.stringify(failed.body));
+  assert.equal(failed.body.error.status, "internal");
+  assert.equal(failed.body.error.reason, "unavailable");
+  assert.deepEqual(await rateDocs(), before);
+
+  const phoneFailed = await withFailingLookup("phoneNumber", () => callLogin({
+    phone: loginPhone, nationalId: sharedNid, deviceId: "e2e-device-486", deviceModel: "E2E",
+  }));
+  assert.equal(phoneFailed.body.error && phoneFailed.body.error.reason, "unavailable");
+  assert.deepEqual(await rateDocs(), before);
+
+  // With every lookup working, the suspended profile is found and blocks.
+  const normal = await callLogin({
+    phone: loginPhone, nationalId: sharedNid, deviceId: "e2e-device-486", deviceModel: "E2E",
+  });
+  assert.equal(normal.body.error && normal.body.error.reason, "account_inactive");
+});
+
+// TAS-507: one pending unbind request per (uid, device), written in the
+// binding transaction; open requests are found past old closed ones.
+const {loginUnbindRequestId, stableDelegateAuthUid} = require("../../functions/lib/delegate_login_logic");
+
+async function seed507(id, phone, nid, org) {
+  const fs = admin.firestore();
+  await fs.doc(`organizations/${org}/companies/c1/delegates/${id}`).set({
+    phoneNumber: phone, nationalityID: nid, organizationUID: org, companyUID: "c1",
+    status: "active", fullName: `Delegate ${id}`,
+  });
+  const first = await callLogin({phone, nationalId: nid, deviceId: `${id}-A`, deviceModel: "E2E"});
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+}
+
+async function openRequests(delegateUid) {
+  const snap = await admin.firestore().collection("device_unbind_requests")
+    .where("delegateUid", "==", delegateUid).get();
+  return snap.docs.filter((d) => ["pending", "approved"].includes(d.data().status));
+}
+
+test("TAS-507: an approved request behind 25 closed ones is found and consumed", async () => {
+  const fs = admin.firestore();
+  await seed507("e2e-507a", "01050700001", "29005070000011", "o507a");
+  const batch = fs.batch();
+  for (let i = 0; i < 25; i++) {
+    batch.set(fs.collection("device_unbind_requests").doc(), {delegateUid: "e2e-507a", status: "completed", createdAt: i});
+  }
+  const approvedRef = fs.collection("device_unbind_requests").doc();
+  // TAS-520: approved for the device that logs in.
+  batch.set(approvedRef, {delegateUid: "e2e-507a", status: "approved", requestedDeviceId: "e2e-507a-B", createdAt: 99});
+  await batch.commit();
+  const r = await callLogin({phone: "01050700001", nationalId: "29005070000011", deviceId: "e2e-507a-B", deviceModel: "E2E"});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await approvedRef.get()).data().status, "completed");
+});
+
+test("TAS-507: two logins at once from a new phone make one pending request (fixed id)", async () => {
+  await seed507("e2e-507b", "01050700002", "29005070000022", "o507b");
+  const payload = {phone: "01050700002", nationalId: "29005070000022", deviceId: "e2e-507b-B", deviceModel: "E2E"};
+  const [one, two] = await Promise.all([callLogin(payload), callLogin(payload)]);
+  assert.equal(one.body.error && one.body.error.reason, "device_mismatch");
+  assert.equal(two.body.error && two.body.error.reason, "device_mismatch");
+  const open = await openRequests("e2e-507b");
+  assert.equal(open.length, 1);
+  assert.equal(open[0].id, loginUnbindRequestId(stableDelegateAuthUid("e2e-507b"), "e2e-507b-B"));
+  assert.equal(open[0].data().status, "pending");
+  assert.equal(open[0].data().id, open[0].id);
+});
+
+test("TAS-507: an old random-id pending request for the same phone is found and updated, no new one", async () => {
+  const fs = admin.firestore();
+  await seed507("e2e-507c", "01050700003", "29005070000033", "o507c");
+  const legacy = fs.collection("device_unbind_requests").doc();
+  await legacy.set({id: legacy.id, delegateUid: "e2e-507c", status: "pending", requestedDeviceId: "e2e-507c-B",
+    requestedDeviceModel: "old", createdAt: 1});
+  const r = await callLogin({phone: "01050700003", nationalId: "29005070000033", deviceId: "e2e-507c-B", deviceModel: "E2E"});
+  assert.equal(r.body.error && r.body.error.reason, "device_mismatch");
+  const open = await openRequests("e2e-507c");
+  assert.deepEqual(open.map((d) => d.id), [legacy.id]);
+  assert.equal(open[0].data().requestedDeviceId, "e2e-507c-B");
+  assert.equal(open[0].data().requestedDeviceModel, "E2E");
+});
+
+test("TAS-507: the request query fails: login still answers, no duplicate, an approved fixed doc still binds", async () => {
+  const fs = admin.firestore();
+  await seed507("e2e-507d", "01050700004", "29005070000044", "o507d");
+  const payload = {phone: "01050700004", nationalId: "29005070000044", deviceId: "e2e-507d-B", deviceModel: "E2E"};
+  const first = await withFailingLookup("delegateUid", () => callLogin(payload));
+  const second = await withFailingLookup("delegateUid", () => callLogin(payload));
+  assert.equal(first.body.error && first.body.error.reason, "device_mismatch");
+  assert.equal(second.body.error && second.body.error.reason, "device_mismatch");
+  assert.equal((await openRequests("e2e-507d")).length, 1);
+  const fixedRef = fs.collection("device_unbind_requests")
+    .doc(loginUnbindRequestId(stableDelegateAuthUid("e2e-507d"), "e2e-507d-B"));
+  await fixedRef.update({status: "approved"});
+  const bound = await withFailingLookup("delegateUid", () => callLogin(payload));
+  assert.equal(bound.status, 200, JSON.stringify(bound.body));
+  assert.equal((await fixedRef.get()).data().status, "completed");
+});
+
+test("TAS-507: a closed fixed doc keeps its history; the next request is a new doc", async () => {
+  const fs = admin.firestore();
+  await seed507("e2e-507e", "01050700005", "29005070000055", "o507e");
+  const payload = {phone: "01050700005", nationalId: "29005070000055", deviceId: "e2e-507e-B", deviceModel: "E2E"};
+  await callLogin(payload);
+  const fixedRef = fs.collection("device_unbind_requests")
+    .doc(loginUnbindRequestId(stableDelegateAuthUid("e2e-507e"), "e2e-507e-B"));
+  await fixedRef.update({status: "rejected"});
+  const again = await callLogin(payload);
+  assert.equal(again.body.error && again.body.error.reason, "device_mismatch");
+  assert.equal((await fixedRef.get()).data().status, "rejected");
+  const open = await openRequests("e2e-507e");
+  assert.equal(open.length, 1);
+  assert.notEqual(open[0].id, fixedRef.id);
+  assert.equal(open[0].data().id, open[0].id);
+});
+
+// TAS-520: an approved request is consumed only by the device it is for (or
+// by any device after an admin reset); another device's pending request is
+// never rewritten.
+async function seed520(id, phone, nid, org) {
+  await seed507(id, phone, nid, org);
+  return stableDelegateAuthUid(id);
+}
+
+test("TAS-520: a login from B leaves A's pending request alone and gets its own", async () => {
+  const fs = admin.firestore();
+  const uid = await seed520("e2e-520a", "01052000001", "29005200000011", "o520a");
+  const base = {phone: "01052000001", nationalId: "29005200000011", deviceModel: "E2E"};
+  await callLogin({...base, deviceId: "e2e-520a-C", deviceModel: "Phone C"});
+  const rB = await callLogin({...base, deviceId: "e2e-520a-B", deviceModel: "Phone B"});
+  assert.equal(rB.body.error && rB.body.error.reason, "device_mismatch");
+  const cDoc = (await fs.collection("device_unbind_requests").doc(loginUnbindRequestId(uid, "e2e-520a-C")).get()).data();
+  assert.equal(cDoc.requestedDeviceId, "e2e-520a-C");
+  assert.equal(cDoc.requestedDeviceModel, "Phone C");
+  const open = await openRequests("e2e-520a");
+  assert.deepEqual(open.map((d) => d.data().requestedDeviceId).sort(), ["e2e-520a-B", "e2e-520a-C"]);
+});
+
+test("TAS-520: no deviceBindings after an approval: B is refused, the approved device binds", async () => {
+  const fs = admin.firestore();
+  const uid = await seed520("e2e-520b", "01052000002", "29005200000022", "o520b");
+  const delegateRef = fs.doc("organizations/o520b/companies/c1/delegates/e2e-520b");
+  // What approveUnbindRequest leaves for an old delegate: no binding doc, no mirror.
+  await fs.collection("deviceBindings").doc(uid).delete();
+  await delegateRef.update({boundDeviceId: admin.firestore.FieldValue.delete()});
+  const approved = fs.collection("device_unbind_requests").doc();
+  await approved.set({id: approved.id, delegateUid: "e2e-520b", status: "approved",
+    requestedDeviceId: "e2e-520b-A2", reason: "طلب تغيير الجهاز من تسجيل الدخول", createdAt: 1});
+  const base = {phone: "01052000002", nationalId: "29005200000022", deviceModel: "E2E"};
+  const fromB = await callLogin({...base, deviceId: "e2e-520b-B"});
+  assert.equal(fromB.body.error && fromB.body.error.reason, "device_mismatch");
+  assert.equal((await approved.get()).data().status, "approved");
+  assert.equal((await fs.collection("deviceBindings").doc(uid).get()).exists, false);
+  const fromA2 = await callLogin({...base, deviceId: "e2e-520b-A2"});
+  assert.equal(fromA2.status, 200, JSON.stringify(fromA2.body));
+  assert.equal((await approved.get()).data().status, "completed");
+  assert.equal((await fs.collection("deviceBindings").doc(uid).get()).data().deviceId, "e2e-520b-A2");
+});
+
+test("TAS-520: an admin reset lets any device bind; a plain approved request with no device does not", async () => {
+  const fs = admin.firestore();
+  await seed520("e2e-520c", "01052000003", "29005200000033", "o520c");
+  const base = {phone: "01052000003", nationalId: "29005200000033", deviceModel: "E2E"};
+  const empty = fs.collection("device_unbind_requests").doc();
+  await empty.set({id: empty.id, delegateUid: "e2e-520c", status: "approved", requestedDeviceId: "",
+    reason: "سبب تاني", createdAt: 1});
+  const refused = await callLogin({...base, deviceId: "e2e-520c-B"});
+  assert.equal(refused.body.error && refused.body.error.reason, "device_mismatch");
+  assert.equal((await empty.get()).data().status, "approved");
+  const reset = fs.collection("device_unbind_requests").doc();
+  await reset.set({id: reset.id, delegateUid: "e2e-520c", status: "approved", requestedDeviceId: "",
+    reason: "فك الربط من الإدارة", createdAt: 2});
+  const bound = await callLogin({...base, deviceId: "e2e-520c-B"});
+  assert.equal(bound.status, 200, JSON.stringify(bound.body));
+  assert.equal((await reset.get()).data().status, "completed");
+});

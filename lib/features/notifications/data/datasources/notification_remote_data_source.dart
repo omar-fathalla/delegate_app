@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/notifications/data/models/notification_model.dart';
+import 'package:delegate_app/features/notifications/domain/notification_account_cutoff.dart';
+import 'package:delegate_app/core/security/delegate_identity.dart';
 
 abstract class NotificationRemoteDataSource {
   Future<List<NotificationModel>> getNotifications(
@@ -32,10 +35,109 @@ abstract class NotificationRemoteDataSource {
   });
 }
 
+/// Runs notification queries independently so one permission-denied or
+/// failed query cannot drop the rest (N-3). The historical
+/// `delegateUid == phone_<uid>` query is denied for supervisors by the
+/// 1000-expression budget and used to empty the whole bell.
+@visibleForTesting
+Future<List<QuerySnapshot<T>>> queryAllSettled<T>(
+  List<Future<QuerySnapshot<T>>> queries,
+) async {
+  if (queries.isEmpty) return const [];
+  final results = await Future.wait(
+    queries.map((query) async {
+      try {
+        return await query;
+      } catch (_) {
+        return null;
+      }
+    }),
+  );
+  return results.whereType<QuerySnapshot<T>>().toList();
+}
+
+/// TAS-269: broadcast `delegateUid` values a marketing-family role reads
+/// (matches `canReadMarketingRoleBroadcast` in firestore.rules), or null for
+/// any other role. Branches marketing is checked first: its role name
+/// (`branchesMarketingManager`, `branches_marketing`) also contains
+/// "marketing".
+@visibleForTesting
+List<String>? marketingBroadcastTargets(String role) {
+  final r = role.toLowerCase();
+  if (r.contains('branches')) {
+    return const ['all', 'branchesMarketingManager', 'branches_marketing', 'branches-marketing'];
+  }
+  if (r.contains('marketing')) {
+    return const ['all', 'marketing', 'marketing_promotion', 'marketingPromotion'];
+  }
+  return null;
+}
+
+/// TAS-661: default wait before a pending delete counts as queued.
+const Duration kQueuedWriteGrace = Duration(seconds: 3);
+
+/// TAS-661: waits for a Firestore write the way the delete flow needs it.
+///
+/// The app runs with offline persistence (`main.dart`), so a `set()` or a
+/// batch `commit()` made offline is written to the local cache and queued;
+/// its Future only completes when the server acknowledges it, which may be
+/// minutes later. Waiting for that would leave the delete without any result
+/// while offline. So:
+///
+/// * The server answers within [grace] (normal online case): success
+///   completes normally, and a refusal (`permission-denied`, or any other
+///   error the SDK reports) is rethrown, so the caller rolls back.
+/// * No answer within [grace]: the write is queued locally and counts as
+///   accepted; this returns normally. The SDK retries transient errors by
+///   itself, so the only error a queued write can still get later is a final
+///   one (a rules refusal when it reaches the server). That late error is
+///   caught here so it is never an unhandled async error, and logged with
+///   its code; Firestore drops the refused write from its cache, so the
+///   notification comes back on the next load.
+@visibleForTesting
+Future<void> awaitAcceptedWrite(
+  Future<void> write, {
+  Duration grace = kQueuedWriteGrace,
+  String label = 'write',
+}) async {
+  try {
+    await write.timeout(grace);
+  } on TimeoutException {
+    unawaited(
+      write.catchError((Object e) {
+        final code = e is FirebaseException ? e.code : e.runtimeType;
+        debugPrint('TAS-661 $label: queued write refused later ($code): $e');
+      }),
+    );
+  }
+}
+
 class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
   final FirebaseFirestore firestore;
 
-  NotificationRemoteDataSourceImpl({required this.firestore});
+  /// Signed-in auth uid. Injectable for tests; defaults to FirebaseAuth.
+  final String? Function() currentAuthUid;
+
+  /// TAS-661: how long a delete waits for the server before it counts as
+  /// queued offline (see [awaitAcceptedWrite]). Injectable for tests.
+  final Duration queuedWriteGrace;
+
+  NotificationRemoteDataSourceImpl({
+    required this.firestore,
+    String? Function()? currentAuthUid,
+    this.queuedWriteGrace = kQueuedWriteGrace,
+  }) : currentAuthUid = currentAuthUid ?? _firebaseAuthUid;
+
+  // TAS-28: the delegate id (claim) for delegates, the Auth uid otherwise.
+  // The rules accept either in readBy / deletedBy.
+  static String? _firebaseAuthUid() => DelegateIdentity.current();
+
+  /// TAS-51: ids this user writes into readBy / deletedBy of a shared
+  /// notification. The rules accept only the caller's own ids.
+  Set<String> _selfIds(String userUid) => {
+        if (userUid.trim().isNotEmpty) userUid.trim(),
+        if ((currentAuthUid() ?? '').isNotEmpty) currentAuthUid()!,
+      };
 
   CollectionReference get _collection => firestore.collection('notifications');
 
@@ -50,7 +152,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     final Set<String> docIds = {};
     final List<QueryDocumentSnapshot> docs = [];
     String normalizedRole = userRole?.toLowerCase() ?? '';
-    DateTime? userCreatedAt = accountCreatedAt;
+    DateTime? storedAccountCreatedAt;
 
     void addDocs(List<QueryDocumentSnapshot> newDocs) {
       for (final doc in newDocs) {
@@ -62,8 +164,74 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     }
 
     try {
+      // Delegates may only issue queries the rules can prove from the
+      // auth uid / phones claim. Broadcasts and phone-format variants
+      // are unprovable and were emptying the bell with PERMISSION_DENIED
+      // (M31 f7dbcf37).
+      final bool delegateOnly = (userRole == null ||
+              userRole.toLowerCase() == 'delegate' ||
+              userRole.toLowerCase().endsWith('_delegate')) &&
+          !(userRole ?? '').toLowerCase().contains('admin') &&
+          !(userRole ?? '').toLowerCase().contains('supervisor') &&
+          !(userRole ?? '').toLowerCase().contains('support') &&
+          !(userRole ?? '').toLowerCase().contains('marketing') &&
+          !(userRole ?? '').toLowerCase().contains('hr');
+
+      final bool orgAdminOnly = normalizedRole.contains('organization') &&
+          normalizedRole.contains('admin');
+
+      final marketingTargets = marketingBroadcastTargets(normalizedRole);
+
+      if (marketingTargets != null) {
+        // TAS-269: marketing / promotion / branches-marketing staff read
+        // their own uid and their role's broadcast only. The generic staff
+        // path below also sent phone-format and other roles' queries that
+        // the rules deny (13+ PERMISSION_DENIED per login on the M31).
+        final queries = <Future<QuerySnapshot>>[
+          _collection.where('delegateUid', isEqualTo: delegateUid).limit(50).get(),
+          for (final r in marketingTargets)
+            _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+        ];
+        final snaps = await queryAllSettled(queries);
+        for (final snap in snaps) {
+          addDocs(snap.docs);
+        }
+      } else if (delegateOnly) {
+        final queries = <Future<QuerySnapshot>>[
+          _collection.where('delegateUid', isEqualTo: delegateUid).limit(50).get(),
+        ];
+        final snaps = await queryAllSettled(queries);
+        for (final snap in snaps) {
+          addDocs(snap.docs);
+        }
+        // Skip broadcast / variant queries below.
+      } else if (orgAdminOnly) {
+        // Org-admin list rules require orgScoped(), except role-alias
+        // broadcasts. Unscoped 'all' / company / phone queries are denied
+        // and were flooding /admin/home with PERMISSION_DENIED.
+        final queries = <Future<QuerySnapshot>>[
+          if (organizationId.isNotEmpty)
+            _collection
+                .where('delegateUid', isEqualTo: delegateUid)
+                .where('organizationId', isEqualTo: organizationId)
+                .limit(50)
+                .get()
+          else
+            _collection.where('delegateUid', isEqualTo: delegateUid).limit(50).get(),
+          for (final r in [
+            'organizationAdmin',
+            'organization-admin',
+            'organization_admin',
+          ])
+            _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+        ];
+        final snaps = await queryAllSettled(queries);
+        for (final snap in snaps) {
+          addDocs(snap.docs);
+        }
+      } else {
       // 1. Initial parallel queries (UID, broadcast 'all', phone tag)
-      final initialQueries = await Future.wait([
+      final initialQueries = await queryAllSettled([
         _collection.where('delegateUid', isEqualTo: delegateUid).limit(50).get(),
         _collection.where('delegateUid', isEqualTo: 'all').limit(30).get(),
         _collection.where('delegateUid', isEqualTo: 'phone_$delegateUid').limit(30).get(),
@@ -98,7 +266,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
                     data['mobile']) as String?;
             if (p != null && p.isNotEmpty) phonesToCheck.add(p);
           }
-          final adminSnaps = await Future.wait(adminQueries);
+          final adminSnaps = await queryAllSettled(adminQueries);
           for (final snap in adminSnaps) {
             addDocs(snap.docs);
           }
@@ -119,13 +287,13 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
           if (normalizedRole.isEmpty && r != null && r.isNotEmpty) {
             normalizedRole = r.toLowerCase();
           }
-          userCreatedAt ??= (userData?['createdAt'] as Timestamp?)?.toDate();
+          storedAccountCreatedAt ??= (userData?['createdAt'] as Timestamp?)?.toDate();
           if (p != null && p.isNotEmpty) phonesToCheck.add(p);
         }
       } catch (_) {}
 
       // Fallback lookup from delegates collection if companyId or createdAt is still missing
-      if (userCompanyId == null || userCreatedAt == null) {
+      if (userCompanyId == null || storedAccountCreatedAt == null) {
         try {
           final delSnap = await firestore
               .collectionGroup('delegates')
@@ -138,7 +306,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
             if (normalizedRole.isEmpty) {
               normalizedRole = (delData['role']?.toString() ?? 'delegate').toLowerCase();
             }
-            userCreatedAt ??= (delData['createdAt'] as Timestamp?)?.toDate();
+            storedAccountCreatedAt ??= (delData['createdAt'] as Timestamp?)?.toDate();
           }
         } catch (_) {}
       }
@@ -206,7 +374,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       }
 
       if (roleQueries.isNotEmpty) {
-        final roleSnaps = await Future.wait(roleQueries);
+        final roleSnaps = await queryAllSettled(roleQueries);
         for (final snap in roleSnaps) {
           addDocs(snap.docs);
         }
@@ -232,12 +400,15 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       }
 
       if (phoneQueries.isNotEmpty) {
-        final phoneSnaps = await Future.wait(phoneQueries);
+        final phoneSnaps = await queryAllSettled(phoneQueries);
         for (final snap in phoneSnaps) {
           addDocs(snap.docs);
         }
       }
+      } // staff/admin query path
     } catch (_) {}
+
+    final self = _selfIds(delegateUid);
 
     // Filter out notifications deleted by this user (Soft Delete) and role-restricted notifications
     final filteredDocs = docs.where((doc) {
@@ -246,14 +417,18 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
 
       final deletedBy = data['deletedBy'];
       if (deletedBy is List) {
-        if (deletedBy.contains(delegateUid)) return false;
+        if (self.any(deletedBy.contains)) return false;
+        // Legacy soft deletes were stored by phone number.
         if (phoneNumber != null && deletedBy.contains(phoneNumber)) return false;
       }
 
       final type = data['type']?.toString();
 
       // Delegate subscription requests are strictly restricted ONLY to Super Admin and Technical Support
-      if (type == 'delegate_subscription_request') {
+      if (type == 'delegate_subscription_request' ||
+          type == 'delegate_profile_edit' ||
+          type == 'delegate_national_id_request' ||
+          type == 'delegate_doc_reupload_request') {
         final isPrivileged = normalizedRole.contains('super') ||
             normalizedRole.contains('technical') ||
             normalizedRole.contains('support') ||
@@ -280,14 +455,17 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
         return false;
       }
 
-      // Exclude historical notifications created BEFORE the user/delegate account was created
-      final effectiveCreatedAt = accountCreatedAt ?? userCreatedAt;
-      if (effectiveCreatedAt != null) {
-        final notifTime = (data['createdAt'] as Timestamp?)?.toDate();
-        if (notifTime != null &&
-            notifTime.isBefore(effectiveCreatedAt.subtract(const Duration(minutes: 5)))) {
-          return false;
-        }
+      // Hide only notifications that predate the persisted account.
+      // Do not use the current login time (staff Delegate.createdAt was
+      // DateTime.now()), or NID request alerts disappear after re-login.
+      final notifTime = (data['createdAt'] as Timestamp?)?.toDate();
+      if (notifTime != null &&
+          shouldHideNotificationForAccountAge(
+            notificationCreatedAt: notifTime,
+            storedAccountCreatedAt: storedAccountCreatedAt,
+            sessionCreatedAt: accountCreatedAt,
+          )) {
+        return false;
       }
 
       return true;
@@ -319,7 +497,14 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       );
     }
 
-    return activeDocs.map((doc) => NotificationModel.fromFirestore(doc)).toList();
+    // TAS-51: a shared notification is read per user (readBy), not by the
+    // doc-wide isRead flag.
+    return activeDocs.map((doc) {
+      final model = NotificationModel.fromFirestore(doc);
+      final readBy = (doc.data() as Map<String, dynamic>?)?['readBy'];
+      final readByMe = readBy is List && self.any(readBy.contains);
+      return readByMe && !model.isRead ? model.copyWith(isRead: true) : model;
+    }).toList();
   }
 
   Future<void> _pruneOlderNotificationsInBackground(
@@ -357,6 +542,16 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
 
   @override
   Future<void> markAsRead(String notificationId) async {
+    // TAS-51: readBy works on own and shared notifications; the doc-wide
+    // isRead flag is only allowed on the user's own notification.
+    final me = currentAuthUid() ?? '';
+    if (me.isNotEmpty) {
+      try {
+        await _collection.doc(notificationId).update({
+          'readBy': FieldValue.arrayUnion([me]),
+        });
+      } catch (_) {}
+    }
     try {
       await _collection.doc(notificationId).update({
         'isRead': true,
@@ -390,11 +585,15 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     String notificationId,
     String userUid,
   ) async {
-    try {
-      await _collection.doc(notificationId).set({
-        'deletedBy': FieldValue.arrayUnion([userUid]),
-      }, SetOptions(merge: true));
-    } catch (_) {}
+    // TAS-661: no more `catch (_) {}`. A rules refusal now reaches the bloc,
+    // which puts the card back and shows the failure message.
+    await awaitAcceptedWrite(
+      _collection.doc(notificationId).set({
+        'deletedBy': FieldValue.arrayUnion(_selfIds(userUid).toList()),
+      }, SetOptions(merge: true)),
+      grace: queuedWriteGrace,
+      label: 'deleteNotificationForUser($notificationId)',
+    );
   }
 
   @override
@@ -405,29 +604,37 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
   }) async {
     if (notificationIds.isEmpty) return;
 
-    final identifiers = <String>{
-      userUid,
-      if (phoneNumber != null && phoneNumber.isNotEmpty) phoneNumber,
-    }.toList();
+    // TAS-51: own ids only (the rules refuse anything else, so a phone
+    // number would fail the whole batch). Legacy phone entries still hide.
+    final identifiers = _selfIds(userUid).toList();
+    if (identifiers.isEmpty) return;
 
+    // TAS-661: every chunk is committed (queued) at once and the first
+    // error is reported instead of being swallowed per chunk. Chunks the
+    // server already accepted stay deleted; the bloc restores the list and
+    // the next load drops them again.
     const int chunkSize = 100;
+    final commits = <Future<void>>[];
     for (var i = 0; i < notificationIds.length; i += chunkSize) {
       final end = (i + chunkSize < notificationIds.length)
           ? i + chunkSize
           : notificationIds.length;
       final chunk = notificationIds.sublist(i, end);
 
-      try {
-        final batch = firestore.batch();
-        for (final id in chunk) {
-          batch.set(
-            _collection.doc(id),
-            {'deletedBy': FieldValue.arrayUnion(identifiers)},
-            SetOptions(merge: true),
-          );
-        }
-        await batch.commit();
-      } catch (_) {}
+      final batch = firestore.batch();
+      for (final id in chunk) {
+        batch.set(
+          _collection.doc(id),
+          {'deletedBy': FieldValue.arrayUnion(identifiers)},
+          SetOptions(merge: true),
+        );
+      }
+      commits.add(batch.commit());
     }
+    await awaitAcceptedWrite(
+      Future.wait(commits, eagerError: true),
+      grace: queuedWriteGrace,
+      label: 'deleteAllNotificationsForUser(${notificationIds.length})',
+    );
   }
 }

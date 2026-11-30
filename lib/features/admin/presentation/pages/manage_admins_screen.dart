@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -7,6 +7,7 @@ import 'package:delegate_app/features/admin/domain/entities/admin_user.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/manage_admins_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/admin_header.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class ManageAdminsScreen extends StatelessWidget {
   const ManageAdminsScreen({super.key});
 
@@ -178,12 +179,7 @@ class _ManageAdminsViewState extends State<_ManageAdminsView> {
       body: BlocConsumer<ManageAdminsBloc, ManageAdminsState>(
         listener: (context, state) {
           if (state is ManageAdminsError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: colorScheme.error,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
           }
         },
         builder: (context, state) {

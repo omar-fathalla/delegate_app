@@ -1,13 +1,17 @@
+import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
 import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart';
+import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
 import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:delegate_app/core/security/delegate_identity.dart';
 
 abstract class AuthRemoteDataSource {
   /// Staff lookup by phone. Uses `staffPhoneLookup` when it is deployed.
@@ -17,6 +21,12 @@ abstract class AuthRemoteDataSource {
   /// Delegate credential login uses [loginDelegate] and does not call this.
   Future<List<DelegateModel>> getDelegatesByPhone(String phoneNumber);
 
+  /// TAS-272: a signed-in delegate's own copies in every chain (the same
+  /// collectionGroup('delegates') phone query as login; the rules allow it
+  /// for the phones in the delegate token). Used to refresh the
+  /// «تبديل المنظمة» list, which [getDelegatesByPhone] (staff only) never did.
+  Future<List<DelegateModel>> refreshDelegateProfiles(String phoneNumber);
+
   /// Verifies phone + national ID with `delegateLoginV2`, then signs in with
   /// the returned custom token. Does not compare the national ID on the device.
   Future<List<DelegateModel>> loginDelegate({
@@ -25,6 +35,10 @@ abstract class AuthRemoteDataSource {
   });
 
   /// Verifies a non-delegate password with Firebase Auth email/password.
+  ///
+  /// Throws `MfaRequiredFailure` when the password is right and the account
+  /// has TOTP two-step verification (TAS-207), and an [AuthFailure] with code
+  /// `mfa_unsupported` when its only second factor is not TOTP.
   Future<bool> verifyAdminPassword(String email, String password);
 
   /// Looks up the staff email for [phoneNumber], then verifies it with
@@ -49,7 +63,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     this.delegateLoginApi,
     this.staffPhoneLookupApi,
     this.currentDeviceDetails,
+    this.totpSignInAssertion = defaultTotpSignInAssertion,
   });
+
+  /// Test seam for the TOTP sign-in assertion (TAS-207).
+  final TotpSignInAssertion totpSignInAssertion;
 
   /// Normalises a phone number by stripping common Egyptian prefixes
   /// (`+2`, `+20`, `002`, `0020`) so queries match the bare format
@@ -69,10 +87,19 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     }
 
-    final details = await (currentDeviceDetails ??
-        DeviceBindingService.getCurrentDeviceDetails)();
+    if (!WebRuntimePolicy.delegateDeviceBindingEnabled) {
+      throw const AuthFailure(
+        WebRuntimePolicy.delegateLoginWebMessage,
+        'delegate_web_app_only',
+      );
+    }
+
+    final details =
+        await (currentDeviceDetails ??
+            DeviceBindingService.getCurrentDeviceDetails)();
     final deviceId = (details['deviceId'] ?? '').trim();
     final deviceModel = (details['deviceModel'] ?? '').trim();
+    final legacyDeviceId = (details['legacyDeviceId'] ?? '').trim();
 
     late final DelegateLoginResponse response;
     try {
@@ -81,6 +108,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         nationalId: nationalId,
         deviceId: deviceId,
         deviceModel: deviceModel,
+        legacyDeviceId: legacyDeviceId,
       );
     } on DelegateLoginException catch (error) {
       throw _failureForDelegateLogin(error);
@@ -88,6 +116,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       await firebaseAuth.signInWithCustomToken(response.token);
+      // TAS-28 phase 0: cache the delegateId claim for DelegateIdentity.
+      await DelegateIdentity.refresh(firebaseAuth);
     } catch (error) {
       debugPrint('delegate custom token sign-in failed: $error');
       throw const AuthFailure(
@@ -100,7 +130,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final normalizedPhone = _normalizePhone(phoneNumber);
       final models = await _loadDelegateModelsByPhone(normalizedPhone);
       final allowed = response.delegateIds.toSet();
-      final matched = models.where((model) => allowed.contains(model.uid)).toList();
+      final matched = models
+          .where((model) => allowed.contains(model.uid))
+          .toList();
       if (matched.isEmpty) {
         await _signOutQuietly();
         throw const AuthFailure(
@@ -130,28 +162,50 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'رقم الهاتف أو الرقم القومي غير صحيح',
         );
       case 'account_inactive':
-        return const DelegateAccountInactiveFailure(
-          'هذا الحساب قيد المراجعة أو موقوف. يرجى التواصل مع مسؤول الشركة.',
+        // TAS-450: the server says why (details.inactiveReason); older
+        // servers send no reason and the generic message stays.
+        return DelegateAccountInactiveFailure(
+          'هذا الحساب موقوف حاليًا. يرجى التواصل مع إدارة تسهيل.',
+          delegateInactiveCodeFor(error.details['inactiveReason']),
+        );
+      case 'id_under_review':
+        // TAS-373: a supervisor replaced the ID card; review, not suspension.
+        return const AuthFailure(
+          'بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.',
         );
       case 'rate_limited':
         return const DelegateRateLimitFailure(
           'تم تجاوز عدد المحاولات. يرجى المحاولة لاحقاً.',
         );
       case 'device_mismatch':
-        return const AuthFailure(
-          'هذا الحساب مقترن بجهاز آخر. تم إرسال طلب تغيير الجهاز إلى إدارة الشركة. بعد الموافقة، سجّل الدخول من هذا الجهاز ليتم اعتماده.',
-          'device_mismatch',
+        final at = error.details['requestCreatedAtMs'];
+        return DeviceMismatchFailure(
+          deviceMismatchMessage(error.details),
+          supervisorName: (error.details['supervisorName'] ?? '')
+              .toString()
+              .trim(),
+          supervisorPhone: (error.details['supervisorPhone'] ?? '')
+              .toString()
+              .trim(),
+          requestCreatedAtMs: at is num ? at.toInt() : null,
         );
       case 'invalid_device':
         return const AuthFailure(
           'تعذر قراءة معرّف هذا الجهاز. أعد فتح التطبيق وحاول مرة أخرى.',
           'invalid_device',
         );
-      case 'invalid_phone':
+      case 'no_network':
         return const AuthFailure(
-          'يرجى إدخال رقم موبايل صحيح',
-          'invalid_phone',
+          'مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.',
+          'no_network',
         );
+      case 'slow_network':
+        return const AuthFailure(
+          'النت بطيء. استنى ثواني وجرّب تاني.',
+          'slow_network',
+        );
+      case 'invalid_phone':
+        return const AuthFailure('يرجى إدخال رقم موبايل صحيح', 'invalid_phone');
       case 'invalid_national_id':
         return const AuthFailure(
           'يرجى إدخال الرقم القومي',
@@ -169,6 +223,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<void> signOut() => _signOutQuietly();
 
   Future<void> _signOutQuietly() async {
+    BranchesSessionCache.invalidate();
     try {
       await firebaseAuth.signOut();
     } catch (_) {}
@@ -183,7 +238,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           .get(const GetOptions(source: Source.server))
           .timeout(const Duration(seconds: 12));
     } catch (serverError) {
-      debugPrint('$debugLabel server query error ($serverError). Trying serverAndCache fallback.');
+      debugPrint(
+        '$debugLabel server query error ($serverError). Trying serverAndCache fallback.',
+      );
       try {
         final fallbackSnap = await query
             .get(const GetOptions(source: Source.serverAndCache))
@@ -192,7 +249,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       } catch (e) {
         debugPrint('$debugLabel fallback error: $e');
         try {
-          final cacheSnap = await query.get(const GetOptions(source: Source.cache));
+          final cacheSnap = await query.get(
+            const GetOptions(source: Source.cache),
+          );
           if (cacheSnap.docs.isNotEmpty) {
             return cacheSnap;
           }
@@ -217,7 +276,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     }
   }
 
-  Future<List<DelegateModel>> _loadDelegateModelsByPhone(String normalizedPhone) async {
+  Future<List<DelegateModel>> _loadDelegateModelsByPhone(
+    String normalizedPhone,
+  ) async {
     final variants = egyptianPhoneVariants(normalizedPhone);
     final byPath = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
 
@@ -226,7 +287,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         firestore.collectionGroup('delegates').where(field, whereIn: variants),
         'delegate login $field',
       );
-      for (final doc in snap?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
+      for (final doc
+          in snap?.docs ??
+              const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
         byPath[doc.reference.path] = doc;
       }
     }
@@ -252,10 +315,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       // Path: organizations/{orgUID}/companies/{compUID}/delegates/{delegateUID}
       final pathSegments = doc.reference.path.split('/');
-      final pathOrgUID = (pathSegments.length >= 2 && pathSegments[0] == 'organizations')
+      final pathOrgUID =
+          (pathSegments.length >= 2 && pathSegments[0] == 'organizations')
           ? pathSegments[1]
           : '';
-      final pathCompUID = (pathSegments.length >= 4 && pathSegments[2] == 'companies')
+      final pathCompUID =
+          (pathSegments.length >= 4 && pathSegments[2] == 'companies')
           ? pathSegments[3]
           : '';
 
@@ -271,7 +336,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         final existing = delegatesMap[key]!;
         if (existing.status != DelegateStatus.approved &&
             existing.status != DelegateStatus.active &&
-            (model.status == DelegateStatus.approved || model.status == DelegateStatus.active)) {
+            (model.status == DelegateStatus.approved ||
+                model.status == DelegateStatus.active)) {
           delegatesMap[key] = model;
         }
       } else {
@@ -287,7 +353,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     DateTime? earliestCreatedAt;
     for (final d in delegatesMap.values) {
-      if (earliestCreatedAt == null || d.createdAt.isBefore(earliestCreatedAt)) {
+      if (earliestCreatedAt == null ||
+          d.createdAt.isBefore(earliestCreatedAt)) {
         earliestCreatedAt = d.createdAt;
       }
     }
@@ -295,7 +362,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     for (final key in delegatesMap.keys.toList()) {
       var current = delegatesMap[key]!;
       if (allOrgNames.length > 1) {
-        final mergedNames = {...current.allOrganizationNames, ...allOrgNames}.toList();
+        final mergedNames = {
+          ...current.allOrganizationNames,
+          ...allOrgNames,
+        }.toList();
         current = current.copyWith(allOrganizationNames: mergedNames);
       }
       if (earliestCreatedAt != null && current.createdAt != earliestCreatedAt) {
@@ -305,6 +375,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     }
 
     return delegatesMap.values.toList();
+  }
+
+  @override
+  Future<List<DelegateModel>> refreshDelegateProfiles(String phoneNumber) {
+    return _loadDelegateModelsByPhone(_normalizePhone(phoneNumber));
   }
 
   @override
@@ -325,17 +400,28 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } on Failure {
       rethrow;
     } on FirebaseException catch (e) {
-      throw ServerFailure(
-        'فشل في الاتصال بقاعدة البيانات. يرجى التحقق من الاتصال والمحاولة مرة أخرى. (${e.code})',
-      );
+      // TAS-449: no raw code in front of the delegate; the code picks the
+      // message (10.1 «مش قادرين نفتح ده» or 3.18 «فيه مشكلة عندنا»).
+      debugPrint('getDelegatesByPhone: ${e.code}');
+      throw e.code == 'permission-denied'
+          ? const AuthFailure('مش قادرين نفتح ده.', 'permission_denied')
+          : const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
     } catch (e) {
       final errStr = e.toString().toLowerCase();
       if (errStr.contains('timeout')) {
-        throw const ServerFailure('انتهت مهلة الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.');
-      } else if (errStr.contains('socket') || errStr.contains('network') || errStr.contains('unavailable')) {
-        throw const ServerFailure('تعذر الاتصال بالإنترنت. يرجى التأكد من تشغيل البيانات أو الواي فاي والمحاولة ثانية.');
+        throw const AuthFailure(
+          'النت بطيء. استنى ثواني وجرّب تاني.',
+          'slow_network',
+        );
+      } else if (errStr.contains('socket') ||
+          errStr.contains('network') ||
+          errStr.contains('unavailable')) {
+        throw const AuthFailure(
+          'مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.',
+          'no_network',
+        );
       }
-      throw const ServerFailure('تعذر تسجيل الدخول حالياً. يرجى التأكد من صحة رقم الهاتف والمحاولة ثانية.');
+      throw const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
     }
   }
 
@@ -347,12 +433,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
     try {
       final credential = await firebaseAuth
-          .signInWithEmailAndPassword(
-            email: cleanEmail,
-            password: cleanPass,
-          )
+          .signInWithEmailAndPassword(email: cleanEmail, password: cleanPass)
           .timeout(const Duration(seconds: 12));
       return credential.user != null;
+    } on FirebaseAuthMultiFactorException catch (e) {
+      // TAS-207: the password is right, the account has two-step
+      // verification. Hand the resolver up so the screen asks for the code.
+      throw mfaFailureFromResolver(
+        e.resolver,
+        assertionFor: totpSignInAssertion,
+      );
     } on FirebaseAuthException catch (e) {
       debugPrint('FirebaseAuth admin signIn exception: ${e.code}');
       return false;
@@ -368,6 +458,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final email = await _staffEmailForPhone(phoneNumber);
       if (email == null) return false;
       return await verifyAdminPassword(email, password);
+    } on AuthFailure {
+      // Two-step verification required or unsupported (TAS-207).
+      rethrow;
     } catch (_) {
       return false;
     }
@@ -392,11 +485,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         }
         if (email.isNotEmpty) return email;
       }
+    } on AuthFailure {
+      // TAS-507: "try again" from staffPhoneLookup is not a wrong password.
+      rethrow;
     } catch (_) {}
     return null;
   }
 
-  /// Null means the callable is not deployed and the users query should run.
+  /// Null only when no callable is wired (tests); the users query runs then.
+  /// TAS-655: with the callable, a failure is an [AuthFailure], never null.
   /// An empty list means the callable answered and there is no staff account.
   Future<List<DelegateModel>?> _staffFromCallable(
     String phoneNumber,
@@ -407,24 +504,57 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     try {
       final profile = await api.lookup(phoneNumber);
       if (profile == null) return const [];
-      final model = _staffModelFromData(
-        profile.uid,
-        {
-          'role': profile.role,
+      if (!profile.isComplete) {
+        // TAS-314: signed out, the callable gives the email only. This
+        // placeholder (empty uid) carries the email to the password check;
+        // the Login use case swaps it for the full profile after sign-in.
+        final pending = _staffModelFromData('', {
+          'role': 'admin',
           'email': profile.email,
-          'displayName': profile.displayName,
-          'organizationUID': profile.organizationUID,
-          'organizationName': profile.organizationName,
-          'companyUID': profile.companyUID,
-          'companyName': profile.companyName,
-        },
-        normalizedPhone,
-      );
+        }, normalizedPhone);
+        return pending == null ? const [] : [pending];
+      }
+      final model = _staffModelFromData(profile.uid, {
+        'role': profile.role,
+        'email': profile.email,
+        'displayName': profile.displayName,
+        'organizationUID': profile.organizationUID,
+        'organizationName': profile.organizationName,
+        'companyUID': profile.companyUID,
+        'companyName': profile.companyName,
+      }, normalizedPhone);
       if (model == null) return const [];
       return [model];
     } on StaffPhoneLookupException catch (error) {
-      if (error.reason == 'unavailable') return null;
-      if (error.reason == 'not_found') return const [];
+      // TAS-655: which call failed (before or after the password).
+      debugPrint('staff lookup failed: ${error.reason} '
+          '(signed in: ${firebaseAuth.currentUser != null})');
+      // TAS-655: no users-query fallback; it is denied by the rules and
+      // turned every lookup failure into «ضعف الاتصال».
+      if (error.reason == 'no_network') {
+        throw const AuthFailure(
+          'مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.',
+          'no_network',
+        );
+      }
+      if (error.reason == 'slow_network') {
+        throw const AuthFailure(
+          'النت بطيء. استنى ثواني وجرّب تاني.',
+          'slow_network',
+        );
+      }
+      if (error.reason == 'retry' || error.reason == 'unavailable') {
+        throw const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
+      }
+      // TAS-566: a rate limit or a bad phone is not "no staff account".
+      // Keep the code `rate_limited` (not `unavailable`) so «جرّب تاني»
+      // does not resend the login and burn more of the same window.
+      if (error.reason == 'rate_limited') {
+        throw const DelegateRateLimitFailure();
+      }
+      if (error.reason == 'invalid_phone') {
+        throw const AuthFailure('', 'invalid_phone');
+      }
       return const [];
     }
   }
@@ -492,28 +622,32 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   ) {
     final userRole = userData['role'] as String? ?? '';
     final normRole = userRole.toLowerCase().replaceAll('-', '_');
-    final isSuperAdmin =
-        normRole == 'super_admin' || normRole == 'superadmin';
-    final isTechSupport = normRole == 'technical_support' ||
+    final isSuperAdmin = normRole == 'super_admin' || normRole == 'superadmin';
+    final isTechSupport =
+        normRole == 'technical_support' ||
         normRole == 'technicalsupport' ||
         normRole == 'tech_support' ||
         normRole == 'techsupport';
-    final isAccountant = normRole == 'accountant' ||
+    final isAccountant =
+        normRole == 'accountant' ||
         normRole == 'accounting' ||
         normRole == 'account_admin';
     final isOrgAdmin =
         normRole == 'organization_admin' || normRole == 'organizationadmin';
-    final isCompanyAdmin = normRole == 'company_admin' ||
+    final isCompanyAdmin =
+        normRole == 'company_admin' ||
         normRole == 'companyadmin' ||
         normRole == 'admin';
-    final isSupervisor = normRole == 'supervisor';
+    final isSupervisor = isSupervisorRole(userRole);
     final isMarketing = normRole == 'marketing';
-    final isMarketingPromotion = normRole == 'marketing_promotion' ||
-        normRole == 'marketingpromotion';
-    final isBranchesMarketing = normRole == 'branches_marketing' ||
+    final isMarketingPromotion =
+        normRole == 'marketing_promotion' || normRole == 'marketingpromotion';
+    final isBranchesMarketing =
+        normRole == 'branches_marketing' ||
         normRole == 'branches_marketing_manager' ||
         normRole == 'branchesmarketingmanager';
-    final isHR = normRole == 'hr' ||
+    final isHR =
+        normRole == 'hr' ||
         normRole == 'company_hr' ||
         normRole == 'company-hr' ||
         normRole == 'human_resources';
@@ -537,25 +671,26 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     final mappedRole = isHR
         ? UserRole.hr
         : isAccountant
-            ? UserRole.accountant
-            : isMarketing
-                ? UserRole.marketing
-                : isMarketingPromotion
-                    ? UserRole.marketingPromotion
-                    : isOrgAdmin
-                        ? UserRole.organizationAdmin
-                        : isTechSupport
-                            ? UserRole.technicalSupport
-                            : isSuperAdmin
-                                ? UserRole.superAdmin
-                                : isBranchesMarketing
-                                    ? UserRole.branchesMarketingManager
-                                    : UserRole.admin;
+        ? UserRole.accountant
+        : isMarketing
+        ? UserRole.marketing
+        : isMarketingPromotion
+        ? UserRole.marketingPromotion
+        : isOrgAdmin
+        ? UserRole.organizationAdmin
+        : isTechSupport
+        ? UserRole.technicalSupport
+        : isSuperAdmin
+        ? UserRole.superAdmin
+        : isBranchesMarketing
+        ? UserRole.branchesMarketingManager
+        : UserRole.admin;
 
-    final displayName = _stringField(
-      userData,
-      const ['displayName', 'fullName', 'name'],
-    );
+    final displayName = _stringField(userData, const [
+      'displayName',
+      'fullName',
+      'name',
+    ]);
     final resolvedName = displayName.isEmpty ? 'Admin' : displayName;
 
     return DelegateModel(
@@ -571,26 +706,25 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       gender: DelegateGender.male,
       position: DelegatePosition.supervisor,
       birthDate: DateTime.now(),
-      organizationUID: _stringField(
-        userData,
-        const ['organizationUID', 'organizationId', 'orgId'],
-      ),
-      organizationName: _stringField(
-        userData,
-        const ['organizationName', 'organization_name'],
-      ),
-      companyUID: _stringField(
-        userData,
-        const ['companyUID', 'companyId'],
-      ),
-      companyName: _stringField(
-        userData,
-        const ['companyName', 'company_name'],
-      ),
+      organizationUID: _stringField(userData, const [
+        'organizationUID',
+        'organizationId',
+        'orgId',
+      ]),
+      organizationName: _stringField(userData, const [
+        'organizationName',
+        'organization_name',
+      ]),
+      companyUID: _stringField(userData, const ['companyUID', 'companyId']),
+      companyName: _stringField(userData, const [
+        'companyName',
+        'company_name',
+      ]),
       status: DelegateStatus.approved,
       delegatePublicId: '',
       allReceiptCodes: const [],
-      createdAt: DateTime.now(),
+      createdAt:
+          _readCreatedAt(userData) ?? DateTime.fromMillisecondsSinceEpoch(0),
       createdBy: 'system_admin',
       hasPendingUpdate: false,
       isDeductedFromCompany: false,
@@ -605,6 +739,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     );
   }
 
+  static DateTime? _readCreatedAt(Map<String, dynamic> data) {
+    final value = data['createdAt'] ?? data['created_at'];
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is String && value.trim().isNotEmpty) {
+      return DateTime.tryParse(value.trim());
+    }
+    return null;
+  }
+
   static String _stringField(Map<String, dynamic> data, List<String> keys) {
     for (final key in keys) {
       final value = data[key];
@@ -613,8 +757,29 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     return '';
   }
 
+  /// True for `supervisor` and company supervisor spellings such as
+  /// `company_supervisor`, `companySupervisor`, and `company-supervisor`.
+  static bool isSupervisorRole(String role) {
+    final norm = role
+        .trim()
+        .toLowerCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
+    return norm == 'supervisor' ||
+        norm == 'company_supervisor' ||
+        norm == 'companysupervisor';
+  }
+
+  @visibleForTesting
+  static int staffRoleWeightForTest(String role) => _staffRoleWeight(role);
+
+  /// Email for a staff phone, for the "forgot password" flow. Null when the
+  /// lookup is unavailable or the phone is not a staff account. Read-only.
+  Future<String?> lookupStaffEmail(String phoneNumber) =>
+      _staffEmailForPhone(phoneNumber);
+
   static int _staffRoleWeight(String role) {
-    final norm = role.toLowerCase().replaceAll('-', '_');
+    final norm = role.trim().toLowerCase().replaceAll('-', '_');
     if (norm == 'super_admin' || norm == 'superadmin') return 100;
     if (norm == 'technical_support' ||
         norm == 'technicalsupport' ||
@@ -622,13 +787,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         norm == 'techsupport') {
       return 90;
     }
-    if (norm == 'accountant' || norm == 'accounting' || norm == 'account_admin') {
+    if (norm == 'accountant' ||
+        norm == 'accounting' ||
+        norm == 'account_admin') {
       return 85;
     }
     if (norm == 'organization_admin' || norm == 'organizationadmin') return 80;
-    if (norm == 'hr' ||
-        norm == 'company_hr' ||
-        norm == 'human_resources') {
+    if (norm == 'hr' || norm == 'company_hr' || norm == 'human_resources') {
       return 75;
     }
     if (norm == 'company_admin' || norm == 'companyadmin' || norm == 'admin') {
@@ -639,7 +804,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         norm == 'branchesmarketingmanager') {
       return 65;
     }
-    if (norm == 'supervisor') return 60;
+    if (isSupervisorRole(norm)) return 60;
     if (norm == 'marketing' ||
         norm == 'marketing_promotion' ||
         norm == 'marketingpromotion') {
@@ -647,4 +812,27 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     }
     return 0;
   }
+}
+
+/// TAS-367: the device-mismatch message, with the supervisor to call and
+/// how long the request has waited when the server sent them.
+String deviceMismatchMessage(Map<String, dynamic> details, {DateTime? now}) {
+  final buf = StringBuffer(
+    'هذا الحساب مقترن بجهاز آخر. تم إرسال طلب تغيير الجهاز إلى إدارة الشركة. بعد الموافقة، سجّل الدخول من هذا الجهاز ليتم اعتماده.',
+  );
+  final name = (details['supervisorName'] ?? '').toString().trim();
+  final phone = (details['supervisorPhone'] ?? '').toString().trim();
+  if (name.isNotEmpty || phone.isNotEmpty) {
+    buf.write(' كلّم المشرف${name.isNotEmpty ? ' $name' : ''}');
+    if (phone.isNotEmpty) buf.write(' على \u2066$phone\u2069');
+    buf.write(' علشان يوافق.');
+  }
+  final at = details['requestCreatedAtMs'];
+  if (at is num) {
+    final hours = (now ?? DateTime.now())
+        .difference(DateTime.fromMillisecondsSinceEpoch(at.toInt()))
+        .inHours;
+    if (hours >= 1) buf.write(' الطلب مستني بقاله $hours ساعة.');
+  }
+  return buf.toString();
 }

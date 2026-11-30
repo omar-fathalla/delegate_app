@@ -1,7 +1,11 @@
+import 'package:delegate_app/core/services/push_navigation.dart';
 import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
+import 'package:delegate_app/core/services/fcm_device_token_store.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -18,12 +22,18 @@ const AndroidNotificationChannel taskNotificationChannel =
 /// Handles Firebase Cloud Messaging setup, token management, and local
 /// notification display.
 class PushNotificationService {
-  final FirebaseFirestore _firestore;
   final FirebaseMessaging _messaging;
   final FlutterLocalNotificationsPlugin _localNotifications;
 
+  /// TAS-258: legacy `fcm_tokens/{uid}` + per-device `devices/{deviceId}`.
+  final FcmDeviceTokenStore _tokens;
+
   StreamSubscription<String>? _tokenRefreshSub;
   String? _initializedUid;
+
+  /// TAS-80: foreground/tap listeners are registered once per service, not
+  /// once per login, so a logout + login no longer shows every push twice.
+  final FcmListenerRegistry _listeners = FcmListenerRegistry();
 
   /// Callback invoked when a notification is tapped.
   /// Receives the notification data payload.
@@ -33,15 +43,21 @@ class PushNotificationService {
     required FirebaseFirestore firestore,
     required FirebaseMessaging messaging,
     FlutterLocalNotificationsPlugin? localNotifications,
-  })  : _firestore = firestore,
-        _messaging = messaging,
+    FcmDeviceTokenStore? deviceTokens,
+  })  : _messaging = messaging,
         _localNotifications =
-            localNotifications ?? FlutterLocalNotificationsPlugin();
+            localNotifications ?? FlutterLocalNotificationsPlugin(),
+        _tokens = deviceTokens ??
+            FcmDeviceTokenStore(
+              firestore: firestore,
+              deviceId: FcmInstallId.load,
+              platform: kIsWeb ? 'web' : (Platform.isIOS ? 'ios' : 'android'),
+            );
 
   /// Initializes FCM: requests permissions, saves token, subscribes to topics,
   /// and sets up foreground/tap handlers.
   Future<void> initialize(String delegateUid) async {
-    if (kIsWeb) return;
+    if (!WebRuntimePolicy.pushNotificationsEnabled) return;
     if (_initializedUid == delegateUid) {
       debugPrint('FCM: Already initialized for delegate $delegateUid');
       return;
@@ -57,8 +73,12 @@ class PushNotificationService {
 
     // 2. Set up foreground/background message stream listeners
     try {
-      FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
-      FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
+      _listeners.listenOnce(
+        onMessage: FirebaseMessaging.onMessage,
+        onMessageOpenedApp: FirebaseMessaging.onMessageOpenedApp,
+        onForeground: _handleForegroundMessage,
+        onTap: (m) => _handleNotificationTap(m, 'opened'),
+      );
     } catch (e) {
       debugPrint('FCM: Message listener setup error: $e');
     }
@@ -67,25 +87,35 @@ class PushNotificationService {
     try {
       final initialMessage = await _messaging
           .getInitialMessage()
-          .timeout(const Duration(seconds: 3));
+          // TAS-597: the first seconds of a cold start are the busiest; a
+          // short timeout here dropped the tap silently.
+          .timeout(const Duration(seconds: 10));
       if (initialMessage != null) {
-        _handleNotificationTap(initialMessage);
+        _handleNotificationTap(initialMessage, 'initial');
       }
     } catch (e) {
-      debugPrint('FCM: getInitialMessage error: $e');
+      debugPrint('FCM: getInitialMessage error: ${e.runtimeType}');
+      CrashlyticsService.log(
+        'push_initial_message_error ${e.runtimeType}',
+      ).ignore();
     }
 
-    // 4. Request permission safely with timeout (non-blocking)
+    // 4. Request permission (firebase_messaging 16.7+: read settings first).
     try {
-      await _messaging
-          .requestPermission(
-            alert: true,
-            badge: true,
-            sound: true,
-          )
-          .timeout(const Duration(seconds: 4));
+      final settings = await _messaging
+          .getNotificationSettings()
+          .timeout(const Duration(seconds: 3));
+      if (settings.authorizationStatus == AuthorizationStatus.notDetermined) {
+        await _messaging
+            .requestPermission(
+              alert: true,
+              badge: true,
+              sound: true,
+            )
+            .timeout(const Duration(seconds: 4));
+      }
     } catch (e) {
-      debugPrint('FCM: Permission request timeout or error: $e');
+      debugPrint('FCM: getNotificationSettings/requestPermission error: $e');
     }
 
     // 5. Get and save FCM token safely with timeout
@@ -125,51 +155,35 @@ class PushNotificationService {
   /// Drops this user's push registration. Network steps are best-effort and
   /// time out so logout is not stuck offline.
   Future<void> clearToken(String delegateUid) async {
-    if (kIsWeb) return;
+    if (!WebRuntimePolicy.pushNotificationsEnabled) return;
     _initializedUid = null;
     try {
       await _tokenRefreshSub?.cancel();
       _tokenRefreshSub = null;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('FCM: token refresh cancel error: $e');
+    }
+    // Delete the Firestore token docs first, while still signed in (M31
+    // f7dbcf37). TAS-258: only this device's doc, and the legacy doc only
+    // when it still holds this device's token.
+    await _tokens.clear(delegateUid);
     try {
       await _messaging
           .unsubscribeFromTopic('app_updates')
-          .timeout(const Duration(seconds: 2));
+          .timeout(const Duration(seconds: 3));
     } catch (e) {
       debugPrint('FCM: unsubscribeFromTopic error: $e');
     }
     try {
-      await _messaging.deleteToken().timeout(const Duration(seconds: 2));
+      await _messaging.deleteToken().timeout(const Duration(seconds: 3));
     } catch (e) {
       debugPrint('FCM: deleteToken error: $e');
-    }
-    try {
-      await _firestore
-          .collection('fcm_tokens')
-          .doc(delegateUid)
-          .delete()
-          .timeout(const Duration(seconds: 2));
-      debugPrint('FCM: Token cleared for $delegateUid');
-    } catch (e) {
-      debugPrint('FCM: Error clearing token: $e');
     }
   }
 
   Future<void> _saveToken(String delegateUid, String token) async {
-    try {
-      await _firestore
-          .collection('fcm_tokens')
-          .doc(delegateUid)
-          .set({
-            'token': token,
-            'updatedAt': FieldValue.serverTimestamp(),
-            'platform': Platform.isIOS ? 'ios' : 'android',
-          })
-          .timeout(const Duration(seconds: 4));
-      debugPrint('FCM: Token saved for $delegateUid');
-    } catch (e) {
-      debugPrint('FCM: Error saving token: $e');
-    }
+    await _tokens.save(delegateUid, token);
+    debugPrint('FCM: Token saved for $delegateUid');
   }
 
   Future<void> _initLocalNotifications() async {
@@ -187,18 +201,15 @@ class PushNotificationService {
     );
 
     await _localNotifications.initialize(
-      initSettings,
+      settings: initSettings,
       onDidReceiveNotificationResponse: (response) {
         // Handle tap on local notification
-        if (response.payload != null) {
-          final parts = response.payload!.split('|');
-          if (parts.length >= 3) {
-            onNotificationTap?.call({
-              'type': parts[0],
-              'taskId': parts[1],
-              'organizationId': parts[2],
-            });
-          }
+        // TAS-584: JSON payload (with permissionId), or the old
+        // `type|taskId|organizationId` text.
+        final data = decodePushPayload(response.payload);
+        if (data != null) {
+          _logTap('local', data['type']?.toString(), null);
+          onNotificationTap?.call(data);
         }
       },
     );
@@ -220,10 +231,10 @@ class PushNotificationService {
     final data = message.data;
 
     _localNotifications.show(
-      notification.hashCode,
-      notification.title,
-      notification.body,
-      NotificationDetails(
+      id: notification.hashCode,
+      title: notification.title,
+      body: notification.body,
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           taskNotificationChannel.id,
           taskNotificationChannel.name,
@@ -238,12 +249,48 @@ class PushNotificationService {
           presentSound: true,
         ),
       ),
-      payload: '${data['type']}|${data['taskId']}|${data['organizationId']}',
+      payload: encodePushPayload(data),
     );
   }
 
-  void _handleNotificationTap(RemoteMessage message) {
-    debugPrint('FCM notification tapped: ${message.data}');
+  void _handleNotificationTap(RemoteMessage message, String source) {
+    _logTap(source, message.data['type']?.toString(), message.messageId);
     onNotificationTap?.call(message.data);
+  }
+
+  /// TAS-597: where a tap came from (`initial` / `opened` / `local`), its
+  /// type and FCM message id only (no uid, no data: TAS-83). A Crashlytics
+  /// breadcrumb, so it is kept in release builds too.
+  static void _logTap(String source, String? type, String? messageId) {
+    final line = 'push_tap source=$source type=${type ?? '-'} '
+        'id=${messageId ?? '-'}';
+    debugPrint(line);
+    CrashlyticsService.log(line).ignore();
+  }
+}
+
+/// Holds the FCM foreground/tap subscriptions so they are created only once
+/// for the lifetime of a [PushNotificationService] (TAS-80).
+class FcmListenerRegistry {
+  StreamSubscription<RemoteMessage>? _onMessageSub;
+  StreamSubscription<RemoteMessage>? _onOpenedSub;
+
+  bool get isListening => _onMessageSub != null;
+
+  void listenOnce({
+    required Stream<RemoteMessage> onMessage,
+    required Stream<RemoteMessage> onMessageOpenedApp,
+    required void Function(RemoteMessage) onForeground,
+    required void Function(RemoteMessage) onTap,
+  }) {
+    _onMessageSub ??= onMessage.listen(onForeground);
+    _onOpenedSub ??= onMessageOpenedApp.listen(onTap);
+  }
+
+  Future<void> cancel() async {
+    await _onMessageSub?.cancel();
+    await _onOpenedSub?.cancel();
+    _onMessageSub = null;
+    _onOpenedSub = null;
   }
 }

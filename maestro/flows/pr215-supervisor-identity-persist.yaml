@@ -1,0 +1,42 @@
+appId: com.tashil.delegate.dev
+---
+# PR #215 — supervisor dev account identity after login and after relaunch.
+# Secrets: TASHIL_MAESTRO_DEV_SECRET (+ optional TASHIL_MAESTRO_DEV_PHONE) via run script only.
+
+- launchApp:
+    clearState: true
+    clearKeychain: true
+
+- runFlow:
+    file: ../subflows/login-staff.yaml
+
+- tapOn:
+    id: "tashil_main_menu_button"
+- tapOn: "الملف الشخصي(\\n.*)?"
+
+- extendedWaitUntil:
+    visible:
+      id: "tashil_profile_phone_value"
+    timeout: 60000
+- assertVisible:
+    id: "tashil_profile_phone_value"
+- assertVisible: ${TASHIL_MAESTRO_DEV_PHONE}
+
+# Session persist: no clearState / clearKeychain on relaunch
+- stopApp
+
+- launchApp:
+    clearState: false
+    clearKeychain: false
+
+- extendedWaitUntil:
+    notVisible: "تسجيل الدخول"
+    timeout: 90000
+
+- tapOn:
+    id: "tashil_main_menu_button"
+- tapOn: "الملف الشخصي(\\n.*)?"
+
+- assertVisible:
+    id: "tashil_profile_phone_value"
+- assertVisible: ${TASHIL_MAESTRO_DEV_PHONE}

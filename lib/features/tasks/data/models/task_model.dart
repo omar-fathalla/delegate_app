@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
+import 'package:delegate_app/features/tasks/domain/task_image_paths.dart';
 
 class TaskModel extends TaskEntity {
   const TaskModel({
@@ -18,6 +19,11 @@ class TaskModel extends TaskEntity {
     super.completedAt,
     super.completedBy,
     super.notes,
+    super.imageUrl,
+    super.imagePath,
+    super.imagePaths,
+    super.editedAt,
+    super.proofRequired,
   });
 
   factory TaskModel.fromFirestore(DocumentSnapshot doc) {
@@ -40,10 +46,21 @@ class TaskModel extends TaskEntity {
           : null,
       completedBy: data['completedBy'],
       notes: data['notes'],
+      imageUrl: data['imageUrl'] as String?,
+      imagePath: data['imagePath'] as String?,
+      imagePaths: _pathsFromFirestore(data['imagePaths']),
+      editedAt: data['editedAt'] is Timestamp
+          ? (data['editedAt'] as Timestamp).toDate()
+          : null,
+      proofRequired: data['proofRequired'] == true,
     );
   }
 
   Map<String, dynamic> toFirestore() {
+    final paths = resolveTaskImagePaths(
+      imagePath: imagePath,
+      imagePaths: imagePaths,
+    );
     return {
       'title': title,
       'description': description,
@@ -61,6 +78,18 @@ class TaskModel extends TaskEntity {
           : null,
       'completedBy': completedBy,
       'notes': notes,
+      // Only written when present, so delegate status updates never touch
+      // the sender-owned fields (the rules reject that).
+      if (imageUrl != null) 'imageUrl': imageUrl,
+      if (paths.isNotEmpty) ...{
+        'imagePath': paths.first,
+        'imagePaths': paths,
+      } else if (imagePath != null) ...{
+        'imagePath': imagePath,
+      },
+      if (editedAt != null) 'editedAt': Timestamp.fromDate(editedAt!),
+      // TAS-368: only when set, so a delegate's whole-doc save never adds it.
+      if (proofRequired) 'proofRequired': true,
     };
   }
 
@@ -90,6 +119,16 @@ class TaskModel extends TaskEntity {
     }
   }
 
+  static List<String> _pathsFromFirestore(dynamic raw) {
+    if (raw is! List) return const [];
+    return resolveTaskImagePaths(
+      imagePaths: [
+        for (final item in raw)
+          if (item is String) item,
+      ],
+    );
+  }
+
   factory TaskModel.fromEntity(TaskEntity entity) {
     return TaskModel(
       uid: entity.uid,
@@ -107,6 +146,11 @@ class TaskModel extends TaskEntity {
       completedAt: entity.completedAt,
       completedBy: entity.completedBy,
       notes: entity.notes,
+      imageUrl: entity.imageUrl,
+      imagePath: entity.imagePath,
+      imagePaths: entity.imagePaths,
+      editedAt: entity.editedAt,
+      proofRequired: entity.proofRequired,
     );
   }
 }

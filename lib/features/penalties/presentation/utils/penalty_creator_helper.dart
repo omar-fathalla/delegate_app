@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class PenaltyCreatorHelper {
   // In-memory cache of resolved phones to prevent redundant Firestore lookups
   static final Map<String, String> _phoneCache = {};
@@ -175,14 +176,7 @@ class PenaltyCreatorHelper {
     }
 
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'لم يتم العثور على رقم هاتف متاح لمحرر المخالفة (${penalty.createdByName})',
-          ),
-          backgroundColor: Colors.orange.shade800,
-        ),
-      );
+      showTashilSnackBar(context, 'لم يتم العثور على رقم هاتف متاح لمحرر المخالفة (${penalty.createdByName})');
     }
   }
 }

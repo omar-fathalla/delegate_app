@@ -1,0 +1,121 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-414 company supervisor journey 6/8: penalties, device unbinds, photo
+# permissions.
+# - The penalty record is read only for the company supervisor
+#   (admin_penalties_list_page.dart _readOnly). The company supervisor adds a
+#   penalty from the delegate card (TAS-424, user decision 2026-11-28: ISSUED
+#   at once): 1 EGP on the journey delegate; the runner's --check proves it
+#   is ISSUED by the company supervisor, the seed removes it next run.
+# - Device unbinds: the seed leaves two pending requests on the journey
+#   delegate (no Auth user, so no device takes its binding): «Fake Phone C»
+#   is rejected, «Fake Phone B» is approved. The pending request of
+#   seed-fake-del-alpha-1 (the Mac gate's device) is never touched.
+# - Photo permission: the request form is opened and closed, never sent.
+
+- runFlow:
+    file: ../subflows/resume-staff-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "نظام الغرامات والمخالفات(\\n.*)?"
+- extendedWaitUntil:
+    visible: "سجل المخالفات والغرامات"
+    timeout: 60000
+- assertVisible: "الإجمالي"
+- assertNotVisible: "تسجيل غرامة[\\s\\S]*"
+- tapOn: "رجوع|Back"
+
+- tapOn: "المناديب(\\n.*)?|المناديب \\| علامة التبويب[\\s\\S]*"
+- tapOn: "البحث عن مندوب[\\s\\S]*"
+- inputText: "TAS-414"
+- hideKeyboard
+# TAS-601: «إضافة جزاء» is in the card's ⋮ menu.
+- tapOn:
+    id: "delegate_actions_menu"
+- tapOn: "إضافة جزاء(\\n.*)?"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*إضافة جزاء: Fake Delegate TAS-414[\\s\\S]*"
+    timeout: 30000
+- tapOn: "سبب الجزاء"
+- inputText: "Maestro TAS-414"
+- tapOn: "قيمة الجزاء[\\s\\S]*"
+- inputText: "1"
+- hideKeyboard
+- tapOn: "تسجيل الجزاء"
+- extendedWaitUntil:
+    notVisible: "تسجيل الجزاء"
+    timeout: 30000
+- tapOn: "الرئيسية(\\n.*)?|الرئيسية \\| علامة التبويب[\\s\\S]*"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "لائحة الغرامات والجزاءات(\\n.*)?"
+- extendedWaitUntil:
+    visible: "ابحث في اللائحة"
+    timeout: 30000
+- tapOn: "مخالفة تعليمات الفرع"
+- tapOn: "الكل \\(\\d+\\)"
+- tapOn: "رجوع|Back"
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "[\\s\\S]*طلبات فك وربط الأجهزة(\\n.*)?"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*طلبات فك وربط الأجهزة[\\s\\S]*Fake Company Alpha[\\s\\S]*"
+    timeout: 60000
+- tapOn: "بحث باسم المندوب أو الهاتف أو نوع الجهاز[\\s\\S]*"
+- inputText: "TAS-414"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "[\\s\\S]*Fake Phone C[\\s\\S]*"
+    timeout: 30000
+- tapOn:
+    text: "رفض"
+    below: "[\\s\\S]*Fake Phone C[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "رفض الطلب؟"
+    timeout: 15000
+- tapOn:
+    text: "رفض"
+    below: "سبب الرفض \\(اختياري\\)"
+- extendedWaitUntil:
+    notVisible: "رفض الطلب؟"
+    timeout: 30000
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "[\\s\\S]*Fake Phone B[\\s\\S]*"
+    timeout: 30000
+- tapOn: "فك الارتباط"
+- extendedWaitUntil:
+    visible: "فك الارتباط؟"
+    timeout: 15000
+- tapOn:
+    text: "فك الارتباط"
+    below: "فك الارتباط؟"
+- extendedWaitUntil:
+    visible: "لا توجد نتائج مطابقة لبحثك"
+    timeout: 30000
+- hideKeyboard
+- tapOn: "رجوع|Back"
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "أذونات التصوير(\\n.*)?"
+- extendedWaitUntil:
+    visible: "منظومة تصوير العروض والتقارير"
+    timeout: 60000
+- tapOn: "النشطة.*"
+- tapOn: "الكل.*"
+- tapOn:
+    text: "طلب إذن تصوير"
+    index: 0
+- waitForAnimationToEnd
+- tapOn: "رجوع|Back|إلغاء"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml

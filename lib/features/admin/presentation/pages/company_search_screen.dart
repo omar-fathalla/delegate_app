@@ -1,6 +1,6 @@
 import 'dart:developer' as developer;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../injection_container.dart' as di;
@@ -11,6 +11,7 @@ import '../bloc/company_search_event.dart';
 import '../bloc/company_search_state.dart';
 import '../widgets/company_search_list.dart';
 import '../widgets/company_search_bar.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 
 /// Screen for searching companies by company code
 class CompanySearchScreen extends StatelessWidget {
@@ -57,7 +58,10 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
       );
     } else {
       final authLocalDataSource = di.sl<AuthLocalDataSource>();
-      final cachedDelegate = authLocalDataSource.getCachedDelegateData();
+      // TAS-548: the current session first («تذكرني» may be off).
+      final cachedDelegate = CurrentSession.orFallback(
+        authLocalDataSource.getCachedDelegateData,
+      );
       if (cachedDelegate != null) {
         _actualOrganizationUID = cachedDelegate.organizationUID;
         developer.log(

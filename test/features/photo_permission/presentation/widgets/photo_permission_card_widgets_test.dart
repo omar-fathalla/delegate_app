@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/photo_permission/presentation/widgets/company_name_with_code.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart';
@@ -23,7 +23,11 @@ void main() {
       expect(find.text('كود: 5579'), findsOneWidget);
 
       final codeWidget = tester.widget<Text>(find.text('كود: 5579'));
-      expect(codeWidget.style?.fontSize, 10.5);
+      // TAS-354: the code style comes from the theme (labelSmall), not 10.5.
+      expect(
+        codeWidget.style?.fontSize,
+        Theme.of(tester.element(find.text('كود: 5579'))).textTheme.labelSmall?.fontSize,
+      );
       expect(codeWidget.maxLines, 1);
       expect(codeWidget.overflow, TextOverflow.ellipsis);
     });

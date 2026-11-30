@@ -1,24 +1,36 @@
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/notifications/domain/entities/notification_entity.dart';
 import 'package:delegate_app/features/notifications/data/models/notification_model.dart';
 import 'package:delegate_app/features/notifications/presentation/bloc/notification_bloc.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/core/services/review_service.dart';
+import 'package:delegate_app/core/services/push_navigation.dart';
+import 'package:delegate_app/core/services/push_route.dart';
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 
 class NotificationListItem extends StatefulWidget {
   final NotificationEntity notification;
   final Delegate delegate;
   final bool isFirst;
 
+  /// Test seam: reads a photo permission (default: Firestore).
+  final Future<PhotoPermission?> Function(Map<String, dynamic> data)?
+      loadPhotoPermission;
+
   const NotificationListItem({
     super.key,
     required this.notification,
     required this.delegate,
     this.isFirst = false,
+    this.loadPhotoPermission,
   });
 
   @override
@@ -46,61 +58,36 @@ class _NotificationListItemState extends State<NotificationListItem> {
     }
   }
 
+  // TAS-356 (C-27): kit dialog, text buttons, the confirm says what happens.
   void _confirmDelete() {
-    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final bloc = context.read<NotificationBloc>();
 
-    showDialog(
+    showTashilDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Icon(Icons.delete_rounded, color: colorScheme.error),
-            const SizedBox(width: 8),
-            Text(
-              'حذف الإشعار',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'هل تريد حذف هذا الإشعار من قائمة إشعاراتك؟\n(سيظل مسجلاً في سجل النظام العام).',
-          style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
-        ),
+        key: const Key('deleteNotificationDialog'),
+        title: Text(l10n.deleteNotification),
+        content: Text(l10n.deleteNotificationConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('إلغاء', style: TextStyle(color: colorScheme.primary)),
+            child: Text(l10n.cancel),
           ),
-          FilledButton.tonal(
-            style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.errorContainer,
-              foregroundColor: colorScheme.onErrorContainer,
-            ),
+          TextButton(
             onPressed: () {
               Navigator.of(ctx).pop();
-              context.read<NotificationBloc>().add(
+              bloc.add(
                 DeleteNotificationRequested(
                   notificationId: widget.notification.id,
                   delegateUid: widget.delegate.uid,
                   organizationId: widget.delegate.organizationUID,
                 ),
               );
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text('تم حذف الإشعار من قائمتك'),
-                  backgroundColor: colorScheme.inverseSurface,
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
+              // TAS-661: no snackbar here. The result (success or failure)
+              // comes from the bloc via NotificationDeleteResultListener.
             },
-            child: const Text('حذف'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -110,19 +97,35 @@ class _NotificationListItemState extends State<NotificationListItem> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context)!;
     final isUnread = !widget.notification.isRead;
 
     // Sanitize title, body, and resolve sender info
     final cleanTitle = NotificationModel.sanitizeText(widget.notification.title);
     final cleanBody = NotificationModel.sanitizeText(widget.notification.body);
     final rawSenderName = widget.notification.senderName?.trim();
-    final rawSenderRole = widget.notification.senderRole?.trim();
 
     final displaySenderName = (rawSenderName != null && rawSenderName.isNotEmpty)
         ? NotificationModel.sanitizeText(rawSenderName)
-        : 'إدارة النظام';
-    final displaySenderRoleArabic = NotificationModel.formatSenderRoleArabic(rawSenderRole);
+        : l10n.systemAdministration;
 
+    final isTask = widget.notification.type == 'task' &&
+        widget.notification.taskId != null;
+    // TAS-584: a photo-permission alert opens its request, like the push.
+    final permissionId = widget.notification.permissionId?.trim() ?? '';
+    final isPhotoRequest = widget.notification.type == 'photo_permission' &&
+        permissionId.isNotEmpty &&
+        permissionId != 'null' &&
+        roleOpensPhotoRequest(widget.delegate.role);
+    final isUpdate = widget.notification.type == 'update' ||
+        widget.notification.title.contains('تحديث') ||
+        widget.notification.body.contains('تحديث التطبيق');
+
+    final kind = _kindOf(context, widget.notification.type, l10n);
+    // TAS-356: one Card.filled per notification, the type icon on primary +
+    // onPrimary (TAS-384 rule), text from the textTheme; unread = dot and a
+    // stronger title, no tinted borders.
     return Dismissible(
       key: Key(widget.notification.id),
       direction: DismissDirection.endToStart,
@@ -131,45 +134,35 @@ class _NotificationListItemState extends State<NotificationListItem> {
         return false; // let dialog handle the actual deletion
       },
       background: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        margin: const EdgeInsetsDirectional.symmetric(
+          horizontal: TashilSpacing.lg,
+          vertical: TashilSpacing.xs,
+        ),
         decoration: BoxDecoration(
           color: colorScheme.errorContainer,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(TashilRadius.medium),
         ),
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.only(left: 20),
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.only(end: TashilSpacing.xl),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.delete_rounded, color: colorScheme.onErrorContainer, size: 24),
-            const SizedBox(width: 8),
+            Icon(Icons.delete_rounded, color: colorScheme.onErrorContainer),
+            const SizedBox(width: TashilSpacing.sm),
             Text(
-              'حذف',
-              style: TextStyle(
-                color: colorScheme.onErrorContainer,
-                fontWeight: FontWeight.bold,
-              ),
+              l10n.delete,
+              style: tt.labelLarge?.copyWith(color: colorScheme.onErrorContainer),
             ),
           ],
         ),
       ),
-      child: Card(
-        elevation: 0,
-        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: isUnread
-                ? colorScheme.primary.withValues(alpha: 0.35)
-                : colorScheme.outlineVariant.withValues(alpha: 0.35),
-            width: isUnread ? 1.3 : 0.9,
-          ),
+      child: Card.filled(
+        margin: const EdgeInsetsDirectional.symmetric(
+          horizontal: TashilSpacing.lg,
+          vertical: TashilSpacing.xs,
         ),
-        color: isUnread
-            ? colorScheme.surfaceContainerLow
-            : colorScheme.surfaceContainerLowest,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
           onTap: () {
             setState(() {
               _isExpanded = !_isExpanded;
@@ -179,27 +172,30 @@ class _NotificationListItemState extends State<NotificationListItem> {
             }
           },
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(TashilSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Row: Icon + Title + Time + Unread indicator
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Notifications colour rule (user decision 27 Nov,
+                    // TAS-387): each kind gets its own role pair so the list
+                    // reads at a glance; still roles, never hex.
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      key: const Key('notificationTypeIcon'),
+                      padding: const EdgeInsets.all(TashilSpacing.sm),
                       decoration: BoxDecoration(
-                        color: _getIconBackgroundColor(widget.notification.type, colorScheme),
-                        borderRadius: BorderRadius.circular(12),
+                        color: kind.fill,
+                        shape: BoxShape.circle,
                       ),
                       child: Icon(
                         _getIcon(widget.notification.type),
-                        color: _getIconColor(widget.notification.type, colorScheme),
+                        color: kind.onFill,
                         size: 20,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: TashilSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,179 +205,146 @@ class _NotificationListItemState extends State<NotificationListItem> {
                               Expanded(
                                 child: Text(
                                   cleanTitle,
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: isUnread ? FontWeight.bold : FontWeight.w600,
-                                    color: colorScheme.onSurface,
-                                  ),
+                                  style: (isUnread ? tt.titleSmall : tt.bodyLarge)
+                                      ?.copyWith(color: colorScheme.onSurface),
                                   maxLines: _isExpanded ? null : 1,
                                   overflow: _isExpanded ? null : TextOverflow.ellipsis,
                                 ),
                               ),
                               if (isUnread)
                                 Container(
+                                  key: const Key('notificationUnreadDot'),
                                   width: 8,
                                   height: 8,
-                                  margin: const EdgeInsets.only(right: 6),
+                                  margin: const EdgeInsetsDirectional.only(
+                                    start: TashilSpacing.sm,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: colorScheme.primary,
+                                    color: kind.fill,
                                     shape: BoxShape.circle,
                                   ),
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _formatDateTime(widget.notification.createdAt),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: colorScheme.outline,
-                              fontWeight: FontWeight.normal,
-                            ),
+                          const SizedBox(height: TashilSpacing.xs),
+                          Wrap(
+                            spacing: TashilSpacing.sm,
+                            runSpacing: TashilSpacing.xs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                key: const Key('notificationKindLabel'),
+                                padding: const EdgeInsetsDirectional.symmetric(
+                                  horizontal: TashilSpacing.sm,
+                                  vertical: TashilSpacing.xs / 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: kind.container,
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.small,
+                                  ),
+                                ),
+                                child: Text(
+                                  kind.label,
+                                  style: tt.labelSmall?.copyWith(
+                                    color: kind.onContainer,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '$displaySenderName · ${_formatDateTime(widget.notification.createdAt)}',
+                                style: tt.labelSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.delete_rounded,
-                        size: 19,
-                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                    // Actions on the item in a menu (C-24), not a trash
+                    // button on every card; swipe still deletes.
+                    MenuAnchor(
+                      builder: (context, controller, _) => IconButton(
+                        key: const Key('notificationMenuButton'),
+                        icon: const Icon(Icons.more_vert_rounded),
+                        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                        onPressed: () => controller.isOpen
+                            ? controller.close()
+                            : controller.open(),
                       ),
-                      tooltip: 'حذف الإشعار',
-                      onPressed: _confirmDelete,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                      menuChildren: [
+                        if (isUnread)
+                          MenuItemButton(
+                            leadingIcon: const Icon(Icons.done_rounded),
+                            onPressed: _markAsRead,
+                            child: Text(l10n.markAsRead),
+                          ),
+                        MenuItemButton(
+                          leadingIcon: const Icon(Icons.delete_outline_rounded),
+                          onPressed: _confirmDelete,
+                          child: Text(l10n.deleteNotification),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-
-                // Sender Info Pill
-                Container(
-                  margin: const EdgeInsets.only(top: 8, bottom: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.person_pin_rounded,
-                        size: 13,
-                        color: colorScheme.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          'المرسل: $displaySenderName ($displaySenderRoleArabic)',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 4),
-
-                // Body text (compact or expanded)
+                const SizedBox(height: TashilSpacing.xs),
                 Text(
                   cleanBody,
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: tt.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
-                    height: 1.4,
                   ),
                   maxLines: _isExpanded ? null : 2,
                   overflow: _isExpanded ? null : TextOverflow.ellipsis,
                 ),
-
-                // Expanded Action Buttons
                 if (_isExpanded) ...[
-                  const SizedBox(height: 10),
-                  Divider(height: 1, color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  const Divider(height: TashilSpacing.xl),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: TashilSpacing.sm,
+                    runSpacing: TashilSpacing.xs,
                     children: [
                       Text(
                         _formatTimeAgo(widget.notification.createdAt),
-                        style: TextStyle(fontSize: 11, color: colorScheme.outline),
+                        style: tt.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                      Row(
-                        children: [
-                          if (isUnread)
-                            TextButton.icon(
-                              onPressed: _markAsRead,
-                              icon: Icon(Icons.check_circle_rounded, size: 16, color: colorScheme.primary),
-                              label: Text(
-                                'تعليم كمقروء',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: colorScheme.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                              ),
-                            ),
-                          if (widget.notification.type == 'task' &&
-                              widget.notification.taskId != null)
-                            FilledButton.tonalIcon(
-                              onPressed: () {
-                                _markAsRead();
-                                context.push(
-                                  '/tasks/${widget.notification.taskId}',
-                                  extra: widget.delegate,
-                                );
-                              },
-                              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                              label: const Text('عرض المهمة', style: TextStyle(fontSize: 12)),
-                              style: FilledButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
-                              ),
-                            ),
-                          if (widget.notification.type == 'update' ||
-                              widget.notification.title.contains('تحديث') ||
-                              widget.notification.body.contains('تحديث التطبيق'))
-                            FilledButton.icon(
-                              onPressed: () async {
-                                _markAsRead();
-                                try {
-                                  final prefs = await SharedPreferences.getInstance();
-                                  await ReviewService(prefs: prefs).openStoreListing();
-                                } catch (e) {
-                                  debugPrint('Error opening store listing: $e');
-                                }
-                              },
-                              icon: const Icon(Icons.system_update_rounded, size: 16),
-                              label: const Text(
-                                'تحديث التطبيق الآن',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                              ),
-                              style: FilledButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                backgroundColor: colorScheme.primary,
-                                foregroundColor: colorScheme.onPrimary,
-                              ),
-                            ),
-                        ],
-                      ),
+                      if (isTask)
+                        FilledButton.tonalIcon(
+                          onPressed: () {
+                            _markAsRead();
+                            context.push(
+                              '/tasks/${widget.notification.taskId}',
+                              extra: widget.delegate,
+                            );
+                          },
+                          icon: const Icon(Icons.arrow_forward_rounded),
+                          label: Text(l10n.viewTask),
+                        ),
+                      if (isPhotoRequest)
+                        FilledButton.tonalIcon(
+                          key: const ValueKey('notification_view_photo_request'),
+                          onPressed: () => _openPhotoRequest(context, l10n),
+                          icon: const Icon(Icons.arrow_forward_rounded),
+                          label: Text(l10n.viewPhotoRequest),
+                        ),
+                      if (isUpdate)
+                        FilledButton.icon(
+                          onPressed: () async {
+                            _markAsRead();
+                            try {
+                              final prefs = await SharedPreferences.getInstance();
+                              await ReviewService(prefs: prefs).openStoreListing();
+                            } catch (e) {
+                              debugPrint('Error opening store listing: $e');
+                            }
+                          },
+                          icon: const Icon(Icons.system_update_rounded),
+                          label: Text(l10n.updateAppNow),
+                        ),
                     ],
                   ),
                 ],
@@ -393,6 +356,33 @@ class _NotificationListItemState extends State<NotificationListItem> {
     );
   }
 
+
+  /// TAS-584: same screen the push opens, from the in-app list.
+  Future<void> _openPhotoRequest(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) async {
+    _markAsRead();
+    final n = widget.notification;
+    final target = await resolvePushTarget(
+      {
+        'type': n.type,
+        'permissionId': n.permissionId,
+        'organizationId': n.organizationId,
+        'companyId': n.companyId,
+      },
+      viewer: () => widget.delegate,
+      loadPermission: (data) => widget.loadPhotoPermission != null
+          ? widget.loadPhotoPermission!(data)
+          : loadPhotoPermissionForPush(data),
+    );
+    if (!context.mounted) return;
+    if (target == null) {
+      showTashilSnackBar(context, l10n.photoRequestNotOpen);
+      return;
+    }
+    context.push(target.location, extra: target.extra);
+  }
 
   IconData _getIcon(String type) {
     switch (type) {
@@ -409,8 +399,23 @@ class _NotificationListItemState extends State<NotificationListItem> {
         return Icons.person_add_alt_1_rounded;
       case 'subscription_approved':
         return Icons.how_to_reg_rounded;
+      case 'subscription_renewal_reminder':
+        return Icons.event_available_rounded;
       case 'subscription_rejected':
         return Icons.person_off_rounded;
+      case 'leave_approved':
+        return Icons.event_available_rounded;
+      case 'leave_rejected':
+        return Icons.event_busy_rounded;
+      case 'attendance_adjusted':
+        return Icons.edit_calendar_rounded;
+      case 'device_unbound':
+        return Icons.phonelink_erase_rounded;
+      case 'device_unbind_rejected':
+        return Icons.phonelink_lock_rounded;
+      case 'geofence_violation':
+      case 'security_violation':
+        return Icons.wrong_location_rounded;
       case 'task':
         return Icons.task_alt_rounded;
       case 'support_alert':
@@ -429,69 +434,10 @@ class _NotificationListItemState extends State<NotificationListItem> {
     }
   }
 
-  Color _getIconColor(String type, ColorScheme colorScheme) {
-    switch (type) {
-      case 'attendance_check_in':
-        return colorScheme.primary;
-      case 'attendance_check_out':
-        return colorScheme.secondary;
-      case 'penalty':
-      case 'subscription_rejected':
-        return colorScheme.error;
-      case 'photo_permission':
-      case 'permission':
-        return colorScheme.tertiary;
-      case 'delegate_subscription_request':
-      case 'subscription_approved':
-      case 'task':
-        return colorScheme.primary;
-      case 'wallet_allocation':
-      case 'wallet_payout':
-        return Colors.teal.shade700;
-      case 'support_alert':
-      case 'support_direct':
-        return colorScheme.secondary;
-      case 'update':
-      case 'announcement':
-        return colorScheme.tertiary;
-      default:
-        return colorScheme.onSurfaceVariant;
-    }
-  }
-
-  Color _getIconBackgroundColor(String type, ColorScheme colorScheme) {
-    switch (type) {
-      case 'attendance_check_in':
-        return colorScheme.primaryContainer;
-      case 'attendance_check_out':
-        return colorScheme.secondaryContainer;
-      case 'penalty':
-      case 'subscription_rejected':
-        return colorScheme.errorContainer;
-      case 'photo_permission':
-      case 'permission':
-        return colorScheme.tertiaryContainer;
-      case 'delegate_subscription_request':
-      case 'subscription_approved':
-        return colorScheme.primaryContainer;
-      case 'wallet_allocation':
-      case 'wallet_payout':
-        return Colors.teal.shade50;
-      case 'task':
-        return colorScheme.primaryContainer.withValues(alpha: 0.6);
-      case 'support_alert':
-      case 'support_direct':
-        return colorScheme.secondaryContainer;
-      case 'update':
-      case 'announcement':
-        return colorScheme.tertiaryContainer;
-      default:
-        return colorScheme.surfaceContainerHighest;
-    }
-  }
-
+  // TAS-387: date and time in the app language (ص / م in Arabic).
   String _formatDateTime(DateTime dateTime) {
-    return DateFormat('dd/MM/yyyy • hh:mm a').format(dateTime);
+    final locale = Localizations.localeOf(context).languageCode;
+    return DateFormat('d MMMM • h:mm a', locale).format(dateTime);
   }
 
   String _formatTimeAgo(DateTime dateTime) {
@@ -501,13 +447,78 @@ class _NotificationListItemState extends State<NotificationListItem> {
     if (difference.inDays > 7) {
       return DateFormat('dd/MM/yyyy').format(dateTime);
     } else if (difference.inDays > 0) {
-      return 'منذ ${difference.inDays} ${difference.inDays == 1 ? 'يوم' : 'أيام'}';
+      return AppLocalizations.of(context)!.timeAgoDays(difference.inDays);
     } else if (difference.inHours > 0) {
-      return 'منذ ${difference.inHours} ${difference.inHours == 1 ? 'ساعة' : 'ساعات'}';
+      return AppLocalizations.of(context)!.timeAgoHours(difference.inHours);
     } else if (difference.inMinutes > 0) {
-      return 'منذ ${difference.inMinutes} ${difference.inMinutes == 1 ? 'دقيقة' : 'دقائق'}';
+      return AppLocalizations.of(context)!.timeAgoMinutes(difference.inMinutes);
     } else {
-      return 'الآن';
+      return AppLocalizations.of(context)!.justNow;
     }
+  }
+}
+
+/// The colour family of a notification kind (TAS-387, user decision
+/// 2026-11-27): each family is a role pair, so kinds stay apart at a glance
+/// in both themes and under the user's seed colour.
+class _Kind {
+  const _Kind(this.fill, this.onFill, this.container, this.onContainer, this.label);
+  final Color fill;
+  final Color onFill;
+  final Color container;
+  final Color onContainer;
+  final String label;
+}
+
+_Kind _kindOf(BuildContext context, String type, AppLocalizations l10n) {
+  final cs = Theme.of(context).colorScheme;
+  final sem = Theme.of(context).extension<TashilSemanticColors>();
+  switch (type) {
+    // Needs attention: something against the delegate or refused.
+    case 'penalty':
+    case 'leave_rejected':
+    case 'subscription_rejected':
+    case 'device_unbind_rejected':
+    case 'geofence_violation':
+    case 'security_violation':
+      return _Kind(cs.error, cs.onError, cs.errorContainer,
+          cs.onErrorContainer, l10n.notifKindAttention);
+    // Done in the delegate's favour.
+    case 'leave_approved':
+    case 'subscription_approved':
+    case 'wallet_payout':
+    case 'wallet_allocation':
+    case 'device_unbound':
+      return _Kind(
+        sem?.success ?? cs.primary,
+        sem?.onSuccess ?? cs.onPrimary,
+        sem?.successContainer ?? cs.primaryContainer,
+        sem?.onSuccessContainer ?? cs.onPrimaryContainer,
+        l10n.notifKindDone,
+      );
+    // A change the delegate should know about.
+    case 'attendance_adjusted':
+    case 'subscription_renewal_reminder':
+      return _Kind(
+        sem?.warning ?? cs.tertiary,
+        sem?.onWarning ?? cs.onTertiary,
+        sem?.warningContainer ?? cs.tertiaryContainer,
+        sem?.onWarningContainer ?? cs.onTertiaryContainer,
+        l10n.notifKindChange,
+      );
+    // Work for the delegate.
+    case 'task':
+    case 'photo_permission':
+    case 'permission':
+      return _Kind(cs.primary, cs.onPrimary, cs.primaryContainer,
+          cs.onPrimaryContainer, l10n.notifKindWork);
+    case 'attendance_check_in':
+    case 'attendance_check_out':
+      return _Kind(cs.secondary, cs.onSecondary, cs.secondaryContainer,
+          cs.onSecondaryContainer, l10n.notifKindAttendance);
+    // News: announcements, updates, support.
+    default:
+      return _Kind(cs.tertiary, cs.onTertiary, cs.tertiaryContainer,
+          cs.onTertiaryContainer, l10n.notifKindInfo);
   }
 }

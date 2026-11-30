@@ -1,4 +1,8 @@
+import 'package:delegate_app/core/services/firestore_cache_reset.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/admin/data/repositories/subscription_renewal_repository.dart';
+import 'package:delegate_app/features/admin/domain/services/subscription_payment_gateway.dart';
+import 'package:delegate_app/features/admin/data/services/paymob_subscription_gateway.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:delegate_app/features/auth/data/datasources/firebase_phone_otp.dart';
@@ -37,6 +41,7 @@ import 'package:delegate_app/features/admin/presentation/bloc/manage_marketing_b
 import 'package:delegate_app/features/admin/presentation/bloc/company_search_bloc.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_local_data_source.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
+import 'package:delegate_app/features/attendance/data/datasources/attendance_server_api.dart';
 import 'package:delegate_app/features/marketing/data/datasources/marketing_remote_data_source.dart';
 import 'package:delegate_app/features/marketing/data/repositories/marketing_repository_impl.dart';
 import 'package:delegate_app/features/marketing/data/services/branch_preference_service.dart';
@@ -54,6 +59,8 @@ import 'package:delegate_app/features/marketing_search/domain/usecases/search_de
 import 'package:delegate_app/features/marketing_search/domain/usecases/search_delegate_by_name.dart';
 import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
+import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart';
 import 'package:delegate_app/features/auth/data/repositories/auth_repository_impl.dart';
@@ -67,10 +74,12 @@ import 'package:delegate_app/features/auth/domain/usecases/cache_all_delegates.d
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart';
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
+import 'package:delegate_app/features/attendance/data/datasources/offline_branch_cache.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_in.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_out.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/get_history.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/get_history_paginated.dart';
+import 'package:delegate_app/features/attendance/domain/usecases/get_history_for_month.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/sync_attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
 
@@ -80,12 +89,6 @@ import 'package:delegate_app/features/profile/data/repositories/profile_reposito
 import 'package:delegate_app/features/profile/domain/repositories/profile_repository.dart';
 import 'package:delegate_app/features/profile/domain/usecases/get_delegate_profile.dart';
 import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dart';
-import 'package:delegate_app/features/changelog/data/datasources/changelog_remote_datasource.dart';
-import 'package:delegate_app/features/changelog/data/repositories/changelog_repository_impl.dart';
-import 'package:delegate_app/features/changelog/domain/repositories/changelog_repository.dart';
-import 'package:delegate_app/features/changelog/domain/usecases/get_new_updates.dart';
-import 'package:delegate_app/features/changelog/domain/usecases/get_all_updates.dart';
-import 'package:delegate_app/features/changelog/presentation/bloc/changelog_bloc.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
@@ -130,6 +133,10 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:delegate_app/features/feedback/feedback_injection.dart';
 import 'package:delegate_app/features/private_label/private_label_injection.dart';
 import 'package:delegate_app/core/services/trusted_time_service.dart';
+import 'package:delegate_app/core/services/trusted_time_anchor.dart';
+import 'package:delegate_app/core/services/subscription_promo_config.dart';
+import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
+import 'package:delegate_app/core/utils/promo_clock_binding.dart';
 import 'package:get_it/get_it.dart';
 
 // Photo Permission Feature Imports
@@ -184,9 +191,24 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       isAnonymousSession: () =>
           sl<FirebaseAuth>().currentUser?.isAnonymous == true,
       signOutAuth: () => sl<FirebaseAuth>().signOut(),
+      // TAS-287: wait for Firebase to restore its saved user before deciding.
+      hasAuthUser: () async {
+        final auth = sl<FirebaseAuth>();
+        if (auth.currentUser != null) return true;
+        final user = await auth
+            .authStateChanges()
+            .first
+            .timeout(const Duration(seconds: 3), onTimeout: () => null);
+        return user != null;
+      },
       anonymousSessionRestored: sl<FirebaseAuth>().authStateChanges().map(
         (user) => user?.isAnonymous == true,
       ),
+      // TAS-583: a lost user while signed in sends the app back to login.
+      authUserPresent: sl<FirebaseAuth>()
+          .authStateChanges()
+          .map((user) => user != null)
+          .distinct(),
     ),
   );
 
@@ -207,6 +229,10 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
           await sl<PushNotificationService>().clearToken(userId);
         }
       },
+      markFirestoreCacheReset: () =>
+          FirestoreCacheReset(prefs: sl<SharedPreferences>()).markPending(),
+      runFirestoreCacheReset: () =>
+          FirestoreCacheReset(prefs: sl<SharedPreferences>()).runIfPending(),
     ),
   );
 
@@ -273,6 +299,7 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   sl.registerLazySingleton(() => CheckOut(sl()));
   sl.registerLazySingleton(() => GetHistory(sl()));
   sl.registerLazySingleton(() => GetHistoryPaginated(sl()));
+  sl.registerLazySingleton(() => GetHistoryForMonth(sl()));
   sl.registerLazySingleton(() => SyncAttendance(sl()));
 
   // Repository
@@ -281,6 +308,7 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       remoteDataSource: sl(),
       localDataSource: sl(),
       offlineQueue: sl(),
+      branchCache: sl(),
     ),
   );
 
@@ -291,8 +319,17 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   sl.registerLazySingleton<AttendanceOfflineQueue>(
     () => AttendanceOfflineQueueImpl(sharedPreferences: sl()),
   );
+  sl.registerLazySingleton<OfflineBranchCache>(
+    () => OfflineBranchCache(sl<SharedPreferences>()),
+  );
   sl.registerLazySingleton<AttendanceRemoteDataSource>(
-    () => AttendanceRemoteDataSourceImpl(firestore: sl()),
+    () => AttendanceRemoteDataSourceImpl(
+      firestore: sl(),
+      // TAS-361: check-in / check-out through the server.
+      serverApi: FirebaseAttendanceServerApi(
+        FirebaseFunctions.instanceFor(region: 'us-central1'),
+      ),
+    ),
   );
 
   // ! Features - Admin
@@ -374,6 +411,13 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   );
 
   // Delegate Subscription Repository
+  sl.registerLazySingleton<SubscriptionRenewalRepository>(
+    () => SubscriptionRenewalRepository(),
+  );
+  // Paymob test-mode checkout via createSubscriptionCheckout.
+  sl.registerLazySingleton<SubscriptionPaymentGateway>(
+    () => PaymobSubscriptionGateway(),
+  );
   sl.registerLazySingleton<DelegateSubscriptionRepository>(
     () => DelegateSubscriptionRepositoryImpl(),
   );
@@ -391,29 +435,6 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   // Company Data source
   sl.registerLazySingleton<CompanyRemoteDataSource>(
     () => CompanyRemoteDataSourceImpl(firestore: sl()),
-  );
-
-  // ! Features - Changelog
-  // Bloc
-  sl.registerFactory(
-    () => ChangelogBloc(getNewUpdates: sl(), getAllUpdates: sl()),
-  );
-
-  // Use cases
-  sl.registerLazySingleton(() => GetNewUpdates(sl()));
-  sl.registerLazySingleton(() => GetAllUpdates(sl()));
-
-  // Repository
-  sl.registerLazySingleton<ChangelogRepository>(
-    () => ChangelogRepositoryImpl(
-      remoteDataSource: sl(),
-      sharedPreferences: sl(),
-    ),
-  );
-
-  // Data source
-  sl.registerLazySingleton<ChangelogRemoteDataSource>(
-    () => ChangelogRemoteDataSourceImpl(firestore: sl()),
   );
 
   // ! Features - Tasks
@@ -526,6 +547,14 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => MarketingRemoteDataSourceImpl(
       firestore: sl(),
       profileCache: sl(),
+      // TAS-484: company-bound marketing stays on its company.
+      // TAS-548: the current session first; the saved copy only exists
+      // with «تذكرني».
+      companyScope: () => marketingCompanyScope(
+        CurrentSession.orFallback(
+          () => sl<AuthLocalDataSource>().getCachedDelegateData(),
+        ),
+      ),
     ),
   );
 
@@ -551,7 +580,17 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
 
   // Data source
   sl.registerLazySingleton<MarketingSearchRemoteDataSource>(
-    () => MarketingSearchRemoteDataSourceImpl(firestore: sl()),
+    () => MarketingSearchRemoteDataSourceImpl(
+      firestore: sl(),
+      // TAS-484: company-bound marketing stays on its company.
+      // TAS-548: the current session first; the saved copy only exists
+      // with «تذكرني».
+      companyScope: () => marketingCompanyScope(
+        CurrentSession.orFallback(
+          () => sl<AuthLocalDataSource>().getCachedDelegateData(),
+        ),
+      ),
+    ),
   );
 
   // ! Features - Penalties
@@ -640,12 +679,16 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => SyncManager(
       offlineDataSource: sl(),
       remoteDataSource: sl(),
+      watchAppResume: watchAppLifecycleResume,
     ),
   );
 
   // Trusted Time Service
   sl.registerLazySingleton<TrustedTimeService>(
-    () => TrustedTimeService(firestore: sl()),
+    () => TrustedTimeService(
+      firestore: sl(),
+      anchorStore: TrustedTimeAnchorStore(sl<SharedPreferences>()),
+    ),
   );
 
   // Delegate Tracking Service
@@ -669,6 +712,17 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     ),
   );
   sl.registerLazySingleton(() => FirebaseStorage.instance);
+
+  sl.registerLazySingleton<SubscriptionPromoConfig>(
+    () => SubscriptionPromoConfig(firestore: sl()),
+  );
+  SubscriptionCycleHelper.nowOverride = () => sl<TrustedTimeService>().now.toUtc();
+  PromoClockBinding.onResumeRefresh = () async {
+    await sl<TrustedTimeService>().syncServerTime();
+    await sl<SubscriptionPromoConfig>().refresh();
+  };
+  // Best-effort; demo mode or a missing doc keeps the compiled fallback date.
+  await sl<SubscriptionPromoConfig>().refresh();
 }
 
 /// Minimal dependency initialization specifically for background isolates (e.g. WorkManager photo sync).

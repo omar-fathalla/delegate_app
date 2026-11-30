@@ -19,6 +19,12 @@ class CreateTaskSubmitted extends CreateTaskEvent {
   final String companyId;
   final String createdBy;
   final String createdByName;
+  final String? imageUrl;
+  final String? imagePath;
+  final List<String> imagePaths;
+
+  /// TAS-368: a proof photo is required before «تم».
+  final bool proofRequired;
 
   const CreateTaskSubmitted({
     required this.organizationId,
@@ -31,6 +37,10 @@ class CreateTaskSubmitted extends CreateTaskEvent {
     required this.companyId,
     required this.createdBy,
     required this.createdByName,
+    this.imageUrl,
+    this.imagePath,
+    this.imagePaths = const [],
+    this.proofRequired = false,
   });
 
   @override
@@ -45,6 +55,9 @@ class CreateTaskSubmitted extends CreateTaskEvent {
     companyId,
     createdBy,
     createdByName,
+    imageUrl,
+    imagePath,
+    imagePaths,
   ];
 }
 

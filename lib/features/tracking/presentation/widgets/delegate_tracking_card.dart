@@ -1,11 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../config/theme/app_motion.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../domain/entities/delegate_tracking_session.dart';
+import '../../domain/utils/tracking_geofence_status.dart';
+import 'tracking_mismatch_chip.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class DelegateTrackingCard extends StatefulWidget {
   final DelegateTrackingSession session;
   final ValueChanged<bool> onToggleTracking;
@@ -62,9 +66,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر بدء المكالمة الهاتفية.')),
-      );
+      showTashilSnackBar(context, 'تعذر بدء المكالمة الهاتفية.');
     }
   }
 
@@ -74,9 +76,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر فتح تطبيق واتساب.')),
-      );
+      showTashilSnackBar(context, 'تعذر فتح تطبيق واتساب.');
     }
   }
 
@@ -89,9 +89,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(googleMapsUrl)) {
       await launchUrl(googleMapsUrl, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر فتح تطبيق الخرائط.')),
-      );
+      showTashilSnackBar(context, 'تعذر فتح تطبيق الخرائط.');
     }
   }
 
@@ -102,38 +100,12 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     final textTheme = theme.textTheme;
 
     final session = widget.session;
-    final isOutside = session.isOutside;
-    final isOffline = session.isOffline;
-    final isInGrace = session.isInGracePeriod;
-
-    Color statusColor;
-    Color statusBgColor;
-    String statusTitle;
-    IconData statusIcon;
-
-    if (isOutside) {
-      statusColor = const Color(0xFFC65102); // 🟠 Deep Terracotta / Dark Amber (High Contrast)
-      statusBgColor = const Color(0xFFC65102).withValues(alpha: 0.08);
-      if (isInGrace) {
-        statusTitle = 'سماح (${session.remainingGraceSeconds}ث)';
-        statusIcon = Icons.hourglass_top_rounded;
-      } else {
-        final excess =
-            (session.currentDistanceMeters - session.geofenceRadius).toInt();
-        statusTitle = 'خارج النطاق (+$excessم)';
-        statusIcon = Icons.warning_amber_rounded;
-      }
-    } else if (isOffline) {
-      statusColor = const Color(0xFF757575); // ⚪ Grey
-      statusBgColor = colorScheme.surfaceContainerHighest.withValues(alpha: 0.5);
-      statusTitle = 'غير متصل';
-      statusIcon = Icons.cloud_off_rounded;
-    } else {
-      statusColor = const Color(0xFF2E7D32); // 🟢 Green
-      statusBgColor = const Color(0xFF2E7D32).withValues(alpha: 0.1);
-      statusTitle = 'داخل النطاق (${session.currentDistanceMeters.toInt()}م)';
-      statusIcon = Icons.check_circle_rounded;
-    }
+    final geofenceStatus =
+        TrackingGeofenceStatus.resolve(session, colorScheme);
+    final statusColor = geofenceStatus.color;
+    final statusBgColor = geofenceStatus.backgroundColor;
+    final statusTitle = geofenceStatus.title;
+    final statusIcon = geofenceStatus.icon;
 
     final checkInStr = session.checkInTime != null
         ? DateFormat('hh:mm a', 'ar').format(session.checkInTime!)
@@ -364,8 +336,8 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                   ),
                   const SizedBox(width: 4),
                   Flexible(
-                    child: Text(
-                      session.branchName,
+                    child: BranchNameLabel(
+                      branchName: session.branchName,
                       style: textTheme.bodySmall?.copyWith(
                         fontSize: 11,
                         color: colorScheme.onSurfaceVariant,
@@ -450,6 +422,10 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
             ),
           ),
         ),
+        if (session.statusMismatch) ...[
+          const SizedBox(width: 4),
+          Flexible(child: TrackingMismatchChip(session: session)),
+        ],
         if (session.isMockLocationDetected) ...[
           const SizedBox(width: 4),
           Tooltip(
@@ -562,20 +538,26 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
               ],
             ),
           ),
-          // Last update
+          // Last update. TAS-364: «التتبع واقف» after 15 min without a signal
+          // while the delegate is still checked in.
           Tooltip(
             message: 'توقيت آخر إشارة: $timeStr',
             child: Row(
+              key: Key('tracking_last_signal_${session.delegateId}'),
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.access_time_rounded, size: 13, color: colorScheme.primary),
+                Icon(
+                  session.isTrackingStale ? Icons.location_off_rounded : Icons.access_time_rounded,
+                  size: 13,
+                  color: session.isTrackingStale ? colorScheme.error : colorScheme.primary,
+                ),
                 const SizedBox(width: 3),
                 Text(
-                  timeStr,
+                  session.isTrackingStale ? 'التتبع واقف • $timeStr' : timeStr,
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
-                    color: colorScheme.primary,
+                    color: session.isTrackingStale ? colorScheme.error : colorScheme.primary,
                   ),
                 ),
               ],
@@ -653,32 +635,28 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
         if (session.delegatePhone.isNotEmpty) ...[
-          IconButton.filledTonal(
+          IconButton.filled(
             onPressed: () => _makeCall(context),
             icon: const Icon(Icons.call_rounded, size: 15),
             tooltip: 'اتصال هاتفي',
             style: IconButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: colorScheme.primary,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),
           ),
           const SizedBox(width: 4),
-          IconButton.filledTonal(
+          IconButton.filled(
             onPressed: () => _openWhatsApp(context),
             icon: const Icon(Icons.chat_rounded, size: 15),
             tooltip: 'واتساب',
             style: IconButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: colorScheme.primary,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),
           ),
           const SizedBox(width: 4),
         ],
-        IconButton.filledTonal(
+        IconButton.filled(
           onPressed: () {
             if (widget.onFocusOnMap != null) {
               widget.onFocusOnMap!();
@@ -696,21 +674,17 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
               ? 'توسيط المسار على الخريطة'
               : 'عرض على الخريطة',
           style: IconButton.styleFrom(
-            backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-            foregroundColor: colorScheme.primary,
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.all(6),
           ),
         ),
         if (widget.onRefreshPing != null) ...[
           const SizedBox(width: 4),
-          IconButton.filledTonal(
+          IconButton.filled(
             onPressed: widget.onRefreshPing,
             icon: const Icon(Icons.refresh_rounded, size: 15),
             tooltip: 'تحديث الإشارة',
             style: IconButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: colorScheme.primary,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),

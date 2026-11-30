@@ -1,0 +1,102 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410 delegate journey 3/5: tasks. The shared task (assignedTo "all")
+# says it is marked for this delegate only, and «ابدأ» is saved as this
+# delegate's own progress (tasks/<id>/completions/<uid>, TAS-368): after
+# leaving and reopening, the next step is «خلّصت», read back from the server.
+# Data: seed-delegate-journey-data.js resets both tasks to pending.
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "المهام(\\n.*)?"
+# TAS-638: other tickets' open tasks on this account (TAS-565, due sooner)
+# come first in the list, so the journey's tasks can be below the fold.
+- scrollUntilVisible:
+    element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- scrollUntilVisible:
+    element: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+
+# Shared task: start it.
+- tapOn: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+- extendedWaitUntil:
+    visible: ".*دي مهمة للكل.*"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "ابدأ المهمة"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "ابدأ المهمة"
+- extendedWaitUntil:
+    visible: "خلّصت المهمة"
+    timeout: 15000
+# TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
+# over the bottom button, here and on the next page. It comes only once the
+# server confirms the start (TAS-411), after «خلّصت المهمة» already shows, so
+# wait for it and close it every time (no `when: visible`, which a slow
+# network would race).
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تحديث المهمة بنجاح.*"
+- tapOn: "رجوع|Back"
+
+# Reopen: the started state must come back from the server (TAS-411).
+# TAS-638 review: back from the details page the list can stay scrolled
+# past the card, so look up first (optional: it may be further down).
+- scrollUntilVisible:
+    element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    direction: UP
+    timeout: 10000
+    optional: true
+- scrollUntilVisible:
+    element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+- scrollUntilVisible:
+    element: "خلّصت المهمة"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "رجوع|Back"
+
+# Own task: start it.
+# TAS-638 review: back from the details page the list can stay scrolled
+# past the card, so look up first (optional: it may be further down).
+- scrollUntilVisible:
+    element: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    direction: UP
+    timeout: 10000
+    optional: true
+- scrollUntilVisible:
+    element: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- tapOn: ".*مهمتي \\(تجريبي TAS-410\\).*"
+- scrollUntilVisible:
+    element: "ابدأ المهمة"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "ابدأ المهمة"
+- extendedWaitUntil:
+    visible: "خلّصت المهمة"
+    timeout: 15000
+# TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
+# over the bottom button, here and on the next page. It comes only once the
+# server confirms the start (TAS-411), after «خلّصت المهمة» already shows, so
+# wait for it and close it every time (no `when: visible`, which a slow
+# network would race).
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تحديث المهمة بنجاح.*"
+- tapOn: "رجوع|Back"

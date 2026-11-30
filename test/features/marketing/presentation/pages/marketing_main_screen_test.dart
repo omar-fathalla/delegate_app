@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:bloc_test/bloc_test.dart';
@@ -76,6 +80,7 @@ DelegateModel _createDelegateWithRole(UserRole role) {
 
 Widget _buildTestApp(Widget child) {
   return MaterialApp(
+      theme: AppTheme.lightTheme(),
     localizationsDelegates: const [
       AppLocalizations.delegate,
       GlobalMaterialLocalizations.delegate,
@@ -225,6 +230,8 @@ void main() {
 
     // Tap on Private Label tab (index 3)
     await tester.tap(find.descendant(of: navBarFinder, matching: find.text('Private Label')));
+    // Fade through: 90ms out (old tab) then 210ms in.
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     // Verify PrivateLabelHubScreen is mounted and visible

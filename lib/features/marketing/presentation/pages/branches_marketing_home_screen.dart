@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/create_task_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/admin_tasks_screen.dart';
@@ -353,12 +355,22 @@ class _BranchesMarketingHomeScreenState
     ColorScheme colorScheme,
     bool isArabic,
   ) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collectionGroup('photo_permissions')
-          .where('status', isEqualTo: 'pending')
-          .limit(100)
-          .streamResilient(includeMetadataChanges: true),
+    final companyUID = widget.delegate.companyUID;
+    final organizationUID = widget.delegate.organizationUID;
+    return KeyedStreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      // TAS-73: scoped to the user's company (or organization) so the rules
+      // can prove the list; pending is counted on the client.
+      // TAS-90: subscribed once per scope, not on every build.
+      streamKey: (companyUID, organizationUID),
+      create: () => photoPermissionsTenantQuery(
+        FirebaseFirestore.instance,
+        companyUID: companyUID,
+        organizationUID: organizationUID,
+      ).streamResilient(
+        // TAS-260: the builder only counts docs; cache/server metadata-only
+        // events would just rebuild with the same counts.
+        includeMetadataChanges: false,
+      ),
       builder: (context, snapshot) {
         int pendingCount = _cachedPendingCount;
         if (snapshot.hasData) {
@@ -369,6 +381,9 @@ class _BranchesMarketingHomeScreenState
             final data = doc.data();
             final docOrg = (data['organizationUID'] ?? '').toString();
             if (orgUID.isNotEmpty && docOrg.isNotEmpty && docOrg != orgUID) {
+              continue;
+            }
+            if ((data['status'] ?? '').toString().toLowerCase() != 'pending') {
               continue;
             }
             final compId = (data['companyUID'] ?? '').toString();
@@ -538,23 +553,9 @@ class _BranchesMarketingHomeScreenState
     final l10n = AppLocalizations.of(context)!;
     return Column(
       children: [
-        // ── المهمة 1: الموافقة على أذونات التصوير ──
-        _buildExecutiveDutyCard(
-          context: context,
-          icon: Icons.verified_user_rounded,
-          iconColor: colorScheme.tertiary,
-          badgeText: isArabic ? 'مهمة أساسية' : 'Core Duty',
-          title: isArabic
-              ? 'الموافقة على أذونات التصوير'
-              : 'Approve Photo Permissions',
-          description: isArabic
-              ? 'مراجعة طلبات تصاريح التصوير المرفوعة لشركات المعروضات واعتمادها أو رفضها فورياً مع تتبع سريانها.'
-              : 'Review and approve/reject marketing photo permissions for vendor delegates with live validity tracking.',
-          actionButtonText: isArabic ? 'اعتماد الأذونات' : 'Review & Approve',
-          onTap: () => widget.onNavigateTab(1),
-        ),
-
-        const SizedBox(height: 12),
+        // Branches-marketing cannot approve photo permissions (22:14 policy).
+        // The "اعتماد الأذونات" home button is hidden (UT F6). The list
+        // remains reachable from the photo-permissions tab for date edits.
 
         // ── المهمة 2: متابعة تسويق الفروع ──
         _buildExecutiveDutyCard(

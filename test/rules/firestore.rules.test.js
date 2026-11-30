@@ -10,12 +10,16 @@
  */
 const {describe, test, before, after, beforeEach} = require("node:test");
 const {readFileSync} = require("fs");
+const firebase = require("firebase/compat/app");
+require("firebase/compat/firestore");
+// TAS-48: own attendance writes carry the server time (as the app does).
+const SERVER_TS = () => firebase.firestore.FieldValue.serverTimestamp();
 const {resolve} = require("path");
 const {
   initializeTestEnvironment,
   assertFails,
   assertSucceeds,
-} = require("@firebase/rules-unit-testing");
+} = require("./_rules_testing");
 
 const PROJECT_ID = "demo-tashil-rules";
 
@@ -64,6 +68,8 @@ describe("firestore tightened rules", () => {
         marketing: {role: "marketing", organizationUID: "o1", companyUID: "c1"},
         tech: {role: "technical_support", organizationUID: "o1"},
         accountant: {role: "accountant", organizationUID: "o1", companyUID: "c1"},
+        supervisor: {role: "supervisor", organizationUID: "o1", companyUID: "c1"},
+        bmm: {role: "branches-marketing-manager", organizationUID: "o1", companyUID: "c1"},
         owner: {
           role: "delegate",
           status: "approved",
@@ -238,6 +244,32 @@ describe("firestore tightened rules", () => {
     await assertFails(db.doc("organizations/o2/companies/c9/delegates/other").get());
   });
 
+  test("staff token without a delegateId claim cannot read a delegate doc with no uid field", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc("organizations/o1/companies/c2/delegates/no-uid").set({
+        phoneNumber: "01000000000",
+        organizationUID: "o1",
+        companyUID: "c2",
+        role: "delegate",
+        status: "active",
+      });
+      await db.doc("organizations/o1/companies/c1/delegates/no-uid-own").set({
+        phoneNumber: "01000000001",
+        organizationUID: "o1",
+        companyUID: "c1",
+        role: "delegate",
+        status: "active",
+      });
+    });
+    const companyAdmin = dbFor("comp"); // c1 admin, no delegateId claim
+    await assertFails(companyAdmin.doc("organizations/o1/companies/c2/delegates/no-uid").get());
+    // Own-company read still works via company scope, not ownsDelegateId.
+    await assertSucceeds(companyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").get());
+    const otherCompanyAdmin = dbFor("comp2");
+    await assertFails(otherCompanyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").get());
+  });
+
   test("hr and legacy company_hr can read only their company's attendance", async () => {
     for (const uid of ["hr", "hrlegacy"]) {
       const db = dbFor(uid);
@@ -360,18 +392,20 @@ describe("firestore tightened rules", () => {
     await assertFails(dbFor("comp").doc("fcm_tokens/del-1").get());
   });
 
-  test("mail can be created by a company admin and not by a delegate", async () => {
-    await assertSucceeds(dbFor("comp").collection("mail").add({to: ["new@example.com"]}));
+  test("mail can be created by super admin only (TAS-58), never by company staff or a delegate", async () => {
+    await assertSucceeds(dbFor("super").collection("mail").add({to: ["new@example.com"]}));
+    await assertFails(dbFor("comp").collection("mail").add({to: ["new@example.com"]}));
     await assertFails(dbFor("del-1", DELEGATE).collection("mail").add({to: ["new@example.com"]}));
     await assertFails(dbFor("comp").doc("mail/existing").get());
-    await assertSucceeds(dbFor("super").doc("mail/existing").get());
+    // mail holds set-password links: no client reads, not even super-admin.
+    await assertFails(dbFor("super").doc("mail/existing").get());
   });
 
   test("delegate can stamp checkOutTime on own check-in (fix2 denormalize)", async () => {
     const delegate = dbFor("del-1", DELEGATE);
     // a1 is seeded as del-1's own check-in in beforeEach
     await assertSucceeds(delegate.doc("attendance_logs/a1").update({
-      checkOutTime: new Date(),
+      checkOutTime: SERVER_TS(),
       checkOutDocId: "own-out",
       checkOutLocation: { latitude: 1, longitude: 2 },
     }));
@@ -384,6 +418,7 @@ describe("firestore tightened rules", () => {
   test("attendance creates are limited to the delegate's own org profile", async () => {
     const delegate = dbFor("del-1", DELEGATE);
     await assertSucceeds(delegate.collection("attendance_logs").add({
+      timestamp: SERVER_TS(),
       delegateId: "del-1",
       userId: "del-1",
       organizationId: "o1",
@@ -402,6 +437,147 @@ describe("firestore tightened rules", () => {
       organizationId: "o1",
       companyId: "c1",
     }));
+  });
+
+  test("TAS-372: only delegateCheckIn writes qrCheck / qrVersion / deviceIntegrity", async () => {
+    const delegate = dbFor("del-1", DELEGATE);
+    const base = {
+      timestamp: SERVER_TS(),
+      delegateId: "del-1",
+      userId: "del-1",
+      organizationId: "o1",
+      companyId: "c1",
+      type: "check_in",
+    };
+    // TAS-422: the new review marks are server-only too.
+    for (const extra of [{deviceIntegrity: "verified"}, {qrCheck: "signed"}, {qrVersion: 3},
+      {qrCheck: "signed_stale"}, {qrCheck: "none_on_qr_branch"}, {qrCheck: "qr_old_offline"},
+      {qrCheck: "qr_invalid_offline"}, {qrCheck: "none_offline_qr_mode"}]) {
+      await assertFails(delegate.collection("attendance_logs").add({...base, ...extra}));
+      await assertFails(delegate.collection("organizations/o1/attendance_logs").add({...base, ...extra}));
+    }
+    await assertSucceeds(delegate.collection("attendance_logs").add(base));
+    // Owner update stays limited to the check-out fields.
+    await assertFails(delegate.doc("attendance_logs/a1").update({deviceIntegrity: "verified"}));
+    // Staff in scope edit the record, but never the server marks.
+    const comp = dbFor("comp");
+    await assertSucceeds(comp.doc("attendance_logs/a1").update({adjustmentNotes: "ok"}));
+    await assertFails(comp.doc("attendance_logs/a1").update({qrCheck: "signed"}));
+    // TAS-422: staff cannot clear a review mark either.
+    await assertFails(comp.doc("attendance_logs/a1").update({qrCheck: "none"}));
+    await assertFails(comp.collection("attendance_logs").add({
+      delegateId: "del-1", organizationId: "o1", companyId: "c1", deviceIntegrity: "verified",
+    }));
+  });
+
+  test("TAS-444: offline fields and source are server-only on the three attendance paths", async () => {
+    const delegate = dbFor("del-1", DELEGATE);
+    const comp = dbFor("comp");
+    const base = {
+      timestamp: SERVER_TS(),
+      delegateId: "del-1",
+      userId: "del-1",
+      organizationId: "o1",
+      companyId: "c1",
+      type: "check_in",
+    };
+    const RESERVED = {
+      source: "server", offlineCheckIn: true, offlineCheckOut: true,
+      receivedAt: new Date(), checkOutReceivedAt: new Date(),
+      timeTrusted: true, deviceTimeTrusted: true, capturedAt: new Date(), deviceSyncedAt: new Date(),
+      offlineTimeIssue: "in_future", checkOutTimeTrusted: true, checkOutDeviceTimeTrusted: true,
+      checkOutCapturedAt: new Date(), checkOutDeviceSyncedAt: new Date(), checkOutOfflineTimeIssue: "too_old",
+    };
+    const paths = ["attendance_logs", "organizations/o1/attendance_logs", "attendance"];
+    const staffBase = {...base, delegateId: "del-1", userId: "del-1"};
+    for (const p of paths) {
+      // The old app's online check-in (none of these fields) still passes,
+      // and the same staff payload passes: the refusals below come from the
+      // reserved field, not from something else in the payload.
+      await assertSucceeds(delegate.collection(p).add(base));
+      await assertSucceeds(comp.collection(p).add({
+        delegateId: "del-1", organizationId: "o1", companyId: "c1",
+      }));
+      // Old app's automatic check-out (past time, isAutoCheckOut) still passes.
+      await assertSucceeds(delegate.collection(p).add({
+        ...staffBase, type: "check_out", isAutoCheckOut: true,
+        timestamp: new Date(Date.now() - 60 * 60 * 1000),
+      }));
+      for (const [k, v] of Object.entries(RESERVED)) {
+        await assertFails(delegate.collection(p).add({...base, [k]: v}));
+        await assertFails(comp.collection(p).add({
+          delegateId: "del-1", organizationId: "o1", companyId: "c1", [k]: v,
+        }));
+      }
+    }
+    // A server-written offline record (Admin SDK).
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendance_logs/off1").set({
+        ...base, timestamp: new Date(), source: "server", offlineCheckIn: true,
+        timeTrusted: false, offlineTimeIssue: "in_future", capturedAt: new Date(),
+      });
+    });
+    // Owner closes the session (old app check-out) without touching the marks.
+    await assertSucceeds(delegate.doc("attendance_logs/off1").update({
+      checkOutTime: SERVER_TS(), checkOutDocId: "off1_out",
+    }));
+    // HR in scope adjusts the time, the marks stay; it may not set, change or remove them.
+    await assertSucceeds(comp.doc("attendance_logs/off1").update({
+      timestamp: new Date(), isManuallyAdjusted: true, adjustmentReason: "r",
+    }));
+    // HR of another company may not adjust it.
+    await assertFails(dbFor("comp2").doc("attendance_logs/off1").update({
+      timestamp: new Date(), isManuallyAdjusted: true, adjustmentReason: "r",
+    }));
+    await assertFails(comp.doc("attendance_logs/off1").update({timeTrusted: true}));
+    await assertFails(comp.doc("attendance_logs/off1").update({source: "hr"}));
+    await assertFails(comp.doc("attendance_logs/off1").update({
+      offlineTimeIssue: firebase.firestore.FieldValue.delete(),
+    }));
+    await assertFails(delegate.doc("attendance_logs/off1").update({timeTrusted: true}));
+  });
+
+  test("TAS-395: only hrAddManualAttendance writes isManualEntry", async () => {
+    const base = {
+      timestamp: SERVER_TS(),
+      delegateId: "del-1",
+      userId: "del-1",
+      organizationId: "o1",
+      companyId: "c1",
+      type: "check_in",
+    };
+    const delegate = dbFor("del-1", DELEGATE);
+    const comp = dbFor("comp");
+    for (const db of [delegate, comp]) {
+      await assertFails(db.collection("attendance_logs").add({...base, isManualEntry: true}));
+      await assertFails(db.collection("organizations/o1/attendance_logs").add({...base, isManualEntry: true}));
+    }
+    await assertFails(delegate.doc("attendance_logs/a1").update({isManualEntry: true}));
+    await assertFails(comp.doc("attendance_logs/a1").update({isManualEntry: true}));
+    // The same staff create without the server mark still works.
+    await assertSucceeds(comp.collection("attendance_logs").add(base));
+  });
+
+  test("TAS-395: manual_entry adjustment logs are server-only and immutable", async () => {
+    const hr = dbFor("hr");
+    const delegate = dbFor("del-1", DELEGATE);
+    const log = {companyUID: "c1", organizationUID: "o1", delegateUID: "del-1", reason: "r"};
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendance_adjustment_logs/man1").set({...log, type: "manual_entry"});
+      await ctx.firestore().doc("attendance_adjustment_logs/adj1").set(log);
+    });
+    // A normal HR adjustment log (no type) is still created and edited as before.
+    await assertSucceeds(hr.collection("attendance_adjustment_logs").add(log));
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/adj1").update({notes: "n"}));
+    // Nobody but the server writes a manual_entry log, or turns one into it.
+    await assertFails(hr.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(delegate.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/adj1").update({type: "manual_entry"}));
+    // The manual_entry log stays as written.
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({reason: "changed"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({type: "edit"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").delete());
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/man1").get());
   });
 
   test("tasks stay inside the delegate organization", async () => {
@@ -471,14 +647,35 @@ describe("firestore tightened rules", () => {
         isDeviceLocked: false,
       }),
     );
-    await assertSucceeds(
+    // Mohamed 2026-11-10 14:00: only super-admin / tech may suspend.
+    await assertFails(
       companyAdmin.doc("organizations/o1/companies/c1/delegates/del-1").update({
+        status: "suspended",
+      }),
+    );
+    await assertFails(
+      companyAdmin.doc("organizations/o1/companies/c1/delegates/del-1").update({
+        fullName: "Updated Name",
+      }),
+    );
+    await assertSucceeds(
+      dbFor("super").doc("organizations/o1/companies/c1/delegates/del-1").update({
         status: "suspended",
       }),
     );
   });
 
-  test("security logs can be created by the delegate and deleted only inside the company", async () => {
+  test("clients cannot read or write billing_cycles", async () => {
+    const orgAdmin = dbFor("orgadmin");
+    const companyAdmin = dbFor("comp");
+    const superAdmin = dbFor("super");
+    await assertFails(orgAdmin.doc("billing_cycles/o1_2027_H1").set({state: "running"}));
+    await assertFails(companyAdmin.doc("billing_cycles/o1_2027_H1").get());
+    await assertFails(superAdmin.doc("billing_cycles/o1_2027_H1").set({state: "done"}));
+    await assertFails(superAdmin.doc("billing_cycles/o1_2027_H1").get());
+  });
+
+  test("security logs can be created by the delegate and deleted only by global staff (TAS-57)", async () => {
     const delegate = dbFor("del-1", DELEGATE);
     await assertSucceeds(delegate.collection("security_audit_logs").add({
       delegateUid: "del-1",
@@ -487,7 +684,8 @@ describe("firestore tightened rules", () => {
       violationType: "fake_gps",
     }));
     await assertFails(delegate.doc("security_audit_logs/s1").delete());
-    await assertSucceeds(dbFor("comp").doc("security_audit_logs/s1").delete());
+    await assertFails(dbFor("comp").doc("security_audit_logs/s1").delete());
+    await assertSucceeds(dbFor("super").doc("security_audit_logs/s1").delete());
     await assertFails(dbFor("comp").doc("security_audit_logs/s2").delete());
   });
 
@@ -531,6 +729,7 @@ describe("firestore tightened rules", () => {
     await assertSucceeds(db.doc("organizations/o1/companies/c1/delegates/del-1").get());
     await assertSucceeds(db.doc("attendance_logs/a1").get());
     await assertSucceeds(db.collection("attendance_logs").add({
+      timestamp: SERVER_TS(),
       delegateId: "del-1",
       userId: "del-1",
       organizationId: "o1",
@@ -544,6 +743,7 @@ describe("firestore tightened rules", () => {
     await assertSucceeds(db.doc("organizations/o1/companies/c1/delegates/del-1").get());
     await assertSucceeds(db.doc("attendance_logs/a1").get());
     await assertSucceeds(db.collection("attendance_logs").add({
+      timestamp: SERVER_TS(),
       delegateId: "del-1",
       userId: "del-1",
       organizationId: "o1",
@@ -557,4 +757,710 @@ describe("firestore tightened rules", () => {
     await assertSucceeds(db.collection("attendance_logs").where("companyId", "==", "c1").get());
   });
 
+  // TAS-72: the delegate home screen reads its supervisor from the company's
+  // admins subcollection instead of users/{supervisorUid} (denied).
+  test("delegate can read its own company's admins entry for the supervisor card", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("organizations/o1/companies/c1/admins/sup-1").set({
+        uid: "sup-1", name: "مشرف", phone: "01000000001", role: "company-admin",
+      });
+    });
+    const delegate = dbFor("del-1", DELEGATE);
+    await assertSucceeds(delegate.doc("organizations/o1/companies/c1/admins/sup-1").get());
+  });
+
+  test("signed-in clients can read only config/subscriptions", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc("config/subscriptions").set({advanceRenewalEnabled: true, advanceRenewalDays: 60});
+      await db.doc("config/delegate_auth").set({otpEnforcementEnabled: false});
+    });
+    const hr = dbFor("hr");
+    await assertSucceeds(hr.doc("config/subscriptions").get());
+    await assertFails(hr.doc("config/subscriptions").set({advanceRenewalEnabled: false}));
+    await assertFails(hr.doc("config/delegate_auth").get());
+    await assertFails(guestDb().doc("config/subscriptions").get());
+  });
+
+  test("HR can list company leave_requests by status", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc("leave_requests/l-c1-pending").set({
+        companyUID: "c1",
+        organizationUID: "o1",
+        delegateUid: "del-1",
+        status: "pending",
+      });
+      await db.doc("leave_requests/l-c2-pending").set({
+        companyUID: "c2",
+        organizationUID: "o1",
+        delegateUid: "del-9",
+        status: "pending",
+      });
+    });
+    await assertSucceeds(
+      dbFor("hr").collection("leave_requests").where("companyUID", "==", "c1").where("status", "==", "pending").get(),
+    );
+    await assertFails(
+      dbFor("hr").collection("leave_requests").where("companyUID", "==", "c2").where("status", "==", "pending").get(),
+    );
+    await assertSucceeds(
+      dbFor("comp2").collection("leave_requests").where("companyUID", "==", "c2").where("status", "==", "pending").get(),
+    );
+  });
+
+
+  describe("task images and sender-only edit/delete", () => {
+    const seedSent = async () => {
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc("organizations/o1/tasks/sent").set({
+          companyId: "c1",
+          assignedTo: "del-1",
+          createdBy: "comp",
+          title: "Sent",
+          description: "Body",
+          status: "pending",
+          imageUrl: "https://example.com/a.jpg",
+          imagePath: "organizations/o1/task_images/comp/a.jpg",
+        });
+      });
+    };
+
+    test("sender can create a task with an image in their own folder", async () => {
+      const comp = dbFor("comp");
+      await assertSucceeds(comp.doc("organizations/o1/tasks/new1").set({
+        companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "T",
+        imagePath: "task_images/c1/comp/task_comp_x.jpg",
+      }));
+      await assertFails(comp.doc("organizations/o1/tasks/new2").set({
+        companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "T",
+        imagePath: "task_images/c1/hr/task_hr_x.jpg",
+      }));
+      await assertFails(comp.doc("organizations/o1/tasks/new3").set({
+        companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "T",
+        imagePath: "task_images/c2/comp/task_comp_x.jpg",
+      }));
+      await assertFails(comp.doc("organizations/o1/tasks/new4").set({
+        companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "T",
+        imagePath: "organizations/o1/task_images/comp/x.jpg",
+      }));
+      await assertFails(comp.doc("organizations/o1/tasks/new5").set({
+        companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "T",
+        imagePath: "task_images/c1/comp/task_comp_2_x.jpg",
+      }));
+    });
+
+    test("sender can create a task with up to 3 imagePaths; a 4th is rejected", async () => {
+      const comp = dbFor("comp");
+      const paths = [
+        "task_images/c1/comp/task_comp_a.jpg",
+        "task_images/c1/comp/task_comp_b.jpg",
+        "task_images/c1/comp/task_comp_c.jpg",
+      ];
+      await assertSucceeds(comp.doc("organizations/o1/tasks/new3imgs").set({
+        companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "T",
+        imagePath: paths[0],
+        imagePaths: paths,
+      }));
+      await assertFails(comp.doc("organizations/o1/tasks/new4imgs").set({
+        companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "T",
+        imagePath: paths[0],
+        imagePaths: [...paths, "task_images/c1/comp/task_comp_d.jpg"],
+      }));
+      await assertFails(comp.doc("organizations/o1/tasks/newBadList").set({
+        companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "T",
+        imagePath: paths[0],
+        imagePaths: [paths[0], "task_images/c1/hr/task_hr_x.jpg"],
+      }));
+      await assertFails(comp.doc("organizations/o1/tasks/newInconsistent").set({
+        companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "T",
+        imagePath: paths[1],
+        imagePaths: paths,
+      }));
+    });
+
+    test("only the sender edits content; other staff can still change status", async () => {
+      await seedSent();
+      const comp = dbFor("comp");
+      const hr = dbFor("hr");
+      await assertSucceeds(comp.doc("organizations/o1/tasks/sent").update({
+        description: "Edited", editedAt: new Date(),
+      }));
+      await assertFails(hr.doc("organizations/o1/tasks/sent").update({description: "Hijack"}));
+      await assertFails(hr.doc("organizations/o1/tasks/sent").update({imageUrl: "https://evil"}));
+      await assertSucceeds(hr.doc("organizations/o1/tasks/sent").update({status: "inProgress"}));
+    });
+
+    test("delegate reads the image and updates status but cannot edit or delete", async () => {
+      await seedSent();
+      const delegate = dbFor("del-1", DELEGATE);
+      await assertSucceeds(delegate.doc("organizations/o1/tasks/sent").get());
+      await assertSucceeds(delegate.doc("organizations/o1/tasks/sent").update({
+        status: "completed", notes: "done",
+      }));
+      // TAS-368: never someone else as the finisher, never cancelled.
+      await assertFails(delegate.doc("organizations/o1/tasks/sent").update({completedBy: "del-2"}));
+      await assertFails(delegate.doc("organizations/o1/tasks/sent").update({status: "cancelled"}));
+      await assertFails(delegate.doc("organizations/o1/tasks/sent").update({description: "x"}));
+      await assertFails(delegate.doc("organizations/o1/tasks/sent").update({imageUrl: "x"}));
+      await assertFails(delegate.doc("organizations/o1/tasks/sent").delete());
+    });
+
+    test("only the sender (or global staff) deletes", async () => {
+      await seedSent();
+      await assertFails(dbFor("hr").doc("organizations/o1/tasks/sent").delete());
+      await assertFails(dbFor("comp2").doc("organizations/o1/tasks/sent").delete());
+      await assertSucceeds(dbFor("comp").doc("organizations/o1/tasks/sent").delete());
+      await seedSent();
+      await assertSucceeds(dbFor("super").doc("organizations/o1/tasks/sent").delete());
+    });
+
+    test("delegates and accountants cannot change assignedTo or companyId; supervisors can", async () => {
+      await seedSent();
+      const delegate = dbFor("del-1", DELEGATE);
+      await assertFails(delegate.doc("organizations/o1/tasks/sent").update({assignedTo: "all"}));
+      await assertFails(delegate.doc("organizations/o1/tasks/sent").update({companyId: "c2"}));
+      await assertFails(delegate.doc("organizations/o1/tasks/sent").update({companyUID: "c2"}));
+      await assertSucceeds(delegate.doc("organizations/o1/tasks/sent").update({status: "inProgress"}));
+
+      await assertFails(dbFor("accountant").doc("organizations/o1/tasks/sent").update({assignedTo: "all"}));
+      await assertFails(dbFor("hr").doc("organizations/o1/tasks/sent").update({assignedTo: "all_branch_marketing"}));
+      await assertSucceeds(dbFor("hr").doc("organizations/o1/tasks/sent").update({status: "inProgress"}));
+
+      await assertSucceeds(dbFor("comp").doc("organizations/o1/tasks/sent").update({
+        assignedTo: "all", assignedToName: "جميع المناديب",
+      }));
+    });
+  });
+
+  test("delegate can create a same-company supervisor leave notification without organizationId", async () => {
+    const delegate = dbFor("del-1", DELEGATE);
+    await assertSucceeds(delegate.collection("notifications").add({
+      delegateUid: "comp",
+      companyUID: "c1",
+      organizationUID: "o1",
+      title: "طلب إجازة",
+      type: "leave_request_submitted",
+      targetRole: "supervisor",
+      isRead: false,
+      createdBy: "del-1",
+    }));
+    // Missing createdBy or a foreign company is denied.
+    await assertFails(delegate.collection("notifications").add({
+      delegateUid: "comp",
+      companyUID: "c1",
+      title: "طلب إجازة",
+      type: "leave_request_submitted",
+      targetRole: "supervisor",
+      isRead: false,
+    }));
+    await assertFails(delegate.collection("notifications").add({
+      delegateUid: "comp",
+      companyUID: "c9",
+      organizationUID: "o2",
+      title: "طلب إجازة",
+      type: "leave_request_submitted",
+      targetRole: "supervisor",
+      isRead: false,
+      createdBy: "del-1",
+    }));
+  });
+
+  test("org-admin can list role-key notification broadcasts", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("notifications/org-broadcast").set({
+        delegateUid: "organizationAdmin",
+        title: "دور",
+        isRead: false,
+      });
+    });
+    const orgAdmin = dbFor("orgadmin");
+    await assertSucceeds(
+      orgAdmin.collection("notifications").where("delegateUid", "==", "organizationAdmin").get(),
+    );
+  });
+
+  test("company admin can create a role-key registration notification with createdBy", async () => {
+    const comp = dbFor("comp");
+    await assertSucceeds(comp.collection("notifications").add({
+      delegateUid: "super-admin",
+      title: "طلب إضافة مندوب جديد",
+      type: "delegate_subscription_request",
+      createdBy: "comp",
+      companyUID: "c1",
+      organizationUID: "o1",
+      isRead: false,
+      targetRoles: ["superAdmin", "technicalSupport"],
+    }));
+  });
+
+  test("org-admin can list penalties by organizationId", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("penalties/p-org-o1").set({
+        companyId: "c1",
+        organizationId: "o1",
+        organizationUID: "o1",
+        targetDelegateId: "del-1",
+      });
+      await ctx.firestore().doc("penalties/p-org-o2").set({
+        companyId: "c9",
+        organizationId: "o2",
+        organizationUID: "o2",
+        targetDelegateId: "other",
+      });
+    });
+    const orgAdmin = dbFor("orgadmin");
+    const org2 = dbFor("org2");
+    const hr = dbFor("hr");
+    await assertSucceeds(
+      orgAdmin.collection("penalties").where("organizationId", "==", "o1").get(),
+    );
+    await assertFails(
+      orgAdmin.collection("penalties").where("organizationId", "==", "o2").get(),
+    );
+    await assertFails(
+      org2.collection("penalties").where("organizationId", "==", "o1").get(),
+    );
+    await assertFails(
+      hr.collection("penalties").where("organizationId", "==", "o1").get(),
+    );
+  });
+
+  test("org-admin L1 landing: attendance_logs check_in queries by org and company", async () => {
+    const start = new Date("2026-11-11T00:00:00.000Z");
+    const mid = new Date("2026-11-11T08:00:00.000Z");
+    const end = new Date("2026-11-12T00:00:00.000Z");
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendance_logs/l1-checkin").set({
+        delegateId: "del-1",
+        organizationId: "o1",
+        companyId: "c1",
+        type: "check_in",
+        timestamp: mid,
+      });
+      await ctx.firestore().doc("attendance_logs/l2-checkin").set({
+        delegateId: "other",
+        organizationId: "o2",
+        companyId: "c9",
+        type: "check_in",
+        timestamp: mid,
+      });
+    });
+    const orgAdmin = dbFor("orgadmin");
+    const org2 = dbFor("org2");
+    const hr = dbFor("hr");
+    // Exact app queries from getTodayCheckedInCount: primary (with
+    // timestamp bounds) and the fallback (type only).
+    await assertSucceeds(
+      orgAdmin.collection("attendance_logs")
+        .where("organizationId", "==", "o1")
+        .where("companyId", "==", "c1")
+        .where("type", "==", "check_in")
+        .where("timestamp", ">=", start)
+        .where("timestamp", "<", end)
+        .get(),
+    );
+    await assertSucceeds(
+      orgAdmin.collection("attendance_logs")
+        .where("organizationId", "==", "o1")
+        .where("companyId", "==", "c1")
+        .where("type", "==", "check_in")
+        .get(),
+    );
+    await assertFails(
+      orgAdmin.collection("attendance_logs")
+        .where("organizationId", "==", "o2")
+        .where("companyId", "==", "c9")
+        .where("type", "==", "check_in")
+        .get(),
+    );
+    await assertFails(
+      org2.collection("attendance_logs")
+        .where("organizationId", "==", "o1")
+        .where("companyId", "==", "c1")
+        .where("type", "==", "check_in")
+        .get(),
+    );
+    // HR is company-scoped; the same companyId constraint is already
+    // allowed, so extra organizationId + type filters must also succeed.
+    await assertSucceeds(
+      hr.collection("attendance_logs")
+        .where("organizationId", "==", "o1")
+        .where("companyId", "==", "c1")
+        .where("type", "==", "check_in")
+        .get(),
+    );
+    // HR must not list another company's attendance via the org+type query.
+    await assertFails(
+      hr.collection("attendance_logs")
+        .where("organizationId", "==", "o2")
+        .where("companyId", "==", "c9")
+        .where("type", "==", "check_in")
+        .get(),
+    );
+  });
+
+
+  test("delegate can notify company supervisors when supervisorUid is empty", async () => {
+    const delegate = dbFor("del-1", DELEGATE);
+    await assertSucceeds(delegate.collection("notifications").add({
+      delegateUid: "supervisor_c1",
+      companyUID: "c1",
+      organizationUID: "o1",
+      title: "طلب إجازة",
+      type: "leave_request_submitted",
+      targetRole: "supervisor",
+      isRead: false,
+      createdBy: "del-1",
+    }));
+    const comp = dbFor("comp");
+    await assertSucceeds(
+      comp.collection("notifications").where("delegateUid", "==", "supervisor_c1").get(),
+    );
+  });
+
+  // TAS-71: attendance / fake-GPS / geofence alerts are written by the
+  // delegate as one supervisor_<company> broadcast with createdBy.
+  test("delegate can broadcast attendance and geofence alerts to its company's supervisors", async () => {
+    const delegate = dbFor("del-1", DELEGATE);
+    for (const type of ["attendance_check_in", "mock_location_alert", "geofence_breach"]) {
+      await assertSucceeds(delegate.collection("notifications").add({
+        delegateUid: "supervisor_c1",
+        createdBy: "del-1",
+        companyUID: "c1",
+        companyId: "c1",
+        organizationUID: "o1",
+        organizationId: "o1",
+        type,
+        title: "t",
+        body: "b",
+        targetDelegateId: "del-1",
+        isRead: false,
+      }));
+    }
+    // Not asserted here: the delegate's `users` list (why the broadcast
+    // exists), the old no-createdBy shape and the delegateId-only audit log
+    // are all denied today, but by the 1000-expression budget rather than a
+    // cheap condition (TAS-105 / TAS-61), so a strict assertion would flake.
+  });
+
+  test("tracking audit log with delegateUid, companyUID and organizationUID is allowed", async () => {
+    const delegate = dbFor("del-1", DELEGATE);
+    await assertSucceeds(delegate.collection("security_audit_logs").add({
+      action: "mock_location_detected_during_tracking",
+      type: "security_violation",
+      delegateUid: "del-1",
+      delegateId: "del-1",
+      companyUID: "c1",
+      companyId: "c1",
+      organizationUID: "o1",
+      organizationId: "o1",
+    }));
+  });
+
+  describe("task proof photos", () => {
+    const DELEGATE2 = {
+      role: "delegate",
+      delegateId: "del-2",
+      delegateIds: ["del-2"],
+      orgId: "o1",
+      companyId: "c1",
+      phones: ["01033333333"],
+      firebase: {sign_in_provider: "custom"},
+    };
+    const seed = async () => {
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await db.doc("organizations/o1/tasks/all-task").set({
+          companyId: "c1",
+          assignedTo: "all",
+          createdBy: "comp",
+          title: "All",
+          description: "Body",
+          status: "inProgress",
+        });
+        await db.doc("organizations/o1/companies/c1/delegates/del-2").set({
+          uid: "del-2",
+          role: "delegate",
+          organizationUID: "o1",
+          companyUID: "c1",
+          status: "approved",
+        });
+      });
+    };
+    const pathFor = (uid, token) =>
+      `task_proof/c1/${uid}/proof_${uid}_${token}.jpg`;
+
+    test("uploader can write up to 3 paths; a 4th and a foreign path are rejected", async () => {
+      await seed();
+      const del = dbFor("del-1", DELEGATE);
+      const ref = del.doc("organizations/o1/tasks/all-task/proofs/del-1");
+      const paths = [pathFor("del-1", "a"), pathFor("del-1", "b"), pathFor("del-1", "c")];
+      await assertSucceeds(ref.set({
+        uploadedBy: "del-1",
+        companyUID: "c1",
+        taskId: "all-task",
+        imagePaths: paths,
+      }));
+      await assertFails(ref.set({
+        uploadedBy: "del-1",
+        companyUID: "c1",
+        taskId: "all-task",
+        imagePaths: [...paths, pathFor("del-1", "d")],
+      }));
+      await assertFails(ref.set({
+        uploadedBy: "del-1",
+        companyUID: "c1",
+        taskId: "all-task",
+        imagePaths: [pathFor("del-2", "a")],
+      }));
+    });
+
+    test("proofs are per uploader: another assignee cannot read or write them", async () => {
+      await seed();
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc("organizations/o1/tasks/all-task/proofs/del-1").set({
+          uploadedBy: "del-1",
+          companyUID: "c1",
+          taskId: "all-task",
+          imagePaths: [pathFor("del-1", "a")],
+        });
+      });
+      const other = dbFor("del-2", DELEGATE2);
+      await assertFails(other.doc("organizations/o1/tasks/all-task/proofs/del-1").get());
+      await assertFails(other.doc("organizations/o1/tasks/all-task/proofs/del-1").set({
+        uploadedBy: "del-2",
+        companyUID: "c1",
+        taskId: "all-task",
+        imagePaths: [pathFor("del-2", "x")],
+      }));
+      await assertFails(other.doc("organizations/o1/tasks/all-task").collection("proofs").get());
+      const self = dbFor("del-1", DELEGATE);
+      await assertSucceeds(self.doc("organizations/o1/tasks/all-task/proofs/del-1").get());
+    });
+
+    test("sender and same-company supervisor can read; hr, marketing, tech, and other companies cannot", async () => {
+      await seed();
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc("organizations/o1/tasks/all-task/proofs/del-1").set({
+          uploadedBy: "del-1",
+          companyUID: "c1",
+          taskId: "all-task",
+          imagePaths: [pathFor("del-1", "a")],
+        });
+      });
+      const refPath = "organizations/o1/tasks/all-task/proofs/del-1";
+      await assertSucceeds(dbFor("comp").doc(refPath).get());
+      await assertSucceeds(dbFor("comp").doc("organizations/o1/tasks/all-task").collection("proofs").get());
+      await assertFails(dbFor("hr").doc(refPath).get());
+      await assertFails(dbFor("accountant").doc(refPath).get());
+      await assertFails(dbFor("marketing").doc(refPath).get());
+      await assertFails(dbFor("tech").doc(refPath).get());
+      await assertFails(dbFor("super").doc(refPath).get());
+      await assertFails(dbFor("comp2").doc(refPath).get());
+      await assertFails(dbFor("comp").doc(refPath).update({imagePaths: []}));
+    });
+
+    test("held delegate cannot write a new proof but can still read their existing one", async () => {
+      await seed();
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await db.doc("organizations/o1/companies/c1/delegates/del-1").set({
+          uid: "del-1",
+          role: "delegate",
+          organizationUID: "o1",
+          companyUID: "c1",
+          status: "suspended",
+          holds: {admin_suspend: {at: "2026-11-12"}},
+        }, {merge: true});
+        await db.doc("organizations/o1/tasks/all-task/proofs/del-1").set({
+          uploadedBy: "del-1",
+          companyUID: "c1",
+          taskId: "all-task",
+          imagePaths: [pathFor("del-1", "a")],
+        });
+      });
+      const del = dbFor("del-1", DELEGATE);
+      const ref = del.doc("organizations/o1/tasks/all-task/proofs/del-1");
+      await assertSucceeds(ref.get());
+      await assertFails(ref.set({
+        uploadedBy: "del-1",
+        companyUID: "c1",
+        taskId: "all-task",
+        imagePaths: [pathFor("del-1", "a"), pathFor("del-1", "b")],
+      }));
+    });
+
+    // B1: only the assignee / intended recipients, in the task's org and
+    // company, on a non-cancelled task, may write proofs. The uploader
+    // label is server-set (onTaskProofWritten) and cannot be spoofed.
+    const seedB1 = async () => {
+      await seed();
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await db.doc("users/hrB").set({role: "hr", organizationUID: "o2", companyUID: "c9"});
+        await db.doc("users/mpA").set({
+          role: "marketingPromotion", organizationUID: "o1", companyUID: "c1", fullName: "MP A",
+        });
+        await db.doc("users/mpOrg").set({role: "marketingPromotion", organizationUID: "o1"});
+        await db.doc("users/mpC2").set({
+          role: "marketingPromotion", organizationUID: "o1", companyUID: "c2",
+        });
+        await db.doc("users/bmA").set({
+          role: "branches_marketing_manager", organizationUID: "o1", companyUID: "c1",
+        });
+        await db.doc("organizations/o1/tasks/single-task").set({
+          companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "One", status: "pending",
+        });
+        await db.doc("organizations/o1/tasks/mp-task").set({
+          companyId: "c1", assignedTo: "mpA", createdBy: "comp", title: "MP", status: "pending",
+        });
+        await db.doc("organizations/o1/tasks/cancelled-task").set({
+          companyId: "c1", assignedTo: "del-1", createdBy: "comp", title: "X", status: "cancelled",
+        });
+        await db.doc("organizations/o1/tasks/bm-task").set({
+          companyId: "c1", assignedTo: "all_branch_marketing", createdBy: "comp", title: "BM",
+          status: "pending",
+        });
+        await db.doc("organizations/o1/tasks/mp-sector-task").set({
+          companyId: "c1", assignedTo: "all_marketing_promotion", createdBy: "comp", title: "MPS",
+          status: "pending",
+        });
+      });
+    };
+    const proofDoc = (uid, taskId, extra = {}) => ({
+      uploadedBy: uid,
+      companyUID: "c1",
+      taskId,
+      imagePaths: [pathFor(uid, "a")],
+      ...extra,
+    });
+    const textOnly = (uid, taskId) => ({uploadedBy: uid, companyUID: "c1", taskId, imagePaths: []});
+
+    test("B1: other-org HR cannot plant a text-only proof", async () => {
+      await seedB1();
+      const db = dbFor("hrB");
+      await assertFails(db.doc("organizations/o1/tasks/single-task/proofs/hrB")
+        .set(textOnly("hrB", "single-task")));
+      await assertFails(db.doc("organizations/o1/tasks/all-task/proofs/hrB")
+        .set(textOnly("hrB", "all-task")));
+    });
+
+    test("B1: same-company accountant (not an attach role, not assigned) is denied", async () => {
+      await seedB1();
+      const db = dbFor("accountant");
+      await assertFails(db.doc("organizations/o1/tasks/single-task/proofs/accountant")
+        .set(textOnly("accountant", "single-task")));
+      await assertFails(db.doc("organizations/o1/tasks/all-task/proofs/accountant")
+        .set(textOnly("accountant", "all-task")));
+    });
+
+    test("B1: unassigned same-company marketing cannot write or spoof a name", async () => {
+      await seedB1();
+      const db = dbFor("mpA");
+      await assertFails(db.doc("organizations/o1/tasks/single-task/proofs/mpA")
+        .set(proofDoc("mpA", "single-task")));
+      await assertFails(db.doc("organizations/o1/tasks/single-task/proofs/mpA")
+        .set(proofDoc("mpA", "single-task", {uploadedByName: "مندوب تجريبي DEV"})));
+    });
+
+    test("B1: uploadedByName is server-set; clients cannot add or change it", async () => {
+      await seedB1();
+      const ref = "organizations/o1/tasks/mp-task/proofs/mpA";
+      const db = dbFor("mpA");
+      // The assigned marketing user may write, but not with a name.
+      await assertFails(db.doc(ref).set(proofDoc("mpA", "mp-task", {uploadedByName: "مندوب تجريبي DEV"})));
+      await assertSucceeds(db.doc(ref).set(proofDoc("mpA", "mp-task")));
+      // Server (trigger) sets the real profile name.
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc(ref).update({uploadedByName: "MP A"});
+      });
+      await assertFails(db.doc(ref).update({uploadedByName: "مندوب تجريبي DEV"}));
+      await assertSucceeds(db.doc(ref).set({imagePaths: [pathFor("mpA", "b")]}, {merge: true}));
+      await assertSucceeds(db.doc(ref).set(proofDoc("mpA", "mp-task", {uploadedByName: "MP A"})));
+      // No extra display fields either.
+      await assertFails(db.doc(ref).set(proofDoc("mpA", "mp-task", {displayName: "X"})));
+    });
+
+    test("B1: the assignee cannot write proofs on a cancelled task", async () => {
+      await seedB1();
+      const del = dbFor("del-1", DELEGATE);
+      await assertFails(del.doc("organizations/o1/tasks/cancelled-task/proofs/del-1")
+        .set(proofDoc("del-1", "cancelled-task")));
+      await assertSucceeds(del.doc("organizations/o1/tasks/single-task/proofs/del-1")
+        .set(proofDoc("del-1", "single-task")));
+    });
+
+    test("B1: a delegate not assigned to a single-assignee task is denied", async () => {
+      await seedB1();
+      const other = dbFor("del-2", DELEGATE2);
+      await assertFails(other.doc("organizations/o1/tasks/single-task/proofs/del-2")
+        .set(proofDoc("del-2", "single-task")));
+    });
+
+    test("B1: «الكل» accepts same-company delegates only, not marketing or other companies", async () => {
+      await seedB1();
+      await assertSucceeds(dbFor("del-2", DELEGATE2).doc("organizations/o1/tasks/all-task/proofs/del-2")
+        .set(proofDoc("del-2", "all-task")));
+      await assertFails(dbFor("mpA").doc("organizations/o1/tasks/all-task/proofs/mpA")
+        .set(proofDoc("mpA", "all-task")));
+      await assertFails(dbFor("bmA").doc("organizations/o1/tasks/all-task/proofs/bmA")
+        .set(proofDoc("bmA", "all-task")));
+      await assertFails(dbFor("marketing").doc("organizations/o1/tasks/all-task/proofs/marketing")
+        .set(proofDoc("marketing", "all-task")));
+      const c2Delegate = {...DELEGATE2, delegateId: "stranger", delegateIds: ["stranger"], companyId: "c2"};
+      await assertFails(dbFor("stranger", c2Delegate).doc("organizations/o1/tasks/all-task/proofs/stranger")
+        .set(proofDoc("stranger", "all-task")));
+      const o2Delegate = {...DELEGATE2, delegateId: "other", delegateIds: ["other"], orgId: "o2", companyId: "c9"};
+      await assertFails(dbFor("other", o2Delegate).doc("organizations/o1/tasks/all-task/proofs/other")
+        .set(proofDoc("other", "all-task")));
+    });
+
+    test("B1: sector tasks accept only the matching sector role", async () => {
+      await seedB1();
+      await assertSucceeds(dbFor("bmA").doc("organizations/o1/tasks/bm-task/proofs/bmA")
+        .set(proofDoc("bmA", "bm-task")));
+      await assertFails(dbFor("mpA").doc("organizations/o1/tasks/bm-task/proofs/mpA")
+        .set(proofDoc("mpA", "bm-task")));
+      await assertFails(dbFor("del-1", DELEGATE).doc("organizations/o1/tasks/bm-task/proofs/del-1")
+        .set(proofDoc("del-1", "bm-task")));
+      await assertSucceeds(dbFor("mpA").doc("organizations/o1/tasks/mp-sector-task/proofs/mpA")
+        .set(proofDoc("mpA", "mp-sector-task")));
+      await assertSucceeds(dbFor("mpOrg").doc("organizations/o1/tasks/mp-sector-task/proofs/mpOrg")
+        .set(proofDoc("mpOrg", "mp-sector-task")));
+      await assertFails(dbFor("mpC2").doc("organizations/o1/tasks/mp-sector-task/proofs/mpC2")
+        .set(proofDoc("mpC2", "mp-sector-task")));
+      await assertFails(dbFor("bmA").doc("organizations/o1/tasks/mp-sector-task/proofs/bmA")
+        .set(proofDoc("bmA", "mp-sector-task")));
+    });
+
+    test("B1: signed-out and anonymous writes stay denied", async () => {
+      await seedB1();
+      const unauth = testEnv.unauthenticatedContext().firestore();
+      await assertFails(unauth.doc("organizations/o1/tasks/all-task/proofs/del-1")
+        .set(proofDoc("del-1", "all-task")));
+      await assertFails(anonDb().doc("organizations/o1/tasks/all-task/proofs/anon-user")
+        .set(textOnly("anon-user", "all-task")));
+    });
+
+    test("a sender title-only edit does not need to touch proof docs", async () => {
+      await seed();
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc("organizations/o1/tasks/all-task/proofs/del-1").set({
+          uploadedBy: "del-1",
+          companyUID: "c1",
+          taskId: "all-task",
+          imagePaths: [pathFor("del-1", "a")],
+        });
+      });
+      await assertSucceeds(dbFor("comp").doc("organizations/o1/tasks/all-task").update({
+        title: "Renamed", editedAt: new Date(),
+      }));
+      const snap = await dbFor("comp").doc("organizations/o1/tasks/all-task/proofs/del-1").get();
+      await assertSucceeds(Promise.resolve(snap));
+      if (snap.data().imagePaths[0] !== pathFor("del-1", "a")) {
+        throw new Error("proof paths were wiped by a title-only edit");
+      }
+    });
+  });
 });

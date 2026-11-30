@@ -1,8 +1,12 @@
+import 'package:delegate_app/features/hr/data/hr_leave_settings_writer.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -10,18 +14,59 @@ import 'package:delegate_app/core/widgets/tashil_button_group.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_event.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_state.dart';
+import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen.dart'
+    show openAdminHomeAddDelegate;
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:delegate_app/features/profile/presentation/pages/profile_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 
 enum HRDelegatesViewMode { table, cards }
+
+/// Web breakpoints of the «مناديب الشركة» page (MD3 Model 3).
+class HRDelegatesWebBreakpoints {
+  HRDelegatesWebBreakpoints._();
+
+  /// Below this viewport width the table becomes cards.
+  static const double cardsBelow = 840;
+
+  /// Below this table width the ID/phone and name/city columns merge.
+  static const double mergedColumnsBelow = 1080;
+}
+
+/// Row/card actions in the web «⋮» menu.
+enum _DelegateAction { profile, attendance, leaves }
 
 class HRDelegatesTab extends StatefulWidget {
   final Delegate hrDelegate;
 
   const HRDelegatesTab({super.key, required this.hrDelegate});
+
+  /// Web primary button «إضافة مندوب».
+  static const addDelegateKey = Key('hr_delegates_add_delegate');
+
+  /// Web search bar (56 high).
+  static const searchKey = Key('hr_delegates_search');
+
+  /// Web view toggle «بطاقات/جدول».
+  static const viewToggleKey = Key('hr_delegates_view_toggle');
+
+  /// Web status filter chips (null = all).
+  static Key filterKey(DelegateStatus? status) =>
+      Key('hr_delegates_filter_${status?.name ?? 'all'}');
+
+  /// Tests replace the add-delegate navigation (the form needs the full DI).
+  @visibleForTesting
+  static void Function(BuildContext context, Delegate supervisor)?
+  debugOpenAddDelegate;
+
+  /// Tests replace the profile navigation (the profile needs the full DI).
+  @visibleForTesting
+  static void Function(Delegate delegate)? debugOpenProfile;
 
   @override
   State<HRDelegatesTab> createState() => _HRDelegatesTabState();
@@ -95,6 +140,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
   }
 
   void _openProfile(Delegate delegate, {int initialTabIndex = 0}) {
+    final hook = HRDelegatesTab.debugOpenProfile;
+    if (hook != null) return hook(delegate);
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -110,6 +157,124 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
     );
   }
 
+  /// Chain names the delegate is on, from the loaded delegate (primary chain
+  /// plus allOrganizationNames), case-insensitively unique. No extra reads.
+  List<String> _chainNames(Delegate delegate) {
+    final seen = <String>{};
+    return [
+      for (final n in [
+        delegate.organizationName,
+        ...delegate.allOrganizationNames,
+      ])
+        if (n.trim().isNotEmpty && seen.add(n.trim().toLowerCase())) n.trim(),
+    ];
+  }
+
+  int _chainCount(Delegate delegate) {
+    final names = _chainNames(delegate);
+    if (names.isEmpty && delegate.organizationUID.trim().isNotEmpty) return 1;
+    return names.length;
+  }
+
+  /// Web chains cell: plain text (icon + count), not a button. The chain
+  /// names show on hover.
+  Widget _buildWebChains(Delegate delegate, ColorScheme colorScheme) {
+    final count = _chainCount(delegate);
+    final names = _chainNames(delegate);
+    return Tooltip(
+      message: names.isEmpty
+          ? 'مرتبط بـ $count سلسلة'
+          : 'السلاسل: ${names.join('، ')}',
+      child: Row(
+        key: Key('hr_delegate_chains_${delegate.uid}'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Symbols.storefront_rounded,
+            size: 16,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 4),
+          Text('$count', style: hrTabularStyle(context)),
+        ],
+      ),
+    );
+  }
+
+  /// Web row/card actions (TAS-115, TAS-144): one «⋮» menu with labels.
+  Widget _buildWebActionsMenu(Delegate delegate) {
+    PopupMenuItem<_DelegateAction> item(
+      _DelegateAction action,
+      IconData icon,
+      String label,
+    ) => PopupMenuItem<_DelegateAction>(
+      key: Key('hr_delegate_menu_${action.name}'),
+      value: action,
+      child: Row(
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 12),
+          Text(label, style: const TextStyle(fontSize: HrFont.body)),
+        ],
+      ),
+    );
+
+    return PopupMenuButton<_DelegateAction>(
+      key: Key('hr_delegate_actions_${delegate.uid}'),
+      tooltip: 'إجراءات المندوب',
+      icon: const Icon(Icons.more_vert_rounded),
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HrRadius.card),
+      ),
+      onSelected: (action) {
+        switch (action) {
+          case _DelegateAction.profile:
+            _openProfile(delegate);
+          case _DelegateAction.attendance:
+            _openAttendance(delegate);
+          case _DelegateAction.leaves:
+            _showAnnualLeaveManagementDialog(delegate);
+        }
+      },
+      itemBuilder: (_) => [
+        item(_DelegateAction.profile, Icons.person_rounded, 'عرض الملف'),
+        item(
+          _DelegateAction.attendance,
+          Symbols.fact_check_rounded,
+          'سجل الحضور والانصراف',
+        ),
+        item(
+          _DelegateAction.leaves,
+          delegate.isAnnualLeaveEnabled
+              ? Symbols.beach_access_rounded
+              : Symbols.event_repeat_rounded,
+          delegate.isAnnualLeaveEnabled
+              ? 'نظام الإجازات: سنوية'
+              : 'نظام الإجازات: أسبوعية',
+        ),
+      ],
+    );
+  }
+
+  void _openAddDelegate() {
+    final open = HRDelegatesTab.debugOpenAddDelegate ?? openAdminHomeAddDelegate;
+    open(context, widget.hrDelegate);
+  }
+
+  void _openAttendance(Delegate delegate) {
+    openHrDelegateAttendanceDetail(
+      context,
+      delegate: delegate,
+      hrDelegate: widget.hrDelegate,
+    );
+  }
+
+  /// Leave dialog notes: never below 12 on the web (TAS-144); mobile keeps
+  /// M3 labelSmall.
+  static double get _dialogNoteSize =>
+      WebRuntimePolicy.isWeb ? HrFont.labelMedium : HrFont.labelSmall;
+
   Future<void> _showAnnualLeaveManagementDialog(Delegate delegate) async {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -124,7 +289,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
         builder: (dialogContext, setDialogState) {
           return AlertDialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(HrRadius.button),
             ),
             titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -135,17 +300,19 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: isEnabled
-                        ? const Color(0xFF2E7D32).withValues(alpha: 0.12)
+                        ? HrStatusColors.of(
+                            context,
+                          ).success.withValues(alpha: 0.12)
                         : Colors.amber.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(HrRadius.chip),
                   ),
                   child: Icon(
                     isEnabled
                         ? Icons.beach_access_rounded
                         : Icons.event_repeat_rounded,
                     color: isEnabled
-                        ? const Color(0xFF2E7D32)
-                        : Colors.amber.shade900,
+                        ? HrStatusColors.of(context).success
+                        : HrStatusColors.of(context).warning,
                     size: 22,
                   ),
                 ),
@@ -157,14 +324,14 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       const Text(
                         'إدارة نظام الإجازات',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: HrFont.titleMedium,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       Text(
                         delegate.fullName,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: HrFont.labelMedium,
                           color: colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.normal,
                         ),
@@ -189,13 +356,17 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: isEnabled
-                            ? const Color(0xFF2E7D32).withValues(alpha: 0.08)
-                            : Colors.amber.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
+                            ? HrStatusColors.of(
+                                context,
+                              ).success.withValues(alpha: 0.08)
+                            : HrStatusColors.of(context).warning.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(HrRadius.card),
                         border: Border.all(
                           color: isEnabled
-                              ? const Color(0xFF2E7D32).withValues(alpha: 0.25)
-                              : Colors.amber.withValues(alpha: 0.35),
+                              ? HrStatusColors.of(
+                                  context,
+                                ).success.withValues(alpha: 0.25)
+                              : HrStatusColors.of(context).warning.withValues(alpha: 0.35),
                         ),
                       ),
                       child: Row(
@@ -207,8 +378,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                 : Icons.info_outline_rounded,
                             size: 20,
                             color: isEnabled
-                                ? const Color(0xFF2E7D32)
-                                : Colors.amber.shade900,
+                                ? HrStatusColors.of(context).success
+                                : HrStatusColors.of(context).warning,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -221,10 +392,10 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                       : 'نظام الإجازات الأسبوعية فقط',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 13,
+                                    fontSize: HrFont.body,
                                     color: isEnabled
-                                        ? const Color(0xFF2E7D32)
-                                        : Colors.amber.shade900,
+                                        ? HrStatusColors.of(context).success
+                                        : HrStatusColors.of(context).warning,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -232,8 +403,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                   isEnabled
                                       ? 'المندوب مثبت ويحق له التقديم على إجازات اعتيادية تُخصم من رصيده السنوي.'
                                       : 'المندوب جديد أو في فترة اختبار؛ يحصل على الإجازات الأسبوعية الاعتيادية فقط (يوم أسبوعياً بمعدل 4 أيام شهرياً). لا يظهر له رصيد الـ 21 يوماً السنوي.',
+                                  key: const Key('hr_leave_dialog_note'),
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: _dialogNoteSize,
                                     color: colorScheme.onSurfaceVariant,
                                     height: 1.4,
                                   ),
@@ -247,29 +419,42 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                     const SizedBox(height: 16),
 
                     // مفتاح التفعيل M3 SwitchListTile
-                    Container(
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    // A Material (not a decorated Container) so the tile's
+                    // ink and background paint on it.
+                    Material(
+                      color: colorScheme.surfaceContainerHigh.withValues(
+                        alpha: 0.5,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(HrRadius.card),
+                        side: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.4,
+                          ),
                         ),
                       ),
                       child: SwitchListTile.adaptive(
                         value: isEnabled,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 4,
+                        ),
                         activeTrackColor: colorScheme.primary,
                         activeThumbColor: colorScheme.onPrimary,
                         title: const Text(
                           'تفعيل الإجازات السنوية',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: HrFont.body,
+                          ),
                         ),
                         subtitle: Text(
                           isEnabled
                               ? 'إتاحة رصيد الإجازات السنوي والتقديم الاعتيادي'
                               : 'اقتصار المندوب على الإجازات الأسبوعية فقط',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: _dialogNoteSize,
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -284,7 +469,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       Text(
                         'إجمالي رصيد الإجازات السنوية (أيام):',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: HrFont.labelMedium,
                           fontWeight: FontWeight.w600,
                           color: colorScheme.onSurface,
                         ),
@@ -301,7 +486,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             vertical: 10,
                           ),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(HrRadius.card),
                           ),
                         ),
                         onChanged: (val) {
@@ -344,32 +529,20 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             'updatedAt': FieldValue.serverTimestamp(),
                           };
 
-                          // 1. Update in company delegates subcollection if scoped
                           final orgUid = delegate.organizationUID.isNotEmpty
                               ? delegate.organizationUID
                               : widget.hrDelegate.organizationUID;
                           final compUid = delegate.companyUID.isNotEmpty
                               ? delegate.companyUID
                               : widget.hrDelegate.companyUID;
-                          if (orgUid.isNotEmpty && compUid.isNotEmpty) {
-                            await FirebaseFirestore.instance
-                                .collection('organizations')
-                                .doc(orgUid)
-                                .collection('companies')
-                                .doc(compUid)
-                                .collection('delegates')
-                                .doc(delegate.uid)
-                                .set(updatePayload, SetOptions(merge: true));
-                          }
-
-                          // 2. Safely update in users collection if document exists
-                          final userRef = FirebaseFirestore.instance
-                              .collection('users')
-                              .doc(delegate.uid);
-                          final userDoc = await userRef.get();
-                          if (userDoc.exists) {
-                            await userRef.set(updatePayload, SetOptions(merge: true));
-                          }
+                          // TAS-74: delegate doc required, users copy best effort.
+                          await saveDelegateLeaveSettings(
+                            firestore: FirebaseFirestore.instance,
+                            organizationUID: orgUid,
+                            companyUID: compUid,
+                            delegateUid: delegate.uid,
+                            payload: updatePayload,
+                          );
 
                           if (dialogContext.mounted) {
                             Navigator.pop(dialogContext);
@@ -438,23 +611,41 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       .length;
                 }
 
+                if (WebRuntimePolicy.isWeb) {
+                  return _buildWebToolbar(
+                    total: total,
+                    activeCount: activeCount,
+                    suspendedCount: suspendedCount,
+                    colorScheme: colorScheme,
+                  );
+                }
+
                 final searchBar = SearchBar(
                   controller: _searchController,
                   hintText: 'بحث بالاسم، رقم الهاتف، أو الرقم القومي...',
                   elevation: const WidgetStatePropertyAll(0),
-                  constraints: const BoxConstraints(minHeight: 44, maxHeight: 44),
+                  constraints: const BoxConstraints(
+                    minHeight: 44,
+                    maxHeight: 44,
+                  ),
                   shape: WidgetStatePropertyAll(
                     RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(HrRadius.pill),
                       side: BorderSide(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.35,
+                        ),
                       ),
                     ),
                   ),
                   backgroundColor: WidgetStatePropertyAll(
                     colorScheme.surfaceContainerHigh,
                   ),
-                  leading: Icon(Icons.search_rounded, size: 19, color: colorScheme.primary),
+                  leading: Icon(
+                    Icons.search_rounded,
+                    size: 19,
+                    color: colorScheme.primary,
+                  ),
                   trailing: _searchController.text.isNotEmpty
                       ? [
                           IconButton(
@@ -472,57 +663,63 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                   onChanged: (_) => setState(() {}),
                 );
 
-                final statusButtonGroup = TashilConnectedButtonGroup<DelegateStatus?>(
-                  height: 44,
-                  selectedValue: _selectedStatus,
-                  items: [
-                    TashilConnectedButtonItem<DelegateStatus?>(
-                      value: null,
-                      label: total > 0 ? 'جميع المناديب ($total)' : 'جميع المناديب',
-                      icon: Icons.people_alt_rounded,
-                    ),
-                    TashilConnectedButtonItem<DelegateStatus?>(
-                      value: DelegateStatus.active,
-                      label: activeCount > 0 ? 'نشط ($activeCount)' : 'نشط',
-                      icon: Icons.check_circle_outline_rounded,
-                      activeColor: const Color(0xFF2E7D32),
-                    ),
-                    TashilConnectedButtonItem<DelegateStatus?>(
-                      value: DelegateStatus.suspended,
-                      label: suspendedCount > 0 ? 'متوقف ($suspendedCount)' : 'متوقف',
-                      icon: Icons.pause_circle_outline_rounded,
-                      activeColor: const Color(0xFFC62828),
-                    ),
-                  ],
-                  onSelected: (val) {
-                    setState(() => _selectedStatus = val);
-                  },
-                );
+                final statusButtonGroup =
+                    TashilConnectedButtonGroup<DelegateStatus?>(
+                      height: 44,
+                      selectedValue: _selectedStatus,
+                      items: [
+                        TashilConnectedButtonItem<DelegateStatus?>(
+                          value: null,
+                          label: total > 0
+                              ? 'جميع المناديب ($total)'
+                              : 'جميع المناديب',
+                          icon: Icons.people_alt_rounded,
+                        ),
+                        TashilConnectedButtonItem<DelegateStatus?>(
+                          value: DelegateStatus.active,
+                          label: activeCount > 0 ? 'نشط ($activeCount)' : 'نشط',
+                          icon: Icons.check_circle_outline_rounded,
+                          activeColor: HrStatusColors.of(context).success,
+                        ),
+                        TashilConnectedButtonItem<DelegateStatus?>(
+                          value: DelegateStatus.suspended,
+                          label: suspendedCount > 0
+                              ? 'متوقف ($suspendedCount)'
+                              : 'متوقف',
+                          icon: Icons.pause_circle_outline_rounded,
+                          activeColor: HrStatusColors.of(context).danger,
+                        ),
+                      ],
+                      onSelected: (val) {
+                        setState(() => _selectedStatus = val);
+                      },
+                    );
 
-                final viewModeButtonGroup = TashilConnectedButtonGroup<HRDelegatesViewMode>(
-                  height: 44,
-                  selectedValue: _viewMode,
-                  items: const [
-                    TashilConnectedButtonItem<HRDelegatesViewMode>(
-                      value: HRDelegatesViewMode.table,
-                      label: 'جدول',
-                      icon: Icons.table_chart_rounded,
-                    ),
-                    TashilConnectedButtonItem<HRDelegatesViewMode>(
-                      value: HRDelegatesViewMode.cards,
-                      label: 'بطاقات',
-                      icon: Icons.grid_view_rounded,
-                    ),
-                  ],
-                  onSelected: (val) {
-                    setState(() => _viewMode = val);
-                  },
-                );
+                final viewModeButtonGroup =
+                    TashilConnectedButtonGroup<HRDelegatesViewMode>(
+                      height: 44,
+                      selectedValue: _viewMode,
+                      items: const [
+                        TashilConnectedButtonItem<HRDelegatesViewMode>(
+                          value: HRDelegatesViewMode.table,
+                          label: 'جدول',
+                          icon: Icons.table_chart_rounded,
+                        ),
+                        TashilConnectedButtonItem<HRDelegatesViewMode>(
+                          value: HRDelegatesViewMode.cards,
+                          label: 'بطاقات',
+                          icon: Icons.grid_view_rounded,
+                        ),
+                      ],
+                      onSelected: (val) {
+                        setState(() => _viewMode = val);
+                      },
+                    );
 
                 final refreshButton = IconButton.filledTonal(
                   style: IconButton.styleFrom(
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(HrRadius.pill),
                     ),
                     minimumSize: const Size(44, 44),
                     maximumSize: const Size(44, 44),
@@ -597,7 +794,10 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                           color: colorScheme.error,
                         ),
                         const SizedBox(height: 12),
-                        Text(state.message, style: TextStyle(color: colorScheme.error)),
+                        Text(
+                          state.message,
+                          style: TextStyle(color: colorScheme.error),
+                        ),
                         const SizedBox(height: 16),
                         FilledButton.tonal(
                           onPressed: _loadDelegates,
@@ -610,19 +810,27 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                   final query = _searchController.text.trim().toLowerCase();
                   final filtered = state.delegates.where((d) {
                     if (query.isNotEmpty) {
-                      final matchesName = d.fullName.toLowerCase().contains(query);
+                      final matchesName = d.fullName.toLowerCase().contains(
+                        query,
+                      );
                       final matchesPhone = d.phoneNumber.contains(query);
                       final matchesNat = d.nationalityID.contains(query);
                       if (!matchesName && !matchesPhone && !matchesNat) {
                         return false;
                       }
                     }
-                    if (_selectedStatus != null && d.status != _selectedStatus) {
+                    if (_selectedStatus != null &&
+                        d.status != _selectedStatus) {
                       return false;
                     }
                     return true;
                   }).toList();
 
+                  if (filtered.isEmpty && WebRuntimePolicy.isWeb) {
+                    return _buildWebEmpty(
+                      hasDelegates: state.delegates.isNotEmpty,
+                    );
+                  }
                   if (filtered.isEmpty) {
                     return Center(
                       child: Column(
@@ -631,7 +839,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                           Icon(
                             Icons.people_outline_rounded,
                             size: 56,
-                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.5,
+                            ),
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -647,9 +857,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
 
                   return RefreshIndicator(
                     onRefresh: () async => _loadDelegates(),
-                    child: _viewMode == HRDelegatesViewMode.table
-                        ? _buildDelegatesTable(filtered, theme, colorScheme)
-                        : _buildCardsGrid(filtered, theme, colorScheme),
+                    child: _buildDelegatesBody(filtered, theme, colorScheme),
                   );
                 }
 
@@ -658,6 +866,531 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Web toolbar (TAS-116, TAS-144) in two rows: search (56) and status
+  /// filter chips, then the view toggle, refresh and «إضافة مندوب».
+  Widget _buildWebToolbar({
+    required int total,
+    required int activeCount,
+    required int suspendedCount,
+    required ColorScheme colorScheme,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
+    final forcedCards =
+        MediaQuery.sizeOf(context).width < HRDelegatesWebBreakpoints.cardsBelow;
+
+    final searchBar = SearchBar(
+      key: HRDelegatesTab.searchKey,
+      controller: _searchController,
+      hintText: 'بحث بالاسم أو رقم الهاتف أو الرقم القومي',
+      elevation: const WidgetStatePropertyAll(0),
+      constraints: const BoxConstraints(minHeight: 56, maxHeight: 56),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HrRadius.pill),
+        ),
+      ),
+      backgroundColor: WidgetStatePropertyAll(
+        colorScheme.surfaceContainerHigh,
+      ),
+      textStyle: WidgetStatePropertyAll(
+        textTheme.bodyLarge?.copyWith(fontSize: HrFont.titleMedium),
+      ),
+      hintStyle: WidgetStatePropertyAll(
+        textTheme.bodyLarge?.copyWith(
+          fontSize: HrFont.titleMedium,
+          color: colorScheme.onSurfaceVariant,
+        ),
+      ),
+      leading: Icon(Icons.search_rounded, color: colorScheme.onSurfaceVariant),
+      trailing: _searchController.text.isNotEmpty
+          ? [
+              IconButton(
+                tooltip: 'مسح البحث',
+                icon: const Icon(Icons.clear_rounded),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {});
+                },
+              ),
+            ]
+          : null,
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 16),
+      ),
+      onChanged: (_) => setState(() {}),
+    );
+
+    Widget chip(DelegateStatus? status, String label, int count) {
+      return FilterChip(
+        key: HRDelegatesTab.filterKey(status),
+        label: Text(count > 0 ? '$label ($count)' : label),
+        labelStyle: textTheme.labelLarge?.copyWith(fontSize: HrFont.body),
+        selected: _selectedStatus == status,
+        showCheckmark: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HrRadius.chip),
+        ),
+        onSelected: (_) => setState(() => _selectedStatus = status),
+      );
+    }
+
+    final filters = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        chip(null, 'الكل', total),
+        chip(DelegateStatus.active, 'نشط', activeCount),
+        chip(DelegateStatus.suspended, 'متوقف', suspendedCount),
+      ],
+    );
+
+    final viewToggle = SegmentedButton<HRDelegatesViewMode>(
+      key: HRDelegatesTab.viewToggleKey,
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(
+          value: HRDelegatesViewMode.cards,
+          label: Text('بطاقات'),
+          icon: Icon(Icons.grid_view_rounded),
+        ),
+        ButtonSegment(
+          value: HRDelegatesViewMode.table,
+          label: Text('جدول'),
+          icon: Icon(Icons.table_rows_rounded),
+        ),
+      ],
+      selected: {_viewMode},
+      onSelectionChanged: (s) => setState(() => _viewMode = s.first),
+    );
+
+    final addButton = FilledButton.icon(
+      key: HRDelegatesTab.addDelegateKey,
+      onPressed: _openAddDelegate,
+      icon: const Icon(Icons.person_add_alt_1_rounded),
+      label: const Text('إضافة مندوب'),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        textStyle: textTheme.labelLarge?.copyWith(
+          fontSize: HrFont.body,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 900;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (wide)
+              Row(
+                children: [
+                  Expanded(child: searchBar),
+                  const SizedBox(width: 16),
+                  filters,
+                ],
+              )
+            else ...[
+              searchBar,
+              const SizedBox(height: 12),
+              Align(alignment: AlignmentDirectional.centerStart, child: filters),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                // Below the cards breakpoint the page always shows cards.
+                if (!forcedCards) ...[viewToggle, const SizedBox(width: 8)],
+                IconButton(
+                  key: const Key('hr_delegates_refresh'),
+                  tooltip: 'تحديث القائمة',
+                  onPressed: _loadDelegates,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+                const Spacer(),
+                addButton,
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Web empty result: nothing matches, or no delegates yet.
+  Widget _buildWebEmpty({required bool hasDelegates}) {
+    if (!hasDelegates) {
+      return HrEmptyState(
+        key: const Key('hr_delegates_empty'),
+        icon: Icons.group_off_rounded,
+        title: 'لا يوجد مناديب',
+        message: 'سيظهر المناديب هنا عند إضافتهم.',
+        action: FilledButton.icon(
+          onPressed: _openAddDelegate,
+          icon: const Icon(Icons.person_add_alt_1_rounded),
+          label: const Text('إضافة مندوب'),
+        ),
+      );
+    }
+    return HrEmptyState(
+      key: const Key('hr_delegates_no_match'),
+      icon: Icons.person_search_rounded,
+      title: 'لا توجد نتائج',
+      message: 'لا يوجد مناديب يطابقون البحث أو الفلتر الحالي.',
+      action: TextButton(
+        onPressed: () {
+          _searchController.clear();
+          setState(() => _selectedStatus = null);
+        },
+        child: const Text('مسح البحث والفلتر'),
+      ),
+    );
+  }
+
+  Widget _buildDelegatesBody(
+    List<Delegate> delegates,
+    ThemeData theme,
+    ColorScheme colorScheme,
+  ) {
+    if (WebRuntimePolicy.isWeb) {
+      final narrow =
+          MediaQuery.sizeOf(context).width <
+          HRDelegatesWebBreakpoints.cardsBelow;
+      if (narrow || _viewMode == HRDelegatesViewMode.cards) {
+        return _buildWebCardsGrid(delegates);
+      }
+      return _buildWebDelegatesTable(delegates, theme, colorScheme);
+    }
+    return _viewMode == HRDelegatesViewMode.table
+        ? _buildDelegatesTable(delegates, theme, colorScheme)
+        : _buildCardsGrid(delegates, theme, colorScheme);
+  }
+
+  /// Web table columns (MD3 Model 3). Header and cells use the same list,
+  /// the same cell padding and the same alignment, so they always line up.
+  List<HrTableColumn> _webColumns(bool merged) => merged
+      ? const [
+          HrTableColumn('المندوب / المروج', 3),
+          HrTableColumn('الرقم القومي / الهاتف', 3),
+          HrTableColumn('السلاسل', 2, center: true),
+          HrTableColumn('الحالة', 2, center: true),
+          HrTableColumn('الإجراءات', 2, center: true),
+        ]
+      : const [
+          HrTableColumn('#', 1, center: true),
+          HrTableColumn('المندوب / المروج', 4),
+          HrTableColumn('الرقم القومي', 3),
+          HrTableColumn('رقم الهاتف', 3),
+          HrTableColumn('المدينة', 3),
+          HrTableColumn('السلاسل', 2, center: true),
+          HrTableColumn('الحالة', 2, center: true),
+          HrTableColumn('الإجراءات', 2, center: true),
+        ];
+
+  /// Web table (MD3 Model 3): a row tap opens the delegate's profile, the
+  /// actions sit in a «⋮» menu, and the ID/phone and name/city columns
+  /// merge on narrower tables.
+  Widget _buildWebDelegatesTable(
+    List<Delegate> delegates,
+    ThemeData theme,
+    ColorScheme colorScheme,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: HrTableCard(
+        horizontalController: _hScrollCtrl,
+        builder: (context, width) {
+          final merged = width < HRDelegatesWebBreakpoints.mergedColumnsBelow;
+          final cols = _webColumns(merged);
+          return Column(
+            children: [
+              HrTableHeader(columns: cols, keyPrefix: 'hr_delegates_header_'),
+              Expanded(
+                child: ListView.separated(
+                  controller: _vScrollCtrl,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: delegates.length,
+                  separatorBuilder: (_, _) => const HrTableDivider(),
+                  itemBuilder: (context, index) => _buildWebRow(
+                    delegates[index],
+                    index,
+                    cols: cols,
+                    merged: merged,
+                    theme: theme,
+                    colorScheme: colorScheme,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildWebRow(
+    Delegate delegate,
+    int index, {
+    required List<HrTableColumn> cols,
+    required bool merged,
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+  }) {
+    final city = delegate.city.isNotEmpty
+        ? delegate.city
+        : (delegate.companyName.isNotEmpty ? delegate.companyName : '—');
+
+    final mono = hrTabularStyle(context);
+    final nameStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontWeight: FontWeight.bold,
+      color: colorScheme.onSurface,
+    );
+
+    Widget plain(String value, {TextStyle? style}) => SelectableText(
+      value.isNotEmpty ? value : '—',
+      style: style ?? mono,
+      maxLines: 1,
+    );
+
+    final name = Row(
+      children: [
+        AppAvatar(
+          imageUrl: delegate.personalPhotoUrl,
+          fallbackText: delegate.fullName,
+          radius: 16,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: merged
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      delegate.fullName,
+                      style: nameStyle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      city,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: HrFont.labelSmall,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                )
+              : Text(
+                  delegate.fullName,
+                  style: nameStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+        ),
+      ],
+    );
+
+    final chains = _buildWebChains(delegate, colorScheme);
+    final status = _webStatusChip(delegate);
+    final actions = _buildWebActionsMenu(delegate);
+
+    final cells = merged
+        ? <Widget>[
+            name,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                plain(delegate.nationalityID),
+                plain(
+                  delegate.phoneNumber,
+                  style: mono.copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+            chains,
+            status,
+            actions,
+          ]
+        : <Widget>[
+            Text(
+              '${index + 1}',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            name,
+            plain(delegate.nationalityID),
+            plain(delegate.phoneNumber),
+            Text(
+              city,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.w500,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            chains,
+            status,
+            actions,
+          ];
+
+    return HrTableRow(
+      key: Key('hr_delegate_row_${delegate.uid}'),
+      columns: cols,
+      cells: cells,
+      onTap: () => _openProfile(delegate),
+    );
+  }
+
+  Widget _webStatusChip(Delegate delegate) {
+    final isActive = delegate.status == DelegateStatus.active;
+    return HrStatusChip(
+      label: isActive ? 'نشط' : 'متوقف',
+      tone: isActive ? HrStatusTone.success : HrStatusTone.neutral,
+      icon: isActive ? Icons.check_circle_rounded : Icons.pause_circle_rounded,
+    );
+  }
+
+  /// Web cards (TAS-144): compact cards with the essentials only, laid out
+  /// in rows so each card takes its natural height (no empty areas, no
+  /// clipped chips).
+  Widget _buildWebCardsGrid(List<Delegate> delegates) {
+    const gap = 12.0;
+    const minCardWidth = 320.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final inner = constraints.maxWidth - 32;
+        final columns = ((inner + gap) / (minCardWidth + gap)).floor().clamp(
+          1,
+          4,
+        );
+        final rows = (delegates.length / columns).ceil();
+        return ListView.separated(
+          key: const Key('hr_delegates_cards'),
+          controller: _vScrollCtrl,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          itemCount: rows,
+          separatorBuilder: (_, _) => const SizedBox(height: gap),
+          itemBuilder: (context, row) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var c = 0; c < columns; c++) ...[
+                if (c > 0) const SizedBox(width: gap),
+                Expanded(
+                  child: row * columns + c < delegates.length
+                      ? _buildWebDelegateCard(delegates[row * columns + c])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildWebDelegateCard(Delegate delegate) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final city = delegate.city.isNotEmpty
+        ? delegate.city
+        : (delegate.companyName.isNotEmpty ? delegate.companyName : '—');
+    final annual = delegate.isAnnualLeaveEnabled;
+
+    return Card(
+      key: Key('hr_delegate_card_${delegate.uid}'),
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: colorScheme.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HrRadius.card),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      child: InkWell(
+        onTap: () => _openProfile(delegate),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 4, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  AppAvatar(
+                    imageUrl: delegate.personalPhotoUrl,
+                    fallbackText: delegate.fullName,
+                    radius: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          delegate.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: HrFont.body,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        Text(
+                          city,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: HrFont.labelMedium,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _buildWebActionsMenu(delegate),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _webStatusChip(delegate),
+                    HrStatusChip(
+                      key: Key('hr_delegate_leave_${delegate.uid}'),
+                      label: annual
+                          ? 'سنوية (${delegate.annualLeaveQuota} يوم)'
+                          : 'أسبوعية فقط',
+                      tone: annual ? HrStatusTone.success : HrStatusTone.info,
+                      icon: annual
+                          ? Icons.beach_access_rounded
+                          : Icons.event_repeat_rounded,
+                    ),
+                    _buildWebChains(delegate, colorScheme),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -675,7 +1408,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
       child: Container(
         decoration: BoxDecoration(
           color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(HrRadius.card),
           border: Border.all(
             color: colorScheme.outlineVariant.withValues(alpha: 0.6),
           ),
@@ -691,8 +1424,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final availableWidth = constraints.maxWidth;
-            final contentWidth =
-                availableWidth > minWidth ? availableWidth : minWidth;
+            final contentWidth = availableWidth > minWidth
+                ? availableWidth
+                : minWidth;
             final isScrollable = contentWidth > availableWidth;
 
             return Scrollbar(
@@ -701,7 +1435,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
               trackVisibility: isScrollable,
               interactive: isScrollable,
               thickness: 10.0,
-              radius: const Radius.circular(8),
+              radius: const Radius.circular(HrRadius.chip),
               notificationPredicate: (notification) =>
                   notification.depth == 0 &&
                   notification.metrics.axis == Axis.horizontal,
@@ -718,25 +1452,65 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                         height: 52,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.45),
+                          color: colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.45,
+                          ),
                           border: Border(
                             bottom: BorderSide(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.6),
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: 0.6,
+                              ),
                               width: 1.5,
                             ),
                           ),
                         ),
                         child: Row(
                           children: [
-                            _buildHeaderCell('#', flex: 4, theme: theme, colorScheme: colorScheme, isCenter: true),
-                            _buildHeaderCell('المندوب / المروج', flex: 20, theme: theme, colorScheme: colorScheme),
-                            _buildHeaderCell('الرقم القومي', flex: 15, theme: theme, colorScheme: colorScheme),
-                            _buildHeaderCell('رقم الهاتف', flex: 14, theme: theme, colorScheme: colorScheme),
-                            _buildHeaderCell('المدينة / المحافظة', flex: 13, theme: theme, colorScheme: colorScheme),
-                            _buildHeaderCell('الحالة', flex: 10, theme: theme, colorScheme: colorScheme, isCenter: true),
-                            _buildHeaderCell('الإجراءات والملف', flex: 34, theme: theme, colorScheme: colorScheme, isCenter: true),
+                            _buildHeaderCell(
+                              '#',
+                              flex: 4,
+                              theme: theme,
+                              colorScheme: colorScheme,
+                              isCenter: true,
+                            ),
+                            _buildHeaderCell(
+                              'المندوب / المروج',
+                              flex: 20,
+                              theme: theme,
+                              colorScheme: colorScheme,
+                            ),
+                            _buildHeaderCell(
+                              'الرقم القومي',
+                              flex: 15,
+                              theme: theme,
+                              colorScheme: colorScheme,
+                            ),
+                            _buildHeaderCell(
+                              'رقم الهاتف',
+                              flex: 14,
+                              theme: theme,
+                              colorScheme: colorScheme,
+                            ),
+                            _buildHeaderCell(
+                              'المدينة / المحافظة',
+                              flex: 13,
+                              theme: theme,
+                              colorScheme: colorScheme,
+                            ),
+                            _buildHeaderCell(
+                              'الحالة',
+                              flex: 10,
+                              theme: theme,
+                              colorScheme: colorScheme,
+                              isCenter: true,
+                            ),
+                            _buildHeaderCell(
+                              'الإجراءات والملف',
+                              flex: 34,
+                              theme: theme,
+                              colorScheme: colorScheme,
+                              isCenter: true,
+                            ),
                           ],
                         ),
                       ),
@@ -750,28 +1524,35 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                           separatorBuilder: (context, index) => Divider(
                             height: 1,
                             thickness: 1,
-                            color: colorScheme.outlineVariant
-                                .withValues(alpha: 0.22),
+                            color: colorScheme.outlineVariant.withValues(
+                              alpha: 0.22,
+                            ),
                           ),
                           itemBuilder: (context, index) {
                             final delegate = delegates[index];
-                            final isActive = delegate.status == DelegateStatus.active;
-                            final statusColor =
-                                isActive ? const Color(0xFF2E7D32) : const Color(0xFFC62828);
+                            final isActive =
+                                delegate.status == DelegateStatus.active;
+                            final statusColor = isActive
+                                ? HrStatusColors.of(context).success
+                                : HrStatusColors.of(context).danger;
                             final statusText = isActive ? 'نشط' : 'متوقف';
 
-                            final posName = delegate.position == DelegatePosition.supervisor
-                                ? 'مشرف'
-                                : 'مندوب / مروج';
+                            final posName =
+                                'مندوب / مروج';
 
                             return InkWell(
                               onTap: () => _openProfile(delegate),
-                              hoverColor: colorScheme.primaryContainer.withValues(alpha: 0.12),
+                              hoverColor: colorScheme.primaryContainer
+                                  .withValues(alpha: 0.12),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
                                 color: index.isEven
                                     ? colorScheme.surface
-                                    : colorScheme.surfaceContainerHighest.withValues(alpha: 0.18),
+                                    : colorScheme.surfaceContainerHighest
+                                          .withValues(alpha: 0.18),
                                 child: Row(
                                   children: [
                                     // # Index
@@ -801,26 +1582,40 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                           const SizedBox(width: 10),
                                           Expanded(
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
                                               children: [
                                                 Text(
                                                   delegate.fullName,
-                                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                    color: colorScheme.onSurface,
-                                                  ),
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: colorScheme
+                                                            .onSurface,
+                                                      ),
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
                                                   posName,
-                                                  style: theme.textTheme.bodySmall?.copyWith(
-                                                    color: colorScheme.primary,
-                                                    fontWeight: FontWeight.w600,
-                                                    fontSize: 11,
-                                                  ),
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        color:
+                                                            colorScheme.primary,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        fontSize:
+                                                            HrFont.labelSmall,
+                                                      ),
                                                 ),
                                               ],
                                             ),
@@ -845,23 +1640,34 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                               delegate.nationalityID.isNotEmpty
                                                   ? delegate.nationalityID
                                                   : '—',
-                                              style: theme.textTheme.bodySmall?.copyWith(
-                                                fontFamily: 'monospace',
-                                                fontWeight: FontWeight.w600,
-                                                color: colorScheme.onSurface,
-                                                letterSpacing: 0.5,
-                                              ),
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    fontFamily: 'monospace',
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        colorScheme.onSurface,
+                                                    letterSpacing: 0.5,
+                                                  ),
                                               textAlign: TextAlign.start,
                                             ),
                                           ),
                                           if (delegate.nationalityID.isNotEmpty)
                                             IconButton(
-                                              icon: const Icon(Icons.copy_rounded, size: 14),
+                                              icon: const Icon(
+                                                Icons.copy_rounded,
+                                                size: 14,
+                                              ),
                                               tooltip: 'نسخ الرقم القومي',
-                                              visualDensity: VisualDensity.compact,
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                               padding: EdgeInsets.zero,
-                                              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                                              onPressed: () => _copyNationalId(delegate.nationalityID),
+                                              constraints: const BoxConstraints(
+                                                minWidth: 24,
+                                                minHeight: 24,
+                                              ),
+                                              onPressed: () => _copyNationalId(
+                                                delegate.nationalityID,
+                                              ),
                                             ),
                                         ],
                                       ),
@@ -883,23 +1689,34 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                               delegate.phoneNumber.isNotEmpty
                                                   ? delegate.phoneNumber
                                                   : '—',
-                                              style: theme.textTheme.bodySmall?.copyWith(
-                                                fontFamily: 'monospace',
-                                                fontWeight: FontWeight.w600,
-                                                color: colorScheme.onSurface,
-                                                letterSpacing: 0.3,
-                                              ),
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    fontFamily: 'monospace',
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        colorScheme.onSurface,
+                                                    letterSpacing: 0.3,
+                                                  ),
                                               textAlign: TextAlign.start,
                                             ),
                                           ),
                                           if (delegate.phoneNumber.isNotEmpty)
                                             IconButton(
-                                              icon: const Icon(Icons.copy_rounded, size: 14),
+                                              icon: const Icon(
+                                                Icons.copy_rounded,
+                                                size: 14,
+                                              ),
                                               tooltip: 'نسخ رقم الهاتف',
-                                              visualDensity: VisualDensity.compact,
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                               padding: EdgeInsets.zero,
-                                              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                                              onPressed: () => _copyPhoneNumber(delegate.phoneNumber),
+                                              constraints: const BoxConstraints(
+                                                minWidth: 24,
+                                                minHeight: 24,
+                                              ),
+                                              onPressed: () => _copyPhoneNumber(
+                                                delegate.phoneNumber,
+                                              ),
                                             ),
                                         ],
                                       ),
@@ -913,20 +1730,25 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                           Icon(
                                             Icons.location_on_outlined,
                                             size: 15,
-                                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                                            color: colorScheme.onSurfaceVariant
+                                                .withValues(alpha: 0.8),
                                           ),
                                           const SizedBox(width: 5),
                                           Expanded(
                                             child: Text(
                                               delegate.city.isNotEmpty
                                                   ? delegate.city
-                                                  : (delegate.companyName.isNotEmpty
-                                                      ? delegate.companyName
-                                                      : '—'),
-                                              style: theme.textTheme.bodySmall?.copyWith(
-                                                color: colorScheme.onSurface,
-                                                fontWeight: FontWeight.w500,
-                                              ),
+                                                  : (delegate
+                                                            .companyName
+                                                            .isNotEmpty
+                                                        ? delegate.companyName
+                                                        : '—'),
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    color:
+                                                        colorScheme.onSurface,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -940,24 +1762,37 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                       flex: 10,
                                       child: Center(
                                         child: Container(
-                                          padding:
-                                              const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
                                           decoration: BoxDecoration(
-                                            color: statusColor.withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(20),
-                                            border:
-                                                Border.all(color: statusColor.withValues(alpha: 0.3)),
+                                            color: statusColor.withValues(
+                                              alpha: 0.12,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              HrRadius.button,
+                                            ),
+                                            border: Border.all(
+                                              color: statusColor.withValues(
+                                                alpha: 0.3,
+                                              ),
+                                            ),
                                           ),
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Icon(Icons.circle, size: 7, color: statusColor),
+                                              Icon(
+                                                Icons.circle,
+                                                size: 7,
+                                                color: statusColor,
+                                              ),
                                               const SizedBox(width: 5),
                                               Text(
                                                 statusText,
                                                 style: TextStyle(
                                                   color: statusColor,
-                                                  fontSize: 11,
+                                                  fontSize: HrFont.labelSmall,
                                                   fontWeight: FontWeight.bold,
                                                 ),
                                               ),
@@ -971,7 +1806,10 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                     Expanded(
                                       flex: 34,
                                       child: Center(
-                                        child: _buildTableActionsButtonGroup(delegate, colorScheme),
+                                        child: _buildTableActionsButtonGroup(
+                                          delegate,
+                                          colorScheme,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -1011,7 +1849,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
             color: colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.bold,
             letterSpacing: 0.2,
-            fontSize: 12.5,
+            fontSize: HrFont.labelMedium,
           ),
         ),
       ),
@@ -1028,40 +1866,26 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
       builder: (context, constraints) {
         if (constraints.maxWidth > 750) {
           return GridView.builder(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 550,
-              mainAxisExtent: 175,
+              mainAxisExtent: WebRuntimePolicy.isWeb ? 190 : 175,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
             ),
             itemCount: filtered.length,
             itemBuilder: (context, index) {
-              return _buildDelegateCard(
-                filtered[index],
-                theme,
-                colorScheme,
-              );
+              return _buildDelegateCard(filtered[index], theme, colorScheme);
             },
           );
         }
 
         return ListView.separated(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 12,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           itemCount: filtered.length,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
-            return _buildDelegateCard(
-              filtered[index],
-              theme,
-              colorScheme,
-            );
+            return _buildDelegateCard(filtered[index], theme, colorScheme);
           },
         );
       },
@@ -1074,18 +1898,17 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
     ColorScheme colorScheme,
   ) {
     final isActive = delegate.status == DelegateStatus.active;
-    final statusColor =
-        isActive ? const Color(0xFF2E7D32) : const Color(0xFFC62828);
+    final statusColor = isActive
+        ? HrStatusColors.of(context).success
+        : HrStatusColors.of(context).danger;
     final statusText = isActive ? 'نشط' : 'متوقف';
 
-    final posName = delegate.position == DelegatePosition.supervisor
-        ? 'مشرف'
-        : 'مندوب / مروج';
+    final posName = 'مندوب / مروج';
 
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(HrRadius.card),
         side: BorderSide(
           color: colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
@@ -1122,15 +1945,22 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       ),
                       const SizedBox(height: 3),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: delegate.isAnnualLeaveEnabled
-                              ? const Color(0xFF2E7D32).withValues(alpha: 0.1)
+                              ? HrStatusColors.of(
+                                  context,
+                                ).success.withValues(alpha: 0.1)
                               : Colors.amber.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color: delegate.isAnnualLeaveEnabled
-                                ? const Color(0xFF2E7D32).withValues(alpha: 0.25)
+                                ? HrStatusColors.of(
+                                    context,
+                                  ).success.withValues(alpha: 0.25)
                                 : Colors.amber.withValues(alpha: 0.3),
                           ),
                         ),
@@ -1143,8 +1973,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                   : Icons.event_repeat_rounded,
                               size: 10,
                               color: delegate.isAnnualLeaveEnabled
-                                  ? const Color(0xFF2E7D32)
-                                  : Colors.amber.shade900,
+                                  ? HrStatusColors.of(context).success
+                                  : HrStatusColors.of(context).warning,
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -1152,11 +1982,11 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                   ? 'سنوي (${delegate.annualLeaveQuota} يوم)'
                                   : 'أسبوعي فقط (تجربة)',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: HrFont.labelSmall,
                                 fontWeight: FontWeight.bold,
                                 color: delegate.isAnnualLeaveEnabled
-                                    ? const Color(0xFF2E7D32)
-                                    : Colors.amber.shade900,
+                                    ? HrStatusColors.of(context).success
+                                    : HrStatusColors.of(context).warning,
                               ),
                             ),
                           ],
@@ -1165,8 +1995,11 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       if (delegate.nationalityID.isNotEmpty)
                         Row(
                           children: [
-                            Icon(Icons.badge_outlined,
-                                size: 14, color: colorScheme.onSurfaceVariant),
+                            Icon(
+                              Icons.badge_outlined,
+                              size: 14,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               delegate.nationalityID,
@@ -1181,12 +2014,16 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                 ),
                 // Status Badge
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                    borderRadius: BorderRadius.circular(HrRadius.button),
+                    border: Border.all(
+                      color: statusColor.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1197,7 +2034,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                         statusText,
                         style: TextStyle(
                           color: statusColor,
-                          fontSize: 11,
+                          fontSize: HrFont.labelSmall,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -1224,16 +2061,18 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
     );
   }
 
-
   /// أزرار الإجراءات والتواصل والملف كـ Button Group موحدة وفق M3
-  Widget _buildTableActionsButtonGroup(Delegate delegate, ColorScheme colorScheme) {
+  Widget _buildTableActionsButtonGroup(
+    Delegate delegate,
+    ColorScheme colorScheme,
+  ) {
     final hasPhone = delegate.phoneNumber.trim().isNotEmpty;
 
     return Container(
       height: 32,
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(HrRadius.card),
         border: Border.all(
           color: colorScheme.outlineVariant.withValues(alpha: 0.5),
           width: 1,
@@ -1305,10 +2144,11 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                   : 'الإجازات السنوية: غير مفعّلة (أسبوعية فقط) - اضغط للتفعيل',
               child: InkWell(
                 onTap: () => _showAnnualLeaveManagementDialog(delegate),
-                hoverColor: (delegate.isAnnualLeaveEnabled
-                        ? const Color(0xFF2E7D32)
-                        : Colors.amber.shade800)
-                    .withValues(alpha: 0.1),
+                hoverColor:
+                    (delegate.isAnnualLeaveEnabled
+                            ? HrStatusColors.of(context).success
+                            : HrStatusColors.of(context).warning)
+                        .withValues(alpha: 0.1),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Row(
@@ -1320,18 +2160,18 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             : Icons.event_repeat_rounded,
                         size: 14,
                         color: delegate.isAnnualLeaveEnabled
-                            ? const Color(0xFF2E7D32)
-                            : Colors.amber.shade800,
+                            ? HrStatusColors.of(context).success
+                            : HrStatusColors.of(context).warning,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         delegate.isAnnualLeaveEnabled ? 'سنوية' : 'أسبوعية',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: HrFont.labelSmall,
                           fontWeight: FontWeight.bold,
                           color: delegate.isAnnualLeaveEnabled
-                              ? const Color(0xFF2E7D32)
-                              : Colors.amber.shade800,
+                              ? HrStatusColors.of(context).success
+                              : HrStatusColors.of(context).warning,
                         ),
                       ),
                     ],
@@ -1350,17 +2190,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
             child: Tooltip(
               message: 'سجل الحضور والانصراف',
               child: InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => HRDelegateAttendanceDetailScreen(
-                        delegate: delegate,
-                        hrDelegate: widget.hrDelegate,
-                      ),
-                    ),
-                  );
-                },
+                onTap: () => _openAttendance(delegate),
                 hoverColor: colorScheme.primary.withValues(alpha: 0.08),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -1376,7 +2206,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       Text(
                         'سجل الحضور',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: HrFont.labelSmall,
                           fontWeight: FontWeight.w600,
                           color: colorScheme.onSurface,
                         ),
@@ -1414,7 +2244,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       Text(
                         'الملف',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: HrFont.labelSmall,
                           fontWeight: FontWeight.w600,
                           color: colorScheme.onSurface,
                         ),

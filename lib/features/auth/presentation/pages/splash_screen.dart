@@ -1,13 +1,21 @@
-import 'package:flutter/material.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:delegate_app/core/services/app_version_gate.dart';
 import 'package:delegate_app/core/widgets/device_lock_dialog.dart';
 import 'package:delegate_app/core/services/push_notification_service.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/auth/domain/role_home.dart';
+import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/injection_container.dart';
 import 'package:go_router/go_router.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/config/routes/app_router.dart';
+import 'package:delegate_app/features/auth/presentation/widgets/tashil_m3.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -19,35 +27,38 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _fadeAnimation;
-  late final Animation<double> _scaleAnimation;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: AppMotionDurations.extraLong4, // 1000ms M3 Token
+      duration: AppMotionDurations.medium2, // short: M3 splash < 1s
     );
     _fadeAnimation = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.standardDecelerate,
     );
-    _scaleAnimation = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: AppMotionCurves.expressiveDefaultSpatial,
-      ),
-    );
-
     // Start animation after first frame renders (prevents jank)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _controller.forward();
-      // Trigger auto-login check using global AuthBloc
-      context.read<AuthBloc>().add(CheckAutoLoginRequested());
+      _continueAfterVersionGate();
     });
+  }
+
+  /// TAS-66: wait (briefly) for the forced-update decision before the
+  /// auto-login touches Firestore. A blocked build goes to the update page;
+  /// a slow or failed fetch lets the app continue as before (fail-open).
+  Future<void> _continueAfterVersionGate() async {
+    await AppVersionGate.ready
+        .timeout(AppVersionGate.splashWait, onTimeout: () {});
+    if (!mounted) return;
+    if (AppVersionGate.isBlocked) {
+      context.go(AppVersionGate.routePath);
+      return;
+    }
+    // Trigger auto-login check using global AuthBloc
+    context.read<AuthBloc>().add(CheckAutoLoginRequested());
   }
 
   @override
@@ -58,27 +69,18 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return BlocListener<AuthBloc, AuthState>(
       listener: (context, state) {
         if (state is AuthAuthenticated) {
           final delegate = state.delegate;
-          if (delegate.role == UserRole.superAdmin ||
-              delegate.role == UserRole.admin ||
-              delegate.role == UserRole.organizationAdmin ||
-              delegate.role == UserRole.technicalSupport ||
-              delegate.role == UserRole.branchesMarketingManager) {
-            context.go('/admin/home', extra: delegate);
-          } else if (delegate.role == UserRole.accountant) {
-            context.go('/accountant/home', extra: delegate);
-          } else if (delegate.role == UserRole.hr) {
-            context.go('/hr/home', extra: delegate);
-          } else if (delegate.role == UserRole.marketing ||
-              delegate.role == UserRole.marketingPromotion) {
-            context.go('/marketing/home', extra: delegate);
-          } else {
-            context.go('/home', extra: delegate);
-          }
+          // Web reload of an HR shell URL stays on that page (TAS-139).
+          context.go(
+            hrShellRestoreLocation(
+              landingPathForRole(delegate.role),
+              GoRouter.maybeOf(context)?.routeInformationProvider.value.uri,
+            ),
+            extra: delegate,
+          );
 
           // تهيئة الإشعارات في الخلفية بعد اكتمال الانتقال
           Future.delayed(const Duration(milliseconds: 1500), () {
@@ -103,75 +105,105 @@ class _SplashScreenState extends State<SplashScreen>
           });
         } else if (state is AuthUnauthenticated) {
           if (state.fromLogout) return;
+          final message = state.message;
+          final delegateBlocked = WebRuntimePolicy.isWeb &&
+              (message == WebRuntimePolicy.delegateLoginWebMessage ||
+                  message == WebRuntimePolicy.delegateLoginWebMessageEn);
+          if (delegateBlocked) {
+            context.go('/login?notice=delegate');
+            return;
+          }
           context.go('/login');
-          if (state.message != null &&
-              state.message!.isNotEmpty &&
-              state.message != AuthBloc.freshSignInMessage) {
+          final kind = state.messageKind;
+          if (kind != null) {
+            // TAS-449: held or signed out by the administration.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final nav =
+                  appRouter.routerDelegate.navigatorKey.currentContext;
+              if (nav != null && nav.mounted) {
+                showDelegateMessage(nav, kind, detail: state.detail);
+              }
+            });
+            return;
+          }
+          if (message != null &&
+              message.isNotEmpty &&
+              message != AuthBloc.freshSignInMessage) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message!),
-                    duration: const Duration(seconds: 5),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message!);
               }
             });
           }
         }
       },
-      child: Scaffold(
-        backgroundColor: colorScheme.surface,
-        body: SizedBox(
-          width: double.infinity,
-          child: SafeArea(
-            child: FadeTransition(
-              opacity: _fadeAnimation,
-              child: ScaleTransition(
-                scale: _scaleAnimation,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      child: Theme(
+        data: tashilAuthTheme(context),
+        child: Builder(builder: (context) {
+          final brand = kTashilBrandScheme;
+          final text = Theme.of(context).textTheme;
+          return Scaffold(
+            backgroundColor: brand.primary,
+            body: SizedBox(
+              width: double.infinity,
+              child: SafeArea(
+                child: Stack(
                   children: [
-                    const Spacer(),
-                    Text(
-                      'Tashil',
-                      style:
-                          Theme.of(context).textTheme.displayLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: colorScheme.primary,
-                            letterSpacing: 1.5,
-                          ) ??
-                          TextStyle(
-                            fontSize: 56,
-                            fontWeight: FontWeight.w800,
-                            color: colorScheme.primary,
-                            letterSpacing: 1.5,
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const TashilLogoTile(size: 112),
+                          const SizedBox(height: 12),
+                          FadeTransition(
+                            opacity: _fadeAnimation,
+                            child: Column(
+                              children: [
+                                Text('تسهيل',
+                                    style: text.headlineLarge?.copyWith(
+                                        color: brand.onPrimary,
+                                        fontWeight: FontWeight.w700)),
+                                Text('تطبيق الموظفين',
+                                    style: text.bodyLarge?.copyWith(
+                                        color: brand.onPrimary)),
+                              ],
+                            ),
                           ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'تسهيل',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.primary.withValues(alpha: 0.8),
-                          ) ??
-                          TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.primary.withValues(alpha: 0.8),
-                          ),
+                    // §39: only when start-up takes longer than 1s, show the
+                    // loading indicator below the logo (kept off-centre so the
+                    // logo stays aligned with the native splash frame).
+                    PositionedDirectional(
+                      start: 0,
+                      end: 0,
+                      bottom: 120,
+                      child: Center(
+                        // TAS-349 (C-31): the kit indicator, contained so it
+                        // reads on the primary splash (reduced motion
+                        // handled inside the kit widget).
+                        child: const DelayedLoadingIndicator(
+                          key: Key('splash_loading_indicator'),
+                          delay: Duration(seconds: 1),
+                          contained: true,
+                        ),
+                      ),
                     ),
-                    const Spacer(),
-                    CircularProgressIndicator(color: colorScheme.primary),
-                    const SizedBox(height: 48),
+                    PositionedDirectional(
+                      start: 0,
+                      end: 0,
+                      bottom: 32,
+                      child: TashilVersionText(
+                        color: brand.onPrimary,
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ),
     );
   }

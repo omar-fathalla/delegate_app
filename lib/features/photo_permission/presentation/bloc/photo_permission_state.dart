@@ -74,7 +74,21 @@ class PhotoPermissionActionSuccess extends PhotoPermissionState {
 
 class PhotoPermissionError extends PhotoPermissionState {
   final String message;
-  const PhotoPermissionError({required this.message});
+
+  /// TAS-467: the delegate's message (camera batch, reports tab). Staff
+  /// screens keep reading [message].
+  final DelegateProblemFailure? problem;
+
+  const PhotoPermissionError({required this.message, this.problem});
+
+  @override
+  List<Object?> get props => [message, problem];
+}
+
+/// Mutation failure that must not replace an already-loaded list.
+class PhotoPermissionActionFailure extends PhotoPermissionState {
+  final String message;
+  const PhotoPermissionActionFailure({required this.message});
 
   @override
   List<Object?> get props => [message];
@@ -99,11 +113,20 @@ class PhotoBatchUploadSuccess extends PhotoPermissionState {
   final int uploadedCount;
   final bool isOffline;
 
+  /// TAS-467 (5.4): photos that were neither uploaded nor saved on the
+  /// phone. The camera keeps them so the delegate can try again.
+  final List<File> failedFiles;
+
+  /// The problem number recorded for [failedFiles], for support.
+  final String? problemCode;
+
   const PhotoBatchUploadSuccess({
     required this.uploadedCount,
     this.isOffline = false,
+    this.failedFiles = const [],
+    this.problemCode,
   });
 
   @override
-  List<Object?> get props => [uploadedCount, isOffline];
+  List<Object?> get props => [uploadedCount, isOffline, failedFiles, problemCode];
 }

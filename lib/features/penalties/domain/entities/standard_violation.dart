@@ -151,7 +151,7 @@ const List<StandardViolation> officialViolationsSchedule = [
   ),
   StandardViolation(
     id: 14,
-    title: 'عدم اثبات الحضور والانصراف',
+    title: 'عدم إثبات الحضور والانصراف',
     defaultFine: 100.0,
     repeatedFine: 200.0,
     action1: '100',
@@ -274,3 +274,45 @@ const List<StandardViolation> officialViolationsSchedule = [
     category: ViolationCategory.protocolBreach,
   ),
 ];
+
+/// The action the schedule prescribes for [violation] (TAS-404), e.g.
+/// `3000 + block all`. Shown read-only next to the form; it is no longer
+/// copied into «تفاصيل الواقعة», which the delegate receives as the reason.
+///
+/// Returns null when the action only repeats the fine amount (most rows are
+/// just «200»), because the form already shows the fine.
+String? prescribedActionFor(StandardViolation violation, {required bool repeated}) {
+  final String action;
+  if (repeated) {
+    final a2 = violation.action2?.trim() ?? '';
+    action = a2.isNotEmpty ? a2 : violation.action1.trim();
+  } else {
+    action = violation.action1.trim();
+  }
+  if (action.isEmpty) return null;
+  if (RegExp(r'^[\d٠-٩,.\s]+(ج\.م)?$').hasMatch(action)) return null;
+  return action;
+}
+
+/// The official schedule row whose title matches a saved penalty title
+/// (the «(مخالفة مكررة)» suffix is ignored). Null when there is none.
+StandardViolation? officialViolationForTitle(String title) {
+  final clean = title.replaceAll('(مخالفة مكررة)', '').trim().toLowerCase();
+  if (clean.isEmpty) return null;
+  for (final v in officialViolationsSchedule) {
+    if (v.title.trim().toLowerCase() == clean) return v;
+  }
+  return null;
+}
+
+/// The schedule action for a violation as the person sees it (TAS-404), used
+/// by both the penalty form and the penalty details so they never disagree.
+///
+/// The form usually holds a row built from `penalty_rules`
+/// ([StandardViolation.fromRule]), whose `action1` is only the fine, so the
+/// action is looked up in the official schedule by title first; the row
+/// itself is the fallback for a title the schedule does not have.
+String? scheduleActionFor(StandardViolation violation, {required bool repeated}) {
+  final official = officialViolationForTitle(violation.title);
+  return prescribedActionFor(official ?? violation, repeated: repeated);
+}

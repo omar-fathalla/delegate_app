@@ -12,7 +12,7 @@ import 'package:delegate_app/features/private_label/presentation/widgets/private
 import 'package:delegate_app/features/private_label/presentation/widgets/private_label_review_sheet.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:delegate_app/features/private_label/data/datasources/private_label_permissions_remote_data_source.dart';
@@ -272,7 +272,7 @@ class _ReviewView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Private Label Audit'),
+                  const Text('تدقيق العلامة الخاصة'),
                   Text(
                     subtitle,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(

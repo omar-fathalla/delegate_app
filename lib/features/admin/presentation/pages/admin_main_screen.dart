@@ -1,4 +1,13 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
+import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/company_supervisor_navigation.dart';
+import 'package:delegate_app/core/design/widgets/navigation.dart';
+import 'package:delegate_app/core/widgets/header_notifications_button.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
@@ -12,6 +21,7 @@ import 'package:delegate_app/features/photo_permission/presentation/pages/super_
 import 'package:delegate_app/features/admin/presentation/pages/super_admin_payment_receipts_report_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/super_admin_collections_screen.dart';
 import 'package:delegate_app/features/wallet/presentation/pages/super_admin_wallets_screen.dart';
+import 'package:delegate_app/features/admin/presentation/utils/admin_privileged_staff_menu.dart';
 import 'package:delegate_app/features/admin/presentation/pages/add_branch_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_branches_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/create_admin_screen.dart';
@@ -28,6 +38,7 @@ import 'package:delegate_app/features/admin/presentation/pages/admin_delegates_s
 import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen.dart';
 import 'package:delegate_app/core/widgets/universal_app_header.dart';
 import 'package:delegate_app/core/widgets/app_logout_modal.dart';
+import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/admin_tasks_screen.dart';
@@ -40,12 +51,17 @@ import 'package:delegate_app/features/marketing_search/presentation/pages/market
 import 'package:delegate_app/features/marketing/presentation/pages/branches_marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/branch_home_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
+import 'package:delegate_app/features/admin/presentation/pages/company_payment_history_page.dart';
+import 'package:delegate_app/features/admin/presentation/pages/subscription_renewal_screen.dart';
+import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/admin/presentation/pages/super_admin_session_control_screen.dart';
 import 'package:delegate_app/features/tracking/presentation/pages/delegate_tracking_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_adjustments_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_device_unbind_requests_screen.dart';
+import 'package:delegate_app/features/branch_reports/data/branch_location_report_repository.dart';
+import 'package:delegate_app/features/branch_reports/presentation/branch_location_reports_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_field_photos_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_leaves_and_excuses_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_monthly_payroll_screen.dart';
@@ -56,6 +72,11 @@ class AdminMainScreen extends StatefulWidget {
 
   const AdminMainScreen({super.key, required this.delegate});
 
+  /// Tests: replaces the company supervisor's pending-count streams
+  /// (`leave_requests`, `device_unbind_requests`), TAS-657.
+  @visibleForTesting
+  static Stream<int> Function(String collection)? debugPendingCounts;
+
   @override
   State<AdminMainScreen> createState() => _AdminMainScreenState();
 }
@@ -65,10 +86,18 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       ? 2
       : 0;
   late final List<Widget> _screens;
-  Widget? _branchHomeCache;
+
+  // TAS-657: the company supervisor's pending counts, one listener per
+  // collection for the shell's life (TAS-231), shown on the rail and on the
+  // «الطلبات» tab.
+  int _pendingLeaves = 0;
+  int _pendingUnbinds = 0;
+  final List<StreamSubscription<int>> _badgeSubs = [];
+
   @override
   void initState() {
     super.initState();
+    _listenSupervisorBadges();
     final delegate = widget.delegate;
     if (isSuperAdmin) {
       _screens = [
@@ -164,38 +193,128 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       _screens = [
         AdminHomeScreen(adminDelegate: delegate),
         AdminDelegatesScreen(adminDelegate: delegate),
-        AdminTasksScreen(adminDelegate: delegate),
-        MultiBlocProvider(
-          providers: [
-            BlocProvider(create: (_) => di.sl<PhotoPermissionBloc>()),
-            BlocProvider(create: (_) => di.sl<BranchBloc>()),
-          ],
-          child: SupervisorPermissionsScreen(
-            supervisorDelegate: delegate,
-            showAppBar: false,
-          ),
-        ),
+        // تبويب سجل الحضور والانصراف (المهام انتقلت للقائمة الجانبية)
+        HRAttendanceScreen(hrDelegate: delegate, showAppBar: false),
+        // تبويب الطلبات: طلبات الإجازات والأعذار الواردة من المناديب
+        // (أذونات التصوير انتقلت للقائمة الجانبية)
+        HRLeavesAndExcusesScreen(hrDelegate: delegate, showAppBar: false),
       ];
     }
   }
 
   @override
   void dispose() {
+    for (final sub in _badgeSubs) {
+      sub.cancel();
+    }
     super.dispose();
+  }
+
+  Stream<int> _pendingCount(String collection) {
+    final override = AdminMainScreen.debugPendingCounts;
+    if (override != null) return override(collection);
+    return FirebaseFirestore.instance
+        .collection(collection)
+        .where('status', isEqualTo: 'pending')
+        .where('companyUID', isEqualTo: widget.delegate.companyUID)
+        .snapshots()
+        // TAS-534: doc_reupload requests are not counted for scoped staff.
+        .map((s) => s.docs.where((d) => shownToScopedStaff(d.data())).length);
+  }
+
+  void _listenSupervisorBadges() {
+    if (!usesSupervisorDrawer(widget.delegate) ||
+        widget.delegate.companyUID.isEmpty) {
+      return;
+    }
+    try {
+      _badgeSubs
+        ..add(_pendingCount('leave_requests').listen(
+          (n) {
+            if (mounted) setState(() => _pendingLeaves = n);
+          },
+          onError: (Object _) {},
+        ))
+        ..add(_pendingCount('device_unbind_requests').listen(
+          (n) {
+            if (mounted) setState(() => _pendingUnbinds = n);
+          },
+          onError: (Object _) {},
+        ));
+    } catch (_) {
+      // No Firebase (widget tests without an override): no counts.
+    }
+  }
+
+  /// TAS-657: the company supervisor's shell, the same header and modal
+  /// rail as the delegate (main_screen.dart): ☰ at the start (right in RTL),
+  /// the bell at the end, no photo, the name and «مشرف الشركة» on every tab.
+  Widget _buildCompanySupervisorShell(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    final delegate = widget.delegate;
+    final tabs = companySupervisorTabs(l10n, pendingLeaves: _pendingLeaves);
+    final entries = companySupervisorMenuEntries(
+      delegate: delegate,
+      l10n: l10n,
+      pendingUnbinds: _pendingUnbinds,
+    );
+    void selectTab(int index) => setState(() => _currentIndex = index);
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: UniversalAppHeader(
+        delegate: delegate,
+        showActiveOrganization: false,
+        useDrawer: true,
+        menuItems: const [],
+        onMenuSelected: _onMenuSelected,
+        extraActions: [HeaderNotificationsButton(delegate: delegate)],
+      ),
+      drawer: ModalNavigationRail(
+        primary: tabs,
+        secondary: [for (final e in entries) e.destination],
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (i) {
+          if (i < tabs.length) {
+            selectTab(i);
+          } else {
+            _onMenuSelected(entries[i - tabs.length].value);
+          }
+        },
+      ),
+      body: M3FadeThroughIndexedStack(
+        index: _currentIndex,
+        lazy: true,
+        children: _indexedScreens,
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: selectTab,
+        destinations: [
+          for (final t in tabs)
+            NavigationDestination(
+              icon: t.iconWidget(),
+              selectedIcon: t.iconWidget(selected: true),
+              label: t.label,
+            ),
+        ],
+      ),
+    );
   }
 
   List<Widget> get _indexedScreens {
     if (!isBranchesMarketingManager) return _screens;
-    // Lazily mount BranchHomeScreen the first time tab index 2 is selected
-    // (or when REAL_TEST starts on that tab).
-    if (_currentIndex == 2) {
-      _branchHomeCache ??=
-          BranchHomeScreen(marketingUser: widget.delegate);
-    }
+    // The lazy stack mounts BranchHomeScreen the first time tab index 2 is
+    // selected (or when REAL_TEST starts on that tab). Its live listener only
+    // runs while the tab is selected (TAS-231).
     return [
       for (var i = 0; i < _screens.length; i++)
         if (i == 2)
-          (_branchHomeCache ?? const SizedBox.shrink())
+          BranchHomeScreen(
+            marketingUser: widget.delegate,
+            isActive: _currentIndex == 2,
+          )
         else
           _screens[i],
     ];
@@ -245,6 +364,23 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               organizationUID: widget.delegate.organizationUID,
               currentDelegate: widget.delegate,
               currentUserRole: widget.delegate.role,
+            ),
+          ),
+        );
+        break;
+      case 'delegate_renewal':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => SubscriptionRenewalScreen(supervisor: widget.delegate),
+          ),
+        );
+        break;
+      case 'company_payment_history':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CompanyPaymentHistoryPage(
+              companyUID: widget.delegate.companyUID,
+              companyName: widget.delegate.companyName,
             ),
           ),
         );
@@ -326,6 +462,14 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           ),
         );
         break;
+      case 'branch_location_reports':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) =>
+                BranchLocationReportsScreen(viewer: widget.delegate),
+          ),
+        );
+        break;
       case 'device_unbind_requests':
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -390,6 +534,13 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           ),
         );
         break;
+      case 'manage_delegates':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => AdminDelegatesScreen(adminDelegate: widget.delegate),
+          ),
+        );
+        break;
       case 'session_control':
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -407,7 +558,17 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       case 'manage_marketing':
         Navigator.of(
           context,
-        ).push(MaterialPageRoute(builder: (_) => const ManageMarketingScreen()));
+        ).push(MaterialPageRoute(
+          builder: (_) => ManageMarketingScreen(
+            // TAS-73: non-global staff list only their company / organization.
+            scope: MarketingEmployeesScope.forUser(
+              isGlobalStaff: widget.delegate.role == UserRole.superAdmin ||
+                  widget.delegate.role == UserRole.technicalSupport,
+              companyUID: widget.delegate.companyUID,
+              organizationUID: widget.delegate.organizationUID,
+            ),
+          ),
+        ));
         break;
       case 'manage_feedbacks':
         Navigator.of(context).push(
@@ -485,6 +646,22 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           ),
         );
         break;
+      case 'supervisor_photo_permissions':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => MultiBlocProvider(
+              providers: [
+                BlocProvider(create: (_) => di.sl<PhotoPermissionBloc>()),
+                BlocProvider(create: (_) => di.sl<BranchBloc>()),
+              ],
+              child: SupervisorPermissionsScreen(
+                supervisorDelegate: widget.delegate,
+                showAppBar: true,
+              ),
+            ),
+          ),
+        );
+        break;
       case 'tasks':
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -534,16 +711,24 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     AppLogoutModal.show(context, delegate: widget.delegate);
   }
 
-  bool get isSuperAdmin => widget.delegate.role == UserRole.superAdmin;
-  bool get isTechnicalSupport => widget.delegate.role == UserRole.technicalSupport;
+  bool get isSuperAdmin =>
+      adminShellKindFor(widget.delegate.role) == AdminShellKind.superAdmin;
+  bool get isTechnicalSupport =>
+      adminShellKindFor(widget.delegate.role) ==
+      AdminShellKind.technicalSupport;
   bool get isOrganizationAdmin =>
-      widget.delegate.role == UserRole.organizationAdmin;
+      adminShellKindFor(widget.delegate.role) ==
+      AdminShellKind.organizationAdmin;
   bool get isBranchesMarketingManager =>
-      widget.delegate.role == UserRole.branchesMarketingManager;
+      adminShellKindFor(widget.delegate.role) ==
+      AdminShellKind.branchesMarketingManager;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    if (usesSupervisorDrawer(widget.delegate)) {
+      return _buildCompanySupervisorShell(context, l10n);
+    }
     final delegate = widget.delegate;
 
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
@@ -590,30 +775,61 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               : _currentIndex == 1
               ? l10n.companyDelegates
               : _currentIndex == 2
-              ? l10n.tasks
-              : l10n.photoPermissions);
+              ? (isArabic ? 'سجل الحضور والانصراف' : 'Attendance & Departure')
+              : (isArabic ? 'طلبات الإجازات والأعذار' : 'Leave Requests'));
 
     Widget buildBadgeIcon(IconData icon, String collection) {
-      if (widget.delegate.companyUID.isEmpty) {
-        return Icon(icon, size: 20);
+      if (widget.delegate.companyUID.isEmpty &&
+          widget.delegate.organizationUID.isEmpty) {
+        return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
       }
-      return StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection(collection)
-            .where('companyUID', isEqualTo: widget.delegate.companyUID)
-            .where('status', isEqualTo: 'pending')
-            .snapshots(),
+      Query<Map<String, dynamic>> badgeQuery = FirebaseFirestore.instance
+          .collection(collection)
+          .where('status', isEqualTo: 'pending');
+      if (widget.delegate.role == UserRole.organizationAdmin) {
+        if (widget.delegate.organizationUID.isEmpty) {
+          return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
+        }
+        badgeQuery = badgeQuery.where(
+          'organizationUID',
+          isEqualTo: widget.delegate.organizationUID,
+        );
+        if (widget.delegate.companyUID.isNotEmpty) {
+          badgeQuery = badgeQuery.where(
+            'companyUID',
+            isEqualTo: widget.delegate.companyUID,
+          );
+        }
+      } else if (widget.delegate.companyUID.isNotEmpty) {
+        badgeQuery = badgeQuery.where(
+          'companyUID',
+          isEqualTo: widget.delegate.companyUID,
+        );
+      } else {
+        return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
+      }
+      // TAS-231: subscribed once per scope, not on every build of the shell
+      // (each tab switch / setState used to open a new listener).
+      final query = badgeQuery;
+      return KeyedStreamBuilder<QuerySnapshot>(
+        streamKey: (
+          collection,
+          widget.delegate.role,
+          widget.delegate.organizationUID,
+          widget.delegate.companyUID,
+        ),
+        create: query.snapshots,
         builder: (context, snapshot) {
-          final count = snapshot.data?.docs.length ?? 0;
-          final iconWidget = Icon(icon, size: 20);
+          // TAS-534: doc_reupload requests are not counted for scoped staff.
+          final count = snapshot.data?.docs
+                  .where((d) => shownToScopedStaff(
+                      (d.data() as Map<String, dynamic>?) ?? const {}))
+                  .length ??
+              0;
+          final iconWidget = Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
           if (count == 0) return iconWidget;
           return Badge(
-            label: Text(
-              '$count',
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-            ),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            textColor: Theme.of(context).colorScheme.onError,
+            label: Text('$count'),
             child: iconWidget,
           );
         },
@@ -627,6 +843,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       required String title,
       Color? color,
     }) {
+      // TAS-600: menu items take their text style from the theme (C-10,
+      // labelLarge like M3 menus);
+      // an icon + label row, the icon in onSurfaceVariant.
+      final scheme = Theme.of(context).colorScheme;
       return PopupMenuItem<String>(
         value: value,
         child: Row(
@@ -635,16 +855,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               width: 24,
               height: 24,
               child: Center(
-                child: customIcon ?? Icon(icon, size: 20, color: color),
+                child: customIcon ??
+                    Icon(icon, size: 20, color: color ?? scheme.onSurfaceVariant),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
+                // M3 menu item label text: labelLarge.
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: color,
                 ),
               ),
@@ -655,9 +875,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: UniversalAppHeader(
         delegate: delegate,
+        showActiveOrganization: false,
         customTitle: _currentIndex == 0 ? null : subtitle,
         customSubtitle: _currentIndex == 0
             ? null
@@ -715,6 +936,24 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               icon: Icons.how_to_reg_rounded,
               title: 'طلبات اشتراك واعتماد المناديب',
             ),
+            if (canCreateSubscriptionRenewal(
+              role: widget.delegate.role,
+              companyUID: widget.delegate.companyUID,
+            ))
+              buildPopupItem(
+                value: 'delegate_renewal',
+                icon: Icons.autorenew_rounded,
+                title: SubscriptionRenewalScreen.title,
+              ),
+            if (canCreateSubscriptionRenewal(
+              role: widget.delegate.role,
+              companyUID: widget.delegate.companyUID,
+            ))
+              buildPopupItem(
+                value: 'company_payment_history',
+                icon: Icons.history_rounded,
+                title: CompanyPaymentHistoryPage.title,
+              ),
             if (isSuperAdmin) ...[
               buildPopupItem(
                 value: 'super_admin_hr_system',
@@ -730,7 +969,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: 'delegate_tracking',
                 icon: Icons.radar_rounded,
-                title: 'Live Tracking',
+                title: AppLocalizations.of(context)!.liveTrackingTitle,
               ),
               buildPopupItem(
                 value: 'leaves_and_excuses',
@@ -748,6 +987,15 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               customIcon: buildBadgeIcon(Icons.phonelink_lock_rounded, 'device_unbind_requests'),
               title: 'طلبات فك وربط الأجهزة',
             ),
+            // TAS-397: company supervisor reviews; chain admin and global
+            // staff close forwarded reports. Not HR or other roles.
+            if (BranchReportViewer.of(widget.delegate) !=
+                BranchReportViewer.none)
+              buildPopupItem(
+                value: 'branch_location_reports',
+                icon: Icons.wrong_location_rounded,
+                title: BranchReportsScreenTexts.title,
+              ),
             buildPopupItem(
               value: 'anti_fraud',
               icon: Icons.security_rounded,
@@ -795,6 +1043,13 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                 value: 'create_admin',
                 icon: Icons.person_add_alt_1_rounded,
                 title: l10n.createAdmin,
+              ),
+            ],
+            if (privilegedStaffMenuIncludesManageDelegates(delegate.role)) ...[
+              buildPopupItem(
+                value: manageDelegatesMenuValue,
+                icon: Icons.groups_rounded,
+                title: manageDelegatesMenuTitleAr,
               ),
             ],
             if (isTechnicalSupport) ...[
@@ -847,6 +1102,26 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             ],
           ],
 
+          // المهام انتقلت من الشريط السفلي إلى القائمة لمشرف/مسؤول الشركة
+          if (!isSuperAdmin &&
+              !isTechnicalSupport &&
+              !isOrganizationAdmin &&
+              !isBranchesMarketingManager)
+            buildPopupItem(
+              value: 'tasks',
+              icon: Icons.task_alt_rounded,
+              title: isArabic ? 'المهام' : 'Tasks',
+            ),
+          if (!isSuperAdmin &&
+              !isTechnicalSupport &&
+              !isOrganizationAdmin &&
+              !isBranchesMarketingManager)
+            buildPopupItem(
+              value: 'supervisor_photo_permissions',
+              icon: Icons.collections_rounded,
+              title: isArabic ? 'أذونات التصوير' : 'Photo Permissions',
+            ),
+
           if (isBranchesMarketingManager) ...[
             buildPopupItem(
               value: 'tasks',
@@ -884,13 +1159,22 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
 
           // نظام الغرامات في القائمة للأدوار التي لا تملكه كتبويب سفلي مباشر (في أسفل القائمة فوق الإعدادات)
           if (!isOrganizationAdmin && !isSuperAdmin && !isBranchesMarketingManager) ...[
+            // TAS-600: a plain destination, not an error (TAS-387 rule).
             buildPopupItem(
               value: 'penalties_management',
               icon: Icons.gavel_rounded,
               title: 'نظام الغرامات والمخالفات',
-              color: Theme.of(context).colorScheme.error,
             ),
           ],
+
+          // TAS-270: مدير تسويق الفروع يسجّل الخروج من القائمة زي باقي أدوار التسويق
+          if (isBranchesMarketingManager)
+            buildPopupItem(
+              value: 'logout',
+              icon: Icons.logout_rounded,
+              title: l10n.logout,
+              color: Theme.of(context).colorScheme.error,
+            ),
 
           const PopupMenuDivider(),
           // الإعدادات دائماً في أسفل القائمة
@@ -904,19 +1188,13 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       ),
       body: M3FadeThroughIndexedStack(
         index: _currentIndex,
+        lazy: true,
         children: _indexedScreens,
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-              width: 0.8,
-            ),
-          ),
-        ),
-        child: isSuperAdmin
+      // TAS-600: the official NavigationBar (C-17) on its own
+      // surfaceContainer from the theme, no extra frame or alpha border, for
+      // every role that opens this shell.
+      bottomNavigationBar: isSuperAdmin
             ? NavigationBar(
                 selectedIndex: _currentIndex,
                 onDestinationSelected: (index) {
@@ -1059,18 +1337,17 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                     label: l10n.companyDelegates,
                   ),
                   NavigationDestination(
-                    icon: const Icon(Icons.task_alt_rounded),
-                    selectedIcon: const Icon(Icons.task_alt_rounded),
-                    label: l10n.tasks,
+                    icon: const Icon(Icons.event_available_outlined),
+                    selectedIcon: const Icon(Icons.event_available_rounded),
+                    label: isArabic ? 'الحضور' : 'Attendance',
                   ),
                   NavigationDestination(
-                    icon: const Icon(Icons.collections_rounded),
-                    selectedIcon: const Icon(Icons.collections_rounded),
-                    label: l10n.photoPermissions,
+                    icon: const Icon(Icons.inbox_outlined),
+                    selectedIcon: const Icon(Icons.inbox_rounded),
+                    label: isArabic ? 'الطلبات' : 'Requests',
                   ),
                 ],
               ),
-      ),
     );
   }
 }

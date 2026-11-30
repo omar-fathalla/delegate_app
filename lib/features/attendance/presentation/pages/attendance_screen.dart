@@ -1,39 +1,113 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/core/l10n/display_names.dart';
+import 'package:delegate_app/core/widgets/m3/m3_expressive.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
 import 'dart:async';
+
+import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
+import 'package:delegate_app/core/services/branch_display_cache.dart';
+
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
+import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
+import 'package:delegate_app/features/attendance/data/datasources/offline_branch_cache.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
+import 'package:delegate_app/features/attendance/domain/monthly_attendance_stats.dart';
+import 'package:delegate_app/features/attendance/domain/usecases/get_history_for_month.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
+import 'package:delegate_app/features/attendance/presentation/attendance_action_lock.dart';
+import 'package:delegate_app/features/attendance/presentation/attendance_location_fetcher.dart';
+import 'package:delegate_app/features/attendance/presentation/scanner/close_range_lens.dart';
+import 'package:delegate_app/features/attendance/presentation/widgets/early_checkout_confirm_sheet.dart';
+import 'package:delegate_app/features/attendance/presentation/widgets/outside_checkout_confirm_sheet.dart';
+import 'package:delegate_app/features/attendance/presentation/widgets/location_help_card.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
+import 'package:delegate_app/features/attendance/domain/geofence_helpers.dart';
+import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
+import 'package:delegate_app/features/attendance/data/offline_branch_prefetch.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_branch_chain_guard.dart';
+import 'package:delegate_app/features/attendance/domain/branch_auto_locator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
-import 'package:intl/intl.dart' hide TextDirection;
+import 'package:delegate_app/core/widgets/shell_fab.dart';
+import 'package:delegate_app/features/branch_reports/presentation/report_branch_location_sheet.dart';
+import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:geolocator/geolocator.dart';
+
 import 'dart:io';
+
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/core/services/security_audit_service.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
+import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
+
+/// What the attendance tab says after a sync (TAS-619).
+enum AttendanceSyncNotice { none, done, failed }
+
+/// Only on a change of [current] (a later emit that keeps the same status,
+/// like loading more history, says nothing again). «تمت المزامنة» only when
+/// the delegate asked for it (pull to refresh) or the network came back: the
+/// quiet sync when the tab opens has nothing to report, and a snackbar now
+/// stays until closed (TAS-593). A failure is always said.
+@visibleForTesting
+AttendanceSyncNotice attendanceSyncNotice({
+  required SyncStatus previous,
+  required SyncStatus current,
+  required bool announceSuccess,
+}) {
+  if (current == previous) return AttendanceSyncNotice.none;
+  if (current == SyncStatus.failure) return AttendanceSyncNotice.failed;
+  if (current == SyncStatus.success && announceSuccess) {
+    return AttendanceSyncNotice.done;
+  }
+  return AttendanceSyncNotice.none;
+}
 
 class AttendanceScreen extends StatefulWidget {
   final Delegate delegate;
   final bool viewOnly;
 
+  /// Every chain/company membership of the delegate (TAS-245). Used to find
+  /// the branch they stand in across all their chains.
+  final List<Delegate> memberships;
+
+  /// Called when the delegate stands in a branch of another chain. The
+  /// owner switches to [target]; null turns automatic switching off.
+  final Future<void> Function(Delegate target, String branchLabel)?
+  onAutoSwitchChain;
+
   const AttendanceScreen({
     super.key,
     required this.delegate,
     this.viewOnly = false,
+    this.memberships = const [],
+    this.onAutoSwitchChain,
   });
 
   @override
@@ -47,14 +121,57 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   // --- Performance: Cache connectivity state instead of StreamBuilder ---
   bool _isOffline = false;
+
+  /// TAS-363: attendance saved on the phone, waiting for the network.
+  final AttendanceOfflineQueue? _offlineQueue =
+      sl.isRegistered<AttendanceOfflineQueue>()
+      ? sl<AttendanceOfflineQueue>()
+      : null;
+
+  int get _pendingOfflineCount => widget.viewOnly
+      ? 0
+      : (_offlineQueue?.pendingCount(widget.delegate.uid) ?? 0);
+
+  void _onOfflineQueueChanged() {
+    if (mounted) setState(() {});
+  }
+
+  SyncRequested _syncRequest({bool reloadHistory = false}) => SyncRequested(
+    userId: widget.viewOnly ? '' : widget.delegate.uid,
+    reloadHistory: reloadHistory,
+    nationalityID: widget.delegate.nationalityID,
+    phoneNumber: widget.delegate.phoneNumber,
+  );
+
+  String _clock(DateTime t) => Bidi.ltr(DateFormat.jm('ar').format(t));
   late final StreamSubscription<List<ConnectivityResult>> _connectivitySub;
 
   List<Attendance> _rawHistory = [];
+
+  /// TAS-619: the last sync status seen, and whether the next success
+  /// should be said (the delegate pulled to refresh, or the network came
+  /// back).
+  SyncStatus _lastSyncStatus = SyncStatus.initial;
+  bool _announceSync = false;
+
+  SyncRequested _announcedSyncRequest({bool reloadHistory = false}) {
+    _announceSync = true;
+    return _syncRequest(reloadHistory: reloadHistory);
+  }
   List<Attendance> _filteredHistory = [];
   Map<String, List<Attendance>> _groupedByDay = {};
   List<String> _dayKeys = [];
   String _chainFilter = 'all'; // 'all' or normalized chain name
+  // TAS-387: second level of the filter (branch inside the chosen chain).
+  String _branchFilter = 'all';
+  List<String> _availableBranches = [];
   int _allAttendedDaysCount = 0;
+
+  /// All sessions of [_monthSessionsFor] (whole month, not the loaded page).
+  /// Month figures and chain chips are computed from this when available.
+  List<Attendance>? _monthSessions;
+  DateTime? _monthSessionsFor;
+  int _monthSessionsRequestId = 0;
   List<String> _availableChains = [];
   Map<String, int> _chainDaysCount = {};
   int _approvedLeavesThisMonth = 0;
@@ -90,29 +207,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       return isArabic ? 'بيت الجملة' : 'Beit El Gomla';
     }
 
-    final clean = rawOrgName.trim();
-    final lower = clean.toLowerCase();
-    if (lower.contains('fathalla') ||
-        clean.contains('فتح الله') ||
-        clean.contains('فتح_الله')) {
-      return isArabic ? 'فتح الله ماركت' : 'Fathalla Market';
-    }
-    if (lower.contains('gomla') ||
-        lower.contains('jomla') ||
-        clean.contains('جملة') ||
-        clean.contains('جمله')) {
-      return isArabic ? 'جملة ماركت' : 'Gomla Market';
-    }
-    if (lower.contains('zahran') || clean.contains('زهران')) {
-      return isArabic ? 'زهران ماركت' : 'Zahran Market';
-    }
-    if (lower.contains('carrefour') || clean.contains('كارفور')) {
-      return isArabic ? 'كارفور' : 'Carrefour';
-    }
-    if (lower.contains('beit') || clean.contains('بيت الجملة')) {
-      return isArabic ? 'بيت الجملة' : 'Beit El Gomla';
-    }
-    return clean;
+    return chainDisplayName(rawOrgName, isArabic: isArabic);
   }
 
   static String _cleanBranchName(String rawBranchName) {
@@ -124,85 +219,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
     final cleaned = trimmed.replaceFirst(prefixRegex, '').trim();
     return cleaned.isNotEmpty ? cleaned : trimmed;
-  }
-
-  static (Color bg, Color fg, Color border) _getChainBadgeColors(
-    BuildContext context,
-    String chainName,
-  ) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final lower = chainName.toLowerCase().trim();
-
-    // Gomla Market (Emerald Green)
-    if (lower.contains('جملة') ||
-        lower.contains('جمله') ||
-        lower.contains('gomla') ||
-        lower.contains('jomla')) {
-      return isDark
-          ? (
-              const Color(0xFF143823),
-              const Color(0xFF81C784),
-              const Color(0xFF2E7D32),
-            )
-          : (
-              const Color(0xFFE8F5E9),
-              const Color(0xFF1B5E20),
-              const Color(0xFF81C784),
-            );
-    }
-
-    // Fathalla Market (Royal Blue)
-    if (lower.contains('فتح الله') || lower.contains('fathalla')) {
-      return isDark
-          ? (
-              const Color(0xFF102844),
-              const Color(0xFF90CAF9),
-              const Color(0xFF1976D2),
-            )
-          : (
-              const Color(0xFFE3F2FD),
-              const Color(0xFF0D47A1),
-              const Color(0xFF64B5F6),
-            );
-    }
-
-    // Zahran Market (Warm Amber / Orange)
-    if (lower.contains('زهران') || lower.contains('zahran')) {
-      return isDark
-          ? (
-              const Color(0xFF3E240D),
-              const Color(0xFFFFB74D),
-              const Color(0xFFF57C00),
-            )
-          : (
-              const Color(0xFFFFF3E0),
-              const Color(0xFFE65100),
-              const Color(0xFFFFB74D),
-            );
-    }
-
-    // Carrefour (Sky Blue)
-    if (lower.contains('كارفور') || lower.contains('carrefour')) {
-      return isDark
-          ? (
-              const Color(0xFF0C2D48),
-              const Color(0xFF38BDF8),
-              const Color(0xFF0284C7),
-            )
-          : (
-              const Color(0xFFE0F2FE),
-              const Color(0xFF0369A1),
-              const Color(0xFF7DD3FC),
-            );
-    }
-
-    final cs = theme.colorScheme;
-    return (
-      cs.secondaryContainer.withValues(alpha: 0.6),
-      cs.onSecondaryContainer,
-      cs.secondary.withValues(alpha: 0.35),
-    );
   }
 
   String _resolveOrgName(
@@ -223,22 +239,61 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           .doc(orgId)
           .getResilient(forceServer: false)
           .then((doc) {
-        if (doc.exists && mounted) {
-          final name = (doc.data()?['name'] as String?)?.trim() ?? '';
-          if (name.isNotEmpty) {
-            setState(() {
-              _orgNamesCache[orgId] = name;
-              _recomputeFilteredHistory();
-            });
-          }
-        }
-      }).ignore();
+            if (doc.exists && mounted) {
+              final name = (doc.data()?['name'] as String?)?.trim() ?? '';
+              if (name.isNotEmpty) {
+                setState(() {
+                  _orgNamesCache[orgId] = name;
+                  _recomputeFilteredHistory();
+                });
+              }
+            }
+          })
+          .ignore();
       raw = widget.delegate.organizationName;
     }
     return _formatChainName(raw, branchName: branchName, isArabic: isArabic);
   }
 
+  /// The selected month's sessions are still on their way (month switch):
+  /// numbers and days show skeletons until they land (TAS-387).
+  bool get _monthLoading =>
+      sl.isRegistered<GetHistoryForMonth>() && !_hasMonthSessionsForSelected;
+
+  bool get _hasMonthSessionsForSelected =>
+      _monthSessions != null &&
+      _monthSessionsFor != null &&
+      _monthSessionsFor!.year == _selectedMonth.year &&
+      _monthSessionsFor!.month == _selectedMonth.month;
+
+  /// Loads every session of the selected month so the month summary and
+  /// chain chips never depend on how many history pages were scrolled.
+  Future<void> _loadMonthSessions() async {
+    if (!sl.isRegistered<GetHistoryForMonth>()) return;
+    final month = DateTime(_selectedMonth.year, _selectedMonth.month);
+    final requestId = ++_monthSessionsRequestId;
+    try {
+      final result = await sl<GetHistoryForMonth>()(
+        GetHistoryForMonthParams(
+          userId: widget.delegate.uid,
+          month: month,
+          nationalityID: widget.delegate.nationalityID,
+          phoneNumber: widget.delegate.phoneNumber,
+        ),
+      );
+      if (!mounted || requestId != _monthSessionsRequestId) return;
+      result.fold((_) {}, (sessions) {
+        setState(() {
+          _monthSessions = sessions;
+          _monthSessionsFor = month;
+          _recomputeFilteredHistory();
+        });
+      });
+    } catch (_) {}
+  }
+
   Future<void> _loadApprovedLeaves() async {
+    unawaited(_loadMonthSessions());
     try {
       final snap = await FirebaseFirestore.instance
           .collection('leave_requests')
@@ -253,7 +308,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         final start = data['startDate'];
         if (start is Timestamp) {
           final date = start.toDate();
-          if (date.year == _selectedMonth.year && date.month == _selectedMonth.month) {
+          if (date.year == _selectedMonth.year &&
+              date.month == _selectedMonth.month) {
             final days = (data['daysCount'] as num?)?.toInt() ?? 1;
             count += days;
           }
@@ -269,6 +325,20 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   final ScrollController _scrollController = ScrollController();
 
+  /// TAS-352: the check-in FAB is extended at rest and while scrolling up,
+  /// an icon-only FAB while the list scrolls down.
+  bool _fabExtended = true;
+
+  bool _onFabScroll(UserScrollNotification n) {
+    // Only the page's vertical list; the chain chips scroll sideways.
+    if (n.metrics.axis != Axis.vertical) return false;
+    // Idle (the scroll stopped) keeps the last state.
+    if (n.direction == ScrollDirection.idle) return false;
+    final extend = n.direction == ScrollDirection.forward;
+    if (extend != _fabExtended) setState(() => _fabExtended = extend);
+    return false;
+  }
+
   // --- Geofencing & Motion State ---
   late final AnimationController _radarController;
   late final Animation<double> _radarAnimation;
@@ -282,17 +352,72 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   double? _distanceToNearest;
   bool _isInsideGeofence = false;
   bool _isCheckingLocation = false;
+  final AttendanceActionLock _actionLock = AttendanceActionLock();
+  final AttendanceLocationFetcher _locationFetcher =
+      AttendanceLocationFetcher();
   String? _locationStatusMessage;
 
-  bool get _isGeofenceMode {
-    if (_orgAttendanceMode != null) {
-      return _orgAttendanceMode == 'geofence' || _orgAttendanceMode == 'gps';
+  /// Why the last visible location check failed; null after a good fix.
+  /// Drives the open-settings help card (TAS-283).
+  LocationFailureKind? _locationFailure;
+
+  bool get _isGeofenceMode => isGeofenceAttendanceMode(
+    _orgAttendanceMode,
+    widget.delegate.organizationName,
+  );
+
+  // --- Automatic chain + branch detection (TAS-245) ---
+  /// Branches of the delegate's OTHER chains (null until loaded).
+  List<Branch>? _otherChainBranches;
+  final Set<String> _otherGeofenceOrgIds = {};
+  bool _autoLocateDone = false;
+  bool _autoLocateRunning = false;
+
+  Set<String> get _otherChainOrgIds => widget.memberships
+      .map((m) => m.organizationUID.trim())
+      .where((o) => o.isNotEmpty && o != widget.delegate.organizationUID)
+      .toSet();
+
+  bool get _canAutoSwitchChain =>
+      !widget.viewOnly &&
+      widget.onAutoSwitchChain != null &&
+      _otherChainOrgIds.isNotEmpty;
+
+  bool get _hasSeveralChains => _otherChainOrgIds.isNotEmpty;
+
+  /// The open chain plus every other chain the delegate belongs to.
+  Set<String> get _memberOrgIds => {
+    widget.delegate.organizationUID.trim(),
+    ..._otherChainOrgIds,
+  };
+
+  /// Refuses a check-in on a branch outside the open chain (TAS-333). The
+  /// branch is never swapped for another one: the delegate gets a message
+  /// and nothing is written. Returns true when refused.
+  bool _refuseBranchOfOtherChain(
+    BuildContext context,
+    AttendanceBranchRef ref,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    switch (checkBranchChain(
+      branchOrganizationUID: ref.branchOrganizationUID,
+      currentOrgId: widget.delegate.organizationUID,
+      memberOrgIds: _memberOrgIds,
+    )) {
+      case BranchChainCheck.ok:
+        return false;
+      case BranchChainCheck.otherOwnChain:
+        final org = ref.branchOrganizationUID.trim();
+        final chain = widget.memberships
+            .where((m) => m.organizationUID.trim() == org)
+            .map((m) => m.organizationName.trim())
+            .firstWhere((n) => n.isNotEmpty, orElse: () => org);
+        AppSnackBar.showError(context, l10n.attBranchOtherChain(chain));
+        return true;
+      case BranchChainCheck.notMember:
+        AppSnackBar.showError(context, l10n.attBranchNotYourChain);
+        return true;
     }
-    final orgName = widget.delegate.organizationName.toLowerCase();
-    if (orgName.contains('فتح الله') || orgName.contains('fathalla')) {
-      return false;
-    }
-    return true; // Default for Gomla Market and all other retail chains
   }
 
   @override
@@ -301,6 +426,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   @override
   void initState() {
     super.initState();
+    BranchDisplayCache.instance.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
     try {
       _selectedMonth = sl.isRegistered<TrustedTimeService>()
           ? sl<TrustedTimeService>().now
@@ -323,7 +451,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (!widget.viewOnly) {
       Future.delayed(const Duration(seconds: 2), () {
         if (!_attendanceBloc.isClosed) {
-          _attendanceBloc.add(const SyncRequested());
+          _attendanceBloc.add(_syncRequest());
         }
       }).ignore();
     }
@@ -333,8 +461,22 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       final offline = results.contains(ConnectivityResult.none);
       if (offline != _isOffline) {
         setState(() => _isOffline = offline);
+        // TAS-363: network back: send what was saved on the phone.
+        if (!offline && !widget.viewOnly && !_attendanceBloc.isClosed) {
+          _attendanceBloc.add(_announcedSyncRequest(reloadHistory: true));
+        }
       }
     });
+    _offlineQueue?.changes.addListener(_onOfflineQueueChanged);
+    Connectivity()
+        .checkConnectivity()
+        .then((results) {
+          final offline = results.contains(ConnectivityResult.none);
+          if (mounted && offline != _isOffline) {
+            setState(() => _isOffline = offline);
+          }
+        })
+        .catchError((_) {});
 
     _scrollController.addListener(_onScroll);
 
@@ -360,8 +502,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _fetchOrganizationSettings().then((_) {
-            if (mounted && _isGeofenceMode) {
+            if (!mounted) return;
+            if (_isGeofenceMode) {
               _loadBranches();
+            } else {
+              _cacheBranchesForOffline();
+              _autoLocateAcrossChains(null);
             }
           });
         }
@@ -388,7 +534,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         _attendanceBloc.add(
           LoadMoreHistoryRequested(
             userId: widget.delegate.uid,
-            organizationId: '', // Cross-org query for unified monthly attendance
+            organizationId:
+                '', // Cross-org query for unified monthly attendance
             nationalityID: widget.delegate.nationalityID,
             phoneNumber: widget.delegate.phoneNumber,
           ),
@@ -409,6 +556,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   void dispose() {
     _radarController.dispose();
     _connectivitySub.cancel();
+    _offlineQueue?.changes.removeListener(_onOfflineQueueChanged);
     _scrollController.dispose();
     _attendanceBloc.close();
     super.dispose();
@@ -417,7 +565,20 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   @override
   void didUpdateWidget(covariant AttendanceScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.delegate.organizationUID == widget.delegate.organizationUID &&
+        oldWidget.memberships.length != widget.memberships.length &&
+        !_autoLocateDone &&
+        !_isLoadingBranches &&
+        (_orgBranches.isNotEmpty || !_isGeofenceMode)) {
+      // Memberships arrived after the first scan (TAS-245).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _autoLocateAcrossChains(null);
+      });
+    }
     if (oldWidget.delegate.organizationUID != widget.delegate.organizationUID) {
+      _otherChainBranches = null;
+      _otherGeofenceOrgIds.clear();
+      _autoLocateDone = false;
       setState(() {
         _orgBranches.clear();
         _matchedBranch = null;
@@ -428,8 +589,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       });
       if (!widget.viewOnly) {
         _fetchOrganizationSettings().then((_) {
-          if (mounted && _isGeofenceMode) {
+          if (!mounted) return;
+          if (_isGeofenceMode) {
             _loadBranches();
+          } else {
+            _cacheBranchesForOffline();
+            _autoLocateAcrossChains(null);
           }
         });
       }
@@ -448,7 +613,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// Recomputes filtered/grouped data only when source data or month changes.
   void _recomputeFilteredHistory() {
     final currentOrg = widget.delegate.organizationUID.trim();
-    final isArabic = true; // Canonical chain keys in Arabic for consistent matching
+    final isArabic =
+        true; // Canonical chain keys in Arabic for consistent matching
 
     final allDaysSet = <String>{};
     final chainDaysSets = <String, Set<String>>{};
@@ -469,7 +635,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       registerChain(orgName);
     }
 
-    for (final item in _rawHistory) {
+    // Whole-month sessions when loaded; otherwise the loaded page as a
+    // temporary preview until the month query returns.
+    final statsSource = _hasMonthSessionsForSelected
+        ? _monthSessions!
+        : _rawHistory;
+    for (final item in statsSource) {
       if (item.checkInTime.month == _selectedMonth.month &&
           item.checkInTime.year == _selectedMonth.year) {
         final dayKey = DateFormat('yyyy-MM-dd').format(item.checkInTime);
@@ -499,7 +670,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
 
     _filteredHistory = _rawHistory.where((attendance) {
-      final inMonth = attendance.checkInTime.month == _selectedMonth.month &&
+      final inMonth =
+          attendance.checkInTime.month == _selectedMonth.month &&
           attendance.checkInTime.year == _selectedMonth.year;
       if (!inMonth) return false;
 
@@ -515,6 +687,23 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       );
       return itemChain == _chainFilter;
     }).toList();
+
+    // TAS-387: branches seen in the chosen chain this month, then the
+    // branch filter on top of the chain filter.
+    final branches = <String>[];
+    for (final a in _filteredHistory) {
+      final b = _cleanBranchName(a.branchName ?? '');
+      if (b.isNotEmpty && !branches.contains(b)) branches.add(b);
+    }
+    _availableBranches = branches;
+    if (_branchFilter != 'all' && !branches.contains(_branchFilter)) {
+      _branchFilter = 'all';
+    }
+    if (_branchFilter != 'all') {
+      _filteredHistory = _filteredHistory
+          .where((a) => _cleanBranchName(a.branchName ?? '') == _branchFilter)
+          .toList();
+    }
 
     _filteredHistory.sort((a, b) => b.checkInTime.compareTo(a.checkInTime));
 
@@ -535,15 +724,20 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       child: BlocConsumer<AttendanceBloc, AttendanceState>(
         listener: (context, state) {
           if (state is AttendanceCheckedIn) {
-            if (!widget.viewOnly) {
-              DelegateTrackingEngine().startTrackingSession(delegateId: widget.delegate.uid);
+            if (!widget.viewOnly && WebRuntimePolicy.liveTrackingEnabled) {
+              DelegateTrackingEngine().startTrackingSession(
+                delegateId: widget.delegate.uid,
+              );
             }
             if (state.attendance.isSynced) {
               AppSnackBar.showSuccess(context, l10n.checkedInSuccessfully);
             } else {
+              // TAS-363, message 3.7.
               AppSnackBar.showInfo(
                 context,
-                'تم تسجيل الدخول محلياً. ستتم المزامنة لاحقاً عند الاتصال بالشبكة.',
+                offlineCheckInSavedMessage(
+                  _clock(state.attendance.checkInTime),
+                ),
               );
             }
             context.read<AttendanceBloc>().add(
@@ -563,7 +757,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             } else {
               AppSnackBar.showInfo(
                 context,
-                'تم تسجيل الانصراف محلياً. ستتم المزامنة لاحقاً عند الاتصال بالشبكة.',
+                offlineCheckOutSavedMessage(
+                  _clock(state.attendance.checkOutTime ?? DateTime.now()),
+                ),
               );
             }
             context.read<AttendanceBloc>().add(
@@ -575,7 +771,22 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               ),
             );
           } else if (state is AttendanceError) {
-            AppSnackBar.showError(context, state.message);
+            final problem = state.problem;
+            if (state.outsideGeofence) {
+              _showOutsideGeofence(context, state.message);
+            } else if (problem != null) {
+              // TAS-451: cause, fix and a button instead of the raw text.
+              showDelegateMessage(
+                context,
+                problem.problem,
+                args: problem.args,
+                problemCode: problem.args['code'],
+                // Nothing here re-runs the scan or the check-in (review).
+                canRetry: false,
+              );
+            } else {
+              AppSnackBar.showError(context, state.message);
+            }
           } else if (state is AttendanceHistoryLoaded) {
             _rawHistory = state.history;
             _recomputeFilteredHistory();
@@ -587,31 +798,50 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               context.read<AttendanceBloc>().add(
                 LoadMoreHistoryRequested(
                   userId: widget.delegate.uid,
-                  organizationId: '', // Cross-org query for unified monthly attendance
+                  organizationId:
+                      '', // Cross-org query for unified monthly attendance
                   nationalityID: widget.delegate.nationalityID,
                   phoneNumber: widget.delegate.phoneNumber,
                 ),
               );
             }
-            if (state.syncStatus == SyncStatus.success) {
+            final previousSync = _lastSyncStatus;
+            _lastSyncStatus = state.syncStatus;
+            final notice = attendanceSyncNotice(
+              previous: previousSync,
+              current: state.syncStatus,
+              announceSuccess: _announceSync,
+            );
+            if (state.syncStatus == SyncStatus.success ||
+                state.syncStatus == SyncStatus.failure) {
+              _announceSync = false;
+            }
+            if (notice == AttendanceSyncNotice.done) {
               AppSnackBar.showSuccess(
                 context,
-                'تمت مزامنة البيانات المحفوظة بنجاح',
+                AppLocalizations.of(context)!.syncDone,
               );
+            } else if (notice == AttendanceSyncNotice.failed) {
+              AppSnackBar.showError(
+                context,
+                AppLocalizations.of(context)!.syncFailed,
+              );
+            }
+            if (state.syncStatus == SyncStatus.success &&
+                previousSync != SyncStatus.success) {
               Future.delayed(const Duration(seconds: 1), () {
                 if (context.mounted) {
                   context.read<AttendanceBloc>().add(
                     HistoryRequested(
                       userId: widget.delegate.uid,
-                      organizationId: '', // Cross-org query for unified monthly attendance
+                      organizationId:
+                          '', // Cross-org query for unified monthly attendance
                       nationalityID: widget.delegate.nationalityID,
                       phoneNumber: widget.delegate.phoneNumber,
                     ),
                   );
                 }
               });
-            } else if (state.syncStatus == SyncStatus.failure) {
-              AppSnackBar.showError(context, 'فشلت المزامنة');
             }
           }
         },
@@ -642,12 +872,114 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           }
 
           if (!widget.viewOnly &&
+              WebRuntimePolicy.liveTrackingEnabled &&
               isCheckedIn &&
               !DelegateTrackingEngine().isTracking) {
-            DelegateTrackingEngine()
-                .startTrackingSession(delegateId: widget.delegate.uid);
+            DelegateTrackingEngine().startTrackingSession(
+              delegateId: widget.delegate.uid,
+            );
           }
 
+          // TAS-352 (C-04): the extended FAB shrinks to an icon while the
+          // list scrolls down and comes back on scroll up. Colours are
+          // the container roles with their on colours; shape, elevation
+          // and press feedback come from the theme.
+          final Widget? fab = widget.viewOnly
+                ? null
+                : Builder(
+                    // TAS-619: inside the delegate shell this Builder is
+                    // drawn on the shell Scaffold, and it is replaced when
+                    // the delegate changes tab. So [fabContext] is only for
+                    // theme and text here; every action uses the screen's
+                    // own context ([this.context]), which stays mounted
+                    // while the tab is hidden (the QR flow awaits the
+                    // location after the scan).
+                    builder: (fabContext) {
+                      final cs = Theme.of(fabContext).colorScheme;
+                      final secondary =
+                          !isCheckedIn && _isGeofenceMode && !_isInsideGeofence;
+                      final fabBg = secondary
+                          ? cs.secondaryContainer
+                          : cs.primaryContainer;
+                      final fabFg = secondary
+                          ? cs.onSecondaryContainer
+                          : cs.onPrimaryContainer;
+                      final label = _actionLock.isBusy
+                          ? l10n.attLocatingShort
+                          : _buildFabLabel(
+                              fabContext,
+                              isCheckedIn: isCheckedIn,
+                              activeAttendance: activeAttendance,
+                              l10n: l10n,
+                            );
+                      return FloatingActionButton.extended(
+                        key: const Key('attendanceFab'),
+                        isExtended: _fabExtended,
+                        tooltip: label,
+                        backgroundColor: fabBg,
+                        foregroundColor: fabFg,
+                        onPressed:
+                            (_actionLock.isBusy ||
+                                state is AttendanceLoading ||
+                                isSyncing)
+                            ? null
+                            : () {
+                                _actionLock.run(
+                                  bloc: _attendanceBloc,
+                                  onChanged: () {
+                                    if (mounted) setState(() {});
+                                  },
+                                  action: () {
+                                    if (!WebRuntimePolicy.checkInEnabled) {
+                                      AppSnackBar.showInfo(
+                                        this.context,
+                                        WebRuntimePolicy.checkInWebMessage,
+                                      );
+                                      return Future<void>.value();
+                                    }
+                                    return _isGeofenceMode
+                                        ? _handleGeofenceAction(
+                                            isCheckedIn: isCheckedIn,
+                                            activeAttendance: activeAttendance,
+                                          )
+                                        : _showQRScanner(
+                                            this.context,
+                                            isCheckedIn,
+                                            activeAttendance,
+                                          );
+                                  },
+                                );
+                              },
+                        icon: _actionLock.isBusy
+                            ? SizedBox.square(
+                                key: const Key('attendanceFabBusy'),
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: fabFg,
+                                ),
+                              )
+                            : Icon(
+                                isCheckedIn
+                                    ? Symbols.logout_rounded
+                                    : (_isGeofenceMode
+                                          ? (_isCheckingLocation
+                                                ? Symbols.radar_rounded
+                                                : (_isInsideGeofence
+                                                      ? Symbols
+                                                            .how_to_reg_rounded
+                                                      : Symbols
+                                                            .location_searching_rounded))
+                                          : Symbols.qr_code_scanner_rounded),
+                              ),
+                        label: Text(label),
+                      );
+                    },
+                  );
+          // TAS-619: inside the delegate shell the FAB is drawn on the
+          // shell Scaffold, so the snackbar (it stays until closed) floats
+          // above «تسجيل الانصراف» instead of covering it.
+          final shellHosted = ShellFabHost.maybeOf(context) != null;
           return Scaffold(
             backgroundColor: colorScheme.surfaceContainerLowest,
             appBar: widget.viewOnly
@@ -656,80 +988,31 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       widget.delegate.fullName.isNotEmpty
                           ? widget.delegate.fullName
                           : (widget.delegate.companyName.isNotEmpty
-                              ? 'مندوب - ${widget.delegate.companyName}'
-                              : 'سجل الحضور'),
+                                ? AppLocalizations.of(
+                                    context,
+                                  )!.attDelegateOfCompany(
+                                    widget.delegate.companyName,
+                                  )
+                                : AppLocalizations.of(context)!.attendanceLog),
                     ),
                   )
                 : null,
-            body: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: _buildBody(context, state),
+            body: ShellFab(
+              fab: shellHosted ? fab : null,
+              location: FloatingActionButtonLocation.centerFloat,
+              child: SafeArea(
+                child: NotificationListener<UserScrollNotification>(
+                  onNotification: _onFabScroll,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: TashilSpacing.page,
+                    ),
+                    child: _buildBody(context, state),
+                  ),
+                ),
               ),
             ),
-            floatingActionButton: widget.viewOnly
-                ? null
-                : FloatingActionButton.extended(
-                    onPressed: (state is AttendanceLoading || isSyncing)
-                        ? null
-                        : () {
-                            if (_isGeofenceMode) {
-                              _handleGeofenceAction(
-                                isCheckedIn: isCheckedIn,
-                                activeAttendance: activeAttendance,
-                              );
-                            } else {
-                              _showQRScanner(
-                                context,
-                                isCheckedIn,
-                                activeAttendance,
-                              );
-                            }
-                          },
-                    backgroundColor: isCheckedIn
-                        ? Theme.of(context).colorScheme.errorContainer
-                        : (_isGeofenceMode
-                            ? (_isInsideGeofence
-                                ? Theme.of(context).colorScheme.primaryContainer
-                                : Theme.of(context).colorScheme.secondaryContainer)
-                            : Theme.of(context).colorScheme.primaryContainer),
-                    icon: Icon(
-                      isCheckedIn
-                          ? Icons.logout_rounded
-                          : (_isGeofenceMode
-                              ? (_isCheckingLocation
-                                  ? Icons.radar_rounded
-                                  : (_isInsideGeofence
-                                      ? Icons.how_to_reg_rounded
-                                      : Icons.location_searching_rounded))
-                              : Icons.qr_code_scanner_rounded),
-                      color: isCheckedIn
-                          ? Theme.of(context).colorScheme.onErrorContainer
-                          : (_isGeofenceMode
-                              ? (_isInsideGeofence
-                                  ? Theme.of(context).colorScheme.onPrimaryContainer
-                                  : Theme.of(context).colorScheme.onSecondaryContainer)
-                              : Theme.of(context).colorScheme.onPrimaryContainer),
-                    ),
-                    label: Text(
-                      _buildFabLabel(
-                        context,
-                        isCheckedIn: isCheckedIn,
-                        activeAttendance: activeAttendance,
-                        l10n: l10n,
-                      ),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: isCheckedIn
-                            ? Theme.of(context).colorScheme.onErrorContainer
-                            : (_isGeofenceMode
-                                ? (_isInsideGeofence
-                                    ? Theme.of(context).colorScheme.onPrimaryContainer
-                                    : Theme.of(context).colorScheme.onSecondaryContainer)
-                                : Theme.of(context).colorScheme.onPrimaryContainer),
-                      ),
-                    ),
-                  ),
+            floatingActionButton: shellHosted ? null : fab,
             floatingActionButtonLocation:
                 FloatingActionButtonLocation.centerFloat,
           );
@@ -748,54 +1031,29 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   }
 
   int _calculateAbsentDays() {
-    final totalDaysInMonth = DateUtils.getDaysInMonth(
-      _selectedMonth.year,
-      _selectedMonth.month,
-    );
-    final trustedNow = _getTrustedNow();
-    final isCurrentMonth = _selectedMonth.year == trustedNow.year &&
-        _selectedMonth.month == trustedNow.month;
-    final isPastMonth = _selectedMonth.isBefore(
-      DateTime(trustedNow.year, trustedNow.month, 1),
-    );
-    final isFutureMonth = _selectedMonth.isAfter(
-      DateTime(trustedNow.year, trustedNow.month, 1),
-    );
-
-    final attendedDays = _allAttendedDaysCount;
-
-    if (isPastMonth) {
-      return (26 - attendedDays - _approvedLeavesThisMonth).clamp(0, 26);
-    } else if (isCurrentMonth) {
-      final currentDay = trustedNow.day;
-
-      // Active days for new delegates (using earliest registration date across all chains)
-      DateTime earliestCreatedAt = widget.delegate.createdAt;
-      try {
-        if (sl.isRegistered<AuthLocalDataSource>()) {
-          final all = sl<AuthLocalDataSource>().getCachedAllDelegatesData();
-          for (final d in all) {
-            if (d.createdAt.isBefore(earliestCreatedAt)) {
-              earliestCreatedAt = d.createdAt;
-            }
+    // Earliest registration date across all chains (new delegates).
+    DateTime earliestCreatedAt = widget.delegate.createdAt;
+    try {
+      if (sl.isRegistered<AuthLocalDataSource>()) {
+        final all = sl<AuthLocalDataSource>().getCachedAllDelegatesData();
+        for (final d in all) {
+          if (d.createdAt.isBefore(earliestCreatedAt)) {
+            earliestCreatedAt = d.createdAt;
           }
         }
-      } catch (_) {}
-
-      int activeDays = currentDay;
-      if (earliestCreatedAt.year == _selectedMonth.year &&
-          earliestCreatedAt.month == _selectedMonth.month &&
-          earliestCreatedAt.day > 1) {
-        activeDays = (currentDay - earliestCreatedAt.day + 1)
-            .clamp(1, totalDaysInMonth);
       }
-      final offDaysSoFar = (activeDays / 7).floor().clamp(0, 4);
-      final elapsedWorkDays = (activeDays - offDaysSoFar - _approvedLeavesThisMonth).clamp(0, 26);
-      return (elapsedWorkDays - attendedDays).clamp(0, 26);
-    } else if (isFutureMonth) {
-      return 0;
-    }
-    return 0;
+    } catch (_) {}
+
+    final sessions = _hasMonthSessionsForSelected
+        ? _monthSessions!
+        : _rawHistory;
+    return MonthlyAttendanceStats.compute(
+      sessions: sessions,
+      month: _selectedMonth,
+      now: _getTrustedNow(),
+      approvedLeaveDays: _approvedLeavesThisMonth,
+      createdAt: earliestCreatedAt,
+    ).absentDays;
   }
 
   /// Unified Material Design 3 Header Card consolidating:
@@ -807,10 +1065,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
     final locale = Localizations.localeOf(context).languageCode;
-    final isArabic = locale == 'ar';
     final l10n = AppLocalizations.of(context)!;
     final trustedNow = _getTrustedNow();
-    final isCurrentMonth = _selectedMonth.year == trustedNow.year &&
+    final isCurrentMonth =
+        _selectedMonth.year == trustedNow.year &&
         _selectedMonth.month == trustedNow.month;
 
     final attendedDays = _allAttendedDaysCount;
@@ -824,31 +1082,48 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final String statusSubtitle;
     final activeBranch = _matchedBranch ?? _nearestBranch;
 
+    // TAS-352 (F-04): outside the zone is a warning, not an error; inside
+    // is success. Pairs come from TashilSemanticColors, never an alpha tint.
+    final semantic = theme.extension<TashilSemanticColors>();
+    final Color onStatusColor;
+    final Color statusContainer;
+    final Color onStatusContainer;
     if (isBusy) {
       statusColor = colorScheme.primary;
-      headerIcon = Icons.radar_rounded;
-      statusTitle = isArabic ? 'جاري فحص النطاق...' : 'Checking location...';
-      statusSubtitle = isArabic
-          ? 'يتم الآن التحقق من إحداثياتك والمسافة للفرع'
-          : 'Verifying GPS coordinates and branch';
+      onStatusColor = colorScheme.onPrimary;
+      statusContainer = colorScheme.surfaceContainerHighest;
+      onStatusContainer = colorScheme.onSurface;
+      headerIcon = Symbols.radar_rounded;
+      statusTitle = AppLocalizations.of(context)!.attCheckingZone;
+      statusSubtitle = AppLocalizations.of(context)!.attVerifyingCoords;
     } else if (_isInsideGeofence) {
-      statusColor = const Color(0xFF059669); // Emerald M3 Success
-      headerIcon = Icons.verified_rounded;
-      statusTitle = isArabic ? 'أنت داخل نطاق العمل' : 'Inside Work Zone';
+      statusColor = semantic?.success ?? colorScheme.primary;
+      onStatusColor = semantic?.onSuccess ?? colorScheme.onPrimary;
+      statusContainer =
+          semantic?.successContainer ?? colorScheme.primaryContainer;
+      onStatusContainer =
+          semantic?.onSuccessContainer ?? colorScheme.onPrimaryContainer;
+      headerIcon = Symbols.verified_rounded;
+      statusTitle = AppLocalizations.of(context)!.attInsideZone;
       statusSubtitle = activeBranch != null
-          ? (isArabic
-              ? 'متواجد داخل نطاق فرع ${activeBranch.branchName}'
-              : 'Within range of ${activeBranch.branchName}')
-          : (isArabic ? 'داخل النطاق المسموح' : 'Within approved range');
+          ? AppLocalizations.of(context)!.attWithinBranchRange(
+              BranchDisplayCache.instance.displayName(activeBranch.branchName),
+            )
+          : AppLocalizations.of(context)!.attInsideZone;
     } else {
+      // TAS-387: outside the zone blocks check-in, so it is an error state
+      // (user decision 27 Nov; F-04 updated: a state that blocks an action).
       statusColor = colorScheme.error;
-      headerIcon = Icons.wrong_location_rounded;
-      statusTitle = isArabic ? 'خارج نطاق العمل' : 'Outside Work Zone';
+      onStatusColor = colorScheme.onError;
+      statusContainer = colorScheme.errorContainer;
+      onStatusContainer = colorScheme.onErrorContainer;
+      headerIcon = Symbols.wrong_location_rounded;
+      statusTitle = AppLocalizations.of(context)!.attOutsideZone;
       statusSubtitle = activeBranch != null
-          ? (isArabic
-              ? 'يرجى الاقتراب من فرع ${activeBranch.branchName} لتسجيل الحضور'
-              : 'Move closer to ${activeBranch.branchName} to check in')
-          : (isArabic ? 'خارج نطاق الفروع المعتمدة' : 'Outside approved branches');
+          ? AppLocalizations.of(context)!.attMoveCloserTo(
+              BranchDisplayCache.instance.displayName(activeBranch.branchName),
+            )
+          : AppLocalizations.of(context)!.attOutsideApprovedBranches;
     }
 
     // Smart distance formatting
@@ -856,60 +1131,114 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (_distanceToNearest != null && _distanceToNearest!.isFinite) {
       final meters = _distanceToNearest!.toInt();
       if (meters < 1000) {
-        formattedDistance = '$meters م';
+        formattedDistance = AppLocalizations.of(
+          context,
+        )!.distanceMeters(meters);
       } else {
         final km = (_distanceToNearest! / 1000).toStringAsFixed(1);
-        formattedDistance = isArabic ? '$km كم ($meters م)' : '$km km ($meters m)';
+        formattedDistance = AppLocalizations.of(
+          context,
+        )!.distanceKmM(km, meters);
       }
     }
 
     final allowedRadius = activeBranch != null
         ? (activeBranch.geofenceRadius > 0
-            ? (activeBranch.geofenceRadius + 50.0).toInt()
-            : 150)
+              ? (activeBranch.geofenceRadius + 50.0).toInt()
+              : 150)
         : null;
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsetsDirectional.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-          width: 1.0,
+    void goToMonth(DateTime month) {
+      setState(() {
+        _selectedMonth = month;
+        _recomputeFilteredHistory();
+        _loadApprovedLeaves();
+      });
+    }
+
+    // TAS-352: same stat style as the home card (TAS-384): HR web icon, the
+    // number, one word under it. Absence is neutral (F-04).
+    Widget stat(IconData icon, int value, String label) {
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsetsDirectional.symmetric(
+            vertical: TashilSpacing.md,
+            horizontal: TashilSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: colorScheme.surface,
+            borderRadius: BorderRadius.circular(TashilRadius.medium),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, size: 24, color: colorScheme.onSurfaceVariant),
+              const SizedBox(height: TashilSpacing.xs),
+              SkeletonSwitcher(
+                loading: _monthLoading,
+                skeleton: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: TashilSpacing.xs),
+                  child: Skeleton(width: 40, height: 24),
+                ),
+                child: Text(
+                  '$value',
+                  key: ValueKey(value),
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              Text(
+                label,
+                style: textTheme.labelMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      color: colorScheme.surfaceContainer,
+      );
+    }
+
+    // A compact read-only label (icon + text) on the zone section.
+    Widget infoLabel(IconData icon, String text, {Color? color}) {
+      final fg = color ?? colorScheme.onSurfaceVariant;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: fg),
+          const SizedBox(width: TashilSpacing.xs),
+          Flexible(
+            child: Text(
+              text,
+              style: textTheme.labelMedium?.copyWith(color: fg),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Card.filled(
+      margin: const EdgeInsetsDirectional.only(bottom: TashilSpacing.md),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(TashilSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ================= 1. MONTH SELECTOR =================
+            // 1. Month selector
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                IconButton.filledTonal(
-                  style: IconButton.styleFrom(
-                    backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                    foregroundColor: colorScheme.onSurface,
+                IconButton.filled(
+                  tooltip: AppLocalizations.of(context)!.previousMonth,
+                  onPressed: () => goToMonth(
+                    DateTime(_selectedMonth.year, _selectedMonth.month - 1),
                   ),
-                  iconSize: 22,
-                  tooltip: isArabic ? 'الشهر السابق' : 'Previous month',
-                  onPressed: () {
-                    setState(() {
-                      _selectedMonth = DateTime(
-                        _selectedMonth.year,
-                        _selectedMonth.month - 1,
-                      );
-                      _recomputeFilteredHistory();
-                      _loadApprovedLeaves();
-                    });
-                  },
-                  icon: const Icon(
-                    Icons.chevron_right_rounded,
-                    textDirection: TextDirection.ltr,
-                  ),
+                  // TAS-387: Symbols chevrons mirror by themselves in RTL; the
+                  // extra swap here pointed both arrows inward.
+                  icon: const Icon(Symbols.chevron_left_rounded),
                 ),
                 Expanded(
                   child: Column(
@@ -917,246 +1246,165 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       AnimatedSwitcher(
                         duration: AppMotionDurations.medium2,
                         child: Text(
-                          DateFormat('MMMM yyyy', locale).format(_selectedMonth),
+                          DateFormat('MMMM yyyy', locale)
+                              .format(_selectedMonth),
                           key: ValueKey(_selectedMonth),
                           style: textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: colorScheme.onSurface,
                           ),
                           textAlign: TextAlign.center,
                         ),
                       ),
-                      if (!isCurrentMonth) ...[
-                        const SizedBox(height: 4),
-                        InkWell(
-                          onTap: () {
-                            setState(() {
-                              _selectedMonth = trustedNow;
-                              _recomputeFilteredHistory();
-                              _loadApprovedLeaves();
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.restore_rounded, size: 12, color: colorScheme.primary),
-                                const SizedBox(width: 4),
-                                Text(
-                                  isArabic ? 'العودة للشهر الحالي' : 'Back to current month',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: colorScheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
+                      if (!isCurrentMonth)
+                        TextButton.icon(
+                          onPressed: () => goToMonth(trustedNow),
+                          icon: const Icon(Symbols.restore_rounded),
+                          label: Text(
+                            AppLocalizations.of(context)!.currentMonth,
                           ),
                         ),
-                      ],
                     ],
                   ),
                 ),
-                IconButton.filledTonal(
-                  style: IconButton.styleFrom(
-                    backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                    foregroundColor: colorScheme.onSurface,
+                IconButton.filled(
+                  tooltip: AppLocalizations.of(context)!.nextMonth,
+                  onPressed: () => goToMonth(
+                    DateTime(_selectedMonth.year, _selectedMonth.month + 1),
                   ),
-                  iconSize: 22,
-                  tooltip: isArabic ? 'الشهر التالي' : 'Next month',
-                  onPressed: () {
-                    setState(() {
-                      _selectedMonth = DateTime(
-                        _selectedMonth.year,
-                        _selectedMonth.month + 1,
-                      );
-                      _recomputeFilteredHistory();
-                      _loadApprovedLeaves();
-                    });
-                  },
-                  icon: const Icon(
-                    Icons.chevron_left_rounded,
-                    textDirection: TextDirection.ltr,
-                  ),
+                  icon: const Icon(Symbols.chevron_right_rounded),
                 ),
               ],
             ),
-            if (_isOffline) ...[
-              const SizedBox(height: 8),
-              _buildConnectivityBadge(context, l10n),
+            if (_isOffline || _pendingOfflineCount > 0) ...[
+              const SizedBox(height: TashilSpacing.sm),
+              Wrap(
+                spacing: TashilSpacing.sm,
+                runSpacing: TashilSpacing.xs,
+                children: [
+                  if (_isOffline) _buildConnectivityBadge(context, l10n),
+                  if (_pendingOfflineCount > 0)
+                    KeyedSubtree(
+                      key: const Key('attendance_pending_offline_count'),
+                      child: _statusLabel(
+                        context,
+                        l10n.attPendingOfflineCount(_pendingOfflineCount),
+                        Theme.of(context).colorScheme.secondaryContainer,
+                        Theme.of(context).colorScheme.onSecondaryContainer,
+                      ),
+                    ),
+                ],
+              ),
             ],
+            const SizedBox(height: TashilSpacing.md),
 
-            const SizedBox(height: 12),
-            Divider(height: 1, thickness: 0.8, color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
-            const SizedBox(height: 12),
-
-            // ================= 2. ATTENDANCE & ABSENCE STATS =================
+            // 2. Attendance and absence
             Row(
               children: [
-                // Attendance Stat (Condensed with Google Icon)
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF059669).withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.check_circle_rounded,
-                            size: 18,
-                            color: Color(0xFF059669),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isArabic ? 'حضور' : 'Attendance',
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              AnimatedSwitcher(
-                                duration: AppMotionDurations.short4,
-                                child: Text(
-                                  isArabic ? '$attendedDays يوم' : '$attendedDays days',
-                                  key: ValueKey(attendedDays),
-                                  style: textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                stat(
+                  Symbols.how_to_reg_rounded,
+                  attendedDays,
+                  AppLocalizations.of(context)!.statAttended,
                 ),
-                const SizedBox(width: 10),
-                // Absence Stat (Condensed with Google Icon)
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: colorScheme.error.withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.event_busy_rounded,
-                            size: 18,
-                            color: colorScheme.error,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isArabic ? 'غياب' : 'Absence',
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              AnimatedSwitcher(
-                                duration: AppMotionDurations.short4,
-                                child: Text(
-                                  isArabic ? '$absentDays يوم' : '$absentDays days',
-                                  key: ValueKey(absentDays),
-                                  style: textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: absentDays > 0 ? colorScheme.error : colorScheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                const SizedBox(width: TashilSpacing.sm),
+                stat(
+                  Symbols.person_off_rounded,
+                  absentDays,
+                  AppLocalizations.of(context)!.statAbsent,
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            // Work days policy badge (condensed)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 13,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  isArabic
-                      ? 'نظام 26 يوم عمل • 4 أيام إجازة مستبعدة من الغياب'
-                      : '26 work days • 4 off days excluded from absence',
-                  style: textTheme.labelSmall?.copyWith(
-                    fontSize: 10.5,
-                    color: colorScheme.onSurfaceVariant,
+            // TAS-387 (playground: progress indicators): how far into the
+            // month's work days the delegate is.
+            const SizedBox(height: TashilSpacing.md),
+            Semantics(
+              label: AppLocalizations.of(context)!.attMonthProgress(
+                attendedDays,
+                MonthlyAttendanceStats.workDaysPerMonth,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          AppLocalizations.of(context)!.attMonthProgressTitle,
+                          style: textTheme.labelLarge,
+                        ),
+                      ),
+                      SkeletonSwitcher(
+                        loading: _monthLoading,
+                        skeleton: const Skeleton(width: 40, height: 14),
+                        child: Text(
+                          Bidi.ltr(
+                            '$attendedDays / ${MonthlyAttendanceStats.workDaysPerMonth}',
+                          ),
+                          style: textTheme.labelLarge?.copyWith(
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: TashilSpacing.xs),
+                  if (_monthLoading)
+                    const Skeleton(height: 4)
+                  else
+                    LinearProgressIndicator(
+                      key: const Key('attendance_month_progress'),
+                      value: (attendedDays /
+                              MonthlyAttendanceStats.workDaysPerMonth)
+                          .clamp(0.0, 1.0),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: TashilSpacing.sm),
+            infoLabel(
+              Symbols.info_rounded,
+              AppLocalizations.of(context)!.attWorkPolicyNote,
             ),
 
-            // ================= 3. GEOFENCE ZONE STATUS =================
+            // 3. Geofence zone status
             if (_isGeofenceMode) ...[
-              const SizedBox(height: 12),
-              Divider(height: 1, thickness: 0.8, color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
-              const SizedBox(height: 12),
-
+              const SizedBox(height: TashilSpacing.md),
               AnimatedContainer(
                 duration: AppMotionDurations.medium3,
                 curve: AppMotionCurves.emphasized,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(TashilSpacing.md),
                 decoration: BoxDecoration(
-                  color: _isInsideGeofence
-                      ? const Color(0xFF059669).withValues(alpha: 0.08)
-                      : (isBusy
-                          ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.3)
-                          : colorScheme.error.withValues(alpha: 0.08)),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: statusColor.withValues(alpha: 0.25),
-                    width: 1.0,
-                  ),
+                  color: statusContainer,
+                  borderRadius: BorderRadius.circular(TashilRadius.large),
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        _GeofenceRadarWidget(
-                          animation: _radarAnimation,
-                          isInside: _isInsideGeofence,
-                          isChecking: isBusy,
-                          statusColor: statusColor,
-                        ),
-                        const SizedBox(width: 12),
+                        // Looking for the location: the kit loading
+                        // indicator (unknown wait, playground «مؤشر
+                        // التحميل», TAS-387); the radar shows the result.
+                        if (isBusy)
+                          const SizedBox.square(
+                            dimension: 72,
+                            child: Center(
+                              child: LoadingIndicator(
+                                key: Key('attendance_locating'),
+                                size: 56,
+                                contained: true,
+                              ),
+                            ),
+                          )
+                        else
+                          _GeofenceRadarWidget(
+                            animation: _radarAnimation,
+                            isInside: _isInsideGeofence,
+                            isChecking: false,
+                            statusColor: statusColor,
+                            onStatusColor: onStatusColor,
+                          ),
+                        const SizedBox(width: TashilSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1166,27 +1414,24 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                                   Icon(
                                     headerIcon,
                                     size: 18,
-                                    color: statusColor,
+                                    color: onStatusContainer,
                                   ),
-                                  const SizedBox(width: 6),
+                                  const SizedBox(width: TashilSpacing.xs),
                                   Expanded(
                                     child: Text(
                                       statusTitle,
                                       style: textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: statusColor,
+                                        color: onStatusContainer,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: TashilSpacing.xs),
                               Text(
                                 _locationStatusMessage ?? statusSubtitle,
                                 style: textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                  fontSize: 11.5,
-                                  height: 1.3,
+                                  color: onStatusContainer,
                                 ),
                               ),
                             ],
@@ -1194,138 +1439,74 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                         ),
                       ],
                     ),
-                    // 1. Distance Chip (Top, if available)
-                    if (formattedDistance != null) ...[
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: statusColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: statusColor.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _isInsideGeofence
-                                    ? Icons.near_me_rounded
-                                    : Icons.straighten_rounded,
-                                size: 14,
-                                color: statusColor,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                isArabic ? 'المسافة: $formattedDistance' : 'Dist: $formattedDistance',
-                                style: textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: statusColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-
-                    // 2. Branch Name Chip (Under Distance)
-                    if (activeBranch != null) ...[
-                      const SizedBox(height: 6),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surface.withValues(alpha: 0.8),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.storefront_rounded, size: 14, color: colorScheme.onSurfaceVariant),
-                              const SizedBox(width: 5),
-                              Text(
-                                activeBranch.branchName,
-                                style: textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-
-                    // 3. Allowed Radius & Recheck Location on the same row
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    const SizedBox(height: TashilSpacing.sm),
+                    Wrap(
+                      spacing: TashilSpacing.lg,
+                      runSpacing: TashilSpacing.xs,
                       children: [
+                        if (formattedDistance != null)
+                          infoLabel(
+                            _isInsideGeofence
+                                ? Symbols.near_me_rounded
+                                : Symbols.straighten_rounded,
+                            AppLocalizations.of(
+                              context,
+                            )!.distanceLabel(formattedDistance),
+                            color: onStatusContainer,
+                          ),
+                        if (activeBranch != null)
+                          infoLabel(
+                            Symbols.storefront_rounded,
+                            activeBranch.branchName,
+                            color: onStatusContainer,
+                          ),
                         if (allowedRadius != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surface.withValues(alpha: 0.8),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.radar_rounded, size: 14, color: colorScheme.onSurfaceVariant),
-                                const SizedBox(width: 5),
-                                Text(
-                                  isArabic ? 'النطاق: $allowedRadius م' : 'Radius: $allowedRadius m',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        else
-                          const SizedBox.shrink(),
-                        OutlinedButton.icon(
-                          onPressed: isBusy
-                              ? null
-                              : () => _detectNearestBranch(showSnackBar: true, silent: false),
-                          style: OutlinedButton.styleFrom(
-                            shape: const StadiumBorder(),
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            side: BorderSide(color: colorScheme.outlineVariant),
-                            backgroundColor: colorScheme.surface.withValues(alpha: 0.7),
+                          infoLabel(
+                            Symbols.radar_rounded,
+                            AppLocalizations.of(
+                              context,
+                            )!.radiusLabel(allowedRadius),
+                            color: onStatusContainer,
                           ),
-                          icon: isBusy
-                              ? SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: colorScheme.primary,
-                                  ),
-                                )
-                              : Icon(Icons.refresh_rounded, size: 16, color: colorScheme.primary),
-                          label: Text(
-                            isArabic ? 'إعادة فحص الموقع' : 'Recheck Location',
-                            style: textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: isBusy ? colorScheme.onSurfaceVariant : colorScheme.primary,
-                            ),
-                          ),
-                        ),
                       ],
                     ),
+                    const SizedBox(height: TashilSpacing.sm),
+                    // TAS-387: an action, so a full-width tonal button.
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        key: const Key('attendance_recheck_button'),
+                        onPressed: isBusy
+                            ? null
+                            : () => _detectNearestBranch(
+                                showSnackBar: true,
+                                silent: false,
+                              ),
+                        icon: isBusy
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Symbols.refresh_rounded),
+                        label: Text(
+                          AppLocalizations.of(context)!.recheckLocation,
+                        ),
+                      ),
+                    ),
+                    // Open-settings help when the location check failed
+                    // (TAS-283).
+                    if (_locationFailure != null && !isBusy) ...[
+                      const SizedBox(height: TashilSpacing.sm),
+                      LocationHelpCard(
+                        kind: _locationFailure!,
+                        onRetry: () => _detectNearestBranch(
+                          showSnackBar: true,
+                          silent: false,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1339,28 +1520,98 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   Widget _buildConnectivityBadge(BuildContext context, AppLocalizations l10n) {
     final colorScheme = Theme.of(context).colorScheme;
     if (!_isOffline) return const SizedBox.shrink();
+    // Offline is a state, not an error: a compact neutral label.
+    return _statusLabel(
+      context,
+      l10n.networkStatusOffline,
+      colorScheme.surfaceContainerHighest,
+      colorScheme.onSurfaceVariant,
+    );
+  }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(16),
+  Widget _buildChainFilterBar(BuildContext context) {
+    final isArabic = Localizations.localeOf(
+      context,
+    ).languageCode.startsWith('ar');
+    final chains = _availableChains.isNotEmpty
+        ? _availableChains
+        : [
+            _formatChainName(
+              widget.delegate.organizationName.isNotEmpty
+                  ? widget.delegate.organizationName
+                  : AppLocalizations.of(context)!.activeChain,
+              isArabic: isArabic,
+            ),
+          ];
+
+    // TAS-387: chain then branch, as two DropdownMenus (the chain one can be
+    // typed into to search). A delegate can work in many chains, so a row of
+    // chips did not scale. Hidden when there is nothing to choose.
+    final l10n = AppLocalizations.of(context)!;
+    if (chains.length <= 1 && _availableBranches.length <= 1) {
+      return const SizedBox(height: TashilSpacing.sm);
+    }
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(
+        vertical: TashilSpacing.sm,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      // TAS-387: chain above branch, each across the width. Side by side
+      // they were half wide and «كل السلاسل · 1» was cut (M31, 27 Nov).
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            Icons.cloud_off_rounded,
-            color: colorScheme.onErrorContainer,
-            size: 18,
+          SizedBox(
+            child: DropdownMenu<String>(
+              key: const Key('attendance_chain_menu'),
+              initialSelection: _chainFilter,
+              expandedInsets: EdgeInsets.zero,
+              enableFilter: true,
+              requestFocusOnTap: chains.length > 6,
+              leadingIcon: const Icon(Symbols.storefront_rounded),
+              label: Text(l10n.attChainLabel),
+              dropdownMenuEntries: [
+                DropdownMenuEntry(
+                  value: 'all',
+                  label: '${l10n.allChains} · $_allAttendedDaysCount',
+                ),
+                for (final c in chains)
+                  DropdownMenuEntry(
+                    value: c,
+                    label:
+                        '${_formatChainName(c, isArabic: isArabic)} · ${_chainDaysCount[c] ?? 0}',
+                  ),
+              ],
+              onSelected: (v) {
+                if (v == null || v == _chainFilter) return;
+                setState(() {
+                  _chainFilter = v;
+                  _branchFilter = 'all';
+                  _recomputeFilteredHistory();
+                });
+              },
+            ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            l10n.networkStatusOffline,
-            style: TextStyle(
-              color: colorScheme.onErrorContainer,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
+          const SizedBox(height: TashilSpacing.sm),
+          SizedBox(
+            child: DropdownMenu<String>(
+              key: ValueKey('attendance_branch_menu_$_chainFilter'),
+              initialSelection: _branchFilter,
+              expandedInsets: EdgeInsets.zero,
+              requestFocusOnTap: false,
+              leadingIcon: const Icon(Symbols.location_on_rounded),
+              label: Text(l10n.attBranchLabel),
+              dropdownMenuEntries: [
+                DropdownMenuEntry(value: 'all', label: l10n.attAllBranches),
+                for (final b in _availableBranches)
+                  DropdownMenuEntry(value: b, label: b),
+              ],
+              onSelected: (v) {
+                if (v == null || v == _branchFilter) return;
+                setState(() {
+                  _branchFilter = v;
+                  _recomputeFilteredHistory();
+                });
+              },
             ),
           ),
         ],
@@ -1368,174 +1619,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  Widget _buildChainFilterBar(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isArabic = Localizations.localeOf(context).languageCode.startsWith('ar');
-    final chains = _availableChains.isNotEmpty
-        ? _availableChains
-        : [
-            _formatChainName(
-              widget.delegate.organizationName.isNotEmpty
-                  ? widget.delegate.organizationName
-                  : (isArabic ? 'السلسلة الحالية' : 'Active Chain'),
-              isArabic: isArabic,
-            ),
-          ];
-
-    Widget buildTab({
-      required String filterKey,
-      required String label,
-      required int count,
-      required IconData icon,
-      Color? accentFg,
-      Color? accentBg,
-    }) {
-      final isSelected = _chainFilter == filterKey;
-      final activeFg = accentFg ?? colorScheme.primary;
-      final activeBg = accentBg ?? colorScheme.primaryContainer;
-
-      return InkWell(
-        onTap: () {
-          if (_chainFilter != filterKey) {
-            setState(() {
-              _chainFilter = filterKey;
-              _recomputeFilteredHistory();
-            });
-          }
-        },
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: AppMotionDurations.short4,
-          curve: AppMotionCurves.standard,
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 5),
-          decoration: BoxDecoration(
-            color: isSelected ? colorScheme.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            border: isSelected && accentFg != null
-                ? Border.all(color: accentFg.withValues(alpha: 0.35), width: 1)
-                : null,
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: isSelected
-                    ? activeFg
-                    : (accentFg?.withValues(alpha: 0.8) ??
-                        colorScheme.onSurfaceVariant),
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                      color: isSelected ? activeFg : colorScheme.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? activeBg
-                      : colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected
-                        ? activeFg
-                        : colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final allTab = buildTab(
-      filterKey: 'all',
-      label: isArabic ? 'جميع السلاسل' : 'All Chains',
-      count: _allAttendedDaysCount,
-      icon: Icons.hub_rounded,
-    );
-
-    final chainTabs = chains.map((chainKey) {
-      final displayLabel = _formatChainName(chainKey, isArabic: isArabic);
-      final (bg, fg, _) = _getChainBadgeColors(context, chainKey);
-      final count = _chainDaysCount[chainKey] ?? 0;
-      return buildTab(
-        filterKey: chainKey,
-        label: displayLabel,
-        count: count,
-        icon: Icons.storefront_rounded,
-        accentFg: fg,
-        accentBg: bg,
-      );
-    }).toList();
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
-      child: chains.length <= 2
-          ? Row(
-              children: [
-                Expanded(child: allTab),
-                for (final tab in chainTabs) ...[
-                  const SizedBox(width: 4),
-                  Expanded(child: tab),
-                ],
-              ],
-            )
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  allTab,
-                  for (final tab in chainTabs) ...[
-                    const SizedBox(width: 4),
-                    tab,
-                  ],
-                ],
-              ),
-            ),
-    );
-  }
-
   Widget _buildBody(BuildContext context, AttendanceState state) {
     final l10n = AppLocalizations.of(context)!;
+    final textTheme = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context).languageCode;
 
     if (state is AttendanceLoading ||
@@ -1549,14 +1635,18 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline_rounded, size: 64, color: colorScheme.error),
-            const SizedBox(height: 16),
+            Icon(
+              Symbols.error_outline_rounded,
+              size: 64,
+              color: colorScheme.error,
+            ),
+            const SizedBox(height: TashilSpacing.lg),
             Text(
               state.message,
               style: TextStyle(color: colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: TashilSpacing.lg),
             FilledButton(
               onPressed: () {
                 _attendanceBloc.add(
@@ -1576,22 +1666,23 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     } else if (state is AttendanceHistoryLoaded) {
       final colorScheme = Theme.of(context).colorScheme;
       final isArabic = locale.startsWith('ar');
-      final selectedChainLabel = _chainFilter != 'all' && _chainFilter != 'active'
+      final selectedChainLabel =
+          _chainFilter != 'all' && _chainFilter != 'active'
           ? _formatChainName(_chainFilter, isArabic: isArabic)
           : _formatChainName(
               widget.delegate.organizationName.isNotEmpty
                   ? widget.delegate.organizationName
-                  : (isArabic ? 'السلسلة الحالية' : 'Active Chain'),
+                  : AppLocalizations.of(context)!.activeChain,
               isArabic: isArabic,
             );
 
-      if (_dayKeys.isEmpty) {
-        return RefreshIndicator(
+      if (_dayKeys.isEmpty && !_monthLoading) {
+        return M3Refresh(
           onRefresh: () async {
             if (_isGeofenceMode) {
               _detectNearestBranch(showSnackBar: false);
             }
-            _attendanceBloc.add(const SyncRequested());
+            _attendanceBloc.add(_announcedSyncRequest());
             _attendanceBloc.add(
               HistoryRequested(
                 userId: widget.delegate.uid,
@@ -1604,122 +1695,88 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsetsDirectional.only(top: 12, bottom: 80),
+            padding: const EdgeInsetsDirectional.only(
+              top: TashilSpacing.md,
+              bottom: 80,
+            ),
             child: Column(
               children: [
                 _buildUnifiedAttendanceCard(context),
                 _buildChainFilterBar(context),
-                const SizedBox(height: 24),
+                const SizedBox(height: TashilSpacing.xl),
+                // TAS-352: empty states use the text roles and one tonal
+                // button, no tinted panels or hand-sized text.
                 if (_chainFilter != 'all' && _allAttendedDaysCount > 0) ...[
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 20),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-                      ),
+                  Icon(
+                    Symbols.storefront_rounded,
+                    size: 48,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: TashilSpacing.md),
+                  Text(
+                    AppLocalizations.of(
+                      context,
+                    )!.attNoSessionsInChain(selectedChainLabel),
+                    textAlign: TextAlign.center,
+                    style: textTheme.titleSmall?.copyWith(
+                      color: colorScheme.onSurface,
                     ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.storefront_rounded,
-                          size: 44,
-                          color: colorScheme.outline,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          isArabic
-                              ? 'لا توجد جلسات حضور مسجلة في $selectedChainLabel خلال هذا الشهر'
-                              : 'No sessions recorded for $selectedChainLabel this month',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          isArabic
-                              ? 'لديك $_allAttendedDaysCount يوم حضور مسجل في السلاسل الأخرى.'
-                              : 'You have $_allAttendedDaysCount attended days in other chains.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton.tonalIcon(
-                          onPressed: () {
-                            setState(() {
-                              _chainFilter = 'all';
-                              _recomputeFilteredHistory();
-                            });
-                          },
-                          icon: const Icon(Icons.hub_rounded, size: 18),
-                          label: Text(
-                            isArabic ? 'عرض جميع السلاسل' : 'Show All Chains',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
+                  ),
+                  const SizedBox(height: TashilSpacing.sm),
+                  Text(
+                    AppLocalizations.of(
+                      context,
+                    )!.attDaysInOtherChains(_allAttendedDaysCount),
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
                     ),
+                  ),
+                  const SizedBox(height: TashilSpacing.lg),
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      setState(() {
+                        _chainFilter = 'all';
+                        _recomputeFilteredHistory();
+                      });
+                    },
+                    icon: const Icon(Symbols.hub_rounded),
+                    label: Text(AppLocalizations.of(context)!.allChains),
                   ),
                 ] else ...[
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.verified_user_rounded,
-                      size: 56,
-                      color: colorScheme.primary,
-                    ),
+                  Icon(
+                    Symbols.event_note_rounded,
+                    size: 56,
+                    color: colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: TashilSpacing.lg),
                   Text(
                     l10n.noHistoryAvailable,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
+                    style: textTheme.titleMedium?.copyWith(
+                      color: colorScheme.onSurface,
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: TashilSpacing.md),
                 if (!_isGeofenceMode)
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 24),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: colorScheme.outlineVariant),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: TashilSpacing.xl,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.qr_code_scanner_rounded,
-                          color: colorScheme.primary,
-                          size: 22,
+                          Symbols.qr_code_scanner_rounded,
+                          color: colorScheme.onSurfaceVariant,
+                          size: 20,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: TashilSpacing.sm),
                         Flexible(
                           child: Text(
                             l10n.scanQrInstruction,
-                            style: TextStyle(
-                              color: colorScheme.onSurface,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -1733,12 +1790,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         );
       }
 
-      return RefreshIndicator(
+      return M3Refresh(
         onRefresh: () async {
           if (_isGeofenceMode) {
             _detectNearestBranch(showSnackBar: false);
           }
-          _attendanceBloc.add(const SyncRequested());
+          _attendanceBloc.add(_announcedSyncRequest());
           _attendanceBloc.add(
             HistoryRequested(
               userId: widget.delegate.uid,
@@ -1751,8 +1808,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         },
         child: ListView.builder(
           controller: _scrollController,
-          padding: const EdgeInsetsDirectional.only(top: 12, bottom: 80),
-          itemCount: _dayKeys.length + 2 + (state.hasReachedMax ? 0 : 1),
+          padding: const EdgeInsetsDirectional.only(
+            top: TashilSpacing.md,
+            bottom: 80,
+          ),
+          itemCount: _monthLoading
+              ? 2 + 3
+              : _dayKeys.length + 2 + (state.hasReachedMax ? 0 : 1),
           itemBuilder: (context, index) {
             if (index == 0) {
               return _buildUnifiedAttendanceCard(context);
@@ -1760,12 +1822,22 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             if (index == 1) {
               return _buildChainFilterBar(context);
             }
+            if (_monthLoading) {
+              return const Padding(
+                padding: EdgeInsetsDirectional.symmetric(
+                  horizontal: TashilSpacing.page,
+                ),
+                child: SummaryCardSkeleton(),
+              );
+            }
             final dayIndex = index - 2;
             if (dayIndex >= _dayKeys.length) {
               return state.isLoadingMore
                   ? const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Center(child: CircularProgressIndicator()),
+                      padding: EdgeInsetsDirectional.symmetric(
+                        vertical: TashilSpacing.xxl,
+                      ),
+                      child: Center(child: LoadingIndicator()),
                     )
                   : const SizedBox(height: 100);
             }
@@ -1782,49 +1854,42 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // TAS-352: day header. The icon on the page follows the
+                // card-icon rule (primary + onPrimary), the date is a title,
+                // the count a compact label.
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(bottom: 8, top: 8),
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    vertical: TashilSpacing.sm,
+                  ),
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(6),
+                        padding: const EdgeInsets.all(TashilSpacing.xs + 2),
                         decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
+                          color: colorScheme.primary,
+                          shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          Icons.calendar_today_rounded,
+                          Symbols.calendar_today_rounded,
                           size: 18,
-                          color: colorScheme.onPrimaryContainer,
+                          color: colorScheme.onPrimary,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: TashilSpacing.sm),
                       Expanded(
                         child: Text(
                           fullDateStr,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.primary,
-                          ),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(color: colorScheme.onSurface),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '${records.length}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colorScheme.onPrimaryContainer,
-                          ),
-                        ),
+                      _statusLabel(
+                        context,
+                        '${records.length}',
+                        colorScheme.secondaryContainer,
+                        colorScheme.onSecondaryContainer,
                       ),
                     ],
                   ),
@@ -1839,231 +1904,79 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   final outTime = effectiveOut != null
                       ? DateFormat('hh:mm a', locale).format(effectiveOut)
                       : '--:--';
-                  final rawBranchName = item.branchName ?? l10n.unspecifiedBranch;
+                  final rawBranchName =
+                      item.branchName ?? l10n.unspecifiedBranch;
                   final cleanBranchName = _cleanBranchName(rawBranchName);
                   final chainName = _resolveOrgName(
                     item.organizationId,
                     branchName: item.branchName,
                     isArabic: isArabic,
                   );
-                  final (chipBg, chipFg, chipBorder) = _getChainBadgeColors(
+                  // TAS-618: hh:mm / 00:00 (forgotten, TAS-362) / --:--
+                  // (open; the «نشط» label says it), one rule with home.
+                  final durationStr = Bidi.ltr(sessionDurationLabel(item));
+
+                  // TAS-387: the session as a SummaryCard (P-07): branch and
+                  // chain, the duration large on the end side, then check-in
+                  // and check-out across the card.
+                  final warn = Theme.of(
                     context,
-                    chainName,
-                  );
-
-                  String durationStr;
-                  if (effectiveOut != null) {
-                    final diff = effectiveOut.difference(
-                      item.checkInTime,
-                    );
-                    final hours = diff.inHours;
-                    final minutes = diff.inMinutes.remainder(60);
-                    durationStr = l10n.duration('$hours', '$minutes');
-                  } else {
-                    durationStr = l10n.inProgress;
-                  }
-
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    if (chainName.isNotEmpty) ...[
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: chipBg,
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(
-                                            color: chipBorder,
-                                            width: 1,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.storefront_rounded,
-                                              size: 13,
-                                              color: chipFg,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              chainName,
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.bold,
-                                                color: chipFg,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                    ],
-                                    Icon(
-                                      Icons.location_on_rounded,
-                                      size: 15,
-                                      color: colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        isArabic
-                                            ? 'الفرع: $cleanBranchName'
-                                            : 'Branch: $cleanBranchName',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: colorScheme.onSurface,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.login_rounded,
-                                      size: 16,
-                                      color: colorScheme.tertiary,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      l10n.inLabel(inTime),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      item.isEffectiveAutoCheckOut
-                                          ? Icons.auto_mode_rounded
-                                          : Icons.logout_rounded,
-                                      size: 16,
-                                      color: item.isEffectiveAutoCheckOut
-                                          ? Colors.amber[800]
-                                          : colorScheme.error,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      l10n.outLabel(outTime),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w500,
-                                        color: item.isEffectiveAutoCheckOut
-                                            ? Colors.amber[900]
-                                            : null,
-                                      ),
-                                    ),
-                                    if (item.isEffectiveAutoCheckOut) ...[
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.amber.withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(4),
-                                          border: Border.all(
-                                            color: Colors.amber.withValues(alpha: 0.5),
-                                          ),
-                                        ),
-                                        child: Tooltip(
-                                          message: isArabic
-                                              ? 'تم إغلاق الانصراف تلقائياً بعد مرور 9 ساعات على بداية الوردية لعدم تسجيل الانصراف يدوياً'
-                                              : 'Auto check-out after 9h shift expiration',
-                                          child: Text(
-                                            isArabic ? 'إغلاق تلقائي (9 س)' : 'Auto Closed (9h)',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.amber[900],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.timer_rounded,
-                                      size: 14,
-                                      color: effectiveOut != null
-                                          ? colorScheme.primary
-                                          : colorScheme.outlineVariant,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      durationStr,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: effectiveOut != null
-                                            ? colorScheme.primary
-                                            : colorScheme.outlineVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                  ).extension<TashilSemanticColors>();
+                  return SummaryCard(
+                    icon: Symbols.storefront_rounded,
+                    title: cleanBranchName,
+                    subtitle: chainName,
+                    trailingValue: durationStr,
+                    trailingCaption: l10n.attDurationLabel,
+                    trailingIcon: Symbols.timer_rounded,
+                    trailingMuted: effectiveOut == null,
+                    labels: [
+                      if (item.isActive)
+                        SummaryLabel(
+                          l10n.active,
+                          container: colorScheme.tertiaryContainer,
+                          onContainer: colorScheme.onTertiaryContainer,
+                        ),
+                      if (item.isMissingCheckOut)
+                        SummaryLabel(
+                          l10n.missingCheckOut,
+                          container: warn?.warningContainer ??
+                              colorScheme.surfaceContainerHighest,
+                          onContainer: warn?.onWarningContainer ??
+                              colorScheme.onSurfaceVariant,
+                        ),
+                      if (item.showsAutoClosedBadge)
+                        Tooltip(
+                          message: l10n.attAutoClosedNote,
+                          child: SummaryLabel(
+                            l10n.autoClosedAuto,
+                            container: colorScheme.tertiaryContainer,
+                            onContainer: colorScheme.onTertiaryContainer,
                           ),
-                          if (!item.isSynced)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                end: 8.0,
-                              ),
-                              child: Tooltip(
-                                message: l10n.pendingSync,
-                                child: Icon(
-                                  Icons.cloud_off_rounded,
-                                  color: colorScheme.error,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                          if (item.isActive)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colorScheme.tertiaryContainer,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                l10n.active,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: colorScheme.onTertiaryContainer,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                        ],
+                        ),
+                      if (!item.isSynced)
+                        SummaryLabel(
+                          l10n.pendingSync,
+                          container: warn?.warningContainer ??
+                              colorScheme.surfaceContainerHighest,
+                          onContainer: warn?.onWarningContainer ??
+                              colorScheme.onSurfaceVariant,
+                        ),
+                    ],
+                    facts: [
+                      SummaryFact(
+                        icon: Symbols.login_rounded,
+                        label: l10n.attCheckInLabel,
+                        value: inTime,
                       ),
-                    ),
+                      SummaryFact(
+                        icon: item.showsAutoClosedBadge
+                            ? Symbols.auto_mode_rounded
+                            : Symbols.logout_rounded,
+                        label: l10n.attCheckOutLabel,
+                        value: outTime,
+                      ),
+                    ],
                   );
                 }),
                 if (dayIndex < _dayKeys.length - 1) const Divider(height: 24),
@@ -2076,22 +1989,47 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     return Center(child: Text(l10n.somethingWentWrong));
   }
 
+  /// Compact status label (TAS-352): a container role with its `on`
+  /// colour, never a tinted card or an alpha border.
+  Widget _statusLabel(
+    BuildContext context,
+    String text,
+    Color container,
+    Color onContainer,
+  ) {
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: TashilSpacing.sm,
+        vertical: TashilSpacing.xs / 2,
+      ),
+      decoration: BoxDecoration(
+        color: container,
+        borderRadius: BorderRadius.circular(TashilRadius.small),
+      ),
+      child: Text(
+        text,
+        style: Theme.of(
+          context,
+        ).textTheme.labelSmall?.copyWith(color: onContainer),
+      ),
+    );
+  }
+
   String _buildFabLabel(
     BuildContext context, {
     required bool isCheckedIn,
     required Attendance? activeAttendance,
     required AppLocalizations l10n,
   }) {
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     if (isCheckedIn) {
-      return isArabic ? 'تسجيل الانصراف' : 'Check Out';
+      return AppLocalizations.of(context)!.checkOut2;
     }
 
     if (_isCheckingLocation) {
-      return isArabic ? 'جاري فحص الموقع...' : 'Checking location...';
+      return AppLocalizations.of(context)!.attCheckingLocation;
     }
 
-    return isArabic ? 'تسجيل الحضور' : 'Check In';
+    return AppLocalizations.of(context)!.checkIn2;
   }
 
   Future<void> _fetchOrganizationSettings() async {
@@ -2108,60 +2046,71 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     } catch (_) {}
   }
 
+  /// TAS-589: in a QR chain the branch list is not loaded, but its
+  /// coordinates are still needed for a check-in without network.
+  void _cacheBranchesForOffline() {
+    cacheChainBranchesForOffline(
+      widget.delegate.organizationUID,
+      load: (org) => ChainBranchesLoader().load(org),
+      cache: sl.isRegistered<OfflineBranchCache>()
+          ? sl<OfflineBranchCache>()
+          : null,
+    ).ignore();
+  }
+
   Future<void> _loadBranches() async {
     if (!_isGeofenceMode) return;
     if (_isLoadingBranches) return;
     setState(() => _isLoadingBranches = true);
     try {
       final orgId = widget.delegate.organizationUID;
-      final branchesList = <Branch>[];
-
-      // 1. Fetch from organizations/{orgId}/branches
-      try {
-        final snap = await FirebaseFirestore.instance
-            .collection('organizations')
-            .doc(orgId)
-            .collection('branches')
-            .get();
-        for (final doc in snap.docs) {
-          final data = doc.data();
-          branchesList.add(BranchModel.fromMap({...data, 'id': doc.id}));
-        }
-      } catch (_) {}
-
-      // 2. Fetch from root branches where organizationUID == orgId
-      if (branchesList.isEmpty) {
-        try {
-          final snap = await FirebaseFirestore.instance
-              .collection('branches')
-              .where('organizationUID', isEqualTo: orgId)
-              .get();
-          for (final doc in snap.docs) {
-            final data = doc.data();
-            branchesList.add(BranchModel.fromMap({...data, 'id': doc.id}));
-          }
-        } catch (_) {}
+      // Both places (nested + root), merged and kept to this chain:
+      // shared with the home «chains and branches» sheet (TAS-416).
+      var branchesList = (await ChainBranchesLoader().load(orgId)).branches;
+      // TAS-363: keep the coordinates for a check-in without network, and
+      // fall back to them when nothing could be read.
+      final branchCache = sl.isRegistered<OfflineBranchCache>()
+          ? sl<OfflineBranchCache>()
+          : null;
+      if (branchesList.isNotEmpty) {
+        branchCache?.saveAll(orgId, branchesList).ignore();
+      } else if (_isOffline && branchCache != null) {
+        branchesList = branchCache.branchesOf(orgId);
+      }
+      for (final b in branchesList) {
+        BranchDisplayCache.instance.registerFromMap({
+          'branchName': b.branchName,
+          'displayNameAr': b.branchName,
+          'organizationUID': b.organizationUID ?? orgId,
+        }, docId: b.id);
       }
 
       if (mounted) {
-        final isArabic = Localizations.localeOf(context).languageCode == 'ar';
         setState(() {
           _orgBranches = branchesList;
           _isLoadingBranches = false;
           if (branchesList.isEmpty) {
-            _locationStatusMessage = isArabic
-                ? 'لا توجد فروع مسجلة لهذه المؤسسة حالياً.'
-                : 'No branches registered for this organization yet.';
+            _locationStatusMessage = AppLocalizations.of(
+              context,
+            )!.noBranchesForOrg;
             _isInsideGeofence = false;
           }
         });
 
-        // Only scan GPS if branches exist
+        // Only scan GPS if branches exist; otherwise look in the other
+        // chains straight away (TAS-245).
         if (branchesList.isNotEmpty) {
-          _detectNearestBranch(showSnackBar: false, silent: true);
+          _detectNearestBranch(
+            showSnackBar: false,
+            silent: true,
+            allowChainSwitch: true,
+          );
+        } else {
+          _autoLocateAcrossChains(null);
         }
       }
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Attendance: _loadBranches failed: $e\n$st');
       if (mounted) setState(() => _isLoadingBranches = false);
     }
   }
@@ -2169,22 +2118,23 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   Future<void> _detectNearestBranch({
     bool showSnackBar = false,
     bool silent = false,
+    bool allowChainSwitch = false,
   }) async {
     if (!mounted || _isCheckingLocation) return;
     if (_orgBranches.isEmpty) {
-      final isArabic = Localizations.localeOf(context).languageCode == 'ar';
       setState(() {
         _isCheckingLocation = false;
-        _locationStatusMessage = isArabic
-            ? 'لا توجد فروع مسجلة لهذه المؤسسة.'
-            : 'No branches registered for this organization.';
+        _locationStatusMessage = AppLocalizations.of(context)!.noBranchesForOrg;
       });
+      if (allowChainSwitch) {
+        _autoLocateAcrossChains(null, force: true);
+      }
       return;
     }
 
     setState(() {
       _isCheckingLocation = true;
-      _locationStatusMessage = 'جاري تحديد موقعك الجغرافي والتحقق من الفروع...';
+      _locationStatusMessage = AppLocalizations.of(context)!.attLocatingYou;
     });
 
     final position = await _getCurrentLocation(
@@ -2198,8 +2148,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (position == null) {
       setState(() {
         _isCheckingLocation = false;
-        _locationStatusMessage =
-            'تعذر الحصول على الموقع الجغرافي. يرجى تفعيل الـ GPS.';
+        _locationStatusMessage = AppLocalizations.of(
+          context,
+        )!.attLocationUnavailable;
       });
       return;
     }
@@ -2225,18 +2176,20 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         closest = branch;
       }
 
-      final allowedRadius = branch.geofenceRadius > 0
-          ? (branch.geofenceRadius + 50.0)
-          : 150.0;
-
-      if (dist <= allowedRadius) {
+      if (dist <= allowedGeofenceRadius(branch)) {
         matched = branch;
       }
     }
 
-    final isArabic = mounted
-        ? Localizations.localeOf(context).languageCode == 'ar'
-        : true;
+    final weakSignal =
+        matched == null &&
+        closest != null &&
+        minDistance.isFinite &&
+        isOutsideBecauseOfWeakSignal(
+          distanceMeters: minDistance,
+          accuracyMeters: position.accuracy,
+          radiusMeters: allowedGeofenceRadius(closest),
+        );
 
     setState(() {
       _isCheckingLocation = false;
@@ -2246,33 +2199,356 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _isInsideGeofence = matched != null;
 
       if (matched != null) {
-        _locationStatusMessage = isArabic
-            ? 'أنت متواجد داخل نطاق فرع ${matched.branchName}'
-            : 'You are within range of ${matched.branchName}';
+        final branchLabel = BranchDisplayCache.instance.displayName(
+          matched.branchName,
+        );
+        _locationStatusMessage =
+            _hasSeveralChains &&
+                widget.delegate.organizationName.trim().isNotEmpty
+            ? AppLocalizations.of(context)!.attYouAreAtChainBranch(
+                widget.delegate.organizationName.trim(),
+                branchLabel,
+              )
+            : AppLocalizations.of(context)!.attYouAreWithinBranch(branchLabel);
       } else if (closest != null && minDistance.isFinite) {
-        _locationStatusMessage = isArabic
-            ? 'يرجى الاقتراب من الفرع لتتمكن من تسجيل الحضور'
-            : 'Move closer to the branch to check in';
+        // TAS-396: an imprecise fix whose error circle reaches the branch is
+        // a weak signal, not "move closer". The geofence decision is
+        // unchanged.
+        _locationStatusMessage = weakSignal
+            ? AppLocalizations.of(context)!.attWeakSignalNearBranch
+            : AppLocalizations.of(context)!.attMoveCloser;
+        if (weakSignal && !silent) {
+          _locationFailure = LocationFailureKind.weakSignal;
+        }
       } else {
-        _locationStatusMessage = isArabic
-            ? 'أنت خارج نطاق الفروع المعتمدة'
-            : 'You are outside approved branches';
+        _locationStatusMessage = AppLocalizations.of(
+          context,
+        )!.attOutsideApprovedBranches;
       }
     });
+
+    if (matched == null && (allowChainSwitch || showSnackBar)) {
+      // Outside every branch of this chain: maybe inside another chain's
+      // branch. The refresh button (showSnackBar) always re-checks.
+      _autoLocateAcrossChains(position, force: showSnackBar);
+    }
 
     if (showSnackBar && mounted) {
       if (_isInsideGeofence && matched != null) {
         AppSnackBar.showSuccess(
           context,
-          'أنت داخل نطاق فرع ${matched.branchName} (${minDistance.toInt()} متر)',
+          AppLocalizations.of(context)!.attInsideBranchWithDistance(
+            BranchDisplayCache.instance.displayName(matched.branchName),
+            minDistance.toInt(),
+          ),
+        );
+      } else if (weakSignal) {
+        AppSnackBar.showError(
+          context,
+          AppLocalizations.of(context)!.locationWeakSignal,
         );
       } else if (closest != null) {
         AppSnackBar.showError(
           context,
-          'أنت خارج نطاق الفرع (${minDistance.toInt()} متر). النطاق المسموح: ${(closest.geofenceRadius + 50).toInt()} متر.',
+          AppLocalizations.of(context)!.attOutsideBranchWithRadius(
+            minDistance.toInt(),
+            allowedGeofenceRadius(closest).toInt(),
+          ),
         );
       }
     }
+  }
+
+  /// Loads branches and attendance mode of the delegate's other chains,
+  /// once per open chain (TAS-245).
+  Future<void> _loadOtherChainBranches() async {
+    if (_otherChainBranches != null) return;
+    final db = FirebaseFirestore.instance;
+    final orgIds = _otherChainOrgIds.toList();
+    final geofenced = <String>{};
+    final byOrg = <String, List<Branch>>{};
+
+    for (final org in orgIds) {
+      try {
+        final doc = await db.collection('organizations').doc(org).get();
+        final data = doc.data() ?? const <String, dynamic>{};
+        final name = (data['name'] ?? '').toString().trim();
+        final fallbackName = widget.memberships
+            .firstWhere((m) => m.organizationUID == org)
+            .organizationName;
+        if (isGeofenceAttendanceMode(
+          data['attendanceMode'] as String?,
+          name.isNotEmpty ? name : fallbackName,
+        )) {
+          geofenced.add(org);
+        }
+      } catch (e, st) {
+        debugPrint('Attendance: org settings for $org failed: $e\n$st');
+      }
+    }
+
+    // Root `branches` hold the coordinates; whereIn takes up to 10 values.
+    for (var i = 0; i < orgIds.length; i += 10) {
+      final chunk = orgIds.sublist(i, (i + 10).clamp(0, orgIds.length));
+      try {
+        final snap = await db
+            .collection('branches')
+            .where('organizationUID', whereIn: chunk)
+            .get();
+        for (final d in snap.docs) {
+          final b = BranchModel.fromMap(d.data(), id: d.id);
+          final org = (b.organizationUID ?? '').trim();
+          if (org.isEmpty) continue;
+          (byOrg[org] ??= []).add(b);
+        }
+      } catch (e, st) {
+        debugPrint('Attendance: other-chain branches fetch failed: $e\n$st');
+      }
+    }
+
+    final all = <Branch>[];
+    // TAS-589: keep the other chains' coordinates too, for a check-in
+    // without network after switching chain (no extra reads).
+    final branchCache = sl.isRegistered<OfflineBranchCache>()
+        ? sl<OfflineBranchCache>()
+        : null;
+    for (final org in orgIds) {
+      final merged = mergeOrgBranches(const [], byOrg[org] ?? const []);
+      all.addAll(merged);
+      if (merged.isNotEmpty) branchCache?.saveAll(org, merged).ignore();
+    }
+    _otherGeofenceOrgIds
+      ..clear()
+      ..addAll(geofenced);
+    // Only branches of the delegate's own chains (TAS-333).
+    _otherChainBranches = keepMemberChainBranches(all, _memberOrgIds);
+  }
+
+  /// True when the delegate has an open check-in in any chain, or when that
+  /// cannot be known yet (then we do not switch).
+  Future<bool> _hasOpenSession() async {
+    AttendanceState s = _attendanceBloc.state;
+    if (s is! AttendanceHistoryLoaded) {
+      try {
+        s = await _attendanceBloc.stream
+            .firstWhere((e) => e is AttendanceHistoryLoaded)
+            .timeout(const Duration(seconds: 10));
+      } catch (_) {
+        return true;
+      }
+    }
+    return (s as AttendanceHistoryLoaded).activeAttendance != null;
+  }
+
+  /// Looks for the branch the delegate stands in across all their chains
+  /// and switches chain when it belongs to another one (TAS-245).
+  /// Runs once per open chain unless [force] (the refresh button).
+  Future<void> _autoLocateAcrossChains(
+    Position? position, {
+    bool force = false,
+  }) async {
+    if (!_canAutoSwitchChain || _autoLocateRunning) return;
+    if (_autoLocateDone && !force) return;
+    _autoLocateDone = true;
+    _autoLocateRunning = true;
+    try {
+      position ??= await _getCurrentLocation(
+        context,
+        actionType: 'تحديد الفرع تلقائياً',
+        silent: true,
+      );
+      if (position == null || !mounted) return;
+      await _loadOtherChainBranches();
+      if (!mounted) return;
+
+      final result = locateBranchAcrossChains<Delegate>(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        branches: [..._orgBranches, ...?_otherChainBranches],
+        currentOrgId: widget.delegate.organizationUID,
+        memberships: widget.memberships,
+        orgIdOf: (d) => d.organizationUID,
+        geofenceOrgIds: _otherGeofenceOrgIds,
+      );
+      if (result.outcome == AutoBranchOutcome.currentChain ||
+          result.outcome == AutoBranchOutcome.none) {
+        return;
+      }
+
+      final branch = result.branch!;
+      final branchLabel = BranchDisplayCache.instance.displayName(
+        branch.branchName,
+      );
+      final chainLabel = result.memberships.first.organizationName.trim();
+      final l10n = AppLocalizations.of(context)!;
+
+      if (await _hasOpenSession()) {
+        if (mounted) {
+          AppSnackBar.showInfo(
+            context,
+            l10n.autoSwitchBlockedActiveSession(branchLabel, chainLabel),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+
+      Delegate? target;
+      if (result.outcome == AutoBranchOutcome.switchChain) {
+        target = result.memberships.first;
+      } else {
+        target = await _pickCompany(
+          result.memberships,
+          l10n.autoSwitchPickCompany(branchLabel, chainLabel),
+        );
+      }
+      if (target == null || !mounted) return;
+      await widget.onAutoSwitchChain?.call(target, branchLabel);
+    } catch (e, st) {
+      debugPrint('Attendance: auto chain locate failed: $e\n$st');
+    } finally {
+      _autoLocateRunning = false;
+    }
+  }
+
+  /// Lets the delegate pick the company when they have several in the
+  /// chain of the branch they stand in (branches carry no company).
+  Future<Delegate?> _pickCompany(List<Delegate> options, String title) {
+    final cs = Theme.of(context).colorScheme;
+    return showModalBottomSheet<Delegate>(
+      context: context,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                TashilSpacing.xl,
+                0,
+                TashilSpacing.xl,
+                TashilSpacing.md,
+              ),
+              child: Text(
+                title,
+                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ),
+            ),
+            for (final d in options)
+              ListTile(
+                leading: Icon(Symbols.business_rounded, color: cs.primary),
+                title: Text(
+                  d.companyName.isNotEmpty ? d.companyName : d.organizationName,
+                ),
+                onTap: () => Navigator.of(sheetContext).pop(d),
+              ),
+            const SizedBox(height: TashilSpacing.md),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// TAS-397: a delegate refused outside the geofence can report that the
+  /// branch's position is wrong. The supervisor reviews the report; nothing
+  /// moves the branch by itself.
+  bool get _canReportBranchLocation =>
+      !widget.viewOnly &&
+      widget.delegate.role == UserRole.delegate &&
+      widget.delegate.companyUID.trim().isNotEmpty &&
+      _currentPosition != null &&
+      _orgBranches.isNotEmpty;
+
+  void _showOutsideGeofence(BuildContext ctx, String message) =>
+      showGeofenceRefusalSnackBar(
+        ctx,
+        message,
+        onReport: _canReportBranchLocation ? _openBranchLocationReport : null,
+      );
+
+  Future<void> _openBranchLocationReport() async {
+    final position = _currentPosition;
+    if (position == null || !mounted) return;
+    await showReportBranchLocationSheet(
+      context: context,
+      delegate: widget.delegate,
+      branches: _orgBranches,
+      at: ReportPosition.fromPosition(position),
+      suggestedBranchId: _nearestBranch?.id,
+    );
+  }
+
+  /// The open check-in, read from the bloc / history at tap time (the
+  /// closure's value can be stale).
+  Attendance? _resolveActiveAttendance(Attendance? fromBuild) {
+    final currentState = _attendanceBloc.state;
+    if (currentState is AttendanceHistoryLoaded &&
+        currentState.activeAttendance != null) {
+      return currentState.activeAttendance;
+    }
+    if (_rawHistory.isNotEmpty) {
+      return _rawHistory.cast<Attendance?>().firstWhere(
+        (a) => a?.checkOutTime == null,
+        orElse: () => null,
+      );
+    }
+    return fromBuild;
+  }
+
+  /// Distance to the branch of the open check-in (the server measures the
+  /// same); falls back to the nearest branch when it is not in the list.
+  double? _distanceToActiveBranch(Attendance active, Position position) {
+    final id = active.branchId;
+    final name = active.branchName?.trim();
+    for (final b in _orgBranches) {
+      final sameId = id != null && id.isNotEmpty && b.id == id;
+      final sameName =
+          (id == null || id.isEmpty) && name != null && b.branchName == name;
+      if (!sameId && !sameName) continue;
+      if (b.latitude == 0.0 && b.longitude == 0.0) break;
+      return Geolocator.distanceBetween(
+        position.latitude,
+        position.longitude,
+        b.latitude,
+        b.longitude,
+      );
+    }
+    return _distanceToNearest;
+  }
+
+  Future<void> _checkOutOutsideBranch(
+    BuildContext parentContext,
+    Attendance active,
+    Position position,
+    AttendanceBloc attendanceBloc,
+  ) async {
+    if (!await confirmCheckOutOutsideBranch(
+      parentContext,
+      distanceMeters: _distanceToActiveBranch(active, position),
+    )) {
+      return;
+    }
+    if (!parentContext.mounted) return;
+    if (!await confirmEarlyCheckOutIfNeeded(
+      parentContext,
+      checkInTime: active.checkInTime,
+      now: _getTrustedNow(),
+    )) {
+      return;
+    }
+    attendanceBloc.add(
+      CheckOutRequested(
+        attendanceId: active.id,
+        userId: widget.delegate.uid,
+        organizationId: widget.delegate.organizationUID,
+        lat: position.latitude,
+        long: position.longitude,
+      ),
+    );
   }
 
   Future<void> _handleGeofenceAction({
@@ -2288,42 +2564,74 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (!parentContext.mounted) return;
 
     if (_currentPosition == null) {
-      AppSnackBar.showError(
-        parentContext,
-        'يرجى التأكد من تشغيل الـ GPS والانتظار حتى يتم تحديد موقعك.',
-      );
+      AppSnackBar.showError(parentContext, l10n.attEnsureGps);
       return;
     }
 
     final branchToUse = _matchedBranch ?? _nearestBranch;
     if (!_isInsideGeofence || branchToUse == null) {
-      final distStr = _distanceToNearest != null
-          ? '${_distanceToNearest!.toInt()} متر'
+      // TAS-456 (message 3.16): a check-out away from the branch is never
+      // refused. The delegate confirms, delegateCheckOut records it and marks
+      // it checkOutOutsideBranch for the supervisor. Check-in stays refused.
+      final activeToClose = _resolveActiveAttendance(activeAttendance);
+      if (activeToClose != null) {
+        await _checkOutOutsideBranch(
+          parentContext,
+          activeToClose,
+          _currentPosition!,
+          attendanceBloc,
+        );
+        return;
+      }
+      final nearestName = BranchDisplayCache.instance
+          .displayName((_nearestBranch ?? _matchedBranch)?.branchName)
+          .trim();
+      final distStr =
+          (_distanceToNearest != null && _distanceToNearest!.isFinite)
+          ? l10n.distanceMeters(_distanceToNearest!.toInt())
           : '';
-      AppSnackBar.showError(
-        parentContext,
-        'عفواً، لا يمكنك تسجيل ${isCheckedIn ? "الانصراف" : "الحضور"} وأنت خارج نطاق الفرع ($distStr). يرجى التواجد داخل الفرع.',
-      );
+      final action = isCheckedIn
+          ? l10n.attActionCheckOut
+          : l10n.attActionCheckIn;
+      final message = switch (classifyGeofenceOutside(
+        branchName: nearestName,
+        distanceMeters: _distanceToNearest,
+      )) {
+        GeofenceOutsideKind.atBranch => l10n.attCannotActOutsideAtBranch(
+          action,
+          nearestName,
+          distStr,
+        ),
+        GeofenceOutsideKind.branchOnly => l10n.attCannotActOutsideBranchOnly(
+          action,
+          nearestName,
+        ),
+        GeofenceOutsideKind.distanceOnly => l10n.attCannotActOutside(
+          action,
+          distStr,
+        ),
+        GeofenceOutsideKind.noDetails => l10n.attCannotActOutsideNoDistance(
+          action,
+        ),
+      };
+      _showOutsideGeofence(parentContext, message);
       return;
     }
 
-    final branchName = branchToUse.branchName;
+    final branchRef = AttendanceBranchRef.fromBranch(
+      branchToUse,
+      fallbackOrganizationUID: widget.delegate.organizationUID,
+    );
+    if (_refuseBranchOfOtherChain(parentContext, branchRef)) return;
+    final branchName = branchRef.branchName;
     final position = _currentPosition!;
 
     // Dynamically resolve latest active attendance to prevent stale closure state
-    Attendance? currentActive = activeAttendance;
-    final currentState = attendanceBloc.state;
-    if (currentState is AttendanceHistoryLoaded && currentState.activeAttendance != null) {
-      currentActive = currentState.activeAttendance;
-    } else if (_rawHistory.isNotEmpty) {
-      currentActive = _rawHistory.cast<Attendance?>().firstWhere(
-        (a) => a?.checkOutTime == null,
-        orElse: () => null,
-      );
-    }
-    final bool currentlyCheckedIn = isCheckedIn || currentActive != null;
+    final Attendance? currentActive = _resolveActiveAttendance(
+      activeAttendance,
+    );
 
-    if (currentlyCheckedIn && currentActive != null) {
+    if (currentActive != null) {
       final now = _getTrustedNow();
       final isPreviousDay =
           currentActive.checkInTime.year != now.year ||
@@ -2334,13 +2642,19 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         _showPreviousDayCheckoutDialog(
           parentContext,
           currentActive,
-          branchName,
+          branchRef,
           position,
           attendanceBloc,
           l10n,
         );
-      } else if (currentActive.branchName == branchName ||
-          currentActive.branchName == null) {
+      } else if (_isSameBranchAsActive(currentActive, branchRef)) {
+        if (!await confirmEarlyCheckOutIfNeeded(
+          parentContext,
+          checkInTime: currentActive.checkInTime,
+          now: now,
+        )) {
+          return;
+        }
         attendanceBloc.add(
           CheckOutRequested(
             attendanceId: currentActive.id,
@@ -2354,25 +2668,21 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         _showForgotCheckoutDialog(
           parentContext,
           currentActive,
-          branchName,
+          branchRef,
           position,
           attendanceBloc,
           l10n,
         );
       }
     } else {
-      await _checkIn(attendanceBloc, branchName, position);
+      await _checkIn(attendanceBloc, branchRef, position);
       if (parentContext.mounted) {
-        AppSnackBar.showInfo(
-          parentContext,
-          'تسجيل حضور في $branchName...',
-        );
+        AppSnackBar.showInfo(parentContext, l10n.attCheckingInAt(branchName));
       }
     }
   }
 
-
-  void _showQRScanner(
+  Future<void> _showQRScanner(
     BuildContext context,
     bool isCheckedIn,
     Attendance? activeAttendance,
@@ -2382,15 +2692,26 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final parentContext = context;
     final action = isCheckedIn ? l10n.checkOut : l10n.checkIn;
 
-    showModalBottomSheet<String>(
+    return showModalBottomSheet<AttendanceBranchRef?>(
       context: context,
+      sheetAnimationStyle: m3SheetAnimation,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _ScannerModal(action: action),
-    ).then((scannedBranch) async {
-      if (scannedBranch != null && scannedBranch.isNotEmpty) {
+      builder: (_) => _ScannerModal(
+        action: action,
+        delegateOrganizationUID: widget.delegate.organizationUID,
+      ),
+    ).then((scannedRef) async {
+      if (scannedRef != null && scannedRef.branchName.isNotEmpty) {
+        final scannedBranch = scannedRef.branchName;
         if (!parentContext.mounted) return;
-        AppSnackBar.showInfo(parentContext, 'Fetching location...');
+        // The scanned branch is the one recorded and checked; a code of
+        // another chain is refused, never swapped for a nearby branch.
+        if (_refuseBranchOfOtherChain(parentContext, scannedRef)) return;
+        AppSnackBar.showInfo(
+          parentContext,
+          AppLocalizations.of(parentContext)!.attFetchingLocation,
+        );
 
         final position = await _getCurrentLocation(
           parentContext,
@@ -2401,7 +2722,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           // Dynamically resolve latest active attendance to prevent stale closure state
           Attendance? currentActive = activeAttendance;
           final currentState = attendanceBloc.state;
-          if (currentState is AttendanceHistoryLoaded && currentState.activeAttendance != null) {
+          if (currentState is AttendanceHistoryLoaded &&
+              currentState.activeAttendance != null) {
             currentActive = currentState.activeAttendance;
           } else if (_rawHistory.isNotEmpty) {
             currentActive = _rawHistory.cast<Attendance?>().firstWhere(
@@ -2422,13 +2744,19 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               _showPreviousDayCheckoutDialog(
                 parentContext,
                 currentActive,
-                scannedBranch,
+                scannedRef,
                 position,
                 attendanceBloc,
                 l10n,
               );
-            } else if (currentActive.branchName == scannedBranch ||
-                currentActive.branchName == null) {
+            } else if (_isSameBranchAsActive(currentActive, scannedRef)) {
+              if (!await confirmEarlyCheckOutIfNeeded(
+                parentContext,
+                checkInTime: currentActive.checkInTime,
+                now: now,
+              )) {
+                return;
+              }
               attendanceBloc.add(
                 CheckOutRequested(
                   attendanceId: currentActive.id,
@@ -2442,32 +2770,45 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               _showForgotCheckoutDialog(
                 parentContext,
                 currentActive,
-                scannedBranch,
+                scannedRef,
                 position,
                 attendanceBloc,
                 l10n,
               );
             }
           } else {
-            await _checkIn(attendanceBloc, scannedBranch, position);
+            await _checkIn(attendanceBloc, scannedRef, position);
             if (parentContext.mounted) {
               AppSnackBar.showInfo(
                 parentContext,
-                'تسجيل حضور في $scannedBranch...',
+                AppLocalizations.of(context)!.attCheckingInAt(scannedBranch),
               );
             }
           }
         }
-      } else if (scannedBranch == "") {
+      } else if (scannedRef != null && scannedRef.branchName.isEmpty) {
         if (!parentContext.mounted) return;
         AppSnackBar.showError(parentContext, l10n.invalidQRCode);
       }
     });
   }
 
+  bool _isSameBranchAsActive(Attendance active, AttendanceBranchRef target) {
+    if (active.branchName == null || active.branchName!.trim().isEmpty) {
+      return true;
+    }
+    final activeRef = AttendanceBranchRef.fromAttendanceLog({
+      'branchId': active.branchId,
+      'branchOrganizationUID': active.branchOrganizationUID,
+      'organizationId': active.organizationId,
+      'branchName': active.branchName,
+    });
+    return attendanceSameBranch(activeRef, target);
+  }
+
   Future<void> _checkIn(
     AttendanceBloc bloc,
-    String branchName,
+    AttendanceBranchRef branchRef,
     Position position,
   ) async {
     final deviceInfo = await _getDeviceInfo();
@@ -2480,7 +2821,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         deviceInfo: deviceInfo,
         lat: position.latitude,
         long: position.longitude,
-        branchName: branchName,
+        branchName: branchRef.branchName,
+        branchId: branchRef.branchId,
+        branchOrganizationUID: branchRef.branchOrganizationUID,
         delegateName: widget.delegate.fullName.isNotEmpty
             ? widget.delegate.fullName
             : null,
@@ -2490,7 +2833,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         companyName: widget.delegate.companyName.isNotEmpty
             ? widget.delegate.companyName
             : null,
-        personalPhotoURL: widget.delegate.personalPhotoUrl,
+        personalPhotoURL: widget.delegate.personalPhotoForCopy,
+        qrProof: branchRef.qrProof,
       ),
     );
   }
@@ -2501,6 +2845,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     String? actionType,
     bool silent = false,
   }) async {
+    if (!WebRuntimePolicy.checkInEnabled) {
+      if (!silent && context.mounted) {
+        AppSnackBar.showInfo(context, WebRuntimePolicy.checkInWebMessage);
+      }
+      return null;
+    }
     bool serviceEnabled;
     LocationPermission permission;
 
@@ -2508,7 +2858,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (!serviceEnabled) {
       if (!context.mounted) return null;
       if (!silent) {
-        AppSnackBar.showError(context, 'خدمات الموقع معطلة. يرجى تفعيلها.');
+        // TAS-451 (3.3): the help card below has «افتح الإعدادات».
+        AppSnackBar.showError(
+          context,
+          delegateMessageLine(
+            AppLocalizations.of(context)!,
+            DelegateMessage.locationOff,
+          ),
+        );
+        _reportLocationFailure(context, LocationFailureKind.serviceOff);
       }
       return null;
     }
@@ -2519,7 +2877,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       if (permission == LocationPermission.denied) {
         if (!context.mounted) return null;
         if (!silent) {
-          AppSnackBar.showError(context, 'تم رفض إذن الوصول للموقع');
+          AppSnackBar.showError(
+            context,
+            AppLocalizations.of(context)!.locationPermissionDenied2,
+          );
+          _reportLocationFailure(context, LocationFailureKind.permissionDenied);
         }
         return null;
       }
@@ -2528,18 +2890,49 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (permission == LocationPermission.deniedForever) {
       if (!context.mounted) return null;
       if (!silent) {
-        AppSnackBar.showError(context, 'إذن الموقع مرفوض بشكل دائم.');
+        // TAS-451 (3.4).
+        AppSnackBar.showError(
+          context,
+          delegateMessageLine(
+            AppLocalizations.of(context)!,
+            DelegateMessage.locationDenied,
+          ),
+        );
+        _reportLocationFailure(
+          context,
+          LocationFailureKind.permissionDeniedForever,
+        );
       }
       return null;
     }
 
     try {
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 6),
-        ),
-      );
+      // High then medium accuracy, then a recent last known position only
+      // (TAS-278, TAS-279, TAS-280).
+      final fix = await _locationFetcher.fetch();
+      if (fix == null) {
+        if (context.mounted && !silent) {
+          // TAS-396: weak signal (imprecise position) vs no position at all.
+          final weak = _locationFetcher.lastFailure?.reason ==
+              LocationFetchFailureReason.weakSignal;
+          AppSnackBar.showError(
+            context,
+            locationFailureMessage(
+              AppLocalizations.of(context)!,
+              _locationFetcher.lastFailure,
+            ),
+          );
+          _reportLocationFailure(
+            context,
+            weak ? LocationFailureKind.weakSignal : LocationFailureKind.noFix,
+          );
+        }
+        return null;
+      }
+      final position = fix.position;
+      if (!silent && _locationFailure != null && mounted) {
+        setState(() => _locationFailure = null);
+      }
 
       // --- Anti-Fraud: Fake GPS / Mock Location Detection ---
       if (position.isMocked) {
@@ -2549,47 +2942,59 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           actionType: actionType,
         );
         if (context.mounted && !silent) {
-          AppSnackBar.showError(
+          // TAS-451 (3.5).
+          showDelegateMessage(
             context,
-            'تم اكتشاف استخدام برنامج لتزييف الموقع الجغرافي (Fake GPS). يرجى إيقاف التطبيق لتسجيل الحضور والانصراف.',
+            DelegateMessage.fakeLocation,
+            canRetry: false,
           );
         }
         return null;
       }
 
       return position;
-    } on TimeoutException catch (_) {
-      final lastPosition = await Geolocator.getLastKnownPosition();
-      if (lastPosition != null) {
-        if (lastPosition.isMocked) {
-          _logMockViolation(
-            lastPosition,
-            branchName: branchName,
-            actionType: actionType,
-          );
-          if (context.mounted && !silent) {
-            AppSnackBar.showError(
-              context,
-              'تم اكتشاف استخدام برنامج لتزييف الموقع الجغرافي (Fake GPS). يرجى إيقاف التطبيق لتسجيل الحضور والانصراف.',
-            );
-          }
-          return null;
-        }
-        return lastPosition;
-      }
+    } catch (e) {
       if (context.mounted && !silent) {
         AppSnackBar.showError(
           context,
-          'انتهى الوقت ولم نتمكن من تحديد الموقع. يرجى التأكد من تفعيل الـ GPS وأنت في مكان مفتوح.',
+          AppLocalizations.of(context)!.locationError,
         );
-      }
-      return null;
-    } catch (e) {
-      if (context.mounted && !silent) {
-        AppSnackBar.showError(context, 'حدث خطأ أثناء تحديد الموقع.');
+        _reportLocationFailure(context, LocationFailureKind.error);
       }
       return null;
     }
+  }
+
+  /// Shows the open-settings help after a failed location check (TAS-283).
+  /// Geofence mode shows it inside the zone status card; the QR flow has no
+  /// such card, so it gets a bottom sheet instead.
+  void _reportLocationFailure(BuildContext context, LocationFailureKind kind) {
+    if (!mounted) return;
+    setState(() => _locationFailure = kind);
+    if (_isGeofenceMode || !context.mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: m3SheetAnimation,
+      isScrollControlled: true,
+      useSafeArea: true,
+      // TAS-352: shape and drag handle come from the theme (C-28).
+      builder: (sheetContext) {
+        return SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            TashilSpacing.lg,
+            0,
+            TashilSpacing.lg,
+            TashilSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LocationHelpCard(kind: kind),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<String> _getDeviceInfo() async {
@@ -2614,39 +3019,45 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     String? branchName,
     String? actionType,
   }) {
-    _getDeviceInfo().then((device) {
-      SecurityAuditService.logMockLocationViolation(
-        delegate: widget.delegate,
-        position: position,
-        deviceModel: device,
-        branchName: branchName,
-        actionType: actionType,
-      );
-    }).catchError((_) {});
+    _getDeviceInfo()
+        .then((device) {
+          SecurityAuditService.logMockLocationViolation(
+            delegate: widget.delegate,
+            position: position,
+            deviceModel: device,
+            branchName: branchName,
+            actionType: actionType,
+          );
+        })
+        .catchError((_) {});
   }
 
   void _showForgotCheckoutDialog(
     BuildContext context,
     Attendance activeAttendance,
-    String newBranch,
+    AttendanceBranchRef newBranch,
     Position position,
     AttendanceBloc bloc,
     AppLocalizations l10n,
   ) {
-    showM3Dialog(
+    // TAS-352 (C-27): kit dialog, text buttons, confirm last.
+    showTashilDialog(
       context: context,
       builder: (ctx) {
         return AlertDialog(
           title: Text(l10n.forgotCheckoutTitle),
           content: Text(
-            l10n.forgotCheckoutMessage(activeAttendance.branchName ?? l10n.unspecifiedBranch, newBranch),
+            l10n.forgotCheckoutMessage(
+              activeAttendance.branchName ?? l10n.unspecifiedBranch,
+              newBranch.branchName,
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: Text(l10n.cancel),
             ),
-            FilledButton(
+            TextButton(
               onPressed: () async {
                 Navigator.pop(ctx);
                 final deviceInfo = await _getDeviceInfo();
@@ -2659,7 +3070,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     deviceInfo: deviceInfo,
                     lat: position.latitude,
                     long: position.longitude,
-                    branchName: newBranch,
+                    branchName: newBranch.branchName,
+                    branchId: newBranch.branchId,
+                    branchOrganizationUID: newBranch.branchOrganizationUID,
                     delegateName: widget.delegate.fullName.isNotEmpty
                         ? widget.delegate.fullName
                         : null,
@@ -2669,7 +3082,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     companyName: widget.delegate.companyName.isNotEmpty
                         ? widget.delegate.companyName
                         : null,
-                    personalPhotoURL: widget.delegate.personalPhotoUrl,
+                    personalPhotoURL: widget.delegate.personalPhotoForCopy,
+                    qrProof: newBranch.qrProof,
                   ),
                 );
               },
@@ -2684,25 +3098,29 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   void _showPreviousDayCheckoutDialog(
     BuildContext context,
     Attendance activeAttendance,
-    String newBranch,
+    AttendanceBranchRef newBranch,
     Position position,
     AttendanceBloc bloc,
     AppLocalizations l10n,
   ) {
-    showM3Dialog(
+    // TAS-352 (C-27): kit dialog, text buttons, confirm last.
+    showTashilDialog(
       context: context,
       builder: (ctx) {
         return AlertDialog(
           title: Text(l10n.forgotCheckoutTitle),
           content: Text(
-            l10n.previousDayCheckoutMessage(activeAttendance.branchName ?? l10n.unspecifiedBranch, newBranch),
+            l10n.previousDayCheckoutMessage(
+              activeAttendance.branchName ?? l10n.unspecifiedBranch,
+              newBranch.branchName,
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: Text(l10n.cancel),
             ),
-            FilledButton(
+            TextButton(
               onPressed: () async {
                 Navigator.pop(ctx);
                 final deviceInfo = await _getDeviceInfo();
@@ -2715,7 +3133,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     deviceInfo: deviceInfo,
                     lat: position.latitude,
                     long: position.longitude,
-                    branchName: newBranch,
+                    branchName: newBranch.branchName,
+                    branchId: newBranch.branchId,
+                    branchOrganizationUID: newBranch.branchOrganizationUID,
                     delegateName: widget.delegate.fullName.isNotEmpty
                         ? widget.delegate.fullName
                         : null,
@@ -2725,7 +3145,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     companyName: widget.delegate.companyName.isNotEmpty
                         ? widget.delegate.companyName
                         : null,
-                    personalPhotoURL: widget.delegate.personalPhotoUrl,
+                    personalPhotoURL: widget.delegate.personalPhotoForCopy,
+                    qrProof: newBranch.qrProof,
                   ),
                 );
               },
@@ -2737,113 +3158,31 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     );
   }
 
-  /// Shimmer skeleton that mimics the attendance history cards while loading.
+  /// First load: skeletons of the session cards (kit SummaryCardSkeleton,
+  /// playground «هيكل التحميل», TAS-387).
   Widget _buildShimmerSkeleton() {
     return ListView.builder(
-      padding: const EdgeInsetsDirectional.only(
-        top: 16,
-        bottom: 80,
-        start: 16,
-        end: 16,
+      key: const Key('attendance_skeleton'),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        TashilSpacing.page,
+        TashilSpacing.lg,
+        TashilSpacing.page,
+        80,
       ),
       itemCount: 5,
-      itemBuilder: (context, index) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _ShimmerCard(),
-        );
-      },
-    );
-  }
-
-}
-
-/// Animated shimmer card that mimics attendance history card layout.
-class _ShimmerCard extends StatefulWidget {
-  @override
-  State<_ShimmerCard> createState() => _ShimmerCardState();
-}
-
-class _ShimmerCardState extends State<_ShimmerCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildShimmerBar(width: 120, height: 12),
-                const SizedBox(height: 12),
-                _buildShimmerBar(width: 180, height: 14),
-                const SizedBox(height: 8),
-                _buildShimmerBar(width: 160, height: 14),
-                const SizedBox(height: 8),
-                _buildShimmerBar(width: 100, height: 12),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildShimmerBar({required double width, required double height}) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final baseColor = colorScheme.surfaceContainerHighest;
-    final highlightColor = colorScheme.surface;
-
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Container(
-          width: width,
-          height: height,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            gradient: LinearGradient(
-              colors: [baseColor, highlightColor, baseColor],
-              stops: [
-                (_controller.value - 0.3).clamp(0.0, 1.0),
-                _controller.value,
-                (_controller.value + 0.3).clamp(0.0, 1.0),
-              ],
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-            ),
-          ),
-        );
-      },
+      itemBuilder: (context, index) => const SummaryCardSkeleton(),
     );
   }
 }
 
 class _ScannerModal extends StatefulWidget {
   final String action;
+  final String delegateOrganizationUID;
 
-  const _ScannerModal({required this.action});
+  const _ScannerModal({
+    required this.action,
+    required this.delegateOrganizationUID,
+  });
 
   @override
   State<_ScannerModal> createState() => _ScannerModalState();
@@ -2854,6 +3193,7 @@ class _ScannerModalState extends State<_ScannerModal>
   late final MobileScannerController _scannerController;
   late final AnimationController _laserController;
   bool _isProcessing = false;
+  bool _lensChecked = false;
   late final TrustedTimeService _timeService;
 
   @override
@@ -2872,6 +3212,8 @@ class _ScannerModalState extends State<_ScannerModal>
       returnImage: false,
       facing: CameraFacing.back,
     );
+    // TAS-290: once the camera runs, move to the close-focus lens (iOS).
+    _scannerController.addListener(_onScannerState);
 
     _laserController = AnimationController(
       vsync: this,
@@ -2879,8 +3221,15 @@ class _ScannerModalState extends State<_ScannerModal>
     )..repeat(reverse: true);
   }
 
+  void _onScannerState() {
+    if (_lensChecked || !_scannerController.value.isRunning) return;
+    _lensChecked = true;
+    preferCloseRangeLens(_scannerController);
+  }
+
   @override
   void dispose() {
+    _scannerController.removeListener(_onScannerState);
     _laserController.dispose();
     _scannerController.dispose();
     super.dispose();
@@ -2888,51 +3237,92 @@ class _ScannerModalState extends State<_ScannerModal>
 
   @override
   Widget build(BuildContext context) {
+    // TAS-352: the scanner sits over the camera, so it always uses the dark
+    // theme's roles (scrim, onSurface) instead of Colors.black / white.
+    final base = Theme.of(context);
+    final dark = base.brightness == Brightness.dark
+        ? base
+        : AppTheme.darkTheme();
+    return Theme(data: dark, child: Builder(builder: _buildScanner));
+  }
+
+  Widget _buildScanner(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final l10n = AppLocalizations.of(context)!;
     final isCheckedIn = widget.action == l10n.checkOut;
     final color = isCheckedIn ? colorScheme.secondary : colorScheme.primary;
     final locale = Localizations.localeOf(context).languageCode;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: colorScheme.scrim,
       body: Stack(
         children: [
-          MobileScanner(
-            controller: _scannerController,
-            onDetect: (capture) {
-              if (!mounted || _isProcessing) return;
-              _isProcessing = true;
+          // TAS-290: tap the preview to focus there.
+          LayoutBuilder(
+            builder: (context, constraints) => GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTapUp: (d) {
+                _scannerController
+                    .setFocusPoint(
+                      focusPointFor(d.localPosition, constraints.biggest),
+                    )
+                    .catchError((Object _) {});
+              },
+              child: MobileScanner(
+                controller: _scannerController,
+                onDetect: (capture) {
+                  if (!mounted || _isProcessing) return;
+                  _isProcessing = true;
 
-              final List<Barcode> barcodes = capture.barcodes;
-              if (barcodes.isNotEmpty) {
-                HapticFeedback.mediumImpact();
-                final String rawValue = barcodes.first.rawValue ?? '';
-                String? scannedBranch;
-                try {
-                  final dynamic decoded = jsonDecode(rawValue);
+                  final List<Barcode> barcodes = capture.barcodes;
+                  if (barcodes.isNotEmpty) {
+                    HapticFeedback.mediumImpact();
+                    final String rawValue = barcodes.first.rawValue ?? '';
+                    AttendanceBranchRef? scannedRef;
+                    try {
+                      final dynamic decoded = jsonDecode(rawValue);
 
-                  if (decoded is Map<String, dynamic> &&
-                      decoded['type'] == 'attendance') {
-                    if (decoded.containsKey('branch') &&
-                        decoded['branch'] is String) {
-                      scannedBranch = decoded['branch'] as String;
+                      if (decoded is Map<String, dynamic> &&
+                          decoded['type'] == 'attendance') {
+                        scannedRef = AttendanceBranchRef.fromQrMap(
+                          decoded,
+                          delegateOrganizationUID:
+                              widget.delegateOrganizationUID,
+                        );
+                        if (scannedRef.branchName.isEmpty &&
+                            decoded['branch'] is String) {
+                          scannedRef = AttendanceBranchRef.legacyNameOnly(
+                            branchName: decoded['branch'] as String,
+                            delegateOrganizationUID:
+                                widget.delegateOrganizationUID,
+                          );
+                        }
+                        // TAS-372: the server checks the signature/version.
+                        scannedRef = scannedRef.withQrProof(
+                          attendanceQrProof(decoded),
+                        );
+                      }
+                    } catch (_) {
+                      if (rawValue.isNotEmpty && !rawValue.startsWith('{')) {
+                        scannedRef = AttendanceBranchRef.legacyNameOnly(
+                          branchName: rawValue.trim(),
+                          delegateOrganizationUID:
+                              widget.delegateOrganizationUID,
+                        ).withQrProof(attendanceQrProof(null));
+                      }
                     }
-                  }
-                } catch (_) {
-                  if (rawValue.isNotEmpty && !rawValue.startsWith('{')) {
-                    scannedBranch = rawValue.trim();
-                  }
-                }
 
-                if (mounted) {
-                  _scannerController.stop();
-                  Navigator.pop(context, scannedBranch ?? "");
-                }
-              } else {
-                _isProcessing = false;
-              }
-            },
+                    if (mounted) {
+                      _scannerController.stop();
+                      Navigator.pop(context, scannedRef);
+                    }
+                  } else {
+                    _isProcessing = false;
+                  }
+                },
+              ),
+            ),
           ),
 
           // Central Scan Target Overlay with glowing corners and laser line
@@ -2945,10 +3335,12 @@ class _ScannerModalState extends State<_ScannerModal>
                   Container(
                     decoration: BoxDecoration(
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.35),
+                        color: colorScheme.outline,
                         width: 1.5,
                       ),
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(
+                        TashilRadius.extraLarge,
+                      ),
                     ),
                   ),
                   // Animated Scanner Laser Line
@@ -2962,20 +3354,10 @@ class _ScannerModalState extends State<_ScannerModal>
                         child: Container(
                           height: 3,
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                color.withValues(alpha: 0.1),
-                                color,
-                                color.withValues(alpha: 0.1),
-                              ],
+                            color: color,
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.full,
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.8),
-                                blurRadius: 10,
-                                spreadRadius: 2,
-                              ),
-                            ],
                           ),
                         ),
                       );
@@ -2992,33 +3374,37 @@ class _ScannerModalState extends State<_ScannerModal>
             left: 0,
             right: 0,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(20, 50, 20, 24),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.black87,
-                    Colors.transparent,
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                TashilSpacing.xl,
+                TashilSpacing.xxl + TashilSpacing.lg,
+                TashilSpacing.xl,
+                TashilSpacing.xl,
               ),
+              color: colorScheme.scrim,
               child: Column(
                 children: [
                   Text(
                     l10n.scanForAction(widget.action),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+                    style: textTheme.titleLarge?.copyWith(
+                      color: colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: TashilSpacing.xs),
                   Text(
                     l10n.pointCameraToQR(widget.action),
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      fontSize: 13,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: TashilSpacing.xs),
+                  // TAS-290: hint for phones that cannot focus very close.
+                  Text(
+                    locale == 'ar'
+                        ? 'لو الصورة مش واضحة، بعّد الموبايل شوية أو المس الكود'
+                        : 'If the image is blurry, move the phone back a little or tap the code',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -3032,20 +3418,17 @@ class _ScannerModalState extends State<_ScannerModal>
             left: 0,
             right: 0,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                TashilSpacing.xl,
+                TashilSpacing.xl,
+                TashilSpacing.xl,
+                TashilSpacing.xxl,
+              ),
               decoration: BoxDecoration(
-                color: colorScheme.surface,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(32),
-                  topRight: Radius.circular(32),
+                color: colorScheme.surfaceContainer,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(TashilRadius.extraLarge),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 20,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
               ),
               child: StreamBuilder<DateTime>(
                 stream: _timeService.liveClockStream,
@@ -3064,13 +3447,11 @@ class _ScannerModalState extends State<_ScannerModal>
                               'EEEE، d MMMM yyyy',
                               locale,
                             ).format(currentTime),
-                            style: TextStyle(
+                            style: textTheme.labelLarge?.copyWith(
                               color: colorScheme.onSurfaceVariant,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: TashilSpacing.xs / 2),
                           Row(
                             children: [
                               Text(
@@ -3078,32 +3459,42 @@ class _ScannerModalState extends State<_ScannerModal>
                                   'hh:mm:ss a',
                                   locale,
                                 ).format(currentTime),
-                                style: TextStyle(
+                                style: textTheme.headlineSmall?.copyWith(
                                   color: colorScheme.onSurface,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               if (_timeService.isSynced) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.green.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text(
-                                    'وقت موثوق 🔒',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.green,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
+                                  const SizedBox(width: TashilSpacing.sm),
+                                Builder(
+                                  builder: (context) {
+                                    final sem = Theme.of(
+                                      context,
+                                    ).extension<TashilSemanticColors>();
+                                    return Container(
+                                      padding:
+                                          const EdgeInsetsDirectional.symmetric(
+                                            horizontal: TashilSpacing.sm,
+                                            vertical: 2,
+                                          ),
+                                      decoration: BoxDecoration(
+                                        color: sem?.successContainer ??
+                                            colorScheme.primaryContainer,
+                                        borderRadius: BorderRadius.circular(
+                                          TashilRadius.small,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        AppLocalizations.of(
+                                          context,
+                                        )!.trustedTime,
+                                        style: textTheme.labelSmall?.copyWith(
+                                          color: sem?.onSuccessContainer ??
+                                              colorScheme.onPrimaryContainer,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ],
                             ],
@@ -3111,17 +3502,17 @@ class _ScannerModalState extends State<_ScannerModal>
                         ],
                       ),
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(TashilSpacing.md),
                         decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.15),
+                          color: colorScheme.primary,
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           isCheckedIn
-                              ? Icons.logout_rounded
-                              : Icons.login_rounded,
-                          color: color,
-                          size: 30,
+                              ? Symbols.logout_rounded
+                              : Symbols.login_rounded,
+                          color: colorScheme.onPrimary,
+                          size: 28,
                         ),
                       ),
                     ],
@@ -3132,18 +3523,13 @@ class _ScannerModalState extends State<_ScannerModal>
           ),
 
           // Close Button
-          Positioned(
-            top: 45,
-            left: 20,
-            child: CircleAvatar(
-              backgroundColor: Colors.black45,
-              child: IconButton(
-                tooltip: 'Close Scanner',
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-              ),
+          PositionedDirectional(
+            top: TashilSpacing.xxl + TashilSpacing.md,
+            end: TashilSpacing.lg,
+            child: IconButton.filledTonal(
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              icon: const Icon(Symbols.close_rounded),
+              onPressed: () => Navigator.pop(context),
             ),
           ),
         ],
@@ -3161,11 +3547,15 @@ class _GeofenceRadarWidget extends StatelessWidget {
   final bool isChecking;
   final Color statusColor;
 
+  /// The `on` colour paired with [statusColor] (TAS-352: was Colors.white).
+  final Color onStatusColor;
+
   const _GeofenceRadarWidget({
     required this.animation,
     required this.isInside,
     required this.isChecking,
     required this.statusColor,
+    required this.onStatusColor,
   });
 
   @override
@@ -3234,14 +3624,6 @@ class _GeofenceRadarWidget extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: statusColor,
-                  boxShadow: [
-                    BoxShadow(
-                      color: statusColor.withValues(alpha: 0.35),
-                      blurRadius: 10,
-                      spreadRadius: 1,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 ),
                 child: AnimatedSwitcher(
                   duration: AppMotionDurations.short4,
@@ -3249,12 +3631,12 @@ class _GeofenceRadarWidget extends StatelessWidget {
                   switchOutCurve: AppMotionCurves.standardAccelerate,
                   child: Icon(
                     isChecking
-                        ? Icons.radar_rounded
+                        ? Symbols.radar_rounded
                         : (isInside
-                            ? Icons.check_rounded
-                            : Icons.location_off_rounded),
+                              ? Symbols.check_rounded
+                              : Symbols.location_off_rounded),
                     key: ValueKey('${isChecking}_$isInside'),
-                    color: Colors.white,
+                    color: onStatusColor,
                     size: 20,
                   ),
                 ),
@@ -3266,5 +3648,3 @@ class _GeofenceRadarWidget extends StatelessWidget {
     );
   }
 }
-
-

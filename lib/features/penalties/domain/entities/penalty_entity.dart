@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/storage/storage_media.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:equatable/equatable.dart';
 
 enum ViolationCategory {
@@ -137,30 +139,51 @@ enum PenaltyStatus {
 }
 
 class EvidenceFile extends Equatable {
+  /// TAS-42: the Storage object path for new uploads, or the download URL
+  /// of older documents. Display it through [StorageMediaResolver].
   final String fileUrl;
   final String fileType; // IMAGE, PDF, DOC
   final String fileName;
+
+  /// Download URL also written as `fileUrl` next to `filePath`, for app
+  /// versions that only read the URL (see [LegacyStorageUrls]).
+  final String? legacyUrl;
 
   const EvidenceFile({
     required this.fileUrl,
     required this.fileType,
     required this.fileName,
+    this.legacyUrl,
   });
 
   @override
   List<Object?> get props => [fileUrl, fileType, fileName];
 
-  Map<String, dynamic> toJson() => {
-        'fileUrl': fileUrl,
+  Map<String, dynamic> toJson() {
+    if (StorageMediaRef.isStoragePath(fileUrl)) {
+      final legacy = legacyUrl?.trim() ?? '';
+      return {
+        'filePath': fileUrl,
+        if (legacy.isNotEmpty) 'fileUrl': legacy,
         'fileType': fileType,
         'fileName': fileName,
       };
+    }
+    return {
+      'fileUrl': fileUrl,
+      'fileType': fileType,
+      'fileName': fileName,
+    };
+  }
 
   factory EvidenceFile.fromJson(Map<String, dynamic> json) {
+    final path = json['filePath'];
+    final hasPath = path is String && path.trim().isNotEmpty;
     return EvidenceFile(
-      fileUrl: json['fileUrl'] ?? '',
+      fileUrl: StorageMediaRef.pick(path: path, url: json['fileUrl']),
       fileType: json['fileType'] ?? 'IMAGE',
       fileName: json['fileName'] ?? '',
+      legacyUrl: hasPath ? json['fileUrl'] as String? : null,
     );
   }
 }
@@ -169,6 +192,10 @@ class PenaltyEntity extends Equatable {
   final String penaltyId;
   final String companyId;
   final String companyName;
+
+  /// TAS-73: the company's organization, so org-admin and org-level
+  /// marketing can list penalties by `organizationId`. Null on old docs.
+  final String? organizationId;
   final String? branchId;
   final String? branchName;
   final String createdById;
@@ -193,10 +220,27 @@ class PenaltyEntity extends Equatable {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// TAS-365: when the penalty reached ISSUED (server-stamped). The dispute
+  /// window ([disputeWindowDays]) counts from it.
+  final DateTime? issuedAt;
+
+  /// TAS-365: the delegate's dispute, and the decision on it.
+  final String? disputeReason;
+  final DateTime? disputedAt;
+
+  /// `upheld` (back to ISSUED, deducted in [deductionMonth]) or `cancelled`.
+  final String? disputeResolution;
+  final String? disputeResolutionReason;
+  final String? disputeResolvedByName;
+
+  /// TAS-365: payroll month ("YYYY-MM") of a penalty upheld after a dispute.
+  final String? deductionMonth;
+
   const PenaltyEntity({
     required this.penaltyId,
     required this.companyId,
     required this.companyName,
+    this.organizationId,
     this.branchId,
     this.branchName,
     required this.createdById,
@@ -220,13 +264,44 @@ class PenaltyEntity extends Equatable {
     this.isConfidential = false,
     required this.createdAt,
     required this.updatedAt,
+    this.issuedAt,
+    this.disputeReason,
+    this.disputedAt,
+    this.disputeResolution,
+    this.disputeResolutionReason,
+    this.disputeResolvedByName,
+    this.deductionMonth,
   });
+
+  /// TAS-365 (user decision 2026-11-27): the delegate may dispute within 3
+  /// days of issue. Same number as DISPUTE_WINDOW_DAYS in the functions.
+  static const int disputeWindowDays = 3;
+
+  /// When the dispute window started: issuedAt, else the final approval,
+  /// else creation (old docs). Same order as the server.
+  DateTime get disputeWindowStart =>
+      issuedAt ?? generalManagerApprovedAt ?? createdAt;
+
+  /// The delegate already disputed this penalty once.
+  bool get wasDisputed =>
+      status == PenaltyStatus.disputed ||
+      disputedAt != null ||
+      (disputeResolution ?? '').isNotEmpty;
+
+  /// The delegate can still dispute (the server checks again).
+  bool canDisputeAt(DateTime now) =>
+      (status == PenaltyStatus.issued ||
+          status == PenaltyStatus.acknowledged) &&
+      !wasDisputed &&
+      now.isBefore(
+          disputeWindowStart.add(const Duration(days: disputeWindowDays)));
 
   @override
   List<Object?> get props => [
         penaltyId,
         companyId,
         companyName,
+        organizationId,
         branchId,
         branchName,
         createdById,
@@ -250,6 +325,31 @@ class PenaltyEntity extends Equatable {
         isConfidential,
         createdAt,
         updatedAt,
+        issuedAt,
+        disputeReason,
+        disputedAt,
+        disputeResolution,
+        disputeResolutionReason,
+        disputeResolvedByName,
+        deductionMonth,
       ];
 }
 
+/// Localized label for UI. [ViolationCategory.displayName] stays Arabic
+/// because it is also used for search matching.
+extension ViolationCategoryL10n on ViolationCategory {
+  String localizedName(AppLocalizations l10n) {
+    switch (this) {
+      case ViolationCategory.unauthorizedPhotography:
+        return l10n.catUnauthorizedPhoto;
+      case ViolationCategory.dataMissing:
+        return l10n.catDataMissing;
+      case ViolationCategory.theft:
+        return l10n.catTheftDamage;
+      case ViolationCategory.protocolBreach:
+        return l10n.catBranchRules;
+      case ViolationCategory.other:
+        return l10n.catOther;
+    }
+  }
+}

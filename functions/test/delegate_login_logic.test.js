@@ -73,6 +73,117 @@ test("evaluateCandidates never treats a national-id miss as success", () => {
   );
 });
 
+test("evaluateCandidates blocks globally when same national id is suspended on a different phone", () => {
+  const decision = logic.evaluateCandidates([
+    {
+      id: "active-b",
+      status: "active",
+      companyId: "c2",
+      orgId: "o2",
+      createdAtMillis: 2,
+      nationalIdMatches: true,
+      phoneMatchesLogin: true,
+    },
+    {
+      id: "suspended-a",
+      status: "suspended",
+      companyId: "c1",
+      orgId: "o1",
+      createdAtMillis: 1,
+      nationalIdMatches: true,
+      phoneMatchesLogin: false,
+    },
+  ]);
+  assert.equal(decision.outcome, "inactive");
+});
+
+test("evaluateCandidates blocks globally when subscription_expired is enforced on another phone", () => {
+  const decision = logic.evaluateCandidates([
+    {
+      id: "active-b",
+      status: "active",
+      companyId: "c2",
+      orgId: "o2",
+      createdAtMillis: 2,
+      nationalIdMatches: true,
+      phoneMatchesLogin: true,
+    },
+    {
+      id: "expired-a",
+      status: "suspended",
+      statusReason: "subscription_expired",
+      holds: { subscription_expired: { at: "2026-01-01" } },
+      companyId: "c1",
+      orgId: "o1",
+      createdAtMillis: 1,
+      nationalIdMatches: true,
+      phoneMatchesLogin: false,
+    },
+  ]);
+  assert.equal(decision.outcome, "inactive");
+});
+
+test("evaluateCandidates does not sign in without a phone match even when national id matches elsewhere", () => {
+  const decision = logic.evaluateCandidates([
+    {
+      id: "other-phone",
+      status: "active",
+      companyId: "c1",
+      orgId: "o1",
+      createdAtMillis: 1,
+      nationalIdMatches: true,
+      phoneMatchesLogin: false,
+    },
+  ]);
+  assert.equal(decision.outcome, "inactive");
+});
+
+test("evaluateCandidates blocks login when any matched profile is suspended in another company", () => {
+  const base = {
+    companyId: "c1",
+    orgId: "o1",
+    createdAtMillis: 10,
+    nationalIdMatches: true,
+  };
+  const decision = logic.evaluateCandidates([
+    { ...base, id: "active-a", status: "active" },
+    { ...base, id: "suspended-b", status: "suspended", companyId: "c2", orgId: "o2" },
+  ]);
+  assert.equal(decision.outcome, "inactive");
+});
+
+test("evaluateCandidates ignores shadow subscription_expired holds when status is still active", () => {
+  const decision = logic.evaluateCandidates([
+    {
+      id: "active-a",
+      status: "active",
+      companyId: "c1",
+      orgId: "o1",
+      createdAtMillis: 1,
+      nationalIdMatches: true,
+    },
+    {
+      id: "shadow-b",
+      status: "active",
+      statusReason: "subscription_expired",
+      holds: { subscription_expired: { at: "2026-01-01" } },
+      companyId: "c2",
+      orgId: "o2",
+      createdAtMillis: 2,
+      nationalIdMatches: true,
+    },
+  ]);
+  assert.equal(decision.outcome, "ok");
+  assert.deepEqual(decision.ids, ["active-a", "shadow-b"]);
+});
+
+test("chunkQueryValues splits in-query phone variants", () => {
+  const values = Array.from({ length: 23 }, (_, index) => `010${String(index).padStart(8, "0")}`);
+  const chunks = logic.chunkQueryValues(values, 10);
+  assert.equal(chunks.length, 3);
+  assert.equal(chunks[0].length, 10);
+  assert.equal(chunks[2].length, 3);
+});
 test("evaluateCandidates keeps every allowed profile and picks a stable primary", () => {
   const decision = logic.evaluateCandidates([
     {
@@ -229,3 +340,161 @@ test("extracts national id and phone aliases without preferring unrelated fields
   );
   assert.deepEqual(path, { orgId: "org9", companyId: "co9" });
 });
+
+// TAS-22: staff accounts planted as a delegate doc id are refused.
+const {isStaffAccountRecord} = require("../lib/delegate_login_logic");
+test("isStaffAccountRecord: staff claim, password account or staff users role", () => {
+  assert.equal(isStaffAccountRecord({claimRole: "super-admin", hasPassword: false, userDocRole: ""}), true);
+  assert.equal(isStaffAccountRecord({claimRole: undefined, hasPassword: true, userDocRole: ""}), true);
+  assert.equal(isStaffAccountRecord({claimRole: undefined, hasPassword: false, userDocRole: "company-admin"}), true);
+  assert.equal(isStaffAccountRecord({claimRole: "delegate", hasPassword: true, userDocRole: "delegate"}), false);
+  assert.equal(isStaffAccountRecord({claimRole: undefined, hasPassword: false, userDocRole: ""}), false);
+  assert.equal(isStaffAccountRecord({claimRole: undefined, hasPassword: false, userDocRole: " Delegate "}), false);
+});
+
+test("TAS-373: a delegate waiting for its ID review gets its own refusal reason", () => {
+  const base = {id: "doc-a", status: "pending", companyId: "c1", orgId: "o1", createdAtMillis: 10, nationalIdMatches: true};
+  const idReview = logic.evaluateCandidates([{...base, statusReason: "supervisor_id_reupload"}]);
+  assert.equal(idReview.outcome, "inactive");
+  assert.equal(idReview.idReview, true);
+  const plain = logic.evaluateCandidates([base]);
+  assert.equal(plain.outcome, "inactive");
+  assert.equal(plain.idReview, undefined);
+});
+
+// TAS-450: details.inactiveReason next to account_inactive.
+test("TAS-450: inactiveReasonForCandidate reads holds, then the legacy statusReason", () => {
+  const r = (c) => logic.inactiveReasonForCandidate({id: "d", companyId: "c", orgId: "o", createdAtMillis: 1, nationalIdMatches: true, ...c});
+  assert.equal(r({status: "suspended", holds: {subscription_expired: {at: "x"}}}), "subscription_expired");
+  assert.equal(r({status: "suspended", holds: {billing_cycle_reset: {at: "x"}, admin_suspend: {at: "y"}}}), "admin_suspend");
+  assert.equal(r({status: "suspended", statusReason: "billing_cycle_reset"}), "billing_cycle_reset");
+  assert.equal(r({status: "suspended", statusReason: "subscription-expired"}), "subscription_expired");
+  assert.equal(r({status: "suspended", statusReason: "suspend"}), "admin_suspend");
+  assert.equal(r({status: "suspended"}), "admin_suspend");
+  assert.equal(r({status: "rejected", statusReason: "bad photo"}), "rejected");
+  assert.equal(r({status: "pending"}), "pending_review");
+  for (const status of ["blocked", "inactive", "disabled", "banned"]) {
+    assert.equal(r({status}), "other");
+  }
+});
+
+test("TAS-450: evaluateCandidates returns the highest-priority reason across profiles", () => {
+  const base = {companyId: "c1", orgId: "o1", createdAtMillis: 10, nationalIdMatches: true};
+  const pendingAndRejected = logic.evaluateCandidates([
+    {...base, id: "a", status: "pending"},
+    {...base, id: "b", status: "rejected"},
+  ]);
+  assert.equal(pendingAndRejected.outcome, "inactive");
+  assert.equal(pendingAndRejected.inactiveReason, "rejected");
+
+  const globalBlock = logic.evaluateCandidates([
+    {...base, id: "a", status: "active", phoneMatchesLogin: true},
+    {...base, id: "b", status: "suspended", holds: {subscription_expired: {at: "x"}}, phoneMatchesLogin: false},
+    {...base, id: "c", status: "suspended", statusReason: "billing_cycle_reset"},
+  ]);
+  assert.equal(globalBlock.outcome, "inactive");
+  // Review: only the same-phone profile (c, billing) explains the refusal.
+  assert.equal(globalBlock.inactiveReason, "billing_cycle_reset");
+
+  const otherPhoneOnly = logic.evaluateCandidates([
+    {...base, id: "a", status: "active", phoneMatchesLogin: true},
+    {...base, id: "b", status: "suspended", holds: {admin_suspend: {at: "x"}}, phoneMatchesLogin: false},
+  ]);
+  assert.equal(otherPhoneOnly.outcome, "inactive");
+  assert.equal(otherPhoneOnly.inactiveReason, "other");
+
+  // A shadow hold that differs from statusReason: the hold wins (as in the app).
+  const shadow = logic.inactiveReasonForCandidate({
+    ...base, id: "s", status: "suspended", statusReason: "subscription_expired",
+    holds: {billing_cycle_reset: {at: "x"}},
+  });
+  assert.equal(shadow, "billing_cycle_reset");
+
+  const blocked = logic.evaluateCandidates([{...base, id: "a", status: "blocked"}]);
+  assert.equal(blocked.inactiveReason, "other");
+});
+
+test("TAS-450: a profile on another phone gives no reason, and bad_credentials has none", () => {
+  const base = {companyId: "c1", orgId: "o1", createdAtMillis: 10, nationalIdMatches: true};
+  const otherPhone = logic.evaluateCandidates([
+    {...base, id: "a", status: "rejected", phoneMatchesLogin: false},
+  ]);
+  assert.equal(otherPhone.outcome, "inactive");
+  assert.equal(otherPhone.inactiveReason, "other");
+
+  const bad = logic.evaluateCandidates([{...base, id: "a", status: "suspended", nationalIdMatches: false}]);
+  assert.deepEqual(bad, {outcome: "bad_credentials"});
+});
+
+test("TAS-450: shadow holds on an active profile still sign in (no reason)", () => {
+  const decision = logic.evaluateCandidates([{
+    id: "a", status: "active", holds: {subscription_expired: {at: "x"}},
+    companyId: "c1", orgId: "o1", createdAtMillis: 1, nationalIdMatches: true,
+  }]);
+  assert.equal(decision.outcome, "ok");
+  assert.equal(decision.inactiveReason, undefined);
+});
+
+test("describeQueryError keeps the code and never the message (TAS-466)", () => {
+  const phone = "01234567890";
+  const nationalId = "29001011234567";
+  const indexMissing = Object.assign(
+    new Error(`9 FAILED_PRECONDITION: query on ${nationalId} / ${phone} requires an index`),
+    { code: 9 },
+  );
+  const out = logic.describeQueryError(indexMissing);
+  assert.deepEqual(out, { code: "failed-precondition", reason: "missing index or failed precondition" });
+  const logged = JSON.stringify(out);
+  assert.ok(!logged.includes(phone));
+  assert.ok(!logged.includes(nationalId));
+
+  assert.equal(logic.describeQueryError({ code: "permission-denied" }).code, "permission-denied");
+  assert.equal(logic.describeQueryError({ code: "UNAVAILABLE" }).code, "unavailable");
+  assert.equal(logic.describeQueryError({ code: 42 }).code, "grpc-42");
+  assert.deepEqual(logic.describeQueryError(new Error(`bad ${phone}`)), { code: "none", reason: "unexpected error" });
+  // A code that is not a plain status name is not echoed either.
+  const odd = logic.describeQueryError({ code: `x ${nationalId}` });
+  assert.equal(odd.code, "unrecognized");
+  assert.ok(!JSON.stringify(odd).includes(nationalId));
+  assert.equal(logic.describeQueryError(null).code, "none");
+  assert.equal(logic.describeQueryError("boom").code, "none");
+  assert.equal(logic.describeQueryError(undefined).code, "none");
+});
+
+// TAS-541: dlg_ uid scheme and delegate id collisions.
+{
+  const L = require("../lib/delegate_login_logic");
+  const t = require("node:test");
+  const a = require("node:assert/strict");
+  t.test("TAS-541: uidScheme only 'dlg' (any case) switches; anything else is legacy", () => {
+    a.equal(L.requestedUidScheme("dlg"), "dlg");
+    a.equal(L.requestedUidScheme(" DLG "), "dlg");
+    for (const v of [undefined, null, "", "v2", 1, {}]) a.equal(L.requestedUidScheme(v), "");
+  });
+  t.test("TAS-541: dlg_ uid is 68 chars, stable, never the doc id; legacy unchanged", () => {
+    const u = L.delegateAuthUid("abc", "dlg");
+    a.match(u, /^dlg_[0-9a-f]{64}$/);
+    a.equal(u, L.delegateAuthUid("abc", "dlg"));
+    a.notEqual(u, L.delegateAuthUid("abd", "dlg"));
+    a.equal(L.delegateAuthUid("abc", ""), "abc");
+    a.deepEqual(L.delegateAuthUids("abc"), ["abc", u]);
+  });
+  t.test("TAS-541: same person = same national ID, or same phone when the doc has none", () => {
+    const login = {phone: L.normalizePhone("01011112222"), nationalId: "29001011234567"};
+    a.equal(L.isSamePersonDoc({nationalityID: "٢٩٠٠١٠١١٢٣٤٥٦٧"}, login), true);
+    a.equal(L.isSamePersonDoc({nationalityID: "29009999999999", phoneNumber: "01011112222"}, login), false);
+    a.equal(L.isSamePersonDoc({mobile: "+201011112222"}, login), true);
+    a.equal(L.isSamePersonDoc({}, login), false);
+  });
+  t.test("TAS-541: colliding ids: other path, other person, not deleted", () => {
+    const login = {phone: L.normalizePhone("01011112222"), nationalId: "29001011234567"};
+    const others = [
+      {id: "x", path: "a/x", data: {nationalityID: "29001011234567"}},
+      {id: "x", path: "b/x", data: {nationalityID: "29009999999999"}},
+      {id: "y", path: "b/y", data: {nationalityID: "29009999999999", status: "deleted"}},
+      {id: "z", path: "own/z", data: {nationalityID: "29009999999999"}},
+      {id: "q", path: "b/q", data: {nationalityID: "29009999999999"}},
+    ];
+    a.deepEqual(L.collidingDelegateIds(["x", "y", "z"], others, new Set(["own/z"]), login), ["x"]);
+  });
+}

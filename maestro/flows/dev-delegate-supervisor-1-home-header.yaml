@@ -1,0 +1,45 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-415 / TAS-434 journey 1/3: home and header of seed beta-4.
+# Account: seed beta-4 (role delegate, Fake Company Beta) on the Android
+# emulator, passed by the runner with -e. beta-4 used to have position
+# Supervisor; user decision 2026-11-28 (TAS-434): there is no "supervisor
+# delegate", so it must be treated as a plain delegate:
+# - the header badge and the home hero say «مندوب», never «مشرف» /
+#   «مشرف ميداني» (universal_app_header.dart, delegate_home_screen.dart);
+# - the «المشرفون» card shows the company's staff supervisor (Fake Company
+#   Supervisor beta), from getMySupervisorCards / the delegate's supervisorUid;
+# - no «إضافة جزاء» anywhere in the menu: adding a penalty belongs to the
+#   company supervisor / HR only (TAS-424).
+
+- runFlow:
+    file: ../subflows/start-delegate-journey.yaml
+
+- extendedWaitUntil:
+    visible: "Fake Delegate beta 4"
+    timeout: 60000
+- assertVisible: "مندوب"
+- assertNotVisible: "مشرف ميداني"
+- assertNotVisible: "مشرف"
+- assertVisible: ".*Fake Company Beta.*|Fake Test Organization"
+
+- scrollUntilVisible:
+    element: "المشرفون"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: ".*Fake Company Supervisor beta.*"
+    direction: DOWN
+    timeout: 20000
+- assertNotVisible: ".*Fake Delegate beta 4 – .*"
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- assertVisible: "الملف الشخصي(\\n.*)?"
+- assertVisible: "المهام(\\n.*)?"
+- assertVisible: "لائحة المخالفات(\\n.*)?"
+- assertVisible: "مخالفاتي(\\n.*)?"
+- assertNotVisible: ".*إضافة جزاء.*"
+- tapOn: "إغلاق"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml

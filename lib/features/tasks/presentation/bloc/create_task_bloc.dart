@@ -29,7 +29,7 @@ class CreateTaskBloc extends Bloc<CreateTaskEvent, CreateTaskState> {
 
     result.fold(
       (failure) => emit(CreateTaskError(message: failure.message)),
-      (delegates) => emit(CreateTaskInitial(delegates: delegates)),
+      (page) => emit(CreateTaskInitial(delegates: page.delegates)),
     );
   }
 
@@ -53,6 +53,10 @@ class CreateTaskBloc extends Bloc<CreateTaskEvent, CreateTaskState> {
       createdByName: event.createdByName,
       dueDate: event.dueDate,
       createdAt: DateTime.now(),
+      imageUrl: event.imageUrl,
+      imagePath: event.imagePath,
+      imagePaths: event.imagePaths,
+      proofRequired: event.proofRequired,
     );
 
     final result = await createTask(event.organizationId, task);

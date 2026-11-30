@@ -1,25 +1,33 @@
-import 'package:flutter/material.dart';
+import 'package:delegate_app/core/services/push_route.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/config/routes/route_not_found_screen.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
 import 'package:delegate_app/features/auth/presentation/pages/splash_screen.dart';
+import 'package:delegate_app/core/services/app_version_gate.dart';
+import 'package:delegate_app/features/update/presentation/pages/update_required_screen.dart';
 import 'package:delegate_app/features/home/presentation/pages/main_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/presentation/pages/user_profile_screen.dart';
 import 'package:delegate_app/features/profile/presentation/pages/profile_screen.dart';
 import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_main_screen.dart';
+import 'package:delegate_app/web/admin_desktop/admin_desktop_shell_web.dart';
+import 'package:delegate_app/web/hr_system/web_hr_system_redirect_web.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/admin/presentation/pages/branch_details_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/company_details_screen.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/entities/company.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_main_screen.dart';
 import 'package:delegate_app/features/accountant/presentation/pages/accountant_main_screen.dart';
+import 'package:delegate_app/features/auth/domain/role_home.dart';
+import 'package:delegate_app/features/hr/presentation/hr_shell_access_gate.dart';
+import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_login_screen.dart';
-import 'package:delegate_app/features/hr/presentation/pages/hr_main_screen.dart';
-import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/privacy_policy_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
-import 'package:delegate_app/features/changelog/presentation/pages/changelog_screen.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
+import 'package:delegate_app/features/tasks/presentation/pages/task_details_loader_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/task_details_screen.dart';
 import 'package:delegate_app/features/notifications/presentation/pages/notifications_page.dart';
 import 'package:delegate_app/features/feedback/presentation/pages/submit_feedback_screen.dart';
@@ -44,6 +52,19 @@ import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_
 
 final appRouter = GoRouter(
   initialLocation: '/',
+  // Forced update (TAS-66): while the gate blocks, every location (deep links,
+  // notification taps, the logout redirect in main.dart) lands on the update
+  // page. Re-evaluated whenever the gate decision changes.
+  refreshListenable: AppVersionGate.decision,
+  redirect: (context, state) {
+    if (!AppVersionGate.isBlocked) return null;
+    if (state.matchedLocation == AppVersionGate.routePath) return null;
+    return AppVersionGate.routePath;
+  },
+  // TAS-359: an unknown location (old deep link, wrong path) shows an Arabic
+  // page with «back to home» instead of GoRouter's English default. The
+  // forced-update redirect above still runs first.
+  errorBuilder: (context, state) => const RouteNotFoundScreen(),
   routes: [
     GoRoute(
       path: '/',
@@ -53,18 +74,33 @@ final appRouter = GoRouter(
       ),
     ),
     GoRoute(
-      path: '/login',
-      pageBuilder: (context, state) => AppMotionPage.fadeThrough(
+      path: AppVersionGate.routePath,
+      pageBuilder: (context, state) => AppMotionPage.fade(
         state: state,
-        child: const LoginScreen(),
+        child: const UpdateRequiredScreen(),
       ),
     ),
     GoRoute(
+      path: '/login',
+      // Splash → login: M3 fade-through (90ms out + 210ms in). The header
+      // colour equals the splash colour, so only the sheet content fades in.
+      pageBuilder: (context, state) {
+        AdminDesktopShellWeb.clearPendingPage();
+        return AppMotionPage.fadeThrough(
+          state: state,
+          child: const LoginScreen(),
+        );
+      },
+    ),
+    GoRoute(
       path: '/hr/login',
-      pageBuilder: (context, state) => AppMotionPage.fadeThrough(
-        state: state,
-        child: const HrLoginScreen(),
-      ),
+      pageBuilder: (context, state) {
+        AdminDesktopShellWeb.clearPendingPage();
+        return AppMotionPage.fadeThrough(
+          state: state,
+          child: const HrLoginScreen(),
+        );
+      },
     ),
     GoRoute(
       path: '/home',
@@ -74,6 +110,12 @@ final appRouter = GoRouter(
           return AppMotionPage.fadeThrough(
             state: state,
             child: const SplashScreen(),
+          );
+        }
+        if (WebHrSystemRedirect.appliesTo(delegate)) {
+          return AppMotionPage.fadeThrough(
+            state: state,
+            child: WebHrSystemRedirect(delegate: delegate),
           );
         }
         return AppMotionPage.fadeThrough(
@@ -89,15 +131,46 @@ final appRouter = GoRouter(
       path: '/admin/home',
       pageBuilder: (context, state) {
         final delegate = state.extra is Delegate ? state.extra as Delegate : null;
+        // Web desktop shell page (`?p=`); kept across the splash after a reload.
+        final page = state.uri.queryParameters['p'];
         if (delegate == null) {
+          if (WebRuntimePolicy.isWeb) {
+            AdminDesktopShellWeb.takeInitialPage(
+              signedIn: false,
+              useShell: false,
+              queryPage: page,
+            );
+          }
           return AppMotionPage.fadeThrough(
             state: state,
             child: const SplashScreen(),
           );
         }
+        if (WebHrSystemRedirect.appliesTo(delegate)) {
+          AdminDesktopShellWeb.clearPendingPage();
+          return AppMotionPage.fadeThrough(
+            state: state,
+            child: WebHrSystemRedirect(delegate: delegate),
+          );
+        }
         return AppMotionPage.fadeThrough(
           state: state,
-          child: AdminMainScreen(delegate: delegate),
+          // Web-only desktop shell (>= 840dp); mobile/narrow keep AdminMainScreen.
+          child: Builder(
+            builder: (context) {
+              final useShell = AdminDesktopShellWeb.shouldUse(context, delegate);
+              final initial = AdminDesktopShellWeb.takeInitialPage(
+                signedIn: true,
+                useShell: useShell,
+                queryPage: page,
+              );
+              if (!useShell) {
+                return AdminMainScreen(delegate: delegate);
+              }
+              return AdminDesktopShellWeb(
+                  delegate: delegate, initialPage: initial);
+            },
+          ),
         );
       },
     ),
@@ -133,22 +206,24 @@ final appRouter = GoRouter(
         );
       },
     ),
-    GoRoute(
-      path: '/hr/home',
-      pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate ? state.extra as Delegate : null;
-        if (delegate == null) {
-          return AppMotionPage.fadeThrough(
-            state: state,
-            child: const SplashScreen(),
-          );
-        }
-        return AppMotionPage.fadeThrough(
+    // HR shell: `/hr/home` and one URL per sidebar page (TAS-139). All of
+    // them share one page key, so a URL change updates the mounted shell
+    // (its tab follows the URL) instead of building a new one.
+    // TAS-190: `/hr/<slug>/delegate/<id>` is the delegate attendance detail
+    // page over that tab, on the same shell page.
+    for (final path in [
+      ...hrShellRoutePaths(),
+      ...hrShellDelegateDetailRoutePaths(),
+    ])
+      GoRoute(
+        path: path,
+        redirect: hrShellRedirect,
+        pageBuilder: (context, state) => AppMotionPage.fadeThrough(
           state: state,
-          child: HRMainScreen(delegate: delegate),
-        );
-      },
-    ),
+          key: kHrShellPageKey,
+          child: hrShellRouteChild(context, state),
+        ),
+      ),
     GoRoute(
       path: '/hr/delegate-attendance',
       pageBuilder: (context, state) {
@@ -161,7 +236,7 @@ final appRouter = GoRouter(
         }
         return AppMotionPage.fadeThrough(
           state: state,
-          child: HRDelegateAttendanceDetailScreen(delegate: delegate),
+          child: hrAttendanceDetailRouteChild(context, delegate),
         );
       },
     ),
@@ -185,6 +260,25 @@ final appRouter = GoRouter(
             task: extras['task'] as TaskEntity,
             isAdmin: extras['isAdmin'] as bool,
             organizationId: extras['organizationId'] as String,
+            currentUserId: extras['currentUserId'] as String?,
+            currentUserRole: extras['currentUserRole'] as String?,
+            currentUserCompanyId: extras['currentUserCompanyId'] as String?,
+            currentUserName: extras['currentUserName'] as String?,
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/tasks/:taskId',
+      pageBuilder: (context, state) {
+        final taskId = state.pathParameters['taskId'] ?? '';
+        final extra = state.extra;
+        final delegate = extra is Delegate ? extra : null;
+        return AppMotionPage.sharedAxis(
+          state: state,
+          child: TaskDetailsLoaderScreen(
+            taskId: taskId,
+            delegate: delegate,
           ),
         );
       },
@@ -214,13 +308,6 @@ final appRouter = GoRouter(
           ),
         );
       },
-    ),
-    GoRoute(
-      path: '/changelog',
-      pageBuilder: (context, state) => AppMotionPage.sharedAxis(
-        state: state,
-        child: const ChangelogScreen(),
-      ),
     ),
     GoRoute(
       path: '/notifications',
@@ -337,7 +424,11 @@ final appRouter = GoRouter(
               BlocProvider(create: (_) => di.sl<PhotoPermissionBloc>()),
               BlocProvider(create: (_) => di.sl<BranchBloc>()),
             ],
-            child: SupervisorPermissionsScreen(supervisorDelegate: delegate),
+            child: SupervisorPermissionsScreen(
+              supervisorDelegate: delegate,
+              // TAS-584: opened from a push on one request.
+              focusPermissionId: state.uri.queryParameters['permissionId'],
+            ),
           ),
         );
       },
@@ -350,7 +441,11 @@ final appRouter = GoRouter(
           state: state,
           child: BlocProvider(
             create: (_) => di.sl<PhotoPermissionBloc>(),
-            child: MarketingPermissionsScreen(marketingDelegate: delegate),
+            child: MarketingPermissionsScreen(
+              marketingDelegate: delegate,
+              // TAS-584: opened from a push on one request.
+              focusPermissionId: state.uri.queryParameters['permissionId'],
+            ),
           ),
         );
       },
@@ -358,12 +453,20 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/photo-permissions/delegate',
       pageBuilder: (context, state) {
-        final delegate = state.extra as Delegate;
+        // TAS-584: a push on an approved permission passes the permission
+        // too, so the capture screen opens on it.
+        final extra = state.extra;
+        final args = extra is DelegateCameraArgs
+            ? extra
+            : DelegateCameraArgs(extra as Delegate);
         return AppMotionPage.sharedAxis(
           state: state,
           child: BlocProvider(
             create: (_) => di.sl<PhotoPermissionBloc>(),
-            child: DelegateCameraCaptureScreen(delegate: delegate),
+            child: DelegateCameraCaptureScreen(
+              delegate: args.delegate,
+              initialPermission: args.initialPermission,
+            ),
           ),
         );
       },
@@ -378,5 +481,9 @@ final appRouter = GoRouter(
         );
       },
     ),
+    // Unknown HR shell URLs fall back to the overview (TAS-139). Kept last
+    // so every known `/hr/...` route matches first.
+    GoRoute(path: '/hr/:slug', redirect: (_, _) => kWebHrSystemPath),
+    GoRoute(path: '/hr/:slug/:rest', redirect: (_, _) => kWebHrSystemPath),
   ],
 );

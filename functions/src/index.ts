@@ -1,218 +1,30 @@
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
+import {photoPermissionNotifyUserIds} from "./photo_permission_notify_logic";
+import {pushDataFor} from "./notification_push_logic";
+import {
+  sendMulticastAndPrune,
+  sendToUserTokens,
+  tokensForUser,
+  tokensForUsers,
+  UserToken,
+} from "./fcm_token_cleanup";
+import {
+  loadSupervisorSources,
+  supervisorBroadcastCompany,
+  supervisorRecipientUids,
+} from "./supervisor_broadcast_push";
 
 admin.initializeApp();
 
-/**
- * Cloud Function triggered when a new task is created.
- * Sends push notifications to assigned delegates and creates notification documents.
- */
-export const onTaskCreated = functions.firestore
-  .document("organizations/{organizationId}/tasks/{taskId}")
-  .onCreate(async (snap, context) => {
-    const task = snap.data();
-    const taskId = context.params.taskId;
-    const organizationId = context.params.organizationId;
+export {onTaskCreated, onTaskUpdated} from "./task_notify";
+export {onPenaltyCreated} from "./penalty_notify";
+// TAS-365: delegate penalty notifications and the dispute flow.
+export {onPenaltyUpdated} from "./penalty_delegate_notify";
+export {respondToPenalty} from "./respond_to_penalty";
+export {getTaskImage, onTaskImageFinalize} from "./task_image_access";
+export {getTaskProofImage, onTaskDeleted, onTaskProofWritten} from "./task_proof_access";
 
-    try {
-      // Get assigned delegate UIDs
-      const assignedTo = task.assignedTo as string[];
-      if (!assignedTo || assignedTo.length === 0) {
-        console.log("No delegates assigned to task:", taskId);
-        return null;
-      }
-
-      const companyId = task.companyId;
-
-      // Prepare notification data
-      const notificationTitle = "مهمة جديدة";
-      const notificationBody = `تم تعيين مهمة جديدة لك: ${task.title}`;
-
-      // Create notification documents and send FCM messages
-      const batch = admin.firestore().batch();
-      const fcmTokens: string[] = [];
-
-      for (const delegateUid of assignedTo) {
-        // Create notification document
-        const notificationRef = admin.firestore()
-          .collection("notifications")
-          .doc();
-
-        batch.set(notificationRef, {
-          delegateUid,
-          organizationId,
-          companyId,
-          title: notificationTitle,
-          body: notificationBody,
-          type: "task",
-          taskId,
-          isRead: false,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-
-        // Get FCM token for this delegate
-        const tokenDoc = await admin.firestore()
-          .collection("fcm_tokens")
-          .doc(delegateUid)
-          .get();
-
-        if (tokenDoc.exists) {
-          const tokenData = tokenDoc.data();
-          if (tokenData && tokenData.token) {
-            fcmTokens.push(tokenData.token);
-          }
-        }
-      }
-
-      // Commit notification documents
-      await batch.commit();
-      console.log(`Created ${assignedTo.length} notification documents`);
-
-      // Send FCM messages
-      if (fcmTokens.length > 0) {
-        const message = {
-          notification: {
-            title: notificationTitle,
-            body: notificationBody,
-          },
-          data: {
-            type: "task",
-            taskId,
-            organizationId,
-            companyId,
-          },
-          tokens: fcmTokens,
-        };
-
-        const response = await admin.messaging().sendEachForMulticast(message);
-        console.log(`Successfully sent ${response.successCount} messages`);
-        console.log(`Failed to send ${response.failureCount} messages`);
-
-        // Clean up invalid tokens
-        if (response.failureCount > 0) {
-          const tokensToRemove: string[] = [];
-          response.responses.forEach((resp, idx) => {
-            if (!resp.success) {
-              console.error("Error sending to token:", fcmTokens[idx], resp.error);
-              // Remove invalid tokens
-              if (resp.error?.code === "messaging/invalid-registration-token" ||
-                  resp.error?.code === "messaging/registration-token-not-registered") {
-                tokensToRemove.push(fcmTokens[idx]);
-              }
-            }
-          });
-
-          // Delete invalid tokens from Firestore
-          for (const token of tokensToRemove) {
-            const tokenQuery = await admin.firestore()
-              .collection("fcm_tokens")
-              .where("token", "==", token)
-              .get();
-
-            tokenQuery.forEach((doc) => {
-              doc.ref.delete();
-            });
-          }
-        }
-      } else {
-        console.log("No FCM tokens found for assigned delegates");
-      }
-
-      return null;
-    } catch (error) {
-      console.error("Error in onTaskCreated:", error);
-      return null;
-    }
-  });
-
-/**
- * Cloud Function triggered when a task is updated.
- * Sends notifications if task status changes or new delegates are assigned.
- */
-export const onTaskUpdated = functions.firestore
-  .document("organizations/{organizationId}/tasks/{taskId}")
-  .onUpdate(async (change, context) => {
-    const before = change.before.data();
-    const after = change.after.data();
-    const taskId = context.params.taskId;
-    const organizationId = context.params.organizationId;
-
-    try {
-      // Check if status changed
-      const statusChanged = before.status !== after.status;
-
-      // Check if new delegates were assigned
-      const beforeAssigned = new Set(before.assignedTo || []);
-      const afterAssigned = new Set(after.assignedTo || []);
-      const newlyAssigned = [...afterAssigned].filter((uid) => !beforeAssigned.has(uid));
-
-      if (!statusChanged && newlyAssigned.length === 0) {
-        console.log("No relevant changes to notify about");
-        return null;
-      }
-
-      const companyId = after.companyId;
-
-      // Send notifications for newly assigned delegates
-      if (newlyAssigned.length > 0) {
-        const notificationTitle = "مهمة جديدة";
-        const notificationBody = `تم تعيين مهمة لك: ${after.title}`;
-
-        const batch = admin.firestore().batch();
-        const fcmTokens: string[] = [];
-
-        for (const delegateUid of newlyAssigned) {
-          const notificationRef = admin.firestore()
-            .collection("notifications")
-            .doc();
-
-          batch.set(notificationRef, {
-            delegateUid: delegateUid as string,
-            organizationId,
-            companyId,
-            title: notificationTitle,
-            body: notificationBody,
-            type: "task",
-            taskId,
-            isRead: false,
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-          });
-
-          const tokenDoc = await admin.firestore()
-            .collection("fcm_tokens")
-            .doc(delegateUid as string)
-            .get();
-
-          if (tokenDoc.exists && tokenDoc.data()?.token) {
-            fcmTokens.push(tokenDoc.data()!.token);
-          }
-        }
-
-        await batch.commit();
-
-        if (fcmTokens.length > 0) {
-          await admin.messaging().sendEachForMulticast({
-            notification: {
-              title: notificationTitle,
-              body: notificationBody,
-            },
-            data: {
-              type: "task",
-              taskId,
-              organizationId,
-              companyId,
-            },
-            tokens: fcmTokens,
-          });
-        }
-      }
-
-      return null;
-    } catch (error) {
-      console.error("Error in onTaskUpdated:", error);
-      return null;
-    }
-  });
 
 /**
  * Cloud Function triggered when a new photo permission is created.
@@ -230,22 +42,41 @@ export const onPhotoPermissionCreated = functions.firestore
         return null;
       }
 
-      const usersQuery = await admin.firestore().collection("users")
+      const usersCol = admin.firestore().collection("users");
+      const orgRoleQuery = usersCol
         .where("organizationUID", "==", organizationId)
-        .where("role", "in", ["supervisor", "admin", "organizationAdmin"])
+        .where("role", "in", [
+          "admin", "supervisor", "company-admin", "company_admin",
+          "company_supervisor", "organization-admin", "organizationAdmin",
+          "marketingPromotion", "marketing-promotion", "marketing_promotion",
+        ])
         .get();
-
-      const targetUserIds: string[] = [];
-      usersQuery.forEach((doc) => {
-        const userData = doc.data();
-        if (userData.role === 'supervisor') {
-          if (userData.companyUID === companyId) {
-            targetUserIds.push(doc.id);
+      const orgAdminByListQuery = usersCol
+        .where("organizationUIDs", "array-contains", organizationId)
+        .get();
+      const globalRoleQuery = usersCol
+        .where("role", "in", [
+          "superAdmin", "super-admin", "super_admin",
+          "technicalSupport", "technical-support", "technical_support",
+        ])
+        .get();
+      const [orgRoleSnap, orgAdminByListSnap, globalSnap] = await Promise.all([
+        orgRoleQuery, orgAdminByListQuery, globalRoleQuery,
+      ]);
+      const seenDocs = new Map<string, FirebaseFirestore.DocumentData & {id: string}>();
+      for (const snap of [orgRoleSnap, orgAdminByListSnap, globalSnap]) {
+        for (const doc of snap.docs) {
+          if (!seenDocs.has(doc.id)) {
+            seenDocs.set(doc.id, {id: doc.id, ...doc.data()});
           }
-        } else {
-          targetUserIds.push(doc.id);
         }
-      });
+      }
+
+      const targetUserIds = photoPermissionNotifyUserIds(
+        Array.from(seenDocs.values()),
+        companyId,
+        organizationId,
+      );
 
       if (targetUserIds.length === 0) {
         console.log("No users found to notify for permission:", permissionId);
@@ -255,10 +86,10 @@ export const onPhotoPermissionCreated = functions.firestore
       const notificationTitle = "طلب إذن تصوير جديد";
       const notificationBody = `قام مندوب بطلب إذن تصوير في ${permission.companyName || "الشركة"}`;
 
+      // TAS-34: chunks of 450 (a Firestore batch holds at most 500 writes).
+      for (let i = 0; i < targetUserIds.length; i += 450) {
       const batch = admin.firestore().batch();
-      const fcmTokens: string[] = [];
-
-      for (const userId of targetUserIds) {
+      for (const userId of targetUserIds.slice(i, i + 450)) {
         const notificationRef = admin.firestore().collection("notifications").doc();
         batch.set(notificationRef, {
           delegateUid: userId,
@@ -271,29 +102,11 @@ export const onPhotoPermissionCreated = functions.firestore
           isRead: false,
           createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
-
-        const tokenDoc = await admin.firestore().collection("fcm_tokens").doc(userId).get();
-        if (tokenDoc.exists && tokenDoc.data()?.token) {
-          fcmTokens.push(tokenDoc.data()!.token);
-        }
       }
 
+      // TAS-34: the push goes out once, from onNotificationCreated for each
+      // doc above. Sending it here too delivered every alert twice.
       await batch.commit();
-
-      if (fcmTokens.length > 0) {
-        await admin.messaging().sendEachForMulticast({
-          notification: {
-            title: notificationTitle,
-            body: notificationBody,
-          },
-          data: {
-            type: "photo_permission",
-            permissionId,
-            organizationId,
-            companyId,
-          },
-          tokens: fcmTokens,
-        });
       }
       return null;
     } catch (error) {
@@ -348,25 +161,8 @@ export const onPhotoPermissionUpdated = functions.firestore
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
 
+      // TAS-34: pushed once by onNotificationCreated.
       await batch.commit();
-
-      const tokenDoc = await admin.firestore().collection("fcm_tokens").doc(requestedBy).get();
-      if (tokenDoc.exists && tokenDoc.data()?.token) {
-        await admin.messaging().send({
-          notification: {
-            title: notificationTitle,
-            body: notificationBody,
-          },
-          data: {
-            type: "photo_permission",
-            permissionId,
-            organizationId,
-            companyId,
-          },
-          token: tokenDoc.data()!.token,
-        });
-      }
-
       return null;
     } catch (error) {
       console.error("Error in onPhotoPermissionUpdated:", error);
@@ -382,7 +178,9 @@ export const onNotificationCreated = functions.firestore
   .document("notifications/{notificationId}")
   .onCreate(async (snap, context) => {
     const notification = snap.data();
-    const { delegateUid, title, body, organizationId, companyId, type, phoneNumber } = notification;
+    const { delegateUid, title, body, organizationId, companyId, type, phoneNumber, taskId } = notification;
+    // organizationId / companyId / type / taskId are still read below for
+    // the broadcast branches; single-recipient data comes from pushDataFor.
 
     if (!title || !body) return null;
 
@@ -397,7 +195,6 @@ export const onNotificationCreated = functions.firestore
             notification: {
               channelId: "task_notifications",
               sound: "default",
-              clickAction: "FLUTTER_NOTIFICATION_CLICK",
             },
           },
           apns: {
@@ -412,20 +209,43 @@ export const onNotificationCreated = functions.firestore
             type: type || "support_broadcast",
             organizationId: organizationId || "",
             companyId: companyId || "",
+            taskId: taskId || "",
           },
         });
         console.log("Successfully sent broadcast push notification to FCM topic 'app_updates'");
+      } else if (supervisorBroadcastCompany(delegateUid)) {
+        // TAS-211: one broadcast doc for the company's supervisors; push to
+        // each supervisor's / company admin's own token.
+        const co = supervisorBroadcastCompany(delegateUid);
+        const org = String(organizationId || notification.organizationUID || "").trim();
+        const db = admin.firestore();
+        const uids = supervisorRecipientUids(await loadSupervisorSources(db, co));
+        const recipients = await tokensForUsers(db, uids);
+        if (recipients.length > 0) {
+          await sendMulticastAndPrune(db, admin.messaging(), recipients, {
+            notification: {title, body},
+            android: {
+              priority: "high",
+              notification: {channelId: "task_notifications", sound: "default"},
+            },
+            apns: {payload: {aps: {sound: "default", badge: 1}}},
+            data: {
+              type: type || "supervisor_alert",
+              organizationId: org,
+              companyId: companyId || co,
+              taskId: taskId || "",
+            },
+          });
+        }
+        console.log(`Supervisor broadcast push: ${recipients.length} tokens for ${uids.length} recipients`);
       } else if (delegateUid) {
         let recipientUid = delegateUid;
 
-        // Try direct token lookup
-        let tokenDoc = await admin.firestore()
-          .collection("fcm_tokens")
-          .doc(recipientUid)
-          .get();
+        // Try direct token lookup (TAS-258: all devices + legacy doc)
+        let targets: UserToken[] = await tokensForUser(admin.firestore(), recipientUid);
 
         // If not found and phone number is provided or delegateUid is phone-based, resolve user
-        if ((!tokenDoc.exists || !tokenDoc.data()?.token) && (phoneNumber || recipientUid.startsWith("phone_"))) {
+        if (targets.length === 0 && (phoneNumber || recipientUid.startsWith("phone_"))) {
           const rawPhone = phoneNumber || recipientUid.replace("phone_", "");
           const cleanPhone = rawPhone.replace(/\D/g, "");
 
@@ -437,10 +257,7 @@ export const onNotificationCreated = functions.firestore
 
           if (!usersSnap.empty) {
             recipientUid = usersSnap.docs[0].id;
-            tokenDoc = await admin.firestore()
-              .collection("fcm_tokens")
-              .doc(recipientUid)
-              .get();
+            targets = await tokensForUser(admin.firestore(), recipientUid);
           } else if (cleanPhone.length >= 9) {
             const delegatesSnap = await admin.firestore()
               .collectionGroup("delegates")
@@ -450,24 +267,19 @@ export const onNotificationCreated = functions.firestore
 
             if (!delegatesSnap.empty) {
               recipientUid = delegatesSnap.docs[0].data().uid || delegatesSnap.docs[0].id;
-              tokenDoc = await admin.firestore()
-                .collection("fcm_tokens")
-                .doc(recipientUid)
-                .get();
+              targets = await tokensForUser(admin.firestore(), recipientUid);
             }
           }
         }
 
-        if (tokenDoc.exists && tokenDoc.data()?.token) {
-          const fcmToken = tokenDoc.data()!.token;
-          await admin.messaging().send({
+        if (targets.length > 0) {
+          const delivered = await sendToUserTokens(admin.firestore(), admin.messaging(), targets, {
             notification: { title, body },
             android: {
               priority: "high",
               notification: {
                 channelId: "task_notifications",
                 sound: "default",
-                clickAction: "FLUTTER_NOTIFICATION_CLICK",
               },
             },
             apns: {
@@ -478,14 +290,9 @@ export const onNotificationCreated = functions.firestore
                 },
               },
             },
-            data: {
-              type: type || "support_alert",
-              organizationId: organizationId || "",
-              companyId: companyId || "",
-            },
-            token: fcmToken,
+            data: pushDataFor(notification, "support_alert"),
           });
-          console.log(`Successfully sent FCM push notification to delegate ${recipientUid}`);
+          if (delivered) console.log(`Successfully sent FCM push notification to delegate ${recipientUid} (${delivered}/${targets.length} devices)`);
         } else {
           console.log(`No active FCM token found for recipient ${recipientUid}`);
         }
@@ -498,6 +305,80 @@ export const onNotificationCreated = functions.firestore
   });
 
 export {delegateLoginV2} from "./delegate_login";
+export {onDelegateLinkDeleted} from "./delegate_link_deleted";
 export {confirmDelegateOtp} from "./confirm_delegate_otp";
 export {staffPhoneLookup} from "./staff_phone_lookup";
+export {listGlobalNotifyStaff} from "./list_global_notify_staff";
+export {sendStaffNotification} from "./send_staff_notification";
+export {updateOwnStaffContact} from "./staff_contact";
 
+export {createStaffUser, resendStaffSetupLink, claimInvite, registerInvitedAdmin} from "./staff_accounts";
+export {syncStaffClaimsOnUserWrite} from "./staff_claims_sync";
+export {
+  sendStaffPasswordSetupEmail,
+  requestStaffPasswordReset,
+  completeStaffPasswordSetup,
+} from "./staff_password_email";
+export {checkDelegateDuplicate} from "./check_delegate_duplicate";
+export {
+  editDelegateProfile,
+  submitNationalIdUpdate,
+  reviewNationalIdUpdate,
+} from "./delegate_profile_edit";
+
+
+// Delegate subscriptions: period-end suspension (daily, Cairo time). Paymob
+// hooks (quoteSubscriptionRequest / applyVerifiedSubscriptionPayment) are
+// library functions for Engineering's Paymob webhook, not deployed endpoints.
+export {stampDelegateSource} from "./stamp_delegate_source";
+export {setDelegateHold} from "./set_delegate_hold";
+export {supervisorReuploadDelegateDocument} from "./supervisor_delegate_doc_reupload";
+export {privilegedReuploadDelegateDocument} from "./privileged_delegate_doc_reupload";
+export {reviewDocReuploadRequest, remindPendingDocReuploads} from "./doc_reupload_request";
+export {approveDelegateDocuments} from "./approve_delegate_documents";
+export {ensureStorageUploadIntent} from "./storage_upload_intent";
+export {
+  syncDelegateFolderReaders, syncRequestFolderReaders, syncFreeChainFolderReaders, processStorageReaderJob,
+} from "./storage_folder_readers";
+export {startBillingCycle} from "./start_billing_cycle";
+export {countBilledDelegateActivation} from "./billing_counter";
+export {auditDelegateHoldShadow} from "./holds_shadow";
+export {auditDelegateRequestOrgs} from "./request_org_company_check";
+export {auditDelegateCreateOrgs} from "./request_org_company_check";
+export {
+  autoLinkOnCompanyJoin,
+  autoLinkOnDelegateWrite,
+  autoLinkOnUserStatus,
+  reconcileCompanyChainLinksDaily,
+} from "./company_chain_autolink";
+export {onCompanyChainRequestApproved} from "./company_chain_request_admin";
+export {
+  enforceSingleDelegatePublicId,
+  enforceSingleDelegatePublicIdOnUser,
+} from "./delegate_public_id";
+export {suspendExpiredSubscriptions} from "./subscription_schedule";
+export {
+  expireAbandonedSubscriptionRenewals,
+  finalizeSubscriptionRenewalOnStatus,
+  reconcileSubscriptionPaymentsScheduled,
+  remindSupervisorsBeforeSubscriptionPeriodEnd,
+} from "./subscription_schedule";
+export {
+  createSubscriptionCheckout,
+  previewSubscriptionQuote,
+  reconcileSubscriptionPayments,
+  paymobSubscriptionWebhook,
+} from "./paymob_subscription";
+export {getMySupervisorCards} from "./supervisor_cards";
+export {createSupervisorPenalty} from "./supervisor_penalty";
+export {onDelegateTrackingWritten} from "./delegate_tracking_verify";
+export {onDeviceUnbindRequestCreated} from "./device_unbind_notify";
+export {onAttendanceLogWritten, onOrgAttendanceLogWritten} from "./attendance_verify";
+export {markForgottenAttendance} from "./attendance_forgotten";
+export {remindPendingLeaves} from "./leave_reminders";
+export {onLeaveRequestDecided, onUnbindRequestDecided} from "./request_decision_notify";
+export {onBranchLocationReportWritten} from "./branch_location_report_notify";
+export {delegateCheckIn, delegateCheckOut, branchAttendanceQr} from "./attendance_callables";
+export {hrAddManualAttendance} from "./hr_manual_attendance";
+export {requestDelegatePhoneChange, confirmDelegatePhoneChange} from "./delegate_phone_change";
+export {onDelegateStatsWrite} from "./delegate_stats";

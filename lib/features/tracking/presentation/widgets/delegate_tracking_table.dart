@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -6,6 +7,8 @@ import '../../../../config/theme/app_motion.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../domain/entities/delegate_tracking_session.dart';
+import '../../domain/utils/tracking_geofence_status.dart';
+import 'tracking_mismatch_chip.dart';
 
 /// جدول بيانات تفصيلي لعرض تتبع نطاق المناديب (Live Tracking Table)
 /// يدعم العرض المتجاوب على سطح المكتب والموبايل مع التمرير الأفقي السلس
@@ -419,39 +422,12 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
   Widget build(BuildContext context) {
     final session = widget.session;
     final colorScheme = widget.colorScheme;
-    final isOutside = session.isOutside;
-    final isOffline = session.isOffline;
-    final isInGrace = session.isInGracePeriod;
-
-    Color statusColor;
-    Color statusBgColor;
-    String statusTitle;
-    IconData statusIcon;
-
-    if (isOutside) {
-      statusColor = const Color(0xFFC65102);
-      statusBgColor = const Color(0xFFC65102).withValues(alpha: 0.1);
-      if (isInGrace) {
-        statusTitle = 'سماح (${session.remainingGraceSeconds}ث)';
-        statusIcon = Icons.hourglass_top_rounded;
-      } else {
-        final excess =
-            (session.currentDistanceMeters - session.geofenceRadius).toInt();
-        statusTitle = 'خارج (+$excessم)';
-        statusIcon = Icons.warning_amber_rounded;
-      }
-    } else if (isOffline) {
-      statusColor = const Color(0xFF757575);
-      statusBgColor =
-          colorScheme.surfaceContainerHighest.withValues(alpha: 0.4);
-      statusTitle = 'غير متصل';
-      statusIcon = Icons.cloud_off_rounded;
-    } else {
-      statusColor = const Color(0xFF2E7D32);
-      statusBgColor = const Color(0xFF2E7D32).withValues(alpha: 0.1);
-      statusTitle = 'داخل (${session.currentDistanceMeters.toInt()}م)';
-      statusIcon = Icons.check_circle_rounded;
-    }
+    final geofenceStatus =
+        TrackingGeofenceStatus.resolve(session, colorScheme);
+    final statusColor = geofenceStatus.color;
+    final statusBgColor = geofenceStatus.backgroundColor;
+    final statusTitle = geofenceStatus.title;
+    final statusIcon = geofenceStatus.icon;
 
     final checkInStr = session.checkInTime != null
         ? DateFormat('hh:mm a', 'ar').format(session.checkInTime!)
@@ -593,7 +569,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                   Expanded(
                     child: Text(
                       session.branchName.isNotEmpty
-                          ? session.branchName
+                          ? BranchDisplayCache.instance.displayName(session.branchName)
                           : 'غير محدد',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -651,36 +627,47 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
               isNarrow: widget.isNarrow,
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: statusBgColor,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: statusColor.withValues(alpha: 0.3),
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(statusIcon, size: 13, color: statusColor),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          statusTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: statusColor,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: statusBgColor,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: statusColor.withValues(alpha: 0.3),
+                            width: 1,
                           ),
                         ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(statusIcon, size: 13, color: statusColor),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                statusTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                    ),
+                    if (session.statusMismatch) ...[
+                      const SizedBox(width: 4),
+                      TrackingMismatchChip(session: session, compact: true),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),

@@ -1,0 +1,186 @@
+/** Cross-company national ID / phone uniqueness. A delegate belongs to one company only. */
+
+export type DuplicateReason = "same_company" | "another_company";
+export type DuplicateField = "nationalId" | "phoneNumber";
+
+export interface DuplicateHit {
+  companyUID: string;
+  companyName: string;
+  field: DuplicateField;
+}
+
+export interface DuplicateDecision {
+  duplicate: boolean;
+  reason?: DuplicateReason;
+  /** Other company's display name only. Never set for same_company. */
+  companyName?: string;
+  field?: DuplicateField;
+}
+
+const ARABIC_INDIC = /[\u0660-\u0669]/g;
+const EXTENDED_ARABIC_INDIC = /[\u06F0-\u06F9]/g;
+
+/** Egyptian national ID is 14 digits after Arabic-Indic normalization. */
+export function isValidEgyptianNationalId(nationalId: string): boolean {
+  return /^\d{14}$/.test(nationalId);
+}
+
+export function normalizeIdDigits(raw: string): string {
+  return raw
+    .trim()
+    .replace(ARABIC_INDIC, (ch) => String(ch.charCodeAt(0) - 0x0660))
+    .replace(EXTENDED_ARABIC_INDIC, (ch) => String(ch.charCodeAt(0) - 0x06F0))
+    .replace(/\s+/g, "");
+}
+
+export function isOpenRequestStatus(status: unknown): boolean {
+  const s = String(status || "").toLowerCase();
+  return s === "pending" || s === "action_required" || s === "approved";
+}
+
+/** True when a request or delegate document is the same person as excludeUid. */
+export function isSameDelegateRecord(
+  data: {uid?: unknown; existingDelegateUid?: unknown; delegateUid?: unknown},
+  docId: string,
+  excludeUid?: string,
+): boolean {
+  const ex = String(excludeUid || "").trim();
+  if (!ex) return false;
+  return docId === ex
+    || String(data.uid || "").trim() === ex
+    || String(data.existingDelegateUid || "").trim() === ex
+    || String(data.delegateUid || "").trim() === ex;
+}
+
+/**
+ * Honor excludeDelegateUid only for a hit in the caller's company.
+ * A client-supplied id must not hide another company's duplicate (L-7).
+ */
+export function isExcludableDelegateRecord(
+  data: {
+    uid?: unknown; existingDelegateUid?: unknown; delegateUid?: unknown;
+    companyUID?: unknown; companyId?: unknown;
+  },
+  docId: string,
+  excludeUid: string | undefined,
+  callerCompanyUID: string,
+): boolean {
+  if (!isSameDelegateRecord(data, docId, excludeUid)) return false;
+  const hitCo = String(data.companyUID || data.companyId || "").trim();
+  const caller = String(callerCompanyUID || "").trim();
+  return !!caller && hitCo === caller;
+}
+
+export function isExistingDelegateStatus(status: unknown): boolean {
+  const s = String(status || "").toLowerCase();
+  return s !== "inactive";
+}
+
+export function decideDuplicate(
+  callerCompanyUID: string,
+  hits: DuplicateHit[],
+): DuplicateDecision {
+  const caller = callerCompanyUID.trim();
+  if (!hits.length || !caller) return {duplicate: false};
+  const same = hits.find((h) => h.companyUID === caller);
+  if (same) {
+    return {duplicate: true, reason: "same_company", field: same.field};
+  }
+  const other = hits[0];
+  const name = (other.companyName || "").trim();
+  return {
+    duplicate: true,
+    reason: "another_company",
+    field: other.field,
+    ...(name ? {companyName: name} : {}),
+  };
+}
+
+/** Public payload: boolean, reason, and the other company NAME only. */
+export function publicDuplicateResult(decision: DuplicateDecision): {
+  duplicate: boolean;
+  reason?: DuplicateReason;
+  companyName?: string;
+} {
+  if (!decision.duplicate) return {duplicate: false};
+  if (decision.reason === "another_company") {
+    return {
+      duplicate: true,
+      reason: "another_company",
+      ...(decision.companyName ? {companyName: decision.companyName} : {}),
+    };
+  }
+  return {duplicate: true, reason: "same_company"};
+}
+
+/** Strip separators and fold +20 / 0020 / 20 prefixes to 01xxxxxxxxx. */
+export function normalizeEgyptianPhone(raw: string): string {
+  let s = normalizeIdDigits(raw).replace(/[^\d]/g, "");
+  if (s.startsWith("0020")) s = s.slice(4);
+  else if (s.startsWith("20") && s.length >= 12) s = s.slice(2);
+  if (s.startsWith("1") && s.length === 10) s = "0" + s;
+  return s;
+}
+
+/** Unique query values covering how phones are stored on legacy docs. */
+export function phoneQueryVariants(raw: string): string[] {
+  const local = normalizeEgyptianPhone(raw);
+  if (!local) return [];
+  const out = new Set<string>([local]);
+  if (local.startsWith("01") && local.length === 11) {
+    const rest = local.slice(1); // 1xxxxxxxxx
+    const nat = local.slice(2); // xxxxxxxxx (no leading 0/1)
+    out.add("20" + rest);
+    out.add("+20" + rest);
+    out.add("0020" + rest);
+    out.add(rest);
+    // Stored-side separators (User Test L-1): dashes/spaces must also match.
+    // 010-xxxx-xxxx
+    out.add(local.slice(0, 3) + "-" + local.slice(3, 7) + "-" + local.slice(7));
+    // 0100 xxx xxxx
+    out.add(local.slice(0, 4) + " " + local.slice(4, 7) + " " + local.slice(7));
+    // +20 10x xxx xxxx  and  +20 1xxxxxxxxx
+    out.add("+20 " + rest.slice(0, 3) + " " + rest.slice(3, 6) + " " + rest.slice(6));
+    out.add("+20 " + rest);
+    out.add("20 " + rest);
+    out.add(local.slice(0, 3) + " " + local.slice(3, 7) + " " + local.slice(7));
+    out.add(local.slice(0, 4) + "-" + local.slice(4, 7) + "-" + local.slice(7));
+    if (nat.length === 9) {
+      // +20 10x xxx xxxx when rest is 10 digits starting with 1
+      out.add("+20 " + nat.slice(0, 3) + " " + nat.slice(3, 6) + " " + nat.slice(6));
+    }
+  }
+  out.add(normalizeIdDigits(raw).replace(/[^\d+]/g, ""));
+  return [...out].filter(Boolean);
+}
+
+/** Local Egyptian mobile: 01 followed by 9 digits, after normalization. */
+export function isValidEgyptianPhone(raw: string): boolean {
+  return /^01[0-9]{9}$/.test(normalizeEgyptianPhone(raw));
+}
+
+/** Map a stored request/delegate doc to a uniqueness hit, including legacy docs. */
+export function duplicateHitFromDoc(
+  data: {
+    companyUID?: unknown;
+    companyId?: unknown;
+    companyName?: unknown;
+    company_name?: unknown;
+    organizationUID?: unknown;
+    organizationId?: unknown;
+  },
+  kind: DuplicateField,
+): DuplicateHit {
+  const uid = String(data.companyUID || data.companyId || "").trim();
+  const name = String(data.companyName || data.company_name || "").trim();
+  if (!uid) {
+    const org = String(data.organizationUID || data.organizationId || "").trim();
+    return {
+      companyUID: `__legacy__:${org || "unknown"}`,
+      companyName: name || "شركة غير محددة",
+      field: kind,
+    };
+  }
+  return {companyUID: uid, companyName: name, field: kind};
+}
+

@@ -43,6 +43,12 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Either<Failure, List<Delegate>>> refreshDelegateProfiles(
+    String phoneNumber,
+  ) async =>
+      const Right([]);
+
+  @override
   Future<Either<Failure, List<Delegate>>> getDelegatesByPhone(
     String phoneNumber,
   ) async {
@@ -412,5 +418,92 @@ void main() {
         (r) => expect(r.first.position, DelegatePosition.promoter),
       );
     });
+  });
+
+  group('LoginMode routing', () {
+    test('delegate mode never falls through to the staff path', () async {
+      mockAuthRepository.getDelegatesByPhoneStub = (_) async => Right([tDelegate]);
+      final result = await usecase(const LoginParams(
+        phoneNumber: tMobile, password: tPassword, mode: LoginMode.delegate));
+      expect(result.isLeft(), isTrue);
+      result.fold((f) => expect(f, isA<DelegateCredentialsFailure>()), (_) => fail('left'));
+      expect(mockAuthRepository.loginDelegateCallCount, 1);
+      expect(mockAuthRepository.getDelegatesByPhoneCallCount, 0);
+    });
+
+    test('staff mode skips delegateLoginV2 entirely', () async {
+      mockAuthRepository.getDelegatesByPhoneStub = (_) async => const Right([]);
+      final result = await usecase(const LoginParams(
+        phoneNumber: tMobile, password: 'Secret123', mode: LoginMode.staff));
+      expect(mockAuthRepository.loginDelegateCallCount, 0);
+      expect(mockAuthRepository.getDelegatesByPhoneCallCount, 1);
+      result.fold((f) {
+        expect((f as AuthFailure).message, 'رقم الهاتف أو كلمة المرور غير صحيحة');
+      }, (_) => fail('left'));
+    });
+
+    test('auto mode falls through to staff when national ID length is invalid', () async {
+      mockAuthRepository.loginDelegateStub = (_, _) async => const Left(
+        AuthFailure('يجب أن يتكون الرقم القومي من 14 رقمًا', 'invalid_national_id'),
+      );
+      mockAuthRepository.getDelegatesByPhoneStub = (_) async => const Right([]);
+      final result = await usecase(const LoginParams(
+        phoneNumber: tMobile, password: 'Short1', mode: LoginMode.auto));
+      expect(mockAuthRepository.loginDelegateCallCount, 1);
+      expect(mockAuthRepository.getDelegatesByPhoneCallCount, 1);
+      result.fold((f) {
+        expect(f, isA<AuthFailure>());
+        expect((f as AuthFailure).code, 'invalid_credentials');
+      }, (_) => fail('staff path should run after invalid_national_id'));
+    });
+  });
+
+  // TAS-655: the lookup after the password (the signed-in owner) fails: its
+  // own message comes back, the placeholder is never used as a session.
+  test('TAS-655: resolveSignedInStaff passes the lookup failure through', () async {
+    Delegate staff(String uid) => Delegate(
+          uid: uid,
+          firstName: 'Staff',
+          middleName: '',
+          lastName: '',
+          fullName: 'Staff',
+          nationalityID: '__firebase_auth__:staff@example.com',
+          motherName: '',
+          city: '',
+          phoneNumber: '01500000001',
+          gender: DelegateGender.male,
+          position: DelegatePosition.supervisor,
+          birthDate: DateTime(1990, 1, 1),
+          organizationUID: '',
+          organizationName: '',
+          companyUID: '',
+          companyName: '',
+          status: DelegateStatus.active,
+          delegatePublicId: '',
+          allReceiptCodes: const [],
+          createdAt: DateTime(2026, 11, 30),
+          createdBy: '',
+          hasPendingUpdate: false,
+          isDeductedFromCompany: false,
+          isPrinted: false,
+          isProfileComplete: true,
+          numberOfDocuments: 0,
+          paymentAmount: 0,
+          version: 1,
+          documents: const [],
+        );
+    final placeholder = staff('');
+    expect(Login.isPendingStaffProfile(placeholder), isTrue);
+    mockAuthRepository.getDelegatesByPhoneStub = (_) async => const Left(
+          AuthFailure('مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.', 'no_network'),
+        );
+
+    final result = await usecase.resolveSignedInStaff('01500000001', [placeholder]);
+
+    result.fold(
+      (f) => expect((f as AuthFailure).code, 'no_network'),
+      (_) => fail('the placeholder must not become a session'),
+    );
+    expect(mockAuthRepository.getDelegatesByPhoneCallCount, 1);
   });
 }

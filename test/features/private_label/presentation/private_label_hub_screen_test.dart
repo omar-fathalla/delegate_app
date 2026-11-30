@@ -1,6 +1,10 @@
+import 'package:delegate_app/config/theme/app_theme.dart';
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -64,6 +68,7 @@ DelegateModel _createDelegate({
 
 Widget _buildTestApp(Widget child) {
   return MaterialApp(
+      theme: AppTheme.lightTheme(),
     localizationsDelegates: const [
       AppLocalizations.delegate,
       GlobalMaterialLocalizations.delegate,
@@ -110,7 +115,6 @@ void main() {
 
     // Verify Header Banner
     expect(find.text('مركز العلامة الخاصة'), findsOneWidget);
-    expect(find.text('Private Label'), findsWidgets);
 
     // Verify Core Tools and Updated Subtitles
     expect(find.text('Private Label Audit'), findsOneWidget);
@@ -368,7 +372,8 @@ void main() {
     di.sl.registerFactory<PrivateLabelReviewBloc>(() => mockReviewBloc);
 
     try {
-      // 1) UserRole.marketing sees 'Catalog' and can open catalog in read-only mode
+      // 1) UserRole.marketing sees 'الكتالوج' (TAS-270: Arabic, not 'Catalog')
+      // and can open catalog in read-only mode
       await tester.pumpWidget(_buildTestApp(PrivateLabelHubScreen(delegate: branchMarketing)));
       await tester.pump();
       streamController.add(const PrivateLabelPermissions(
@@ -380,7 +385,7 @@ void main() {
       await tester.pump(Duration.zero);
       await tester.pump();
 
-      expect(find.text('Catalog'), findsOneWidget);
+      expect(find.text('الكتالوج'), findsOneWidget);
       expect(
         find.text('صفحة الكتالوج وعرض المنتجات والأسعار المعتمدة'),
         findsOneWidget,

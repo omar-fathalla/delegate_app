@@ -105,55 +105,6 @@ class TogglePermissionRequested extends PhotoPermissionEvent {
   List<Object?> get props => [organizationUID, companyUID, permissionId, isEnabled];
 }
 
-class UploadPhotoRequested extends PhotoPermissionEvent {
-  final String organizationUID;
-  final String companyUID;
-  final String companyName;
-  final int? companyCode;
-  final String permissionId;
-  final String branchId;
-  final String branchName;
-  final String delegateUID;
-  final String delegateName;
-  final File imageFile;
-  final String comment;
-  final double latitude;
-  final double longitude;
-
-  const UploadPhotoRequested({
-    required this.organizationUID,
-    required this.companyUID,
-    this.companyName = '',
-    this.companyCode,
-    required this.permissionId,
-    required this.branchId,
-    required this.branchName,
-    required this.delegateUID,
-    required this.delegateName,
-    required this.imageFile,
-    required this.comment,
-    required this.latitude,
-    required this.longitude,
-  });
-
-  @override
-  List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        companyName,
-        companyCode,
-        permissionId,
-        branchId,
-        branchName,
-        delegateUID,
-        delegateName,
-        imageFile,
-        comment,
-        latitude,
-        longitude,
-      ];
-}
-
 class LoadCapturedPhotosRequested extends PhotoPermissionEvent {
   final String organizationUID;
   final String companyUID;
@@ -182,17 +133,21 @@ class LoadDelegateCapturedPhotosRequested extends PhotoPermissionEvent {
 
 class LoadCompanyCapturedPhotosRequested extends PhotoPermissionEvent {
   final String companyUID;
+
+  /// TAS-73: org-scoped staff (no companyUID) list by organization.
+  final String? organizationUID;
   final String? branchName;
   final int? limit;
 
   const LoadCompanyCapturedPhotosRequested({
     required this.companyUID,
+    this.organizationUID,
     this.branchName,
     this.limit,
   });
 
   @override
-  List<Object?> get props => [companyUID, branchName, limit];
+  List<Object?> get props => [companyUID, organizationUID, branchName, limit];
 }
 
 class DeleteCapturedPhotoRequested extends PhotoPermissionEvent {
@@ -277,6 +232,24 @@ class UpdatePhotoPermissionDatesRequested extends PhotoPermissionEvent {
       ];
 }
 
+/// TAS-537: one photo to send, with the moment it was taken (an instant from
+/// the calibrated clock, stored as `deviceCapturedAt`) and whether its stamp
+/// failed (the original is sent).
+class PhotoShot extends Equatable {
+  final File file;
+  final DateTime capturedAt;
+  final bool watermarkFailed;
+
+  const PhotoShot({
+    required this.file,
+    required this.capturedAt,
+    this.watermarkFailed = false,
+  });
+
+  @override
+  List<Object?> get props => [file.path, capturedAt, watermarkFailed];
+}
+
 class UploadBatchPhotosRequested extends PhotoPermissionEvent {
   final String organizationUID;
   final String companyUID;
@@ -287,10 +260,12 @@ class UploadBatchPhotosRequested extends PhotoPermissionEvent {
   final String branchName;
   final String delegateUID;
   final String delegateName;
-  final List<File> imageFiles;
+  final List<PhotoShot> shots;
   final String comment;
   final double latitude;
   final double longitude;
+
+  List<File> get imageFiles => [for (final s in shots) s.file];
 
   const UploadBatchPhotosRequested({
     required this.organizationUID,
@@ -302,7 +277,7 @@ class UploadBatchPhotosRequested extends PhotoPermissionEvent {
     required this.branchName,
     required this.delegateUID,
     required this.delegateName,
-    required this.imageFiles,
+    required this.shots,
     required this.comment,
     required this.latitude,
     required this.longitude,
@@ -319,7 +294,7 @@ class UploadBatchPhotosRequested extends PhotoPermissionEvent {
         branchName,
         delegateUID,
         delegateName,
-        imageFiles,
+        shots,
         comment,
         latitude,
         longitude,

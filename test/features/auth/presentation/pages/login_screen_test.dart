@@ -1,4 +1,8 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:delegate_app/core/design/widgets/button_group.dart';
+import 'package:delegate_app/features/auth/domain/usecases/login.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
@@ -11,6 +15,7 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/main.dart';
 import 'package:delegate_app/core/services/push_notification_service.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 class MockAuthBloc extends Mock implements AuthBloc {}
 class MockPushNotificationService extends Mock implements PushNotificationService {}
@@ -60,7 +65,7 @@ void main() {
 
   Widget createWidgetUnderTest() {
     return MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),
       home: BlocProvider<AuthBloc>.value(
@@ -75,11 +80,11 @@ void main() {
 
     // Interact with text fields to ensure controllers are active
     await tester.enterText(find.byType(TextFormField).at(0), '1234567890');
-    await tester.enterText(find.byType(TextFormField).at(1), 'password123');
+    await tester.enterText(find.byType(TextFormField).at(1), '29712200201981');
 
     // Verify text is entered
     expect(find.text('1234567890'), findsOneWidget);
-    expect(find.text('password123'), findsOneWidget);
+    expect(find.text('29712200201981'), findsOneWidget);
 
     // Pump another widget to trigger disposal of LoginScreen
     await tester.pumpWidget(const SizedBox());
@@ -92,7 +97,10 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(createWidgetUnderTest());
+    await tester.pumpAndSettle(); // let the sheet entrance animation finish
 
+    await tester.tap(find.byKey(ValueKey('group_item_${LoginMode.staff}')));
+    await tester.pumpAndSettle();
     final passwordFieldFinder = find.byType(TextFormField).at(1);
     
     // Verify initial state: obscured
@@ -107,6 +115,7 @@ void main() {
     expect(visibilityOffIconFinder, findsOneWidget);
 
     // Tap the visibility toggle button (IconButton)
+    await tester.ensureVisible(visibilityOffIconFinder);
     await tester.tap(find.ancestor(
       of: visibilityOffIconFinder,
       matching: find.byType(IconButton),
@@ -147,6 +156,10 @@ void main() {
 
     when(() => mockAuthBloc.add(any())).thenAnswer((_) {});
     await tester.pumpWidget(createWidgetUnderTest());
+    await tester.pumpAndSettle(); // let the sheet entrance animation finish
+    // The previous test may have saved staff mode; pick delegate explicitly.
+    await tester.tap(find.byKey(ValueKey('group_item_${LoginMode.delegate}')));
+    await tester.pumpAndSettle();
 
     final loginButton = find.widgetWithText(FilledButton, 'Login');
     await tester.ensureVisible(loginButton);
@@ -174,5 +187,162 @@ void main() {
     final captured = verify(() => mockAuthBloc.add(captureAny())).captured.single as LoginRequested;
     expect(captured.phoneNumber, '01234567890');
     expect(captured.password, '29712200201981');
+    expect(captured.mode, LoginMode.delegate);
+  });
+
+  // TAS-562: an error that comes back before the submit animation's first
+  // tick (no network: the call fails at once) must still bring the form
+  // back. Before the fix the loader stayed for good.
+  group('submit loader after a fast error (TAS-562)', () {
+    late StreamController<AuthState> states;
+    late AuthState current;
+
+    // How visible the submit loader is (0 = gone, the form is back). The
+    // spinner can stay in the tree at opacity 0, so check the opacity.
+    double loaderOpacity(WidgetTester tester) => tester
+        .widget<FadeTransition>(
+          find.byKey(const ValueKey('login_submit_loader')),
+        )
+        .opacity
+        .value;
+
+    // A timed pump is one frame, and a ticker starts on the frame after it
+    // is asked to, so pump once more before measuring. (No pumpAndSettle:
+    // the spinner's ticker keeps running.)
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    Future<void> tapTryAgain(WidgetTester tester) async {
+      final button = find.widgetWithText(TextButton, 'Try again');
+      expect(button, findsOneWidget, reason: 'the error message is shown');
+      await tester.tap(button);
+      await settle(tester);
+    }
+
+    Future<void> fillAndSubmit(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(ValueKey('group_item_${LoginMode.delegate}')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).at(0), '01500045701');
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        '00000000045701',
+      );
+      final loginButton = find.widgetWithText(FilledButton, 'Login');
+      await tester.ensureVisible(loginButton);
+      await tester.tap(loginButton);
+    }
+
+    setUp(() {
+      states = StreamController<AuthState>.broadcast();
+      current = AuthInitial();
+      when(() => mockAuthBloc.state).thenAnswer((_) => current);
+      when(() => mockAuthBloc.stream).thenAnswer((_) => states.stream);
+    });
+    tearDown(() => states.close());
+
+    void emit(AuthState s) {
+      current = s;
+      states.add(s);
+    }
+
+    testWidgets('no network, error in the same frame as the tap: form comes '
+        'back, and «Try again» sends the login again', (tester) async {
+      var sent = 0;
+      // The bloc answers at once, before any frame is pumped.
+      when(() => mockAuthBloc.add(any())).thenAnswer((_) {
+        sent++;
+        emit(AuthLoading());
+        emit(const AuthError(message: 'no network', code: 'no_network'));
+      });
+      await fillAndSubmit(tester);
+      await settle(tester);
+
+      expect(loaderOpacity(tester), 0, reason: 'the loader is gone');
+      expect(sent, 1);
+      await tapTryAgain(tester);
+      expect(sent, 2, reason: '«Try again» resubmits on a network error');
+      expect(loaderOpacity(tester), 0);
+      expect(find.widgetWithText(TextButton, 'Try again'), findsOneWidget);
+    });
+
+    testWidgets('wrong credentials after the animation started: form comes '
+        'back, and «Try again» only closes the message', (tester) async {
+      var sent = 0;
+      when(() => mockAuthBloc.add(any())).thenAnswer((_) {
+        sent++;
+        emit(AuthLoading());
+      });
+      await fillAndSubmit(tester);
+      await settle(tester);
+      expect(loaderOpacity(tester), greaterThan(0), reason: 'loader shown');
+
+      emit(const AuthError(message: 'bad', code: 'invalid_credentials'));
+      await settle(tester);
+      expect(loaderOpacity(tester), 0);
+      await tapTryAgain(tester);
+      expect(sent, 1, reason: 'the delegate fixes the form first');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.widgetWithText(FilledButton, 'Login').hitTestable(),
+        findsOneWidget,
+        reason: 'the form is back and can be sent again',
+      );
+    });
+
+    // TAS-566: a rate limit must not resend the login (it would burn more
+    // of the same window).
+    testWidgets('rate limited: no «Try again» that sends the login again', (
+      tester,
+    ) async {
+      var sent = 0;
+      when(() => mockAuthBloc.add(any())).thenAnswer((_) {
+        sent++;
+        emit(AuthLoading());
+        emit(const AuthError(message: '', code: 'rate_limited'));
+      });
+      await fillAndSubmit(tester);
+      await settle(tester);
+
+      expect(loaderOpacity(tester), 0);
+      expect(find.widgetWithText(TextButton, 'Try again'), findsNothing);
+      expect(sent, 1, reason: 'no resend inside the rate-limit window');
+    });
+  });
+
+  // TAS-349 (C-06, C-08): the mode switch is the kit's connected ButtonGroup
+  // (keys kept for tests and patrol), and limited fields show a counter.
+  testWidgets('mode switch is a connected ButtonGroup with its keys', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(createWidgetUnderTest());
+    await tester.pumpAndSettle();
+    final group = tester.widget<ButtonGroup<LoginMode>>(
+      find.byKey(const ValueKey('login_mode_switch')),
+    );
+    expect(group.variant, ButtonGroupVariant.connected);
+    expect(find.byKey(ValueKey('group_item_${LoginMode.delegate}')), findsOneWidget);
+    expect(find.byKey(ValueKey('group_item_${LoginMode.staff}')), findsOneWidget);
+  });
+
+  testWidgets('phone and national ID show a character counter', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(createWidgetUnderTest());
+    await tester.pumpAndSettle();
+    expect(find.text('0/11'), findsOneWidget);
+    expect(find.text('0/14'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('login_national_id')), '2971');
+    await tester.pump();
+    expect(find.text('4/14'), findsOneWidget);
   });
 }

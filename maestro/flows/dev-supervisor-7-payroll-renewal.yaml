@@ -1,0 +1,45 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-414 company supervisor journey 7/8: payroll and renewal, view only.
+# Nothing that reaches createSubscriptionCheckout (Paymob) is pressed; the
+# runner checks afterwards that no renewal request was written in this run.
+
+- runFlow:
+    file: ../subflows/resume-staff-journey.yaml
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "مسير الرواتب والعمولات(\\n.*)?"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*مسيرات الرواتب الشهرية[\\s\\S]*Fake Company Alpha[\\s\\S]*"
+    timeout: 60000
+- assertVisible: "[\\s\\S]*Fake Delegate alpha 1[\\s\\S]*"
+- tapOn: "بحث باسم المندوب أو رقم الهاتف[\\s\\S]*"
+- inputText: "alpha 2"
+- hideKeyboard
+- assertVisible: "[\\s\\S]*Fake Delegate alpha 2[\\s\\S]*"
+- tapOn: "رجوع|Back"
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "تجديد المناديب(\\n.*)?"
+# TAS-634: wait on text every banner branch has, not on the dated advance
+# window (and its diacritics, which the app orders shadda-then-fatha):
+# advance and normal both say «الحد الأقصى … مندوبًا في طلب واحد», the free
+# period says «الاشتراك مجاني», and an empty list «لا يوجد مناديب …».
+- extendedWaitUntil:
+    visible: "[\\s\\S]*الحد الأقصى[\\s\\S]*في طلب واحد[\\s\\S]*|[\\s\\S]*الاشتراك مجاني[\\s\\S]*|[\\s\\S]*لا يوجد مناديب بحاجة للتجديد[\\s\\S]*"
+    timeout: 60000
+- tapOn: "رجوع|Back"
+
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "الصور والزيارات الميدانية(\\n.*)?"
+- extendedWaitUntil:
+    visible: "الصور الميدانية"
+    timeout: 60000
+- tapOn: "أذونات التصوير"
+- tapOn: "الصور الميدانية"
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml

@@ -10,6 +10,7 @@ import 'package:delegate_app/features/notifications/domain/usecases/get_unread_c
 import 'package:delegate_app/features/notifications/domain/usecases/mark_all_notifications_read.dart';
 import 'package:delegate_app/features/notifications/domain/usecases/mark_notification_read.dart';
 import 'package:equatable/equatable.dart';
+import 'package:delegate_app/features/notifications/domain/notification_account_cutoff.dart';
 
 part 'notification_event.dart';
 part 'notification_state.dart';
@@ -27,6 +28,7 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
   int _currentUnreadCount = 0;
   String? _currentUserRole;
   DateTime? _currentAccountCreatedAt;
+  int _deleteResultSeq = 0;
 
   NotificationBloc({
     required this.getNotifications,
@@ -44,6 +46,7 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     on<MarkAllAsRead>(_onMarkAllAsRead);
     on<DeleteNotificationRequested>(_onDeleteNotification);
     on<DeleteAllNotificationsRequested>(_onDeleteAllNotifications);
+    on<NotificationDeleteResultShown>(_onDeleteResultShown);
   }
 
   Future<void> _onLoadNotifications(
@@ -75,12 +78,12 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
               return !isAttendance;
             }).toList();
           }
-          if (createdAt != null) {
-            final cutoff = createdAt.subtract(const Duration(minutes: 5));
-            cachedList = cachedList
-                .where((n) => !n.createdAt.isBefore(cutoff))
-                .toList();
-          }
+          cachedList = cachedList
+              .where((n) => !shouldHideNotificationForAccountAge(
+                    notificationCreatedAt: n.createdAt,
+                    sessionCreatedAt: createdAt,
+                  ))
+              .toList();
 
           if (cachedList.isNotEmpty) {
             emit(
@@ -208,12 +211,29 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     );
   }
 
+  NotificationDeleteResult _deleteResult(
+    NotificationDeleteKind kind, {
+    required bool succeeded,
+  }) =>
+      NotificationDeleteResult(
+        id: ++_deleteResultSeq,
+        kind: kind,
+        succeeded: succeeded,
+      );
+
+  // TAS-661: optimistic removal, then the real result. On failure the card
+  // goes back to where it was (and the unread count with it); the outcome is
+  // a one-time field on NotificationLoaded, never a NotificationError.
   Future<void> _onDeleteNotification(
     DeleteNotificationRequested event,
     Emitter<NotificationState> emit,
   ) async {
+    NotificationEntity? removed;
+    var removedAt = -1;
     if (state is NotificationLoaded) {
       final currentList = (state as NotificationLoaded).notifications;
+      removedAt = currentList.indexWhere((n) => n.id == event.notificationId);
+      if (removedAt >= 0) removed = currentList[removedAt];
       final updatedList =
           currentList.where((n) => n.id != event.notificationId).toList();
       emit(
@@ -224,10 +244,39 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
       );
     }
 
-    await deleteNotificationForUser(
+    final result = await deleteNotificationForUser(
       DeleteNotificationForUserParams(
         notificationId: event.notificationId,
         userUid: event.delegateUid,
+      ),
+    );
+
+    final current = state;
+    if (current is! NotificationLoaded) return;
+    result.fold(
+      (_) {
+        final restored = [...current.notifications];
+        if (removed != null && !restored.any((n) => n.id == removed!.id)) {
+          restored.insert(removedAt.clamp(0, restored.length), removed);
+        }
+        emit(
+          current.copyWith(
+            notifications: restored,
+            unreadCount: restored.where((n) => !n.isRead).length,
+            deleteResult: _deleteResult(
+              NotificationDeleteKind.single,
+              succeeded: false,
+            ),
+          ),
+        );
+      },
+      (_) => emit(
+        current.copyWith(
+          deleteResult: _deleteResult(
+            NotificationDeleteKind.single,
+            succeeded: true,
+          ),
+        ),
       ),
     );
   }
@@ -236,18 +285,60 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     DeleteAllNotificationsRequested event,
     Emitter<NotificationState> emit,
   ) async {
+    final before = state is NotificationLoaded ? state as NotificationLoaded : null;
+    final unreadBefore = _currentUnreadCount;
+
     // 1. Instant Optimistic UI Clear (0 ms)
     _currentUnreadCount = 0;
     emit(const NotificationLoaded(notifications: [], unreadCount: 0));
 
     // 2. Perform Firestore soft-deletion
-    await deleteAllNotificationsForUser(
+    final result = await deleteAllNotificationsForUser(
       DeleteAllNotificationsForUserParams(
         notificationIds: event.notificationIds,
         userUid: event.delegateUid,
         phoneNumber: event.phoneNumber,
       ),
     );
+
+    // 3. TAS-661: report the result; on failure put the list back.
+    final current = state is NotificationLoaded
+        ? state as NotificationLoaded
+        : const NotificationLoaded(notifications: [], unreadCount: 0);
+    result.fold(
+      (_) {
+        _currentUnreadCount = unreadBefore;
+        emit(
+          NotificationLoaded(
+            notifications: before?.notifications ?? current.notifications,
+            unreadCount: before?.unreadCount ?? current.unreadCount,
+            deleteResult: _deleteResult(
+              NotificationDeleteKind.all,
+              succeeded: false,
+            ),
+          ),
+        );
+      },
+      (_) => emit(
+        current.copyWith(
+          deleteResult: _deleteResult(
+            NotificationDeleteKind.all,
+            succeeded: true,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _onDeleteResultShown(
+    NotificationDeleteResultShown event,
+    Emitter<NotificationState> emit,
+  ) {
+    final current = state;
+    if (current is NotificationLoaded &&
+        current.deleteResult?.id == event.resultId) {
+      emit(current.copyWith());
+    }
   }
 
   @override

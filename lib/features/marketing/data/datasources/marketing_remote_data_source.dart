@@ -1,15 +1,29 @@
+import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart' show storedPhotoPath;
+import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
+import 'package:delegate_app/features/marketing/data/datasources/branch_attendance_query.dart';
 import 'package:delegate_app/features/marketing/data/services/delegate_profile_cache.dart';
 import 'package:delegate_app/features/marketing/data/services/real_test_metrics.dart';
+import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 
 abstract class MarketingRemoteDataSource {
+  /// Emits once each time today's attendance for [branchNames] changes on the
+  /// server (TAS-260). The first snapshot of each query is skipped: it is the
+  /// data the screen already loaded. Replaces the 30-second polling timer.
+  Stream<void> watchTodayAttendanceChanges({
+    required List<String> branchNames,
+    required String organizationId,
+    DateTime? date,
+  });
+
   Future<List<Map<String, dynamic>>> getCompanies(String organizationUID);
 
   /// Get companies with pagination
@@ -74,12 +88,52 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   final FirebaseFirestore firestore;
   final DelegateProfileCache? profileCache;
 
+  /// TAS-484: [marketingCompanyScope] of the signed-in user (null = chain).
+  final String? Function()? companyScope;
+
   MarketingRemoteDataSourceImpl({
     required this.firestore,
     this.profileCache,
+    this.companyScope,
   });
 
+  /// TAS-484: a company-bound account queries its own company only; another
+  /// company is blocked (empty list) instead of a permission-denied query.
+  String? get _scope {
+    final s = companyScope?.call()?.trim();
+    return s == null || s.isEmpty ? null : s;
+  }
+
+  DelegateQueryTarget _delegateTarget(String? companyUID) =>
+      DelegateQueryTarget.resolve(
+        requested: companyUID,
+        scope: companyScope?.call(),
+      );
+
   /// التطبيع الموحد لأسماء الفروع لمنع أي فقدان في السجلات بسبب الهمزات والمسافات
+  /// TAS-335: the favorites' branch ids (from the session branch catalog) and
+  /// name terms, grouped into `branchId in … OR branchName in …` chunks. If
+  /// the catalog can't be loaded, the plan falls back to names only.
+  Future<BranchAttendancePlan> _branchAttendancePlan(List<String> branchNames) async {
+    var catalog = const <({String id, String name})>[];
+    try {
+      final docs = await BranchesSessionCache.load(firestore);
+      catalog = [
+        for (final d in docs)
+          (
+            id: d.id,
+            name: (d.data()['branchName'] as String?) ??
+                (d.data()['name'] as String?) ??
+                (d.data()['title'] as String?) ??
+                '',
+          ),
+      ];
+    } catch (e) {
+      debugPrint('branch attendance: catalog unavailable, names only: $e');
+    }
+    return BranchAttendancePlan.build(branchNames, catalog);
+  }
+
   static String normalizeBranchName(String name) {
     return name
         .trim()
@@ -107,18 +161,24 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     String organizationUID,
   ) async {
     try {
-      final snapshot = await firestore
+      final companiesRef = firestore
           .collection('organizations')
           .doc(organizationUID)
-          .collection('companies')
-          .getResilient(forceServer: true);
-
-      // Get list of companies with their data, deduplicated by uid
+          .collection('companies');
       final seenIds = <String>{};
       final companies = <Map<String, dynamic>>[];
-      for (final doc in snapshot.docs) {
-        if (seenIds.add(doc.id)) {
-          companies.add({'uid': doc.id, ...doc.data()});
+      // TAS-484: a company-bound account reads its own company doc only.
+      final scope = _scope;
+      if (scope != null) {
+        final own = await companiesRef.doc(scope).get();
+        if (own.exists) companies.add({'uid': own.id, ...?own.data()});
+      } else {
+        final snapshot = await companiesRef.getResilient(forceServer: true);
+        // Get list of companies with their data, deduplicated by uid
+        for (final doc in snapshot.docs) {
+          if (seenIds.add(doc.id)) {
+            companies.add({'uid': doc.id, ...doc.data()});
+          }
         }
       }
 
@@ -162,6 +222,26 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     int limit = 20,
   }) async {
     try {
+      // TAS-484: a company-bound account sees one page with its own company.
+      final scoped = _scope;
+      if (scoped != null) {
+        if (lastDocument != null) {
+          return {'companies': const [], 'hasMore': false, 'lastDocument': null};
+        }
+        final own = await firestore
+            .collection('organizations')
+            .doc(organizationUID)
+            .collection('companies')
+            .doc(scoped)
+            .get();
+        return {
+          'companies': [
+            if (own.exists) {'uid': own.id, ...?own.data()},
+          ],
+          'hasMore': false,
+          'lastDocument': null,
+        };
+      }
       // Build query with pagination
       Query query = firestore
           .collection('organizations')
@@ -233,6 +313,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     String? companyUID,
   ) async {
     try {
+      final target = _delegateTarget(companyUID);
+      if (target.blocked) return const [];
+      companyUID = target.companyUID;
       if (companyUID != null) {
         final snapshot = await firestore
             .collection('organizations')
@@ -267,6 +350,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     String organizationUID,
     String? companyUID,
   ) {
+    final target = _delegateTarget(companyUID);
+    if (target.blocked) return Stream.value(const []);
+    companyUID = target.companyUID;
     final Query<Map<String, dynamic>> query = companyUID != null
         ? firestore
             .collection('organizations')
@@ -292,10 +378,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   @override
   Future<List<Map<String, dynamic>>> getBranches() async {
     try {
-      final snapshot = await firestore
-          .collection('branches')
-          .getResilient(forceServer: true);
-      final list = snapshot.docs
+      final docs = await BranchesSessionCache.load(firestore);
+      final list = docs
           .map((doc) {
             final data = doc.data();
             final name = (data['branchName'] as String?) ??
@@ -338,6 +422,64 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   }
 
   @override
+  Stream<void> watchTodayAttendanceChanges({
+    required List<String> branchNames,
+    required String organizationId,
+    DateTime? date,
+  }) {
+    if (branchNames.isEmpty) return const Stream<void>.empty();
+    final target = date ?? DateTime.now();
+    final start = DateTime(target.year, target.month, target.day);
+    final end = start.add(const Duration(days: 1));
+    final orgId = attendanceQueryOrgId(organizationId);
+    final controller = StreamController<void>();
+    final subs = <StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>[];
+    var cancelled = false;
+    controller.onListen = () async {
+      final plan = await _branchAttendancePlan(branchNames);
+      if (cancelled) return;
+      void listenChunk(Filter filter, Filter? fallback) {
+        var first = true;
+        subs.add(firestore
+            .collection(kAttendanceCollection)
+            .where('organizationId', isEqualTo: orgId)
+            .where(filter)
+            .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+            .where('timestamp', isLessThan: Timestamp.fromDate(end))
+            .limit(2000)
+            .snapshots()
+            .listen((snap) {
+          if (first) {
+            first = false;
+            return;
+          }
+          if (snap.metadata.hasPendingWrites) return;
+          if (snap.docChanges.isEmpty) return;
+          if (!controller.isClosed) controller.add(null);
+        }, onError: (Object e) {
+          debugPrint('watchTodayAttendanceChanges: $e');
+          // branchId index not built yet: listen by name only.
+          if (fallback != null && !cancelled && isMissingIndexError(e)) {
+            listenChunk(fallback, null);
+          }
+        }));
+      }
+
+      for (final chunk in plan.chunks) {
+        listenChunk(chunk.filter, chunk.branchIds.isEmpty ? null : chunk.namesOnlyFilter);
+      }
+    };
+    controller.onCancel = () async {
+      cancelled = true;
+      for (final s in subs) {
+        await s.cancel();
+      }
+      subs.clear();
+    };
+    return controller.stream;
+  }
+
+  @override
   Future<Map<String, List<Map<String, dynamic>>>> getTodayAttendanceForBranches({
     required List<String> branchNames,
     required String organizationId,
@@ -352,52 +494,16 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       final todayEnd = todayStart.add(const Duration(days: 1));
 
       // ── Step 1: جلب سجلات الحضور مع تطبيع أسماء الفروع والاستعلام الموثوق ──
-      final Set<String> queryBranchTerms = {};
-      final Map<String, String> normalizedToBranch = {};
-
-      for (final b in branchNames) {
-        final trimmed = b.trim();
-        if (trimmed.isEmpty) continue;
-        normalizedToBranch[normalizeBranchName(trimmed)] = b;
-        queryBranchTerms.add(trimmed);
-
-        // إضافة أشكال الحروف المختلفة (الهمزات، التاء المربوطة، الياء/الألف المقصورة) لضمان عدم سقوط أي سجل في whereIn
-        final withoutHamza = trimmed.replaceAll(RegExp(r'[أإآ]'), 'ا');
-        queryBranchTerms.add(withoutHamza);
-        final withAlifHamza = trimmed.replaceAll('ا', 'أ');
-        queryBranchTerms.add(withAlifHamza);
-        final withTa = trimmed.replaceAll('ه', 'ة');
-        queryBranchTerms.add(withTa);
-        final withHa = trimmed.replaceAll('ة', 'ه');
-        queryBranchTerms.add(withHa);
-        final withYa = trimmed.replaceAll('ى', 'ي');
-        queryBranchTerms.add(withYa);
-      }
-
-      final queryBranchList = queryBranchTerms.toList();
-      // Firestore caps (filter clauses * whereIn size) at 100. With
-      // organizationId + branchName + timestamp>= + timestamp< (=4), max whereIn is 25.
-      const branchWhereInChunkSize = 20;
-      final branchChunks = <List<String>>[];
-      for (var i = 0; i < queryBranchList.length; i += branchWhereInChunkSize) {
-        branchChunks.add(
-          queryBranchList.sublist(
-            i,
-            (i + branchWhereInChunkSize > queryBranchList.length)
-                ? queryBranchList.length
-                : i + branchWhereInChunkSize,
-          ),
-        );
-      }
+      // TAS-335: match by branchId (spelling-proof) OR by name (legacy logs
+      // without branchId), one Filter.or per chunk, de-duplicated by doc id.
+      final plan = await _branchAttendancePlan(branchNames);
+      final branchChunks = plan.chunks;
 
       // attendance_logs writes use `organizationId` (see AttendanceRemoteDataSource).
       // Bound the query by org + branchName variants + today's local calendar day
       // (device TZ; production users are Africa/Cairo) + a hard limit so we never
       // download the full historical collection.
-      String queryOrgId = organizationId.trim();
-      if (queryOrgId.isEmpty) {
-        queryOrgId = 'PiioBFgxaHAeuRdjlDgj'; // Fathalla Market default
-      }
+      final queryOrgId = attendanceQueryOrgId(organizationId);
       final todayStartTs = Timestamp.fromDate(todayStart);
       final todayEndTs = Timestamp.fromDate(todayEnd);
       // Favorites UIs are typically << this; guards runaway orgs / bad data.
@@ -405,17 +511,30 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
 
       final List<QueryDocumentSnapshot<Map<String, dynamic>>> todayDocs = [];
       final attSw = Stopwatch()..start();
+      Future<QuerySnapshot<Map<String, dynamic>>> runChunk(Filter filter) => firestore
+          .collection(kAttendanceCollection)
+          .where('organizationId', isEqualTo: queryOrgId)
+          .where(filter)
+          .where('timestamp', isGreaterThanOrEqualTo: todayStartTs)
+          .where('timestamp', isLessThan: todayEndTs)
+          .limit(todayAttendanceQueryLimit)
+          .getResilient(forceServer: true);
       for (final chunk in branchChunks) {
-        final snap = await firestore
-            .collection(kAttendanceCollection)
-            .where('organizationId', isEqualTo: queryOrgId)
-            .where('branchName', whereIn: chunk)
-            .where('timestamp', isGreaterThanOrEqualTo: todayStartTs)
-            .where('timestamp', isLessThan: todayEndTs)
-            .limit(todayAttendanceQueryLimit)
-            .getResilient(forceServer: true);
-        todayDocs.addAll(snap.docs);
+        try {
+          todayDocs.addAll((await runChunk(chunk.filter)).docs);
+        } on FirebaseException catch (e) {
+          // The branchId index isn't built yet (e.g. right after a release):
+          // keep the screen working with the name-only query.
+          final namesOnly = chunk.namesOnlyFilter;
+          if (!isMissingIndexError(e) || namesOnly == null) rethrow;
+          debugPrint('branch attendance: branchId index missing, names only');
+          todayDocs.addAll((await runChunk(namesOnly)).docs);
+        }
       }
+      final uniqueDocs = dedupeAttendanceDocs(todayDocs);
+      todayDocs
+        ..clear()
+        ..addAll(uniqueDocs);
       attSw.stop();
       if (RealTestMetrics.enabled) {
         RealTestMetrics.attendanceQueryMs = attSw.elapsedMilliseconds;
@@ -433,8 +552,7 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       for (final doc in todayDocs) {
         final data = doc.data();
         final type = data['type'] as String? ?? '';
-        final rawBranch = data['branchName'] as String? ?? '';
-        final branch = normalizedToBranch[normalizeBranchName(rawBranch)] ?? rawBranch;
+        final branch = plan.favoriteFor(data) ?? (data['branchName'] as String? ?? '');
         if (!checkInsByBranch.containsKey(branch)) continue;
 
         if (type == 'check_in') {
@@ -505,8 +623,7 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         final type = data['type'] as String? ?? '';
         if (type != 'check_out') continue;
 
-        final rawBranch = data['branchName'] as String? ?? '';
-        final branch = normalizedToBranch[normalizeBranchName(rawBranch)] ?? rawBranch;
+        final branch = plan.favoriteFor(data) ?? (data['branchName'] as String? ?? '');
         final delegateId = data['delegateId'] as String? ??
             data['userId'] as String? ??
             '';
@@ -732,13 +849,11 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             record['organizationId'] = effectiveRecordOrg;
             record['imageUrl'] = photoUrl;
             record['personalPhotoURL'] = photoUrl;
-            record['supervisorPhone'] =
-                delegateData['supervisorPhone'] ?? rawCheckIn['supervisorPhone'];
-            record['supervisorName'] =
-                delegateData['supervisorName'] ?? rawCheckIn['supervisorName'];
-            record['createdBy'] =
-                delegateData['createdBy'] ?? rawCheckIn['createdBy'];
-            record['delegateData'] = delegateData;
+            // TAS-656: no supervisor phone / name in the branch record;
+            // marketing does not contact the supervisor (TAS-612).
+            record['delegateData'] = Map<String, dynamic>.of(delegateData)
+              ..remove('supervisorPhone')
+              ..remove('supervisorName');
             // Photo optional — incomplete only when name/phone/company missing.
             record['profileIncomplete'] = !hasName ||
                 phone.isEmpty ||
@@ -1034,8 +1149,52 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   }
 
 
-  /// Batch-fetch company display names with whereIn(documentId) chunks + in-memory cache.
+  /// Session memo of company display names (TAS-231, from PR #188).
+  /// The branch screen reloads on every live attendance change, and each
+  /// reload used to re-read the same company docs. Names are near-static, so
+  /// each id is read at most once per [companyNameTtl] per Firestore
+  /// instance and organization.
+  static final Map<String, ({String name, DateTime at})> _sessionCompanyNames =
+      {};
+  static const Duration companyNameTtl = Duration(hours: 6);
+
+  @visibleForTesting
+  static void debugClearCompanyNameCache() => _sessionCompanyNames.clear();
+
   Future<void> _fillCompanyNameCache({
+    required String organizationId,
+    required Iterable<String> companyIds,
+    required Map<String, String> companyNameCache,
+  }) async {
+    final now = DateTime.now();
+    final scope = '${identityHashCode(firestore)}|$organizationId';
+    final toFetch = <String>[];
+    for (final id in companyIds.toSet()) {
+      if (id.isEmpty) continue;
+      if (companyNameCache[id]?.isNotEmpty ?? false) continue;
+      final hit = _sessionCompanyNames['$scope|$id'];
+      if (hit != null && now.difference(hit.at) < companyNameTtl) {
+        companyNameCache[id] = hit.name;
+      } else {
+        toFetch.add(id);
+      }
+    }
+    if (toFetch.isEmpty) return;
+    await _fillCompanyNameCacheNetwork(
+      organizationId: organizationId,
+      companyIds: toFetch,
+      companyNameCache: companyNameCache,
+    );
+    for (final id in toFetch) {
+      final name = companyNameCache[id];
+      if (name != null && name.isNotEmpty) {
+        _sessionCompanyNames['$scope|$id'] = (name: name, at: now);
+      }
+    }
+  }
+
+  /// Batch-fetch company display names with whereIn(documentId) chunks.
+  Future<void> _fillCompanyNameCacheNetwork({
     required String organizationId,
     required Iterable<String> companyIds,
     required Map<String, String> companyNameCache,
@@ -1149,6 +1308,10 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       }
     }
 
+    // TAS-331: only a Storage path stored (no URL).
+    final storedPath = storedPhotoPath(data);
+    if (storedPath.isNotEmpty) return storedPath;
+
     // 3. من كائن personalPhoto
     final photoObj = data['personalPhoto'];
     if (photoObj is Map) {
@@ -1167,3 +1330,26 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
 
 
 
+
+
+/// Fathalla Market default when the marketing user has no organization.
+String attendanceQueryOrgId(String organizationId) {
+  final id = organizationId.trim();
+  return id.isEmpty ? 'PiioBFgxaHAeuRdjlDgj' : id;
+}
+
+/// Branch name spellings sent to `whereIn` (hamza, taa marbuta, alef maqsura
+/// variants), so no attendance record is missed.
+Set<String> branchQueryTerms(List<String> branchNames) => {
+      for (final b in branchNames) ...branchNameSpellings(b),
+    };
+
+/// Firestore caps (filter clauses * whereIn size) at 100. With
+/// organizationId + branchName + timestamp>= + timestamp< (=4), max whereIn
+/// is 25; chunks of 20 keep a margin.
+List<List<String>> branchQueryChunks(List<String> terms, {int size = 20}) {
+  return [
+    for (var i = 0; i < terms.length; i += size)
+      terms.sublist(i, i + size > terms.length ? terms.length : i + size),
+  ];
+}

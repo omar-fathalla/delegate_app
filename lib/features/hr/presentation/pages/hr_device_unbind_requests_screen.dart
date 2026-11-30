@@ -1,20 +1,34 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/features/hr/presentation/device_unbind_labels.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_colors.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 /// شاشة إدارة واعتماد طلبات فك وربط أجهزة المناديب لمسؤولي الموارد البشرية (HR)
 class HRDeviceUnbindRequestsScreen extends StatefulWidget {
   final Delegate hrDelegate;
   final bool showAppBar;
 
+  /// Firestore for the requests list. Null uses the default instance; tests
+  /// pass a fake one.
+  final FirebaseFirestore? firestore;
+
   const HRDeviceUnbindRequestsScreen({
     super.key,
     required this.hrDelegate,
     this.showAppBar = true,
+    this.firestore,
   });
 
   @override
@@ -39,7 +53,8 @@ class _HRDeviceUnbindRequestsScreenState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    Query<Map<String, dynamic>> query = FirebaseFirestore.instance
+    Query<Map<String, dynamic>> query =
+        (widget.firestore ?? FirebaseFirestore.instance)
         .collection('device_unbind_requests')
         .where('companyUID', isEqualTo: widget.hrDelegate.companyUID);
 
@@ -52,20 +67,17 @@ class _HRDeviceUnbindRequestsScreenState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     'طلبات فك وربط الأجهزة',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      fontSize: 14.5,
-                      letterSpacing: -0.2,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     widget.hrDelegate.companyName,
-                    style: TextStyle(
-                      fontSize: 11,
+                    style: HrFont.labelSmallOf(context)?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
@@ -172,7 +184,7 @@ class _HRDeviceUnbindRequestsScreenState
                           : 'لا توجد طلبات معلقة',
                       icon: Icons.hourglass_top_rounded,
                       color: pendingCount > 0
-                          ? const Color(0xFFD97706)
+                          ? HrStatusColors.of(context).warning
                           : colorScheme.outline,
                       colorScheme: colorScheme,
                       theme: theme,
@@ -184,7 +196,7 @@ class _HRDeviceUnbindRequestsScreenState
                       value: '$approvedCount',
                       subtitle: 'تمت الموافقة وفك الربط',
                       icon: Icons.check_circle_rounded,
-                      color: const Color(0xFF2E7D32),
+                      color: HrStatusColors.of(context).success,
                       colorScheme: colorScheme,
                       theme: theme,
                     );
@@ -196,7 +208,7 @@ class _HRDeviceUnbindRequestsScreenState
                       subtitle: 'تم رفض طلب الفك',
                       icon: Icons.cancel_outlined,
                       color: rejectedCount > 0
-                          ? const Color(0xFFC62828)
+                          ? HrStatusColors.of(context).danger
                           : colorScheme.outline,
                       colorScheme: colorScheme,
                       theme: theme,
@@ -265,14 +277,12 @@ class _HRDeviceUnbindRequestsScreenState
                     onChanged: (val) =>
                         setState(() => _searchQuery = val.trim()),
                     textAlignVertical: TextAlignVertical.center,
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurface,
                     ),
                     decoration: InputDecoration(
                       hintText: 'بحث باسم المندوب أو الهاتف أو نوع الجهاز...',
-                      hintStyle: TextStyle(
-                        fontSize: 12,
+                      hintStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant
                             .withValues(alpha: 0.7),
                       ),
@@ -298,21 +308,21 @@ class _HRDeviceUnbindRequestsScreenState
                       ),
                       isDense: true,
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(HrRadius.pill),
                         borderSide: BorderSide(
                           color:
                               colorScheme.outlineVariant.withValues(alpha: 0.35),
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(HrRadius.pill),
                         borderSide: BorderSide(
                           color:
                               colorScheme.outlineVariant.withValues(alpha: 0.35),
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(HrRadius.pill),
                         borderSide:
                             BorderSide(color: colorScheme.primary, width: 1.5),
                       ),
@@ -400,7 +410,7 @@ class _HRDeviceUnbindRequestsScreenState
     IconData statusIcon;
 
     if (status == 'approved') {
-      statusColor = const Color(0xFF2E7D32);
+      statusColor = HrStatusColors.of(context).success;
       statusLabel = 'معتمد';
       statusIcon = Icons.check_circle_rounded;
     } else if (status == 'rejected') {
@@ -412,7 +422,7 @@ class _HRDeviceUnbindRequestsScreenState
       statusLabel = 'تم الربط';
       statusIcon = Icons.phonelink_lock_rounded;
     } else {
-      statusColor = const Color(0xFFE65100);
+      statusColor = HrStatusColors.of(context).warning;
       statusLabel = 'قيد المراجعة';
       statusIcon = Icons.hourglass_top_rounded;
     }
@@ -421,13 +431,9 @@ class _HRDeviceUnbindRequestsScreenState
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: status == 'pending'
-              ? statusColor.withValues(alpha: 0.4)
-              : colorScheme.outlineVariant.withValues(alpha: 0.6),
-          width: status == 'pending' ? 1.5 : 1.0,
-        ),
+        borderRadius: BorderRadius.circular(HrRadius.card),
+        // TAS-603: the status shows in its pill; the border stays neutral.
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       color: colorScheme.surface,
       child: Padding(
@@ -478,7 +484,7 @@ class _HRDeviceUnbindRequestsScreenState
                   ),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(HrRadius.card),
                     border: Border.all(
                       color: statusColor.withValues(alpha: 0.3),
                     ),
@@ -490,9 +496,8 @@ class _HRDeviceUnbindRequestsScreenState
                       const SizedBox(width: 4),
                       Text(
                         statusLabel,
-                        style: TextStyle(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: statusColor,
-                          fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -512,7 +517,7 @@ class _HRDeviceUnbindRequestsScreenState
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerHighest
                     .withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(HrRadius.card),
               ),
               child: Column(
                 children: [
@@ -526,16 +531,14 @@ class _HRDeviceUnbindRequestsScreenState
                       const SizedBox(width: 6),
                       Text(
                         'الجهاز الحالي المقترن: ',
-                        style: TextStyle(
-                          fontSize: 11.5,
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                       Expanded(
                         child: Text(
                           boundDevice,
-                          style: const TextStyle(
-                            fontSize: 12,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -554,16 +557,14 @@ class _HRDeviceUnbindRequestsScreenState
                       const SizedBox(width: 6),
                       Text(
                         'الجهاز الجديد المطلوب: ',
-                        style: TextStyle(
-                          fontSize: 11.5,
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                       Expanded(
                         child: Text(
                           reqDevice,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.primary,
                           ),
@@ -587,12 +588,11 @@ class _HRDeviceUnbindRequestsScreenState
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerHighest
                       .withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(HrRadius.chip),
                 ),
                 child: Text(
                   'سبب الطلب: $reason',
-                  style: TextStyle(
-                    fontSize: 11.5,
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -609,15 +609,14 @@ class _HRDeviceUnbindRequestsScreenState
                 ),
                 decoration: BoxDecoration(
                   color: colorScheme.errorContainer.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(HrRadius.chip),
                   border: Border.all(
                     color: colorScheme.error.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Text(
                   'سبب الرفض: $rejectReason',
-                  style: TextStyle(
-                    fontSize: 11.5,
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     color: colorScheme.error,
                     fontWeight: FontWeight.w600,
                   ),
@@ -631,8 +630,7 @@ class _HRDeviceUnbindRequestsScreenState
                 alignment: AlignmentDirectional.centerEnd,
                 child: Text(
                   'تاريخ الطلب: $reqDateStr',
-                  style: TextStyle(
-                    fontSize: 11,
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     color: colorScheme.outline,
                   ),
                 ),
@@ -640,26 +638,27 @@ class _HRDeviceUnbindRequestsScreenState
             ],
 
             // Action Buttons for Pending Requests
-            if (status == 'pending') ...[
+            if (status == 'pending' && WebRuntimePolicy.isWeb) ...[
+              // Web (TAS-154): theme buttons at their own width, at the
+              // card's end. Mobile keeps the full-width pair below.
+              const SizedBox(height: 12),
+              _buildWebActions(req),
+            ] else if (status == 'pending') ...[
               const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: colorScheme.error,
-                        side: BorderSide(
-                          color: colorScheme.error.withValues(alpha: 0.5),
-                        ),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(HrRadius.chip),
                         ),
                       ),
                       onPressed: () => _rejectRequest(req),
                       icon: const Icon(Icons.close_rounded, size: 18),
                       label: const Text(
-                        'رفض الطلب',
+                        DeviceUnbindLabels.reject,
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -669,17 +668,15 @@ class _HRDeviceUnbindRequestsScreenState
                     flex: 2,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2E7D32),
-                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(HrRadius.chip),
                         ),
                       ),
                       onPressed: () => _approveRequest(req),
                       icon: const Icon(Icons.check_circle_rounded, size: 18),
                       label: const Text(
-                        'اعتماد وفك الارتباط',
+                        DeviceUnbindLabels.approve,
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -703,165 +700,32 @@ class _HRDeviceUnbindRequestsScreenState
     final compId = requestData['companyUID']?.toString() ??
         widget.hrDelegate.companyUID;
 
-    final isMobile = MediaQuery.of(context).size.width <= 768;
-
-    Widget buildContent(BuildContext ctx) {
-      final theme = Theme.of(ctx);
-      final colorScheme = theme.colorScheme;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (isMobile) ...[
-            Center(
-              child: Container(
-                width: 38,
-                height: 4.5,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(3),
-                ),
+    // TAS-603: one M3 confirmation (C-27): AlertDialog with text buttons,
+    // the confirm named after its result. HR web keeps its adaptive sheet.
+    final bool? confirm = WebRuntimePolicy.isWeb
+        ? await _confirmApproveWeb(delegateName)
+        : await showTashilDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              icon: const Icon(Icons.phonelink_erase_rounded),
+              title: const Text(DeviceUnbindLabels.approveTitle),
+              content: Text(
+                'هل تريد الموافقة على طلب فك ارتباط جهاز "$delegateName"؟\n\n'
+                'سيتم إلغاء قفل الجهاز القديم فوراً، وإشعار المندوب ليتمكن من الدخول من جهازه الجديد واعتماده تلقائياً.',
               ),
-            ),
-          ],
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2E7D32).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text(DeviceUnbindLabels.cancel),
                 ),
-                child: const Icon(
-                  Icons.check_circle_outline_rounded,
-                  color: Color(0xFF2E7D32),
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'تأكيد فك الارتباط',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'هل تريد الموافقة على طلب فك ارتباط جهاز "$delegateName"؟\n\n'
-            'سيتم إلغاء قفل الجهاز القديم فوراً، وإشعار المندوب ليتمكن من الدخول من جهازه الجديد واعتماده تلقائياً.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 20),
-          // Connected Action Button Group
-          Container(
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => Navigator.pop(ctx, false),
-                      child: Center(
-                        child: Text(
-                          'إلغاء',
-                          style: TextStyle(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Material(
-                    color: const Color(0xFF2E7D32),
-                    child: InkWell(
-                      onTap: () => Navigator.pop(ctx, true),
-                      child: const Center(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.check_circle_rounded, size: 18, color: Colors.white),
-                            SizedBox(width: 6),
-                            Text(
-                              'اعتماد وفك الارتباط',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                TextButton(
+                  key: const ValueKey('device_unbind_confirm_approve'),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text(DeviceUnbindLabels.approve),
                 ),
               ],
             ),
-          ),
-        ],
-      );
-    }
-
-    final bool? confirm;
-    if (isMobile) {
-      confirm = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        builder: (ctx) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            20 + MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: buildContent(ctx),
-        ),
-      );
-    } else {
-      confirm = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: buildContent(ctx),
-            ),
-          ),
-        ),
-      );
-    }
+          );
 
     if (confirm != true || !mounted) return;
 
@@ -878,18 +742,11 @@ class _HRDeviceUnbindRequestsScreenState
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح'),
-            backgroundColor: const Color(0xFF2E7D32),
-          ),
-        );
+        showTashilSnackBar(context, 'تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ أثناء فك الارتباط: $e')),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء فك الارتباط: $e');
       }
     }
   }
@@ -901,176 +758,41 @@ class _HRDeviceUnbindRequestsScreenState
         requestData['delegateName']?.toString() ?? 'المندوب';
 
     final reasonController = TextEditingController();
-    final isMobile = MediaQuery.of(context).size.width <= 768;
-
-    Widget buildContent(BuildContext ctx) {
-      final theme = Theme.of(ctx);
-      final colorScheme = theme.colorScheme;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (isMobile) ...[
-            Center(
-              child: Container(
-                width: 38,
-                height: 4.5,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-          ],
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: colorScheme.error.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  Icons.cancel_outlined,
-                  color: colorScheme.error,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'رفض طلب فك الارتباط',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'هل أنت متأكد من رفض طلب المندوب "$delegateName"؟',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: reasonController,
-            decoration: InputDecoration(
-              labelText: 'سبب الرفض (اختياري)',
-              hintText: 'مثال: يرجى مراجعة إدارة الفرع أولاً...',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              filled: true,
-              fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-            ),
-            maxLines: 2,
-          ),
-          const SizedBox(height: 20),
-          // Connected Action Button Group
-          Container(
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => Navigator.pop(ctx, false),
-                      child: Center(
-                        child: Text(
-                          'إلغاء',
-                          style: TextStyle(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
+    final bool? confirm = WebRuntimePolicy.isWeb
+        ? await _confirmRejectWeb(delegateName, reasonController)
+        : await showTashilDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              icon: const Icon(Icons.block_rounded),
+              title: const Text(DeviceUnbindLabels.rejectTitle),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('هل تريد رفض طلب المندوب "$delegateName"؟'),
+                  const SizedBox(height: TashilSpacing.md),
+                  TextField(
+                    controller: reasonController,
+                    decoration: const InputDecoration(
+                      labelText: 'سبب الرفض (اختياري)',
                     ),
+                    maxLines: 2,
                   ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text(DeviceUnbindLabels.cancel),
                 ),
-                VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                ),
-                Expanded(
-                  child: Material(
-                    color: colorScheme.error,
-                    child: InkWell(
-                      onTap: () => Navigator.pop(ctx, true),
-                      child: const Center(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.close_rounded, size: 18, color: Colors.white),
-                            SizedBox(width: 6),
-                            Text(
-                              'تأكيد الرفض',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                TextButton(
+                  key: const ValueKey('device_unbind_confirm_reject'),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text(DeviceUnbindLabels.confirmReject),
                 ),
               ],
             ),
-          ),
-        ],
-      );
-    }
-
-    final bool? confirm;
-    if (isMobile) {
-      confirm = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        builder: (ctx) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            20 + MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: buildContent(ctx),
-        ),
-      );
-    } else {
-      confirm = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: buildContent(ctx),
-            ),
-          ),
-        ),
-      );
-    }
+          );
 
     if (confirm != true || !mounted) return;
 
@@ -1086,21 +808,127 @@ class _HRDeviceUnbindRequestsScreenState
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم رفض طلب فك ارتباط جهاز "$delegateName"'),
-          ),
-        );
+        showTashilSnackBar(context, 'تم رفض طلب فك ارتباط جهاز "$delegateName"');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ أثناء رفض الطلب: $e')),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء رفض الطلب: $e');
       }
     } finally {
       reasonController.dispose();
     }
+  }
+
+  /// Approve and reject buttons of a pending request on web (TAS-154):
+  /// theme [FilledButton] and [OutlinedButton] at their own width, at the
+  /// card's end, with the shared labels (TAS-153).
+  Widget _buildWebActions(Map<String, dynamic> req) {
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.end,
+        children: [
+          OutlinedButton.icon(
+            key: const ValueKey('device_unbind_reject'),
+            onPressed: () => _rejectRequest(req),
+            icon: const Icon(Icons.close_rounded, size: 18),
+            label: const Text(DeviceUnbindLabels.reject),
+          ),
+          FilledButton.icon(
+            key: const ValueKey('device_unbind_approve'),
+            onPressed: () => _approveRequest(req),
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text(DeviceUnbindLabels.approve),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Web approve confirmation in the shared HR dialog (bottom sheet on a
+  /// narrow window).
+  Future<bool?> _confirmApproveWeb(String delegateName) {
+    return showHrAdaptiveSheet<bool>(
+      context: context,
+      title: DeviceUnbindLabels.approveTitle,
+      builder: (ctx) => Text(
+        'هل تريد الموافقة على طلب فك ارتباط جهاز "$delegateName"؟\n\n'
+        'سيتم إلغاء قفل الجهاز القديم، وإشعار المندوب ليتمكن من الدخول من جهازه الجديد.',
+        style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+              height: 1.5,
+            ),
+      ),
+      actions: (ctx) => [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text(DeviceUnbindLabels.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('device_unbind_confirm_approve'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text(DeviceUnbindLabels.approve),
+        ),
+      ],
+    );
+  }
+
+  /// Web reject confirmation with an optional reason, in the shared HR
+  /// dialog (bottom sheet on a narrow window).
+  Future<bool?> _confirmRejectWeb(
+    String delegateName,
+    TextEditingController reasonController,
+  ) {
+    return showHrAdaptiveSheet<bool>(
+      context: context,
+      title: DeviceUnbindLabels.rejectTitle,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'هل تريد رفض طلب المندوب "$delegateName"؟',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonController,
+              decoration: InputDecoration(
+                labelText: 'سبب الرفض (اختياري)',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(HrRadius.card),
+                ),
+              ),
+              maxLines: 2,
+            ),
+          ],
+        );
+      },
+      actions: (ctx) {
+        final colorScheme = Theme.of(ctx).colorScheme;
+        return [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(DeviceUnbindLabels.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('device_unbind_confirm_reject'),
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(DeviceUnbindLabels.confirmReject),
+          ),
+        ];
+      },
+    );
   }
 
   Widget _buildFilterCard({
@@ -1114,6 +942,13 @@ class _HRDeviceUnbindRequestsScreenState
     required ThemeData theme,
   }) {
     final isSelected = _selectedStatusFilter == statusKey;
+    // TAS-154 (web), TAS-603 (mobile): the selected stat card uses the
+    // primary container everywhere; a status colour never tints the card.
+    final web = HrSelectedCardColors.of(colorScheme);
+    final selectedBg = web.background;
+    final selectedAccent = web.accent;
+    final selectedFg = web.foreground;
+    final selectedOnAccent = web.onAccent;
 
     return InkWell(
       onTap: () {
@@ -1121,25 +956,23 @@ class _HRDeviceUnbindRequestsScreenState
           _selectedStatusFilter = statusKey;
         });
       },
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(HrRadius.card),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+        duration: AppMotionDurations.short4,
+        curve: AppMotionCurves.standardDefaultEffects,
         decoration: BoxDecoration(
-          color: isSelected
-              ? color.withValues(alpha: 0.08)
-              : colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
+          color: isSelected ? selectedBg : colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(HrRadius.card),
           border: Border.all(
             color: isSelected
-                ? color
+                ? selectedAccent
                 : colorScheme.outlineVariant.withValues(alpha: 0.35),
             width: isSelected ? 2.0 : 1.0,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: color.withValues(alpha: 0.12),
+                    color: selectedAccent.withValues(alpha: 0.12),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -1157,11 +990,12 @@ class _HRDeviceUnbindRequestsScreenState
                 Flexible(
                   child: Text(
                     title,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight:
                           isSelected ? FontWeight.bold : FontWeight.w600,
-                      color: isSelected ? color : colorScheme.onSurfaceVariant,
+                      color: isSelected
+                          ? selectedFg
+                          : colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1170,13 +1004,14 @@ class _HRDeviceUnbindRequestsScreenState
                 Container(
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
-                    color: isSelected ? color : color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    // TAS-384: icons on cards are primary / onPrimary.
+                    color: selectedAccent,
+                    borderRadius: BorderRadius.circular(HrRadius.chip),
                   ),
                   child: Icon(
                     isSelected ? Icons.check_rounded : icon,
                     size: 15,
-                    color: isSelected ? Colors.white : color,
+                    color: selectedOnAccent,
                   ),
                 ),
               ],
@@ -1184,19 +1019,17 @@ class _HRDeviceUnbindRequestsScreenState
             const SizedBox(height: 6),
             Text(
               value,
-              style: TextStyle(
-                fontSize: 20,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: isSelected ? color : colorScheme.onSurface,
+                color: isSelected ? selectedFg : colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: TextStyle(
-                fontSize: 10.5,
+              style: HrFont.labelSmallOf(context)?.copyWith(
                 color: isSelected
-                    ? color.withValues(alpha: 0.85)
+                    ? selectedFg.withValues(alpha: 0.85)
                     : colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
               ),
               maxLines: 1,

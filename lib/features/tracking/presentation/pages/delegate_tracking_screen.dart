@@ -1,12 +1,24 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/services/branch_display_cache.dart';
+import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
+import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../profile/domain/entities/delegate.dart';
 import '../../data/services/delegate_tracking_service.dart';
 import '../../domain/entities/delegate_tracking_session.dart';
+import '../../domain/utils/live_tracking_active_filter.dart';
 import '../widgets/delegate_tracking_table.dart';
+import '../widgets/live_tracking_load_error.dart';
 import '../widgets/tracking_live_map_view.dart';
 import '../widgets/tracking_stats_overview.dart';
 import '../../../../core/widgets/tashil_button_group.dart';
@@ -16,11 +28,22 @@ class DelegateTrackingScreen extends StatefulWidget {
   final bool initialMapView;
   final bool showAppBar;
 
+  /// The tab inside the HR web shell (TAS-148). Takes effect on web only:
+  /// the shell's top-bar refresh is the page's only refresh, the map opens
+  /// on the company's branches, and the list uses the HR web styles.
+  /// Mobile and other roles leave it false.
+  final bool hrWebShell;
+
+  /// Test seam; defaults to the real service.
+  final DelegateTrackingService? trackingService;
+
   const DelegateTrackingScreen({
     super.key,
     required this.adminDelegate,
     this.initialMapView = false,
     this.showAppBar = true,
+    this.hrWebShell = false,
+    @visibleForTesting this.trackingService,
   });
 
   @override
@@ -39,17 +62,40 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
   late bool _isMapView;
   bool _isBulkUpdating = false;
   String? _selectedDelegateId;
+  int _streamGeneration = 0;
+
+  /// Injectable clock for tests (Cairo "today" filtering).
+  DateTime Function() now = DateTime.now;
+
+  /// HR web shell: the shell's header bridge that runs this page's reload.
+  HrWebHeaderBridge? _headerBridge;
+
+  bool get _hrWeb => widget.hrWebShell && WebRuntimePolicy.isWeb;
 
   @override
   void initState() {
     super.initState();
     _isMapView = widget.initialMapView;
-    _trackingService = DelegateTrackingService();
+    _trackingService = widget.trackingService ?? DelegateTrackingService();
     _populateInitialData();
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hrWeb) return;
+    final next = context
+        .getInheritedWidgetOfExactType<HrWebHeaderBridgeScope>()
+        ?.notifier;
+    if (identical(next, _headerBridge)) return;
+    _headerBridge?.releasePageReload(kHrTabTracking, _populateInitialData);
+    _headerBridge = next;
+    _headerBridge?.attachPageReload(kHrTabTracking, _populateInitialData);
+  }
+
+  @override
   void dispose() {
+    _headerBridge?.releasePageReload(kHrTabTracking, _populateInitialData);
     _searchController.dispose();
     super.dispose();
   }
@@ -71,8 +117,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         );
         delegatesResult.fold(
           (_) {},
-          (delegates) {
-            for (final d in delegates) {
+          (page) {
+            for (final d in page.delegates) {
               final rawFull = d.fullName.trim();
               final combined = '${d.firstName} ${d.lastName}'.trim();
               final effective = rawFull.isNotEmpty ? rawFull : combined;
@@ -82,13 +128,15 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               if (d.phoneNumber.trim().isNotEmpty) {
                 _delegatePhonesMap[d.uid] = d.phoneNumber.trim();
               }
-              if (d.personalPhotoUrl != null && d.personalPhotoUrl!.isNotEmpty) {
-                _delegatePhotosMap[d.uid] = d.personalPhotoUrl!;
+              if ((d.personalPhotoForCopy ?? "").isNotEmpty) {
+                _delegatePhotosMap[d.uid] = d.personalPhotoForCopy!;
               }
             }
           },
         );
-      } catch (_) {}
+      } catch (e, st) {
+        debugPrint('LiveTracking: failed loading company delegates: $e\n$st');
+      }
 
       // 2. البحث المباشر في Firestore للتأكيد
       try {
@@ -122,7 +170,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             }
           }
         }
-      } catch (_) {}
+      } catch (e, st) {
+        debugPrint('LiveTracking: failed loading nested delegates: $e\n$st');
+      }
 
       if (mounted) setState(() {});
 
@@ -131,8 +181,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         companyId: widget.adminDelegate.companyUID,
         organizationId: widget.adminDelegate.organizationUID,
       );
-    } catch (e) {
-      debugPrint('Error populating tracking data: $e');
+    } catch (e, st) {
+      debugPrint('LiveTracking: error populating tracking data: $e\n$st');
     } finally {
       if (mounted) setState(() => _isSyncing = false);
     }
@@ -300,7 +350,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       appBar: widget.showAppBar
           ? AppBar(
         title: Text(
-          'Live Tracking',
+          AppLocalizations.of(context)!.liveTrackingTitle,
           style: textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: colorScheme.onSurface,
@@ -345,19 +395,37 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         ],
       )
           : null,
-      body: StreamBuilder<List<DelegateTrackingSession>>(
-        stream: _trackingService.streamTrackingSessions(
+      // TAS-231: one listener per scope (and per retry generation). Creating
+      // the stream in build() re-subscribed, and re-read every session doc,
+      // on each setState (search, filters, map/table toggle).
+      body: KeyedStreamBuilder<List<DelegateTrackingSession>>(
+        key: ValueKey('live_tracking_stream_$_streamGeneration'),
+        streamKey: (companyId, orgId, _streamGeneration),
+        create: () => _trackingService.streamTrackingSessions(
           companyId: companyId.isNotEmpty ? companyId : null,
           organizationId: companyId.isEmpty ? orgId : null,
         ),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            debugPrint(
+              'LiveTracking: stream error: ${snapshot.error}\n${snapshot.stackTrace}',
+            );
+            return LiveTrackingLoadError(
+              error: snapshot.error,
+              onRetry: () {
+                setState(() => _streamGeneration++);
+                _populateInitialData();
+              },
+            );
+          }
+
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
 
           final rawSessions = snapshot.data ?? [];
-          final allSessions = rawSessions.map((s) {
+          final enrichedSessions = rawSessions.map((s) {
             final realName = _delegateNamesMap[s.delegateId];
             final realPhone = _delegatePhonesMap[s.delegateId];
             final realPhoto = _delegatePhotosMap[s.delegateId];
@@ -386,9 +454,14 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               avatarUrl: effectivePhoto,
             );
           }).toList();
+          // Only currently checked-in delegates (today, Africa/Cairo).
+          final allSessions = LiveTrackingActiveFilter.filterActive(
+            enrichedSessions,
+            now: now(),
+          );
           final filteredSessions = _filterSessions(allSessions);
 
-          // حساب الإحصائيات الحية
+          // حساب الإحصائيات الحية (على القائمة المفلترة فقط)
           final totalCount = allSessions.length;
           final activeTrackingCount =
               allSessions.where((s) => s.isTrackingEnabled).length;
@@ -407,6 +480,11 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
 
           final Widget content;
           if (_isMapView) {
+            // HR web: draw the company's branches (from its own tracking
+            // sessions, any day) so the map never opens on a blank Cairo.
+            final mapBranches = _hrWeb
+                ? TrackingMapBranch.fromSessions(rawSessions)
+                : const <TrackingMapBranch>[];
             content = TrackingLiveMapView(
               sessions: filteredSessions,
               initialSelectedDelegateId: _selectedDelegateId,
@@ -414,6 +492,12 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                 _handleToggleTracking(session, !session.isTrackingEnabled);
               },
               onRefresh: _populateInitialData,
+              showRefreshControls: !_hrWeb,
+              branches: mapBranches,
+              emptyMapTitle: _hrWeb ? _emptyMapTitle(allSessions) : null,
+              emptyMapMessage: _hrWeb
+                  ? _emptyMapMessage(allSessions, mapBranches)
+                  : null,
             );
           } else {
             content = RefreshIndicator(
@@ -554,56 +638,14 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.all(24.0),
-                        child: Container(
-                          padding: const EdgeInsetsDirectional.all(24.0),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              CircleAvatar(
-                                radius: 36,
-                                backgroundColor: colorScheme.primaryContainer
-                                    .withValues(alpha: 0.35),
-                                child: Icon(
-                                  Icons.radar_rounded,
-                                  size: 40,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                allSessions.isEmpty
-                                    ? 'لا يوجد مناديب مسجلين حضور في الفروع اليوم'
-                                    : 'لا توجد نتائج مطابقة لخيارات الفلترة الحالية',
-                                style: textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onSurface,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                allSessions.isEmpty
-                                    ? 'عند تسجيل أي مندوب لحضوره في الفرع، سيظهر تلقائياً هنا لتتمكن من تفعيل التتبع المباشر.'
-                                    : 'جرّب البحث باسم آخر أو تغيير خيارات الفلترة المحددة.',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
+                      child: EmptyState(
+                        icon: Icons.radar_rounded,
+                        title: allSessions.isEmpty
+                            ? 'لا يوجد مناديب مسجلين حضور في الفروع اليوم'
+                            : 'لا توجد نتائج مطابقة لخيارات الفلترة الحالية',
+                        message: allSessions.isEmpty
+                            ? 'عند تسجيل أي مندوب لحضوره في الفرع، سيظهر تلقائياً هنا لتتمكن من تفعيل التتبع المباشر.'
+                            : 'جرّب البحث باسم آخر أو تغيير خيارات الفلترة المحددة.',
                       ),
                     ),
                   )
@@ -645,6 +687,20 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           );
         }
 
+        if (!widget.showAppBar && _hrWeb) {
+          return Column(
+            children: [
+              _buildHrWebTopBar(
+                context: context,
+                totalCount: totalCount,
+                insideCount: insideCount,
+                outsideCount: outsideCount,
+              ),
+              Expanded(child: content),
+            ],
+          );
+        }
+
         if (!widget.showAppBar) {
           return Column(
             children: [
@@ -674,8 +730,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         controller: _searchController,
         onChanged: (val) => setState(() => _searchQuery = val.trim()),
         textAlignVertical: TextAlignVertical.center,
-        style: TextStyle(
-          fontSize: 13,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
           color: colorScheme.onSurface,
         ),
         decoration: InputDecoration(
@@ -683,8 +738,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
           hintText: 'بحث باسم المندوب أو الفرع أو الهاتف...',
-          hintStyle: TextStyle(
-            fontSize: 12.5,
+          hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           ),
           prefixIcon: Icon(
@@ -742,12 +796,12 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       case 'inside':
         currentLabel = 'داخل النطاق ($insideCount)';
         currentIcon = Icons.check_circle_outline_rounded;
-        currentIconColor = const Color(0xFF2E7D32);
+        currentIconColor = TashilSemanticColors.of(context).success;
         break;
       case 'outside':
         currentLabel = 'خارج النطاق ($outsideCount)';
         currentIcon = Icons.warning_amber_rounded;
-        currentIconColor = const Color(0xFFEF6C00);
+        currentIconColor = TashilSemanticColors.of(context).warning;
         break;
       case 'offline':
         currentLabel = 'غير متصل ($offlineCount)';
@@ -810,7 +864,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                 icon: Icons.check_circle_outline_rounded,
                 isSelected: _selectedStatusFilter == 'inside',
                 colorScheme: colorScheme,
-                accentColor: const Color(0xFF2E7D32),
+                accentColor: TashilSemanticColors.of(context).success,
               ),
               _buildM3MenuItem(
                 value: 'outside',
@@ -819,7 +873,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                 icon: Icons.warning_amber_rounded,
                 isSelected: _selectedStatusFilter == 'outside',
                 colorScheme: colorScheme,
-                accentColor: const Color(0xFFC65102),
+                accentColor: TashilSemanticColors.of(context).warning,
               ),
               _buildM3MenuItem(
                 value: 'offline',
@@ -848,8 +902,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   Expanded(
                     child: Text(
                       currentLabel,
-                      style: TextStyle(
-                        fontSize: 12.5,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
@@ -876,7 +929,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     required Set<String> branches,
   }) {
     final currentLabel =
-        _selectedBranch == 'all' ? 'جميع الفروع' : _selectedBranch;
+        _selectedBranch == 'all' ? 'جميع الفروع' : BranchDisplayCache.instance.displayName(_selectedBranch);
 
     return LayoutBuilder(
       builder: (context, menuConstraints) {
@@ -906,7 +959,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               final isSelected = _selectedBranch == b;
               return _buildM3MenuItem(
                 value: b,
-                label: b == 'all' ? 'جميع الفروع' : b,
+                label: b == 'all' ? 'جميع الفروع' : BranchDisplayCache.instance.displayName(b),
                 count: null,
                 icon: Icons.storefront_rounded,
                 isSelected: isSelected,
@@ -935,8 +988,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   Expanded(
                     child: Text(
                       currentLabel,
-                      style: TextStyle(
-                        fontSize: 12.5,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
@@ -997,8 +1049,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               : const Icon(Icons.power_settings_new_rounded, size: 18),
           label: Text(
             'إيقاف التتبع للجميع ($totalCount)',
-            style: const TextStyle(
-              fontSize: 12.5,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -1033,8 +1084,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             : const Icon(Icons.radar_rounded, size: 18),
         label: Text(
           'تفعيل التتبع للجميع ($totalCount)',
-          style: const TextStyle(
-            fontSize: 12.5,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -1068,8 +1118,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: 13,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 color: isSelected ? colorScheme.primary : colorScheme.onSurface,
               ),
@@ -1086,8 +1135,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               ),
               child: Text(
                 '$count',
-                style: TextStyle(
-                  fontSize: 11,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: isSelected
                       ? colorScheme.primary
@@ -1106,6 +1154,108 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           else
             const SizedBox(width: 18),
         ],
+      ),
+    );
+  }
+
+  String _emptyMapTitle(List<DelegateTrackingSession> allSessions) =>
+      allSessions.isEmpty
+          ? 'لا يوجد مناديب حاضرون الآن'
+          : 'لا توجد نتائج مطابقة للفلترة الحالية';
+
+  String _emptyMapMessage(
+    List<DelegateTrackingSession> allSessions,
+    List<TrackingMapBranch> branches,
+  ) {
+    if (allSessions.isNotEmpty) {
+      return 'غيّر البحث أو الفلترة لعرض المناديب على الخريطة.';
+    }
+    return branches.isEmpty
+        ? 'سيظهر المناديب على الخريطة عند تسجيل حضورهم.'
+        : 'تظهر فروع الشركة على الخريطة، وسيظهر المناديب عند تسجيل حضورهم.';
+  }
+
+  /// HR web shell bar: view switch and live status only. The shell's top
+  /// bar owns the refresh.
+  Widget _buildHrWebTopBar({
+    required BuildContext context,
+    required int totalCount,
+    required int insideCount,
+    required int outsideCount,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('tracking_hr_web_bar'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(color: colorScheme.outlineVariant),
+        ),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 40,
+              child: SegmentedButton<bool>(
+                key: const ValueKey('tracking_view_switch'),
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  visualDensity: VisualDensity.standard,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: const Size(0, 40),
+                ),
+                segments: [
+                  const ButtonSegment<bool>(
+                    value: true,
+                    label: Text('الخريطة الحية'),
+                    icon: Icon(Icons.map_outlined),
+                  ),
+                  ButtonSegment<bool>(
+                    value: false,
+                    label: Text('قائمة تفصيلية ($totalCount)'),
+                    icon: const Icon(Icons.view_list_outlined),
+                  ),
+                ],
+                selected: {_isMapView},
+                onSelectionChanged: (selection) {
+                  final val = selection.first;
+                  setState(() {
+                    if (!val) _selectedDelegateId = null;
+                    _isMapView = val;
+                  });
+                },
+              ),
+            ),
+            if (totalCount > 0) ...[
+              const SizedBox(width: 12),
+              HrStatusChip(
+                label: '$insideCount داخل النطاق',
+                tone: HrStatusTone.success,
+              ),
+              if (outsideCount > 0) ...[
+                const SizedBox(width: 8),
+                HrStatusChip(
+                  label: '$outsideCount خارج النطاق',
+                  tone: HrStatusTone.warning,
+                  icon: Icons.warning_amber_rounded,
+                ),
+              ],
+            ],
+            if (_isSyncing || _isBulkUpdating) ...[
+              const SizedBox(width: 12),
+              const SizedBox(
+                key: ValueKey('tracking_syncing'),
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -1167,37 +1317,17 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           const SizedBox(width: 10),
           // Live status chips
           if (totalCount > 0) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFF2E7D32).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '🟢 $insideCount داخل',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2E7D32),
-                ),
-              ),
+            SummaryLabel(
+              '$insideCount داخل',
+              container: TashilSemanticColors.of(context).successContainer,
+              onContainer: TashilSemanticColors.of(context).onSuccessContainer,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: TashilSpacing.xs),
             if (outsideCount > 0)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFC65102).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '🟠 $outsideCount خارج',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFFC65102),
-                  ),
-                ),
+              SummaryLabel(
+                '$outsideCount خارج',
+                container: TashilSemanticColors.of(context).warningContainer,
+                onContainer: TashilSemanticColors.of(context).onWarningContainer,
               ),
             const SizedBox(width: 10),
           ],

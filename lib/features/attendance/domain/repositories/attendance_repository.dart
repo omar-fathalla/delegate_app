@@ -12,10 +12,13 @@ abstract class AttendanceRepository {
     required String organizationId,
     required String deviceInfo,
     String? branchName,
+    String? branchId,
+    String? branchOrganizationUID,
     String? delegateName,
     String? phoneNumber,
     String? companyName,
     String? personalPhotoURL,
+    Map<String, dynamic>? qrProof,
   });
   Future<Either<Failure, Attendance>> checkOut(
     String attendanceId,
@@ -39,6 +42,14 @@ abstract class AttendanceRepository {
     dynamic lastDoc,
   });
 
+  /// All sessions whose check-in falls in [month], across all organizations.
+  Future<Either<Failure, List<Attendance>>> getHistoryForMonth(
+    String userId, {
+    required DateTime month,
+    String? nationalityID,
+    String? phoneNumber,
+  });
+
   /// Finds the active attendance session (no checkOutTime) for the delegate.
   Future<Either<Failure, Attendance?>> findActiveAttendance(
     String userId,
@@ -46,7 +57,9 @@ abstract class AttendanceRepository {
   );
 
   /// Synchronizes offline attendance records with the remote server.
-  Future<Either<Failure, void>> syncPendingAttendance();
+  /// TAS-363: sends the attendance [userId] saved on the phone without
+  /// network (nothing to do without a user).
+  Future<Either<Failure, void>> syncPendingAttendance({String? userId});
 
   /// Saves or updates a branch with its geofence data.
   Future<Either<Failure, void>> saveBranch({
@@ -54,5 +67,7 @@ abstract class AttendanceRepository {
     required double latitude,
     required double longitude,
     required double geofenceRadius,
+    String? branchId,
+    String? organizationUID,
   });
 }

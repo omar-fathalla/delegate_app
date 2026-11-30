@@ -1,0 +1,13 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-414: the company supervisor logs in once per run (file 1). Files 2-7
+# keep the session (no clearState, «Log in at most once per account per
+# smoke run», docs/DEV_ENVIRONMENT.md) and only log in again if the session
+# was lost (file run alone).
+- launchApp
+- runFlow:
+    when:
+      visible: "تسجيل الدخول"
+    file: login-staff.yaml
+- runFlow:
+    file: wait-for-main-menu-button.yaml

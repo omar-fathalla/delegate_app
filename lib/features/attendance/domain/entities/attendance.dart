@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
+import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:equatable/equatable.dart';
 
 class Attendance extends Equatable {
@@ -10,6 +12,8 @@ class Attendance extends Equatable {
   final double? longitude;
   final String? imageUrl;
   final String? branchName;
+  final String? branchId;
+  final String? branchOrganizationUID;
   final bool isSynced;
   final DateTime? localCheckInTime;
   final DateTime? localCheckOutTime;
@@ -26,6 +30,8 @@ class Attendance extends Equatable {
     this.longitude,
     this.imageUrl,
     this.branchName,
+    this.branchId,
+    this.branchOrganizationUID,
     this.isSynced = true,
     this.localCheckInTime,
     this.localCheckOutTime,
@@ -33,21 +39,36 @@ class Attendance extends Equatable {
     this.autoCheckOutReason,
   });
 
-  /// ما إذا كانت هذه الجلسة قد أغلقت تلقائياً (سواء مسجلة كإغلاق تلقائي أو مر عليها أكثر من 9 ساعات)
+  /// ما إذا كانت هذه الجلسة قد أغلقت تلقائياً (سواء مسجلة كإغلاق تلقائي أو مر عليها أكثر من 11.5 ساعة)
   bool get isEffectiveAutoCheckOut =>
       isAutoCheckOut ||
       (checkOutTime == null &&
-          DateTime.now().difference(checkInTime) >= const Duration(hours: 9));
+          DateTime.now().difference(checkInTime) >= kAttendanceAutoCloseAfter);
 
-  /// وقت الانصراف الفعلي: الانصراف المسجل يدوياً، أو بعد 9 ساعات من الحضور إذا أغلقت تلقائياً
-  DateTime? get effectiveCheckOutTime =>
-      checkOutTime ??
-      (isEffectiveAutoCheckOut
-          ? checkInTime.add(const Duration(hours: 9))
-          : null);
+  /// TAS-362: جلسة منسية (من تاريخ بداية القاعدة): ساعاتها صفر لحد ما الـ HR
+  /// يسجل الانصراف. الانصراف الأوتوماتيك (من التطبيق القديم أو السيرفر)
+  /// بيتعامل نفس المعاملة.
+  bool get isMissingCheckOut => MissingCheckOutRule.isUnpaid(
+        checkIn: checkInTime,
+        checkOut: isAutoCheckOut ? null : checkOutTime,
+        flagged: isAutoCheckOut,
+        now: DateTime.now(),
+      );
 
-  /// ما إذا كانت الجلسة نشطة حالياً (حاضر الآن ولم تنته وردية الـ 9 ساعات بعد)
-  bool get isActive => checkOutTime == null && !isEffectiveAutoCheckOut;
+  /// وقت الانصراف الفعلي: الانصراف المسجل يدوياً، أو بعد 11.5 ساعة من الحضور إذا أغلقت تلقائياً
+  DateTime? get effectiveCheckOutTime {
+    if (isMissingCheckOut) return null;
+    return checkOutTime ??
+        (isEffectiveAutoCheckOut ? checkInTime.add(kAttendanceAutoCloseAfter) : null);
+  }
+
+  /// TAS-575: «أُغلق تلقائيًا (11.5 س)» (label وأيقونة) للجلسة اللي اتقفلت
+  /// فعلاً بعد 11.5 ساعة بس، مش للجلسة المنسية اللي محسوبة صفر.
+  bool get showsAutoClosedBadge => isEffectiveAutoCheckOut && !isMissingCheckOut;
+
+  /// ما إذا كانت الجلسة نشطة حالياً (حاضر الآن ولم تنته وردية الـ 11.5 ساعة بعد)
+  bool get isActive =>
+      checkOutTime == null && !isEffectiveAutoCheckOut && !isMissingCheckOut;
 
   @override
   List<Object?> get props => [
@@ -60,6 +81,8 @@ class Attendance extends Equatable {
     longitude,
     imageUrl,
     branchName,
+    branchId,
+    branchOrganizationUID,
     isSynced,
     localCheckInTime,
     localCheckOutTime,

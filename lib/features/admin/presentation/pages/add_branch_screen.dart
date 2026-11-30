@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -14,8 +14,10 @@ import '../../../../core/services/google_places_service.dart';
 import '../../data/models/branch_model.dart';
 import '../bloc/branch_bloc.dart';
 import '../widgets/fullscreen_map_picker_dialog.dart';
+import 'package:delegate_app/core/utils/google_maps_loader.dart';
 import 'branch_details_screen.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class AddBranchScreen extends StatelessWidget {
   final bool showAppBar;
   final String? initialOrganizationUID;
@@ -71,6 +73,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
   String? _orgValidationError;
   List<Map<String, dynamic>> _organizations = [];
   bool _isLoadingOrgs = true;
+  String? _organizationsLoadError;
 
   LatLng? _selectedActionPoint;
   bool _isLocating = false;
@@ -113,6 +116,10 @@ class _AddBranchViewState extends State<_AddBranchView> {
   }
 
   Future<void> _loadOrganizations() async {
+    setState(() {
+      _isLoadingOrgs = true;
+      _organizationsLoadError = null;
+    });
     try {
       final snapshot = await FirebaseFirestore.instance
           .collection('organizations')
@@ -135,6 +142,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       setState(() {
         _organizations = orgs;
         _isLoadingOrgs = false;
+        _organizationsLoadError = null;
 
         if (_selectedOrgUID != null) {
           final found = _organizations.firstWhere(
@@ -146,9 +154,14 @@ class _AddBranchViewState extends State<_AddBranchView> {
           }
         }
       });
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('AddBranchScreen: _loadOrganizations failed: $e\n$st');
       if (mounted) {
-        setState(() => _isLoadingOrgs = false);
+        setState(() {
+          _isLoadingOrgs = false;
+          _organizationsLoadError =
+              'فشل في تحميل المنظمات. يرجى المحاولة مرة أخرى.';
+        });
       }
     }
   }
@@ -502,9 +515,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر العثور على موقع: $clean')),
-        );
+        showTashilSnackBar(context, 'تعذر العثور على موقع: $clean');
       }
     } finally {
       if (mounted) {
@@ -527,13 +538,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.locationServicesDisabled,
-              ),
-            ),
-          );
+          showTashilSnackBar(context, AppLocalizations.of(context)!.locationServicesDisabled);
         }
         return;
       }
@@ -543,13 +548,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AppLocalizations.of(context)!.locationPermissionDenied,
-                ),
-              ),
-            );
+            showTashilSnackBar(context, AppLocalizations.of(context)!.locationPermissionDenied);
           }
           return;
         }
@@ -557,13 +556,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
 
       if (permission == LocationPermission.deniedForever) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.locationPermissionDenied,
-              ),
-            ),
-          );
+          showTashilSnackBar(context, AppLocalizations.of(context)!.locationPermissionDenied);
         }
         return;
       }
@@ -597,11 +590,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.errorFetchingLocation),
-          ),
-        );
+        showTashilSnackBar(context, AppLocalizations.of(context)!.errorFetchingLocation);
       }
     } finally {
       if (mounted) {
@@ -617,22 +606,14 @@ class _AddBranchViewState extends State<_AddBranchView> {
       setState(() {
         _orgValidationError = 'يرجى اختيار المنظمة أولاً';
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يرجى اختيار المنظمة أولاً'),
-        ),
-      );
+      showTashilSnackBar(context, 'يرجى اختيار المنظمة أولاً');
       return;
     }
 
     if (!_formKey.currentState!.validate()) return;
 
     if (_selectedActionPoint == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.pleaseSelectLocation),
-        ),
-      );
+      showTashilSnackBar(context, AppLocalizations.of(context)!.pleaseSelectLocation);
       return;
     }
 
@@ -663,9 +644,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
     return BlocConsumer<BranchBloc, BranchState>(
       listener: (context, state) {
         if (state is BranchActionSuccess) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.branchAddedSuccessfully)));
+          showTashilSnackBar(context, l10n.branchAddedSuccessfully);
           final branchModel = state.branch is BranchModel
               ? state.branch as BranchModel
               : BranchModel(
@@ -683,9 +662,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
             ),
           );
         } else if (state is BranchUpdateSuccess) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.branchUpdatedSuccessfully)));
+          showTashilSnackBar(context, l10n.branchUpdatedSuccessfully);
           final branchModel = state.branch is BranchModel
               ? state.branch as BranchModel
               : BranchModel(
@@ -699,9 +676,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                 );
           Navigator.of(context).pop(branchModel);
         } else if (state is BranchError) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.message)));
+          showTashilSnackBar(context, state.message);
         }
       },
       builder: (context, state) {
@@ -733,6 +708,38 @@ class _AddBranchViewState extends State<_AddBranchView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_organizationsLoadError != null) ...[
+                      Material(
+                        color: colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.error_outline_rounded,
+                                color: colorScheme.onErrorContainer,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _organizationsLoadError!,
+                                  style: TextStyle(
+                                    color: colorScheme.onErrorContainer,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _loadOrganizations,
+                                child: const Text('إعادة المحاولة'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     // Organization Selection Field
                     FormField<String>(
                       initialValue: _selectedOrgUID,
@@ -1228,75 +1235,77 @@ class _AddBranchViewState extends State<_AddBranchView> {
       },
       child: Stack(
         children: [
-          GoogleMap(
-            initialCameraPosition: CameraPosition(
-              target: _selectedActionPoint ?? _initialLocation,
-              zoom: 16,
-            ),
-            gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-              Factory<OneSequenceGestureRecognizer>(
-                () => EagerGestureRecognizer(),
+          GoogleMapsReadyGate(
+            child: GoogleMap(
+              initialCameraPosition: CameraPosition(
+                target: _selectedActionPoint ?? _initialLocation,
+                zoom: 16,
               ),
-            },
-            scrollGesturesEnabled: true,
-            zoomGesturesEnabled: true,
-            rotateGesturesEnabled: true,
-            tiltGesturesEnabled: true,
-            myLocationEnabled: true,
-            myLocationButtonEnabled: false,
-            zoomControlsEnabled: false,
-            mapToolbarEnabled: false,
-            compassEnabled: true,
-            onMapCreated: (controller) {
-              _mapController = controller;
-              if (!_isMapReady) {
-                setState(() => _isMapReady = true);
-              }
-              if (widget.branchToEdit != null && _selectedActionPoint != null) {
-                controller.animateCamera(
-                  CameraUpdate.newCameraPosition(
-                    CameraPosition(
-                      target: _selectedActionPoint!,
-                      zoom: 16.5,
-                    ),
-                  ),
-                );
-              }
-            },
-            onTap: (LatLng position) {
-              setState(() {
-                _selectedActionPoint = position;
-              });
-            },
-            markers: _selectedActionPoint != null
-                ? {
-                    Marker(
-                      markerId: const MarkerId('branch_location'),
-                      position: _selectedActionPoint!,
-                      draggable: true,
-                      icon: BitmapDescriptor.defaultMarkerWithHue(
-                        BitmapDescriptor.hueViolet,
+              gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+                Factory<OneSequenceGestureRecognizer>(
+                  () => EagerGestureRecognizer(),
+                ),
+              },
+              scrollGesturesEnabled: true,
+              zoomGesturesEnabled: true,
+              rotateGesturesEnabled: true,
+              tiltGesturesEnabled: true,
+              myLocationEnabled: true,
+              myLocationButtonEnabled: false,
+              zoomControlsEnabled: false,
+              mapToolbarEnabled: false,
+              compassEnabled: true,
+              onMapCreated: (controller) {
+                _mapController = controller;
+                if (!_isMapReady) {
+                  setState(() => _isMapReady = true);
+                }
+                if (widget.branchToEdit != null && _selectedActionPoint != null) {
+                  controller.animateCamera(
+                    CameraUpdate.newCameraPosition(
+                      CameraPosition(
+                        target: _selectedActionPoint!,
+                        zoom: 16.5,
                       ),
-                      onDragEnd: (newPosition) {
-                        setState(() {
-                          _selectedActionPoint = newPosition;
-                        });
-                      },
                     ),
-                  }
-                : {},
-            circles: _selectedActionPoint != null
-                ? {
-                    Circle(
-                      circleId: const CircleId('geofence_area'),
-                      center: _selectedActionPoint!,
-                      radius: radius,
-                      fillColor: colorScheme.primary.withValues(alpha: 0.22),
-                      strokeColor: colorScheme.primary.withValues(alpha: 0.65),
-                      strokeWidth: 2,
-                    ),
-                  }
-                : {},
+                  );
+                }
+              },
+              onTap: (LatLng position) {
+                setState(() {
+                  _selectedActionPoint = position;
+                });
+              },
+              markers: _selectedActionPoint != null
+                  ? {
+                      Marker(
+                        markerId: const MarkerId('branch_location'),
+                        position: _selectedActionPoint!,
+                        draggable: true,
+                        icon: BitmapDescriptor.defaultMarkerWithHue(
+                          BitmapDescriptor.hueViolet,
+                        ),
+                        onDragEnd: (newPosition) {
+                          setState(() {
+                            _selectedActionPoint = newPosition;
+                          });
+                        },
+                      ),
+                    }
+                  : {},
+              circles: _selectedActionPoint != null
+                  ? {
+                      Circle(
+                        circleId: const CircleId('geofence_area'),
+                        center: _selectedActionPoint!,
+                        radius: radius,
+                        fillColor: colorScheme.primary.withValues(alpha: 0.22),
+                        strokeColor: colorScheme.primary.withValues(alpha: 0.65),
+                        strokeWidth: 2,
+                      ),
+                    }
+                  : {},
+            ),
           ),
 
           // ── Floating Zoom Buttons on Top-End ──

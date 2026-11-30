@@ -1,0 +1,19 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-410: «طلب جديد» is the FAB, plus a second button on the empty state.
+- runFlow:
+    when:
+      visible: "لا توجد طلبات بعد"
+    commands:
+      - tapOn:
+          text: "طلب جديد"
+          index: 0
+# With requests in the list only the FAB is left.
+- runFlow:
+    when:
+      notVisible: "إرسال الطلب"
+    commands:
+      - tapOn: "طلب جديد"
+- extendedWaitUntil:
+    visible: "إرسال الطلب"
+    timeout: 15000

@@ -1,184 +1,67 @@
-// ignore: unnecessary_import
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'color_schemes.dart';
+import '../../core/design/app_theme.dart';
+import '../../core/design/tokens.dart';
+import 'app_motion.dart';
 
+/// App entry point for the Material 3 theme (TAS-348).
+///
+/// Everything comes from the Tashil design system in `lib/core/design/`
+/// (copied from m3-kit): every colour role generated from one seed (no
+/// hand-picked tones; user decision 2026-11-26, replacing the pinned
+/// "approved" values of 47d05fb0), the Cairo variable font with the M3 type
+/// scale, semantic success/warning colours, shapes, spacing and motion.
+/// Screens must read colours from `Theme.of(context).colorScheme` (or
+/// `TashilSemanticColors.of(context)`) and text from `textTheme`, never hex
+/// values or hand-written font sizes.
+///
+/// The seed stays the delegate app's purple by default; the person can pick
+/// another one in settings ([ThemeCubit]), and the roles follow it.
 class AppTheme {
-  // Base configuration to prevent code duplication (Clean Code)
-  static ThemeData _baseTheme(
-    ColorScheme colorScheme,
-    TextTheme baseTextTheme,
-  ) {
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
-      textTheme: baseTextTheme,
+  /// [contrast]: the level picked in settings (TAS-387).
+  static ThemeData lightTheme([
+    Color? seedColor,
+    TashilContrast contrast = TashilContrast.standard,
+  ]) => _app(
+    TashilTheme.light(seed: seedColor ?? TashilColors.seed, contrast: contrast),
+  );
 
-      // Inputs (Spacing & White Space)
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
-        ),
-      ),
+  static ThemeData darkTheme([
+    Color? seedColor,
+    TashilContrast contrast = TashilContrast.standard,
+  ]) => _app(
+    TashilTheme.dark(seed: seedColor ?? TashilColors.seed, contrast: contrast),
+  );
 
-      // Buttons (Typography & Touch Targets)
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          textStyle: baseTextTheme.labelLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
+  /// Used by `MaterialApp.highContrastTheme`, so the system "high contrast"
+  /// setting switches every role to about 7:1 text contrast.
+  static ThemeData highContrastLightTheme([Color? seedColor]) => _app(
+    TashilTheme.light(
+      seed: seedColor ?? TashilColors.seed,
+      contrast: TashilContrast.high,
+    ),
+  );
 
-      // Navigation (Micro-interactions & State Management)
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colorScheme.surfaceContainer,
-        elevation: 0,
-        indicatorColor: colorScheme.secondaryContainer,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return baseTextTheme.labelSmall!.copyWith(
-              color: colorScheme.primary,
-              fontWeight: FontWeight.bold,
-            );
-          }
-          return baseTextTheme.labelSmall!.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return IconThemeData(color: colorScheme.onSecondaryContainer);
-          }
-          return IconThemeData(color: colorScheme.onSurfaceVariant);
-        }),
-      ),
+  static ThemeData highContrastDarkTheme([Color? seedColor]) => _app(
+    TashilTheme.dark(
+      seed: seedColor ?? TashilColors.seed,
+      contrast: TashilContrast.high,
+    ),
+  );
 
-      // App Bar
-      appBarTheme: AppBarTheme(
-        backgroundColor: colorScheme.surfaceContainer,
-        foregroundColor: colorScheme.onSurface,
-        elevation: 0,
-        scrolledUnderElevation: 2,
-        centerTitle: false,
-        titleTextStyle: baseTextTheme.titleMedium?.copyWith(
-          color: colorScheme.onSurface,
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-          letterSpacing: -0.2,
-        ),
-        shape: Border(
-          bottom: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-            width: 0.8,
-          ),
-        ),
-      ),
-
-      // Scaffold Background
-      scaffoldBackgroundColor: colorScheme.surfaceContainerLowest,
-
-      // Dialogs & Cards
-      cardTheme: CardThemeData(
-        color: colorScheme.surfaceContainerLow,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-      ),
-      dialogTheme: DialogThemeData(
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(28)),
-        ),
-        elevation: 3,
-        backgroundColor: colorScheme.surfaceContainer,
-      ),
-
-      // Tooltips (Material Design 3 Rounded Style)
-      tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        textStyle: baseTextTheme.bodySmall?.copyWith(
-          color: colorScheme.onSurface,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      ),
-
-      // Material Design 3 Motion Page Transitions
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-        },
-      ),
-    );
-  }
-
-  static ThemeData lightTheme([Color? seedColor]) {
-    final color = seedColor ?? AppColorSchemes.seedColors[0];
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: color,
-      brightness: Brightness.light,
-    );
-    final baseTextTheme = GoogleFonts.cairoTextTheme();
-
-    return _baseTheme(colorScheme, baseTextTheme);
-  }
-
-  static ThemeData darkTheme([Color? seedColor]) {
-    final color = seedColor ?? AppColorSchemes.seedColors[0];
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: color,
-      brightness: Brightness.dark,
-    );
-    final baseTextTheme = GoogleFonts.cairoTextTheme().apply(
-      bodyColor: colorScheme.onSurface,
-      displayColor: colorScheme.onSurface,
-    );
-
-    return _baseTheme(colorScheme, baseTextTheme);
-  }
+  /// Two app-wide choices kept from before the design system:
+  /// * one page transition for every route, the same one the go_router pages
+  ///   use ([AppMotionPage]), so a push never mixes two transitions;
+  /// * sheets show the M3 drag handle from the theme (51 screens open sheets
+  ///   and rely on it).
+  static ThemeData _app(ThemeData theme) => theme.copyWith(
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: M3PageTransitionsBuilder(),
+        TargetPlatform.iOS: M3PageTransitionsBuilder(),
+        TargetPlatform.macOS: M3PageTransitionsBuilder(),
+      },
+    ),
+    bottomSheetTheme: theme.bottomSheetTheme.copyWith(showDragHandle: true),
+  );
 }
