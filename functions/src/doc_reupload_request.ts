@@ -40,7 +40,15 @@ import {
   uniqueRecipientIds,
 } from "./delegate_profile_edit_logic";
 import {applyPrivilegedDocumentReview} from "./privileged_delegate_doc_reupload_logic";
-import {idReviewRestoresActive} from "./supervisor_delegate_doc_reupload_logic";
+import {holdsMode} from "./holds";
+import {periodCodeAt} from "./billing_cycle";
+import {
+  idReviewCtx,
+  planIdReviewRestore,
+  readIdReviewBillingTx,
+  restoreDelegateFields,
+  writeIdReviewRestoreSideTx,
+} from "./id_review_restore";
 import {claimBackedCaller} from "./staff_claims";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -267,20 +275,27 @@ export const reviewDocReuploadRequest = functions
         ...(approve ? {} : {rejectionReason}),
         updatedAt: FieldValue.serverTimestamp(),
       };
-      const restore = approve && idReviewRestoresActive(delegateData, documents);
+      // TAS-608: the restore re-reads the period's reset in this transaction
+      // (reads before any write); an unpaid web delegate comes back held.
+      const periodCode = periodCodeAt(new Date());
+      const read = approve ?
+        await readIdReviewBillingTx(tx, db, delegateRef.path, delegateData, periodCode, actSnap) : null;
+      const plan = read ? planIdReviewRestore(delegateData, documents,
+        idReviewCtx(delegateRef.path, periodCode, read, holdsMode(), caller.uid, at)) : null;
       const pointsHere = str(delegateData[OPEN_DOC_REUPLOAD_FIELD]) === requestId;
       tx.update(delegateRef, {
         documents,
-        ...(restore ? {status: "active", statusReason: FieldValue.delete()} : {}),
+        ...(plan ? restoreDelegateFields(plan) : {}),
         ...(pointsHere ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
         updatedAt: FieldValue.serverTimestamp(),
       });
+      if (plan && read) writeIdReviewRestoreSideTx(tx, db, delegateRef, delegateData, plan, read);
       if (actDocs !== undefined && actSnap.exists) {
         tx.set(activationRef, {documents: actDocs, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
       }
       tx.set(reqRef, close, {merge: true});
       return {
-        res: {ok: true, status: close.status, ...(restore ? {delegateStatus: "active"} : {})},
+        res: {ok: true, status: close.status, ...(plan ? {delegateStatus: plan.status} : {})},
         req,
       };
     });

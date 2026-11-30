@@ -320,3 +320,48 @@ test("approving with a stale lastUploadAt is refused after the request was exten
   assert.equal(ok.status, "approved");
   assert.equal(ok.delegateStatus, "active");
 });
+
+// TAS-608: closing the doc_reupload request and the privileged ID upload go
+// through the same restore as the profile review: after the period's reset a
+// web delegate comes back held until it pays.
+test("TAS-608: after the period's reset, request approval and ID upload hold an unpaid web delegate", async () => {
+  const periodCode = require("../../functions/lib/billing_cycle.js").periodCodeAt(new Date());
+  const markerRef = require("../../functions/lib/id_review_restore.js").billingCycleMarkerRef(db, "o1", periodCode);
+  const prevMode = process.env.HOLDS_AUTHORITY_MODE;
+  process.env.HOLDS_AUTHORITY_MODE = "authoritative";
+  try {
+    await markerRef.set({orgId: "o1", periodCode, web: {at: new Date().toISOString(), by: "orgadmin"}});
+    // 1) reviewDocReuploadRequest
+    await db.doc(delPath("d608a")).set(active("d608a"));
+    await sup("d608a", "nationalIdFront");
+    const [req] = await openRequests("d608a");
+    const ok = await review(req.id, true, "ts");
+    assert.equal(ok.status, "approved");
+    assert.equal(ok.delegateStatus, "suspended");
+    let d = await delegate("d608a");
+    assert.equal(d.status, "suspended");
+    assert.equal(d.statusReason, "billing_cycle_reset");
+    assert.equal(d.holds.billing_cycle_reset.periodCode, periodCode);
+    assert.equal(d.isPrinted, false);
+    // 2) privileged upload of the ID card (the replace path)
+    await db.doc(delPath("d608b")).set(active("d608b"));
+    await sup("d608b", "nationalIdFront");
+    const url = `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/delegate_documents%2Fd608b%2Fnid_new.jpg?alt=media`;
+    const r = await fn.privilegedReuploadDelegateDocument.run(
+      {uid: "d608b", organizationUID: "o1", companyUID: "c1", docType: "nationalIdFront", newUrl: url}, ctx("ts"));
+    assert.equal(r.delegateStatus, "suspended");
+    d = await delegate("d608b");
+    assert.equal(d.status, "suspended");
+    assert.equal(d.statusReason, "billing_cycle_reset");
+    // 3) an app delegate is not held on either path
+    await db.doc(delPath("d608c")).set({...active("d608c"), source: "app"});
+    await sup("d608c", "nationalIdFront");
+    const [reqC] = await openRequests("d608c");
+    assert.equal((await review(reqC.id, true, "ts")).delegateStatus, "active");
+    assert.equal((await delegate("d608c")).status, "active");
+  } finally {
+    await markerRef.delete();
+    if (prevMode === undefined) delete process.env.HOLDS_AUTHORITY_MODE;
+    else process.env.HOLDS_AUTHORITY_MODE = prevMode;
+  }
+});
