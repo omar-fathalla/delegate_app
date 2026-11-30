@@ -2,6 +2,7 @@ import 'package:delegate_app/features/photo_permission/domain/permission_focus.d
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/tokens.dart';
@@ -535,7 +536,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
-                    codeStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    codeStyle: HrFont.labelSmallOf(context)?.copyWith(
                       fontWeight: FontWeight.w500,
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
                     ),
@@ -561,7 +562,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                             children: [
                               Text(
                                 permission.isSupervisorEnabled ? 'مفعّل' : 'معطّل',
-                                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: permission.isSupervisorEnabled
                                       ? colorScheme.primary
                                       : colorScheme.onSurfaceVariant,

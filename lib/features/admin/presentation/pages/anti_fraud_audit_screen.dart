@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -410,11 +412,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             alignment: Alignment.center,
             child: Text(
               '$daysCount',
-              style: TextStyle(
-                fontSize: 11,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onError,
-                height: 1.0,
               ),
               textAlign: TextAlign.center,
             ),
@@ -765,9 +765,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 children: [
                                   Text(
                                     contact.name,
-                                    style: const TextStyle(
+                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 14,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -786,8 +785,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                         ),
                                         child: Text(
                                           contact.role,
-                                          style: TextStyle(
-                                            fontSize: 10.5,
+                                          style: HrFont.labelSmallOf(context)?.copyWith(
                                             fontWeight: FontWeight.w600,
                                             color: colorScheme.primary,
                                           ),
@@ -798,8 +796,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                         Flexible(
                                           child: Text(
                                             contact.branch!,
-                                            style: TextStyle(
-                                              fontSize: 11,
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                               color: colorScheme.onSurfaceVariant,
                                             ),
                                             maxLines: 1,
@@ -813,8 +810,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   Text(
                                     contact.phone,
                                     textDirection: ui.TextDirection.ltr,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                       fontWeight: FontWeight.w500,
                                       color: colorScheme.onSurfaceVariant,
                                     ),
@@ -1102,7 +1098,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           children: [
             Icon(Icons.phonelink_erase_rounded, color: colorScheme.primary, size: 28),
             const SizedBox(width: 8),
-            const Text('فك ربط الجهاز', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            Text('فك ربط الجهاز', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold,)),
           ],
         ),
         content: Column(
@@ -1122,10 +1118,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 children: [
                   Icon(Icons.info_outline_rounded, color: colorScheme.primary, size: 20),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'سيتمكن المندوب من ربط جهازه الجديد تلقائياً بمجرد تسجيل دخوله القادم.',
-                      style: TextStyle(fontSize: 12, height: 1.3),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(),
                     ),
                   ),
                 ],
@@ -1196,7 +1192,6 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   }
 
   Future<void> _deleteAuditLog(BuildContext context, String docId, String delegateName) async {
-    final colorScheme = Theme.of(context).colorScheme;
     if (docId.trim().isEmpty) {
       if (context.mounted) {
         showTashilSnackBar(context, 'تعذر تحديد معرف السجل الأمني');
@@ -1204,28 +1199,19 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    // TAS-605 (m3-kit C-27): showTashilDialog, text buttons.
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.delete_forever_rounded, color: colorScheme.error, size: 28),
-            const SizedBox(width: 8),
-            const Text('حذف السجل الأمني', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-          ],
-        ),
+        icon: const Icon(Icons.delete_forever_rounded),
+        title: const Text('حذف السجل الأمني'),
         content: Text('هل أنت متأكد من حذف سجل المخالفة الأمني للمندوب "$delegateName"؟'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('إلغاء'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.error,
-              foregroundColor: colorScheme.onError,
-            ),
+          TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('تأكيد الحذف'),
           ),
@@ -1542,12 +1528,12 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               children: [
                                 Text(
                                   isArabic ? 'سجل الأمان وكشف التزييف' : 'Security & Anti-Fraud Logs',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold,),
                                 ),
                                 if (widget.delegate.companyName.isNotEmpty)
                                   Text(
                                     widget.delegate.companyName,
-                                    style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                                   ),
                               ],
                             ),
@@ -1677,8 +1663,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                       isArabic
                                           ? 'نتائج البحث عن: "$_searchQuery" (${filteredLogs.length} سجل)'
                                           : 'Results for "$_searchQuery" (${filteredLogs.length} items)',
-                                      style: TextStyle(
-                                        fontSize: 12,
+                                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                         fontWeight: FontWeight.bold,
                                         color: colorScheme.onSurface,
                                       ),
@@ -1694,8 +1679,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                       children: [
                                         Text(
                                           isArabic ? 'إلغاء' : 'Clear',
-                                          style: TextStyle(
-                                            fontSize: 11.5,
+                                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                             fontWeight: FontWeight.bold,
                                             color: colorScheme.error,
                                           ),
@@ -1729,8 +1713,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   isArabic
                                       ? 'سجلات محاولات التزييف المكتشفة (${filteredLogs.length})'
                                       : 'Detected Violations (${filteredLogs.length})',
-                                  style: TextStyle(
-                                    fontSize: 13,
+                                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.onSurfaceVariant,
                                   ),
@@ -1762,8 +1745,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           const SizedBox(height: 16),
                           Text(
                             isArabic ? 'سجل الأمان نظيف تماماً' : 'Security Log Clean',
-                            style: const TextStyle(
-                              fontSize: 18,
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1773,8 +1755,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 ? 'لم يتم تسجيل أي محاولات لاستخدام برامج Fake Location مطابقة للبحث المحدد.'
                                 : 'No Fake Location / mock GPS attempts match your current filter.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -1837,10 +1818,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             children: [
               Text(
                 isArabic ? 'سجل الأمان وكشف التزييف' : 'Security & Anti-Fraud Logs',
-                style: const TextStyle(
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  fontSize: 14.5,
-                  letterSpacing: -0.2,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1848,8 +1827,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               if (widget.delegate.companyName.isNotEmpty)
                 Text(
                   widget.delegate.companyName,
-                  style: TextStyle(
-                    fontSize: 11,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
                   maxLines: 1,
@@ -1930,9 +1908,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   children: [
                     Text(
                       isArabic ? 'منظومة كشف التزييف والأمان' : 'Anti-Fraud & Security Monitor',
-                      style: TextStyle(
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: colorScheme.onSurface,
-                        fontSize: 15,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -1941,9 +1918,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       isArabic
                           ? 'رصد محاولات الـ Fake GPS وبصمات الأجهزة المخالفة'
                           : 'Real-time mock GPS & device fingerprint tracking',
-                      style: TextStyle(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
-                        fontSize: 11,
                       ),
                     ),
                   ],
@@ -2027,20 +2003,18 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         children: [
           Text(
             value,
-            style: TextStyle(
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
               color: fg,
-              fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             title,
-            style: TextStyle(
+            style: HrFont.labelSmallOf(context)?.copyWith(
               color: isHighlight
                   ? fg.withValues(alpha: 0.85)
                   : colorScheme.onSurfaceVariant,
-              fontSize: 10,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -2139,8 +2113,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           Flexible(
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: 11.5,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -2254,8 +2227,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             Flexible(
                               child: Text(
                                 delegateName,
-                                style: const TextStyle(
-                                  fontSize: 13,
+                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
                                 maxLines: 1,
@@ -2280,8 +2252,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           const SizedBox(height: 2),
                           Text(
                             delegatePhone,
-                            style: TextStyle(
-                              fontSize: 11,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                             maxLines: 1,
@@ -2311,8 +2282,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       Flexible(
                         child: Text(
                           branchName,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: colorScheme.onSurface,
                           ),
@@ -2332,8 +2302,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         Flexible(
                           child: Text(
                             companyName,
-                            style: TextStyle(
-                              fontSize: 11,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w500,
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -2368,8 +2337,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       Flexible(
                         child: Text(
                           deviceModel,
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                           maxLines: 1,
@@ -2393,8 +2361,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   : (ipAddress.isNotEmpty
                                       ? 'IP: $ipAddress'
                                       : (actionType.isNotEmpty ? actionType : '-'))),
-                          style: TextStyle(
-                            fontSize: 10.5,
+                          style: HrFont.labelSmallOf(context)?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
                           maxLines: 1,
@@ -2422,7 +2389,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       Expanded(
                         child: Text(
                           realDateStr,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.w600),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -2437,8 +2404,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ),
                         child: Text(
                           'محظورة',
-                          style: TextStyle(
-                            fontSize: 9.5,
+                          style: HrFont.labelSmallOf(context)?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onErrorContainer,
                           ),
@@ -2458,8 +2424,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           const SizedBox(width: 4),
                           Text(
                             '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}',
-                            style: TextStyle(
-                              fontSize: 11,
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: colorScheme.primary,
                               decoration: TextDecoration.underline,
@@ -2474,7 +2439,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   else if (actionType.isNotEmpty)
                     Text(
                       'العملية: $actionType',
-                      style: TextStyle(fontSize: 10.5, color: colorScheme.onSurfaceVariant),
+                      style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2645,8 +2610,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           Flexible(
                             child: Text(
                               delegateName,
-                              style: const TextStyle(
-                                fontSize: 16,
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
                               maxLines: 1,
@@ -2671,8 +2635,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         const SizedBox(height: 2),
                         Text(
                           delegatePhone,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -2707,8 +2670,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   Expanded(
                     child: Text(
                       'الجهاز المستخدم: $deviceModel',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                       maxLines: 1,
@@ -2741,8 +2703,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       const SizedBox(width: 5),
                       Text(
                         'الفرع: $branchName',
-                        style: TextStyle(
-                          fontSize: 11.5,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
                         ),
@@ -2767,8 +2728,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         const SizedBox(width: 5),
                         Text(
                           'الشركة: $companyName',
-                          style: TextStyle(
-                            fontSize: 11.5,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: colorScheme.onSurface,
                           ),
@@ -2799,8 +2759,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       const SizedBox(width: 6),
                       Text(
                         'توقيت المحاولة: ',
-                        style: TextStyle(
-                          fontSize: 11.5,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
                         ),
@@ -2808,8 +2767,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       Expanded(
                         child: Text(
                           realDateStr,
-                          style: const TextStyle(
-                            fontSize: 12,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -2823,8 +2781,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ),
                         child: Text(
                           'محظورة',
-                          style: TextStyle(
-                            fontSize: 10.5,
+                          style: HrFont.labelSmallOf(context)?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onErrorContainer,
                           ),
@@ -2850,8 +2807,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               const SizedBox(width: 6),
                               Text(
                                 'الإحداثيات المرصودة: ',
-                                style: TextStyle(
-                                  fontSize: 11.5,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colorScheme.onSurface,
                                 ),
@@ -2859,8 +2815,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               Expanded(
                                 child: Text(
                                   '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}',
-                                  style: TextStyle(
-                                    fontSize: 12,
+                                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: colorScheme.primary,
                                     decoration: TextDecoration.underline,
@@ -2882,8 +2837,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                     const SizedBox(width: 3),
                                     Text(
                                       'عرض بالخريطة',
-                                      style: TextStyle(
-                                        fontSize: 10,
+                                      style: HrFont.labelSmallOf(context)?.copyWith(
                                         fontWeight: FontWeight.bold,
                                         color: colorScheme.onPrimaryContainer,
                                       ),
@@ -2908,8 +2862,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         const SizedBox(width: 6),
                         Text(
                           'اتصال الإنترنت الفعلي: ',
-                          style: TextStyle(
-                            fontSize: 11.5,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
@@ -2919,8 +2872,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             networkLocation.isNotEmpty
                                 ? networkLocation
                                 : (ipCity.isNotEmpty ? '$ipCity ($ipIsp)' : 'IP: $ipAddress'),
-                            style: TextStyle(
-                              fontSize: 11.5,
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -2939,16 +2891,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         const SizedBox(width: 6),
                         Text(
                           'نوع العملية: ',
-                          style: TextStyle(
-                            fontSize: 11.5,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
                         ),
                         Text(
                           actionType,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
@@ -3108,9 +3058,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   children: [
                     Text(
                       isArabic ? 'أقسام الرقابة' : 'Audit Sections',
-                      style: TextStyle(
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: colorScheme.onSurface,
-                        fontSize: 13.5,
                         fontWeight: FontWeight.bold,
                       ),
                       maxLines: 1,
@@ -3118,9 +3067,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     ),
                     Text(
                       isArabic ? 'سجلات الاحتيال والأجهزة' : 'Violations & Devices',
-                      style: TextStyle(
+                      style: HrFont.labelSmallOf(context)?.copyWith(
                         color: colorScheme.onSurfaceVariant,
-                        fontSize: 10.5,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -3218,8 +3166,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
                   ),
@@ -3238,8 +3185,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   ),
                   child: Text(
                     '$count',
-                    style: TextStyle(
-                      fontSize: 10,
+                    style: HrFont.labelSmallOf(context)?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: isSelected
                           ? colorScheme.onPrimary
@@ -3276,7 +3222,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       height: 44,
       child: TextField(
         controller: _searchController,
-        style: TextStyle(fontSize: 13, color: colorScheme.onSurface),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurface),
         textInputAction: TextInputAction.search,
         // HR web filters as the user types (TAS-154).
         onChanged: widget.hrWebLayout
@@ -3289,8 +3235,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           hintText: isArabic
               ? 'بحث بالمندوب، الشركة، الفرع، أو نوع الجهاز...'
               : 'Search delegate, company, branch, or device...',
-          hintStyle: TextStyle(
-            fontSize: 11.5,
+          hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.w400,
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
           ),
@@ -3383,8 +3328,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 Expanded(
                   child: Text(
                     isArabic ? 'جميع الفروع المرصودة' : 'All Detected Branches',
-                    style: TextStyle(
-                      fontSize: 12.5,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: _selectedBranchFilter == 'all' ? FontWeight.bold : FontWeight.normal,
                       color: _selectedBranchFilter == 'all' ? colorScheme.primary : colorScheme.onSurface,
                     ),
@@ -3398,8 +3342,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   ),
                   child: Text(
                     '${allLogs.length}',
-                    style: TextStyle(
-                      fontSize: 11,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -3430,8 +3373,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   Expanded(
                     child: Text(
                       branchName,
-                      style: TextStyle(
-                        fontSize: 12.5,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         color: isSelected ? colorScheme.primary : colorScheme.onSurface,
                       ),
@@ -3446,8 +3388,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     ),
                     child: Text(
                       '$branchLogsCount',
-                      style: TextStyle(
-                        fontSize: 11,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -3494,8 +3435,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ? 'جميع الفروع (${allLogs.length})'
                         : 'All Branches (${allLogs.length})')
                     : '$_selectedBranchFilter (${allLogs.where((l) => _resolveBranchName(l).trim() == _selectedBranchFilter).length})',
-                style: TextStyle(
-                  fontSize: 12,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: _selectedBranchFilter != 'all'
                       ? colorScheme.primary
@@ -3635,8 +3575,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           alignment: Alignment.center,
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: 12,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
               color: isSelected ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
             ),
@@ -3795,16 +3734,15 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 children: [
                                   Text(
                                     'منظومة قفل وربط أجهزة المناديب',
-                                    style: TextStyle(
+                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                       color: colorScheme.onSurface,
-                                      fontSize: 15,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     'حساب كل مندوب مقترن بهاتفه المعتمد لمنع تبادل الحسابات',
-                                    style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 11),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant,),
                                   ),
                                 ],
                               ),
@@ -3939,7 +3877,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       height: 44,
                       child: TextField(
                         controller: _deviceSearchController,
-                        style: TextStyle(fontSize: 13.5, color: colorScheme.onSurface),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurface),
                         textInputAction: TextInputAction.search,
                         onSubmitted: (val) {
                           setState(() => _deviceSearchQuery = val.trim());
@@ -3950,8 +3888,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   ? 'بحث بالاسم، الهاتف، أو الجهاز...'
                                   : 'بحث بالاسم، الهاتف، الشركة، أو الجهاز...')
                               : 'Search delegate, phone, company, or device...',
-                          hintStyle: TextStyle(
-                            fontSize: 11.5,
+                          hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.w300,
                             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                           ),
@@ -4029,8 +3966,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           isArabic
                               ? 'نتائج البحث عن: "$_deviceSearchQuery" ($currentCount ${isRequestsView ? 'طلب' : 'مندوب'})'
                               : 'Results for "$_deviceSearchQuery" ($currentCount items)',
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
@@ -4046,8 +3982,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           children: [
                             Text(
                               isArabic ? 'إلغاء' : 'Clear',
-                              style: TextStyle(
-                                fontSize: 11.5,
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.error,
                               ),
@@ -4115,9 +4050,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             Expanded(
                               child: Text(
                                 'طلبات فك الارتباط (${pendingRequests.length})',
-                                style: TextStyle(
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   fontWeight: isRequestsView ? FontWeight.bold : FontWeight.w500,
-                                  fontSize: 13,
                                   color: isRequestsView && pendingRequests.isNotEmpty
                                       ? colorScheme.error
                                       : colorScheme.onSurface,
@@ -4133,10 +4067,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 ),
                                 child: Text(
                                   '${pendingRequests.length} معلق',
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
+                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                                    color: colorScheme.onError,
                                   ),
                                 ),
                               ),
@@ -4154,9 +4087,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 _cachedLockedCount != null
                                     ? 'الأجهزة المقترنة ($_cachedLockedCount)'
                                     : 'الأجهزة المقترنة',
-                                style: TextStyle(
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   fontWeight: _deviceStatusFilter == 'locked' ? FontWeight.bold : FontWeight.w500,
-                                  fontSize: 13,
                                 ),
                               ),
                             ),
@@ -4174,9 +4106,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 _cachedUnboundCount != null
                                     ? 'الأجهزة المتاحة للربط ($_cachedUnboundCount)'
                                     : 'الأجهزة المتاحة للربط',
-                                style: TextStyle(
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   fontWeight: _deviceStatusFilter == 'unbound' ? FontWeight.bold : FontWeight.w500,
-                                  fontSize: 13,
                                 ),
                               ),
                             ),
@@ -4194,9 +4125,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 _cachedTotalDelegatesCount != null
                                     ? 'كافة المناديب والأجهزة ($_cachedTotalDelegatesCount)'
                                     : 'كافة المناديب والأجهزة',
-                                style: TextStyle(
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   fontWeight: _deviceStatusFilter == 'all' ? FontWeight.bold : FontWeight.w500,
-                                  fontSize: 13,
                                 ),
                               ),
                             ),
@@ -4229,8 +4159,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   children: [
                     Text(
                       'طلبات فك الارتباط قيد المراجعة (${filteredRequests.length})',
-                      style: TextStyle(
-                        fontSize: 13,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -4244,8 +4173,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ),
                         child: Text(
                           'تتطلب اتخاذ إجراء',
-                          style: TextStyle(
-                            fontSize: 11,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onErrorContainer,
                           ),
@@ -4272,8 +4200,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             pendingRequests.isEmpty
                                 ? 'لا توجد طلبات فك ارتباط معلقة حالياً'
                                 : 'لا توجد طلبات فك مطابقة للبحث',
-                            style: TextStyle(
-                              fontSize: 14,
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: colorScheme.onSurface,
                             ),
@@ -4283,7 +4210,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             Text(
                               'كافة حسابات وأجهزة المناديب منتظمة، ويمكنك استعراض وإدارة قائمة الأجهزة بالكامل.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                             ),
                             const SizedBox(height: 16),
                             FilledButton.tonalIcon(
@@ -4323,7 +4250,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           const SizedBox(height: 14),
                           Text(
                             'جاري تحميل بيانات أجهزة المناديب...',
-                            style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -4339,7 +4266,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           const SizedBox(height: 12),
                           Text(
                             'اضغط لتحميل بيانات أجهزة المناديب',
-                            style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
+                            style: Theme.of(context).textTheme.bodyLarge?.copyWith( color: colorScheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 12),
                           FilledButton.tonalIcon(
@@ -4357,8 +4284,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     children: [
                       Text(
                         'قائمة المناديب وحالة الأجهزة (${filteredDelegates.length})',
-                        style: TextStyle(
-                          fontSize: 13,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -4381,7 +4307,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             const SizedBox(height: 12),
                             Text(
                               'لا يوجد مناديب مطابقين للبحث',
-                              style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
+                              style: Theme.of(context).textTheme.bodyLarge?.copyWith( color: colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -4430,12 +4356,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 1.5,
+      // TAS-605: one card style; the request state shows in its label.
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colorScheme.error.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -4458,7 +4382,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     children: [
                       Text(
                         name,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold,),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -4466,7 +4390,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         const SizedBox(height: 1),
                         Text(
                           phone,
-                          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ],
@@ -4481,7 +4405,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     ),
                     child: Text(
                       company,
-                      style: TextStyle(fontSize: 11, color: colorScheme.onSurface),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurface),
                     ),
                   ),
               ],
@@ -4506,13 +4430,12 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       const SizedBox(width: 8),
                       Text(
                         'الجهاز المقترن حالياً: ',
-                        style: TextStyle(fontSize: 11.5, color: colorScheme.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                       ),
                       Expanded(
                         child: Text(
                           boundDevice,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
@@ -4528,13 +4451,12 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       const SizedBox(width: 8),
                       Text(
                         'الجهاز الجديد المطلوب: ',
-                        style: TextStyle(fontSize: 11.5, color: colorScheme.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                       ),
                       Expanded(
                         child: Text(
                           reqDevice,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.primary,
                           ),
@@ -4558,7 +4480,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 ),
                 child: Text(
                   'السبب: $reason',
-                  style: TextStyle(fontSize: 11.5, color: colorScheme.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                 ),
               ),
             ],
@@ -4569,7 +4491,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 alignment: isArabic ? Alignment.centerLeft : Alignment.centerRight,
                 child: Text(
                   'تاريخ الطلب: $reqDateStr',
-                  style: TextStyle(fontSize: 10.5, color: colorScheme.outline),
+                  style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.outline),
                 ),
               ),
             ],
@@ -4582,8 +4504,6 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: colorScheme.error,
-                      side: BorderSide(color: colorScheme.error.withValues(alpha: 0.5)),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -4597,8 +4517,6 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   flex: 2,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: Colors.green.shade700,
-                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -4632,7 +4550,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           children: [
             Icon(Icons.check_circle_outline_rounded, color: Theme.of(ctx).colorScheme.primary),
             const SizedBox(width: 8),
-            const Text(DeviceUnbindLabels.approveTitle, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(DeviceUnbindLabels.approveTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
           ],
         ),
         content: Text(
@@ -4644,10 +4562,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('إلغاء'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.green.shade700,
-            ),
+          TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(DeviceUnbindLabels.approve),
           ),
@@ -4722,7 +4637,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           children: [
             Icon(Icons.cancel_outlined, color: Theme.of(ctx).colorScheme.error),
             const SizedBox(width: 8),
-            const Text(DeviceUnbindLabels.rejectTitle, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text(DeviceUnbindLabels.rejectTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
           ],
         ),
         content: Column(
@@ -4836,7 +4751,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     children: [
                       Text(
                         name,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold,),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -4844,7 +4759,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         const SizedBox(height: 1),
                         Text(
                           phone,
-                          style: TextStyle(fontSize: 11.5, color: colorScheme.onSurfaceVariant),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ],
@@ -4859,7 +4774,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     ),
                     child: Text(
                       company,
-                      style: TextStyle(fontSize: 11, color: colorScheme.onSurface),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurface),
                     ),
                   ),
               ],
@@ -4886,8 +4801,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         children: [
                           Text(
                             'الجهاز المقترن: $boundDeviceModel',
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: colorScheme.onSurface,
                             ),
@@ -4895,7 +4809,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           if (boundDateStr.isNotEmpty)
                             Text(
                               'تاريخ الاعتماد: $boundDateStr',
-                              style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant),
+                              style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
                             ),
                         ],
                       ),
@@ -4930,7 +4844,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     Expanded(
                       child: Text(
                         'متاح للربط: سيتم اعتماد أول هاتف يسجل منه المندوب تلقائياً.',
-                        style: TextStyle(fontSize: 11.5, color: colorScheme.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                       ),
                     ),
                   ],

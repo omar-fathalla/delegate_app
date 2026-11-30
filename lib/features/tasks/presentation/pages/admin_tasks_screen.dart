@@ -1,6 +1,7 @@
 import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
 import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
@@ -561,7 +562,7 @@ class _TaskCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     DateFormat.Hm().format(task.createdAt),
-                    style: theme.textTheme.labelSmall?.copyWith(
+                    style: HrFont.labelSmallOf(context)?.copyWith(
                       color: theme.colorScheme.outline,
                     ),
                   ),
@@ -630,7 +631,7 @@ class _StatusSmallChip extends StatelessWidget {
           const SizedBox(width: 2),
           Text(
             _getStatusLabel(context, status),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            style: HrFont.labelSmallOf(context)?.copyWith(
               color: color,
               fontWeight: FontWeight.bold,
             ),
