@@ -39,23 +39,22 @@ appId: com.tashil.delegate.dev
 - tapOn:
     text: "إرسال الطلب"
     waitToSettleTimeoutMs: 500
-- extendedWaitUntil:
-    visible: ".*عندك إجازة في الأيام دي.*"
-    timeout: 15000
+# TAS-639: the overlap refusal is a snackbar too (leaveOverlapExists, it
+# replaces «أُرسل طلبك…») and stays until closed (TAS-593). Close it by its
+# id first (it waits for it): its × is labelled «إغلاق» like the form's ✕,
+# so a `tapOn: "إغلاق"` with it on screen could close the snackbar instead
+# of the form (TAS-639 review). It also keeps it off the list while the
+# filters and the details page are checked.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*عندك إجازة في الأيام دي.*"
 - tapOn: "إغلاق"
 - runFlow:
     when:
       visible: "تجاهل"
     commands:
       - tapOn: "تجاهل"
-# TAS-639: the overlap refusal is a snackbar too (leaveOverlapExists, it
-# replaces «أُرسل طلبك…») and stays until closed (TAS-593); close it now so
-# it does not sit on the list while the filters and the details page are
-# checked.
-- runFlow:
-    file: ../subflows/dismiss-snackbar.yaml
-    env:
-      MESSAGE: ".*عندك إجازة في الأيام دي.*"
 
 # Filters.
 - tapOn: "معلّق.*"

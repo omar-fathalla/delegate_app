@@ -110,13 +110,19 @@ run_delegate() {
   # `skip-journey <n> <reason>` for a journey the account's state would break
   # (an open check-in: 2 and 7; a branch of the chain on the M31: 2). Only
   # those are skipped, and listed as failed with the reason.
-  local seed_out
-  if ! seed_out="$(cd functions && node scripts/seed-delegate-journey-data.js --project tashil-dev --apply 2>&1)"; then
-    echo "$seed_out" | tee -a "$LOG"
+  # TAS-638 review: the output goes to the log live (a hung seed shows how
+  # far it got) and is kept in a temp file for the skip lines; `timeout`
+  # (when the machine has it) stops a seed stuck on Firestore / ADC.
+  local seed_out seed_file seed_timeout=()
+  seed_file="$(mktemp)"
+  if command -v timeout >/dev/null 2>&1; then seed_timeout=(timeout 300); fi
+  if ! (cd functions && ${seed_timeout[@]+"${seed_timeout[@]}"} node scripts/seed-delegate-journey-data.js --project tashil-dev --apply) 2>&1 | tee -a "$LOG" "$seed_file"; then
+    rm -f "$seed_file"
     FAILED_FLOWS+=("seed-delegate-journey-data.js")
     return 0
   fi
-  echo "$seed_out" | tee -a "$LOG"
+  seed_out="$(cat "$seed_file")"
+  rm -f "$seed_file"
   # Journey 10 attaches a task proof from the gallery: the fake image is the
   # newest photo, never a personal one.
   adb -s "$M31_SERIAL" push maestro/assets/tashil-fake-evidence.png \

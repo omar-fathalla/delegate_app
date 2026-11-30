@@ -25,6 +25,13 @@ appId: com.tashil.delegate.dev
 - tapOn: "المفتوحة.*"
 
 # Own task: start if needed, add a note and a proof, then finish.
+# TAS-638 review: after the filters the list can stay scrolled past the
+# card, so look up first (optional: it may be further down).
+- scrollUntilVisible:
+    element: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    direction: UP
+    timeout: 10000
+    optional: true
 - scrollUntilVisible:
     element: ".*مهمتي \\(تجريبي TAS-410\\).*"
     direction: DOWN
@@ -85,14 +92,15 @@ appId: com.tashil.delegate.dev
       - extendedWaitUntil:
           notVisible: "حفظ إثبات العمل|حفظ التعديلات"
           timeout: 30000
-# TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
-# over the bottom button, e.g. after «حفظ إثبات العمل»: close it when shown.
-- runFlow:
-    when:
-      visible: ".*تم تحديث المهمة بنجاح.*"
-    file: ../subflows/dismiss-snackbar.yaml
-    env:
-      MESSAGE: ".*تم تحديث المهمة بنجاح.*"
+      # TAS-639: the save shows «تم تحديث المهمة بنجاح» once the server
+      # confirms it (TAS-411), possibly after the button is gone; it stays
+      # until closed (TAS-593) over «خلّصت المهمة». Wait for it and close it
+      # every time (no `when: visible`, which a slow network would race).
+      # Android only, like the save itself.
+      - runFlow:
+          file: ../subflows/dismiss-snackbar.yaml
+          env:
+            MESSAGE: ".*تم تحديث المهمة بنجاح.*"
 - scrollUntilVisible:
     element: "خلّصت المهمة"
     direction: DOWN
@@ -102,10 +110,11 @@ appId: com.tashil.delegate.dev
     notVisible: "خلّصت المهمة"
     timeout: 20000
 # TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
-# over the bottom button, here and on the next page: close it when shown.
+# over the bottom button, here and on the next page. It comes only once the
+# server confirms the finish (TAS-411), after «خلّصت المهمة» is already gone,
+# so wait for it and close it every time (no `when: visible`, which a slow
+# network would race).
 - runFlow:
-    when:
-      visible: ".*تم تحديث المهمة بنجاح.*"
     file: ../subflows/dismiss-snackbar.yaml
     env:
       MESSAGE: ".*تم تحديث المهمة بنجاح.*"
@@ -113,6 +122,13 @@ appId: com.tashil.delegate.dev
 
 # Shared task: finish it (this delegate's own completion).
 - tapOn: "الكل.*"
+# TAS-638 review: after the filters the list can stay scrolled past the
+# card, so look up first (optional: it may be further down).
+- scrollUntilVisible:
+    element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    direction: UP
+    timeout: 10000
+    optional: true
 - scrollUntilVisible:
     element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
     direction: DOWN
@@ -141,14 +157,6 @@ appId: com.tashil.delegate.dev
       - extendedWaitUntil:
           visible: "خلّصت المهمة"
           timeout: 20000
-# TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
-# over the bottom button, e.g. after «حفظ إثبات العمل»: close it when shown.
-- runFlow:
-    when:
-      visible: ".*تم تحديث المهمة بنجاح.*"
-    file: ../subflows/dismiss-snackbar.yaml
-    env:
-      MESSAGE: ".*تم تحديث المهمة بنجاح.*"
 - scrollUntilVisible:
     element: "خلّصت المهمة"
     direction: DOWN
@@ -158,10 +166,11 @@ appId: com.tashil.delegate.dev
     notVisible: "خلّصت المهمة"
     timeout: 20000
 # TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
-# over the bottom button, here and on the next page: close it when shown.
+# over the bottom button, here and on the next page. It comes only once the
+# server confirms the finish (TAS-411), after «خلّصت المهمة» is already gone,
+# so wait for it and close it every time (no `when: visible`, which a slow
+# network would race).
 - runFlow:
-    when:
-      visible: ".*تم تحديث المهمة بنجاح.*"
     file: ../subflows/dismiss-snackbar.yaml
     env:
       MESSAGE: ".*تم تحديث المهمة بنجاح.*"

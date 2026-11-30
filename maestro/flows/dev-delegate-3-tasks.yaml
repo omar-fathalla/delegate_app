@@ -38,16 +38,24 @@ appId: com.tashil.delegate.dev
     visible: "خلّصت المهمة"
     timeout: 15000
 # TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
-# over the bottom button, here and on the next page: close it when shown.
+# over the bottom button, here and on the next page. It comes only once the
+# server confirms the start (TAS-411), after «خلّصت المهمة» already shows, so
+# wait for it and close it every time (no `when: visible`, which a slow
+# network would race).
 - runFlow:
-    when:
-      visible: ".*تم تحديث المهمة بنجاح.*"
     file: ../subflows/dismiss-snackbar.yaml
     env:
       MESSAGE: ".*تم تحديث المهمة بنجاح.*"
 - tapOn: "رجوع|Back"
 
 # Reopen: the started state must come back from the server (TAS-411).
+# TAS-638 review: back from the details page the list can stay scrolled
+# past the card, so look up first (optional: it may be further down).
+- scrollUntilVisible:
+    element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    direction: UP
+    timeout: 10000
+    optional: true
 - scrollUntilVisible:
     element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
     direction: DOWN
@@ -61,6 +69,13 @@ appId: com.tashil.delegate.dev
 - tapOn: "رجوع|Back"
 
 # Own task: start it.
+# TAS-638 review: back from the details page the list can stay scrolled
+# past the card, so look up first (optional: it may be further down).
+- scrollUntilVisible:
+    element: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    direction: UP
+    timeout: 10000
+    optional: true
 - scrollUntilVisible:
     element: ".*مهمتي \\(تجريبي TAS-410\\).*"
     direction: DOWN
@@ -76,10 +91,11 @@ appId: com.tashil.delegate.dev
     visible: "خلّصت المهمة"
     timeout: 15000
 # TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
-# over the bottom button, here and on the next page: close it when shown.
+# over the bottom button, here and on the next page. It comes only once the
+# server confirms the start (TAS-411), after «خلّصت المهمة» already shows, so
+# wait for it and close it every time (no `when: visible`, which a slow
+# network would race).
 - runFlow:
-    when:
-      visible: ".*تم تحديث المهمة بنجاح.*"
     file: ../subflows/dismiss-snackbar.yaml
     env:
       MESSAGE: ".*تم تحديث المهمة بنجاح.*"
