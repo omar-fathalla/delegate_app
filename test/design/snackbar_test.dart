@@ -179,7 +179,6 @@ void main() {
 
   // TAS-611: UI journeys tap the × by id; «إغلاق» is also on dialogs.
   testWidgets('× has the stable id and the close tooltip', (t) async {
-    final handle = t.ensureSemantics();
     await _app(t, (c) => showTashilSnackBar(c, 'اتحفظ'));
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
@@ -194,7 +193,6 @@ void main() {
     );
     final loc = MaterialLocalizations.of(t.element(find.byType(SnackBar)));
     expect(button.tooltip, loc.closeButtonTooltip); // «إغلاق» in Arabic
-    handle.dispose();
   });
 
   testWidgets('RTL with an action: text, then action, then × at the end', (
