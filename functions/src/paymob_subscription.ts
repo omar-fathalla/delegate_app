@@ -855,14 +855,17 @@ export async function handlePaymobWebhook(opts: {
     isRefunded,
     ...(reversal ? {reversalOf: reversal.parentTxId, reversalCents: reversal.cents} : {}),
   });
-  // TAS-588 (Grok point 6): money taken but the payment refused (amount /
-  // period mismatch, already covered…): same refund record and alert as a
-  // superseded payment, with the reason.
-  // Grok point 2: the record itself is written inside the payment
-  // transaction; a retried webhook ("duplicate") re-sends a missed alert.
+  // Money taken that pays nothing gets the superseded refund record and
+  // alert, with its reason:
+  // - TAS-588: refused after the charge (amount / period mismatch, already
+  //   covered, delegates changed). The record itself is written inside the
+  //   payment transaction; a retried webhook ("duplicate") re-sends a missed alert.
+  // - TAS-609: a second payment of a paid request, a payment of a refunded one.
   const refusedBefore = outcome === "duplicate" && success &&
     (await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get()).exists;
-  if ((outcome === "rejected" && success) || refusedBefore) {
+  const refusedSuccess = success && (outcome === "rejected" || outcome === "duplicate_payment" ||
+    outcome === "ignored_after_reversal");
+  if (refusedSuccess || refusedBefore) {
     const reqSnap = await opts.db.collection("delegate_requests").doc(requestId).get();
     const data = (reqSnap.data() || {}) as Record<string, unknown>;
     await recordSupersededPayment(opts.db, {
@@ -875,6 +878,8 @@ export async function handlePaymobWebhook(opts: {
       // The reason recorded with the payment (a retried webhook's quote may
       // have cleared paymentError on the request).
       reason: str((await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get()).get("reason")) ||
+        (outcome === "duplicate_payment" ? "duplicate_payment" : "") ||
+        (outcome === "ignored_after_reversal" ? "payment_after_reversal" : "") ||
         str(data.paymentError) || "rejected",
     });
   }

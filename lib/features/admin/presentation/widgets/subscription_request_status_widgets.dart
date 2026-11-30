@@ -673,3 +673,57 @@ class SubscriptionRequestPaymentCard extends StatelessWidget {
     );
   }
 }
+
+/// TAS-609: "ادفع الآن" on a request card, for the roles that may pay a
+/// company's request on the server (createSubscriptionCheckout
+/// RENEWAL_ROLES: company admin / supervisor, HR, organization admin), while
+/// [DelegateSubscriptionRequest.canStartPaymobPayment]. Disabled with a
+/// progress indicator while [onPay] runs (no double tap).
+class RequestPayNowButton extends StatefulWidget {
+  const RequestPayNowButton({
+    super.key,
+    required this.request,
+    required this.role,
+    required this.onPay,
+  });
+
+  final DelegateSubscriptionRequest request;
+  final UserRole role;
+  final Future<void> Function() onPay;
+
+  static const Set<UserRole> payerRoles = {UserRole.admin, UserRole.hr, UserRole.organizationAdmin};
+
+  static bool visibleFor(DelegateSubscriptionRequest request, UserRole role) =>
+      request.canStartPaymobPayment && payerRoles.contains(role);
+
+  @override
+  State<RequestPayNowButton> createState() => _RequestPayNowButtonState();
+}
+
+class _RequestPayNowButtonState extends State<RequestPayNowButton> {
+  bool _busy = false;
+
+  Future<void> _pay() async {
+    setState(() => _busy = true);
+    try {
+      await widget.onPay();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!RequestPayNowButton.visibleFor(widget.request, widget.role)) {
+      return const SizedBox.shrink();
+    }
+    return FilledButton.tonalIcon(
+      key: Key('request_pay_${widget.request.id}'),
+      onPressed: _busy ? null : _pay,
+      icon: _busy
+          ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.payments_rounded, size: 16),
+      label: const Text('ادفع الآن'),
+    );
+  }
+}

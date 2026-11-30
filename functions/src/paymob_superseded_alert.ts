@@ -91,6 +91,8 @@ export function refusedReasonText(reason: string): string {
     already_covered: "المناديب متغطيين في طلب تاني",
     delegates_changed: "المناديب في الطلب اتغيروا بعد فتح صفحة الدفع",
     not_payable: "الطلب مش قابل للدفع",
+    duplicate_payment: "دفعة تانية لطلب مدفوع قبل كده",
+    payment_after_reversal: "دفعة على طلب فلوسه اترجعت",
   };
   return map[reason] ?? reason;
 }

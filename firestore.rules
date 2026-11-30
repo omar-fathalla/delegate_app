@@ -3582,7 +3582,8 @@ service cloud.firestore {
           'orgCompanyCheckMissing', 'orgCompanyCheckAt',
           'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
           'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
-          'repeatedReversal'];
+          'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
+          'refusedAfterReversal', 'duplicatePayments'];
       }
 
       function orgCompanyCheckKeysLocked() {
