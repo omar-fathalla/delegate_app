@@ -213,4 +213,27 @@ void main() {
     expect(action.right, lessThanOrEqualTo(text.left));
     expect(close.right, lessThanOrEqualTo(action.left));
   });
+
+  // TAS-611: a TextButton action (was SnackBarAction) must not run twice
+  // when tapped again while the bar is leaving (double retry / report).
+  testWidgets('action runs once even when tapped twice quickly', (t) async {
+    var runs = 0;
+    await _app(
+      t,
+      (c) => showTashilSnackBar(
+        c,
+        'فشل الإرسال',
+        actionLabel: 'إعادة المحاولة',
+        onAction: () => runs++,
+      ),
+    );
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('إعادة المحاولة'));
+    await t.pump(const Duration(milliseconds: 20));
+    await t.tap(find.text('إعادة المحاولة'), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(runs, 1);
+    expect(find.byType(SnackBar), findsNothing);
+  });
 }

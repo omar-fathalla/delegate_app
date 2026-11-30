@@ -65,6 +65,9 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
   final scheme = theme.colorScheme;
   final snackTheme = theme.snackBarTheme;
   final closeTooltip = MaterialLocalizations.of(context).closeButtonTooltip;
+  // TAS-611: SnackBarAction ignored a second tap while the bar was leaving;
+  // the plain TextButton needs the same guard (no double retry / report).
+  var actionFired = false;
   return messenger.showSnackBar(
     SnackBar(
       padding: const EdgeInsetsDirectional.only(start: TashilSpacing.lg),
@@ -80,6 +83,8 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
                     snackTheme.actionTextColor ?? scheme.inversePrimary,
               ),
               onPressed: () {
+                if (actionFired) return;
+                actionFired = true;
                 messenger.hideCurrentSnackBar(
                   reason: SnackBarClosedReason.action,
                 );
