@@ -658,7 +658,8 @@ void main() {
 
       final context = await pump(t, DateTime(2026, 10));
       final cs = Theme.of(context).colorScheme;
-      expect(badge(t, 'in-done').color, Colors.green.shade50);
+      // TAS-602: the colour comes from the theme, not a hand-picked shade.
+      expect(badge(t, 'in-done').color, HrStatusColors.of(context).successContainer);
       expect(badge(t, 'in-auto').color, cs.secondaryContainer);
     });
   });
@@ -791,7 +792,7 @@ void main() {
       expect(filter, findsOneWidget);
       expect(t.widget(filter), isA<Wrap>());
       expect(
-        find.descendant(of: filter, matching: find.byType(ChoiceChip)),
+        find.descendant(of: filter, matching: find.byType(FilterChip)),
         findsNWidgets(3),
       );
       expect(t.getRect(filter).width, lessThanOrEqualTo(360));

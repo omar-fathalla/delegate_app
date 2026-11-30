@@ -118,13 +118,11 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('mobile keeps the status tint', (t) async {
+    // TAS-602: a status colour never tints a whole card (m3-kit), so mobile
+    // uses the same selected colours as web.
+    testWidgets('mobile uses the same selected colours', (t) async {
       final cs = await _pumpTab(t, web: false);
-      // «إجمالي» uses the primary color as its status color.
-      expect(
-        _cardOf(t, 'إجمالي').color,
-        cs.primary.withValues(alpha: 0.14),
-      );
+      expect(_cardOf(t, 'إجمالي').color, cs.primaryContainer);
     });
   });
 
