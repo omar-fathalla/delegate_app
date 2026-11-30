@@ -50,7 +50,9 @@ appId: com.tashil.delegate.dev
     visible: "[\\s\\S]*رقم الهوية الوطنية[\\s\\S]*"
     timeout: 30000
 - tapOn: "المستندات[\\s\\S]*"
-- assertVisible: "[\\s\\S]*لا توجد مستندات مرفوعة.*|.*البطاقة[\\s\\S]*"
+# The documents tab opened: no documents, an ID card, or (since TAS-642 shows
+# the supervisor's chain copy, which has one) the personal photo.
+- assertVisible: "[\\s\\S]*لا توجد مستندات مرفوعة.*|.*البطاقة[\\s\\S]*|[\\s\\S]*الصورة الشخصية[\\s\\S]*"
 - tapOn: "رجوع|Back"
 
 - tapOn: "إضافة مندوب"
