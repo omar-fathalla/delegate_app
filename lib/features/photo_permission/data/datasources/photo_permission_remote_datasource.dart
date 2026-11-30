@@ -1118,7 +1118,8 @@ Future<bool> capturedPhotoObjectUploaded(
     // means upload. A network error (retry-limit-exceeded, unknown, ...)
     // may hide an existing object: end the try, the queue retries.
     if (e.code == 'object-not-found' || e.code == 'unauthorized') return false;
-    throw canceled('metadata read failed: ${e.code}');
+    debugPrint('capturedPhotoObjectUploaded: metadata read failed (${e.code})');
+    throw canceled('metadata read failed');
   }
   final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
   return owner == delegateUID && (meta.size ?? 0) > 0;

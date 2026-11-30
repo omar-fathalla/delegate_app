@@ -205,9 +205,9 @@ class SyncManager {
               ? stored
               : await offlineDataSource.ensurePhotoId(id, _newPhotoId());
 
-          // TAS-641 review: hold the row while this sync uploads it, so the
-          // other isolate's sync (Workmanager / foreground) does not start a
-          // second upload of the same object (a new token, TAS-606).
+          // TAS-641 review: hold the row while this sync uploads it. Today
+          // only the background (Workmanager) sync honours the claim; the
+          // foreground sync does not read it yet (TAS-643).
           try {
             await offlineDataSource.claimRow(
               id,
