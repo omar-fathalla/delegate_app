@@ -4,6 +4,8 @@
  * TAS-478: nor its documents and their numbers - those go on a
  * companyRequest and approveCompanyRequest applies them (TAS-312).
  * The org admin and global staff keep doing those. Fake data only.
+ * TAS-524: nobody writes the private fields on the company doc any more
+ * (they move to private/profile, read by super admin / tech support only).
  *
  * npm run test:rules:tas84
  */
@@ -11,7 +13,7 @@ const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
-const {doc, setDoc, updateDoc, deleteDoc, serverTimestamp, increment} = require("firebase/firestore");
+const {doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, increment} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas84-org";
 const CO = "seed-fake-tas84-co";
@@ -29,6 +31,12 @@ before(async () => {
     await setDoc(doc(db, "users/superadmin"), {role: "super-admin", fake: true});
     await setDoc(doc(db, "users/hr-a"), {role: "hr", organizationUID: ORG, companyUID: CO, fake: true});
     await setDoc(doc(db, "users/acc-a"), {role: "accountant", organizationUID: ORG, companyUID: CO, fake: true});
+    await setDoc(doc(db, "users/tech"), {role: "technical-support", fake: true});
+    await setDoc(doc(db, "users/orgadmin-b"), {role: "organization-admin", organizationUID: `${ORG}-b`, fake: true});
+    await setDoc(doc(db, "users/del-a"), {role: "delegate", organizationUID: ORG, companyUID: CO, fake: true});
+    await setDoc(doc(db, `organizations/${ORG}/companies/${CO}/private/profile`), {
+      commercialRegisterNumber: "CR-0", phone: "01000000099", fake: true,
+    });
     await setDoc(doc(db, `organizations/${ORG}/companies/${CO}`), {
       name: "Fake", status: "Action Required", deferredPayment: 500, hasDeferredPayment: true,
       totalApprovedDelegates: 3, admins: 1, organizationUID: ORG, fake: true,
@@ -41,6 +49,8 @@ after(async () => env && env.cleanup());
 
 const as = (uid) => env.authenticatedContext(uid).firestore();
 const co = (db) => doc(db, `organizations/${ORG}/companies/${CO}`);
+// Delegates carry role 'delegate' in their token (delegateLoginV2).
+const asDelegate = (uid) => env.authenticatedContext(uid, {role: "delegate"}).firestore();
 
 describe("company admin on its own company doc", () => {
   test("cannot clear its debt", () => assertDeniedByRule(updateDoc(co(as("admin-a")), {deferredPayment: 0, hasDeferredPayment: false})));
@@ -86,12 +96,54 @@ describe("org admin keeps the billing and approval writes", () => {
     await assertSucceeds(updateDoc(co(as("orgadmin")), {deferredPayment: 0, hasDeferredPayment: false, updatedAt: serverTimestamp()}));
     await assertSucceeds(updateDoc(co(as("orgadmin")), {totalApprovedDelegates: increment(1)}));
   });
-  test("org admin and super admin still write the documents (TAS-478)", async () => {
-    await assertSucceeds(updateDoc(co(as("orgadmin")), {
+  // TAS-524 (was TAS-478 "org admin and super admin still write them"):
+  // the private fields never go on the company doc, not even from them.
+  test("org admin and super admin no longer write the private fields (TAS-524)", async () => {
+    await assertDeniedByRule(updateDoc(co(as("orgadmin")), {
       commercialRegisterNumber: "CR-2", taxCardNumber: "TC-2",
       documentUrls: {commercialRegister: "new-cr", taxCard: "new-tc"}, updatedAt: serverTimestamp(),
     }));
-    await assertSucceeds(updateDoc(co(as("superadmin")), {"documentUrls.taxCard": "sa-tc", taxCardNumber: "TC-3"}));
+    await assertDeniedByRule(updateDoc(co(as("superadmin")), {"documentUrls.taxCard": "sa-tc", taxCardNumber: "TC-3"}));
+    await assertDeniedByRule(updateDoc(co(as("superadmin")), {phone: "01000000098"}));
+    await assertDeniedByRule(updateDoc(co(as("orgadmin")), {email: "x@tashil-dev.test"}));
+  });
+});
+
+describe("TAS-524: private company fields", () => {
+  const priv = (db) => doc(db, `organizations/${ORG}/companies/${CO}/private/profile`);
+  const fresh = (db, id) => doc(db, `organizations/${ORG}/companies/${id}`);
+  const base = {name: "Fake New Co", organizationUID: ORG, status: "Active", fake: true};
+
+  test("super admin and tech support read private/profile", async () => {
+    await assertSucceeds(getDoc(priv(as("superadmin"))));
+    await assertSucceeds(getDoc(priv(as("tech"))));
+  });
+  test("nobody else reads it (same chain, other chain, company, delegate)", async () => {
+    for (const uid of ["orgadmin", "orgadmin-b", "admin-a", "hr-a"]) {
+      await assertDeniedByRule(getDoc(priv(as(uid))));
+    }
+    await assertDeniedByRule(getDoc(priv(asDelegate("del-a"))));
+  });
+  test("no client writes it, not even the super admin", async () => {
+    await assertDeniedByRule(setDoc(priv(as("superadmin")), {phone: "1"}));
+    await assertDeniedByRule(setDoc(priv(as("orgadmin")), {phone: "1"}, {merge: true}));
+  });
+  test("create with any private field is denied, even for the super admin", async () => {
+    for (const [k, v] of [["documentUrls", {taxCard: "u"}], ["commercialRegisterNumber", "1"],
+      ["taxCardNumber", "2"], ["phone", "01000000097"], ["email", "c@tashil-dev.test"]]) {
+      await assertDeniedByRule(setDoc(fresh(as("superadmin"), `tas524-sa-${k}`), {...base, [k]: v}));
+      await assertDeniedByRule(setDoc(fresh(as("orgadmin"), `tas524-oa-${k}`), {...base, [k]: v}));
+    }
+    await assertSucceeds(setDoc(fresh(as("orgadmin"), "tas524-clean"), base));
+  });
+  test("an update to another field passes on a doc that still holds old values", async () => {
+    // The seed doc still has commercialRegisterNumber / taxCardNumber / documentUrls.
+    await assertSucceeds(updateDoc(co(as("orgadmin")), {deferredPayment: 0, updatedAt: serverTimestamp()}));
+    await assertSucceeds(updateDoc(co(as("superadmin")), {name: "Fake SA Renamed"}));
+  });
+  test("the company doc stays readable from another chain (.exists, template)", async () => {
+    await assertSucceeds(getDoc(co(as("orgadmin-b"))));
+    await assertSucceeds(getDoc(co(asDelegate("del-a"))));
   });
 });
 
