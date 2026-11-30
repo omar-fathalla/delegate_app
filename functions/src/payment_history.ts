@@ -47,6 +47,10 @@ export type HistoryEvent =
       partialReversal?: boolean;
       /** Refunded / voided amount (child amount_cents or refunded_amount_cents). */
       reversalCents?: number;
+      /** The callback on the ORIGINAL transaction (is_refunded on its own id):
+       * reversalCents is Paymob's cumulative refunded_amount_cents, not one
+       * refund. A child transaction (is_refund) carries one refund. */
+      cumulativeReversal?: boolean;
       amountCents: number;
       currency: string;
       at: Date;
@@ -98,6 +102,27 @@ export function nextHistoryStatus(prev: string, ev: HistoryEvent): HistoryStatus
   if (MONEY_HELD.has(p) || REVERSED.has(p)) return keep;
   if (!NO_MONEY_REASONS.has(str(ev.failureReason))) return "under_review";
   return "failed";
+}
+
+/**
+ * Refunded amount of one entry (TAS-614): the SUM of the distinct child
+ * refunds (each is one refund), with the cumulative amount from a callback on
+ * the original transaction as a floor. Never a double count: the same refund
+ * seen as a child and on the parent counts once.
+ */
+export function refundedTotal(transactions: Data): number {
+  let childSum = 0;
+  let cumulative = 0;
+  for (const t of Object.values(transactions || {})) {
+    if (!t || typeof t !== "object") continue;
+    const e = t as Data;
+    if (e.kind !== "refund" && e.kind !== "void") continue;
+    const cents = Number(e.reversalCents) || 0;
+    if (cents <= 0) continue;
+    if (e.cumulative) cumulative = Math.max(cumulative, cents);
+    else childSum += cents;
+  }
+  return Math.max(childSum, cumulative);
 }
 
 export function historyEntryId(requestId: string, attemptId: string, txId = ""): string {
@@ -181,6 +206,9 @@ export function foldHistoryEvent(
         at: Timestamp.fromDate(ev.at),
         ...(ev.orderId ? {orderId: ev.orderId} : {}),
         ...(ev.failureReason ? {failureReason: ev.failureReason} : {}),
+        ...((ev.isRefunded || ev.isVoided) && typeof ev.reversalCents === "number"
+          ? {reversalCents: ev.reversalCents, cumulative: !!ev.cumulativeReversal}
+          : {}),
       },
     };
     if (status === "paid" || status === "superseded") {
@@ -215,10 +243,7 @@ export function foldHistoryEvent(
   }
   if (ev.kind === "transaction" && (ev.isRefunded || ev.isVoided) &&
       typeof ev.reversalCents === "number" && ev.reversalCents > 0) {
-    // Paymob's parent callback carries the cumulative refunded amount and a
-    // child carries one refund: keep the largest seen, never a double count.
-    const prevRefunded = Number(prev?.refundedAmountCents) || 0;
-    out.refundedAmountCents = Math.max(prevRefunded, ev.reversalCents);
+    out.refundedAmountCents = refundedTotal(out.transactions as Data);
   }
   if (prev && status === prevStatus && ev.kind !== "transaction") return null;
   return out;
@@ -326,6 +351,9 @@ export async function recordCheckoutAttempt(db: Db, p: {
       status: "pending",
       amountCents: p.amountCents,
       currency: "EGP",
+      // TAS-614: present from the start, so sum('refundedAmountCents') is
+      // always over a number.
+      refundedAmountCents: 0,
       ...(typeof p.remainingMonths === "number" ? {remainingMonths: p.remainingMonths} : {}),
       initiatedBy: initiatorFrom(p.callerUid, user as Data),
       createdAt: Timestamp.fromDate(now),
@@ -420,7 +448,23 @@ export async function recordStaleAttemptTransaction(db: Db, p: {
     const [reqSnap, prevSnap] = await Promise.all([tx.get(reqRef), tx.get(ref)]);
     if (!reqSnap.exists) return;
     const base = baseFieldsFromRequest(p.requestId, p.attemptId, (reqSnap.data() || {}) as Data);
-    applyHistoryEventTx(tx, ref, prevSnap, base, p.event, p.now);
+    const ev = {...p.event};
+    if (ev.isRefunded || ev.isVoided) {
+      // TAS-614: same key as the main path, so a callback on the original
+      // transaction never collides with the payment itself.
+      ev.txId = `${p.event.txId}__${ev.isVoided ? "void" : "refund"}`;
+      // A reversal smaller than what this attempt took leaves it as it is.
+      const prev = prevSnap.exists ? (prevSnap.data() || {}) as Data : {};
+      const paid = Number(prev.amountCents) || 0;
+      const txs = (prev.transactions && typeof prev.transactions === "object") ? prev.transactions as Data : {};
+      const after = refundedTotal({
+        ...txs,
+        [ev.txId]: {kind: ev.isVoided ? "void" : "refund", reversalCents: ev.reversalCents ?? ev.amountCents,
+          cumulative: !!ev.cumulativeReversal},
+      });
+      if (!ev.isVoided && paid > 0 && after < paid) ev.partialReversal = true;
+    }
+    applyHistoryEventTx(tx, ref, prevSnap, base, ev, p.now);
   });
 }
 

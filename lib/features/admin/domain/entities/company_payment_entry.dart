@@ -89,6 +89,7 @@ class CompanyPaymentEntry {
     this.transactionId = '',
     this.failureReason = '',
     this.delegatesSuspended = 0,
+    this.refundedPiastres = 0,
   });
 
   final String id;
@@ -108,6 +109,15 @@ class CompanyPaymentEntry {
   final String transactionId;
   final String failureReason;
   final int delegatesSuspended;
+
+  /// Refunded so far (TAS-614): a partial refund keeps the status `paid`.
+  final int refundedPiastres;
+
+  bool get partlyRefunded =>
+      refundedPiastres > 0 &&
+      (status == CompanyPaymentStatus.paid ||
+          status == CompanyPaymentStatus.superseded ||
+          status == CompanyPaymentStatus.underReview);
 
   bool get isNewDelegate => requestType == 'new_delegate';
 
@@ -151,6 +161,9 @@ class CompanyPaymentEntry {
       delegatesSuspended: (m['delegatesSuspended'] is num)
           ? (m['delegatesSuspended'] as num).toInt()
           : 0,
+      refundedPiastres: (m['refundedAmountCents'] is num)
+          ? (m['refundedAmountCents'] as num).round()
+          : 0,
     );
   }
 
@@ -170,6 +183,7 @@ class CompanyPaymentEntry {
     'paymobTransactionId': transactionId,
     'failureReason': failureReason,
     'delegatesSuspended': delegatesSuspended,
+    'refundedAmountCents': refundedPiastres,
   };
 }
 
@@ -180,9 +194,13 @@ class CompanyPaymentSummary {
     required this.periodCode,
     required this.paidPiastres,
     required this.paidCount,
+    this.refundedPiastres = 0,
   });
 
   final String periodCode;
+
+  /// Paid in the period, minus what was refunded from those payments.
   final int paidPiastres;
   final int paidCount;
+  final int refundedPiastres;
 }
