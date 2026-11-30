@@ -432,12 +432,8 @@ class _HRDeviceUnbindRequestsScreenState
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        side: BorderSide(
-          color: status == 'pending'
-              ? statusColor.withValues(alpha: 0.4)
-              : colorScheme.outlineVariant.withValues(alpha: 0.6),
-          width: status == 'pending' ? 1.5 : 1.0,
-        ),
+        // TAS-603: the status shows in its pill; the border stays neutral.
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       color: colorScheme.surface,
       child: Padding(
