@@ -203,12 +203,18 @@ void main() async {
       try {
         if (target.push) {
           // The top page: after `push`, `uri` still reports the base route.
+          final topPath = topPagePath(appRouter);
           final top = DelegateCameraCaptureScreen.topSnapshot();
+          // TAS-610: a visible capture screen that is not the router's
+          // capture page was opened with Navigator.push (pageless).
+          final pageless =
+              top != null && topPath != '/photo-permissions/delegate';
           switch (pushOpenFor(
-            topPagePath(appRouter),
+            topPath,
             target,
             topPermissionId: top?.permissionId,
-            topHasUnsentPhotos: top?.hasUnsentPhotos ?? false,
+            topHasUnsentWork: top?.hasUnsentWork ?? false,
+            topIsPagelessCapture: pageless,
           )) {
             case PushOpen.none:
               return;
