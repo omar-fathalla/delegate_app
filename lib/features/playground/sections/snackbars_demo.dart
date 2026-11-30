@@ -116,7 +116,7 @@ class _SnackbarsDemoState extends State<SnackbarsDemo> {
                         OutlinedButton(
                           onPressed: () =>
                               showTashilSnackBar(c, 'اتبعت للطابعة'),
-                          child: const Text('اطبع (يختفي لوحده)'),
+                          child: const Text('اطبع (يفضل لحد ما تقفله)'),
                         ),
                         OutlinedButton(
                           onPressed: () => _syncNow(c),

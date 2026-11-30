@@ -1,6 +1,6 @@
 /**
  * TA-8 rules gaps (Mohamed 14 Nov): emulator-only probes.
- * npm: npx firebase-tools emulators:exec --only firestore --project demo-ta8-gaps "node --test test/rules/company-scoping-gaps.test.js"
+ * npm: bash scripts/emulators_exec.sh --only firestore --project demo-ta8-gaps "node --test test/rules/company-scoping-gaps.test.js"
  */
 const {describe, test, before, after, beforeEach} = require("node:test");
 const {readFileSync} = require("fs");

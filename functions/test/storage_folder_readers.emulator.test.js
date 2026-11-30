@@ -69,12 +69,24 @@ test("read lists follow the copies, placeholders and the request", {skip: !live}
   assert.equal(both.filter((b) => b.created).length, 1);
 
   // More copies than the cap are reported, not silently cut.
+  const {MAX_READERS} = require("../lib/storage_folder_readers_logic");
   const H = "tas447-many";
-  await Promise.all(Array.from({length: 21}, (_, k) =>
+  await Promise.all(Array.from({length: MAX_READERS + 1}, (_, k) =>
     db.doc(`organizations/m${k}/companies/c${k}/delegates/${H}`).set({uid: H, status: "active"})));
   const r = await syncFolderReaders(db, H);
   assert.equal(r.truncated, true);
   assert.equal((await db.doc(`storage_upload_intents/${H}`).get()).get("readersTruncated"), true);
+
+  // TAS-447 (prod, 2026-11-30): one company on all 39 chains, one copy per chain.
+  const K = "tas447-39-chains";
+  await Promise.all(Array.from({length: 39}, (_, k) =>
+    db.doc(`organizations/all${k}/companies/coAll/delegates/${K}`).set({uid: K, status: "active"})));
+  const r39 = await syncFolderReaders(db, K);
+  assert.equal(r39.truncated, false);
+  const i39 = (await db.doc(`storage_upload_intents/${K}`).get()).data();
+  assert.equal(i39.readOrganizationUIDs.length, 39);
+  assert.deepEqual(i39.readCompanyUIDs, ["coAll"]);
+  assert.equal(i39.readersTruncated, false);
 });
 
 test("a free-chain change is re-synced page by page (big chain, resumable)", {skip: !live}, async () => {

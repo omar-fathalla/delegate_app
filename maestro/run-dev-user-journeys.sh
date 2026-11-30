@@ -106,10 +106,23 @@ run_delegate() {
       return 0
     fi
   done
-  if ! (cd functions && node scripts/seed-delegate-journey-data.js --project tashil-dev --apply) 2>&1 | tee -a "$LOG"; then
+  # TAS-638: the seed resets the data first, then prints
+  # `skip-journey <n> <reason>` for a journey the account's state would break
+  # (an open check-in: 2 and 7; a branch of the chain on the M31: 2). Only
+  # those are skipped, and listed as failed with the reason.
+  # TAS-638 review: the output goes to the log live (a hung seed shows how
+  # far it got) and is kept in a temp file for the skip lines; `timeout`
+  # (when the machine has it) stops a seed stuck on Firestore / ADC.
+  local seed_out seed_file seed_timeout=()
+  seed_file="$(mktemp)"
+  if command -v timeout >/dev/null 2>&1; then seed_timeout=(timeout 300); fi
+  if ! (cd functions && ${seed_timeout[@]+"${seed_timeout[@]}"} node scripts/seed-delegate-journey-data.js --project tashil-dev --apply) 2>&1 | tee -a "$LOG" "$seed_file"; then
+    rm -f "$seed_file"
     FAILED_FLOWS+=("seed-delegate-journey-data.js")
     return 0
   fi
+  seed_out="$(cat "$seed_file")"
+  rm -f "$seed_file"
   # Journey 10 attaches a task proof from the gallery: the fake image is the
   # newest photo, never a personal one.
   adb -s "$M31_SERIAL" push maestro/assets/tashil-fake-evidence.png \
@@ -118,7 +131,15 @@ run_delegate() {
     -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
     -d file:///sdcard/Pictures/tashil-fake-evidence-tas410.png >/dev/null
   # Every delegate journey (1-11), in number order.
+  local num reason
   while IFS= read -r flow; do
+    num="$(basename "$flow" | cut -d- -f3)"
+    reason="$(printf '%s\n' "$seed_out" | sed -n "s/^skip-journey ${num} //p" | sed -n 1p)"
+    if [[ -n "$reason" ]]; then
+      echo "maestro: skipping $flow: $reason" | tee -a "$LOG"
+      FAILED_FLOWS+=("$flow (skipped: $reason)")
+      continue
+    fi
     run_one "$@" "${MAESTRO_ARGS[@]}" "$flow"
   done < <(ls maestro/flows/dev-delegate-[0-9]*-*.yaml | sort -t- -k3,3n)
 }

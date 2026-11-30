@@ -152,12 +152,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
   Future<void> _togglePinCurrentBranches() async {
     if (_selectedBranchIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يرجى تحديد فرع أو أكثر من نافذة الفروع لتثبيتها كقطاع افتراضي'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'يرجى تحديد فرع أو أكثر من نافذة الفروع لتثبيتها كقطاع افتراضي');
       return;
     }
 
@@ -173,12 +168,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       setState(() {
         _pinnedBranchIds.clear();
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم إلغاء تثبيت القطاع الافتراضي للفروع'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'تم إلغاء تثبيت القطاع الافتراضي للفروع');
     } else {
       // Pin
       final listToSave = _selectedBranchIds.toList();
@@ -196,17 +186,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           ? '📌 تم تثبيت الفرع المختار كفرع افتراضي لسجل المخالفات'
           : '📌 تم تثبيت ($branchCount فروع) كقطاع افتراضي لسجل المخالفات';
 
-      final colorScheme = Theme.of(context).colorScheme;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            msg,
-            style: TextStyle(color: colorScheme.onPrimaryContainer),
-          ),
-          backgroundColor: colorScheme.primaryContainer,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, msg);
     }
   }
 
@@ -232,12 +212,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
   Future<void> _togglePinCurrentViolation() async {
     if (_selectedViolationTitle == null || _selectedViolationTitle == 'all') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يرجى اختيار نوع مخالفة محدد من القائمة لتثبيته كبند افتراضي'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'يرجى اختيار نوع مخالفة محدد من القائمة لتثبيته كبند افتراضي');
       return;
     }
 
@@ -251,12 +226,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       setState(() {
         _pinnedViolationTitle = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم إلغاء تثبيت نوع الغرامة الافتراضي'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'تم إلغاء تثبيت نوع الغرامة الافتراضي');
     } else {
       // Pin
       await prefs.setString(keyPinned, _selectedViolationTitle!);
@@ -265,17 +235,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
         _pinnedViolationTitle = _selectedViolationTitle;
       });
 
-      final colorScheme = Theme.of(context).colorScheme;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '📌 تم تثبيت "$_selectedViolationTitle" كبند افتراضي لسجل المخالفات',
-            style: TextStyle(color: colorScheme.onPrimaryContainer),
-          ),
-          backgroundColor: colorScheme.primaryContainer,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, '📌 تم تثبيت "$_selectedViolationTitle" كبند افتراضي لسجل المخالفات');
     }
   }
 
@@ -1109,33 +1069,14 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           Expanded(
             child: BlocConsumer<PenaltyBloc, PenaltyState>(
               listener: (context, state) {
-                final colorScheme = Theme.of(context).colorScheme;
                 if (state is PenaltyActionSuccessState) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        state.message,
-                        style: TextStyle(color: colorScheme.onPrimaryContainer),
-                      ),
-                      backgroundColor: colorScheme.primaryContainer,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  showTashilSnackBar(context, state.message);
                   _loadData();
                 } else if (state is PenaltyActionFailedState) {
                   // TAS-365: a refused dispute decision; the list stays.
                   showTashilSnackBar(context, state.message);
                 } else if (state is PenaltyErrorState) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        state.message,
-                        style: TextStyle(color: colorScheme.onError),
-                      ),
-                      backgroundColor: colorScheme.error,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  showTashilSnackBar(context, state.message);
                 }
               },
               buildWhen: (_, state) => state is! PenaltyActionFailedState,
@@ -1342,31 +1283,18 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               ),
               const SizedBox(width: 8),
               // Pin / Default Button
-              IconButton.filledTonal(
+              // TAS-624: pinned = filled (primary), not pinned = outlined; the
+              // state shows in shape and icon too, not only in colour.
+              (isPinned ? IconButton.filled : IconButton.outlined)(
+                // A new key per state: the button is rebuilt instead of keeping
+                // the outlined button's selected state and colours.
+                key: ValueKey('pin-branches-$isPinned'),
+                isSelected: isPinned,
                 tooltip: isPinned
                     ? 'إلغاء تثبيت القطاع الافتراضي'
                     : 'تثبيت الفروع المحددة كقطاع افتراضي عند الفتح',
-                style: IconButton.styleFrom(
-                  backgroundColor: isPinned
-                      ? colorScheme.secondaryContainer
-                      : colorScheme.surfaceContainerHigh,
-                  foregroundColor: isPinned
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: isPinned
-                          ? colorScheme.secondary
-                          : colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-                icon: Icon(
-                  Icons.push_pin_rounded,
-                  size: 20,
-                  color: isPinned ? colorScheme.secondary : null,
-                ),
+                icon: const Icon(Icons.push_pin_outlined, size: 20),
+                selectedIcon: const Icon(Icons.push_pin_rounded, size: 20),
                 onPressed: _togglePinCurrentBranches,
               ),
               const SizedBox(width: 8),
@@ -1390,13 +1318,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                 onPressed: () {
                   _loadData();
                   _loadBranchesAndPinned();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('تم تحديث بيانات وسجلات الغرامات بنجاح 🔄'),
-                      duration: Duration(seconds: 1),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  showTashilSnackBar(context, 'تم تحديث بيانات وسجلات الغرامات بنجاح 🔄');
                 },
               ),
             ],
@@ -1547,31 +1469,18 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               ),
               const SizedBox(width: 8),
               // Pin Violation Button
-              IconButton.filledTonal(
+              // TAS-624: pinned = filled (primary), not pinned = outlined; the
+              // state shows in shape and icon too, not only in colour.
+              (_isCurrentViolationPinned ? IconButton.filled : IconButton.outlined)(
+                // A new key per state: the button is rebuilt instead of keeping
+                // the outlined button's selected state and colours.
+                key: ValueKey('pin-violation-$_isCurrentViolationPinned'),
+                isSelected: _isCurrentViolationPinned,
                 tooltip: _isCurrentViolationPinned
                     ? 'إلغاء تثبيت البند الافتراضي'
                     : 'تثبيت البند المحدد كافتراضي عند فتح السجل',
-                style: IconButton.styleFrom(
-                  backgroundColor: _isCurrentViolationPinned
-                      ? colorScheme.secondaryContainer
-                      : colorScheme.surfaceContainerHigh,
-                  foregroundColor: _isCurrentViolationPinned
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: _isCurrentViolationPinned
-                          ? colorScheme.secondary
-                          : colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-                icon: Icon(
-                  Icons.push_pin_rounded,
-                  size: 20,
-                  color: _isCurrentViolationPinned ? colorScheme.secondary : null,
-                ),
+                icon: const Icon(Icons.push_pin_outlined, size: 20),
+                selectedIcon: const Icon(Icons.push_pin_rounded, size: 20),
                 onPressed: _togglePinCurrentViolation,
               ),
             ],

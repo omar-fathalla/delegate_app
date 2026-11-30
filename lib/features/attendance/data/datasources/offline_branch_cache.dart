@@ -53,7 +53,9 @@ class OfflineBranchCache {
   OfflineBranchCache(this._prefs);
 
   static const String key = 'offline_branch_locations_v1';
-  static const int maxEntries = 600;
+  // TAS-589: two keys per branch (id + name); ~1000 branches now that
+  // QR chains and the other chains are saved too.
+  static const int maxEntries = 2000;
 
   final SharedPreferences _prefs;
 

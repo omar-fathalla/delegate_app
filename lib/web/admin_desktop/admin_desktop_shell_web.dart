@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/auth/domain/role_home.dart';
@@ -643,7 +644,9 @@ Stream<int> adminPendingCountStream(Delegate delegate, String collection) {
     return Stream<int>.value(0);
   }
   final companyUID = delegate.companyUID;
-  return query.snapshots().map((s) => companyUID.isEmpty
-      ? s.docs.length
-      : s.docs.where((d) => d.data()['companyUID'] == companyUID).length);
+  // TAS-534: doc_reupload requests are not counted for scoped staff.
+  return query.snapshots().map((s) => s.docs
+      .where((d) => shownToScopedStaff(d.data()))
+      .where((d) => companyUID.isEmpty || d.data()['companyUID'] == companyUID)
+      .length);
 }

@@ -108,7 +108,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     setState(() {
       _firestoreUserData = {...?_firestoreUserData, 'phoneNumber': newPhone};
     });
-    messenger.showSnackBar(SnackBar(content: Text(l10n.phoneChangeDone)));
+    showTashilSnackBarOn(messenger, l10n.phoneChangeDone);
     await _loadUserData();
   }
 

@@ -8,6 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:delegate_app/core/utils/google_maps_loader.dart';
 import '../../../../core/services/google_places_service.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class LocationPickResult {
   final LatLng location;
   final double radius;
@@ -163,15 +164,7 @@ class _FullscreenMapPickerDialogState extends State<FullscreenMapPickerDialog> {
     if (results.isNotEmpty) {
       await _selectSuggestion(results.first);
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'تعذر العثور على موقع: $clean',
-            style: GoogleFonts.cairo(),
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'تعذر العثور على موقع: $clean');
     }
 
     if (mounted) {

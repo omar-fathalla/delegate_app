@@ -220,7 +220,12 @@ test("verified payment reactivates only the selected delegates, in all their cha
 
 test("webhook replay and double payment are no-ops", async () => {
   assert.equal(await pay("ren1", "tx-ok", 83334), "duplicate");
-  assert.equal(await pay("ren1", "tx-ok-2", 83334), "already_paid");
+  // TAS-609: a second, different payment of a paid request changes nothing
+  // but is recorded for a refund (needsReview, duplicatePayments).
+  assert.equal(await pay("ren1", "tx-ok-2", 83334), "duplicate_payment");
+  const r = (await db.doc("delegate_requests/ren1").get()).data();
+  assert.equal(r.paymob.transactionId, "tx-ok");
+  assert.equal(r.duplicatePayments[0].transactionId, "tx-ok-2");
 });
 
 test("paid renewal keeps them active on the next daily run; the unselected one stays suspended", async () => {

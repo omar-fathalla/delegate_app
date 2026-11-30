@@ -10,6 +10,8 @@ class NotificationEntity extends Equatable {
   final String type;
   final String? taskId;
   final String? penaltyId;
+  /// TAS-584: the photo-permission request a `photo_permission` alert is about.
+  final String? permissionId;
   final bool isRead;
   final DateTime createdAt;
   final List<String> deletedBy;
@@ -26,6 +28,7 @@ class NotificationEntity extends Equatable {
     required this.type,
     this.taskId,
     this.penaltyId,
+    this.permissionId,
     required this.isRead,
     required this.createdAt,
     this.deletedBy = const [],
@@ -43,6 +46,7 @@ class NotificationEntity extends Equatable {
         body,
         type,
         taskId,
+        permissionId,
         penaltyId,
         isRead,
         createdAt,

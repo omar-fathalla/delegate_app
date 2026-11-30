@@ -17,6 +17,7 @@ import '../widgets/fullscreen_map_picker_dialog.dart';
 import 'package:delegate_app/core/utils/google_maps_loader.dart';
 import 'branch_details_screen.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class AddBranchScreen extends StatelessWidget {
   final bool showAppBar;
   final String? initialOrganizationUID;
@@ -514,9 +515,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر العثور على موقع: $clean')),
-        );
+        showTashilSnackBar(context, 'تعذر العثور على موقع: $clean');
       }
     } finally {
       if (mounted) {
@@ -539,13 +538,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.locationServicesDisabled,
-              ),
-            ),
-          );
+          showTashilSnackBar(context, AppLocalizations.of(context)!.locationServicesDisabled);
         }
         return;
       }
@@ -555,13 +548,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AppLocalizations.of(context)!.locationPermissionDenied,
-                ),
-              ),
-            );
+            showTashilSnackBar(context, AppLocalizations.of(context)!.locationPermissionDenied);
           }
           return;
         }
@@ -569,13 +556,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
 
       if (permission == LocationPermission.deniedForever) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.locationPermissionDenied,
-              ),
-            ),
-          );
+          showTashilSnackBar(context, AppLocalizations.of(context)!.locationPermissionDenied);
         }
         return;
       }
@@ -609,11 +590,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.errorFetchingLocation),
-          ),
-        );
+        showTashilSnackBar(context, AppLocalizations.of(context)!.errorFetchingLocation);
       }
     } finally {
       if (mounted) {
@@ -629,22 +606,14 @@ class _AddBranchViewState extends State<_AddBranchView> {
       setState(() {
         _orgValidationError = 'يرجى اختيار المنظمة أولاً';
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يرجى اختيار المنظمة أولاً'),
-        ),
-      );
+      showTashilSnackBar(context, 'يرجى اختيار المنظمة أولاً');
       return;
     }
 
     if (!_formKey.currentState!.validate()) return;
 
     if (_selectedActionPoint == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.pleaseSelectLocation),
-        ),
-      );
+      showTashilSnackBar(context, AppLocalizations.of(context)!.pleaseSelectLocation);
       return;
     }
 
@@ -675,9 +644,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
     return BlocConsumer<BranchBloc, BranchState>(
       listener: (context, state) {
         if (state is BranchActionSuccess) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.branchAddedSuccessfully)));
+          showTashilSnackBar(context, l10n.branchAddedSuccessfully);
           final branchModel = state.branch is BranchModel
               ? state.branch as BranchModel
               : BranchModel(
@@ -695,9 +662,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
             ),
           );
         } else if (state is BranchUpdateSuccess) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.branchUpdatedSuccessfully)));
+          showTashilSnackBar(context, l10n.branchUpdatedSuccessfully);
           final branchModel = state.branch is BranchModel
               ? state.branch as BranchModel
               : BranchModel(
@@ -711,9 +676,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                 );
           Navigator.of(context).pop(branchModel);
         } else if (state is BranchError) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.message)));
+          showTashilSnackBar(context, state.message);
         }
       },
       builder: (context, state) {

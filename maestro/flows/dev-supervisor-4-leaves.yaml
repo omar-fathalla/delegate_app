@@ -17,13 +17,33 @@ appId: com.tashil.delegate.dev
     visible: "[\\s\\S]*الإجازات[\\s\\S]*Fake Company Alpha[\\s\\S]*"
     timeout: 60000
 
+# TAS-634: the search box also matches the request reason. Both journey
+# requests say «Maestro TAS-414 …», so one search leaves only them: other
+# leaves on the journey delegate (sweeps) or a long «قيد المراجعة» list no
+# longer get in the way, and no erase is needed (eraseText after a tap lands
+# in the middle of RTL text). The two cards differ by their length.
+- tapOn: "بحث باسم المندوب أو رقم الهاتف أو العذر.*"
+- inputText: "Maestro TAS-414"
+- hideKeyboard
 - tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*\\s1 يوم[\\s\\S]*"
+- scrollUntilVisible:
+    element: "اعتماد الإجازة"
+    direction: DOWN
+    timeout: 20000
 - tapOn: "اعتماد الإجازة"
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: "تم اعتماد طلب الإجازة[\\s\\S]*"
 - extendedWaitUntil:
     visible: "المعتمدة \\([1-9]\\d*\\)"
     timeout: 30000
 
-- tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*قيد المراجعة[\\s\\S]*"
+- tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*\\s2 يوم[\\s\\S]*"
+- scrollUntilVisible:
+    element: "رفض"
+    direction: DOWN
+    timeout: 20000
 - tapOn: "رفض"
 - extendedWaitUntil:
     visible: "تأكيد الرفض"
@@ -32,12 +52,35 @@ appId: com.tashil.delegate.dev
 - inputText: "Maestro TAS-414"
 - hideKeyboard
 - tapOn: "تأكيد الرفض"
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: "تم رفض طلب إجازة[\\s\\S]*"
 - extendedWaitUntil:
     visible: "المرفوضة \\([1-9]\\d*\\)"
     timeout: 30000
 
+# The search still says «Maestro TAS-414», so the approved tab shows the
+# journey's own approved request.
 - tapOn: "المعتمدة[\\s\\S]*"
 - assertVisible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
+# TAS-634: «رجوع» sometimes leaves the user on this screen (two runs, on the
+# emulator and the M31). Tap once, give the pop up to 8 s, and tap again only
+# if the leaves screen is still there. A second tap during the pop, or
+# hideKeyboard (an Android back press with no keyboard), pops the main screen
+# too and took the M31 out of the app to the launcher.
 - tapOn: "رجوع|Back"
+- extendedWaitUntil:
+    notVisible: "إدارة إجازات وأرصدة المناديب"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "إدارة إجازات وأرصدة المناديب"
+    commands:
+      # optional: the screen can still close between the check and the tap.
+      - tapOn:
+          text: "رجوع|Back"
+          optional: true
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml

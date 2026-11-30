@@ -30,8 +30,16 @@ test("junk values are dropped (non-strings, empty, slashes)", () => {
 });
 
 test("lists are capped", () => {
-  const copies = Array.from({length: 30}, (_, i) => ({organizationUID: `o${String(i).padStart(2, "0")}`, companyUID: "c", status: "active"}));
+  const copies = Array.from({length: L.MAX_READERS + 10}, (_, i) => ({organizationUID: `o${String(i).padStart(3, "0")}`, companyUID: "c", status: "active"}));
   assert.equal(L.computeFolderReaders(copies, null).readOrganizationUIDs.length, L.MAX_READERS);
+});
+
+test("TAS-447: a delegate on all 39 chains keeps every chain (cap is 100)", () => {
+  assert.equal(L.MAX_READERS, 100);
+  const copies = Array.from({length: 39}, (_, i) => ({organizationUID: `o${String(i).padStart(2, "0")}`, companyUID: "c", status: "active"}));
+  const r = L.computeFolderReaders(copies, null);
+  assert.equal(r.readOrganizationUIDs.length, 39);
+  assert.deepEqual(r.readCompanyUIDs, ["c"]);
 });
 
 test("copyFromPath reads nested delegate paths only", () => {

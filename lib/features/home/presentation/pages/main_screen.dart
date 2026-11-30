@@ -1,5 +1,6 @@
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -33,6 +34,7 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// The copy of [current] in [latest] whose organization or company name
 /// differs from the cached one, or null when nothing changed.
 Delegate? freshProfileFor(Delegate current, List<Delegate> latest) {
@@ -68,6 +70,20 @@ class _MainScreenState extends State<MainScreen> {
 
   /// Scroll direction for the hiding navigation bar (TAS-350).
   final _bar = HideOnScroll();
+
+  /// TAS-619: each tab's FAB is drawn on this Scaffold, so a snackbar that
+  /// stays until closed floats above it instead of covering it.
+  final List<ShellFabSlot> _fabSlots = List.generate(4, (_) => ShellFabSlot());
+
+  /// Fixed per tab (not published after a frame), so opening a tab or
+  /// switching tabs never shows the FAB jumping from the old place:
+  /// attendance centred, «طلباتي» at the end (Scaffold default).
+  static const List<FloatingActionButtonLocation?> _fabLocations = [
+    null,
+    FloatingActionButtonLocation.centerFloat,
+    null,
+    null,
+  ];
 
   /// Tracks which tabs have been visited so we only build them once.
   final Set<int> _initializedTabs = {0}; // Tab 0 (Attendance) loads first
@@ -131,6 +147,9 @@ class _MainScreenState extends State<MainScreen> {
   void dispose() {
     _pendingSub?.cancel();
     _bar.dispose();
+    for (final slot in _fabSlots) {
+      slot.dispose();
+    }
     super.dispose();
   }
 
@@ -328,6 +347,12 @@ class _MainScreenState extends State<MainScreen> {
           // TAS-350 (C-17): M3 navigation bar that hides while the content
           // scrolls down and comes back on scroll up (never with a screen
           // reader on).
+          // Keyed by tab, so the Scaffold runs its FAB switch transition.
+          floatingActionButton: ShellFabOutlet(
+            key: ValueKey('shellFab$_currentIndex'),
+            slot: _fabSlots[_currentIndex],
+          ),
+          floatingActionButtonLocation: _fabLocations[_currentIndex],
           bottomNavigationBar: HidingNavigationBar(
             visible: _bar,
             destinations: _tabs(l10n),
@@ -357,19 +382,25 @@ class _MainScreenState extends State<MainScreen> {
 
         // Tab 1: Attendance
         if (_initializedTabs.contains(1))
-          AttendanceScreen(
-            delegate: delegate,
-            memberships: _allDelegates,
-            onAutoSwitchChain: _autoSwitchPaused ? null : _autoSwitchToChain,
+          ShellFabHost(
+            slot: _fabSlots[1],
+            child: AttendanceScreen(
+              delegate: delegate,
+              memberships: _allDelegates,
+              onAutoSwitchChain: _autoSwitchPaused ? null : _autoSwitchToChain,
+            ),
           )
         else
           const SizedBox.shrink(),
 
         // Tab 2: Leaves & Requests (طلباتي)
         if (_initializedTabs.contains(2))
-          DelegateLeavesAndRequestsScreen(
-            delegate: delegate,
-            showAppBar: false,
+          ShellFabHost(
+            slot: _fabSlots[2],
+            child: DelegateLeavesAndRequestsScreen(
+              delegate: delegate,
+              showAppBar: false,
+            ),
           )
         else
           const SizedBox.shrink(),
@@ -457,13 +488,7 @@ class _MainScreenState extends State<MainScreen> {
       final orgLabel = delegate.companyName.isNotEmpty
           ? '${delegate.organizationName} - ${delegate.companyName}'
           : delegate.organizationName;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.switchedToOrg(orgLabel)),
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, AppLocalizations.of(context)!.switchedToOrg(orgLabel));
 
       context.go(homePathForRole(delegate.role), extra: delegate);
     }
@@ -559,12 +584,7 @@ class _MainScreenState extends State<MainScreen> {
                   onTap: () {
                     Navigator.pop(dialogContext);
                     if (isCurrentOrg) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(AppLocalizations.of(context)!.alreadyInOrg),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      showTashilSnackBar(context, AppLocalizations.of(context)!.alreadyInOrg);
                     } else {
                       _switchToOrganization(delegate);
                     }

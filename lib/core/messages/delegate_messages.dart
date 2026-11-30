@@ -85,6 +85,13 @@ enum DelegateMessage {
   /// 3.14: the branch (`branch`) has no location saved.
   branchLocationMissing,
 
+  /// TAS-589: no network, and this branch's location is not saved on the
+  /// phone yet (open the attendance screen once online).
+  offlineBranchUnknown,
+
+  /// TAS-589: a check-in saved on the phone (no network) is still open.
+  offlineOpenSession,
+
   /// 3.19: attendance failed for an unknown reason (`code`: problem number).
   attendanceFailed,
 
@@ -284,6 +291,18 @@ DelegateMessageText delegateMessageText(
         title: l.delegateMsgBranchLocationMissingTitle,
         body: l.delegateMsgBranchLocationMissingBody(args['branch'] ?? ''),
         actions: const [supervisor],
+      );
+    case DelegateMessage.offlineBranchUnknown:
+      return DelegateMessageText(
+        title: l.delegateMsgOfflineBranchUnknownTitle,
+        body: l.delegateMsgOfflineBranchUnknownBody,
+        actions: const [supervisor],
+      );
+    case DelegateMessage.offlineOpenSession:
+      return DelegateMessageText(
+        title: l.delegateMsgOfflineOpenSessionTitle,
+        body: l.delegateMsgOfflineOpenSessionBody,
+        actions: const [DelegateMessageAction.ok],
       );
     case DelegateMessage.attendanceFailed:
       return DelegateMessageText(

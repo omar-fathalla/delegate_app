@@ -4,9 +4,15 @@ appId: com.tashil.delegate.dev
 # List, search, the card actions, «إضافة مندوب» opened and closed without
 # sending (registering sends a real request), the approvals page, and the
 # journey delegate's profile and documents tab (TAS-373 re-upload is opened
-# only; the journey delegate has no document, so nothing is replaced).
+# only; nothing is replaced: the tab shows the empty state, the ID card or,
+# on the seed-fake-hr-org copy, only the profile photo).
 # «إضافة جزاء» is visible on the card; its submit is refused today
 # (TAS-424), so the journey does not press it.
+# TAS-634: «طلب حذف» must NOT show. Fake Company Alpha is linked to the
+# protected «فتح الله (تجريبي)» chain (TAS-487), autoLinkOnDelegateWrite copies
+# that name into every delegate's allOrganizationNames (TAS-254), and the app
+# hides delete requests for Fathalla delegates (isFathallaDelegate). Covering
+# «طلب حذف» itself needs a fake company with no Fathalla chain.
 
 - runFlow:
     file: ../subflows/resume-staff-journey.yaml
@@ -22,17 +28,32 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
     timeout: 30000
-- assertVisible: "تعديل البيانات"
-- assertVisible: "طلب حذف"
-- assertVisible: "إضافة جزاء"
-- assertVisible: "إيقاف المندوب"
+# TAS-601: the card actions live in one ⋮ menu («إجراءات المندوب»).
+- tapOn:
+    id: "delegate_actions_menu"
+- extendedWaitUntil:
+    visible: "تعديل البيانات(\\n.*)?"
+    timeout: 10000
+# TAS-634: no «طلب حذف» (see the header).
+- assertNotVisible: "طلب حذف(\\n.*)?"
+- assertVisible: "إضافة جزاء(\\n.*)?"
+- assertVisible: "إيقاف المندوب(\\n.*)?"
+# The ⋮ menu is a popup route (TAS-601, TAS-644): Android back closes the
+# menu only, not the app. Its barrier hides the ⋮ button, so it is not
+# tapped again.
+- pressKey: Back
+- extendedWaitUntil:
+    notVisible: "تعديل البيانات(\\n.*)?"
+    timeout: 10000
 
 - tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
 - extendedWaitUntil:
     visible: "[\\s\\S]*رقم الهوية الوطنية[\\s\\S]*"
     timeout: 30000
 - tapOn: "المستندات[\\s\\S]*"
-- assertVisible: "[\\s\\S]*لا توجد مستندات مرفوعة.*|.*البطاقة[\\s\\S]*"
+# TAS-642: the card opens the supervisor's own chain copy (seed-fake-hr-org),
+# which has a profile photo, so the tab may list «الصورة الشخصية» only.
+- assertVisible: "[\\s\\S]*لا توجد مستندات مرفوعة.*|[\\s\\S]*بطاقة الرقم القومي[\\s\\S]*|[\\s\\S]*الصورة الشخصية[\\s\\S]*"
 - tapOn: "رجوع|Back"
 
 - tapOn: "إضافة مندوب"

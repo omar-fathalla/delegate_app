@@ -17,6 +17,7 @@ import 'package:delegate_app/features/hr/presentation/device_unbind_labels.dart'
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/admin_create_penalty_page.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class _CompanyContact {
   final String name;
   final String phone;
@@ -826,7 +827,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                IconButton.filledTonal(
+                                IconButton.filled(
                                   icon: const Icon(Icons.phone_rounded, size: 19),
                                   tooltip: isArabic ? 'اتصال هاتفي' : 'Call',
                                   onPressed: () {
@@ -835,7 +836,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   },
                                 ),
                                 const SizedBox(width: 6),
-                                IconButton.filledTonal(
+                                IconButton.filled(
                                   icon: const Icon(Icons.chat_rounded, size: 19),
                                   tooltip: isArabic ? 'مراسلة عبر واتساب' : 'WhatsApp',
                                   onPressed: () {
@@ -906,42 +907,29 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
     if (contacts.isEmpty) {
       final delegatePhone = (data['delegatePhone'] ?? '').toString().trim();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            companyName.isNotEmpty
-                ? (isArabic
-                    ? 'لم يتم العثور على أرقام مسجلة لمشرفي شركة ($companyName).'
-                    : 'No contact numbers found for supervisors of ($companyName).')
-                : (isArabic
-                    ? 'لم يتم العثور على أرقام مسجلة لمشرفي الشركة.'
-                    : 'No supervisor contacts found for this company.'),
-          ),
-          action: delegatePhone.isNotEmpty
-              ? SnackBarAction(
-                  label: isArabic ? 'اتصال بالمندوب' : 'Call Delegate',
-                  onPressed: () => _makePhoneCall(delegatePhone),
-                )
-              : null,
-          behavior: SnackBarBehavior.floating,
-        ),
+      final hasPhone = delegatePhone.isNotEmpty;
+      showTashilSnackBar(
+        context,
+        companyName.isNotEmpty
+            ? (isArabic
+                ? 'لم يتم العثور على أرقام مسجلة لمشرفي شركة ($companyName).'
+                : 'No contact numbers found for supervisors of ($companyName).')
+            : (isArabic
+                ? 'لم يتم العثور على أرقام مسجلة لمشرفي الشركة.'
+                : 'No supervisor contacts found for this company.'),
+        actionLabel: hasPhone
+            ? (isArabic ? 'اتصال بالمندوب' : 'Call Delegate')
+            : null,
+        onAction: hasPhone ? () => _makePhoneCall(delegatePhone) : null,
       );
       return;
     }
 
     if (contacts.length == 1) {
       final contact = contacts.first;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isArabic
+      showTashilSnackBar(context, isArabic
                 ? 'الاتصال بمشرف الشركة (${contact.name}): ${contact.phone}'
-                : 'Calling supervisor (${contact.name}): ${contact.phone}',
-          ),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+                : 'Calling supervisor (${contact.name}): ${contact.phone}');
       _makePhoneCall(contact.phone);
       return;
     }
@@ -967,14 +955,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   Future<void> _exportToCSV(List<Map<String, dynamic>> logs) async {
     if (logs.isEmpty) {
       if (mounted) {
-        final colorScheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('لا توجد سجلات لتصديرها حالياً'),
-            backgroundColor: colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'لا توجد سجلات لتصديرها حالياً');
       }
       return;
     }
@@ -1089,14 +1070,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       }
     } catch (e) {
       if (mounted) {
-        final colorScheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('حدث خطأ أثناء تصدير الملف: $e'),
-            backgroundColor: colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء تصدير الملف: $e');
       }
     } finally {
       if (mounted) {
@@ -1115,13 +1089,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     if (delegateUid.trim().isEmpty) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('تعذر تحديد معرف المندوب'),
-            backgroundColor: colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'تعذر تحديد معرف المندوب');
       }
       return;
     }
@@ -1217,23 +1185,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         }
 
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('تم فك ربط جهاز المندوب "$delegateName" بنجاح. يستطيع الآن الدخول من هاتفه الجديد.'),
-              backgroundColor: colorScheme.primary,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          showTashilSnackBar(context, 'تم فك ربط جهاز المندوب "$delegateName" بنجاح. يستطيع الآن الدخول من هاتفه الجديد.');
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('حدث خطأ أثناء فك الربط: $e'),
-              backgroundColor: colorScheme.error,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          showTashilSnackBar(context, 'حدث خطأ أثناء فك الربط: $e');
         }
       }
     }
@@ -1243,13 +1199,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     if (docId.trim().isEmpty) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('تعذر تحديد معرف السجل الأمني'),
-            backgroundColor: colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'تعذر تحديد معرف السجل الأمني');
       }
       return;
     }
@@ -1287,23 +1237,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       try {
         await FirebaseFirestore.instance.collection('security_audit_logs').doc(docId).delete();
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text('تم حذف السجل الأمني بنجاح'),
-              backgroundColor: colorScheme.primary,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          showTashilSnackBar(context, 'تم حذف السجل الأمني بنجاح');
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('حدث خطأ أثناء الحذف: $e'),
-              backgroundColor: colorScheme.error,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          showTashilSnackBar(context, 'حدث خطأ أثناء الحذف: $e');
         }
       }
     }
@@ -2331,17 +2269,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               isArabic: isArabic,
                               onTap: () {
                                 ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      isArabic
+                                showTashilSnackBar(context, isArabic
                                           ? 'سجل المندوب: رُصدت محاولات التزييف في $distinctDaysCount ${distinctDaysCount == 1 ? "يوم واحد" : (distinctDaysCount == 2 ? "يومين مختلفين" : "أيام مختلفة")}.'
-                                          : 'Fraud record: Spoofing detected on $distinctDaysCount distinct day${distinctDaysCount > 1 ? "s" : ""}.',
-                                    ),
-                                    behavior: SnackBarBehavior.floating,
-                                    duration: const Duration(seconds: 3),
-                                  ),
-                                );
+                                          : 'Fraud record: Spoofing detected on $distinctDaysCount distinct day${distinctDaysCount > 1 ? "s" : ""}.');
                               },
                             ),
                           ],
@@ -2565,7 +2495,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (lat != null && lng != null)
-                        IconButton.filledTonal(
+                        IconButton.filled(
                           visualDensity: VisualDensity.compact,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -2574,7 +2504,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           onPressed: () => _openLocationOnMap(lat, lng),
                         ),
                       const SizedBox(width: 4),
-                      IconButton.filledTonal(
+                      IconButton.filled(
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -2586,7 +2516,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       ),
                       if (delegatePhone.isNotEmpty) ...[
                         const SizedBox(width: 4),
-                        IconButton.filledTonal(
+                        IconButton.filled(
                           visualDensity: VisualDensity.compact,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -2596,14 +2526,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ),
                       ],
                       const SizedBox(width: 4),
-                      IconButton.filledTonal(
+                      IconButton.filled(
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        style: IconButton.styleFrom(
-                          backgroundColor: colorScheme.errorContainer,
-                          foregroundColor: colorScheme.onErrorContainer,
-                        ),
                         icon: const Icon(Icons.gavel_rounded, size: 15),
                         tooltip: isArabic ? 'تطبيق مخالفة وغرامة للمندوب' : 'Issue Penalty',
                         onPressed: () => _createPenaltyForDelegate(
@@ -2613,7 +2539,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      IconButton.filledTonal(
+                      IconButton.filled(
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -2734,17 +2660,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             isArabic: isArabic,
                             onTap: () {
                               ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    isArabic
+                              showTashilSnackBar(context, isArabic
                                         ? 'سجل المندوب: رُصدت محاولات التزييف في $distinctDaysCount ${distinctDaysCount == 1 ? "يوم واحد" : (distinctDaysCount == 2 ? "يومين مختلفين" : "أيام مختلفة")}.'
-                                        : 'Fraud record: Spoofing detected on $distinctDaysCount distinct day${distinctDaysCount > 1 ? "s" : ""}.',
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                  duration: const Duration(seconds: 3),
-                                ),
-                              );
+                                        : 'Fraud record: Spoofing detected on $distinctDaysCount distinct day${distinctDaysCount > 1 ? "s" : ""}.');
                             },
                           ),
                         ],
@@ -3048,13 +2966,13 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             Row(
               children: [
                 if (lat != null && lng != null)
-                  IconButton.filledTonal(
+                  IconButton.filled(
                     icon: const Icon(Icons.map_rounded, size: 18),
                     tooltip: isArabic ? 'عرض الموقع على الخريطة' : 'View on Map',
                     onPressed: () => _openLocationOnMap(lat, lng),
                   ),
                 const SizedBox(width: 6),
-                IconButton.filledTonal(
+                IconButton.filled(
                   icon: const Icon(Icons.phone_rounded, size: 18),
                   tooltip: isArabic
                       ? 'اتصال بمشرف الشركة (${companyName.isNotEmpty ? companyName : "الشركة"})'
@@ -3063,18 +2981,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 ),
                 if (delegatePhone.isNotEmpty) ...[
                   const SizedBox(width: 6),
-                  IconButton.filledTonal(
+                  IconButton.filled(
                     icon: const Icon(Icons.chat_rounded, size: 18),
                     tooltip: isArabic ? 'مراسلة المندوب عبر واتساب' : 'WhatsApp Delegate',
                     onPressed: () => _openWhatsApp(delegatePhone),
                   ),
                 ],
                 const SizedBox(width: 6),
-                IconButton.filledTonal(
-                  style: IconButton.styleFrom(
-                    backgroundColor: colorScheme.errorContainer,
-                    foregroundColor: colorScheme.onErrorContainer,
-                  ),
+                IconButton.filled(
                   icon: const Icon(Icons.gavel_rounded, size: 18),
                   tooltip: isArabic ? 'تطبيق مخالفة وغرامة للمندوب' : 'Issue Penalty',
                   onPressed: () => _createPenaltyForDelegate(
@@ -3084,7 +2998,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   ),
                 ),
                 const SizedBox(width: 6),
-                IconButton.filledTonal(
+                IconButton.filled(
                   icon: const Icon(Icons.phonelink_erase_rounded, size: 18),
                   tooltip: isArabic ? 'فك ربط جهاز المندوب' : 'Unbind Device',
                   onPressed: () => _resetDelegateDevice(
@@ -4783,23 +4697,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح'),
-            backgroundColor: Colors.green.shade700,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('حدث خطأ أثناء فك الارتباط: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء فك الارتباط: $e');
       }
     }
   }
@@ -4869,23 +4771,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم رفض طلب فك ارتباط "$delegateName"'),
-            backgroundColor: Colors.orange.shade800,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'تم رفض طلب فك ارتباط "$delegateName"');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('حدث خطأ أثناء رفض الطلب: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء رفض الطلب: $e');
       }
     }
   }
@@ -5010,7 +4900,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ],
                       ),
                     ),
-                    IconButton.filledTonal(
+                    IconButton.filled(
                       onPressed: () => _resetDelegateDevice(
                         context,
                         delegateUid,

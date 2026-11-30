@@ -26,10 +26,14 @@ abstract class AdminRemoteDataSource {
   Future<List<Map<String, dynamic>>> getCompaniesForOrg(
     String organizationUID,
   );
+  /// [preferOrganizationUID] (TAS-642): when the list spans every chain,
+  /// a delegate's copy in this chain wins the de-duplication, so the card
+  /// shows and acts on the caller's own chain copy. Empty keeps the old rule.
   Future<List<DelegateModel>> getCompanyDelegates(
     String organizationUID,
-    String companyUID,
-  );
+    String companyUID, {
+    String preferOrganizationUID = '',
+  });
   String? get lastDelegatesWarning;
   Future<int> getTodayCheckedInCount(String organizationId, String companyId);
   Future<int> getTotalCompaniesCount(String organizationId);
@@ -329,8 +333,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   @override
   Future<List<DelegateModel>> getCompanyDelegates(
     String organizationUID,
-    String companyUID,
-  ) async {
+    String companyUID, {
+    String preferOrganizationUID = '',
+  }) async {
     lastDelegatesWarning = null;
     try {
       final List<DelegateModel> delegatesList = [];
@@ -413,15 +418,13 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
               if (model.organizationName.isNotEmpty) {
                 orgNamesByDelegate.putIfAbsent(key, () => {}).add(model.organizationName);
               }
-              if (!unique.containsKey(key)) {
+              if (!unique.containsKey(key) ||
+                  preferDelegateCopy(
+                    current: unique[key]!,
+                    candidate: model,
+                    preferOrganizationUID: preferOrganizationUID,
+                  )) {
                 unique[key] = model;
-              } else {
-                if (unique[key]!.status != DelegateStatus.active &&
-                    unique[key]!.status != DelegateStatus.approved &&
-                    (model.status == DelegateStatus.active ||
-                        model.status == DelegateStatus.approved)) {
-                  unique[key] = model;
-                }
               }
             }
           }
@@ -663,4 +666,25 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       return 0;
     }
   }
+}
+
+/// TAS-642: whether [candidate] should replace [current], two copies of one
+/// delegate in different chains. A copy in [preferOrganizationUID] (the
+/// caller's chain) always wins, whatever its status: holds are written per
+/// chain copy and are not synced, so the caller must see and act on their
+/// own chain's copy. Otherwise an active / approved copy replaces one that
+/// is not.
+bool preferDelegateCopy({
+  required Delegate current,
+  required Delegate candidate,
+  String preferOrganizationUID = '',
+}) {
+  final prefer = preferOrganizationUID.trim();
+  if (prefer.isNotEmpty) {
+    if (current.organizationUID == prefer) return false;
+    if (candidate.organizationUID == prefer) return true;
+  }
+  bool live(Delegate d) =>
+      d.status == DelegateStatus.active || d.status == DelegateStatus.approved;
+  return !live(current) && live(candidate);
 }
