@@ -652,9 +652,10 @@ void main() {
     test('a background timeout keeps that row held as long as an upload can last', () async {
       queue.rows.add({...row(1, 'del-1'), 'photoId': 'slow'});
       hang();
-      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
-              selfIds: () => {'del-1'})
-          .syncPendingPhotos();
+      final bg = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => {'del-1'});
+      await bg.syncPendingPhotos();
+      expect(bg.stillUploading, {1}, reason: 'TAS-647: kept as still uploading');
       final held = queue.rows.single;
       expect(held['claimedBy'], 'bg', reason: 'not released at the end of the run');
       expect(held['claimedUntilMs'] as int,
@@ -667,6 +668,26 @@ void main() {
           .syncPendingPhotos();
       expect(sent, isEmpty, reason: 'the open app leaves it alone');
     }, timeout: const Timeout(Duration(seconds: 40)));
+
+    // TAS-647: a second background run on the same SyncManager that stops
+    // on its own running upload keeps that row held.
+    test('a background run stopping on its running upload keeps the row held', () async {
+      queue.rows.add({
+        ...row(1, 'del-1'),
+        'photoId': 'running',
+        'claimedBy': 'bg',
+        'claimedUntilMs': DateTime.now().add(kPhotoOnlineClaim).millisecondsSinceEpoch,
+      });
+      when(() => remote.isUploading('running')).thenReturn(true);
+      record();
+      final bg = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => {'del-1'});
+      await bg.syncPendingPhotos();
+      expect(sent, isEmpty);
+      expect(queue.released, ['bg']);
+      expect(queue.rows.single['claimedBy'], 'bg', reason: 'not released: its put may still run');
+      expect(bg.stillUploading, {1});
+    });
 
     test('the background starts no upload its task time cannot finish', () async {
       queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});

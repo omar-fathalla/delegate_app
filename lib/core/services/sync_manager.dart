@@ -169,7 +169,8 @@ class SyncManager {
       // Listen for internet connection restoration when the app is in foreground
       _connectivitySubscription = Connectivity().onConnectivityChanged.listen((List<ConnectivityResult> results) {
         if (results.contains(ConnectivityResult.mobile) || results.contains(ConnectivityResult.wifi)) {
-          syncPendingPhotos();
+          // TAS-647: not lost when a sync is already running.
+          requestSync();
         }
       });
     }
@@ -266,7 +267,12 @@ class SyncManager {
           // TAS-643 review: this side's own upload of the photo is still
           // running (an earlier run timed out on it): do not wait on it
           // again; stop the run, its late success carries on the queue.
-          if (remoteDataSource.isUploading(photoId)) break;
+          if (remoteDataSource.isUploading(photoId)) {
+            // TAS-647: in the background, that upload's row stays held when
+            // this run lets go of the others (finally).
+            if (_isBackground) _stillUploading.add(id);
+            break;
+          }
 
           // TAS-645: both sides hold a row as long as an upload can last.
           // The background task can be cut at any moment (25 s, main.dart);
