@@ -65,5 +65,13 @@ appId: com.tashil.delegate.dev
 - tapOn: "المعتمدة[\\s\\S]*"
 - assertVisible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
 - tapOn: "رجوع|Back"
+# TAS-634: one run stayed on this screen after the tap (the search box still
+# had focus). Tap back once more only if the leaves screen is still shown.
+- runFlow:
+    when:
+      visible: "إدارة إجازات وأرصدة المناديب"
+    commands:
+      - hideKeyboard
+      - tapOn: "رجوع|Back"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
