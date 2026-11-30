@@ -74,16 +74,19 @@ const _tonalAllowlist = <String, (int, String)>{
   ),
 };
 
-Iterable<File> _libFiles() => Directory('lib')
+/// `lib/` Dart files as (posix path, file). Windows lists `lib\\features\\…`;
+/// the allowlist keys and the exclusions use `/`, so normalise first.
+Iterable<(String, File)> _libFiles() => Directory('lib')
     .listSync(recursive: true)
     .whereType<File>()
-    .where((f) => f.path.endsWith('.dart'))
-    .where((f) => !f.path.contains('lib/core/design/'))
-    .where((f) => !f.path.contains('lib/features/playground/'))
-    .where((f) => !f.path.contains('/generated/'))
-    .where((f) => !f.path.startsWith('lib/l10n'))
-    .where((f) => !f.path.endsWith('.g.dart'))
-    .where((f) => !f.path.endsWith('.freezed.dart'));
+    .map((f) => (f.path.replaceAll(r'\', '/'), f))
+    .where((e) => e.$1.endsWith('.dart'))
+    .where((e) => !e.$1.contains('lib/core/design/'))
+    .where((e) => !e.$1.contains('lib/features/playground/'))
+    .where((e) => !e.$1.contains('/generated/'))
+    .where((e) => !e.$1.startsWith('lib/l10n'))
+    .where((e) => !e.$1.endsWith('.g.dart'))
+    .where((e) => !e.$1.endsWith('.freezed.dart'));
 
 /// Body of each `IconButton.styleFrom(...)` call, up to its closing paren.
 Iterable<String> _styleFromBodies(String src) sync* {
@@ -109,9 +112,9 @@ void main() {
   test('IconButton.filledTonal only where it is not on a card', () {
     final tonal = RegExp(r'IconButton\.filledTonal\(');
     final found = <String, int>{};
-    for (final f in _libFiles()) {
+    for (final (path, f) in _libFiles()) {
       final n = tonal.allMatches(f.readAsStringSync()).length;
-      if (n > 0) found[f.path] = n;
+      if (n > 0) found[path] = n;
     }
     final over = <String>[];
     found.forEach((path, n) {
@@ -141,9 +144,9 @@ void main() {
       r'backgroundColor\s*:[^,]*\b(primaryContainer|secondaryContainer)\b',
     );
     final offenders = <String>[];
-    for (final f in _libFiles()) {
+    for (final (path, f) in _libFiles()) {
       for (final body in _styleFromBodies(f.readAsStringSync())) {
-        if (container.hasMatch(body)) offenders.add(f.path);
+        if (container.hasMatch(body)) offenders.add(path);
       }
     }
     expect(
