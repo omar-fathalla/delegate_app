@@ -60,13 +60,23 @@ export function versionRaised(before: Data | null, after: Data): boolean {
   return !Number.isFinite(from) || to > from;
 }
 
+/**
+ * A web create request exists for the uid. A failed query (index missing,
+ * transient error) is "no evidence" (fail-closed) and never fails the
+ * trigger, also while it is off (Grok 15:27 point 1).
+ */
 async function hasWebCreateRequest(db: Db, uid: string): Promise<boolean> {
   if (!uid) return false;
-  const snap = await db.collectionGroup("requests")
-    .where("targetDelegateId", "==", uid)
-    .where("actionType", "==", "create")
-    .limit(1).get();
-  return !snap.empty;
+  try {
+    const snap = await db.collectionGroup("requests")
+      .where("targetDelegateId", "==", uid)
+      .where("actionType", "==", "create")
+      .limit(1).get();
+    return !snap.empty;
+  } catch (e) {
+    functions.logger.warn("countBilledDelegateActivation web create query failed", {message: String(e)});
+    return false;
+  }
 }
 
 export type CountOutcome =
@@ -96,11 +106,13 @@ export async function countBilledActivation(db: Db, a: CountArgs): Promise<{outc
   // - Stamped web (not rule 5): counted.
   // - Not stamped yet: the stamp's own evidence decides (web, high
   //   confidence), as stampDelegateSource would stamp it.
-  // - A rule-5 stamp (web with no evidence, chainOrigin unknown): only
-  //   evidence of this very write counts (Grok 15:09): the web raised the
-  //   doc's version (approveUpdateRequest writes version + 1), or a web
-  //   create request exists for the uid. Never statusReason or sibling
-  //   copies: the reset itself writes billing_cycle_reset there.
+  // - A rule-5 stamp (web with no evidence, chainOrigin unknown): evidence
+  //   of this write (the web raised the doc's version: approveUpdateRequest
+  //   writes version + 1) or of the person's web origin (a web create
+  //   request for the uid). Never statusReason or sibling copies: the reset
+  //   itself writes billing_cycle_reset there (Grok 15:09). A web
+  //   reactivation that writes no version (setDelegateAccountStatus) is
+  //   not counted for a rule-5 doc: the rule-5 review decides those first.
   const stamped = inferSource(after.delegateSource, after.source);
   let source = stamped;
   if (stamped === "web" && !str(after.source) && str(after.chainOrigin) === "unknown") {
