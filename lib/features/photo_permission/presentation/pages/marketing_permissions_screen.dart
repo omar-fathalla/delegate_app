@@ -2469,38 +2469,32 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       children: [
                         Row(
                           children: [
-                            IconButton(
+                            IconButton.filled(
                               onPressed: () =>
                                   _showSupervisorDialog(context, permission),
-                              icon: Icon(
+                              icon: const Icon(
                                 Icons.phone_in_talk_rounded,
-                                color: colorScheme.primary,
                                 size: 20,
                               ),
                               tooltip: 'تواصل مع مشرف الشركة',
                               style: IconButton.styleFrom(
-                                backgroundColor: colorScheme.primaryContainer,
                                 padding: const EdgeInsets.all(8),
                                 minimumSize: const Size(36, 36),
                               ),
                             ),
                             if (_canDeleteFor(permission)) ...[
                               const SizedBox(width: 6),
-                              IconButton(
+                              IconButton.filled(
                                 onPressed: () => _confirmDeletePermission(
                                   context,
                                   permission,
                                 ),
                                 tooltip: 'حذف الإذن نهائياً',
-                                icon: Icon(
+                                icon: const Icon(
                                   Icons.delete_forever_rounded,
-                                  color: Colors.red.shade700,
                                   size: 20,
                                 ),
                                 style: IconButton.styleFrom(
-                                  backgroundColor: Colors.red.withValues(
-                                    alpha: 0.1,
-                                  ),
                                   padding: const EdgeInsets.all(8),
                                   minimumSize: const Size(36, 36),
                                 ),

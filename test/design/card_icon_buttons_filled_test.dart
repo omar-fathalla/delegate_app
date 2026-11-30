@@ -1,0 +1,157 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// TAS-624 guard (rule TAS-384, user decision 26 Nov 2026; danger buttons
+/// included, user decision 30 Nov 2026): an icon button on a card is
+/// `IconButton.filled` (primary / onPrimary). No `primaryContainer` or
+/// `secondaryContainer` background there, and no red exception for delete
+/// or penalty.
+///
+/// The test counts two things in `lib/` (same exclusions as
+/// no_new_raw_styles_test.dart: the design system, the playground and
+/// generated files):
+/// 1. `IconButton.filledTonal(`: only allowed where the button is NOT on a
+///    card. [_tonalAllowlist] lists every such file with its count and the
+///    reason. A new tonal icon button on a card fails here.
+/// 2. `IconButton.styleFrom(` with a `backgroundColor:` of
+///    `primaryContainer` / `secondaryContainer`: none allowed (an override
+///    wins over the variant, so `IconButton.filled` with such an override is
+///    the same violation).
+const _tonalAllowlist = <String, (int, String)>{
+  'lib/features/admin/presentation/pages/create_admin_screen.dart': (
+    1,
+    'page-level back button, not on a card',
+  ),
+  'lib/features/admin/presentation/pages/super_admin_collections_screen.dart': (
+    4,
+    'print / share in the page header row above the invoice card, and the '
+        'pagination bar of the transactions list',
+  ),
+  'lib/features/attendance/presentation/pages/attendance_screen.dart': (
+    1,
+    'close button of a full-screen overlay',
+  ),
+  'lib/features/feedback/presentation/pages/submit_feedback_screen.dart': (
+    1,
+    'remove button over the picked image',
+  ),
+  'lib/features/hr/presentation/pages/tabs/hr_delegates_tab.dart': (
+    1,
+    'refresh in the list toolbar',
+  ),
+  'lib/features/penalties/presentation/pages/admin_penalties_list_page.dart': (
+    1,
+    'refresh in the filter header (the pin buttons are filled / outlined)',
+  ),
+  'lib/features/photo_permission/presentation/pages/photo_details_page.dart': (
+    2,
+    'previous / next arrows over the photo',
+  ),
+  'lib/features/photo_permission/presentation/pages/super_admin_photos_and_permissions_screen.dart':
+      (
+        4,
+        'grid / refresh in the filter toolbar, and delete / share in the '
+            'full-screen photo viewer (no red override)',
+      ),
+  'lib/features/private_label/presentation/widgets/private_label_capture_sheet.dart':
+      (1, 'barcode scan next to a dropdown in a sheet'),
+  'lib/features/tasks/presentation/pages/task_details_screen.dart': (
+    1,
+    'AppBar action',
+  ),
+  'lib/features/tracking/presentation/widgets/tracking_live_map_view.dart': (
+    1,
+    'refresh in the side-panel header over the map',
+  ),
+  // Left for the supervisor design tickets (TAS-602), which are editing these
+  // screens on their own branch; they move to filled there.
+  'lib/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart':
+      (2, 'TAS-602 (supervisor design) owns this screen'),
+  'lib/features/tracking/presentation/pages/delegate_tracking_screen.dart': (
+    1,
+    'TAS-602 (supervisor design) owns this screen',
+  ),
+};
+
+Iterable<File> _libFiles() => Directory('lib')
+    .listSync(recursive: true)
+    .whereType<File>()
+    .where((f) => f.path.endsWith('.dart'))
+    .where((f) => !f.path.contains('lib/core/design/'))
+    .where((f) => !f.path.contains('lib/features/playground/'))
+    .where((f) => !f.path.contains('/generated/'))
+    .where((f) => !f.path.startsWith('lib/l10n'))
+    .where((f) => !f.path.endsWith('.g.dart'))
+    .where((f) => !f.path.endsWith('.freezed.dart'));
+
+/// Body of each `IconButton.styleFrom(...)` call, up to its closing paren.
+Iterable<String> _styleFromBodies(String src) sync* {
+  const open = 'IconButton.styleFrom(';
+  var from = 0;
+  while (true) {
+    final start = src.indexOf(open, from);
+    if (start < 0) return;
+    var depth = 1;
+    var i = start + open.length;
+    while (i < src.length && depth > 0) {
+      final c = src[i];
+      if (c == '(') depth++;
+      if (c == ')') depth--;
+      i++;
+    }
+    yield src.substring(start + open.length, i - 1);
+    from = i;
+  }
+}
+
+void main() {
+  test('IconButton.filledTonal only where it is not on a card', () {
+    final tonal = RegExp(r'IconButton\.filledTonal\(');
+    final found = <String, int>{};
+    for (final f in _libFiles()) {
+      final n = tonal.allMatches(f.readAsStringSync()).length;
+      if (n > 0) found[f.path] = n;
+    }
+    final over = <String>[];
+    found.forEach((path, n) {
+      final allowed = _tonalAllowlist[path]?.$1 ?? 0;
+      if (n > allowed) over.add('$path: $n (allowed $allowed)');
+    });
+    expect(
+      over,
+      isEmpty,
+      reason:
+          'An icon button on a card must be IconButton.filled (TAS-384, '
+          'TAS-624). If the new tonal button is really not on a card, add it '
+          'to _tonalAllowlist with the reason.',
+    );
+    // Lower the allowlist when a screen is cleaned up.
+    final stale = <String>[];
+    _tonalAllowlist.forEach((path, entry) {
+      if ((found[path] ?? 0) < entry.$1) {
+        stale.add('$path: ${found[path] ?? 0} < ${entry.$1}');
+      }
+    });
+    expect(stale, isEmpty, reason: 'Lower _tonalAllowlist to the new count.');
+  });
+
+  test('no primaryContainer / secondaryContainer icon-button background', () {
+    final container = RegExp(
+      r'backgroundColor\s*:[^,]*\b(primaryContainer|secondaryContainer)\b',
+    );
+    final offenders = <String>[];
+    for (final f in _libFiles()) {
+      for (final body in _styleFromBodies(f.readAsStringSync())) {
+        if (container.hasMatch(body)) offenders.add(f.path);
+      }
+    }
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'Icon buttons on cards are IconButton.filled with no background '
+          'override (TAS-384, TAS-624).',
+    );
+  });
+}

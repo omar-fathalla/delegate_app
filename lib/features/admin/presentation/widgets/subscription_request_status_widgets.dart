@@ -104,7 +104,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
             ),
           ),
           if (request.receiptImageDisplay.isNotEmpty)
-            IconButton.filledTonal(
+            IconButton.filled(
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               padding: EdgeInsets.zero,
               tooltip: 'عرض إشعار تحويل انستاباي',
@@ -191,7 +191,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
             ),
           ),
           if (request.receiptImageDisplay.isNotEmpty)
-            IconButton.filledTonal(
+            IconButton.filled(
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               padding: EdgeInsets.zero,
               tooltip: 'عرض الإيصال الإلكتروني',

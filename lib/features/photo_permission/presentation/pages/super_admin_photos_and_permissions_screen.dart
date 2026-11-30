@@ -3404,10 +3404,6 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           Navigator.pop(dialogContext);
                           _confirmDeletePhoto(photo);
                         },
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.red.withValues(alpha: 0.2),
-                          foregroundColor: Colors.redAccent,
-                        ),
                         icon: const Icon(Icons.delete_forever_rounded, size: 20),
                         tooltip: 'حذف الصورة نهائياً',
                       ),

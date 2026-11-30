@@ -29,6 +29,10 @@
  *   allowed radius (geofenceRadius + 50 m, 150 m without one, like
  *   allowedGeofenceRadius) covers the M31's fixed spot: journey 2 would see
  *   «داخل نطاق العمل» instead of the refusal: skip 2.
+ *   Only ORG's branches are checked: the app also matches a branch of any
+ *   other chain the delegate belongs to (locateBranchAcrossChains,
+ *   memberships), so if dlg_dev_test_1 ever joins a second chain, add its
+ *   branches here too (TAS-638 review).
  * The dry run (no --apply) runs the checks only and writes nothing.
  * TAS-561 (user decision 2026-11-29): the delegate's organizationName is
  * filled from organizations/org_dev_test.name when it is empty (only then),
@@ -47,7 +51,8 @@ const DEL_NAME = "مندوب تجريبي";
 const STAFF = "seed-fake-supervisor-tas410";
 const STAFF_NAME = "Fake Supervisor TAS-410";
 // TAS-638: where the M31 lies on its desk (the camera tickets' branches
-// seed-fake-tas333-dev-near / -tas422-dev-near* were put on this spot,
+// seed-fake-tas333-dev-near / -tas422-dev-near* were put on this spot
+// and later moved away by scripts/tas638-camera-branches-move.js,
 // DEV-FAKE-DATA.md). The seed cannot ask the device; a GPS fix a few dozen
 // metres off is covered by DEVICE_SLACK_M.
 const M31_LAT = 31.2;
