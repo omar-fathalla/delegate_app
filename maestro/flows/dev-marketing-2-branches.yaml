@@ -65,6 +65,12 @@ appId: com.tashil.delegate.dev
       visible: "نسخ الرقم"
     commands:
       - tapOn: "نسخ الرقم"
+      # TAS-611: close the «copied» snackbar first; its × also reads
+      # «إغلاق», so the index-0 tap below could hit it instead of the sheet.
+      - runFlow:
+          file: ../subflows/dismiss-snackbar.yaml
+          env:
+            MESSAGE: "تم نسخ رقم المشرف إلى الحافظة"
 - tapOn:
     text: "إغلاق"
     index: 0
