@@ -132,4 +132,44 @@ describe("Paymob payment across midnight (TAS-588)", () => {
     assert.equal((await req(db)).paymentStatus, "pending");
     assert.equal((await hook(db, sampleObj({amount_cents: q.amountCents}), FEB1_0005)).outcome, "paid");
   });
+
+  // Grok review 2 on TAS-588.
+  it("(a) a delegate swapped after the checkout (same count) is refused delegates_changed", async () => {
+    const q = await checkout(db, JAN31_2350, "2027_H1");
+    await db.collection("delegate_requests").doc("d2").set({requestType: "new_delegate", status: "approved",
+      supervisorUid: "sup1", companyUID: "co1", organizationUID: "org1"});
+    await db.collection("delegate_requests").doc(REQ).update({coveredDelegateUids: ["d2"]});
+    const r = await hook(db, sampleObj({amount_cents: q.amountCents}), FEB1_0005);
+    assert.equal(r.outcome, "rejected");
+    assert.equal((await req(db)).paymentError, "delegates_changed");
+    assert.equal((await db.collection("paymob_superseded_payments").doc("7001").get()).data().reason,
+      "delegates_changed");
+  });
+
+  it("(b) the refund record is written with the payment; a retried webhook re-sends a lost alert", async () => {
+    const q = await checkout(db, JAN31_2350, "2027_H1");
+    const obj = sampleObj({amount_cents: q.amountCents - 100});
+    assert.equal((await hook(db, obj, FEB1_0005)).outcome, "rejected");
+    assert.equal((await db.collection("paymob_superseded_payments").doc("7001").get()).data().needs_refund, true);
+    // The alert was lost (e.g. the function died after the transaction).
+    await db.collection("admin_alerts").doc("7001").delete();
+    assert.equal((await hook(db, obj, FEB1_0005)).outcome, "duplicate");
+    const alert = (await db.collection("admin_alerts").doc("7001").get()).data();
+    assert.equal(alert.needs_refund, true);
+    assert.equal(alert.reason, "amount_mismatch");
+  });
+
+  it("(d) a Paymob refund of the refused payment closes its needs_refund", async () => {
+    const q = await checkout(db, JAN31_2350, "2027_H1");
+    assert.equal((await hook(db, sampleObj({amount_cents: q.amountCents - 100}), FEB1_0005)).outcome, "rejected");
+    await hook(db, sampleObj({id: 7101, amount_cents: q.amountCents - 100, is_refund: true,
+      has_parent_transaction: true, parent_transaction: 7001}), FEB1_0005);
+    assert.equal((await db.collection("paymob_superseded_payments").doc("7001").get()).data().needs_refund, false);
+  });
+
+  it("the refused-payment alert names the reason, a superseded one keeps its text", () => {
+    const alert = require(path.join(__dirname, "../lib/paymob_superseded_alert.js"));
+    assert.match(alert.refusedReasonText("period_mismatch"), /الفترة|فترة/);
+    assert.equal(alert.refusedReasonText("x_unknown"), "x_unknown");
+  });
 });

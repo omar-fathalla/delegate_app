@@ -688,6 +688,7 @@ async function recordSupersededPayment(
     organizationUID: p.organizationUID,
     companyName: p.companyName,
     messaging: p.messaging,
+    reason: p.reason,
   });
   console.log(JSON.stringify({
     event: "paymob_superseded_payment",
@@ -853,12 +854,15 @@ export async function handlePaymobWebhook(opts: {
     isVoided,
     isRefunded,
     ...(reversal ? {reversalOf: reversal.parentTxId, reversalCents: reversal.cents} : {}),
-    ...(webhookAttemptId ? {attemptId: webhookAttemptId} : {}),
   });
   // TAS-588 (Grok point 6): money taken but the payment refused (amount /
   // period mismatch, already covered…): same refund record and alert as a
   // superseded payment, with the reason.
-  if (outcome === "rejected" && success) {
+  // Grok point 2: the record itself is written inside the payment
+  // transaction; a retried webhook ("duplicate") re-sends a missed alert.
+  const refusedBefore = outcome === "duplicate" && success &&
+    (await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get()).exists;
+  if ((outcome === "rejected" && success) || refusedBefore) {
     const reqSnap = await opts.db.collection("delegate_requests").doc(requestId).get();
     const data = (reqSnap.data() || {}) as Record<string, unknown>;
     await recordSupersededPayment(opts.db, {
@@ -868,7 +872,10 @@ export async function handlePaymobWebhook(opts: {
       organizationUID: str(data.organizationUID) || str(data.organizationId),
       companyName: await resolveCompanyNameFromRequest(opts.db, data),
       messaging: opts.messaging,
-      reason: str(data.paymentError) || "rejected",
+      // The reason recorded with the payment (a retried webhook's quote may
+      // have cleared paymentError on the request).
+      reason: str((await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get()).get("reason")) ||
+        str(data.paymentError) || "rejected",
     });
   }
   return {status: 200, outcome};
