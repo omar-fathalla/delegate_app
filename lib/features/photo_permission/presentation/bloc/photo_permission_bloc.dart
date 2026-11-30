@@ -628,6 +628,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           // the ones that skip the online try, so the background sync stays
           // off them while the foreground uploads them.
           if (isConnected) 'claimedUntilMs': now + kPhotoOnlineClaim.inMilliseconds,
+          if (isConnected) 'claimedBy': 'fg',
         });
       } catch (e, st) {
         // TAS-467 review: recorded with a problem number. The online try
@@ -720,6 +721,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       // keeps showing a photo that is already uploaded (seen on device).
       if (GetIt.I.isRegistered<SyncManager>()) {
         unawaited(GetIt.I<SyncManager>().refreshPendingCount());
+        // TAS-643: the weak link is free again; carry on with the queue.
+        GetIt.I<SyncManager>().requestSync();
       }
       if (queuedPath != null && queuedPath != original.path) {
         final copy = File(queuedPath);

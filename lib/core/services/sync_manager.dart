@@ -72,6 +72,27 @@ bool photoRowClaimed(Map<String, dynamic> row, DateTime now) {
   return until != null && until > now.millisecondsSinceEpoch;
 }
 
+/// TAS-643: true while someone other than [me] (`fg` / `bg`) holds [row].
+/// A claim with no `claimedBy` (a v5 row) has an unknown owner: both sides
+/// leave it alone until it ends.
+bool photoRowClaimedByOther(Map<String, dynamic> row, String me, DateTime now) {
+  if (!photoRowClaimed(row, now)) return false;
+  return row['claimedBy'] != me;
+}
+
+/// TAS-643: how long the Workmanager sync holds a row: its whole task is cut
+/// at 25 s (main.dart), so a longer claim would only block the open app.
+const Duration kPhotoBackgroundClaim = Duration(seconds: 60);
+
+/// TAS-643 review: how long one photo's upload is waited for in a run.
+const Duration kPhotoSyncWait = Duration(seconds: 12);
+
+/// TAS-643 review: the part of the Workmanager task (25 s, main.dart, of
+/// which Firebase init may take 8 s) a background run may use. A new upload
+/// starts only if a whole [kPhotoSyncWait] still fits, so the task is not
+/// cut in the middle of a put.
+const Duration kPhotoBackgroundBudget = Duration(seconds: 15);
+
 /// TAS-537: when a queued photo was taken. Rows saved before the capture
 /// time was kept (`capturedAtMs` null) fall back to the time they were
 /// queued (`timestamp`, device clock). TAS-555: a row with neither (should
@@ -108,13 +129,39 @@ class SyncManager {
   /// (`claimedUntilMs`). The foreground sync shares the map with that try.
   final bool _isBackground;
 
+  /// TAS-643 review: see [kPhotoBackgroundBudget]; tests shorten it.
+  final Duration _backgroundBudget;
+
+  /// TAS-643 review: rows whose background upload timed out but may still
+  /// run; their claim is kept when the run lets go of the others.
+  final Set<int> stillUploading = {};
+
+  /// TAS-643: `fg` (open app: this sync and the camera's online try, which
+  /// share one upload map) or `bg` (Workmanager).
+  String get _me => _isBackground ? 'bg' : 'fg';
+
+  /// TAS-643: a sync was asked for while one was running (a late upload
+  /// finished); run again when this one ends.
+  bool _rerunRequested = false;
+
+  /// TAS-643: runs a sync now, or right after the running one.
+  void requestSync() {
+    if (_running || statusNotifier.value.isSyncing) {
+      _rerunRequested = true;
+      return;
+    }
+    unawaited(syncPendingPhotos());
+  }
+
   SyncManager({
     required this.offlineDataSource,
     required this.remoteDataSource,
     bool isBackground = false,
     Set<String> Function()? selfIds,
     String Function()? newPhotoId,
+    Duration backgroundBudget = kPhotoBackgroundBudget,
   })  : _selfIds = selfIds ?? DelegateIdentity.selfIds,
+        _backgroundBudget = backgroundBudget,
         _newPhotoId = newPhotoId ?? newCapturedPhotoId,
         _isBackground = isBackground {
     refreshPendingCount();
@@ -164,7 +211,7 @@ class SyncManager {
       // already failed too often (they wait for «إعادة المحاولة»).
       final pendingPhotos = (await _mine())
           .where((r) => _attempts(r) < kPhotoSyncMaxAttempts)
-          .where((r) => !_isBackground || !photoRowClaimed(r, DateTime.now()))
+          .where((r) => !photoRowClaimedByOther(r, _me, DateTime.now()))
           .toList();
 
       if (pendingPhotos.isEmpty) {
@@ -183,8 +230,17 @@ class SyncManager {
       debugPrint('SyncManager: Found $total pending photos to sync.');
 
       int completed = 0;
+      final started = DateTime.now();
+      stillUploading.clear();
       for (var photoData in pendingPhotos) {
         final id = photoData['id'] as int;
+        // TAS-643 review: in the background, do not start an upload the
+        // task's time cannot finish.
+        if (_isBackground &&
+            DateTime.now().difference(started) + kPhotoSyncWait >
+                _backgroundBudget) {
+          break;
+        }
         try {
           File? file = await PhotoCacheManager.resolveLocalPhotoFile(photoData['imagePath']);
           file ??= File(photoData['imagePath']);
@@ -205,18 +261,30 @@ class SyncManager {
               ? stored
               : await offlineDataSource.ensurePhotoId(id, _newPhotoId());
 
-          // TAS-641 review: hold the row while this sync uploads it. Today
-          // only the background (Workmanager) sync honours the claim; the
-          // foreground sync does not read it yet (TAS-643).
+          // TAS-643: hold the row (compare-and-set). If the other side took
+          // it after this run read the queue, leave it to them: no second
+          // upload of the same object (a new token, TAS-606), no failure.
+          // TAS-643 review: this side's own upload of the photo is still
+          // running (an earlier run timed out on it): do not wait on it
+          // again; stop the run, its late success carries on the queue.
+          if (remoteDataSource.isUploading(photoId)) break;
+
+          final hold = _isBackground ? kPhotoBackgroundClaim : kPhotoOnlineClaim;
+          bool mine;
           try {
-            await offlineDataSource.claimRow(
+            mine = await offlineDataSource.claimRow(
               id,
-              DateTime.now().add(kPhotoOnlineClaim).millisecondsSinceEpoch,
+              DateTime.now().add(hold).millisecondsSinceEpoch,
+              _me,
             );
-          } catch (_) {}
+          } catch (_) {
+            // TAS-643 review: no claim, no upload (never upload unheld).
+            mine = false;
+          }
+          if (!mine) continue;
 
           // Attempt to upload with strict timeout
-          await remoteDataSource.uploadPhoto(
+          final upload = remoteDataSource.uploadPhoto(
             organizationUID: photoData['organizationUID'],
             companyUID: photoData['companyUID'],
             companyName: (photoData['companyName'] as String?) ?? '',
@@ -233,15 +301,37 @@ class SyncManager {
             capturedAt: pendingPhotoCapturedAt(photoData),
             watermarkFailed: ((photoData['watermarkFailed'] as int?) ?? 0) != 0,
             photoId: photoId,
-          ).timeout(const Duration(seconds: 12));
+          );
+          try {
+            await upload.timeout(kPhotoSyncWait);
+          } on TimeoutException {
+            // TAS-643: the upload keeps running (same future in the upload
+            // map). When it lands, drop the row and carry on with the queue;
+            // a failure does not re-run (no loop on a weak network).
+            if (_isBackground) {
+              // TAS-643 review: the put may outlive this task; keep the row
+              // held as long as an upload can last, so the open app does not
+              // put the same object again (a new token, TAS-606).
+              stillUploading.add(id);
+              try {
+                await offlineDataSource.claimRow(
+                  id,
+                  DateTime.now().add(kPhotoOnlineClaim).millisecondsSinceEpoch,
+                  'bg',
+                );
+              } catch (_) {}
+            } else {
+              final f = file;
+              upload.then((_) async {
+                await _dropRow(id, f);
+                requestSync();
+              }, onError: (_) {});
+            }
+            rethrow;
+          }
 
           // If upload succeeds, delete the local record and the local file
-          await offlineDataSource.deletePendingPhoto(id);
-          try {
-            await file.delete();
-          } catch (e) {
-            debugPrint('SyncManager: Failed to delete local image file after sync: $e');
-          }
+          await _dropRow(id, file);
           completed++;
           statusNotifier.value = statusNotifier.value.copyWith(
             syncedCount: completed,
@@ -264,6 +354,12 @@ class SyncManager {
     } catch (e) {
       debugPrint('SyncManager: Error in sync process: $e');
     } finally {
+      // TAS-643: a background run lets go of what it held (its task ends).
+      if (_isBackground) {
+        try {
+          await offlineDataSource.releaseClaims('bg', except: stillUploading);
+        } catch (_) {}
+      }
       _running = false;
       List<Map<String, dynamic>> remaining = const [];
       try {
@@ -276,6 +372,20 @@ class SyncManager {
         totalToSync: 0,
         failedCount: remaining.where((r) => _attempts(r) >= kPhotoSyncMaxAttempts).length,
       );
+      if (_rerunRequested) {
+        _rerunRequested = false;
+        unawaited(syncPendingPhotos());
+      }
+    }
+  }
+
+  /// Deletes an uploaded row and its phone copy.
+  Future<void> _dropRow(int id, File file) async {
+    await offlineDataSource.deletePendingPhoto(id);
+    try {
+      await file.delete();
+    } catch (e) {
+      debugPrint('SyncManager: Failed to delete local image file after sync: $e');
     }
   }
 }

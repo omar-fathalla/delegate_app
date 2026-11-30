@@ -693,6 +693,7 @@ void main() {
             ? null
             : p.photoId);
         expect(queue.rows.last['claimedUntilMs'], isA<int>());
+        expect(queue.rows.last['claimedBy'], 'fg', reason: 'TAS-643: held by the open app');
         return Right(_FakePhoto());
       });
       final done = bloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
