@@ -149,4 +149,112 @@ void main() {
     expect(find.byType(DelegateCameraCaptureScreen), findsOneWidget);
     expect(DelegateCameraCaptureScreen.topSnapshot(), isNotNull);
   });
+
+  /// The delegate's capture page on the router (`/photo-permissions/delegate`)
+  /// with a plain page to push on top.
+  Future<GoRouter> pumpDelegatePage(WidgetTester t) async {
+    final bloc = _MockPhotoBloc();
+    whenListen(
+      bloc,
+      const Stream<PhotoPermissionState>.empty(),
+      initialState: const OngoingPermissionsLoaded(permissions: []),
+    );
+    t.view.physicalSize = const Size(420, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final router = GoRouter(
+      initialLocation: '/photo-permissions/delegate',
+      routes: [
+        GoRoute(
+          path: '/photo-permissions/delegate',
+          builder: (_, _) => BlocProvider<PhotoPermissionBloc>.value(
+            value: bloc,
+            child: DelegateCameraCaptureScreen(delegate: _admin()),
+          ),
+        ),
+        GoRoute(
+          path: '/other',
+          builder: (_, _) =>
+              const Scaffold(body: Text('other', key: Key('pushed'))),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await t.pumpWidget(
+      MaterialApp.router(
+        theme: AppTheme.lightTheme(),
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: appLocalizationsDelegates,
+        routerConfig: router,
+      ),
+    );
+    await t.pumpAndSettle();
+    return router;
+  }
+
+  Route<void> viewerLike() => MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) => const Scaffold(body: Text('viewer', key: Key('viewer'))),
+  );
+
+  testWidgets(
+    'a route the capture screen opened (photo viewer) keeps it the top one',
+    (t) async {
+      final router = await pumpDelegatePage(t);
+      DelegateCameraCaptureScreen.debugSetUnsentWork(note: 'ملاحظة');
+      DelegateCameraCaptureScreen.debugPushOwnRoute(viewerLike()).ignore();
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('viewer')), findsOneWidget);
+
+      final top = DelegateCameraCaptureScreen.topSnapshot();
+      expect(top, isNotNull);
+      expect(top!.hasUnsentWork, isTrue);
+      final topPath = topPagePath(router);
+      expect(topPath, '/photo-permissions/delegate');
+      expect(
+        pushOpenFor(
+          topPath,
+          const PushTarget('/photo-permissions/delegate', push: true),
+          topPermissionId: top.permissionId,
+          topHasUnsentWork: top.hasUnsentWork,
+        ),
+        PushOpen.push,
+      );
+
+      // Pushed on top: the viewer and the capture screen stay under it.
+      router.push('/other');
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('pushed')), findsOneWidget);
+      router.pop();
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('viewer')), findsOneWidget);
+      Navigator.of(t.element(find.byKey(const Key('viewer')))).pop();
+      await t.pumpAndSettle();
+      expect(find.byType(DelegateCameraCaptureScreen), findsOneWidget);
+      expect(DelegateCameraCaptureScreen.topSnapshot(), isNotNull);
+    },
+  );
+
+  testWidgets('a route someone else opened on top hides the capture screen', (
+    t,
+  ) async {
+    final router = await pumpDelegatePage(t);
+    router.push('/other');
+    await t.pumpAndSettle();
+    expect(DelegateCameraCaptureScreen.topSnapshot(), isNull);
+  });
+
+  testWidgets('a typed note alone, or a photo being stamped, is unsent work', (
+    t,
+  ) async {
+    await pumpDelegatePage(t);
+    expect(DelegateCameraCaptureScreen.topSnapshot()!.hasUnsentWork, isFalse);
+    DelegateCameraCaptureScreen.debugSetUnsentWork(note: '  ملاحظة ');
+    expect(DelegateCameraCaptureScreen.topSnapshot()!.hasUnsentWork, isTrue);
+    DelegateCameraCaptureScreen.debugSetUnsentWork(note: '   ');
+    expect(DelegateCameraCaptureScreen.topSnapshot()!.hasUnsentWork, isFalse);
+    DelegateCameraCaptureScreen.debugSetUnsentWork(stamping: true);
+    expect(DelegateCameraCaptureScreen.topSnapshot()!.hasUnsentWork, isTrue);
+  });
 }
