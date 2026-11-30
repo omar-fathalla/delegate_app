@@ -65,6 +65,7 @@ class _CompanyPaymentHistoryPageState extends State<CompanyPaymentHistoryPage> {
   bool _failed = false;
   CompanyPaymentFilter _filter = CompanyPaymentFilter.all;
   CompanyPaymentSummary? _summary;
+  bool _summaryFailed = false;
 
   String get _period =>
       SubscriptionCycleHelper.getCycleCode(widget.now ?? DateTime.now());
@@ -90,20 +91,21 @@ class _CompanyPaymentHistoryPageState extends State<CompanyPaymentHistoryPage> {
   }
 
   Future<void> _refresh() async {
+    // TAS-635: the summary is an AggregateQuery (network only). It is loaded
+    // on its own, so a failed summary never hides the list.
+    final summaryFuture = _repo
+        .paidSummary(widget.companyUID, _period)
+        .then<CompanyPaymentSummary?>((s) => s)
+        .catchError((Object _) => null);
     try {
-      final results = await Future.wait([
-        _repo.fetchPage(widget.companyUID),
-        _repo.paidSummary(widget.companyUID, _period),
-      ]);
+      final page = await _repo.fetchPage(widget.companyUID);
       if (!mounted) return;
-      final page = results[0] as CompanyPaymentPage;
       setState(() {
         _entries
           ..clear()
           ..addAll(page.entries);
         _cursor = page.cursor;
         _hasMore = page.hasMore;
-        _summary = results[1] as CompanyPaymentSummary;
         _loading = false;
         _failed = false;
       });
@@ -114,6 +116,12 @@ class _CompanyPaymentHistoryPageState extends State<CompanyPaymentHistoryPage> {
         _failed = _entries.isEmpty;
       });
     }
+    final summary = await summaryFuture;
+    if (!mounted) return;
+    setState(() {
+      _summary = summary;
+      _summaryFailed = summary == null;
+    });
   }
 
   Future<void> _loadMore() async {
@@ -213,13 +221,14 @@ class _CompanyPaymentHistoryPageState extends State<CompanyPaymentHistoryPage> {
       icon: Icons.account_balance_wallet_rounded,
       title: widget.companyName.isEmpty ? 'مدفوعات الشركة' : widget.companyName,
       subtitle: 'الفترة الحالية: ${_periodText(_period)}',
-      trailingValue: Money.format(s?.paidPiastres ?? 0),
-      trailingCaption: 'المدفوع',
-      trailingMuted: (s?.paidPiastres ?? 0) == 0,
+      // TAS-635: «—» while the summary is not known (still loading or failed).
+      trailingValue: s == null ? '—' : Money.format(s.paidPiastres),
+      trailingCaption: _summaryFailed ? 'تعذّر حساب المدفوع' : 'المدفوع',
+      trailingMuted: s == null || s.paidPiastres == 0,
       facts: [
         SummaryFact(
           label: 'عمليات مدفوعة',
-          value: Bidi.ltr('${s?.paidCount ?? 0}'),
+          value: s == null ? '—' : Bidi.ltr('${s.paidCount}'),
         ),
         if ((s?.refundedPiastres ?? 0) > 0)
           SummaryFact(
@@ -291,6 +300,11 @@ class _CompanyPaymentHistoryPageState extends State<CompanyPaymentHistoryPage> {
         if (e.partlyRefunded)
           SummaryFact(
             label: 'مسترد جزئياً',
+            value: Money.format(e.refundedPiastres),
+          ),
+        if (e.fullyRefundedInParts)
+          SummaryFact(
+            label: 'اترجع بالكامل',
             value: Money.format(e.refundedPiastres),
           ),
         if (e.delegatesSuspended > 0)

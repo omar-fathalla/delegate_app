@@ -73,17 +73,17 @@ void main() {
             by: 'مشرف تاني',
           ),
         );
-    await col
-        .doc('old')
-        .set(
-          entry(
-            company: 'co1',
-            status: 'paid',
-            created: DateTime(2026, 12, 1),
-            period: '2026_H2',
-            cents: 99900,
-          ),
-        );
+    await col.doc('old').set({
+      ...entry(
+        company: 'co1',
+        status: 'paid',
+        created: DateTime(2026, 12, 1),
+        period: '2026_H2',
+        cents: 99900,
+      ),
+      // TAS-635: two partial refunds that add up to the payment.
+      'refundedAmountCents': 99900,
+    });
     await col
         .doc('failed1')
         .set(
@@ -129,7 +129,11 @@ void main() {
         );
   });
 
-  Future<void> pump(WidgetTester t, {String company = 'co1'}) async {
+  Future<void> pump(
+    WidgetTester t, {
+    String company = 'co1',
+    CompanyPaymentHistoryRepository? repo,
+  }) async {
     t.view.physicalSize = const Size(420, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -142,7 +146,7 @@ void main() {
             companyUID: company,
             companyName: 'شركة تجربة',
             now: now,
-            repository: CompanyPaymentHistoryRepository(firestore: db),
+            repository: repo ?? CompanyPaymentHistoryRepository(firestore: db),
           ),
         ),
       ),
@@ -212,6 +216,41 @@ void main() {
       find.descendant(of: summary, matching: find.text('اترجع منها')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('TAS-635: partial refunds that add up show «اترجع بالكامل»', (
+    t,
+  ) async {
+    await pump(t);
+    final card = find.byKey(const Key('payment_history_entry_old'));
+    expect(
+      find.descendant(of: card, matching: find.text('اترجع بالكامل')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('مسترد جزئياً')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('TAS-635: a failed summary shows «—» and the list still shows', (
+    t,
+  ) async {
+    await pump(t, repo: _FailingSummaryRepository(db));
+    final summary = find.byKey(const Key('payment_history_summary'));
+    expect(
+      find.descendant(of: summary, matching: find.text('—')),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(of: summary, matching: find.text('تعذّر حساب المدفوع')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('payment_history_entry_paid1')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('payment_history_error')), findsNothing);
   });
 
   testWidgets('filters run on the loaded records', (t) async {
@@ -318,4 +357,14 @@ void main() {
     expect(raw, isNot(contains('مندوب')));
     expect(raw, isNot(contains('مشرف')));
   });
+}
+
+class _FailingSummaryRepository extends CompanyPaymentHistoryRepository {
+  _FailingSummaryRepository(FirebaseFirestore db) : super(firestore: db);
+
+  @override
+  Future<CompanyPaymentSummary> paidSummary(
+    String companyUID,
+    String periodCode,
+  ) => Future.error(StateError('aggregate needs the network'));
 }
