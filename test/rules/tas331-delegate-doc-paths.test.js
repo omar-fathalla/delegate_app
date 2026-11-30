@@ -14,7 +14,7 @@
 const {describe, test, before, after, beforeEach} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
-const {initializeTestEnvironment, assertFails, assertSucceeds} = require("./_rules_testing");
+const {initializeTestEnvironment, assertFails, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
 const {doc, updateDoc, writeBatch} = require("firebase/firestore");
 
 const PROJECT_ID = "demo-tas331";
@@ -150,7 +150,7 @@ describe("TAS-331 delegate document paths", () => {
   test("DENY company HR writes an image path directly (editDelegateProfile only)", () =>
     assertFails(updateDoc(doc(as("hr"), PATHS.nested), {profileImagePath: P1, updatedAt: "t"})));
 
-  describe("tech-support client activation (old builds) still works with paths", () => {
+  describe("tech-support client activation (old builds) is closed (TAS-448)", () => {
     // Path binding for the activation lives in the approveDelegateDocuments
     // callable (functions/test/tas331_delegate_doc_paths.test.js); the
     // client batch keeps the URL binding only (budget).
@@ -170,10 +170,11 @@ describe("TAS-331 delegate document paths", () => {
     };
     const approve = (docs) => docs.map((e) => ({...e, documentStatus: "approved", reviewedBy: "ts"}));
 
-    test("ALLOW entries carrying the request's URLs and paths", async () => {
+    // TAS-448: closed even with matching URLs and paths; the callable approves.
+    test("DENY (TAS-448) entries carrying the request's URLs and paths", async () => {
       await seed("delegate_requests/n1", REQ);
       await seed(NP, {...BASE, uid: "n1", status: "pending", documents: [pPhoto, pNid]});
-      await assertSucceeds(batch(as("ts"), {status: "active", documents: approve([pPhoto, pNid]), updatedAt: "t"}));
+      await assertDeniedByRule(batch(as("ts"), {status: "active", documents: approve([pPhoto, pNid]), updatedAt: "t"}));
     });
     test("DENY an entry URL that differs from the request", async () => {
       await seed("delegate_requests/n1", REQ);

@@ -102,7 +102,7 @@ describe("delegate source stamps are server-only", () => {
     await assertFails(ref.update({delegateSourceRevertRunId: "hack"}));
   });
 
-  test("tech approval (pending → active) cannot write source stamps", async () => {
+  test("tech approval (pending → active) cannot write source stamps (closed from the app since TAS-448)", async () => {
     const path = "organizations/o1/companies/c1/delegates/dtech";
     const docs = [
       {documentKey: "personalPhoto", documentStatus: "pending", documentURL: "p0"},
@@ -126,14 +126,15 @@ describe("delegate source stamps are server-only", () => {
     });
     const flipped = docs.map((d) => ({...d, documentStatus: "approved", reviewedBy: "TS", reviewedAt: "t"}));
     const ts = as("ts");
-    // Request approval + status-only activation in one batch, no source keys.
+    // TAS-448: the client tech activation is closed even without source keys
+    // (approveDelegateDocuments activates); both batches below are denied.
     const batchOk = ts.batch();
     batchOk.update(ts.doc("delegate_requests/dtech"), {status: "approved", reviewedBy: "TS", reviewedAt: "t"});
     batchOk.update(ts.doc(path), {
       status: "active", documents: flipped, updatedAt: "t",
       reviewedBy: "TS", reviewedAt: "t", approvedRequestId: "dtech",
     });
-    await assertSucceeds(batchOk.commit());
+    await assertFails(batchOk.commit());
 
     // Same activation but also setting a source stamp must fail.
     await env.withSecurityRulesDisabled(async (ctx) => {
