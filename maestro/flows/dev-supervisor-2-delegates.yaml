@@ -7,6 +7,11 @@ appId: com.tashil.delegate.dev
 # only; the journey delegate has no document, so nothing is replaced).
 # «إضافة جزاء» is visible on the card; its submit is refused today
 # (TAS-424), so the journey does not press it.
+# TAS-634: «طلب حذف» must NOT show. Fake Company Alpha is linked to the
+# protected «فتح الله (تجريبي)» chain (TAS-487), autoLinkOnDelegateWrite copies
+# that name into every delegate's allOrganizationNames (TAS-254), and the app
+# hides delete requests for Fathalla delegates (_isFathallaDelegate). Covering
+# «طلب حذف» itself needs a fake company with no Fathalla chain.
 
 - runFlow:
     file: ../subflows/resume-staff-journey.yaml
@@ -23,7 +28,7 @@ appId: com.tashil.delegate.dev
     visible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
     timeout: 30000
 - assertVisible: "تعديل البيانات"
-- assertVisible: "طلب حذف"
+- assertNotVisible: "طلب حذف"
 - assertVisible: "إضافة جزاء"
 - assertVisible: "إيقاف المندوب"
 
