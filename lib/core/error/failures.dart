@@ -16,7 +16,9 @@ class ServerFailure extends Failure {
 /// TAS-554: a [ServerFailure] from a [FirebaseException] that keeps its
 /// `code` (e.g. `permission-denied`), so callers such as the photo queue can
 /// tell a refusal a retry will not fix from a network error. Same message
-/// and equality as before; only the type and [code] are added.
+/// as before. It is still `is ServerFailure`, but not `==` to a plain
+/// [ServerFailure] (Equatable compares the runtime type): compare failures
+/// with `is`, not `==`.
 class CodedServerFailure extends ServerFailure {
   const CodedServerFailure(super.message, this.code);
 
