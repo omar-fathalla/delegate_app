@@ -78,6 +78,9 @@ appId: com.tashil.delegate.dev
     when:
       visible: "إدارة إجازات وأرصدة المناديب"
     commands:
-      - tapOn: "رجوع|Back"
+      # optional: the screen can still close between the check and the tap.
+      - tapOn:
+          text: "رجوع|Back"
+          optional: true
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml

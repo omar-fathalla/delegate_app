@@ -84,7 +84,8 @@ class _NotificationListItemState extends State<NotificationListItem> {
                   organizationId: widget.delegate.organizationUID,
                 ),
               );
-              if (mounted) showTashilSnackBar(context, l10n.notificationDeleted);
+              // TAS-661: no snackbar here. The result (success or failure)
+              // comes from the bloc via NotificationDeleteResultListener.
             },
             child: Text(l10n.delete),
           ),

@@ -171,9 +171,133 @@ void main() {
     )),
     expect: () => [
       const NotificationLoaded(notifications: [], unreadCount: 0),
+      // TAS-661: the outcome follows once the delete is accepted.
+      const NotificationLoaded(
+        notifications: [],
+        unreadCount: 0,
+        deleteResult: NotificationDeleteResult(
+          id: 1,
+          kind: NotificationDeleteKind.all,
+          succeeded: true,
+        ),
+      ),
     ],
     verify: (_) {
       verify(() => mockDeleteAllNotificationsForUser(any())).called(1);
     },
   );
+
+  group('TAS-661: delete result', () {
+    NotificationEntity n(String id, {bool read = false}) => NotificationEntity(
+          id: id,
+          delegateUid: 'del1',
+          organizationId: 'org1',
+          companyId: 'comp1',
+          title: 'T$id',
+          body: 'B',
+          type: 'general',
+          isRead: read,
+          createdAt: DateTime(2023),
+        );
+    final a = n('a');
+    final b = n('b');
+    final c = n('c', read: true);
+    final seeded = NotificationLoaded(notifications: [a, b, c], unreadCount: 2);
+    const deleteB = DeleteNotificationRequested(
+      notificationId: 'b',
+      delegateUid: 'del1',
+      organizationId: 'org1',
+    );
+
+    blocTest<NotificationBloc, NotificationState>(
+      'success: card removed, then a one-time success result',
+      build: () {
+        when(() => mockDeleteNotificationForUser(any()))
+            .thenAnswer((_) async => const Right(null));
+        return bloc;
+      },
+      seed: () => seeded,
+      act: (bloc) => bloc.add(deleteB),
+      expect: () => [
+        NotificationLoaded(notifications: [a, c], unreadCount: 1),
+        NotificationLoaded(
+          notifications: [a, c],
+          unreadCount: 1,
+          deleteResult: const NotificationDeleteResult(
+            id: 1,
+            kind: NotificationDeleteKind.single,
+            succeeded: true,
+          ),
+        ),
+      ],
+    );
+
+    blocTest<NotificationBloc, NotificationState>(
+      'Left: card back in its place, count restored, no NotificationError',
+      build: () {
+        when(() => mockDeleteNotificationForUser(any()))
+            .thenAnswer((_) async => const Left(ServerFailure('permission-denied')));
+        return bloc;
+      },
+      seed: () => seeded,
+      act: (bloc) => bloc.add(deleteB),
+      expect: () => [
+        NotificationLoaded(notifications: [a, c], unreadCount: 1),
+        NotificationLoaded(
+          notifications: [a, b, c],
+          unreadCount: 2,
+          deleteResult: const NotificationDeleteResult(
+            id: 1,
+            kind: NotificationDeleteKind.single,
+            succeeded: false,
+          ),
+        ),
+      ],
+      verify: (bloc) => expect(bloc.state, isNot(isA<NotificationError>())),
+    );
+
+    blocTest<NotificationBloc, NotificationState>(
+      'the result is cleared once shown',
+      build: () {
+        when(() => mockDeleteNotificationForUser(any()))
+            .thenAnswer((_) async => const Left(ServerFailure('x')));
+        return bloc;
+      },
+      seed: () => seeded,
+      act: (bloc) async {
+        bloc.add(deleteB);
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const NotificationDeleteResultShown(1));
+      },
+      skip: 2,
+      expect: () => [seeded],
+    );
+
+    blocTest<NotificationBloc, NotificationState>(
+      'delete all Left: the list and count come back with a failure result',
+      build: () {
+        when(() => mockDeleteAllNotificationsForUser(any()))
+            .thenAnswer((_) async => const Left(ServerFailure('denied')));
+        return bloc;
+      },
+      seed: () => seeded,
+      act: (bloc) => bloc.add(const DeleteAllNotificationsRequested(
+        delegateUid: 'del1',
+        organizationId: 'org1',
+        notificationIds: ['a', 'b', 'c'],
+      )),
+      expect: () => [
+        const NotificationLoaded(notifications: [], unreadCount: 0),
+        NotificationLoaded(
+          notifications: [a, b, c],
+          unreadCount: 2,
+          deleteResult: const NotificationDeleteResult(
+            id: 1,
+            kind: NotificationDeleteKind.all,
+            succeeded: false,
+          ),
+        ),
+      ],
+    );
+  });
 }

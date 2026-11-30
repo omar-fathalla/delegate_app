@@ -24,6 +24,8 @@ import 'package:firebase_core_platform_interface/test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/min_font_size.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
@@ -400,6 +402,70 @@ void main() {
         matching: find.byType(Expanded),
       );
       expect(approve, findsWidgets);
+    });
+  });
+
+  // TAS-603 (TAS-602 review rule): HR web text never goes below 12.
+  testWidgets('device unbind on web: no text below 12', (t) async {
+    t.view.physicalSize = const Size(1280, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await _pumpUnbind(t, await _unbindDb());
+    expect(textsBelow(t), isEmpty);
+  });
+
+  // TAS-603 (m3-kit C-27): on the app, approve and reject confirm in an
+  // AlertDialog (showTashilDialog) with text buttons, the confirm named
+  // after its result; no hand-built sheet or green button.
+  group('TAS-603 mobile confirmations', () {
+    Future<void> pumpMobile(WidgetTester t) async {
+      WebRuntimePolicy.debugIsWebOverride = false;
+      t.view.physicalSize = const Size(412, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await _pumpUnbind(t, await _unbindDb());
+    }
+
+    testWidgets('approve opens an AlertDialog with text buttons', (t) async {
+      await pumpMobile(t);
+      await t.tap(find.text(DeviceUnbindLabels.approve).first);
+      await t.pumpAndSettle();
+
+      final dialog = find.byType(AlertDialog);
+      expect(dialog, findsOneWidget);
+      expect(
+        find.descendant(of: dialog, matching: find.text(DeviceUnbindLabels.approveTitle)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.byType(FilledButton)),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('device_unbind_confirm_approve')),
+        findsOneWidget,
+      );
+      await t.tap(find.text(DeviceUnbindLabels.cancel));
+      await t.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('reject opens an AlertDialog with the optional reason', (t) async {
+      await pumpMobile(t);
+      await t.tap(find.text(DeviceUnbindLabels.reject).first);
+      await t.pumpAndSettle();
+
+      final dialog = find.byType(AlertDialog);
+      expect(dialog, findsOneWidget);
+      expect(find.text(DeviceUnbindLabels.rejectTitle), findsOneWidget);
+      expect(find.text('سبب الرفض (اختياري)'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('device_unbind_confirm_reject')),
+        findsOneWidget,
+      );
+      await t.tap(find.text(DeviceUnbindLabels.cancel));
+      await t.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
     });
   });
 
