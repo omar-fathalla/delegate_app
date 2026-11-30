@@ -309,4 +309,10 @@ ForegroundNotificationConfig trackingForegroundNotification() =>
       notificationText: 'موقعك بيتسجل لحد الانصراف',
       enableWakeLock: true,
       setOngoing: true,
+      // Release builds shrink resources and drop mipmap/ic_launcher (the
+      // geolocator default), so without an explicit icon Android replaced
+      // this notification with "<app> is running". launcher_icon is kept
+      // because the manifest and local notifications use it.
+      notificationIcon:
+          AndroidResource(name: 'launcher_icon', defType: 'mipmap'),
     );
