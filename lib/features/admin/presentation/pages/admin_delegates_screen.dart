@@ -24,6 +24,17 @@ import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_pro
 import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_penalty_sheet.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+/// The list load for a company admin / supervisor (every chain of their
+/// company) or a chain admin (their chain). TAS-642: the caller's chain copy
+/// of a delegate wins, so the card shows and acts on that copy.
+@visibleForTesting
+LoadCompanyDelegates loadCompanyDelegatesFor(Delegate admin) =>
+    LoadCompanyDelegates(
+      organizationUID: admin.companyUID.isNotEmpty ? '' : admin.organizationUID,
+      companyUID: admin.companyUID,
+      preferOrganizationUID: admin.organizationUID,
+    );
+
 class AdminDelegatesScreen extends StatelessWidget {
   final Delegate adminDelegate;
 
@@ -34,12 +45,7 @@ class AdminDelegatesScreen extends StatelessWidget {
     return BlocProvider(
       create: (_) => sl<AdminDelegatesBloc>()
         ..add(
-          LoadCompanyDelegates(
-            organizationUID: adminDelegate.companyUID.isNotEmpty
-                ? ''
-                : adminDelegate.organizationUID,
-            companyUID: adminDelegate.companyUID,
-          ),
+          loadCompanyDelegatesFor(adminDelegate),
         ),
       child: AdminDelegatesView(adminDelegate: adminDelegate),
     );
@@ -163,13 +169,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                   onPressed: () {
                     AdminDelegatesBloc.clearCache();
                     context.read<AdminDelegatesBloc>().add(
-                      LoadCompanyDelegates(
-                        organizationUID:
-                            widget.adminDelegate.companyUID.isNotEmpty
-                                ? ''
-                                : widget.adminDelegate.organizationUID,
-                        companyUID: widget.adminDelegate.companyUID,
-                      ),
+                      loadCompanyDelegatesFor(widget.adminDelegate),
                     );
                   },
                   child: Text(l10n.retry),
@@ -211,13 +211,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                         onPressed: () {
                           AdminDelegatesBloc.clearCache();
                           context.read<AdminDelegatesBloc>().add(
-                            LoadCompanyDelegates(
-                              organizationUID:
-                                  widget.adminDelegate.companyUID.isNotEmpty
-                                      ? ''
-                                      : widget.adminDelegate.organizationUID,
-                              companyUID: widget.adminDelegate.companyUID,
-                            ),
+                            loadCompanyDelegatesFor(widget.adminDelegate),
                           );
                         },
                         child: Text(l10n.retry),
@@ -577,13 +571,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                     onRefresh: () async {
                       AdminDelegatesBloc.clearCache();
                       context.read<AdminDelegatesBloc>().add(
-                        LoadCompanyDelegates(
-                          organizationUID:
-                              widget.adminDelegate.companyUID.isNotEmpty
-                                  ? ''
-                                  : widget.adminDelegate.organizationUID,
-                          companyUID: widget.adminDelegate.companyUID,
-                        ),
+                        loadCompanyDelegatesFor(widget.adminDelegate),
                       );
                       await _loadOrganizations();
                     },
@@ -620,13 +608,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                 onRefresh: () {
                                   AdminDelegatesBloc.clearCache();
                                   context.read<AdminDelegatesBloc>().add(
-                                        LoadCompanyDelegates(
-                                          organizationUID:
-                                              widget.adminDelegate.companyUID.isNotEmpty
-                                                  ? ''
-                                                  : widget.adminDelegate.organizationUID,
-                                          companyUID: widget.adminDelegate.companyUID,
-                                        ),
+                                        loadCompanyDelegatesFor(widget.adminDelegate),
                                       );
                                 },
                               );
@@ -648,13 +630,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                 if (result == true && context.mounted) {
                   AdminDelegatesBloc.clearCache();
                   context.read<AdminDelegatesBloc>().add(
-                        LoadCompanyDelegates(
-                          organizationUID:
-                              widget.adminDelegate.companyUID.isNotEmpty
-                                  ? ''
-                                  : widget.adminDelegate.organizationUID,
-                          companyUID: widget.adminDelegate.companyUID,
-                        ),
+                        loadCompanyDelegatesFor(widget.adminDelegate),
                       );
                 }
               },

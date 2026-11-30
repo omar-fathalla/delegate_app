@@ -19,6 +19,7 @@ import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dar
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/utils/delegate_position_label.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -476,56 +477,41 @@ class _ProfileBody extends StatelessWidget {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final buttonLabel = isArabic ? 'حذف المندوب' : 'Delete Delegate';
 
-    return Card(
-      elevation: 0,
-      color: Colors.red.withValues(alpha: 0.04),
+    // TAS-600: an outlined card with the error role for the one
+    // irreversible action on the page; colours from the scheme only.
+    final cs = theme.colorScheme;
+    return Card.outlined(
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: Colors.red.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
+        borderRadius: BorderRadius.circular(TashilRadius.large),
+        side: BorderSide(color: cs.error),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(TashilSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.delete_forever_rounded,
-                    color: Colors.red,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
+                Icon(Icons.delete_forever_rounded, color: cs.error),
+                const SizedBox(width: TashilSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         buttonLabel,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: cs.error,
                         ),
                       ),
-                      const SizedBox(height: 2),
                       Text(
                         isArabic
                             ? 'حذف هذا المندوب وبياناته نهائياً من المنظومة'
                             : 'Permanently delete this delegate from the system',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -533,25 +519,15 @@ class _ProfileBody extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.red.shade700,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+            const SizedBox(height: TashilSpacing.md),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: cs.error,
+                side: BorderSide(color: cs.error),
               ),
               onPressed: () => _confirmAndDeleteDelegate(context, l10n),
-              icon: const Icon(Icons.delete_outline_rounded, size: 20),
-              label: Text(
-                buttonLabel,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: Text(buttonLabel),
             ),
           ],
         ),
@@ -573,76 +549,29 @@ class _ProfileBody extends StatelessWidget {
       );
       return;
     }
-    final confirmed = await showDialog<bool>(
+    // TAS-600: the kit dialog (C-27): text buttons, confirm at the end and
+    // named after its result.
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.warning_amber_rounded,
-                color: Colors.red,
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                isArabic ? 'حذف المندوب' : 'Delete Delegate',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isArabic
-                  ? 'هل أنت متأكد من رغبتك في حذف المندوب "${delegate.fullName}"؟'
-                  : 'Are you sure you want to permanently delete delegate "${delegate.fullName}"?',
-              style: const TextStyle(
-                fontSize: 14.5,
-                height: 1.4,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              isArabic
-                  ? '⚠️ سيتم حذف ملف المندوب ومستنداته نهائياً من قاعدة البيانات ولا يمكن التراجع عن هذه العملية.'
-                  : '⚠️ This will permanently delete the delegate and all associated documents from the database. This action cannot be undone.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Theme.of(ctx).colorScheme.error,
-                height: 1.3,
-              ),
-            ),
-          ],
+        icon: Icon(Icons.warning_amber_rounded, color: Theme.of(ctx).colorScheme.error),
+        title: Text(isArabic ? 'حذف المندوب' : 'Delete Delegate'),
+        content: Text(
+          isArabic
+              ? 'هيتحذف ملف المندوب "${delegate.fullName}" ومستنداته نهائياً، ومش هينفع ترجّعهم.'
+              : 'Delegate "${delegate.fullName}" and all their documents will be deleted permanently. This cannot be undone.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(isArabic ? 'إلغاء' : 'Cancel'),
           ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
-              foregroundColor: Colors.white,
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            icon: const Icon(Icons.delete_forever_rounded, size: 18),
-            label: Text(isArabic ? 'تأكيد الحذف' : 'Delete'),
+            child: Text(isArabic ? 'حذف المندوب' : 'Delete delegate'),
           ),
         ],
       ),
@@ -665,14 +594,11 @@ class _ProfileBody extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const CircularProgressIndicator(color: Colors.red),
-                const SizedBox(height: 18),
+                const CircularProgressIndicator(),
+                const SizedBox(height: TashilSpacing.lg),
                 Text(
                   isArabic ? 'جاري حذف المندوب...' : 'Deleting delegate...',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                  ),
+                  style: Theme.of(ctx).textTheme.titleSmall,
                 ),
               ],
             ),
@@ -840,8 +766,7 @@ class _ProfileBody extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               l10n.noDocumentsUploaded,
-              style: TextStyle(
-                fontSize: 16,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
               ),
@@ -1043,12 +968,12 @@ class _ProfileBody extends StatelessWidget {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Theme.of(ctx).colorScheme.primaryContainer,
+                    color: Theme.of(ctx).colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.camera_alt_rounded,
-                    color: Theme.of(ctx).colorScheme.primary,
+                    color: Theme.of(ctx).colorScheme.onPrimary,
                   ),
                 ),
                 title: const Text('التقاط صورة بالكاميرا'),
@@ -1307,8 +1232,7 @@ class _ProfileBody extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             l10n.noRequestsYet,
-            style: TextStyle(
-              fontSize: 16,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
@@ -1345,16 +1269,15 @@ class _SectionCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
+                    color: colorScheme.primary,
+                    borderRadius: BorderRadius.circular(TashilRadius.medium),
                   ),
-                  child: Icon(icon, color: colorScheme.primary, size: 22),
+                  child: Icon(icon, color: colorScheme.onPrimary, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 17,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.onSurface,
                   ),
@@ -1397,10 +1320,10 @@ class _InfoRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
+                  color: colorScheme.primary,
+                  borderRadius: BorderRadius.circular(TashilRadius.medium),
                 ),
-                child: Icon(icon, color: colorScheme.primary, size: 20),
+                child: Icon(icon, color: colorScheme.onPrimary, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1409,8 +1332,7 @@ class _InfoRow extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1418,8 +1340,7 @@ class _InfoRow extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       value,
-                      style: TextStyle(
-                        fontSize: 15,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
@@ -1506,6 +1427,20 @@ Color _getStatusColorHelper(DocumentStatus status, ColorScheme colorScheme) {
       return colorScheme.secondary;
     case DocumentStatus.notProvided:
       return colorScheme.outline;
+  }
+}
+
+/// The `on` role that pairs with [_getStatusColorHelper] (TAS-600).
+Color _getStatusOnColorHelper(DocumentStatus status, ColorScheme colorScheme) {
+  switch (status) {
+    case DocumentStatus.approved:
+      return colorScheme.onTertiary;
+    case DocumentStatus.rejected:
+      return colorScheme.onError;
+    case DocumentStatus.pending:
+      return colorScheme.onSecondary;
+    case DocumentStatus.notProvided:
+      return colorScheme.surface;
   }
 }
 
@@ -1618,8 +1553,7 @@ class _DocumentCard extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   'فشل التحميل',
-                                  style: TextStyle(
-                                    fontSize: 10,
+                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
@@ -1648,25 +1582,21 @@ class _DocumentCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: statusColor,
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: statusColor.withValues(alpha: 0.4),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(statusIcon, size: 10, color: Colors.white),
+                          Icon(
+                            statusIcon,
+                            size: 12,
+                            color: _getStatusOnColorHelper(item.status, colorScheme),
+                          ),
                           const SizedBox(width: 3),
                           Text(
                             statusText,
-                            style: const TextStyle(
-                              fontSize: 9,
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: _getStatusOnColorHelper(item.status, colorScheme),
                             ),
                           ),
                         ],
@@ -1681,13 +1611,13 @@ class _DocumentCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(6),
+                          color: colorScheme.inverseSurface,
+                          borderRadius: BorderRadius.circular(TashilRadius.small),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.zoom_in_rounded,
                           size: 16,
-                          color: Colors.white,
+                          color: colorScheme.onInverseSurface,
                         ),
                       ),
                     ),
@@ -1707,8 +1637,7 @@ class _DocumentCard extends StatelessWidget {
                 children: [
                   Text(
                     item.title,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
                     ),
@@ -1727,8 +1656,7 @@ class _DocumentCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             DateFormat('yyyy/MM/dd').format(item.uploadedAt!),
-                            style: TextStyle(
-                              fontSize: 9,
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                             maxLines: 1,
@@ -1750,8 +1678,8 @@ class _DocumentCard extends StatelessWidget {
                                 visualDensity: VisualDensity.compact,
                               ),
                               onPressed: () => onReview!(true),
-                              child: const Text('اعتماد',
-                                  style: TextStyle(fontSize: 10)),
+                              child: Text('اعتماد',
+                                  style: Theme.of(context).textTheme.labelSmall?.copyWith()),
                             ),
                           ),
                         ),
@@ -1767,8 +1695,8 @@ class _DocumentCard extends StatelessWidget {
                                 foregroundColor: colorScheme.error,
                               ),
                               onPressed: () => onReview!(false),
-                              child: const Text('رفض',
-                                  style: TextStyle(fontSize: 10)),
+                              child: Text('رفض',
+                                  style: Theme.of(context).textTheme.labelSmall?.copyWith()),
                             ),
                           ),
                         ),
@@ -1787,10 +1715,9 @@ class _DocumentCard extends StatelessWidget {
                       ),
                       onPressed: onEdit,
                       icon: const Icon(Icons.edit_rounded, size: 13),
-                      label: const Text(
+                      label: Text(
                         'تعديل / استبدال',
-                        style: TextStyle(
-                          fontSize: 10,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1904,9 +1831,8 @@ class _FullScreenImageViewer extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   'فشل تحميل الصورة',
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: colorScheme.onInverseSurface.withValues(alpha: 0.54),
-                    fontSize: 16,
                   ),
                 ),
               ],

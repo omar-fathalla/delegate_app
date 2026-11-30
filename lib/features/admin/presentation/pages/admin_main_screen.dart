@@ -1,4 +1,5 @@
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -661,14 +662,14 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     Widget buildBadgeIcon(IconData icon, String collection) {
       if (widget.delegate.companyUID.isEmpty &&
           widget.delegate.organizationUID.isEmpty) {
-        return Icon(icon, size: 20);
+        return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
       }
       Query<Map<String, dynamic>> badgeQuery = FirebaseFirestore.instance
           .collection(collection)
           .where('status', isEqualTo: 'pending');
       if (widget.delegate.role == UserRole.organizationAdmin) {
         if (widget.delegate.organizationUID.isEmpty) {
-          return Icon(icon, size: 20);
+          return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
         }
         badgeQuery = badgeQuery.where(
           'organizationUID',
@@ -686,7 +687,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           isEqualTo: widget.delegate.companyUID,
         );
       } else {
-        return Icon(icon, size: 20);
+        return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
       }
       // TAS-231: subscribed once per scope, not on every build of the shell
       // (each tab switch / setState used to open a new listener).
@@ -701,15 +702,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         create: query.snapshots,
         builder: (context, snapshot) {
           final count = snapshot.data?.docs.length ?? 0;
-          final iconWidget = Icon(icon, size: 20);
+          final iconWidget = Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
           if (count == 0) return iconWidget;
           return Badge(
-            label: Text(
-              '$count',
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-            ),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            textColor: Theme.of(context).colorScheme.onError,
+            label: Text('$count'),
             child: iconWidget,
           );
         },
@@ -723,6 +719,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       required String title,
       Color? color,
     }) {
+      // TAS-600: menu items take their text style from the theme (C-10,
+      // labelLarge like M3 menus);
+      // an icon + label row, the icon in onSurfaceVariant.
+      final scheme = Theme.of(context).colorScheme;
       return PopupMenuItem<String>(
         value: value,
         child: Row(
@@ -731,16 +731,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               width: 24,
               height: 24,
               child: Center(
-                child: customIcon ?? Icon(icon, size: 20, color: color),
+                child: customIcon ??
+                    Icon(icon, size: 20, color: color ?? scheme.onSurfaceVariant),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
+                // M3 menu item label text: labelLarge.
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: color,
                 ),
               ),
@@ -751,7 +751,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: UniversalAppHeader(
         delegate: delegate,
         showActiveOrganization: false,
@@ -1035,11 +1035,11 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
 
           // نظام الغرامات في القائمة للأدوار التي لا تملكه كتبويب سفلي مباشر (في أسفل القائمة فوق الإعدادات)
           if (!isOrganizationAdmin && !isSuperAdmin && !isBranchesMarketingManager) ...[
+            // TAS-600: a plain destination, not an error (TAS-387 rule).
             buildPopupItem(
               value: 'penalties_management',
               icon: Icons.gavel_rounded,
               title: 'نظام الغرامات والمخالفات',
-              color: Theme.of(context).colorScheme.error,
             ),
           ],
 
@@ -1067,17 +1067,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         lazy: true,
         children: _indexedScreens,
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-              width: 0.8,
-            ),
-          ),
-        ),
-        child: isSuperAdmin
+      // TAS-600: the official NavigationBar (C-17) on its own
+      // surfaceContainer from the theme, no extra frame or alpha border, for
+      // every role that opens this shell.
+      bottomNavigationBar: isSuperAdmin
             ? NavigationBar(
                 selectedIndex: _currentIndex,
                 onDestinationSelected: (index) {
@@ -1231,7 +1224,6 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                   ),
                 ],
               ),
-      ),
     );
   }
 }

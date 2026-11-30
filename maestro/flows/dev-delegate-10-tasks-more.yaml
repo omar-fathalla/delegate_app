@@ -11,8 +11,12 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/open-main-menu.yaml
 - tapOn: "المهام(\\n.*)?"
-- extendedWaitUntil:
-    visible: ".*مهمتي \\(تجريبي TAS-410\\).*"
+# TAS-638: other tickets' open tasks on this account (TAS-565, due sooner)
+# come first in the list, so the journey's tasks can be below the fold.
+- scrollUntilVisible:
+    element: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
     timeout: 30000
 
 # Filters.
@@ -21,6 +25,11 @@ appId: com.tashil.delegate.dev
 - tapOn: "المفتوحة.*"
 
 # Own task: start if needed, add a note and a proof, then finish.
+- scrollUntilVisible:
+    element: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
 - tapOn: ".*مهمتي \\(تجريبي TAS-410\\).*"
 - scrollUntilVisible:
     element: "ابدأ المهمة|خلّصت المهمة"
@@ -104,6 +113,11 @@ appId: com.tashil.delegate.dev
 
 # Shared task: finish it (this delegate's own completion).
 - tapOn: "الكل.*"
+- scrollUntilVisible:
+    element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
 - tapOn: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
 - scrollUntilVisible:
     element: "ابدأ المهمة|خلّصت المهمة"

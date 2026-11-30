@@ -11,10 +11,18 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/open-main-menu.yaml
 - tapOn: "المهام(\\n.*)?"
-- extendedWaitUntil:
-    visible: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+# TAS-638: other tickets' open tasks on this account (TAS-565, due sooner)
+# come first in the list, so the journey's tasks can be below the fold.
+- scrollUntilVisible:
+    element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
     timeout: 30000
-- assertVisible: ".*مهمتي \\(تجريبي TAS-410\\).*"
+- scrollUntilVisible:
+    element: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 
 # Shared task: start it.
 - tapOn: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
@@ -40,8 +48,10 @@ appId: com.tashil.delegate.dev
 - tapOn: "رجوع|Back"
 
 # Reopen: the started state must come back from the server (TAS-411).
-- extendedWaitUntil:
-    visible: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+- scrollUntilVisible:
+    element: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
     timeout: 30000
 - tapOn: ".*مهمة للكل \\(تجريبي TAS-410\\).*"
 - scrollUntilVisible:
@@ -51,6 +61,11 @@ appId: com.tashil.delegate.dev
 - tapOn: "رجوع|Back"
 
 # Own task: start it.
+- scrollUntilVisible:
+    element: ".*مهمتي \\(تجريبي TAS-410\\).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
 - tapOn: ".*مهمتي \\(تجريبي TAS-410\\).*"
 - scrollUntilVisible:
     element: "ابدأ المهمة"

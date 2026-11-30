@@ -11,7 +11,13 @@ class PhotoOfflineDataSource {
   /// bookkeeping. Existing rows keep their data (columns are nullable or
   /// have defaults). TAS-554: v4 adds the photo's fixed id (`photoId`);
   /// older rows get one from the SyncManager before their first try.
-  static const int schemaVersion = 4;
+  /// TAS-629: v5 adds `claimedUntilMs`: a row saved just before the online
+  /// try is held by that try until then, so the background sync (its own
+  /// isolate) does not upload it at the same time.
+  /// TAS-643: v6 adds `claimedBy` (`fg` = the open app, `bg` = the
+  /// Workmanager sync). A v5 row with a claim and no `claimedBy` is an old
+  /// claim of unknown owner: both sides leave it alone until it ends.
+  static const int schemaVersion = 6;
 
   /// SQL run by [_onUpgrade] from [oldVersion] (pure, unit-tested).
   static List<String> upgradeStatements(int oldVersion) => [
@@ -26,6 +32,8 @@ class PhotoOfflineDataSource {
           'ALTER TABLE $tableName ADD COLUMN lastError TEXT',
         ],
         if (oldVersion < 4) 'ALTER TABLE $tableName ADD COLUMN photoId TEXT',
+        if (oldVersion < 5) 'ALTER TABLE $tableName ADD COLUMN claimedUntilMs INTEGER',
+        if (oldVersion < 6) 'ALTER TABLE $tableName ADD COLUMN claimedBy TEXT',
       ];
 
   Future<Database> get database async {
@@ -68,7 +76,9 @@ class PhotoOfflineDataSource {
         watermarkFailed INTEGER NOT NULL DEFAULT 0,
         attempts INTEGER NOT NULL DEFAULT 0,
         lastError TEXT,
-        photoId TEXT
+        photoId TEXT,
+        claimedUntilMs INTEGER,
+        claimedBy TEXT
       )
     ''');
   }
@@ -100,9 +110,10 @@ class PhotoOfflineDataSource {
     }
   }
 
-  Future<void> savePendingPhoto(Map<String, dynamic> photoData) async {
+  /// Returns the row id (TAS-629: the online try deletes its own row).
+  Future<int> savePendingPhoto(Map<String, dynamic> photoData) async {
     final db = await database;
-    await db.insert(
+    return db.insert(
       tableName,
       photoData,
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -162,6 +173,32 @@ class PhotoOfflineDataSource {
   /// TAS-554: gives a row saved before v4 its fixed id, once, and returns
   /// the id the row holds (the stored one wins if another sync set it
   /// first), so every later try uses the same Storage name and doc id.
+  /// TAS-643: compare-and-set claim. [by] (`fg` / `bg`) holds row [id]
+  /// until [untilMs], but only if the row is free (no claim, or an ended
+  /// one) or already held by [by]. Returns false when the other side holds
+  /// it (or an old claim of unknown owner is still running): skip the row.
+  Future<bool> claimRow(int id, int untilMs, String by, {int? nowMs}) async {
+    final db = await database;
+    final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    final n = await db.rawUpdate(
+      'UPDATE $tableName SET claimedUntilMs = ?, claimedBy = ? '
+      'WHERE id = ? AND (claimedUntilMs IS NULL OR claimedUntilMs <= ? OR claimedBy = ?)',
+      [untilMs, by, id, now, by],
+    );
+    return n > 0;
+  }
+
+  /// TAS-643: [by] lets go of every row it still holds (end of a run),
+  /// except the rows in [except] (their upload may still be running).
+  Future<void> releaseClaims(String by, {Set<int> except = const {}}) async {
+    final db = await database;
+    final keep = except.isEmpty ? '' : ' AND id NOT IN (${List.filled(except.length, '?').join(',')})';
+    await db.rawUpdate(
+      'UPDATE $tableName SET claimedUntilMs = NULL, claimedBy = NULL WHERE claimedBy = ?$keep',
+      [by, ...except],
+    );
+  }
+
   Future<String> ensurePhotoId(int id, String candidate) async {
     final db = await database;
     await db.rawUpdate(

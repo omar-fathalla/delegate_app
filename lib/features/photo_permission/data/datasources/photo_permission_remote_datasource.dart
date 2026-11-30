@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
@@ -77,6 +78,10 @@ abstract class PhotoPermissionRemoteDataSource {
     required String companyUID,
     required String permissionId,
   });
+
+  /// TAS-643 review: true while this isolate is still uploading [photoId]
+  /// (a sync timed out on it and its put keeps running).
+  bool isUploading(String photoId);
 
   Future<CapturedPhotoModel> uploadPhoto({
     required String organizationUID,
@@ -406,6 +411,13 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
   static int get inFlightCount => _inFlight.length;
 
   @override
+  bool isUploading(String photoId) => _inFlight.containsKey(photoId);
+
+  /// TAS-641: cap of the "already uploaded?" read; tests shorten it.
+  @visibleForTesting
+  static Duration metadataCap = kPhotoMetadataCap;
+
+  @override
   Future<CapturedPhotoModel> uploadPhoto({
     required String organizationUID,
     required String companyUID,
@@ -481,8 +493,8 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       // may have uploaded this object already. Uploading it again gives it a
       // new download token, which breaks the legacy photoUrl that try wrote
       // in the doc (and the doc cannot be updated). So upload only once.
-      if (!await capturedPhotoObjectUploaded(ref, delegateUID)) {
-        await ref.putFile(
+      if (!await capturedPhotoObjectUploaded(ref, delegateUID, metadataCap: metadataCap)) {
+        final task = ref.putFile(
           imageFile,
           SettableMetadata(
             contentType: 'image/jpeg',
@@ -491,6 +503,14 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
               'delegateUid': delegateUID,
             },
           ),
+        );
+        // TAS-629: a task the SDK cancels (weak network) may never complete
+        // its future; watch its state and cap it, so this try ends and
+        // `_inFlight` lets the next one start again.
+        await awaitUploadWithCap(
+          completion: task.then((_) {}),
+          states: task.snapshotEvents.map((s) => s.state),
+          cancel: () => task.cancel(),
         );
       }
       // TAS-42: store the object path; the URL only for old app versions.
@@ -1024,18 +1044,94 @@ String newCapturedPhotoId() => const Uuid().v4();
 String capturedPhotoFileName(String delegateUID, String photoId) =>
     'photo_${delegateUID}_$photoId.jpg';
 
-/// TAS-554 review: true when this photo's object is already in Storage and
-/// was uploaded by [delegateUID] (an earlier try of the same photo). Any
-/// read error (not found, refused, network) means upload as usual.
+/// TAS-629: the longest one photo's upload may take before it is cancelled
+/// and the try fails (the queue then retries it). Long on purpose: a slow
+/// network still finishes a photo; only a stuck task is cut.
+const Duration kPhotoPutMaxDuration = Duration(minutes: 5);
+
+/// TAS-629: waits for an upload task. Ends with an error (code `canceled`,
+/// which the queue does not count) when the task reports `canceled` or an
+/// error, or when [cap] passes (then the task is cancelled first). Before,
+/// a task the SDK cancelled could leave the future pending for ever.
 @visibleForTesting
-Future<bool> capturedPhotoObjectUploaded(Reference ref, String delegateUID) async {
+Future<void> awaitUploadWithCap({
+  required Future<void> completion,
+  required Stream<TaskState> states,
+  required Future<bool> Function() cancel,
+  Duration cap = kPhotoPutMaxDuration,
+}) async {
+  final done = Completer<void>();
+  FirebaseException canceled(String why) =>
+      FirebaseException(plugin: 'firebase_storage', code: 'canceled', message: why);
+  final sub = states.listen(
+    (state) {
+      if (state == TaskState.canceled && !done.isCompleted) {
+        done.completeError(canceled('upload task canceled'));
+      }
+    },
+    onError: (Object e) {
+      if (!done.isCompleted) done.completeError(e);
+    },
+  );
+  completion.then(
+    (_) {
+      if (!done.isCompleted) done.complete();
+    },
+    onError: (Object e) {
+      if (!done.isCompleted) done.completeError(e);
+    },
+  );
   try {
-    final meta = await ref.getMetadata();
-    final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
-    return owner == delegateUID && (meta.size ?? 0) > 0;
-  } on FirebaseException {
-    return false;
+    await done.future.timeout(cap);
+  } on TimeoutException {
+    try {
+      await cancel();
+    } catch (_) {}
+    throw canceled('upload took longer than ${cap.inSeconds} s');
+  } finally {
+    await sub.cancel();
   }
+}
+
+/// TAS-641: the longest the "already uploaded?" metadata read may take.
+const Duration kPhotoMetadataCap = Duration(seconds: 30);
+
+/// TAS-629/641/645: how long a queued row stays held by the side uploading
+/// it (`fg`: the camera's online try or the open app's sync; `bg`: the
+/// Workmanager sync), written before the put by both. The other side leaves
+/// the row alone until then. Longer than the slowest try (metadata read +
+/// put + doc).
+final Duration kPhotoOnlineClaim = kPhotoPutMaxDuration + const Duration(minutes: 3);
+
+/// TAS-554 review: true when this photo's object is already in Storage and
+/// was uploaded by [delegateUID] (an earlier try of the same photo);
+/// `object-not-found` / `unauthorized` mean upload as usual. TAS-641: a read
+/// that times out ([metadataCap]) or fails on the network ends the try with
+/// `canceled` (not counted; the queue retries). It is NOT taken as "not
+/// there": uploading over an object that may exist changes its token.
+@visibleForTesting
+Future<bool> capturedPhotoObjectUploaded(
+  Reference ref,
+  String delegateUID, {
+  Duration metadataCap = kPhotoMetadataCap,
+}) async {
+  FirebaseException canceled(String why) =>
+      FirebaseException(plugin: 'firebase_storage', code: 'canceled', message: why);
+  final FullMetadata meta;
+  try {
+    meta = await ref.getMetadata().timeout(metadataCap);
+  } on TimeoutException {
+    throw canceled('metadata read took longer than ${metadataCap.inSeconds} s');
+  } on FirebaseException catch (e) {
+    // TAS-641 review: only a clear "not there" (or "not yours to read")
+    // means upload. A network error (retry-limit-exceeded, unknown, ...)
+    // may hide an existing object: end the try, the queue retries.
+    if (e.code == 'object-not-found' || e.code == 'unauthorized') return false;
+    debugPrint('capturedPhotoObjectUploaded: metadata read failed (${e.code})');
+    throw canceled('metadata read failed');
+  }
+  final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
+  return owner == delegateUID && (meta.size ?? 0) > 0;
 }
 
 /// TAS-554: after a refused write on [docRef], true when this photo was in
