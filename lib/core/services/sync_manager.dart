@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'photo_cache_manager.dart';
 
 class SyncState {
@@ -80,10 +81,6 @@ bool photoRowClaimedByOther(Map<String, dynamic> row, String me, DateTime now) {
   return row['claimedBy'] != me;
 }
 
-/// TAS-643: how long the Workmanager sync holds a row: its whole task is cut
-/// at 25 s (main.dart), so a longer claim would only block the open app.
-const Duration kPhotoBackgroundClaim = Duration(seconds: 60);
-
 /// TAS-643 review: how long one photo's upload is waited for in a run.
 const Duration kPhotoSyncWait = Duration(seconds: 12);
 
@@ -92,6 +89,25 @@ const Duration kPhotoSyncWait = Duration(seconds: 12);
 /// starts only if a whole [kPhotoSyncWait] still fits, so the task is not
 /// cut in the middle of a put.
 const Duration kPhotoBackgroundBudget = Duration(seconds: 15);
+
+/// TAS-648: the Workmanager task's whole time (main.dart cuts it here).
+const Duration kBackgroundTaskLimit = Duration(seconds: 25);
+
+/// TAS-648: kept free before [kBackgroundTaskLimit] so the run's `finally`
+/// (letting go of its claims) runs before the task is cut.
+const Duration kBackgroundFinallyMargin = Duration(seconds: 3);
+
+/// TAS-648: the last moment a background run may still be busy, counted
+/// from the task's start (before Firebase init).
+DateTime backgroundSyncDeadline(DateTime taskStart) =>
+    taskStart.add(kBackgroundTaskLimit - kBackgroundFinallyMargin);
+
+/// TAS-648: fires when the open app comes back to the screen.
+Stream<void> appResumedStream() {
+  final controller = StreamController<void>.broadcast();
+  AppLifecycleListener(onResume: () => controller.add(null));
+  return controller.stream;
+}
 
 /// TAS-537: when a queued photo was taken. Rows saved before the capture
 /// time was kept (`capturedAtMs` null) fall back to the time they were
@@ -133,8 +149,27 @@ class SyncManager {
   final Duration _backgroundBudget;
 
   /// TAS-643 review: rows whose background upload timed out but may still
-  /// run; their claim is kept when the run lets go of the others.
-  final Set<int> stillUploading = {};
+  /// run (row id → photo id); their claim is kept when the run lets go of
+  /// the others. TAS-648: kept across runs, a row leaves it only when its
+  /// upload is no longer running.
+  final Map<int, String> _stillUploading = {};
+
+  @visibleForTesting
+  Set<int> get stillUploading => Set.unmodifiable(_stillUploading.keys);
+
+  /// TAS-648: device clock; tests drive it.
+  final DateTime Function() _now;
+
+  StreamSubscription<void>? _resumeSubscription;
+  bool _disposed = false;
+
+  /// TAS-648: in the open app, wakes a sync when the nearest claim held by
+  /// the background (or by an unknown owner, v5) ends; nothing else would.
+  Timer? _claimTimer;
+  DateTime? _claimTimerDue;
+
+  @visibleForTesting
+  DateTime? get claimTimerDue => _claimTimerDue;
 
   /// TAS-643: `fg` (open app: this sync and the camera's online try, which
   /// share one upload map) or `bg` (Workmanager).
@@ -144,13 +179,14 @@ class SyncManager {
   /// finished); run again when this one ends.
   bool _rerunRequested = false;
 
-  /// TAS-643: runs a sync now, or right after the running one.
-  void requestSync() {
+  /// TAS-643: runs a sync now, or right after the running one. The future
+  /// ends with the sync it started (at once when it only asked for a rerun).
+  Future<void> requestSync() {
     if (_running || statusNotifier.value.isSyncing) {
       _rerunRequested = true;
-      return;
+      return Future.value();
     }
-    unawaited(syncPendingPhotos());
+    return syncPendingPhotos();
   }
 
   SyncManager({
@@ -160,25 +196,69 @@ class SyncManager {
     Set<String> Function()? selfIds,
     String Function()? newPhotoId,
     Duration backgroundBudget = kPhotoBackgroundBudget,
+    Stream<List<ConnectivityResult>>? connectivityChanges,
+    Stream<void>? appResumed,
+    DateTime Function()? now,
   })  : _selfIds = selfIds ?? DelegateIdentity.selfIds,
         _backgroundBudget = backgroundBudget,
         _newPhotoId = newPhotoId ?? newCapturedPhotoId,
-        _isBackground = isBackground {
+        _isBackground = isBackground,
+        _now = now ?? DateTime.now {
     refreshPendingCount();
 
     if (!isBackground) {
       // Listen for internet connection restoration when the app is in foreground
-      _connectivitySubscription = Connectivity().onConnectivityChanged.listen((List<ConnectivityResult> results) {
+      _connectivitySubscription = (connectivityChanges ?? Connectivity().onConnectivityChanged)
+          .listen((List<ConnectivityResult> results) {
         if (results.contains(ConnectivityResult.mobile) || results.contains(ConnectivityResult.wifi)) {
-          syncPendingPhotos();
+          // TAS-647: not lost when a sync is already running.
+          requestSync();
         }
       });
+      // TAS-648: Dart timers do not run while the app is frozen; a claim
+      // that ended meanwhile is picked up when the app is back.
+      _resumeSubscription = appResumed?.listen((_) => requestSync());
     }
   }
 
   void dispose() {
+    _disposed = true;
+    _cancelClaimTimer();
     _connectivitySubscription?.cancel();
+    _resumeSubscription?.cancel();
     statusNotifier.dispose();
+  }
+
+  void _cancelClaimTimer() {
+    _claimTimer?.cancel();
+    _claimTimer = null;
+    _claimTimerDue = null;
+  }
+
+  /// TAS-648: one timer on the nearest end of a claim this side does not
+  /// own; re-armed after every read of the queue (the background may have
+  /// renewed it). Capped at [kPhotoOnlineClaim] against clock changes.
+  void _armClaimTimer(List<Map<String, dynamic>> rows) {
+    if (_isBackground || _disposed) return;
+    _cancelClaimTimer();
+    if (_selfIds().isEmpty) return;
+    final now = _now();
+    int? next;
+    for (final r in rows) {
+      if (_attempts(r) >= kPhotoSyncMaxAttempts) continue;
+      if (!photoRowClaimedByOther(r, _me, now)) continue;
+      final until = r['claimedUntilMs'] as int;
+      if (next == null || until < next) next = until;
+    }
+    if (next == null) return;
+    var delay = Duration(milliseconds: next - now.millisecondsSinceEpoch);
+    if (delay > kPhotoOnlineClaim) delay = kPhotoOnlineClaim;
+    _claimTimerDue = now.add(delay);
+    _claimTimer = Timer(delay, () {
+      _claimTimer = null;
+      _claimTimerDue = null;
+      if (!_disposed) requestSync();
+    });
   }
 
   Future<List<Map<String, dynamic>>> _mine() =>
@@ -189,6 +269,8 @@ class SyncManager {
   Future<void> refreshPendingCount() async {
     try {
       final pending = await _mine();
+      _armClaimTimer(pending);
+      if (_disposed) return;
       statusNotifier.value = statusNotifier.value.copyWith(
         pendingCount: pending.length,
         failedCount: pending.where((r) => _attempts(r) >= kPhotoSyncMaxAttempts).length,
@@ -197,21 +279,27 @@ class SyncManager {
   }
 
   /// «فشلت، اضغط لإعادة المحاولة»: clears the attempt counter, then syncs.
+  /// TAS-648: through [requestSync], so it is not lost while a sync runs.
   Future<void> retryFailed() async {
     await offlineDataSource.resetAttempts(_selfIds());
-    await syncPendingPhotos();
+    await requestSync();
   }
 
-  Future<void> syncPendingPhotos() async {
+  /// TAS-648: [deadline] (the background task, [backgroundSyncDeadline]):
+  /// a new upload starts only if its whole wait ends before it. Without
+  /// one, a background run keeps to [kPhotoBackgroundBudget].
+  Future<void> syncPendingPhotos({DateTime? deadline}) async {
     if (_running || statusNotifier.value.isSyncing) return;
     _running = true;
 
     try {
       // TAS-369: the signed-in delegate's rows only, and not the ones that
       // already failed too often (they wait for «إعادة المحاولة»).
-      final pendingPhotos = (await _mine())
+      final mine = await _mine();
+      _armClaimTimer(mine);
+      final pendingPhotos = mine
           .where((r) => _attempts(r) < kPhotoSyncMaxAttempts)
-          .where((r) => !photoRowClaimedByOther(r, _me, DateTime.now()))
+          .where((r) => !photoRowClaimedByOther(r, _me, _now()))
           .toList();
 
       if (pendingPhotos.isEmpty) {
@@ -230,15 +318,16 @@ class SyncManager {
       debugPrint('SyncManager: Found $total pending photos to sync.');
 
       int completed = 0;
-      final started = DateTime.now();
-      stillUploading.clear();
+      final started = _now();
       for (var photoData in pendingPhotos) {
         final id = photoData['id'] as int;
         // TAS-643 review: in the background, do not start an upload the
-        // task's time cannot finish.
-        if (_isBackground &&
-            DateTime.now().difference(started) + kPhotoSyncWait >
-                _backgroundBudget) {
+        // task's time cannot finish. TAS-648: counted from the task's start.
+        final now = _now();
+        if (deadline != null) {
+          if (now.add(kPhotoSyncWait).isAfter(deadline)) break;
+        } else if (_isBackground &&
+            now.difference(started) + kPhotoSyncWait > _backgroundBudget) {
           break;
         }
         try {
@@ -267,14 +356,24 @@ class SyncManager {
           // TAS-643 review: this side's own upload of the photo is still
           // running (an earlier run timed out on it): do not wait on it
           // again; stop the run, its late success carries on the queue.
-          if (remoteDataSource.isUploading(photoId)) break;
+          if (remoteDataSource.isUploading(photoId)) {
+            // TAS-647: in the background, that upload's row stays held when
+            // this run lets go of the others (finally).
+            if (_isBackground) _stillUploading[id] = photoId;
+            break;
+          }
 
-          final hold = _isBackground ? kPhotoBackgroundClaim : kPhotoOnlineClaim;
+          // TAS-645: both sides hold a row as long as an upload can last.
+          // The background task can be cut at any moment (25 s, main.dart);
+          // a long claim written BEFORE the put means a cut task leaves the
+          // row held, never free while its put may still run. A background
+          // run lets go of the rows it finished or failed in `finally`.
+          final hold = kPhotoOnlineClaim;
           bool mine;
           try {
             mine = await offlineDataSource.claimRow(
               id,
-              DateTime.now().add(hold).millisecondsSinceEpoch,
+              _now().add(hold).millisecondsSinceEpoch,
               _me,
             );
           } catch (_) {
@@ -309,17 +408,10 @@ class SyncManager {
             // map). When it lands, drop the row and carry on with the queue;
             // a failure does not re-run (no loop on a weak network).
             if (_isBackground) {
-              // TAS-643 review: the put may outlive this task; keep the row
-              // held as long as an upload can last, so the open app does not
-              // put the same object again (a new token, TAS-606).
-              stillUploading.add(id);
-              try {
-                await offlineDataSource.claimRow(
-                  id,
-                  DateTime.now().add(kPhotoOnlineClaim).millisecondsSinceEpoch,
-                  'bg',
-                );
-              } catch (_) {}
+              // TAS-643 review: the put may outlive this task; the row stays
+              // held (its long claim was written before the put), so the open
+              // app does not put the same object again (TAS-606).
+              _stillUploading[id] = photoId;
             } else {
               final f = file;
               upload.then((_) async {
@@ -356,8 +448,11 @@ class SyncManager {
     } finally {
       // TAS-643: a background run lets go of what it held (its task ends).
       if (_isBackground) {
+        // TAS-648: a row stays held while its upload still runs, even when
+        // this run stopped before reaching it.
+        _stillUploading.removeWhere((_, photoId) => !remoteDataSource.isUploading(photoId));
         try {
-          await offlineDataSource.releaseClaims('bg', except: stillUploading);
+          await offlineDataSource.releaseClaims('bg', except: _stillUploading.keys.toSet());
         } catch (_) {}
       }
       _running = false;
@@ -365,16 +460,19 @@ class SyncManager {
       try {
         remaining = await _mine();
       } catch (_) {}
-      statusNotifier.value = SyncState(
-        pendingCount: remaining.length,
-        isSyncing: false,
-        syncedCount: 0,
-        totalToSync: 0,
-        failedCount: remaining.where((r) => _attempts(r) >= kPhotoSyncMaxAttempts).length,
-      );
-      if (_rerunRequested) {
-        _rerunRequested = false;
-        unawaited(syncPendingPhotos());
+      _armClaimTimer(remaining);
+      if (!_disposed) {
+        statusNotifier.value = SyncState(
+          pendingCount: remaining.length,
+          isSyncing: false,
+          syncedCount: 0,
+          totalToSync: 0,
+          failedCount: remaining.where((r) => _attempts(r) >= kPhotoSyncMaxAttempts).length,
+        );
+        if (_rerunRequested) {
+          _rerunRequested = false;
+          unawaited(syncPendingPhotos(deadline: deadline));
+        }
       }
     }
   }

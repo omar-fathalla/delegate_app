@@ -43,6 +43,8 @@ import 'l10n/app_localizations_delegates.dart';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
+    // TAS-648: counted from here, before Firebase init (up to 8 s).
+    final deadline = backgroundSyncDeadline(DateTime.now());
     try {
       debugPrint("Native called background task: $task");
       WidgetsFlutterBinding.ensureInitialized();
@@ -55,10 +57,10 @@ void callbackDispatcher() {
         await di.initBackgroundSync();
 
         final syncManager = di.sl<SyncManager>();
-        await syncManager.syncPendingPhotos();
+        await syncManager.syncPendingPhotos(deadline: deadline);
         return true;
       }).timeout(
-        const Duration(seconds: 25),
+        kBackgroundTaskLimit,
         onTimeout: () {
           debugPrint("Background sync exceeded 25s timeout - completing task to prevent ANR.");
           return false;

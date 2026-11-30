@@ -4,7 +4,8 @@ appId: com.tashil.delegate.dev
 # List, search, the card actions, «إضافة مندوب» opened and closed without
 # sending (registering sends a real request), the approvals page, and the
 # journey delegate's profile and documents tab (TAS-373 re-upload is opened
-# only; the journey delegate has no document, so nothing is replaced).
+# only; nothing is replaced: the tab shows the empty state, the ID card or,
+# on the seed-fake-hr-org copy, only the profile photo).
 # «إضافة جزاء» is visible on the card; its submit is refused today
 # (TAS-424), so the journey does not press it.
 # TAS-634: «طلب حذف» must NOT show. Fake Company Alpha is linked to the
@@ -50,9 +51,9 @@ appId: com.tashil.delegate.dev
     visible: "[\\s\\S]*رقم الهوية الوطنية[\\s\\S]*"
     timeout: 30000
 - tapOn: "المستندات[\\s\\S]*"
-# The documents tab opened: no documents, an ID card, or (since TAS-642 shows
-# the supervisor's chain copy, which has one) the personal photo.
-- assertVisible: "[\\s\\S]*لا توجد مستندات مرفوعة.*|.*البطاقة[\\s\\S]*|[\\s\\S]*الصورة الشخصية[\\s\\S]*"
+# TAS-642: the card opens the supervisor's own chain copy (seed-fake-hr-org),
+# which has a profile photo, so the tab may list «الصورة الشخصية» only.
+- assertVisible: "[\\s\\S]*لا توجد مستندات مرفوعة.*|[\\s\\S]*بطاقة الرقم القومي[\\s\\S]*|[\\s\\S]*الصورة الشخصية[\\s\\S]*"
 - tapOn: "رجوع|Back"
 
 - tapOn: "إضافة مندوب"

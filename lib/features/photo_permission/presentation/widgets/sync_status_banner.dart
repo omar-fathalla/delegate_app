@@ -142,7 +142,7 @@ class SyncStatusBanner extends StatelessWidget {
                 onPressed: () {
                   syncState.failedCount > 0
                       ? syncManager.retryFailed()
-                      : syncManager.syncPendingPhotos();
+                      : syncManager.requestSync();
                 },
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.amber.shade200,

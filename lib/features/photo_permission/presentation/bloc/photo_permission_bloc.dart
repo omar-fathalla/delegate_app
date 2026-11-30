@@ -676,7 +676,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
 
     if (offlineCount > 0) {
       try {
-        GetIt.I<SyncManager>().syncPendingPhotos();
+        // TAS-645: not lost when a sync is already running.
+        GetIt.I<SyncManager>().requestSync();
       } catch (_) {}
     }
 
