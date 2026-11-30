@@ -844,6 +844,23 @@ export async function handlePaymobWebhook(opts: {
     isRefunded,
     ...(reversal ? {reversalOf: reversal.parentTxId, reversalCents: reversal.cents} : {}),
   });
+  // TAS-609 (Grok review 6 points 2, 3): money taken that pays nothing (a
+  // second payment of a paid request, a payment of a refunded one): same
+  // refund record and alert as a superseded payment.
+  const refusedSuccess = success && (outcome === "duplicate_payment" ||
+    (outcome === "ignored_after_reversal"));
+  if (refusedSuccess) {
+    const reqSnap = await opts.db.collection("delegate_requests").doc(requestId).get();
+    const data = (reqSnap.data() || {}) as Record<string, unknown>;
+    await recordSupersededPayment(opts.db, {
+      txId, requestId, attemptId: webhookAttemptId, paymobRef, paymobOrderId: idStr(order.id),
+      amountCents: Number.isFinite(amountCents) ? amountCents : 0, currency, paidAt,
+      companyUID: str(data.companyUID) || str(data.companyId),
+      organizationUID: str(data.organizationUID) || str(data.organizationId),
+      companyName: await resolveCompanyNameFromRequest(opts.db, data),
+      messaging: opts.messaging,
+    });
+  }
   return {status: 200, outcome};
 }
 

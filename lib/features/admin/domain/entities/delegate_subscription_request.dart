@@ -192,6 +192,9 @@ class DelegateSubscriptionRequest extends Equatable {
   final String? paymobTransactionId;
   final String? paymentError;
 
+  /// TAS-609: when the last Paymob checkout of this request was opened.
+  final DateTime? paymobCheckoutAt;
+
   /// TAS-586: why the server's Paymob auto-approval stopped (Arabic), so
   /// staff see it on the paid request it left pending for review.
   final String? autoApproveBlockedText;
@@ -243,6 +246,7 @@ class DelegateSubscriptionRequest extends Equatable {
     this.items = const [],
     this.paymobTransactionId,
     this.paymentError,
+    this.paymobCheckoutAt,
     this.autoApproveBlockedText,
   });
 
@@ -396,6 +400,7 @@ class DelegateSubscriptionRequest extends Equatable {
           const [],
       paymobTransactionId: (map['paymob'] is Map) ? (map['paymob']['transactionId'])?.toString() : null,
       paymentError: map['paymentError'] as String?,
+      paymobCheckoutAt: _checkoutAt(map['paymobCheckout']),
       autoApproveBlockedText: (map['autoApproveBlockedText'] as String?)?.trim(),
     );
   }
@@ -493,6 +498,7 @@ class DelegateSubscriptionRequest extends Equatable {
       items: items ?? this.items,
       paymobTransactionId: paymobTransactionId,
       paymentError: paymentError,
+      paymobCheckoutAt: paymobCheckoutAt,
       autoApproveBlockedText: autoApproveBlockedText,
     );
   }
@@ -524,6 +530,29 @@ class DelegateSubscriptionRequest extends Equatable {
       paymentStatus == SubscriptionPaymentStatus.paid ||
       paymentStatus == SubscriptionPaymentStatus.waived ||
       paymentStatus == SubscriptionPaymentStatus.notRequired;
+
+  /// TAS-609: the company may (re)start the Paymob payment of a new delegate
+  /// still waiting for approval: never paid, failed, expired, or refunded /
+  /// voided before the approval (the server quotes it again).
+  bool get canStartPaymobPayment => canStartPaymobPaymentAt(DateTime.now());
+
+  /// Grok review 6 point 3: not while a checkout opened less than an hour
+  /// ago may still be paid (its page can be open): a second checkout would
+  /// charge twice. The server expires it after its TTL, then this is true.
+  bool canStartPaymobPaymentAt(DateTime now) =>
+      !(paymentStatus == SubscriptionPaymentStatus.pending &&
+          paymobCheckoutAt != null &&
+          now.difference(paymobCheckoutAt!) < const Duration(minutes: 60)) &&
+      isNewDelegateRequest &&
+      paymentMethod == SubscriptionPaymentMethod.paymob &&
+      status == SubscriptionRequestStatus.pending &&
+      const {
+        SubscriptionPaymentStatus.pending,
+        SubscriptionPaymentStatus.failed,
+        SubscriptionPaymentStatus.expired,
+        SubscriptionPaymentStatus.refunded,
+        SubscriptionPaymentStatus.voided,
+      }.contains(paymentStatus);
 
   /// New Paymob registration still waiting for the payment confirmation.
   bool get isAwaitingPaymobPayment =>
@@ -566,4 +595,18 @@ class DelegateSubscriptionRequest extends Equatable {
         coveredDelegateUids,
         items,
       ];
+}
+
+/// `paymobCheckout.createdAt` (Firestore Timestamp or ISO string), or null.
+DateTime? _checkoutAt(dynamic checkout) {
+  if (checkout is! Map) return null;
+  final v = checkout['createdAt'];
+  if (v == null) return null;
+  if (v is DateTime) return v;
+  if (v is String) return DateTime.tryParse(v);
+  try {
+    return (v as dynamic).toDate() as DateTime;
+  } catch (_) {
+    return null;
+  }
 }
