@@ -39,8 +39,9 @@ abstract class AdminRepository {
   Future<Either<Failure, Unit>> suspendAdminUser(String adminId, bool suspend);
   Future<Either<Failure, CompanyDelegatesResult>> getCompanyDelegates(
     String organizationUID,
-    String companyUID,
-  );
+    String companyUID, {
+    String preferOrganizationUID = '',
+  });
   Future<Either<Failure, DashboardSummary>> getDashboardSummary(
     String organizationUID,
     String companyUID,

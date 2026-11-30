@@ -79,6 +79,10 @@ abstract class PhotoPermissionRemoteDataSource {
     required String permissionId,
   });
 
+  /// TAS-643 review: true while this isolate is still uploading [photoId]
+  /// (a sync timed out on it and its put keeps running).
+  bool isUploading(String photoId);
+
   Future<CapturedPhotoModel> uploadPhoto({
     required String organizationUID,
     required String companyUID,
@@ -405,6 +409,9 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
 
   @visibleForTesting
   static int get inFlightCount => _inFlight.length;
+
+  @override
+  bool isUploading(String photoId) => _inFlight.containsKey(photoId);
 
   /// TAS-641: cap of the "already uploaded?" read; tests shorten it.
   @visibleForTesting
