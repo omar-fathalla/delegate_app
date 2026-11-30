@@ -1,7 +1,6 @@
 // TAS-601: the delegate card's ⋮ menu keeps the pills' conditions per role.
 import 'package:delegate_app/features/admin/presentation/pages/admin_delegates_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
-import 'package:delegate_app/core/design/widgets/menus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -109,43 +108,64 @@ void main() {
 
   // TAS-601 review: Maestro taps the ⋮ by its semantics id; the id must sit
   // on the button (container node), and a second tap closes the menu.
-  testWidgets('⋮ opens by its semantics id and closes on a second tap', (
-    t,
-  ) async {
-    final handle = t.ensureSemantics();
-    await t.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: DelegateActionsMenuButton(
-              options: [
-                MenuOption(
-                  label: 'تعديل البيانات',
-                  supportingText: 'الاسم أو الموبايل أو الصور',
-                  onPressed: () {},
-                ),
-                MenuOption(label: 'إضافة جزاء', onPressed: () {}),
-              ],
+  testWidgets(
+    '⋮ opens by its semantics id, items reach semantics, outside tap closes',
+    (t) async {
+      final handle = t.ensureSemantics();
+      String? picked;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: DelegateActionsMenuButton(
+                entries: [
+                  DelegateMenuEntry(
+                    key: const Key('e1'),
+                    icon: Icons.edit_rounded,
+                    label: 'تعديل البيانات',
+                    supportingText: 'الاسم أو الموبايل أو الصور',
+                    onSelected: () {},
+                  ),
+                  DelegateMenuEntry(
+                    key: const Key('e2'),
+                    icon: Icons.gavel_rounded,
+                    label: 'إضافة جزاء',
+                    supportingText: 'بيتسجل على طول ويتخصم من المرتب',
+                    onSelected: () => picked = 'penalty',
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
-    final byId = find.bySemanticsIdentifier(
-      DelegateActionsMenuButton.semanticsId,
-    );
-    expect(byId, findsOneWidget);
-    expect(t.getSemantics(byId).flagsCollection.isButton, isTrue);
+      );
+      final byId = find.bySemanticsIdentifier(
+        DelegateActionsMenuButton.semanticsId,
+      );
+      expect(byId, findsOneWidget);
+      expect(t.getSemantics(byId).flagsCollection.isButton, isTrue);
 
-    await t.tap(byId);
-    await t.pumpAndSettle();
-    expect(find.text('تعديل البيانات'), findsOneWidget);
-    expect(find.text('الاسم أو الموبايل أو الصور'), findsOneWidget);
-    expect(find.text('إضافة جزاء'), findsOneWidget);
+      await t.tap(byId);
+      await t.pumpAndSettle();
+      expect(find.text('تعديل البيانات'), findsOneWidget);
+      expect(find.text('الاسم أو الموبايل أو الصور'), findsOneWidget);
+      expect(find.text('إضافة جزاء'), findsOneWidget);
+      // The items are in the semantics tree too (Maestro and screen readers).
+      expect(find.bySemanticsLabel(RegExp('تعديل البيانات')), findsWidgets);
+      expect(find.bySemanticsLabel(RegExp('إضافة جزاء')), findsWidgets);
 
-    await t.tap(byId);
-    await t.pumpAndSettle();
-    expect(find.text('تعديل البيانات'), findsNothing);
-    handle.dispose();
-  });
+      // A tap outside (where Maestro taps ⋮ again) closes the menu.
+      await t.tapAt(const Offset(5, 5));
+      await t.pumpAndSettle();
+      expect(find.text('تعديل البيانات'), findsNothing);
+
+      // Picking an item runs its action.
+      await t.tap(byId);
+      await t.pumpAndSettle();
+      await t.tap(find.text('إضافة جزاء'));
+      await t.pumpAndSettle();
+      expect(picked, 'penalty');
+      handle.dispose();
+    },
+  );
 }

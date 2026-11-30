@@ -17,7 +17,6 @@ import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/tokens.dart';
-import 'package:delegate_app/core/design/widgets/menus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
@@ -885,29 +884,79 @@ List<DelegateCardAction> delegateCardActions({
   ];
 }
 
-/// The ⋮ button on a delegate card (TAS-601): the kit's [MenuButton] (C-10,
-/// stays pressed while open, a second tap closes it), with the Maestro id on
-/// dev builds through [tashilMaestroDevSemantics] (a container node on the
-/// button itself, so `tapOn: id` hits the button, not the card).
+/// One item of a delegate card's ⋮ menu.
+@immutable
+class DelegateMenuEntry {
+  const DelegateMenuEntry({
+    required this.key,
+    required this.icon,
+    required this.label,
+    required this.supportingText,
+    required this.onSelected,
+  });
+
+  final Key key;
+  final IconData icon;
+  final String label;
+
+  /// What happens, under the label (e.g. the penalty is deducted).
+  final String supportingText;
+  final VoidCallback onSelected;
+}
+
+/// The ⋮ button on a delegate card (TAS-601). A [PopupMenuButton]: its menu
+/// is a route of its own, so the items reach the platform accessibility tree
+/// (TalkBack, Maestro). A MenuAnchor menu did not on Android (TAS-601
+/// review). The Maestro id sits on the button through
+/// [tashilMaestroDevSemantics] (a container node, dev builds only).
 class DelegateActionsMenuButton extends StatelessWidget {
-  const DelegateActionsMenuButton({super.key, required this.options});
+  const DelegateActionsMenuButton({super.key, required this.entries});
 
   static const String semanticsId = 'delegate_actions_menu';
   static const String tooltip = 'إجراءات المندوب';
 
-  final List<Widget> options;
+  final List<DelegateMenuEntry> entries;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return tashilMaestroDevSemantics(
       identifier: semanticsId,
       label: tooltip,
       button: true,
-      child: MenuButton(
+      child: PopupMenuButton<int>(
         key: const Key('delegate_actions_menu'),
-        icon: Icons.more_vert_rounded,
         tooltip: tooltip,
-        menuChildren: options,
+        icon: const Icon(Icons.more_vert_rounded),
+        onSelected: (i) => entries[i].onSelected(),
+        itemBuilder: (context) => [
+          for (final (i, e) in entries.indexed)
+            PopupMenuItem<int>(
+              key: e.key,
+              value: i,
+              child: Row(
+                children: [
+                  Icon(e.icon, color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: TashilSpacing.md),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(e.label, style: theme.textTheme.labelLarge),
+                        Text(
+                          e.supportingText,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1425,15 +1474,15 @@ class _CompactDelegateTile extends StatelessWidget {
     );
     if (actions.isEmpty) return const SizedBox.shrink();
 
-    MenuOption option(DelegateCardAction action) {
+    DelegateMenuEntry option(DelegateCardAction action) {
       switch (action) {
         case DelegateCardAction.edit:
-          return MenuOption(
+          return DelegateMenuEntry(
             key: const Key('delegate_action_edit'),
             icon: Icons.edit_rounded,
             label: 'تعديل البيانات',
             supportingText: 'الاسم أو الموبايل أو الصور',
-            onPressed: () async {
+            onSelected: () async {
               final result = await Navigator.of(context).push<bool>(
                 MaterialPageRoute(
                   builder: (_) => EditDelegateProfileScreen(
@@ -1446,12 +1495,12 @@ class _CompactDelegateTile extends StatelessWidget {
             },
           );
         case DelegateCardAction.penalty:
-          return MenuOption(
+          return DelegateMenuEntry(
             key: const Key('delegate_action_penalty'),
             icon: Icons.gavel_rounded,
             label: 'إضافة جزاء',
             supportingText: 'بيتسجل على طول ويتخصم من المرتب',
-            onPressed: () async {
+            onSelected: () async {
               final result = await SupervisorPenaltySheet.show(
                 context,
                 delegate: delegate,
@@ -1461,7 +1510,7 @@ class _CompactDelegateTile extends StatelessWidget {
             },
           );
         case DelegateCardAction.hold:
-          return MenuOption(
+          return DelegateMenuEntry(
             key: const Key('delegate_action_hold'),
             icon: _isVisiblySuspended
                 ? Icons.play_circle_outline_rounded
@@ -1470,24 +1519,24 @@ class _CompactDelegateTile extends StatelessWidget {
             supportingText: _isVisiblySuspended
                 ? 'بيرفع إيقاف الإدارة بس'
                 : 'بيوقف الحساب ويسجّل خروجه',
-            onPressed: () =>
+            onSelected: () =>
                 _confirmSetHold(context, suspend: !_isVisiblySuspended),
           );
         case DelegateCardAction.forceLogout:
-          return MenuOption(
+          return DelegateMenuEntry(
             key: const Key('delegate_action_force_logout'),
             icon: Icons.logout_rounded,
             label: 'خروج إجباري',
             supportingText: 'للتحقق من الشركة',
-            onPressed: () => _confirmForceLogout(context),
+            onSelected: () => _confirmForceLogout(context),
           );
         case DelegateCardAction.deleteRequest:
-          return MenuOption(
+          return DelegateMenuEntry(
             key: const Key('delegate_action_delete_request'),
             icon: Icons.person_remove_rounded,
             label: 'طلب حذف',
             supportingText: 'طلب للإدارة العليا بحذف المندوب نهائياً',
-            onPressed: () async {
+            onSelected: () async {
               final result = await DeleteDelegateRequestSheet.show(
                 context,
                 delegate: delegate,
@@ -1500,7 +1549,7 @@ class _CompactDelegateTile extends StatelessWidget {
     }
 
     return DelegateActionsMenuButton(
-      options: [for (final a in actions) option(a)],
+      entries: [for (final a in actions) option(a)],
     );
   }
 

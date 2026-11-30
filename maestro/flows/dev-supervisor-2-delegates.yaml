@@ -33,8 +33,8 @@ appId: com.tashil.delegate.dev
 - assertNotVisible: "طلب حذف(\\n.*)?"
 - assertVisible: "إضافة جزاء(\\n.*)?"
 - assertVisible: "إيقاف المندوب(\\n.*)?"
-# MenuAnchor does not close on Android back (that would leave the app), so
-# tap the ⋮ button again: it toggles the menu (TAS-601 review).
+# Android back on the root tab would leave the app, so close the menu by
+# tapping ⋮ again (a tap outside the popup menu closes it, TAS-601 review).
 - tapOn:
     id: "delegate_actions_menu"
 - extendedWaitUntil:
