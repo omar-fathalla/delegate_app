@@ -59,6 +59,16 @@ same `{orgId, cycleId}` until `state` is `done`. A repeat call after
 Run document (server-only): `billing_cycles/{orgId}_{cycleId}`
 (`running|done`, cursor, counts). Clients cannot read or write it.
 
+Period marker (server-only, TAS-608): `billing_cycle_markers/{orgId}_{periodCode}`.
+The run writes `app: {runId, cycleId, at}` in the same transaction that
+claims the run. The web «فترة جديدة» button (`resetOrganizationBillingCycle`,
+TAS-563) writes `web: {at, by}` **before** it reads the active delegates.
+`privilegedReuploadDelegateDocument` reads it when an ID card a supervisor
+replaced is approved: a web delegate the reset skipped (it was `pending`)
+comes back with the `billing_cycle_reset` hold (authoritative: `suspended`;
+shadow: `suspended` only after a web reset, else the shadow hold). Clients
+cannot read or write it (catch-all deny in `firestore.rules`).
+
 ## Behaviour
 
 - In **authoritative** mode only, resets every company under the org:

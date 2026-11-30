@@ -1,4 +1,13 @@
 import {normalizeRoleKey} from "./staff_phone_lookup_logic";
+import {
+  HOLD_BILLING_CYCLE_RESET,
+  HOLDS_MODE_AUTHORITATIVE,
+  deriveStatus,
+  parseHolds,
+  statusReasonFromHolds,
+  type Holds,
+} from "./holds";
+import {parseDelegatePath, skipReasonForDelegate} from "./billing_cycle";
 
 const SUPERVISOR = new Set(["supervisor", "company_supervisor"]);
 
@@ -184,4 +193,118 @@ export function idReviewRestoresActive(
     String((e as Record<string, unknown>).documentKey || "") === "nationalityId") as
     Record<string, unknown> | undefined;
   return !!id && String(id.documentStatus || "").trim().toLowerCase() === "approved";
+}
+
+/**
+ * TAS-608: where the billing period's reset came from, for the ID-review
+ * restore. "web" = the web «فترة جديدة» button (it writes status suspended
+ * itself, also in shadow), "app" = an app startBillingCycle run, "" = none.
+ */
+export type IdReviewResetSource = "" | "app" | "web";
+
+export interface IdReviewBillingCtx {
+  /** organizations/{org}/companies/{co}/delegates/{uid} */
+  path: string;
+  periodCode: string;
+  resetSource: IdReviewResetSource;
+  cycleId?: string;
+  /** delegate_requests/{uid} is an approved app new_delegate (isAppAddedRegistration). */
+  appAddedRequest: boolean;
+  /** subscription_coverage/{periodCode}_{uid} is paid. */
+  paidCoverage: boolean;
+  mode: string;
+  actor: string;
+  at: string;
+}
+
+export interface IdReviewRestorePlan {
+  /** status written on the delegate doc. */
+  status: "active" | "suspended";
+  /** statusReason written (null = delete it). */
+  statusReason: string | null;
+  holds: Holds;
+  holdAdded: boolean;
+  statusVersion: number;
+  history: Record<string, unknown>;
+}
+
+export const ID_REVIEW_RESTORE_SOURCE = "idReviewRestore";
+
+/**
+ * TAS-608 (user decision 30 Nov, option 1): the delegate whose ID card a
+ * supervisor replaced was `pending` while a billing period reset ran, so the
+ * reset skipped it. When the card is approved it does not simply go back to
+ * `active`: the same skip rules as the reset (skipReasonForDelegate on the
+ * delegate as if it were active) decide whether it gets the
+ * billing_cycle_reset hold. App delegates (source app, app new_delegate,
+ * paid coverage, paid subscription) are never held here.
+ *
+ * Written status: derived from the holds (deriveStatus("active", holds)).
+ * In shadow mode an app reset only adds the shadow hold (like the reset
+ * itself, which does not write status in shadow); a web reset writes
+ * `suspended` + `billing_cycle_reset` in every mode, as the web button does.
+ * Returns null when the review does not restore (idReviewRestoresActive).
+ */
+export function planIdReviewRestore(
+  delegate: Record<string, unknown> | null | undefined,
+  documentsAfterReview: unknown,
+  ctx: IdReviewBillingCtx,
+): IdReviewRestorePlan | null {
+  if (!idReviewRestoresActive(delegate, documentsAfterReview)) return null;
+  const d = delegate || {};
+  const current = parseHolds(d.holds);
+  let next: Holds = current;
+  let holdAdded = false;
+  const parsed = parseDelegatePath(ctx.path);
+  if (ctx.resetSource && parsed && ctx.periodCode) {
+    const uid = String(d.uid || "").trim() || parsed.uid;
+    const skip = skipReasonForDelegate(
+      ctx.path,
+      {...d, status: "active"},
+      parsed.orgId,
+      ctx.periodCode,
+      new Set(ctx.appAddedRequest ? [uid] : []),
+      new Set(ctx.paidCoverage ? [uid] : []),
+    );
+    if (skip === null) {
+      next = {
+        ...current,
+        [HOLD_BILLING_CYCLE_RESET]: {
+          at: ctx.at,
+          by: ctx.actor,
+          source: ID_REVIEW_RESTORE_SOURCE,
+          periodCode: ctx.periodCode,
+          ...(ctx.cycleId ? {cycleId: ctx.cycleId} : {}),
+        },
+      };
+      holdAdded = true;
+    }
+  }
+  const derived = deriveStatus("active", next);
+  const reason = statusReasonFromHolds(next);
+  const writesHeld = derived === "suspended" &&
+    (ctx.mode === HOLDS_MODE_AUTHORITATIVE || (ctx.resetSource === "web" && holdAdded));
+  const status: "active" | "suspended" = writesHeld ? "suspended" : "active";
+  const statusVersion = (Number(d.statusVersion) || 0) + 1;
+  return {
+    status,
+    statusReason: writesHeld ? reason : null,
+    holds: next,
+    holdAdded,
+    statusVersion,
+    history: {
+      from: String(d.status || "") || null,
+      to: status,
+      derivedStatus: derived,
+      holdAdded: holdAdded ? HOLD_BILLING_CYCLE_RESET : null,
+      holdRemoved: null,
+      by: ctx.actor,
+      source: ID_REVIEW_RESTORE_SOURCE,
+      at: ctx.at,
+      mode: ctx.mode,
+      periodCode: ctx.periodCode || null,
+      resetSource: ctx.resetSource || null,
+      ...(ctx.cycleId ? {cycleId: ctx.cycleId} : {}),
+    },
+  };
 }

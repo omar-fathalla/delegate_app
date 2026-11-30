@@ -7,7 +7,15 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {FieldValue} from "firebase-admin/firestore";
-import {idReviewRestoresActive} from "./supervisor_delegate_doc_reupload_logic";
+import {holdsMode} from "./holds";
+import {periodCodeAt} from "./billing_cycle";
+import {
+  idReviewCtx,
+  planIdReviewRestore,
+  readIdReviewBillingTx,
+  restoreDelegateFields,
+  writeIdReviewRestoreSideTx,
+} from "./id_review_restore";
 import {
   applyPrivilegedDocumentReview,
   decidePrivilegedDocReupload,
@@ -158,36 +166,53 @@ export const privilegedReuploadDelegateDocument = functions
       }
       // TAS-373: approving the ID card a supervisor replaced restores the
       // delegate; a rejection leaves it pending with its reason.
-      const restore = approve && idReviewRestoresActive(delegateData, review.documents);
-      const batch = db.batch();
-      batch.update(delegateRef, {
-        documents: review.documents,
-        ...(restore ? {status: "active", statusReason: FieldValue.delete()} : {}),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      // TAS-608: the restore re-reads the delegate and the period's reset in
+      // one transaction; a web delegate the reset skipped while it was
+      // pending comes back held (billing_cycle_reset) until it pays.
+      const now = new Date();
+      const periodCode = periodCodeAt(now);
+      const mode = holdsMode();
       const reqRef = db.collection("delegate_requests").doc(delegateUid);
-      const reqSnap = await reqRef.get();
-      if (reqSnap.exists) {
-        const reqReview = applyPrivilegedDocumentReview(
-          reqSnap.data()?.documents,
-          docType,
-          approve,
-          caller.uid,
-          rejectionReason || undefined,
-          at,
+      const result = await db.runTransaction(async (tx) => {
+        const [fresh, reqSnap] = await Promise.all([tx.get(delegateRef), tx.get(reqRef)]);
+        const freshData = (fresh.data() || {}) as Record<string, unknown>;
+        const freshReview = applyPrivilegedDocumentReview(
+          freshData.documents, docType, approve, caller.uid, rejectionReason || undefined, at,
         );
-        if (reqReview.ok) {
-          batch.set(reqRef, {
-            documents: reqReview.documents,
-            updatedAt: FieldValue.serverTimestamp(),
-          }, {merge: true});
+        if (!freshReview.ok) return {ok: false as const, reason: freshReview.reason};
+        const read = approve ?
+          await readIdReviewBillingTx(tx, db, delegateRef.path, freshData, periodCode, reqSnap) :
+          null;
+        const plan = read ? planIdReviewRestore(
+          freshData, freshReview.documents, idReviewCtx(delegateRef.path, periodCode, read, mode, caller.uid, at),
+        ) : null;
+        tx.update(delegateRef, {
+          documents: freshReview.documents,
+          ...(plan ? restoreDelegateFields(plan) : {}),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        if (plan && read) writeIdReviewRestoreSideTx(tx, db, delegateRef, freshData, plan, read);
+        if (reqSnap.exists) {
+          const reqReview = applyPrivilegedDocumentReview(
+            reqSnap.data()?.documents, docType, approve, caller.uid, rejectionReason || undefined, at,
+          );
+          if (reqReview.ok) {
+            tx.set(reqRef, {
+              documents: reqReview.documents,
+              updatedAt: FieldValue.serverTimestamp(),
+            }, {merge: true});
+          }
         }
+        return {ok: true as const, plan};
+      });
+      if (!result.ok) {
+        throw new functions.https.HttpsError("failed-precondition", "لا يمكن مراجعة هذا المستند في حالته الحالية.");
       }
-      await batch.commit();
+      const restore = result.plan;
       return {
         ok: true,
         documentStatus: approve ? "approved" : "rejected",
-        ...(restore ? {delegateStatus: "active"} : {}),
+        ...(restore ? {delegateStatus: restore.status} : {}),
       };
     }
 
