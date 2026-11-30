@@ -49,10 +49,8 @@ class _HRAttendanceScreenState extends State<HRAttendanceScreen> {
                 children: [
                   Text(
                     isArabic ? 'سجل الحضور والانصراف' : 'Attendance & Departure',
-                    style: const TextStyle(
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      fontSize: HrFont.body,
-                      letterSpacing: -0.2,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -60,8 +58,7 @@ class _HRAttendanceScreenState extends State<HRAttendanceScreen> {
                   if (widget.hrDelegate.companyName.isNotEmpty)
                     Text(
                       widget.hrDelegate.companyName,
-                      style: TextStyle(
-                        fontSize: HrFont.labelSmall,
+                      style: HrFont.labelSmallOf(context)?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
                       maxLines: 1,

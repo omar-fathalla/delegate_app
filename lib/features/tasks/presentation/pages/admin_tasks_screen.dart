@@ -1,6 +1,8 @@
 import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
 import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -169,11 +171,12 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
             ),
             floatingActionButton: inShell
                 ? null
-                : FloatingActionButton(
+                : FloatingActionButton.extended(
                     heroTag: 'admin_tasks_add_task_fab',
                     tooltip: l10n.createTask,
                     onPressed: () => _openCreateTask(context, inShell: false),
-                    child: const Icon(Icons.add_task_rounded),
+                    icon: const Icon(Icons.add_task_rounded),
+                    label: Text(l10n.createTask),
                   ),
           );
         },
@@ -559,7 +562,7 @@ class _TaskCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     DateFormat.Hm().format(task.createdAt),
-                    style: theme.textTheme.labelSmall?.copyWith(
+                    style: HrFont.labelSmallOf(context)?.copyWith(
                       color: theme.colorScheme.outline,
                     ),
                   ),
@@ -606,7 +609,7 @@ class _StatusSmallChip extends StatelessWidget {
         icon = Icons.sync_rounded;
         break;
       case TaskStatus.completed:
-        color = Colors.green;
+        color = TashilSemanticColors.of(context).success;
         icon = Icons.check_circle_outline_rounded;
         break;
       case TaskStatus.cancelled:
@@ -628,9 +631,8 @@ class _StatusSmallChip extends StatelessWidget {
           const SizedBox(width: 2),
           Text(
             _getStatusLabel(context, status),
-            style: TextStyle(
+            style: HrFont.labelSmallOf(context)?.copyWith(
               color: color,
-              fontSize: 9,
               fontWeight: FontWeight.bold,
             ),
           ),

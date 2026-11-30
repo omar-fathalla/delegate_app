@@ -165,6 +165,14 @@ class _DelegateSubscriptionRequestsPageState
 
           var allRequests = snapshot.data ?? [];
 
+          // TAS-534: doc_reupload requests are reviewed by the super admin
+          // and the technical support only.
+          if (widget.currentAdmin.role != UserRole.superAdmin &&
+              widget.currentAdmin.role != UserRole.technicalSupport) {
+            allRequests =
+                allRequests.where((r) => !r.isDocReuploadRequest).toList();
+          }
+
           // Dual-layer company isolation
           if (widget.currentAdmin.role == UserRole.admin &&
               widget.currentAdmin.companyUID.isNotEmpty) {
@@ -593,6 +601,97 @@ class _DelegateSubscriptionRequestsPageState
     return _submitNationalIdReview(request, approve: approve, reason: reason);
   }
 
+  /// TAS-534: review the documents a supervisor replaced (all at once).
+  Future<bool?> _handleDocReuploadReview(
+    DelegateSubscriptionRequest request, {
+    required bool approve,
+  }) async {
+    final reasonController = TextEditingController();
+    final confirm = await showTashilDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(approve ? 'اعتماد المستندات' : 'رفض المستندات'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              approve
+                  ? 'اعتماد ${request.docReuploadLabel} للمندوب "${request.fullName}". لو البطاقة اتغيرت، المندوب هيقدر يدخل تاني.'
+                  : 'رفض ${request.docReuploadLabel} للمندوب "${request.fullName}". المشرف يقدر يرفع غيرها.',
+            ),
+            if (!approve) ...[
+              const SizedBox(height: TashilSpacing.sm),
+              TextField(
+                controller: reasonController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'سبب الرفض',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (!approve && reasonController.text.trim().isEmpty) {
+                AppSnackBar.showError(ctx, 'يرجى إدخال سبب الرفض');
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
+            child: Text(approve ? 'اعتماد المستندات' : 'رفض المستندات'),
+          ),
+        ],
+      ),
+    );
+    final reason = reasonController.text.trim();
+    reasonController.dispose();
+    if (confirm != true || !mounted) return null;
+    return _submitDocReuploadReview(request, approve: approve, reason: reason);
+  }
+
+  Future<bool> _submitDocReuploadReview(
+    DelegateSubscriptionRequest request, {
+    required bool approve,
+    required String reason,
+  }) async {
+    try {
+      await DelegateProfileEditRepository().reviewDocReuploadRequest(
+        requestId: request.id,
+        approve: approve,
+        rejectionReason: approve ? null : reason,
+        lastUploadAt: request.lastUploadAt,
+      );
+      if (!mounted) return false;
+      AppSnackBar.showSuccess(
+        context,
+        approve ? 'تم اعتماد المستندات.' : 'تم رفض المستندات.',
+      );
+      return true;
+    } on DelegateProfileEditException catch (e) {
+      if (!mounted) return false;
+      _showDecisionFailure(
+        e.message,
+        () => _submitDocReuploadReview(request, approve: approve, reason: reason),
+      );
+      return false;
+    } catch (_) {
+      if (!mounted) return false;
+      _showDecisionFailure(
+        'تعذر إتمام المراجعة. حاول مرة أخرى.',
+        () => _submitDocReuploadReview(request, approve: approve, reason: reason),
+      );
+      return false;
+    }
+  }
+
   Future<bool> _submitNationalIdReview(
     DelegateSubscriptionRequest request, {
     required bool approve,
@@ -634,6 +733,9 @@ class _DelegateSubscriptionRequestsPageState
   Future<bool?> _handleApprove(DelegateSubscriptionRequest request) async {
     if (request.isNationalIdUpdateRequest) {
       return _handleNationalIdReview(request, approve: true);
+    }
+    if (request.isDocReuploadRequest) {
+      return _handleDocReuploadReview(request, approve: true);
     }
     final isDelete = request.requestType == 'delete_delegate';
 
@@ -777,6 +879,9 @@ class _DelegateSubscriptionRequestsPageState
   Future<bool?> _handleReject(DelegateSubscriptionRequest request) async {
     if (request.isNationalIdUpdateRequest) {
       return _handleNationalIdReview(request, approve: false);
+    }
+    if (request.isDocReuploadRequest) {
+      return _handleDocReuploadReview(request, approve: false);
     }
     final isDelete = request.requestType == 'delete_delegate';
     final reasonController = TextEditingController();
@@ -1152,6 +1257,22 @@ class SubscriptionRequestListCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                    ] else if (request.isDocReuploadRequest) ...[
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
+                        child: Row(
+                          children: [
+                            Icon(Icons.assignment_returned_outlined, size: 16, color: colorScheme.primary),
+                            const SizedBox(width: TashilSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'المشرف غيّر ${request.docReuploadLabel}، ومستنية المراجعة',
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ] else if (request.isNationalIdUpdateRequest) ...[
                       Container(
                         margin: const EdgeInsets.only(bottom: 10),
@@ -1432,6 +1553,56 @@ class SubscriptionRequestListCard extends StatelessWidget {
                           ],
                         ],
                       )
+                    // TAS-534 review: a doc_reupload request has no payment
+                    // (not_required), so its files are shown here, each only
+                    // when the request carries it (like the web detail).
+                    else if (request.isDocReuploadRequest)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Wrap(
+                          spacing: TashilSpacing.xs,
+                          runSpacing: TashilSpacing.xs,
+                          children: [
+                            for (final doc in [
+                              (
+                                'وجه البطاقة',
+                                Icons.badge_outlined,
+                                'بطاقة الرقم القومي (الوجه)',
+                                request.nationalIdFrontDisplay,
+                              ),
+                              (
+                                'ظهر البطاقة',
+                                Icons.flip_rounded,
+                                'بطاقة الرقم القومي (الظهر)',
+                                request.nationalIdBackDisplay,
+                              ),
+                              (
+                                'الصورة الشخصية',
+                                Icons.person_outline_rounded,
+                                'الصورة الشخصية',
+                                request.profileImageDisplay,
+                              ),
+                              (
+                                'إيصال الدفع',
+                                Icons.receipt_long_rounded,
+                                'إيصال الدفع',
+                                request.receiptImageDisplay,
+                              ),
+                            ])
+                              if (doc.$4.trim().isNotEmpty)
+                                IconButton.outlined(
+                                  key: ValueKey('doc_reupload_${doc.$1}'),
+                                  tooltip: doc.$1,
+                                  icon: Icon(doc.$2, size: 18),
+                                  onPressed: () => _showImageDialog(
+                                    context,
+                                    '${doc.$3} - ${request.fullName}',
+                                    doc.$4,
+                                  ),
+                                ),
+                          ],
+                        ),
+                      )
                     else
                       Row(
                         children: [
@@ -1576,6 +1747,8 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                     ? 'تم تنفيذ الحذف النهائي للمندوب بنجاح${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}!'
                                     : request.isNationalIdUpdateRequest
                                     ? 'تم اعتماد الرقم القومي الجديد${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
+                                    : request.isDocReuploadRequest
+                                    ? 'تم اعتماد المستندات${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
                                     : 'تم اعتماد وتفعيل المندوب بنجاح${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}!',
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(

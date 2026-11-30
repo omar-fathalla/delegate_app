@@ -457,4 +457,53 @@ void main() {
       }, (_) => fail('staff path should run after invalid_national_id'));
     });
   });
+
+  // TAS-655: the lookup after the password (the signed-in owner) fails: its
+  // own message comes back, the placeholder is never used as a session.
+  test('TAS-655: resolveSignedInStaff passes the lookup failure through', () async {
+    Delegate staff(String uid) => Delegate(
+          uid: uid,
+          firstName: 'Staff',
+          middleName: '',
+          lastName: '',
+          fullName: 'Staff',
+          nationalityID: '__firebase_auth__:staff@example.com',
+          motherName: '',
+          city: '',
+          phoneNumber: '01500000001',
+          gender: DelegateGender.male,
+          position: DelegatePosition.supervisor,
+          birthDate: DateTime(1990, 1, 1),
+          organizationUID: '',
+          organizationName: '',
+          companyUID: '',
+          companyName: '',
+          status: DelegateStatus.active,
+          delegatePublicId: '',
+          allReceiptCodes: const [],
+          createdAt: DateTime(2026, 11, 30),
+          createdBy: '',
+          hasPendingUpdate: false,
+          isDeductedFromCompany: false,
+          isPrinted: false,
+          isProfileComplete: true,
+          numberOfDocuments: 0,
+          paymentAmount: 0,
+          version: 1,
+          documents: const [],
+        );
+    final placeholder = staff('');
+    expect(Login.isPendingStaffProfile(placeholder), isTrue);
+    mockAuthRepository.getDelegatesByPhoneStub = (_) async => const Left(
+          AuthFailure('مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.', 'no_network'),
+        );
+
+    final result = await usecase.resolveSignedInStaff('01500000001', [placeholder]);
+
+    result.fold(
+      (f) => expect((f as AuthFailure).code, 'no_network'),
+      (_) => fail('the placeholder must not become a session'),
+    );
+    expect(mockAuthRepository.getDelegatesByPhoneCallCount, 1);
+  });
 }

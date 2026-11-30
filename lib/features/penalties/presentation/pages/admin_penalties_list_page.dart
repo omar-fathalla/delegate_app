@@ -1252,31 +1252,18 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               ),
               const SizedBox(width: 8),
               // Pin / Default Button
-              IconButton.filledTonal(
+              // TAS-624: pinned = filled (primary), not pinned = outlined; the
+              // state shows in shape and icon too, not only in colour.
+              (isPinned ? IconButton.filled : IconButton.outlined)(
+                // A new key per state: the button is rebuilt instead of keeping
+                // the outlined button's selected state and colours.
+                key: ValueKey('pin-branches-$isPinned'),
+                isSelected: isPinned,
                 tooltip: isPinned
                     ? 'إلغاء تثبيت القطاع الافتراضي'
                     : 'تثبيت الفروع المحددة كقطاع افتراضي عند الفتح',
-                style: IconButton.styleFrom(
-                  backgroundColor: isPinned
-                      ? colorScheme.secondaryContainer
-                      : colorScheme.surfaceContainerHigh,
-                  foregroundColor: isPinned
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: isPinned
-                          ? colorScheme.secondary
-                          : colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-                icon: Icon(
-                  Icons.push_pin_rounded,
-                  size: 20,
-                  color: isPinned ? colorScheme.secondary : null,
-                ),
+                icon: const Icon(Icons.push_pin_outlined, size: 20),
+                selectedIcon: const Icon(Icons.push_pin_rounded, size: 20),
                 onPressed: _togglePinCurrentBranches,
               ),
               const SizedBox(width: 8),
@@ -1449,31 +1436,18 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               ),
               const SizedBox(width: 8),
               // Pin Violation Button
-              IconButton.filledTonal(
+              // TAS-624: pinned = filled (primary), not pinned = outlined; the
+              // state shows in shape and icon too, not only in colour.
+              (_isCurrentViolationPinned ? IconButton.filled : IconButton.outlined)(
+                // A new key per state: the button is rebuilt instead of keeping
+                // the outlined button's selected state and colours.
+                key: ValueKey('pin-violation-$_isCurrentViolationPinned'),
+                isSelected: _isCurrentViolationPinned,
                 tooltip: _isCurrentViolationPinned
                     ? 'إلغاء تثبيت البند الافتراضي'
                     : 'تثبيت البند المحدد كافتراضي عند فتح السجل',
-                style: IconButton.styleFrom(
-                  backgroundColor: _isCurrentViolationPinned
-                      ? colorScheme.secondaryContainer
-                      : colorScheme.surfaceContainerHigh,
-                  foregroundColor: _isCurrentViolationPinned
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: _isCurrentViolationPinned
-                          ? colorScheme.secondary
-                          : colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-                icon: Icon(
-                  Icons.push_pin_rounded,
-                  size: 20,
-                  color: _isCurrentViolationPinned ? colorScheme.secondary : null,
-                ),
+                icon: const Icon(Icons.push_pin_outlined, size: 20),
+                selectedIcon: const Icon(Icons.push_pin_rounded, size: 20),
                 onPressed: _togglePinCurrentViolation,
               ),
             ],

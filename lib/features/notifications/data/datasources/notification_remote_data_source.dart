@@ -383,7 +383,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       // Delegate subscription requests are strictly restricted ONLY to Super Admin and Technical Support
       if (type == 'delegate_subscription_request' ||
           type == 'delegate_profile_edit' ||
-          type == 'delegate_national_id_request') {
+          type == 'delegate_national_id_request' ||
+          type == 'delegate_doc_reupload_request') {
         final isPrivileged = normalizedRole.contains('super') ||
             normalizedRole.contains('technical') ||
             normalizedRole.contains('support') ||

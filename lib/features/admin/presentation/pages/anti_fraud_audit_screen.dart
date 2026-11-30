@@ -823,7 +823,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                IconButton.filledTonal(
+                                IconButton.filled(
                                   icon: const Icon(Icons.phone_rounded, size: 19),
                                   tooltip: isArabic ? 'اتصال هاتفي' : 'Call',
                                   onPressed: () {
@@ -832,7 +832,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   },
                                 ),
                                 const SizedBox(width: 6),
-                                IconButton.filledTonal(
+                                IconButton.filled(
                                   icon: const Icon(Icons.chat_rounded, size: 19),
                                   tooltip: isArabic ? 'مراسلة عبر واتساب' : 'WhatsApp',
                                   onPressed: () {
@@ -2460,7 +2460,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (lat != null && lng != null)
-                        IconButton.filledTonal(
+                        IconButton.filled(
                           visualDensity: VisualDensity.compact,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -2469,7 +2469,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           onPressed: () => _openLocationOnMap(lat, lng),
                         ),
                       const SizedBox(width: 4),
-                      IconButton.filledTonal(
+                      IconButton.filled(
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -2481,7 +2481,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       ),
                       if (delegatePhone.isNotEmpty) ...[
                         const SizedBox(width: 4),
-                        IconButton.filledTonal(
+                        IconButton.filled(
                           visualDensity: VisualDensity.compact,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -2491,14 +2491,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ),
                       ],
                       const SizedBox(width: 4),
-                      IconButton.filledTonal(
+                      IconButton.filled(
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        style: IconButton.styleFrom(
-                          backgroundColor: colorScheme.errorContainer,
-                          foregroundColor: colorScheme.onErrorContainer,
-                        ),
                         icon: const Icon(Icons.gavel_rounded, size: 15),
                         tooltip: isArabic ? 'تطبيق مخالفة وغرامة للمندوب' : 'Issue Penalty',
                         onPressed: () => _createPenaltyForDelegate(
@@ -2508,7 +2504,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      IconButton.filledTonal(
+                      IconButton.filled(
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -2920,13 +2916,13 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             Row(
               children: [
                 if (lat != null && lng != null)
-                  IconButton.filledTonal(
+                  IconButton.filled(
                     icon: const Icon(Icons.map_rounded, size: 18),
                     tooltip: isArabic ? 'عرض الموقع على الخريطة' : 'View on Map',
                     onPressed: () => _openLocationOnMap(lat, lng),
                   ),
                 const SizedBox(width: 6),
-                IconButton.filledTonal(
+                IconButton.filled(
                   icon: const Icon(Icons.phone_rounded, size: 18),
                   tooltip: isArabic
                       ? 'اتصال بمشرف الشركة (${companyName.isNotEmpty ? companyName : "الشركة"})'
@@ -2935,18 +2931,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 ),
                 if (delegatePhone.isNotEmpty) ...[
                   const SizedBox(width: 6),
-                  IconButton.filledTonal(
+                  IconButton.filled(
                     icon: const Icon(Icons.chat_rounded, size: 18),
                     tooltip: isArabic ? 'مراسلة المندوب عبر واتساب' : 'WhatsApp Delegate',
                     onPressed: () => _openWhatsApp(delegatePhone),
                   ),
                 ],
                 const SizedBox(width: 6),
-                IconButton.filledTonal(
-                  style: IconButton.styleFrom(
-                    backgroundColor: colorScheme.errorContainer,
-                    foregroundColor: colorScheme.onErrorContainer,
-                  ),
+                IconButton.filled(
                   icon: const Icon(Icons.gavel_rounded, size: 18),
                   tooltip: isArabic ? 'تطبيق مخالفة وغرامة للمندوب' : 'Issue Penalty',
                   onPressed: () => _createPenaltyForDelegate(
@@ -2956,7 +2948,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   ),
                 ),
                 const SizedBox(width: 6),
-                IconButton.filledTonal(
+                IconButton.filled(
                   icon: const Icon(Icons.phonelink_erase_rounded, size: 18),
                   tooltip: isArabic ? 'فك ربط جهاز المندوب' : 'Unbind Device',
                   onPressed: () => _resetDelegateDevice(
@@ -4822,7 +4814,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         ],
                       ),
                     ),
-                    IconButton.filledTonal(
+                    IconButton.filled(
                       onPressed: () => _resetDelegateDevice(
                         context,
                         delegateUid,

@@ -2,6 +2,10 @@ import 'package:delegate_app/features/photo_permission/domain/permission_focus.d
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -58,67 +62,25 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
   bool get _isSuperAdmin => widget.supervisorDelegate.role == UserRole.superAdmin;
 
   Future<void> _confirmDeletePermission(BuildContext context, PhotoPermission permission) async {
-    final confirmed = await showDialog<bool>(
+    // TAS-604 (m3-kit C-27): AlertDialog via showTashilDialog, text buttons,
+    // the confirm named after its result.
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 28),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                'تأكيد حذف إذن التصوير',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة "${permission.companyName}" نهائياً؟',
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.red.shade200),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline_rounded, size: 18, color: Colors.red.shade700),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.',
-                      style: TextStyle(fontSize: 12, color: Colors.red),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        icon: const Icon(Icons.delete_forever_rounded),
+        title: const Text('تأكيد حذف إذن التصوير'),
+        content: Text(
+          'هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة "${permission.companyName}" نهائياً؟\n\n'
+          'سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء'),
           ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
+          TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            icon: const Icon(Icons.delete_forever_rounded, size: 18),
-            label: const Text('حذف نهائي'),
+            child: const Text('حذف نهائي'),
           ),
         ],
       ),
@@ -243,24 +205,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                 Container(
                   margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                   padding: const EdgeInsets.all(14),
+                  // TAS-604: one flat container role, no gradient or alpha border.
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        colorScheme.primaryContainer,
-                        colorScheme.primaryContainer.withValues(alpha: 0.6),
-                      ],
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: colorScheme.primary.withValues(alpha: 0.25)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: colorScheme.primary.withValues(alpha: 0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(TashilRadius.medium),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,9 +221,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                               color: colorScheme.primary,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.camera_enhance_rounded,
-                              color: Colors.white,
+                              color: colorScheme.onPrimary,
                               size: 20,
                             ),
                           ),
@@ -286,8 +234,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                               children: [
                                 Text(
                                   'منظومة تصوير العروض والتقارير',
-                                  style: TextStyle(
-                                    fontSize: 14,
+                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.onPrimaryContainer,
                                   ),
@@ -295,8 +242,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                 const SizedBox(height: 2),
                                 Text(
                                   'توثيق العروض الميدانية للمشرف ومتابعة تقارير المناديب',
-                                  style: TextStyle(
-                                    fontSize: 11,
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
                                   ),
                                 ),
@@ -312,8 +258,6 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                             Expanded(
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: colorScheme.primary,
-                                  foregroundColor: colorScheme.onPrimary,
                                   padding: const EdgeInsets.symmetric(vertical: 10),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10),
@@ -333,9 +277,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                   );
                                 },
                                 icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                                label: const Text(
+                                label: Text(
                                   'التقاط صورة',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,),
                                 ),
                               ),
                             ),
@@ -344,9 +288,6 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                           Expanded(
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                backgroundColor: colorScheme.surface,
-                                foregroundColor: colorScheme.primary,
-                                side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.4)),
                                 padding: const EdgeInsets.symmetric(vertical: 10),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
@@ -367,9 +308,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                 );
                               },
                               icon: const Icon(Icons.photo_library_rounded, size: 18),
-                              label: const Text(
+                              label: Text(
                                 'الأرشيف الشهري',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,),
                               ),
                             ),
                           ),
@@ -478,18 +419,11 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
 
   Widget _buildFilterChip(String key, String label, ThemeData theme) {
     final isSelected = _selectedFilter == key;
-    final colorScheme = theme.colorScheme;
 
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
-        ),
-      ),
+    // TAS-604: filters are FilterChip with theme colours (m3-kit C-11).
+    return FilterChip(
+      label: Text(label),
       selected: isSelected,
-      selectedColor: colorScheme.primary,
       onSelected: (selected) {
         if (selected) {
           setState(() {
@@ -560,38 +494,26 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
     final isApproved = permission.status == 'approved';
     final daysCount = permission.endDate.difference(permission.startDate).inDays;
 
-    Color statusColor;
-    String statusText;
-
-    switch (permission.status) {
-      case 'approved':
-        statusColor = Colors.green;
-        statusText = 'مقبول';
-        break;
-      case 'rejected':
-        statusColor = Colors.red;
-        statusText = 'مرفوض';
-        break;
-      case 'pending':
-      default:
-        statusColor = Colors.orange;
-        statusText = 'معلق';
-        break;
-    }
+    // TAS-604: the status is a small pill in its container role pair.
+    final semantic = TashilSemanticColors.of(context);
+    final (String statusText, Color statusBg, Color statusFg) =
+        switch (permission.status) {
+      'approved' => ('مقبول', semantic.successContainer, semantic.onSuccessContainer),
+      'rejected' => ('مرفوض', colorScheme.errorContainer, colorScheme.onErrorContainer),
+      _ => ('معلق', semantic.warningContainer, semantic.onWarningContainer),
+    };
 
     final isFocused = permission.uid == widget.focusPermissionId;
     return Card(
       key: isFocused ? const ValueKey('focused_permission_card') : null,
       margin: const EdgeInsets.only(bottom: 16),
-      color: colorScheme.surfaceContainerLow,
-      elevation: 2,
+      color: colorScheme.surfaceContainerHigh,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(TashilRadius.medium),
         side: isFocused
             ? BorderSide(color: colorScheme.primary, width: 2)
-            : BorderSide(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-              ),
+            : BorderSide.none,
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -613,10 +535,8 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                     twoLines: true,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      fontSize: 14.5,
                     ),
-                    codeStyle: TextStyle(
-                      fontSize: 10.5,
+                    codeStyle: HrFont.labelSmallOf(context)?.copyWith(
                       fontWeight: FontWeight.w500,
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
                     ),
@@ -630,20 +550,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: statusColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            statusText,
-                            style: TextStyle(
-                              color: statusColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
+                        SummaryLabel(
+                          statusText,
+                          container: statusBg,
+                          onContainer: statusFg,
                         ),
                         if (isApproved && (widget.supervisorDelegate.role == UserRole.superAdmin || widget.supervisorDelegate.role == UserRole.technicalSupport || widget.supervisorDelegate.role == UserRole.marketingPromotion)) ...[
                           const SizedBox(width: 6),
@@ -652,8 +562,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                             children: [
                               Text(
                                 permission.isSupervisorEnabled ? 'مفعّل' : 'معطّل',
-                                style: TextStyle(
-                                  fontSize: 10.5,
+                                style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: permission.isSupervisorEnabled
                                       ? colorScheme.primary
                                       : colorScheme.onSurfaceVariant,
@@ -696,9 +605,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                   ? Icons.verified_user_rounded
                                   : Icons.person_outline_rounded,
                               size: 13,
-                              color: permission.status == 'approved'
-                                  ? Colors.green.shade700
-                                  : colorScheme.error,
+                              color: colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -711,11 +618,8 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                 prefix: '',
                                 overflow: TextOverflow.ellipsis,
                                 maxLines: 1,
-                                style: TextStyle(
-                                  color: permission.status == 'approved'
-                                      ? Colors.green.shade700
-                                      : Colors.red.shade700,
-                                  fontSize: 11,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -750,28 +654,17 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             ),
             if (permission.department != null && permission.department!.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: colorScheme.primary.withValues(alpha: 0.25)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.category_rounded, size: 14, color: colorScheme.primary),
-                    const SizedBox(width: 6),
-                    Text(
-                      'القسم: ${permission.department}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
+              // Read-only value: icon + text, not a chip (TAS-384).
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.category_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+                  const SizedBox(width: TashilSpacing.sm),
+                  Text(
+                    'القسم: ${permission.department}',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ],
               ),
             ],
             const SizedBox(height: 10),
@@ -782,13 +675,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   if (_isSuperAdmin)
-                    IconButton(
+                    IconButton.filled(
                       onPressed: () => _confirmDeletePermission(context, permission),
                       tooltip: 'حذف الإذن نهائياً',
-                      icon: Icon(Icons.delete_forever_rounded, color: Colors.red.shade700, size: 20),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.red.withValues(alpha: 0.1),
-                      ),
+                      icon: const Icon(Icons.delete_forever_rounded, size: 20),
                     )
                   else
                     Text(
@@ -828,9 +718,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                 );
                               },
                               icon: const Icon(Icons.photo_camera_rounded, size: 16),
-                              label: const Text(
+                              label: Text(
                                 'التقاط صورة',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold),
                               ),
                               style: FilledButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
@@ -852,9 +742,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                               );
                             },
                             icon: const Icon(Icons.collections_rounded, size: 16),
-                            label: const Text(
+                            label: Text(
                               'عرض الصور',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.w600),
                             ),
                             style: TextButton.styleFrom(
                               visualDensity: VisualDensity.compact,
@@ -1039,7 +929,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                               value: dept,
                               child: Text(
                                 dept,
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600,),
                               ),
                             );
                           }).toList(),
@@ -1085,12 +975,11 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                                 color: colorScheme.primary,
                                 borderRadius: BorderRadius.circular(20),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'شهر واحد (30 يوم)',
-                                style: TextStyle(
-                                  color: Colors.white,
+                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                  color: colorScheme.onPrimary,
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 13,
                                 ),
                               ),
                             ),
@@ -1165,10 +1054,9 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                                   widget.supervisorDelegate.organizationName.isNotEmpty
                                       ? 'فروع ${widget.supervisorDelegate.organizationName} (${branches.length})'
                                       : 'جميع الفروع (${branches.length})',
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                    color: colorScheme.onSecondary,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 13,
                                   ),
                                 ),
                               ),
@@ -1187,7 +1075,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: (isLoadingBranches || branches.isEmpty)
                         ? null
                         : () {
@@ -1207,7 +1095,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                                 );
                             Navigator.pop(context);
                           },
-                    style: ElevatedButton.styleFrom(
+                    style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -1217,7 +1105,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                       widget.supervisorDelegate.organizationName.isNotEmpty
                           ? 'إرسال الطلب للاعتماد (فروع ${widget.supervisorDelegate.organizationName})'
                           : 'إرسال الطلب للاعتماد (شامل كل الفروع)',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
                     ),
                   ),
                 ],
@@ -1283,8 +1171,7 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
                   hasBranches
                       ? 'الفروع المعتمدة (${widget.branchNames.length})'
                       : 'لا توجد فروع معتمدة',
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: hasBranches ? colorScheme.primary : colorScheme.onSurfaceVariant,
                   ),
@@ -1293,8 +1180,7 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
                   const SizedBox(width: 8),
                   Text(
                     _isExpanded ? 'عرض أقل' : 'عرض المزيد',
-                    style: TextStyle(
-                      fontSize: 11.5,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.primary,
                     ),
@@ -1334,7 +1220,6 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
                   child: Text(
                     text,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: 12,
                       height: 1.4,
                     ),
                   ),

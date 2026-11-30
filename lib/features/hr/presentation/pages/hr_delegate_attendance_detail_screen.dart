@@ -620,7 +620,7 @@ class HrAttendanceWarningLabel extends StatelessWidget {
               child: Text(
                 label,
                 softWrap: true,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                style: HrFont.labelSmallOf(context)?.copyWith(
                       color: status.onWarningContainer,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1237,7 +1237,7 @@ class _HRDelegateAttendanceDetailScreenState
         isScrollControlled: true,
         useSafeArea: true,
         backgroundColor: Theme.of(context).colorScheme.surface,
-        barrierColor: Colors.black54,
+        barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.54),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
         ),
@@ -1277,7 +1277,7 @@ class _HRDelegateAttendanceDetailScreenState
         isScrollControlled: true,
         useSafeArea: true,
         backgroundColor: Theme.of(context).colorScheme.surface,
-        barrierColor: Colors.black54,
+        barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.54),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
         ),
@@ -1661,18 +1661,15 @@ class _HRDelegateAttendanceDetailScreenState
           children: [
             Text(
               isWide ? 'سجل الحضور والانصراف التفصيلي' : 'سجل حضور المندوب',
-              style: const TextStyle(
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.bold,
-                fontSize: HrFont.body,
-                letterSpacing: -0.2,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             Text(
               widget.delegate.fullName,
-              style: TextStyle(
-                fontSize: HrFont.labelSmall,
+              style: HrFont.labelSmallOf(context)?.copyWith(
                 fontWeight: FontWeight.normal,
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -1827,18 +1824,16 @@ class _HRDelegateAttendanceDetailScreenState
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TashilIconButton(
+                    TashilIconButton.filled(
                       icon: Icons.call_rounded,
-                      color: HrStatusColors.of(context).success,
                       size: isWide ? 36 : 32,
                       iconSize: isWide ? 18 : 16,
                       tooltip: 'اتصال هاتفي بالمندوب',
                       onPressed: () => _makePhoneCall(widget.delegate.phoneNumber),
                     ),
                     const SizedBox(width: 6),
-                    TashilIconButton(
+                    TashilIconButton.filled(
                       icon: Icons.chat_bubble_outline_rounded,
-                      color: Colors.teal.shade700,
                       size: isWide ? 36 : 32,
                       iconSize: isWide ? 18 : 16,
                       tooltip: 'مراسلة عبر واتساب',
@@ -1855,8 +1850,7 @@ class _HRDelegateAttendanceDetailScreenState
                   ),
                   child: Text(
                     widget.delegate.role == UserRole.delegate ? 'مندوب / مروج' : 'مشرف',
-                    style: TextStyle(
-                      fontSize: HrFont.labelSmall,
+                    style: HrFont.labelSmallOf(context)?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colorScheme.onPrimaryContainer,
                     ),
@@ -1878,7 +1872,7 @@ class _HRDelegateAttendanceDetailScreenState
         Icon(icon, size: 14, color: colorScheme.onSurfaceVariant),
         const SizedBox(width: 4),
         Flexible(
-          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: HrFont.labelMedium, color: colorScheme.onSurfaceVariant)),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant)),
         ),
       ],
     );
@@ -1896,7 +1890,7 @@ class _HRDelegateAttendanceDetailScreenState
         border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.02),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -1935,8 +1929,11 @@ class _HRDelegateAttendanceDetailScreenState
                     child: Text(
                       monthDisplay,
                       maxLines: 1,
-                      style: TextStyle(
-                        fontSize: isWide ? 18 : 15,
+                      // Was 18 / 15 (TAS-602 review): the nearest M3 roles.
+                      style: (isWide
+                              ? Theme.of(context).textTheme.titleMedium
+                              : Theme.of(context).textTheme.titleSmall)
+                          ?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
                       ),
@@ -1949,7 +1946,7 @@ class _HRDelegateAttendanceDetailScreenState
                     ActionChip(
                       visualDensity: VisualDensity.compact,
                       avatar: const Icon(Icons.today_rounded, size: 16),
-                      label: const Text('الشهر الحالي', style: TextStyle(fontSize: HrFont.labelSmall)),
+                      label: Text('الشهر الحالي', style: HrFont.labelSmallOf(context)?.copyWith()),
                       onPressed: _goToCurrentMonth,
                     )
                   else
@@ -2002,7 +1999,7 @@ class _HRDelegateAttendanceDetailScreenState
         value: '$_completedCheckOutsCount مرة',
         subtitle: 'جلسات مكتملة',
         icon: Icons.logout_rounded,
-        color: Colors.indigo,
+        color: HrStatusColors.of(context).info,
       ),
       _KpiItem(
         title: 'إجمالي الساعات',
@@ -2016,14 +2013,14 @@ class _HRDelegateAttendanceDetailScreenState
         value: _formattedAverageDailyHours,
         subtitle: 'لكل يوم عمل',
         icon: Icons.speed_rounded,
-        color: Colors.teal,
+        color: Theme.of(context).colorScheme.tertiary,
       ),
       _KpiItem(
         title: 'الفروع المزارة',
         value: '${_branchesInCurrentMonth.length} فرع',
         subtitle: _branchesInCurrentMonth.isEmpty ? 'لا فروع' : _branchesInCurrentMonth.take(2).map((b) => BranchDisplayCache.instance.displayName(b)).join(', '),
         icon: Icons.store_rounded,
-        color: Colors.deepPurple,
+        color: Theme.of(context).colorScheme.primary,
       ),
     ];
 
@@ -2048,7 +2045,7 @@ class _HRDelegateAttendanceDetailScreenState
                 childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 shape: const Border(),
                 collapsedShape: const Border(),
-                leading: Icon(Icons.storefront_rounded, size: 18, color: Colors.deepPurple.shade600),
+                leading: Icon(Icons.storefront_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                 title: Text(
                   'الفروع المزارة (${_branchesInCurrentMonth.length})',
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onSurface),
@@ -2065,7 +2062,7 @@ class _HRDelegateAttendanceDetailScreenState
                           Expanded(
                             child: BranchNameLabel(
                               branchName: _branchesInCurrentMonth.elementAt(i),
-                              style: const TextStyle(fontSize: HrFont.body, fontWeight: FontWeight.w600),
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w600),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -2164,7 +2161,7 @@ class _HRDelegateAttendanceDetailScreenState
                         items[i].title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelSmall?.copyWith(fontSize: HrFont.labelSmall, color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w400),
+                        style: HrFont.labelSmallOf(context)?.copyWith(color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w400),
                       ),
                     ],
                   ),
@@ -2253,8 +2250,7 @@ class _HRDelegateAttendanceDetailScreenState
                 Expanded(
                   child: Text(
                     b == 'all' ? 'جميع الفروع (${_branchesInCurrentMonth.length})' : BranchDisplayCache.instance.displayName(b),
-                    style: TextStyle(
-                      fontSize: HrFont.body,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                       color: isSelected ? colorScheme.primary : colorScheme.onSurface,
                     ),
@@ -2279,8 +2275,7 @@ class _HRDelegateAttendanceDetailScreenState
               Flexible(
                 child: Text(
                   label,
-                  style: TextStyle(
-                    fontSize: HrFont.labelMedium,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: colorScheme.onSurface,
                   ),
@@ -2316,19 +2311,21 @@ class _HRDelegateAttendanceDetailScreenState
       runSpacing: 6,
       children: [
         for (final (value, label, count) in options)
-          ChoiceChip(
+          FilterChip(
+            // No checkmark: the count badge already marks the chip and the
+            // three chips must stay on one line at 360 px (TAS-187).
             showCheckmark: false,
             visualDensity: VisualDensity.compact,
             selected: _selectedStatusFilter == value,
             onSelected: (_) => setState(() => _selectedStatusFilter = value),
-            selectedColor: value == 'incomplete' && hasAlert ? colorScheme.errorContainer : colorScheme.secondaryContainer,
             label: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(label, style: const TextStyle(fontSize: HrFont.labelMedium, fontWeight: FontWeight.w600)),
+                Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.w600)),
                 const SizedBox(width: 6),
                 Badge(
                   label: Text('$count'),
+                  textStyle: HrFont.labelSmallOf(context),
                   backgroundColor: value == 'incomplete' && hasAlert ? colorScheme.error : colorScheme.primary,
                   textColor: value == 'incomplete' && hasAlert ? colorScheme.onError : colorScheme.onPrimary,
                 ),
@@ -2360,8 +2357,7 @@ class _HRDelegateAttendanceDetailScreenState
               const SizedBox(height: 16),
               Text(
                 'لا توجد سجلات حضور مسجلة لهذا المندوب في شهر ${DateFormat('MMMM yyyy', 'ar').format(_selectedMonth)}',
-                style: TextStyle(
-                  fontSize: HrFont.titleMedium,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -2370,8 +2366,7 @@ class _HRDelegateAttendanceDetailScreenState
               const SizedBox(height: 8),
               Text(
                 'يمكنك التنقل للأشهر السابقة أو التالية باستخدام أزرار التنقل أعلاه.',
-                style: TextStyle(
-                  fontSize: HrFont.labelMedium,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                 ),
                 textAlign: TextAlign.center,
@@ -2424,11 +2419,11 @@ class _HRDelegateAttendanceDetailScreenState
     final inTimeStr = DateFormat('hh:mm a', 'ar').format(s.checkInTime);
     final outTimeStr = s.checkOutTime != null ? DateFormat('hh:mm a', 'ar').format(s.checkOutTime!) : '-';
     final outColor = s.isAutoCheckOut
-        ? Colors.deepPurple.shade900
-        : (s.checkOutTime != null ? Colors.indigo.shade900 : colorScheme.onSurfaceVariant);
+        ? Theme.of(context).colorScheme.onSecondaryContainer
+        : (s.checkOutTime != null ? HrStatusColors.of(context).info : colorScheme.onSurfaceVariant);
     final outIconColor = s.isAutoCheckOut
-        ? Colors.deepPurple.shade700
-        : (s.checkOutTime != null ? Colors.indigo.shade700 : colorScheme.error.withValues(alpha: 0.6));
+        ? Theme.of(context).colorScheme.onSecondaryContainer
+        : (s.checkOutTime != null ? HrStatusColors.of(context).info : colorScheme.error.withValues(alpha: 0.6));
 
     Widget metric(IconData icon, Color iconColor, String label, String value, Color valueColor) {
       return Expanded(
@@ -2436,7 +2431,7 @@ class _HRDelegateAttendanceDetailScreenState
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label, style: TextStyle(fontSize: HrFont.labelSmall, color: colorScheme.onSurfaceVariant)),
+            Text(label, style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
             const SizedBox(height: 4),
             Row(
               children: [
@@ -2447,7 +2442,7 @@ class _HRDelegateAttendanceDetailScreenState
                     value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: HrFont.labelMedium, fontWeight: FontWeight.w600, color: valueColor),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.w600, color: valueColor),
                   ),
                 ),
               ],
@@ -2457,22 +2452,16 @@ class _HRDelegateAttendanceDetailScreenState
       );
     }
 
-    final bool isAlert = _isIncompleteSession(s);
+    // TAS-602: an unfinished session is shown by its status pills only; the
+    // card itself keeps the one card style of the screen (m3-kit).
     return Card.outlined(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        side: BorderSide(
-          color: isAlert ? colorScheme.error.withValues(alpha: 0.55) : colorScheme.outlineVariant,
-        ),
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
-      child: Container(
-        decoration: isAlert
-            ? BoxDecoration(
-                border: BorderDirectional(start: BorderSide(color: colorScheme.error, width: 4)),
-              )
-            : null,
+      child: KeyedSubtree(
         child: InkWell(
         onTap: () => _showSessionDetailsDialog(s),
         child: Padding(
@@ -2485,11 +2474,11 @@ class _HRDelegateAttendanceDetailScreenState
                 children: [
                   Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.primary),
                   const SizedBox(width: 8),
-                  Text(dayStr, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: HrFont.body)),
+                  Text(dayStr, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,)),
                   const SizedBox(width: 8),
-                  Text(dateStr, style: TextStyle(fontSize: HrFont.labelMedium, color: colorScheme.onSurfaceVariant)),
+                  Text(dateStr, style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant)),
                   const Spacer(),
-                  TashilIconButton(
+                  TashilIconButton.filled(
                     icon: Icons.edit_calendar_rounded,
                     size: 32,
                     iconSize: 16,
@@ -2497,7 +2486,7 @@ class _HRDelegateAttendanceDetailScreenState
                     onPressed: () => _showEditAttendanceDialog(s),
                   ),
                   const SizedBox(width: 4),
-                  TashilIconButton(
+                  TashilIconButton.filled(
                     icon: Icons.info_outline_rounded,
                     size: 32,
                     iconSize: 16,
@@ -2519,7 +2508,7 @@ class _HRDelegateAttendanceDetailScreenState
                   Expanded(
                     child: BranchNameLabel(
                       branchName: s.branchName,
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: HrFont.body),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600,),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2679,12 +2668,12 @@ class _HRDelegateAttendanceDetailScreenState
                                       children: [
                                         Text(
                                           dayStr,
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: HrFont.body),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,),
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
                                           dateStr,
-                                          style: TextStyle(fontSize: HrFont.labelSmall, color: colorScheme.onSurfaceVariant),
+                                          style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
                                         ),
                                       ],
                                     ),
@@ -2713,7 +2702,7 @@ class _HRDelegateAttendanceDetailScreenState
                                                   margin: const EdgeInsets.only(bottom: 2)),
                                               BranchNameLabel(
                                                 branchName: s.branchName,
-                                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: HrFont.body),
+                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600,),
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -2743,9 +2732,8 @@ class _HRDelegateAttendanceDetailScreenState
                                             inTimeStr,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                               fontWeight: FontWeight.w600,
-                                              fontSize: HrFont.body,
                                               color: HrStatusColors.of(context).success,
                                             ),
                                           ),
@@ -2777,21 +2765,20 @@ class _HRDelegateAttendanceDetailScreenState
                                                   : Icons.logout_rounded,
                                               size: 16,
                                               color: s.isAutoCheckOut
-                                                  ? Colors.deepPurple.shade700
+                                                  ? Theme.of(context).colorScheme.onSecondaryContainer
                                                   : (s.checkOutTime != null
-                                                      ? Colors.indigo.shade700
+                                                      ? HrStatusColors.of(context).info
                                                       : colorScheme.error.withValues(alpha: 0.6)),
                                             ),
                                             const SizedBox(width: 5),
                                             Text(
                                               outTimeStr,
-                                              style: TextStyle(
+                                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                                 fontWeight: FontWeight.w600,
-                                                fontSize: HrFont.labelMedium,
                                                 color: s.isAutoCheckOut
-                                                    ? Colors.deepPurple.shade900
+                                                    ? Theme.of(context).colorScheme.onSecondaryContainer
                                                     : (s.checkOutTime != null
-                                                        ? Colors.indigo.shade900
+                                                        ? HrStatusColors.of(context).info
                                                         : colorScheme.onSurfaceVariant),
                                               ),
                                             ),
@@ -2803,16 +2790,15 @@ class _HRDelegateAttendanceDetailScreenState
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
                                               decoration: BoxDecoration(
-                                                color: Colors.deepPurple.withValues(alpha: 0.1),
+                                                color: Theme.of(context).colorScheme.secondaryContainer,
                                                 borderRadius: BorderRadius.circular(4),
-                                                border: Border.all(color: Colors.deepPurple.withValues(alpha: 0.3)),
+                                                border: Border.all(color: Theme.of(context).colorScheme.secondaryContainer),
                                               ),
                                               child: Text(
                                                 'تلقائي (11.5 س)',
-                                                style: TextStyle(
-                                                  fontSize: HrFont.labelSmall,
+                                                style: HrFont.labelSmallOf(context)?.copyWith(
                                                   fontWeight: FontWeight.bold,
-                                                  color: Colors.deepPurple.shade800,
+                                                  color: Theme.of(context).colorScheme.onSecondaryContainer,
                                                 ),
                                               ),
                                             ),
@@ -2844,8 +2830,7 @@ class _HRDelegateAttendanceDetailScreenState
                                             s.formattedDuration,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: HrFont.labelMedium,
+                                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                               fontWeight: FontWeight.w600,
                                               color: colorScheme.onSurface,
                                             ),
@@ -2960,8 +2945,7 @@ class _HRDelegateAttendanceDetailScreenState
           alignment: alignment,
           child: Text(
             text,
-            style: TextStyle(
-              fontSize: HrFont.labelMedium,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.onSurfaceVariant,
             ),
@@ -3024,8 +3008,8 @@ class _HRDelegateAttendanceDetailScreenState
       icon = Icons.auto_mode_rounded;
       label = 'مكتمل (تلقائي)';
     } else if (isCompleted) {
-      bgColor = Colors.green.shade50;
-      borderColor = Colors.green.shade200;
+      bgColor = HrStatusColors.of(context).successContainer;
+      borderColor = HrStatusColors.of(context).successContainer;
       textColor = HrStatusColors.of(context).success;
       icon = Icons.check_circle_rounded;
       label = 'مكتمل الانصراف';
@@ -3066,8 +3050,7 @@ class _HRDelegateAttendanceDetailScreenState
                 key: const Key('hr_attendance_status_badge_label'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: HrFont.labelSmall,
+                style: HrFont.labelSmallOf(context)?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: textColor,
                 ),
@@ -3093,12 +3076,12 @@ class _HRDelegateAttendanceDetailScreenState
           decoration: BoxDecoration(
             color: isWeb
                 ? colorScheme.surfaceContainerHigh
-                : Colors.blueGrey.shade50,
+                : Theme.of(context).colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(HrRadius.chip),
             border: Border.all(
               color: isWeb
                   ? colorScheme.outlineVariant
-                  : Colors.blueGrey.shade200,
+                  : Theme.of(context).colorScheme.outlineVariant,
               width: 0.8,
             ),
           ),
@@ -3110,7 +3093,7 @@ class _HRDelegateAttendanceDetailScreenState
                 size: 11,
                 color: isWeb
                     ? colorScheme.onSurfaceVariant
-                    : Colors.blueGrey.shade800,
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: 3),
               Flexible(
@@ -3118,12 +3101,11 @@ class _HRDelegateAttendanceDetailScreenState
                   'مُعدّل إدارياً',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: HrFont.labelSmall,
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: isWeb
                         ? colorScheme.onSurfaceVariant
-                        : Colors.blueGrey.shade800,
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -3389,13 +3371,13 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
+                    Text(
                       'تعديل توقيت جلسة الحضور',
-                      style: TextStyle(fontSize: HrFont.titleMedium, fontWeight: FontWeight.bold),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold),
                     ),
                     Text(
                       '${widget.delegate.fullName} • $dateStr',
-                      style: TextStyle(fontSize: HrFont.labelMedium, color: colorScheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -3433,7 +3415,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                         child: BranchNameLabel(
                           branchName: widget.session.branchName,
                           prefix: 'الفرع: ',
-                          style: const TextStyle(fontSize: HrFont.body, fontWeight: FontWeight.w600),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -3460,9 +3442,9 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                             children: [
                               Icon(Icons.schedule_rounded, size: 18, color: colorScheme.primary),
                               const SizedBox(width: 6),
-                              const Text(
+                              Text(
                                 'ضبط الأوقات',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: HrFont.body),
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,),
                               ),
                             ],
                           ),
@@ -3471,8 +3453,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                             children: [
                               Text(
                                 _hasCheckOut ? 'تسجيل الانصراف' : 'بدون انصراف',
-                                style: TextStyle(
-                                  fontSize: HrFont.labelSmall,
+                                style: HrFont.labelSmallOf(context)?.copyWith(
                                   fontWeight: FontWeight.w600,
                                   color: _hasCheckOut
                                       ? colorScheme.primary
@@ -3548,8 +3529,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                             const SizedBox(width: 4),
                                             Text(
                                               'وقت الحضور',
-                                              style: TextStyle(
-                                                fontSize: HrFont.labelSmall,
+                                              style: HrFont.labelSmallOf(context)?.copyWith(
                                                 fontWeight: FontWeight.bold,
                                                 color: HrStatusColors.of(context).success,
                                               ),
@@ -3563,10 +3543,10 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                             vertical: 4,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: Colors.green.withValues(alpha: 0.12),
+                                            color: HrStatusColors.of(context).successContainer,
                                             borderRadius: BorderRadius.circular(HrRadius.chip),
                                             border: Border.all(
-                                              color: Colors.green.withValues(alpha: 0.3),
+                                              color: HrStatusColors.of(context).successContainer,
                                             ),
                                           ),
                                           child: Row(
@@ -3580,8 +3560,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                               const SizedBox(width: 4),
                                               Text(
                                                 _formatTime(_selectedCheckInTime),
-                                                style: TextStyle(
-                                                  fontSize: HrFont.body,
+                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                                   fontWeight: FontWeight.bold,
                                                   color: HrStatusColors.of(context).success,
                                                 ),
@@ -3592,8 +3571,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                         const SizedBox(height: 4),
                                         Text(
                                           'انقر للتعديل',
-                                          style: TextStyle(
-                                            fontSize: HrFont.labelSmall,
+                                          style: HrFont.labelSmallOf(context)?.copyWith(
                                             color: HrStatusColors.of(context).success.withValues(alpha: 0.8),
                                           ),
                                         ),
@@ -3644,17 +3622,16 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                               Icons.logout_rounded,
                                               size: 15,
                                               color: _hasCheckOut
-                                                  ? Colors.indigo.shade700
+                                                  ? HrStatusColors.of(context).info
                                                   : colorScheme.onSurfaceVariant,
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
                                               'وقت الانصراف',
-                                              style: TextStyle(
-                                                fontSize: HrFont.labelSmall,
+                                              style: HrFont.labelSmallOf(context)?.copyWith(
                                                 fontWeight: FontWeight.bold,
                                                 color: _hasCheckOut
-                                                    ? Colors.indigo.shade900
+                                                    ? HrStatusColors.of(context).info
                                                     : colorScheme.onSurfaceVariant,
                                               ),
                                             ),
@@ -3668,14 +3645,14 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: _hasCheckOut
-                                                ? Colors.indigo.withValues(alpha: 0.08)
+                                                ? HrStatusColors.of(context).infoContainer
                                                 : colorScheme.surfaceContainerHighest.withValues(
                                                     alpha: 0.4,
                                                   ),
                                             borderRadius: BorderRadius.circular(HrRadius.chip),
                                             border: Border.all(
                                               color: _hasCheckOut
-                                                  ? Colors.indigo.withValues(alpha: 0.25)
+                                                  ? HrStatusColors.of(context).infoContainer
                                                   : colorScheme.outlineVariant.withValues(
                                                       alpha: 0.25,
                                                     ),
@@ -3688,7 +3665,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                                 Icons.access_time_rounded,
                                                 size: 14,
                                                 color: _hasCheckOut
-                                                    ? Colors.indigo.shade700
+                                                    ? HrStatusColors.of(context).info
                                                     : colorScheme.onSurfaceVariant,
                                               ),
                                               const SizedBox(width: 4),
@@ -3696,11 +3673,10 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                                 _hasCheckOut
                                                     ? _formatTime(_selectedCheckOutTime)
                                                     : 'غير مسجل',
-                                                style: TextStyle(
-                                                  fontSize: HrFont.body,
+                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                                   fontWeight: FontWeight.bold,
                                                   color: _hasCheckOut
-                                                      ? Colors.indigo.shade900
+                                                      ? HrStatusColors.of(context).info
                                                       : colorScheme.onSurfaceVariant,
                                                 ),
                                               ),
@@ -3710,10 +3686,9 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                         const SizedBox(height: 4),
                                         Text(
                                           _hasCheckOut ? 'انقر للتعديل' : 'تفعيل من المفتاح',
-                                          style: TextStyle(
-                                            fontSize: HrFont.labelSmall,
+                                          style: HrFont.labelSmallOf(context)?.copyWith(
                                             color: _hasCheckOut
-                                                ? Colors.indigo.shade700
+                                                ? HrStatusColors.of(context).info
                                                 : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                                           ),
                                         ),
@@ -3736,9 +3711,9 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
+                      color: HrStatusColors.of(context).dangerContainer,
                       borderRadius: BorderRadius.circular(HrRadius.card),
-                      border: Border.all(color: Colors.red.shade200),
+                      border: Border.all(color: HrStatusColors.of(context).dangerContainer),
                     ),
                     child: Row(
                       children: [
@@ -3747,8 +3722,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                         Expanded(
                           child: Text(
                             'تنبيه: وقت الانصراف يجب أن يكون بعد وقت الحضور!',
-                            style: TextStyle(
-                              fontSize: HrFont.labelMedium,
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
                               color: HrStatusColors.of(context).danger,
                               fontWeight: FontWeight.bold,
                             ),
@@ -3778,15 +3752,13 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                 children: [
                                   Text(
                                     'المدة الجديدة: ',
-                                    style: TextStyle(
-                                      fontSize: HrFont.labelMedium,
+                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                       color: colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                   Text(
                                     '${newDuration.inHours} س و ${newDuration.inMinutes.remainder(60)} د',
-                                    style: TextStyle(
-                                      fontSize: HrFont.body,
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                       fontWeight: FontWeight.bold,
                                       color: colorScheme.primary,
                                     ),
@@ -3796,8 +3768,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                               if (durationDiffText != null)
                                 Text(
                                   'الفارق عن السابق: $durationDiffText (سابقاً: ${widget.session.formattedDuration})',
-                                  style: TextStyle(
-                                    fontSize: HrFont.labelSmall,
+                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: durationDiffColor,
                                   ),
@@ -3811,9 +3782,9 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                 const SizedBox(height: 14),
 
                 // Reason Dropdown (Material 3 Animated Popup Menu)
-                const Text(
+                Text(
                   'سبب التعديل الإداري (إلزامي للتدقيق):',
-                  style: TextStyle(fontSize: HrFont.body, fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -3854,8 +3825,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                             Expanded(
                               child: Text(
                                 r,
-                                style: TextStyle(
-                                  fontSize: HrFont.labelMedium,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                                   color: isSelected ? colorScheme.primary : colorScheme.onSurface,
                                 ),
@@ -3878,8 +3848,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                           Expanded(
                             child: Text(
                               _selectedReason,
-                              style: TextStyle(
-                                fontSize: HrFont.labelMedium,
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: colorScheme.onSurface,
                               ),
@@ -3899,9 +3868,9 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                 const SizedBox(height: 14),
 
                 // Additional Notes (Optional)
-                const Text(
+                Text(
                   'ملاحظات إضافية (اختياري):',
-                  style: TextStyle(fontSize: HrFont.body, fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -3910,8 +3879,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                   maxLines: 2,
                   decoration: InputDecoration(
                     hintText: 'أدخل أي تفاصيل إدارية توضيحية لتسجيلها في ملف التدقيق...',
-                    hintStyle: TextStyle(
-                      fontSize: HrFont.labelMedium,
+                    hintStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                     ),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
@@ -3935,8 +3903,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                         Expanded(
                           child: Text(
                             _localValidationError!,
-                            style: TextStyle(
-                              fontSize: HrFont.labelMedium,
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
                               color: colorScheme.error,
                               fontWeight: FontWeight.bold,
                             ),
@@ -3982,8 +3949,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                             const SizedBox(width: 6),
                             Text(
                               'إلغاء',
-                              style: TextStyle(
-                                fontSize: HrFont.body,
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -4016,12 +3982,12 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (_isSaving)
-                              const SizedBox(
+                              SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: Theme.of(context).colorScheme.onPrimary,
                                 ),
                               )
                             else
@@ -4035,8 +4001,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                             const SizedBox(width: 6),
                             Text(
                               _isSaving ? 'جارٍ الحفظ...' : 'حفظ التعديل',
-                              style: TextStyle(
-                                fontSize: HrFont.body,
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: canSave
                                     ? colorScheme.onPrimary
@@ -4106,14 +4071,13 @@ class _SessionDetailsSheet extends StatelessWidget {
             width: 130,
             child: Text(
               label,
-              style: TextStyle(fontSize: HrFont.labelMedium, color: colorScheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: TextStyle(
-                fontSize: HrFont.labelMedium,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: valueColor ?? colorScheme.onSurface,
               ),
@@ -4171,13 +4135,13 @@ class _SessionDetailsSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
+                    Text(
                       'تفاصيل جلسة الحضور',
-                      style: TextStyle(fontSize: HrFont.titleMedium, fontWeight: FontWeight.bold),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold),
                     ),
                     Text(
                       '${delegate.fullName} • $dateStr',
-                      style: TextStyle(fontSize: HrFont.labelMedium, color: colorScheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -4205,23 +4169,22 @@ class _SessionDetailsSheet extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: Colors.deepPurple.shade50,
+                      color: Theme.of(context).colorScheme.secondaryContainer,
                       borderRadius: BorderRadius.circular(HrRadius.card),
-                      border: Border.all(color: Colors.deepPurple.shade200),
+                      border: Border.all(color: Theme.of(context).colorScheme.secondaryContainer),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.auto_mode_rounded, size: 18, color: Colors.deepPurple.shade900),
+                            Icon(Icons.auto_mode_rounded, size: 18, color: Theme.of(context).colorScheme.onSecondaryContainer),
                             const SizedBox(width: 8),
                             Text(
                               'تم إغلاق الانصراف تلقائياً (نظام الـ 11.5 ساعة)',
-                              style: TextStyle(
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                fontSize: HrFont.body,
-                                color: Colors.deepPurple.shade900,
+                                color: Theme.of(context).colorScheme.onSecondaryContainer,
                               ),
                             ),
                           ],
@@ -4230,7 +4193,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                         Text(
                           session.autoCheckOutReason ??
                               'تم إغلاق الجلسة تلقائياً لاكتمال مدة الوردية (11.5 ساعة) دون تسجيل انصراف يدوي من المندوب.',
-                          style: TextStyle(fontSize: HrFont.labelMedium, color: Colors.deepPurple.shade900),
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith( color: Theme.of(context).colorScheme.onSecondaryContainer),
                         ),
                       ],
                     ),
@@ -4242,23 +4205,22 @@ class _SessionDetailsSheet extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: Colors.blueGrey.shade50,
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(HrRadius.card),
-                      border: Border.all(color: Colors.blueGrey.shade200),
+                      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.edit_note_rounded, size: 18, color: Colors.blueGrey.shade900),
+                            Icon(Icons.edit_note_rounded, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             const SizedBox(width: 8),
                             Text(
                               'تم تعديل هذه الجلسة إدارياً',
-                              style: TextStyle(
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                fontSize: HrFont.body,
-                                color: Colors.blueGrey.shade900,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -4266,17 +4228,17 @@ class _SessionDetailsSheet extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           'المسؤول: ${session.lastAdjustedBy ?? "إدارة الموارد البشرية"}',
-                          style: TextStyle(fontSize: HrFont.labelMedium, color: Colors.blueGrey.shade900),
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith( color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         if (session.adjustmentReason != null && session.adjustmentReason!.isNotEmpty)
                           Text(
                             'السبب: ${session.adjustmentReason}',
-                            style: TextStyle(fontSize: HrFont.labelMedium, color: Colors.blueGrey.shade900),
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith( color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         if (session.lastAdjustedAt != null)
                           Text(
                             'تاريخ التعديل: ${DateFormat('yyyy/MM/dd hh:mm a', 'ar').format(session.lastAdjustedAt!)}',
-                            style: TextStyle(fontSize: HrFont.labelSmall, color: Colors.blueGrey.shade700),
+                            style: HrFont.labelSmallOf(context)?.copyWith( color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                       ],
                     ),
@@ -4306,7 +4268,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                   Icons.logout_rounded,
                   'وقت الانصراف الدقيق',
                   outTimeStr,
-                  valueColor: session.checkOutTime != null ? Colors.indigo.shade800 : colorScheme.error,
+                  valueColor: session.checkOutTime != null ? HrStatusColors.of(context).info : colorScheme.error,
                 ),
                 if (session.checkOutLatitude != null && session.checkOutLongitude != null)
                   _buildDetailRow(
@@ -4369,8 +4331,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                             const SizedBox(width: 6),
                             Text(
                               'إغلاق',
-                              style: TextStyle(
-                                fontSize: HrFont.body,
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -4407,8 +4368,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                             const SizedBox(width: 6),
                             Text(
                               'تعديل التوقيت',
-                              style: TextStyle(
-                                fontSize: HrFont.body,
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.onPrimary,
                               ),

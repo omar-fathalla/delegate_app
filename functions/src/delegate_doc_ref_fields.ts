@@ -20,3 +20,20 @@ export function refFieldsForDocType(
   }
   return out;
 }
+
+/**
+ * TAS-534 review (1): the same fields for a newly created doc_reupload
+ * request: URL plus the path when one was sent (a create cannot carry
+ * FieldValue.delete()).
+ */
+export function requestRefFields(
+  docType: string,
+  newUrl: string,
+  newPath: string,
+): Record<string, string> {
+  const out: Record<string, string> = {...urlFieldsForDocType(docType, newUrl)};
+  for (const [k, v] of Object.entries(pathFieldsForDocType(docType, newPath))) {
+    if (v) out[k] = v;
+  }
+  return out;
+}
