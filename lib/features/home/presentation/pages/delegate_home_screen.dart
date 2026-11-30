@@ -24,6 +24,7 @@ import 'package:delegate_app/features/attendance/data/datasources/attendance_rem
 import 'package:delegate_app/features/attendance/domain/usecases/get_history_for_month.dart';
 import 'package:delegate_app/features/attendance/domain/monthly_attendance_stats.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
+import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
 import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -1398,17 +1399,11 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 branchName: session.branchName,
                 isArabic: isArabic,
               );
-              // TAS-575: a forgotten session is 00:00 with its reason, not
-              // «في الوردية» (same rule as the attendance tab).
+              // TAS-575 / TAS-618: one rule with the attendance tab: hh:mm,
+              // 00:00 for a forgotten session, --:-- while it is open (the
+              // open state is the «نشط» label, not text in the value).
               final out = session.effectiveCheckOutTime;
-              String duration =
-                  session.isMissingCheckOut ? Bidi.ltr('00:00') : l10n.onShift;
-              if (out != null) {
-                final diff = out.difference(session.checkInTime);
-                duration = Bidi.ltr(
-                  '${diff.inHours.toString().padLeft(2, '0')}:${(diff.inMinutes % 60).toString().padLeft(2, '0')}',
-                );
-              }
+              final duration = Bidi.ltr(sessionDurationLabel(session));
               final subtitle = [
                 if (orgName.isNotEmpty) orgName,
                 dateLabel(session.checkInTime),
@@ -1422,6 +1417,12 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 trailingIcon: Symbols.timer_rounded,
                 trailingMuted: out == null,
                 labels: [
+                  if (session.isActive)
+                    SummaryLabel(
+                      l10n.active,
+                      container: colorScheme.tertiaryContainer,
+                      onContainer: colorScheme.onTertiaryContainer,
+                    ),
                   if (session.isMissingCheckOut)
                     SummaryLabel(
                       l10n.missingCheckOut,
@@ -1441,7 +1442,7 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                     label: l10n.attCheckOutLabel,
                     value: out != null
                         ? DateFormat('h:mm a', locale).format(out)
-                        : (session.isMissingCheckOut ? '--:--' : l10n.onShift),
+                        : Bidi.ltr('--:--'),
                   ),
                 ],
               );

@@ -35,14 +35,12 @@ appId: com.tashil.delegate.dev
       - tapOn:
           text: "ابدأ المهمة"
           waitToSettleTimeoutMs: 500
-      - extendedWaitUntil:
-          visible: ".*تم تحديث المهمة بنجاح.*"
-          timeout: 20000
-      # The snackbar sits over «خلّصت المهمة» at the bottom: a tap while it
-      # shows lands on the snackbar.
-      - extendedWaitUntil:
-          notVisible: ".*تم تحديث المهمة بنجاح.*"
-          timeout: 20000
+      # The snackbar sits over «خلّصت المهمة» at the bottom and stays until
+      # closed (TAS-593): close it by id (TAS-611).
+      - runFlow:
+          file: ../subflows/dismiss-snackbar.yaml
+          env:
+            MESSAGE: ".*تم تحديث المهمة بنجاح.*"
       - extendedWaitUntil:
           visible: "خلّصت المهمة"
           timeout: 20000
@@ -104,14 +102,12 @@ appId: com.tashil.delegate.dev
       - tapOn:
           text: "ابدأ المهمة"
           waitToSettleTimeoutMs: 500
-      - extendedWaitUntil:
-          visible: ".*تم تحديث المهمة بنجاح.*"
-          timeout: 20000
-      # The snackbar sits over «خلّصت المهمة» at the bottom: a tap while it
-      # shows lands on the snackbar.
-      - extendedWaitUntil:
-          notVisible: ".*تم تحديث المهمة بنجاح.*"
-          timeout: 20000
+      # The snackbar sits over «خلّصت المهمة» at the bottom and stays until
+      # closed (TAS-593): close it by id (TAS-611).
+      - runFlow:
+          file: ../subflows/dismiss-snackbar.yaml
+          env:
+            MESSAGE: ".*تم تحديث المهمة بنجاح.*"
       - extendedWaitUntil:
           visible: "خلّصت المهمة"
           timeout: 20000

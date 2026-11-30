@@ -315,22 +315,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            // TAS-623: one drag handle, from the theme (showDragHandle).
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: cs.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
                 Text(
                   'تحديد حالة التواجد بالصالة',
                   textAlign: TextAlign.center,
@@ -2002,27 +1992,16 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       ),
       builder: (sheetCtx) {
         return Padding(
+          // TAS-623: one drag handle, from the theme (showDragHandle).
           padding: EdgeInsets.fromLTRB(
             20,
-            16,
+            0,
             20,
             MediaQuery.of(sheetCtx).padding.bottom + 20,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Grab Handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
 
               // Header Avatar & Titles
               Row(
@@ -3143,17 +3122,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
       minChildSize: 0.45,
       builder: (context, scrollController) => Column(
         children: [
-          const SizedBox(height: 12),
-          // Handle
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colorScheme.outline,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 16),
+          // TAS-623: one drag handle, from the theme (showDragHandle).
           // Header Row
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),

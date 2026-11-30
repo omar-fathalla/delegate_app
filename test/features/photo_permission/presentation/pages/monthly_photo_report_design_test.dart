@@ -121,6 +121,29 @@ void main() {
     return lookupAppLocalizations(const Locale('ar'));
   }
 
+  testWidgets('month arrows are IconButton.filled on primary (TAS-620)', (
+    t,
+  ) async {
+    await pump(t, PhotoPermissionLoading());
+    final primary = AppTheme.lightTheme().colorScheme.primary;
+    Color? fill(String key) => t
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byKey(Key(key)),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color;
+    expect(fill('photo_month_previous'), primary);
+    // The current month: «next» is off.
+    expect(
+      t.widget<IconButton>(find.byKey(const Key('photo_month_next'))).onPressed,
+      isNull,
+    );
+  });
+
   testWidgets('loading shows skeletons, not a placeholder 0', (t) async {
     await pump(t, PhotoPermissionLoading());
     expect(find.byKey(const Key('photo_month_card')), findsOneWidget);

@@ -39,19 +39,42 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
   State<DelegateCameraCaptureScreen> createState() =>
       _DelegateCameraCaptureScreenState();
 
-  /// TAS-597: the capture screen on top, if any: its selected permission
-  /// and whether it holds photos not sent yet (a push alert must not throw
-  /// them away).
-  static ({String? permissionId, bool hasUnsentPhotos})? topSnapshot() {
-    if (_open.isEmpty) return null;
-    final top = _open.last;
-    return (
-      permissionId: top._selectedPermission?.uid,
-      hasUnsentPhotos: top._shots.isNotEmpty,
-    );
+  /// TAS-597 / TAS-610: the capture screen the person is looking at, if
+  /// any: its selected permission and whether it holds work not sent yet
+  /// (photos, a photo being stamped, or a typed note), so a push alert never
+  /// throws it away. A route the screen opened itself (the full-screen photo
+  /// viewer) still counts as the capture screen; null when another page is
+  /// on top of it (for example a list page was pushed).
+  static ({String? permissionId, bool hasUnsentWork})? topSnapshot() {
+    for (final state in _open.reversed) {
+      if (!state.mounted) continue;
+      final isCurrent = ModalRoute.of(state.context)?.isCurrent == true;
+      if (!isCurrent && state._ownRoutesOpen == 0) continue;
+      return (
+        permissionId: state._selectedPermission?.uid,
+        hasUnsentWork: state._hasUnsentWork,
+      );
+    }
+    return null;
   }
 
   static final List<_DelegateCameraCaptureScreenState> _open = [];
+
+  /// Test hooks (TAS-610): the newest open capture screen.
+  @visibleForTesting
+  static void debugSetUnsentWork({String? note, bool? stamping}) {
+    final state = _open.last;
+    if (note != null) state._commentController.text = note;
+    if (stamping != null) state._isStamping = stamping;
+  }
+
+  /// Opens [route] from the newest capture screen the way the screen opens
+  /// its own routes (the photo viewer).
+  @visibleForTesting
+  static Future<T?> debugPushOwnRoute<T>(Route<T> route) {
+    final state = _open.last;
+    return state._pushOwn(() => Navigator.of(state.context).push(route));
+  }
 }
 
 class _DelegateCameraCaptureScreenState
@@ -65,8 +88,28 @@ class _DelegateCameraCaptureScreenState
   final List<_StampedShot> _shots = [];
   List<File> get _capturedPhotos => [for (final s in _shots) s.stamped];
   bool _isStamping = false;
+
+  /// TAS-610: photos, a photo being stamped, or a typed note not sent yet.
+  bool get _hasUnsentWork =>
+      _shots.isNotEmpty ||
+      _isStamping ||
+      _commentController.text.trim().isNotEmpty;
   int _selectedPhotoIndex = 0;
   final TextEditingController _commentController = TextEditingController();
+
+  /// TAS-610: routes this screen opened itself and that are still open (the
+  /// full-screen photo viewer). The screen is not the current route then,
+  /// but it is still what the person is working on.
+  int _ownRoutesOpen = 0;
+
+  Future<T?> _pushOwn<T>(Future<T?> Function() open) async {
+    _ownRoutesOpen++;
+    try {
+      return await open();
+    } finally {
+      _ownRoutesOpen--;
+    }
+  }
   Map<String, String>? _orgBranchesMap;
 
   /// TAS-387 (user review 27 Nov 2026): the chain is picked first, then a
@@ -114,12 +157,14 @@ class _DelegateCameraCaptureScreenState
   @override
   void initState() {
     super.initState();
-    DelegateCameraCaptureScreen._open.add(this);
     if (widget.initialPermission != null) {
       _selectedPermission = widget.initialPermission;
     }
     _loadOrganizationBranches();
     _loadOngoingPermissions();
+    // TAS-613: registered last, so a screen whose initState threw (and is
+    // never disposed) is not left in the list.
+    DelegateCameraCaptureScreen._open.add(this);
   }
 
   Future<void> _loadOrganizationBranches() async {
@@ -226,10 +271,12 @@ class _DelegateCameraCaptureScreenState
   Future<void> _openFullScreen(String branchName) async {
     if (_shots.isEmpty) return;
     final index = _selectedPhotoIndex;
-    final action = await CapturedPhotoFullScreenViewer.open(
-      context,
-      photo: _shots[index].stamped,
-      photoNumber: index + 1,
+    final action = await _pushOwn(
+      () => CapturedPhotoFullScreenViewer.open(
+        context,
+        photo: _shots[index].stamped,
+        photoNumber: index + 1,
+      ),
     );
     if (!mounted || action == null || index >= _shots.length) return;
     switch (action) {

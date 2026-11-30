@@ -1160,11 +1160,17 @@ export interface VerifiedPayment {
   success: boolean;
   amountCents: number;
   currency: string;
-  /** Paymob transaction time. */
+  /**
+   * When the verified webhook was received (TAS-588: not Paymob's transaction
+   * time; a late or retried webhook can arrive after midnight).
+   */
   paidAt: Date;
   isVoided?: boolean;
   isRefunded?: boolean;
-  /** Checkout attempt from the Paymob special reference ("" for legacy refs). TAS-591. */
+  /**
+   * Checkout attempt from the Paymob special reference ("" for legacy refs).
+   * TAS-591 (company history) and TAS-588 (quote at the attempt's time).
+   */
   attemptId?: string;
   /**
    * TAS-586 (Grok review 3): for a refund / void, the Paymob transaction it
@@ -1176,9 +1182,38 @@ export interface VerifiedPayment {
   reversalCents?: number;
 }
 
+/** TAS-588 (Grok point 5): an attempt's own quote is trusted this long after its checkout. */
+export const ATTEMPT_QUOTE_MAX_AGE_MS = 90 * 60 * 1000;
+const CHECKOUT_ATTEMPTS = "paymob_checkout_attempts";
+
+/**
+ * The time to quote a payment at: its checkout attempt's quotedAt when the
+ * attempt is known, carries the quote (TAS-588 fields) and is younger than
+ * ATTEMPT_QUOTE_MAX_AGE_MS; else the payment time (legacy behaviour).
+ */
+export async function attemptQuoteTime(
+  db: Db, p: {requestId: string; attemptId?: string; paidAt: Date},
+): Promise<{at: Date; periodCode?: string; uids?: string[]}> {
+  const attemptId = str(p.attemptId);
+  if (!attemptId) return {at: p.paidAt};
+  const snap = await db.collection(REQUESTS).doc(p.requestId).collection(CHECKOUT_ATTEMPTS).doc(attemptId).get();
+  if (!snap.exists) return {at: p.paidAt};
+  const quotedAt = asDate(snap.get("quotedAt"));
+  const createdAt = asDate(snap.get("createdAt")) || quotedAt;
+  const periodCode = str(snap.get("periodCode"));
+  if (!quotedAt || !createdAt || !periodCode) return {at: p.paidAt};
+  if (p.paidAt.getTime() - createdAt.getTime() > ATTEMPT_QUOTE_MAX_AGE_MS) return {at: p.paidAt};
+  const items = snap.get("items");
+  const uids = Array.isArray(items)
+    ? items.map((i) => str((i as Data | null)?.uid)).filter(Boolean)
+    : undefined;
+  return {at: quotedAt, periodCode, ...(uids && uids.length ? {uids} : {})};
+}
+
 export type ApplyOutcome =
   | "duplicate" | "not_found" | "already_paid" | "ignored_after_paid"
-  | "reversed_after_paid" | "already_reversed" | "failed" | "rejected" | "paid";
+  | "reversed_after_paid" | "already_reversed" | "ignored_after_reversal" | "duplicate_payment"
+  | "failed" | "rejected" | "paid";
 
 /**
  * Hook for Engineering's Paymob webhook. Call ONLY after the Paymob HMAC has
@@ -1209,9 +1244,35 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
   };
 
   let rejectReason = "";
-  if (p.success) {
+  // TAS-609 (Grok review 6 point 2): a success on a request still refunded /
+  // voided (no new checkout since, which would have re-quoted it to pending)
+  // is not a payment of it: no quote (it would persist pending and claim
+  // coverage), it is only recorded.
+  const pre = p.success ? (await reqRef.get()).data() || {} : {};
+  const preStatus = str(pre.paymentStatus);
+  if (p.success && (preStatus === "refunded" || preStatus === "voided")) {
+    rejectReason = "payment_after_reversal";
+  } else if (p.success) {
     try {
-      const quote = await quoteSubscriptionRequest(db, p.requestId, p.paidAt);
+      // TAS-588: a fresh attempt is re-quoted at its own checkout time, so the
+      // amount and the persisted quote are the checkout's, also when the
+      // payment lands after midnight. Its period must still be payable now.
+      const at = await attemptQuoteTime(db, p);
+      if (at.periodCode) {
+        const cfg = await loadPublicSubscriptionConfig(db);
+        const payable = resolvePayablePeriod(p.paidAt, at.periodCode, cfg.advance);
+        if (!payable || payable.code !== at.periodCode) throw new QuoteError("period_mismatch");
+      }
+      if (at.uids) {
+        // Grok point 1: the delegates paid for are the attempt's, also when
+        // one was swapped for another of the same fee after the checkout.
+        const now = (await db.collection(REQUESTS).doc(p.requestId).get()).data() || {};
+        const current = new Set(coveredUids(p.requestId, now as Data));
+        if (current.size !== at.uids.length || at.uids.some((u) => !current.has(u))) {
+          throw new QuoteError("delegates_changed");
+        }
+      }
+      const quote = await quoteSubscriptionRequest(db, p.requestId, at.at);
       if (str(p.currency).toUpperCase() !== "EGP") rejectReason = "currency_mismatch";
       else if (quote.amountCents !== p.amountCents) rejectReason = "amount_mismatch";
     } catch (e) {
@@ -1256,6 +1317,17 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       });
       return "already_reversed";
     }
+    // TAS-588 (Grok point 2) / TAS-616 (#725 Grok minor points 1-2): money
+    // taken that pays nothing gets its refund record, with its real reason,
+    // inside the payment transaction, so a failed alert can never lose it.
+    const recordRefundTx = (reason: string) => tx.set(db.collection("paymob_superseded_payments").doc(txId), {
+      requestId: p.requestId, attemptId: str(p.attemptId), paymobTransactionId: txId,
+      paymobOrderId: str(p.paymobOrderId), amountCents: p.amountCents, currency: p.currency,
+      needs_refund: true, reason,
+      companyUID: str(data.companyUID) || str(data.companyId),
+      organizationUID: str(data.organizationUID) || str(data.organizationId),
+      paidAt: Timestamp.fromDate(p.paidAt), receivedAt: ts,
+    }, {merge: true});
     if (str(req.get("paymentStatus")) === "paid") {
       // TAS-586 (user decision 30 Nov, Grok review 3): a FULL refund / void of
       // the very payment that paid this request unpays it: paymentStatus
@@ -1270,13 +1342,17 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       const reversedCents = Number(p.reversalCents ?? p.amountCents) || 0;
       const full = !!p.isVoided || (paidCents > 0 && reversedCents >= paidCents);
       if (isReversal && paidTx !== "" && reversedTx === paidTx && full) {
+        const reversalRecord = {
+          transactionId: txId, orderId: str(p.paymobOrderId), kind: reversalKind,
+          ofTransaction: paidTx, amountCents: reversedCents,
+        };
         tx.update(reqRef, {
           paymentStatus: p.isVoided ? "voided" : "refunded",
           needsReview: true,
-          laterPaymobEvent: {
-            transactionId: txId, orderId: str(p.paymobOrderId), kind: reversalKind,
-            ofTransaction: paidTx, amountCents: reversedCents, receivedAt: ts,
-          },
+          laterPaymobEvent: {...reversalRecord, receivedAt: ts},
+          // TAS-609 (Grok review 6 point 1): the reversal's own mark, never
+          // overwritten by a later event; a clean new payment clears it.
+          reversal: {...reversalRecord, at: Timestamp.fromDate(new Date())},
           autoApproveQueue: FieldValue.delete(),
           updatedAt: ts,
         });
@@ -1300,7 +1376,44 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
         });
         return "ignored_after_paid";
       }
+      // TAS-609 (Grok review 6 point 3): a second, different successful
+      // payment of a paid request (two checkouts paid): recorded for a refund.
+      if (paidTx !== "" && txId !== paidTx) {
+        tx.update(reqRef, {
+          needsReview: true,
+          duplicatePayments: FieldValue.arrayUnion({
+            transactionId: txId, orderId: str(p.paymobOrderId), amountCents: p.amountCents,
+            at: Timestamp.fromDate(new Date()),
+          }),
+          updatedAt: ts,
+        });
+        recordRefundTx("duplicate_payment");
+        return "duplicate_payment";
+      }
       return "already_paid";
+    }
+    // TAS-609 (Grok review 5 point 3): on a refunded / voided request, anything
+    // but a clean new payment is only recorded: paymentStatus and the paymob
+    // record of the reversed payment stay. A success that was refused (e.g.
+    // not_payable on an approved one) took money: it needs review.
+    const wasReversed = currentPay === "refunded" || currentPay === "voided";
+    // TAS-616 (Grok point 1): payment_after_reversal was decided before the
+    // transaction; a checkout in between re-quoted the request to pending,
+    // but the money still pays nothing: same record, not "rejected".
+    const afterReversal = wasReversed || rejectReason === "payment_after_reversal";
+    if (afterReversal && (!p.success || (rejectReason !== "" && rejectReason !== "already_paid"))) {
+      // TAS-609 (Grok review 6 point 1): never over laterPaymobEvent / reversal.
+      tx.update(reqRef, {
+        eventsAfterReversal: FieldValue.arrayUnion({
+          transactionId: txId, orderId: str(p.paymobOrderId), kind: p.success ? "refused_success" : "failed",
+          ...(rejectReason ? {reason: rejectReason} : {}), amountCents: p.amountCents,
+          at: Timestamp.fromDate(new Date()),
+        }),
+        ...(p.success ? {needsReview: true, refusedAfterReversal: true} : {}),
+        updatedAt: ts,
+      });
+      if (p.success) recordRefundTx(rejectReason || "payment_after_reversal");
+      return "ignored_after_reversal";
     }
     if (isReversal || !p.success) {
       const paymentError = p.isRefunded ? "refunded" : p.isVoided ? "voided" : "payment_failed";
@@ -1309,14 +1422,32 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "failed";
     }
+    // The quote before this payment puts paymentStatus back to pending: the
+    // earlier refund / void is known by its own mark (reversal), or (TAS-616,
+    // Grok point 3: refunds written by the #717 code, before the mark existed)
+    // by a laterPaymobEvent of kind refund / void that was a full one (a
+    // partial or foreign one is written with partial: true and never unpaid
+    // the request; TAS-616 review point 2).
+    const later = (data.laterPaymobEvent && typeof data.laterPaymobEvent === "object")
+      ? data.laterPaymobEvent as Data : null;
+    const legacyReversal = later && (str(later.kind) === "refund" || str(later.kind) === "void") &&
+      later.partial !== true ? later : null;
+    const reversalMark = (data.reversal && typeof data.reversal === "object") ? data.reversal as Data : legacyReversal;
     if (rejectReason !== "" && rejectReason !== "already_paid") {
       history(false, rejectReason);
       tx.update(reqRef, {
         paymentStatus: "failed", paymob, paymentError: rejectReason, needsReview: true, updatedAt: ts,
+        // TAS-616 (Grok point 1): a refused payment after a refund keeps a
+        // mark next to the reversal (its money is in paymob_superseded_payments).
+        ...(p.success && reversalMark ? {refusedAfterReversal: true} : {}),
       });
+      // TAS-588 (Grok point 2): the money was taken: its refund record lands
+      // with the payment event, so a failed alert can never lose it.
+      if (p.success) recordRefundTx(rejectReason);
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "rejected";
     }
+    const hadReversal = wasReversed || reversalMark !== null;
     const isRenewal = str(req.get("requestType")) === REQUEST_TYPE_RENEWAL;
     const stealsCoverage = periodCode && uids.length && covs.some((s) => !canClaimCoverage(s, p.requestId));
     history(true);
@@ -1327,6 +1458,21 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       paidAt: paymob.paidAt,
       paymentError: FieldValue.delete(),
       applyState: "pending",
+      // TAS-609 (Grok review 5 point 1): a clean payment after a refund before
+      // the approval: the old reversal is kept aside, the request is clean
+      // again and joins the auto-approval like any payment.
+      ...(hadReversal ? {
+        ...(reversalMark ? {previousReversals: FieldValue.arrayUnion(reversalMark)} : {}),
+        reversal: FieldValue.delete(),
+        laterPaymobEvent: FieldValue.delete(),
+        // TAS-616 (Grok point 2): the auto-approval goes on. Money refused
+        // after the refund has its own needs_refund record and alert in
+        // paymob_superseded_payments, so the review mark is cleared too.
+        needsReview: FieldValue.delete(),
+        refusedAfterReversal: FieldValue.delete(),
+        autoApproveBlocked: FieldValue.delete(),
+        autoApproveBlockedText: FieldValue.delete(),
+      } : {}),
       ...(isRenewal ? {status: "approved", reviewedBy: "Paymob", reviewedAt: new Date().toISOString()} : {}),
       ...(stealsCoverage ? {needsReview: true, paymentError: "coverage_held_elsewhere"} : {}),
       // TAS-586: only a clean payment made after this code is live joins the

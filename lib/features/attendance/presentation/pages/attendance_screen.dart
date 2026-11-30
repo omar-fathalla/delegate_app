@@ -65,6 +65,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 
+import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
 class AttendanceScreen extends StatefulWidget {
   final Delegate delegate;
   final bool viewOnly;
@@ -1847,22 +1848,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     branchName: item.branchName,
                     isArabic: isArabic,
                   );
-                  String durationStr;
-                  if (effectiveOut != null) {
-                    final diff = effectiveOut.difference(item.checkInTime);
-                    final hours = diff.inHours;
-                    final minutes = diff.inMinutes.remainder(60);
-                    // TAS-387: hh:mm, digits only, kept LTR in Arabic.
-                    durationStr = Bidi.ltr(
-                      '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}',
-                    );
-                  } else if (item.isMissingCheckOut) {
-                    // TAS-362: zero hours until HR sets the check-out.
-                    // TAS-575: the value is 00:00 and the reason a label.
-                    durationStr = Bidi.ltr('00:00');
-                  } else {
-                    durationStr = l10n.inProgress;
-                  }
+                  // TAS-618: hh:mm / 00:00 (forgotten, TAS-362) / --:--
+                  // (open; the «نشط» label says it), one rule with home.
+                  final durationStr = Bidi.ltr(sessionDurationLabel(item));
 
                   // TAS-387: the session as a SummaryCard (P-07): branch and
                   // chain, the duration large on the end side, then check-in

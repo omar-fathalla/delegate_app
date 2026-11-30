@@ -229,8 +229,63 @@ void main() {
           cameraPath,
           camera('b'),
           topPermissionId: 'a',
-          topHasUnsentPhotos: true,
+          topHasUnsentWork: true,
         ),
+        PushOpen.push,
+      );
+    });
+  });
+
+  group('pushOpenFor: pageless capture on top (TAS-610)', () {
+    const adminA = PushTarget(
+      '/photo-permissions/supervisor?permissionId=a',
+      push: true,
+    );
+    const adminB = PushTarget(
+      '/photo-permissions/supervisor?permissionId=b',
+      push: true,
+    );
+    const supervisor = '/photo-permissions/supervisor';
+
+    test('always pushed: same or other request, with or without work', () {
+      for (final target in [adminA, adminB]) {
+        for (final work in [false, true]) {
+          expect(
+            pushOpenFor(
+              supervisor,
+              target,
+              topPermissionId: 'a',
+              topHasUnsentWork: work,
+              topIsPagelessCapture: true,
+            ),
+            PushOpen.push,
+            reason: '${target.location} work=$work',
+          );
+        }
+      }
+    });
+
+    test('from the admin home capture screen (other path) it is pushed', () {
+      expect(
+        pushOpenFor('/admin', adminB, topIsPagelessCapture: true),
+        PushOpen.push,
+      );
+    });
+
+    test('the delegate capture page keeps its rules', () {
+      final cam = PushTarget(
+        '/photo-permissions/delegate',
+        extra: DelegateCameraArgs(
+          _viewer(UserRole.delegate),
+          initialPermission: _approved('b'),
+        ),
+        push: true,
+      );
+      const path = '/photo-permissions/delegate';
+      expect(pushOpenFor(path, cam, topPermissionId: 'b'), PushOpen.none);
+      expect(pushOpenFor(path, cam, topPermissionId: 'a'), PushOpen.replace);
+      expect(
+        pushOpenFor(path, cam, topPermissionId: 'a', topHasUnsentWork: true),
         PushOpen.push,
       );
     });

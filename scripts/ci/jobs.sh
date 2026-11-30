@@ -87,6 +87,7 @@ job_emulator-ports() {
   npm install --no-audit --no-fund
   npm run test:scripts:emulator-slots
   npm run test:scripts:emulator-ports
+  npm run test:scripts:emulator-cache
 }
 
 job_p0-scripts() {
