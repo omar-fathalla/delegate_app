@@ -119,7 +119,7 @@ test("a past-period reset hold + web reset in shadow: suspended, no hold written
   assert.equal(p.status, "suspended");
   assert.equal(p.statusReason, "billing_cycle_reset");
   assert.equal(p.holdAdded, false);
-  assert.equal(p.holdRemoved, false);
+  assert.equal(p.holdRemoved, true, "the stale hold goes, no new one is written");
   assert.equal(p.unprint, true);
 });
 
@@ -137,7 +137,7 @@ test("a past-period reset hold with no reset now: removed in authoritative, the 
   assert.equal(p.holds.billing_cycle_reset, undefined);
   const sh = L.planIdReviewRestore(pendingId(staleHold), idApproved, ctx({resetSource: "", mode: "shadow"}));
   assert.equal(sh.status, "active");
-  assert.equal(sh.holdRemoved, false, "shadow holds are left alone");
+  assert.equal(sh.holdRemoved, true, "removed in shadow too: nothing else ever removes it");
 });
 
 // Grok #756 point 3: web + app reset in shadow keeps the app run's shadow hold and cycleId.
@@ -146,4 +146,24 @@ test("web and app reset in shadow: suspended, the shadow hold carries the app cy
   assert.equal(p.status, "suspended");
   assert.equal(p.holdAdded, true);
   assert.equal(p.holds.billing_cycle_reset.cycleId, "cy1");
+});
+
+// Grok #756 review 10:11: a current-period reset hold never makes an exempt delegate held.
+const currentHold = {holds: {billing_cycle_reset: {at: "x", source: "startBillingCycle", periodCode: "2027_H1"}}};
+test("a paid or app delegate with this period's reset hold comes back active, the hold removed", () => {
+  const cases = [
+    [pendingId({...currentHold, source: "app"}), ctx()],
+    [pendingId(currentHold), ctx({paidCoverage: true})],
+    [pendingId(currentHold), ctx({appAddedRequest: true})],
+    [pendingId({...currentHold, subscription: {periodCode: "2027_H1", paymentStatus: "paid"}}), ctx()],
+  ];
+  for (const mode of ["authoritative", "shadow"]) {
+    for (const [d, c] of cases) {
+      const p = L.planIdReviewRestore(d, idApproved, {...c, mode});
+      assert.equal(p.status, "active", `${mode} ${JSON.stringify(d)}`);
+      assert.equal(p.holdRemoved, true);
+      assert.equal(p.holds.billing_cycle_reset, undefined);
+      assert.equal(p.unprint, false);
+    }
+  }
 });

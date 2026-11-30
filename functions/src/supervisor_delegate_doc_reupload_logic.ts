@@ -261,13 +261,14 @@ export function planIdReviewRestore(
   const authoritative = ctx.mode === HOLDS_MODE_AUTHORITATIVE;
   const hasAppRun = ctx.hasAppRun ?? ctx.resetSource === "app";
   const current = parseHolds(d.holds);
-  // Grok #756 point 2: a billing_cycle_reset hold of another period is
-  // stale (nothing removes it after the delegate paid): it never counts as
-  // "already held" for this period.
-  const stale = !!current[HOLD_BILLING_CYCLE_RESET] &&
-    String(current[HOLD_BILLING_CYCLE_RESET]?.periodCode || "") !== ctx.periodCode;
+  // The reset hold never decides who is exempt: skipReasonForDelegate checks
+  // already_held before source_app / paid_*, so a paid or app delegate with
+  // a reset hold would be held again (Grok #756 review 10:11). The skip runs
+  // on the holds without it; a reset hold of another period is stale (Grok
+  // #756 point 2: nothing removes it after the delegate paid).
+  const existing = current[HOLD_BILLING_CYCLE_RESET];
   const base: Holds = {...current};
-  if (stale) delete base[HOLD_BILLING_CYCLE_RESET];
+  delete base[HOLD_BILLING_CYCLE_RESET];
   let needsReset = false;
   const parsed = parseDelegatePath(ctx.path);
   if (ctx.resetSource && parsed && ctx.periodCode) {
@@ -280,26 +281,31 @@ export function planIdReviewRestore(
       new Set(ctx.appAddedRequest ? [uid] : []),
       new Set(ctx.paidCoverage ? [uid] : []),
     );
-    needsReset = skip === null || skip === "already_held";
+    needsReset = skip === null;
   }
+  const keepCurrent = needsReset && !!existing && String(existing.periodCode || "") === ctx.periodCode;
   // The hold is written where a hold drives the status (authoritative) or
   // where the app run keeps its shadow holds. After a web reset in shadow
   // only status / statusReason are written, like the web button: the web
   // brings the delegate back when it pays and never touches holds.
-  const holdAdded = needsReset && !base[HOLD_BILLING_CYCLE_RESET] && (authoritative || hasAppRun);
-  const next: Holds = holdAdded ? {
-    ...base,
-    [HOLD_BILLING_CYCLE_RESET]: {
+  const holdAdded = needsReset && !keepCurrent && (authoritative || hasAppRun);
+  const next: Holds = {...base};
+  if (keepCurrent && existing) next[HOLD_BILLING_CYCLE_RESET] = existing;
+  if (holdAdded) {
+    next[HOLD_BILLING_CYCLE_RESET] = {
       at: ctx.at,
       by: ctx.actor,
       source: ID_REVIEW_RESTORE_SOURCE,
       periodCode: ctx.periodCode,
       ...(ctx.cycleId ? {cycleId: ctx.cycleId} : {}),
-    },
-  } : base;
-  // The stale hold is removed only where holds drive the status.
-  const holdRemoved = stale && !holdAdded && authoritative;
-  const stored: Holds = authoritative || holdAdded ? next : current;
+    };
+  }
+  // A reset hold that does not apply (exempt: paid / app delegate, no reset
+  // this period, or a stale one) is removed in both modes: nothing else ever
+  // removes it, and in shadow it would turn into a wrong suspension at the
+  // authoritative flip.
+  const holdRemoved = !!existing && !keepCurrent && !holdAdded;
+  const stored: Holds = authoritative || holdAdded || holdRemoved ? next : current;
   const derived = deriveStatus("active", next);
   let status: "active" | "suspended" = "active";
   let statusReason: string | null = null;

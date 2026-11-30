@@ -323,6 +323,21 @@ test("TAS-608 authoritative: web and app reset, the hold keeps the app run's cyc
   });
 });
 
+test("TAS-608 authoritative: a paid delegate with this period's reset hold comes back active (Grok 10:11)", async () => {
+  await withMode("authoritative", async () => {
+    const hold = {billing_cycle_reset: {at: "x", source: "startBillingCycle", periodCode: periodNow()}};
+    await seedOrg("o608h", {"paid": {holds: hold}, "app": {holds: hold, source: "app"}});
+    await db.doc(`subscription_coverage/${periodNow()}_paid`).set({requestId: "r1", uid: "paid", status: "paid"});
+    await billing().runStartBillingCycle(db, {orgId: "o608h", cycleId: "cy608h", actor: "sa"});
+    for (const uid of ["paid", "app"]) {
+      assert.equal((await approveId("o608h", uid)).delegateStatus, "active", uid);
+      const d = (await db.doc(delPath("o608h", "c1", uid)).get()).data();
+      assert.equal(d.status, "active");
+      assert.equal((d.holds || {}).billing_cycle_reset, undefined);
+    }
+  });
+});
+
 test("TAS-608: a run claimed before the marker existed (still running) is found by query", async () => {
   await withMode("authoritative", async () => {
     await seedOrg("o608l", {"w1": {}});
