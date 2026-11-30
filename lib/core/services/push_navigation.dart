@@ -165,22 +165,28 @@ enum PushOpen { push, replace, none }
 /// Decides how [target] opens given the page on top ([topPath]):
 /// - another page on top: `push` (back returns to it);
 /// - the same page for the same request ([topPermissionId]): nothing;
-/// - the same page holding photos not sent yet ([topHasUnsentPhotos]):
-///   `push`, so the photos stay one back away instead of being thrown away;
+/// - the same page holding work not sent yet ([topHasUnsentWork]):
+///   `push`, so it stays one back away instead of being thrown away;
+/// - a capture screen opened outside the router on top
+///   ([topIsPagelessCapture]): always `push`;
 /// - otherwise the same page is replaced, never stacked twice.
 PushOpen pushOpenFor(
   String topPath,
   PushTarget target, {
   String? topPermissionId,
-  bool topHasUnsentPhotos = false,
+  bool topHasUnsentWork = false,
+  bool topIsPagelessCapture = false,
 }) {
+  // TAS-610: a capture screen opened with Navigator.push sits on the
+  // router page under it; replacing that page would close it too.
+  if (topIsPagelessCapture) return PushOpen.push;
   if (Uri.parse(target.location).path != topPath) return PushOpen.push;
   final extra = target.extra;
   final targetId = extra is DelegateCameraArgs
       ? extra.initialPermission?.uid
       : Uri.parse(target.location).queryParameters['permissionId'];
   if (targetId != null && targetId == topPermissionId) return PushOpen.none;
-  if (topHasUnsentPhotos) return PushOpen.push;
+  if (topHasUnsentWork) return PushOpen.push;
   return PushOpen.replace;
 }
 

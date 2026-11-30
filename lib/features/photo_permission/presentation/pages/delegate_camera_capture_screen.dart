@@ -39,16 +39,21 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
   State<DelegateCameraCaptureScreen> createState() =>
       _DelegateCameraCaptureScreenState();
 
-  /// TAS-597: the capture screen on top, if any: its selected permission
-  /// and whether it holds photos not sent yet (a push alert must not throw
-  /// them away).
-  static ({String? permissionId, bool hasUnsentPhotos})? topSnapshot() {
-    if (_open.isEmpty) return null;
-    final top = _open.last;
-    return (
-      permissionId: top._selectedPermission?.uid,
-      hasUnsentPhotos: top._shots.isNotEmpty,
-    );
+  /// TAS-597 / TAS-610: the capture screen the person is looking at, if
+  /// any: its selected permission and whether it holds work not sent yet
+  /// (photos, a photo being stamped, or a typed note), so a push alert never
+  /// throws it away. Null when no capture screen is the current route (for
+  /// example a list page was pushed on top of it).
+  static ({String? permissionId, bool hasUnsentWork})? topSnapshot() {
+    for (final state in _open.reversed) {
+      if (!state.mounted) continue;
+      if (ModalRoute.of(state.context)?.isCurrent != true) continue;
+      return (
+        permissionId: state._selectedPermission?.uid,
+        hasUnsentWork: state._hasUnsentWork,
+      );
+    }
+    return null;
   }
 
   static final List<_DelegateCameraCaptureScreenState> _open = [];
@@ -65,6 +70,12 @@ class _DelegateCameraCaptureScreenState
   final List<_StampedShot> _shots = [];
   List<File> get _capturedPhotos => [for (final s in _shots) s.stamped];
   bool _isStamping = false;
+
+  /// TAS-610: photos, a photo being stamped, or a typed note not sent yet.
+  bool get _hasUnsentWork =>
+      _shots.isNotEmpty ||
+      _isStamping ||
+      _commentController.text.trim().isNotEmpty;
   int _selectedPhotoIndex = 0;
   final TextEditingController _commentController = TextEditingController();
   Map<String, String>? _orgBranchesMap;
