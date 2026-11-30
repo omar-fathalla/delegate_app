@@ -1385,7 +1385,11 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     // record of the reversed payment stay. A success that was refused (e.g.
     // not_payable on an approved one) took money: it needs review.
     const wasReversed = currentPay === "refunded" || currentPay === "voided";
-    if (wasReversed && (!p.success || (rejectReason !== "" && rejectReason !== "already_paid"))) {
+    // TAS-616 (Grok point 1): payment_after_reversal was decided before the
+    // transaction; a checkout in between re-quoted the request to pending,
+    // but the money still pays nothing: same record, not "rejected".
+    const afterReversal = wasReversed || rejectReason === "payment_after_reversal";
+    if (afterReversal && (!p.success || (rejectReason !== "" && rejectReason !== "already_paid"))) {
       // TAS-609 (Grok review 6 point 1): never over laterPaymobEvent / reversal.
       tx.update(reqRef, {
         eventsAfterReversal: FieldValue.arrayUnion({
@@ -1409,6 +1413,10 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       history(false, rejectReason);
       tx.update(reqRef, {
         paymentStatus: "failed", paymob, paymentError: rejectReason, needsReview: true, updatedAt: ts,
+        // TAS-616 (Grok point 1): a refused payment after a refund keeps a
+        // mark next to the reversal (its money is in paymob_superseded_payments).
+        ...(p.success && data.reversal && typeof data.reversal === "object"
+          ? {refusedAfterReversal: true} : {}),
       });
       // TAS-588 (Grok point 2): the money was taken: its refund record lands
       // with the payment event, so a failed alert can never lose it.
@@ -1426,8 +1434,14 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       return "rejected";
     }
     // The quote before this payment puts paymentStatus back to pending: the
-    // earlier refund / void is known by its own mark (reversal).
-    const hadReversal = wasReversed || (!!data.reversal && typeof data.reversal === "object");
+    // earlier refund / void is known by its own mark (reversal), or (TAS-616,
+    // Grok point 3: refunds written by the #717 code, before the mark existed)
+    // by a laterPaymobEvent of kind refund / void.
+    const later = (data.laterPaymobEvent && typeof data.laterPaymobEvent === "object")
+      ? data.laterPaymobEvent as Data : null;
+    const legacyReversal = later && (str(later.kind) === "refund" || str(later.kind) === "void") ? later : null;
+    const reversalMark = (data.reversal && typeof data.reversal === "object") ? data.reversal as Data : legacyReversal;
+    const hadReversal = wasReversed || reversalMark !== null;
     const isRenewal = str(req.get("requestType")) === REQUEST_TYPE_RENEWAL;
     const stealsCoverage = periodCode && uids.length && covs.some((s) => !canClaimCoverage(s, p.requestId));
     history(true);
@@ -1442,12 +1456,14 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       // the approval: the old reversal is kept aside, the request is clean
       // again and joins the auto-approval like any payment.
       ...(hadReversal ? {
-        previousReversals: FieldValue.arrayUnion(data.reversal ?? null),
+        ...(reversalMark ? {previousReversals: FieldValue.arrayUnion(reversalMark)} : {}),
         reversal: FieldValue.delete(),
         laterPaymobEvent: FieldValue.delete(),
-        // Grok review 6 point 4: only the reversal's own review is cleared; a
-        // refused success after it (money to give back) keeps the review.
-        ...(data.refusedAfterReversal === true ? {} : {needsReview: FieldValue.delete()}),
+        // TAS-616 (Grok point 2): the auto-approval goes on. Money refused
+        // after the refund has its own needs_refund record and alert in
+        // paymob_superseded_payments, so the review mark is cleared too.
+        needsReview: FieldValue.delete(),
+        refusedAfterReversal: FieldValue.delete(),
         autoApproveBlocked: FieldValue.delete(),
         autoApproveBlockedText: FieldValue.delete(),
       } : {}),
