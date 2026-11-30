@@ -169,10 +169,23 @@ test("the deployed trigger handler counts from real snapshots (pending -> active
   assert.equal(await company("x", "c1"), start + 1);
 });
 
-test("a rule-5 stamp with web evidence on the doc at activation (version) is counted (Grok 14:55 point 1)", async () => {
-  const r = await C.countBilledActivation(db, {path: delPath("x", "c3", "u-r5v"), before: {status: "suspended"},
-    after: web("u-r5v", {chainOrigin: "unknown", version: 3}), eventId: "r5v-1", now: NOW});
-  assert.equal(r.outcome, "counted");
+test("a rule-5 stamp counts only on evidence of this write (Grok 15:09)", async () => {
+  const r5 = (uid, extra = {}) => web(uid, {chainOrigin: "unknown", ...extra});
+  // The web reactivation raised the version on this doc: counted.
+  assert.equal((await C.countBilledActivation(db, {path: delPath("x", "c3", "u-r5v"),
+    before: {status: "suspended", version: 2}, after: r5("u-r5v", {version: 3}), eventId: "r5v-1", now: NOW})).outcome,
+    "counted");
+  // A web create request for the uid: counted.
+  await db.doc("organizations/x/companies/c3/requests/r-r5c").set({actionType: "create", targetDelegateId: "u-r5c"});
+  assert.equal((await C.countBilledActivation(db, {path: delPath("x", "c3", "u-r5c"),
+    before: {status: "pending"}, after: r5("u-r5c"), eventId: "r5c-1", now: NOW})).outcome, "counted");
+  // Circular evidence: the reset's own billing_cycle_reset on this doc and on
+  // a sibling copy, the version unchanged: not counted.
+  await db.doc(delPath("y1", "c9", "u-r5n")).set({uid: "u-r5n", status: "suspended", statusReason: "billing_cycle_reset"});
+  assert.equal((await C.countBilledActivation(db, {path: delPath("x", "c3", "u-r5n"),
+    before: {status: "suspended", statusReason: "billing_cycle_reset", version: 4},
+    after: r5("u-r5n", {statusReason: "billing_cycle_reset", version: 4}), eventId: "r5n-1", now: NOW})).outcome,
+    "not_web");
 });
 
 test("a company that joins Fathalla mid-period stays counted in its old chain until the next period (Grok 14:55 point 3)", async () => {
