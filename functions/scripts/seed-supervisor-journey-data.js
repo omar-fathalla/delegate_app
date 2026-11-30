@@ -162,7 +162,8 @@ async function main() {
   // (lib/features/hr/domain/leave_overlap.dart) and opens a dialog the
   // journey does not answer.
   const from = dayAt(3, 0).toMillis();
-  const to = dayAt(3, 23).toMillis();
+  // The gate compares calendar days (LeaveSpan._day): up to 23:59:59.999.
+  const to = dayAt(4, 0).toMillis() - 1;
   const others = (await db.collection("leave_requests").where("delegateUid", "==", DEL).get())
     .docs.filter((d) => !LEAVES.includes(d.id) &&
       ["pending", "approved"].includes(d.get("status")) &&
