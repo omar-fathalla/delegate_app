@@ -111,12 +111,10 @@ appId: com.tashil.delegate.dev
     visible: "الأدوات"
     timeout: 30000
 - tapOn: "Private Label Audit(\\n.*)*"
-- extendedWaitUntil:
-    visible: ".*تتطلب صلاحية خاصة.*"
-    timeout: 15000
-- extendedWaitUntil:
-    notVisible: ".*تتطلب صلاحية خاصة.*"
-    timeout: 15000
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تتطلب صلاحية خاصة.*"
 - scrollUntilVisible:
     element: "Private Label Catalog(\\n.*)*"
     direction: DOWN

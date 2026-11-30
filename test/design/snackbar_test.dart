@@ -46,12 +46,13 @@ void main() {
     final bar = t.widget<SnackBar>(find.byType(SnackBar));
     expect(bar.behavior, isNull, reason: 'floating comes from the theme');
     expect(bar.persist, isTrue);
-    expect(bar.showCloseIcon, isTrue);
+    // TAS-611: our own × (with a stable id), not SnackBar.showCloseIcon.
+    expect(bar.showCloseIcon, isNot(isTrue));
     // No timer: still there long after the old 4 seconds.
     await t.pump(const Duration(minutes: 2));
     await t.pumpAndSettle();
     expect(find.text('اتبعت للطابعة'), findsOneWidget);
-    await t.tap(find.byIcon(Icons.close));
+    await t.tap(find.byIcon(Icons.close_rounded));
     await t.pumpAndSettle();
     expect(find.byType(SnackBar), findsNothing);
   });
@@ -60,7 +61,7 @@ void main() {
     await _app(t, (c) => showTashilSnackBar(c, 'اتحفظ'));
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
-    final close = t.getRect(find.byIcon(Icons.close));
+    final close = t.getRect(find.byIcon(Icons.close_rounded));
     final text = t.getRect(find.text('اتحفظ'));
     expect(close.right, lessThanOrEqualTo(text.left));
   });
@@ -76,7 +77,7 @@ void main() {
     await t.pumpAndSettle();
     await t.pump(const Duration(minutes: 1));
     expect(find.text('اتنسخ'), findsOneWidget);
-    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
   });
 
   testWidgets('with an action: stays, has a close button, action runs', (
@@ -97,7 +98,7 @@ void main() {
     await t.pump(const Duration(seconds: 10));
     await t.pumpAndSettle();
     expect(find.text('اتشال صنف'), findsOneWidget);
-    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
     await t.tap(find.text('تراجع'));
     await t.pumpAndSettle();
     expect(undone, 1);
@@ -116,7 +117,7 @@ void main() {
     );
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
-    await t.tap(find.byIcon(Icons.close));
+    await t.tap(find.byIcon(Icons.close_rounded));
     await t.pumpAndSettle();
     expect(find.byType(SnackBar), findsNothing);
   });
@@ -174,5 +175,42 @@ void main() {
     await t.pumpAndSettle();
     final text = t.widget<Text>(find.textContaining('كلام طويل'));
     expect(text.maxLines, 2);
+  });
+
+  // TAS-611: UI journeys tap the × by id; «إغلاق» is also on dialogs.
+  testWidgets('× has the stable id and the close tooltip', (t) async {
+    final handle = t.ensureSemantics();
+    await _app(t, (c) => showTashilSnackBar(c, 'اتحفظ'));
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(find.bySemanticsIdentifier(kTashilSnackBarCloseId), findsOneWidget);
+    final close = find.byIcon(Icons.close_rounded);
+    expect(
+      find.ancestor(of: close, matching: find.byType(IconButton)),
+      findsOneWidget,
+    );
+    final button = t.widget<IconButton>(
+      find.ancestor(of: close, matching: find.byType(IconButton)),
+    );
+    final loc = MaterialLocalizations.of(t.element(find.byType(SnackBar)));
+    expect(button.tooltip, loc.closeButtonTooltip); // «إغلاق» in Arabic
+    handle.dispose();
+  });
+
+  testWidgets('RTL with an action: text, then action, then × at the end', (
+    t,
+  ) async {
+    await _app(
+      t,
+      (c) =>
+          showTashilSnackBar(c, 'اتشال', actionLabel: 'تراجع', onAction: () {}),
+    );
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    final text = t.getRect(find.text('اتشال'));
+    final action = t.getRect(find.text('تراجع'));
+    final close = t.getRect(find.byIcon(Icons.close_rounded));
+    expect(action.right, lessThanOrEqualTo(text.left));
+    expect(close.right, lessThanOrEqualTo(action.left));
   });
 }

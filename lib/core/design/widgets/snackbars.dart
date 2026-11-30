@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 
+/// Semantics identifier of the snackbar × (Android resource-id, iOS
+/// accessibilityIdentifier): Maestro taps it with `id: tashil_snackbar_close`.
+const kTashilSnackBarCloseId = 'tashil_snackbar_close';
+
 /// Snackbars that follow m3.material.io/components/snackbar/guidelines,
 /// on Flutter's official [SnackBar] and [ScaffoldMessenger]:
 ///
@@ -14,6 +18,10 @@ import '../tokens.dart';
 ///   itself. It stays until the user closes it with its × button (always
 ///   shown), uses its action, or a newer snackbar replaces it. It also
 ///   stays when the user moves to another screen.
+/// * The × is our own button (not `SnackBar.showCloseIcon`) so it carries
+///   a stable id, [kTashilSnackBarCloseId], for UI journeys: the "إغلاق"
+///   text is also on dialogs and sheets (TAS-611). Order like M3: text,
+///   then the action, then × at the end (left in Arabic).
 /// * One at a time. Newer information replaces an outdated snackbar
 ///   straight away; snackbars never stack.
 /// * Floating (from the theme): above the FAB and the navigation bar,
@@ -53,15 +61,48 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
   final width = MediaQuery.sizeOf(context).width;
   final floating =
       Theme.of(context).snackBarTheme.behavior == SnackBarBehavior.floating;
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  final snackTheme = theme.snackBarTheme;
+  final closeTooltip = MaterialLocalizations.of(context).closeButtonTooltip;
   return messenger.showSnackBar(
     SnackBar(
-      content: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
-      action: actionLabel != null
-          ? SnackBarAction(label: actionLabel, onPressed: onAction!)
-          : null,
+      padding: const EdgeInsetsDirectional.only(start: TashilSpacing.lg),
+      content: Row(
+        children: [
+          Expanded(
+            child: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
+          if (actionLabel != null)
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor:
+                    snackTheme.actionTextColor ?? scheme.inversePrimary,
+              ),
+              onPressed: () {
+                messenger.hideCurrentSnackBar(
+                  reason: SnackBarClosedReason.action,
+                );
+                onAction!();
+              },
+              child: Text(actionLabel),
+            ),
+          // TAS-611: our own × with a stable id (see the doc above).
+          Semantics(
+            identifier: kTashilSnackBarCloseId,
+            child: IconButton(
+              tooltip: closeTooltip,
+              color: snackTheme.closeIconColor ?? scheme.onInverseSurface,
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => messenger.hideCurrentSnackBar(
+                reason: SnackBarClosedReason.dismiss,
+              ),
+            ),
+          ),
+        ],
+      ),
       // TAS-593: never on a timer; the user closes it with ×.
       persist: true,
-      showCloseIcon: true,
       // `width` only works on a floating snackbar (TAS-352: a screen built
       // without the app theme gets a fixed one, and the width would assert).
       width: width < TashilSizes.compactMax || !floating

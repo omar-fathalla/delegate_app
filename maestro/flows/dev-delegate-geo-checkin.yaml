@@ -22,6 +22,11 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: ".*تم تسجيل الحضور بنجاح.*"
     timeout: 60000
+# TAS-611: the snackbar stays (TAS-593) over «تسجيل الانصراف»; close it.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تسجيل الحضور بنجاح.*"
 
 - extendedWaitUntil:
     visible: "تسجيل الانصراف"
@@ -33,6 +38,7 @@ appId: com.tashil.delegate.dev
     visible: "أيوه، سجّل انصراف"
     timeout: 90000
 - tapOn: "أيوه، سجّل انصراف"
-- extendedWaitUntil:
-    visible: ".*تم تسجيل الانصراف بنجاح.*"
-    timeout: 60000
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تسجيل الانصراف بنجاح.*"

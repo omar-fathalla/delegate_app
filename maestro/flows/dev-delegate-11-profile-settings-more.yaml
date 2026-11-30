@@ -104,6 +104,15 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: ".*تم التبديل إلى.*|الرئيسية(\\n.*)?"
     timeout: 30000
+# TAS-611: when the switch shows its snackbar, close it (it stays, TAS-593).
+- runFlow:
+    when:
+      visible: ".*تم التبديل إلى.*"
+    commands:
+      - runFlow:
+          file: ../subflows/dismiss-snackbar.yaml
+          env:
+            MESSAGE: ".*تم التبديل إلى.*"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
 - runFlow:
