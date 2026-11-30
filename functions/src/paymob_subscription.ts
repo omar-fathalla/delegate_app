@@ -786,9 +786,13 @@ export async function handlePaymobWebhook(opts: {
   const order = (opts.obj.order && typeof opts.obj.order === "object")
     ? opts.obj.order as Record<string, unknown>
     : {};
-  const isVoided = boolFlag(opts.obj.is_voided);
-  const isRefunded = boolFlag(opts.obj.is_refunded);
-  const success = boolFlag(opts.obj.success) && !isVoided && !isRefunded;
+  // TAS-586 (Grok review 3): a Paymob refund / void is a NEW child
+  // transaction (is_refund / is_void, has_parent_transaction,
+  // parent_transaction) that reports success: true. It is never a success.
+  const reversal = paymobReversal(opts.obj);
+  const isVoided = reversal?.kind === "void";
+  const isRefunded = reversal?.kind === "refund";
+  const success = boolFlag(opts.obj.success) && !reversal;
   const amountCents = Number(opts.obj.amount_cents);
   const currency = str(opts.obj.currency) || "EGP";
   const paidAt = opts.now || new Date();
@@ -804,6 +808,8 @@ export async function handlePaymobWebhook(opts: {
     paidAt,
     messaging: opts.messaging,
   });
+  // A refund of a superseded payment closes its refund alert instead.
+  if (reversal) await closeSupersededRefund(opts.db, reversal.parentTxId, reversal.kind, txId);
   if (route === "superseded_needs_refund" || route === "ignored_stale_attempt") {
     // TAS-591: the outcome belongs to the old attempt's history entry.
     await recordStaleAttemptTransaction(opts.db, {
@@ -817,6 +823,7 @@ export async function handlePaymobWebhook(opts: {
         superseded: success,
         isRefunded,
         isVoided,
+        ...(reversal ? {reversalCents: reversal.cents} : {}),
         amountCents: Number.isFinite(amountCents) ? amountCents : 0,
         currency,
         at: paidAt,
@@ -835,8 +842,53 @@ export async function handlePaymobWebhook(opts: {
     paidAt,
     isVoided,
     isRefunded,
+    ...(reversal ? {reversalOf: reversal.parentTxId, reversalCents: reversal.cents} : {}),
   });
   return {status: 200, outcome};
+}
+
+/**
+ * TAS-586: the refund / void a verified callback reports, or null.
+ * - child transaction: is_refund / is_void with has_parent_transaction;
+ *   parent_transaction is the reversed payment (an id or {id}).
+ * - callback on the original transaction: is_refunded / is_voided; the
+ *   reversed payment is this one, refunded_amount_cents the amount.
+ */
+export function paymobReversal(obj: Record<string, unknown>):
+  {kind: "refund" | "void"; parentTxId: string; cents: number} | null {
+  const cents = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const isRefundChild = boolFlag(obj.is_refund);
+  const isVoidChild = boolFlag(obj.is_void);
+  if ((isRefundChild || isVoidChild) && boolFlag(obj.has_parent_transaction)) {
+    const parent = obj.parent_transaction;
+    const parentTxId = idStr(parent) ||
+      (parent && typeof parent === "object" ? idStr((parent as Record<string, unknown>).id) : "");
+    return {kind: isVoidChild ? "void" : "refund", parentTxId, cents: cents(obj.amount_cents)};
+  }
+  if (boolFlag(obj.is_voided)) return {kind: "void", parentTxId: idStr(obj.id), cents: cents(obj.amount_cents)};
+  if (boolFlag(obj.is_refunded)) {
+    const refunded = obj.refunded_amount_cents;
+    return {kind: "refund", parentTxId: idStr(obj.id),
+      cents: refunded === undefined || refunded === null ? cents(obj.amount_cents) : cents(refunded)};
+  }
+  return null;
+}
+
+/** A superseded payment that Paymob refunded no longer needs a refund. */
+async function closeSupersededRefund(
+  db: admin.firestore.Firestore, parentTxId: string, kind: string, reversalTxId: string,
+): Promise<void> {
+  if (!parentTxId) return;
+  const ref = db.collection(SUPERSEDED_PAYMENTS).doc(parentTxId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.get("needs_refund") !== true) return;
+  await ref.update({
+    needs_refund: false,
+    refundedBy: {transactionId: reversalTxId, kind, at: admin.firestore.FieldValue.serverTimestamp()},
+  });
 }
 
 export const paymobSubscriptionWebhook = functions

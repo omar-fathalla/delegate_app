@@ -628,6 +628,39 @@ void main() {
       expect(queue.rows.every((r) => r['timestamp'] is int), isTrue,
           reason: 'queue time is still kept for ordering');
     });
+
+    // TAS-554: the online try and the queue use the same fixed id per photo.
+    test('online Left: the queued row keeps the id the upload was sent with', () async {
+      var made = 0;
+      final idBloc = PhotoPermissionBloc(
+        requestPhotoPermission: mockRequestPhotoPermission,
+        approvePhotoPermission: mockApprovePhotoPermission,
+        togglePhotoPermission: mockTogglePhotoPermission,
+        getPhotoPermissions: mockGetPhotoPermissions,
+        getOngoingPhotoPermissions: mockGetOngoingPhotoPermissions,
+        uploadCapturedPhoto: mockUploadCapturedPhoto,
+        getCapturedPhotos: mockGetCapturedPhotos,
+        getDelegateCapturedPhotos: mockGetDelegateCapturedPhotos,
+        getCompanyCapturedPhotos: mockGetCompanyCapturedPhotos,
+        deleteCapturedPhoto: mockDeleteCapturedPhoto,
+        deletePhotoPermission: mockDeletePhotoPermission,
+        updatePhotoPermissionBranches: mockUpdatePhotoPermissionBranches,
+        updatePhotoPermissionDates: mockUpdatePhotoPermissionDates,
+        newPhotoId: () => 'uuid-${++made}',
+      );
+      addTearDown(idBloc.close);
+      final sent = <UploadCapturedPhotoParams>[];
+      when(() => mockUploadCapturedPhoto(any())).thenAnswer((inv) async {
+        sent.add(inv.positionalArguments.first as UploadCapturedPhotoParams);
+        return const Left(ServerFailure('permission-denied'));
+      });
+      final done = idBloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
+      idBloc.add(batch());
+      await done;
+      expect(sent.map((p) => p.photoId), ['uuid-1', 'uuid-2'], reason: 'one id per photo');
+      expect(queue.rows.map((r) => r['photoId']), ['uuid-1', 'uuid-2'],
+          reason: 'the queue retries with the same id, no second file or doc');
+    });
   });
 }
 

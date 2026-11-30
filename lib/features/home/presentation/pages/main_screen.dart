@@ -33,6 +33,7 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// The copy of [current] in [latest] whose organization or company name
 /// differs from the cached one, or null when nothing changed.
 Delegate? freshProfileFor(Delegate current, List<Delegate> latest) {
@@ -457,13 +458,7 @@ class _MainScreenState extends State<MainScreen> {
       final orgLabel = delegate.companyName.isNotEmpty
           ? '${delegate.organizationName} - ${delegate.companyName}'
           : delegate.organizationName;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.switchedToOrg(orgLabel)),
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, AppLocalizations.of(context)!.switchedToOrg(orgLabel));
 
       context.go(homePathForRole(delegate.role), extra: delegate);
     }
@@ -559,12 +554,7 @@ class _MainScreenState extends State<MainScreen> {
                   onTap: () {
                     Navigator.pop(dialogContext);
                     if (isCurrentOrg) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(AppLocalizations.of(context)!.alreadyInOrg),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      showTashilSnackBar(context, AppLocalizations.of(context)!.alreadyInOrg);
                     } else {
                       _switchToOrganization(delegate);
                     }

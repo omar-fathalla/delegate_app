@@ -2209,14 +2209,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                               Clipboard.setData(
                                 ClipboardData(text: supervisorPhone),
                               );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'تم نسخ رقم المشرف إلى الحافظة',
-                                  ),
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
+                              showTashilSnackBar(context, 'تم نسخ رقم المشرف إلى الحافظة');
                             },
                           ),
                         ],
@@ -2370,9 +2363,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     final delegateData = record['delegateData'] as Map<String, dynamic>?;
     final delegateId = record['delegateId'] as String? ?? '';
     if (delegateId.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('لا توجد بيانات للمندوب')));
+      showTashilSnackBar(context, 'لا توجد بيانات للمندوب');
       return;
     }
     try {
@@ -2397,9 +2388,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
         ),
       );
     } catch (_) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('تعذّر فتح سجل الحضور')));
+      showTashilSnackBar(context, 'تعذّر فتح سجل الحضور');
     }
   }
 
@@ -2761,9 +2750,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               : _favoriteBranches);
 
     if (branches.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد فروع لتصدير بياناتها')),
-      );
+      showTashilSnackBar(context, 'لا توجد فروع لتصدير بياناتها');
       return;
     }
 
@@ -3604,9 +3591,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     if (_isExporting) return;
     final records = _getTargetRecords();
     if (records.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد سجلات مطابقة للخيارات المحددة')),
-      );
+      showTashilSnackBar(context, 'لا توجد سجلات مطابقة للخيارات المحددة');
       return;
     }
 
@@ -3698,23 +3683,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
 
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: Text('تم تصدير كشف Excel بنجاح: $fileName')),
-              ],
-            ),
-            backgroundColor: const Color(0xFF2E7D32),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'تم تصدير كشف Excel بنجاح: $fileName');
       }
     } catch (e) {
       if (mounted) {

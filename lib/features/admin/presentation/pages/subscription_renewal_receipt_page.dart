@@ -26,7 +26,7 @@ class SubscriptionRenewalReceiptPage extends StatelessWidget {
       SubscriptionPaymentStatus.pending => 'بانتظار الدفع',
       SubscriptionPaymentStatus.failed => 'فشل الدفع',
       SubscriptionPaymentStatus.expired => 'منتهٍ',
-      _ => receipt.paymentStatus.name,
+      _ => receipt.paymentStatus.arabicLabel,
     };
     return Directionality(
       textDirection: TextDirection.rtl,

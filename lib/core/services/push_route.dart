@@ -1,0 +1,130 @@
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+
+/// Where a tapped push (system or local) opens (TAS-584).
+///
+/// [push] is true for screens the user should be able to leave with "back"
+/// to their home (photo permissions); tasks keep `go` as before.
+class PushTarget {
+  final String location;
+  final Object? extra;
+  final bool push;
+
+  const PushTarget(this.location, {this.extra, this.push = false});
+
+  @override
+  String toString() => 'PushTarget($location, push: $push)';
+}
+
+/// Arguments for `/photo-permissions/delegate` when a push opens one
+/// approved permission straight in the capture screen.
+class DelegateCameraArgs {
+  final Delegate delegate;
+  final PhotoPermission? initialPermission;
+
+  const DelegateCameraArgs(this.delegate, {this.initialPermission});
+}
+
+/// A push data value, or null when it is missing, empty or the text "null"
+/// (the old local payload wrote `${data['taskId']}` even when absent).
+String? pushValue(Map<String, dynamic> data, String key) {
+  final raw = data[key];
+  if (raw == null) return null;
+  final value = raw.toString().trim();
+  if (value.isEmpty || value == 'null') return null;
+  return value;
+}
+
+/// Roles that receive a new-request alert and review requests on the
+/// marketing permissions screen (same screen each role opens today:
+/// admin_main_screen.dart).
+const Set<UserRole> _marketingScreenRoles = {
+  UserRole.organizationAdmin,
+  UserRole.branchesMarketingManager,
+  UserRole.marketing,
+  UserRole.marketingPromotion,
+  UserRole.technicalSupport,
+};
+
+/// Whether a photo-permission alert can open a screen for [role] at all
+/// (super admin, HR and accountant have none: the in-app list hides the
+/// «عرض الطلب» button for them).
+bool roleOpensPhotoRequest(UserRole? role) =>
+    role == UserRole.delegate ||
+    role == UserRole.admin ||
+    _marketingScreenRoles.contains(role);
+
+/// True when a delegate's `photo_permission` push needs the permission doc
+/// read first (only an approved permission running today opens a screen).
+bool pushNeedsPermission(Map<String, dynamic> data, Delegate? viewer) =>
+    viewer?.role == UserRole.delegate &&
+    pushValue(data, 'taskId') == null &&
+    pushValue(data, 'type') == 'photo_permission' &&
+    pushValue(data, 'permissionId') != null;
+
+/// Whether [p] is approved, enabled, and running on [now]'s day: the same
+/// test the capture screen uses to list a permission
+/// (PhotoPermissionRemoteDataSource.getActivePermissions).
+bool isPermissionRunningToday(PhotoPermission p, DateTime now) {
+  final todayStart = DateTime(now.year, now.month, now.day);
+  final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
+  return p.status.toLowerCase() == 'approved' &&
+      p.isSupervisorEnabled != false &&
+      !p.startDate.isAfter(todayEnd) &&
+      !p.endDate.isBefore(todayStart);
+}
+
+/// The screen a tapped push opens, or null to stay where the app is.
+///
+/// * `taskId` → `/tasks/<id>` (unchanged).
+/// * `photo_permission` with a `permissionId`, by the signed-in [viewer]'s
+///   role: company admin → supervisor list; chain admin, marketing roles and
+///   technical support → marketing list; a delegate → the capture screen on
+///   that permission when [permission] is approved, running today and in
+///   the delegate's current chain.
+///   Super admin, HR, accountant, or no viewer → null.
+PushTarget? pushTargetFor(
+  Map<String, dynamic> data, {
+  Delegate? viewer,
+  PhotoPermission? permission,
+  DateTime? now,
+}) {
+  final taskId = pushValue(data, 'taskId');
+  if (taskId != null) return PushTarget('/tasks/$taskId');
+
+  if (pushValue(data, 'type') != 'photo_permission') return null;
+  final permissionId = pushValue(data, 'permissionId');
+  if (permissionId == null || viewer == null) return null;
+  final query = Uri(queryParameters: {'permissionId': permissionId}).query;
+
+  final role = viewer.role;
+  if (role == UserRole.admin) {
+    return PushTarget(
+      '/photo-permissions/supervisor?$query',
+      extra: viewer,
+      push: true,
+    );
+  }
+  if (_marketingScreenRoles.contains(role)) {
+    return PushTarget(
+      '/photo-permissions/marketing?$query',
+      extra: viewer,
+      push: true,
+    );
+  }
+  if (role == UserRole.delegate) {
+    if (permission == null || permission.uid != permissionId) return null;
+    // The capture screen lists the selected chain's permissions; a
+    // permission of another chain stays on home (the alert is in the list).
+    if (permission.organizationUID != viewer.organizationUID) return null;
+    if (!isPermissionRunningToday(permission, now ?? DateTime.now())) {
+      return null;
+    }
+    return PushTarget(
+      '/photo-permissions/delegate',
+      extra: DelegateCameraArgs(viewer, initialPermission: permission),
+      push: true,
+    );
+  }
+  return null;
+}

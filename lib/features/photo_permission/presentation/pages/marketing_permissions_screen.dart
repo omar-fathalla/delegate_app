@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/photo_permission/domain/permission_focus.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
@@ -23,9 +24,14 @@ import 'package:delegate_app/injection_container.dart' as di;
 class MarketingPermissionsScreen extends StatefulWidget {
   final Delegate marketingDelegate;
 
+  /// TAS-584: the request a tapped push is about. The screen opens on the
+  /// tab and status filter that hold it, shows it first and outlines it.
+  final String? focusPermissionId;
+
   const MarketingPermissionsScreen({
     super.key,
     required this.marketingDelegate,
+    this.focusPermissionId,
   });
 
   @override
@@ -43,6 +49,42 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       {}; // مجموعة الأقسام المحددة (فارغة = الكل)
   bool _isPinned = false; // هل الفلتر الحالي مثبت كافتراضي
   String _searchQuery = '';
+  bool _focusApplied = false;
+
+  String? get _focusId {
+    final id = widget.focusPermissionId?.trim();
+    return (id == null || id.isEmpty) ? null : id;
+  }
+
+  /// TAS-584: once the list arrives, move to the tab / status filter that
+  /// holds the focused request. A request that is not in the list leaves
+  /// the screen on its defaults, without a message.
+  void _applyFocus(List<PhotoPermission> permissions) {
+    if (_focusApplied || _focusId == null) return;
+    _focusApplied = true;
+    PhotoPermission? target;
+    for (final p in permissions) {
+      if (p.uid == _focusId) {
+        target = p;
+        break;
+      }
+    }
+    if (target == null) return;
+    final bucket = permissionStatusFilter(target, DateTime.now());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        if (_isPromotionUser) {
+          _tabController.index = bucket == 'pending' ? 0 : 1;
+        }
+        if (_canApproveOrReject && bucket != 'pending') {
+          _selectedStatusFilter = bucket;
+        } else if (_canApproveOrReject && !_isPromotionUser) {
+          _selectedStatusFilter = 'pending';
+        }
+      });
+    });
+  }
 
   bool get _isPromotionUser =>
       widget.marketingDelegate.role == UserRole.marketingPromotion ||
@@ -149,24 +191,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         setState(() {
           _isPinned = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم إلغاء تثبيت الفلتر'),
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 2),
-          ),
-        );
+        showTashilSnackBar(context, 'تم إلغاء تثبيت الفلتر');
       }
     } else {
       if (_selectedDepartments.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي'),
-              behavior: SnackBarBehavior.floating,
-              duration: Duration(seconds: 2),
-            ),
-          );
+          showTashilSnackBar(context, 'يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي');
         }
         return;
       }
@@ -1808,6 +1838,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     }
 
     if (state is PhotoPermissionsLoaded) {
+      _applyFocus(state.permissions);
       // فلترة الطلبات المعلقة فقط
       var pendingPermissions = state.permissions
           .where((p) => p.status == 'pending')
@@ -1818,11 +1849,13 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         pendingPermissions = pendingPermissions
             .where(
               (p) =>
-                  p.department != null &&
-                  _selectedDepartments.contains(p.department),
+                  p.uid == _focusId ||
+                  (p.department != null &&
+                      _selectedDepartments.contains(p.department)),
             )
             .toList();
       }
+      pendingPermissions = focusPermissionFirst(pendingPermissions, _focusId);
 
       return Column(
         children: [
@@ -1878,6 +1911,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       final permissions = state is OngoingPermissionsLoaded
           ? state.permissions
           : (state as PhotoPermissionsLoaded).permissions;
+      _applyFocus(permissions);
 
       final now = DateTime.now();
       final todayStart = DateTime(now.year, now.month, now.day);
@@ -1925,8 +1959,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         filtered = filtered
             .where(
               (p) =>
-                  p.department != null &&
-                  _selectedDepartments.contains(p.department),
+                  p.uid == _focusId ||
+                  (p.department != null &&
+                      _selectedDepartments.contains(p.department)),
             )
             .toList();
       }
@@ -1947,6 +1982,15 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
           return matchName || matchCode || matchBranch || matchDept;
         }).toList();
       }
+      // TAS-584: the request a push opened the screen on is always shown,
+      // first: a chain admin (no pending tab, active list only) gets the new
+      // pending request too, read-only (_canReview is false for them).
+      final focusId = _focusId;
+      if (focusId != null && !filtered.any((p) => p.uid == focusId)) {
+        final focused = permissions.where((p) => p.uid == focusId);
+        if (focused.isNotEmpty) filtered = [focused.first, ...filtered];
+      }
+      filtered = focusPermissionFirst(filtered, focusId);
 
       return Column(
         children: [
@@ -2123,10 +2167,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       elevation: isExpanded ? 2.5 : 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TashilRadius.large),
-        side: BorderSide(
-          color: isExpanded ? colorScheme.primary : colorScheme.outlineVariant,
-          width: isExpanded ? 1.2 : 1.0,
-        ),
+        side: permission.uid == _focusId
+            ? BorderSide(color: colorScheme.primary, width: 2)
+            : BorderSide(
+                color: isExpanded
+                    ? colorScheme.primary
+                    : colorScheme.outlineVariant,
+                width: isExpanded ? 1.2 : 1.0,
+              ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -2589,6 +2637,13 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     return Card.filled(
       key: ValueKey('permission_card_${permission.uid}'),
       margin: const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
+      // TAS-584: outline the request a push opened the screen on.
+      shape: permission.uid == _focusId
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(TashilRadius.large),
+              side: BorderSide(color: colorScheme.primary, width: 2),
+            )
+          : null,
       clipBehavior: Clip.antiAlias,
       // TAS-400: keep the branch link and buttons as their own semantics
       // nodes (a Card merges its children by default, so TalkBack and

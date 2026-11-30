@@ -21,6 +21,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// كشف مسير الرواتب الشهري المربوط بساعات العمل والورديات والجزاءات والسياسات الديناميكية
 class HRMonthlyPayrollScreen extends StatefulWidget {
   final Delegate hrDelegate;
@@ -286,18 +287,11 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم تصدير كشف مسير الرواتب بنجاح'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تم تصدير كشف مسير الرواتب بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في تصدير مسير الرواتب: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في تصدير مسير الرواتب: $e');
       }
     }
   }
@@ -361,18 +355,11 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         });
         _loadPayrollData();
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم حفظ وتطبيق سياسة الرواتب بنجاح على كافة المناديب'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تم حفظ وتطبيق سياسة الرواتب بنجاح على كافة المناديب');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في حفظ سياسة الرواتب: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في حفظ سياسة الرواتب: $e');
       }
     }
   }
@@ -450,18 +437,11 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
           item.calculationMode = selectedMode;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم تحديث إعدادات الراتب للمندوب ${item.delegate.fullName} بنجاح'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تم تحديث إعدادات الراتب للمندوب ${item.delegate.fullName} بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في حفظ تعديلات الراتب: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في حفظ تعديلات الراتب: $e');
       }
     }
   }

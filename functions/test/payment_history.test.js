@@ -219,14 +219,58 @@ describe("company payment history (webhook + checkout)", () => {
     assert.equal(e.refundedAt, undefined);
   });
 
-  it("a real refund after paid marks it refunded", async () => {
+  // Paymob refund / void callbacks in their real shape (TAS-591 review 2.1):
+  // a NEW child transaction with is_refund / is_void, has_parent_transaction
+  // and parent_transaction, reporting success: true.
+  const refundChild = (id, parent, cents = CENTS, kind = "is_refund") => ({
+    id, [kind]: true, has_parent_transaction: true, parent_transaction: parent,
+    success: true, amount_cents: cents,
+  });
+
+  it("a full refund (child transaction) after paid marks it refunded", async () => {
     await checkout(db, A1);
     await webhook(db, {id: 3301});
-    assert.equal((await webhook(db, {id: 3302, is_refunded: true})).outcome, "ignored_after_paid");
+    assert.equal((await webhook(db, refundChild(3302, 3301))).outcome, "reversed_after_paid");
     const e = await entry(db);
     assert.equal(e.status, "refunded");
     assert.ok(e.refundedAt);
+    assert.equal(e.refundedAmountCents, CENTS);
     assert.equal(e.paymobTransactionId, "3301");
+    assert.equal(e.transactions["3302__refund"].kind, "refund");
+  });
+
+  it("a void (child transaction) after paid marks it voided", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3311});
+    assert.equal((await webhook(db, refundChild(3312, 3311, CENTS, "is_void"))).outcome, "reversed_after_paid");
+    assert.equal((await entry(db)).status, "voided");
+  });
+
+  it("a refund callback on the original transaction marks it refunded", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3321});
+    const r = await webhook(db, {id: 3321, is_refunded: true, refunded_amount_cents: CENTS});
+    assert.equal(r.outcome, "reversed_after_paid");
+    assert.equal((await entry(db)).status, "refunded");
+  });
+
+  it("the same refund twice (child, then callback on the original) changes nothing more", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3331});
+    await webhook(db, refundChild(3332, 3331));
+    const before = await entry(db);
+    const r = await webhook(db, {id: 3331, is_refunded: true, refunded_amount_cents: CENTS});
+    assert.equal(r.outcome, "already_reversed");
+    assert.deepEqual(await entry(db), before);
+  });
+
+  it("a partial refund keeps it paid and records the refunded amount", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3341});
+    assert.equal((await webhook(db, refundChild(3342, 3341, 10000))).outcome, "ignored_after_paid");
+    const e = await entry(db);
+    assert.equal(e.status, "paid");
+    assert.equal(e.refundedAmountCents, 10000);
   });
 
   it("a replayed webhook does not change the entry", async () => {
@@ -265,14 +309,17 @@ describe("company payment history (webhook + checkout)", () => {
     assert.equal((await entry(db, A3)).status, "pending");
   });
 
-  it("a success on an older attempt is superseded, and its refund updates it", async () => {
+  it("a success on an older attempt is superseded, and its refund (child) marks it refunded", async () => {
     await checkout(db, A1);
     await checkout(db, A2);
     assert.equal((await webhook(db, {id: 3601}, A1)).outcome, "superseded_needs_refund");
     assert.equal((await entry(db, A1)).status, "superseded");
-    assert.equal((await webhook(db, {id: 3602, success: false, is_refunded: true}, A1)).outcome, "ignored_stale_attempt");
+    const alertsBefore = (await db.collection("paymob_superseded_payments").get()).size;
+    assert.equal((await webhook(db, refundChild(3602, 3601), A1)).outcome, "ignored_stale_attempt");
     assert.equal((await entry(db, A1)).status, "refunded");
     assert.equal((await entry(db, A2)).status, "pending");
+    // The refund child is not a new superseded payment needing a refund.
+    assert.equal((await db.collection("paymob_superseded_payments").get()).size, alertsBefore);
   });
 
   it("a failure on an older attempt is written on that attempt", async () => {

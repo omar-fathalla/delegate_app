@@ -42,6 +42,11 @@ export type HistoryEvent =
       isVoided?: boolean;
       /** Paid on an attempt that is no longer the request's current one. */
       superseded?: boolean;
+      /** A partial refund, or a refund of a payment other than the one that
+       * paid the request (TAS-586 `ignored_after_paid`): the status stays. */
+      partialReversal?: boolean;
+      /** Refunded / voided amount (child amount_cents or refunded_amount_cents). */
+      reversalCents?: number;
       amountCents: number;
       currency: string;
       at: Date;
@@ -80,6 +85,7 @@ export function nextHistoryStatus(prev: string, ev: HistoryEvent): HistoryStatus
     return ev.reason;
   }
   const reversal = !!ev.isRefunded || !!ev.isVoided;
+  if (reversal && ev.partialReversal) return keep;
   if (reversal) {
     if (REVERSED.has(p)) return keep;
     if (MONEY_HELD.has(p)) return ev.isRefunded ? "refunded" : "voided";
@@ -206,6 +212,13 @@ export function foldHistoryEvent(
     }
   } else if (ev.kind === "terminal" && status !== prevStatus) {
     out.closedReason = ev.reason;
+  }
+  if (ev.kind === "transaction" && (ev.isRefunded || ev.isVoided) &&
+      typeof ev.reversalCents === "number" && ev.reversalCents > 0) {
+    // Paymob's parent callback carries the cumulative refunded amount and a
+    // child carries one refund: keep the largest seen, never a double count.
+    const prevRefunded = Number(prev?.refundedAmountCents) || 0;
+    out.refundedAmountCents = Math.max(prevRefunded, ev.reversalCents);
   }
   if (prev && status === prevStatus && ev.kind !== "transaction") return null;
   return out;
@@ -409,4 +422,23 @@ export async function recordStaleAttemptTransaction(db: Db, p: {
     const base = baseFieldsFromRequest(p.requestId, p.attemptId, (reqSnap.data() || {}) as Data);
     applyHistoryEventTx(tx, ref, prevSnap, base, p.event, p.now);
   });
+}
+
+/**
+ * After TAS-586 suspended the delegates of a fully refunded request
+ * (`delegate_requests/{id}.refundSuspension`), copy the count onto the
+ * history entry for display. Each side writes only its own collection.
+ */
+export async function recordRefundSuspensionInHistory(
+  db: Db,
+  requestId: string,
+  ref: admin.firestore.DocumentReference,
+): Promise<void> {
+  const req = await db.collection("delegate_requests").doc(requestId).get();
+  const rs = req.get("refundSuspension");
+  const n = rs && typeof rs === "object" ? Number((rs as Data).suspended) : NaN;
+  if (!Number.isFinite(n) || n <= 0) return;
+  const cur = await ref.get();
+  if (!cur.exists) return;
+  await ref.set({delegatesSuspended: n}, {merge: true});
 }

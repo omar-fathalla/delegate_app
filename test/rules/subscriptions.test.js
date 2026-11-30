@@ -121,6 +121,27 @@ describe("delegate_requests: payment is server-only", () => {
     }));
   });
 
+  // TAS-586 (Grok review 2, point 1): the Paymob auto-approval marks are server-only.
+  test("no client can create or change the Paymob auto-approval marks", async () => {
+    const base = {
+      requestType: "renewal", status: "pending", paymentStatus: "pending", paymentMethod: "paymob",
+      supervisorUid: "hr1", coveredDelegateUids: ["a"], items: [{uid: "a", fee: 416.67}],
+      amountDue: 416.67, periodCode: "2027_H1", companyUID: "c1",
+    };
+    const marks = [
+      {autoApprovedBy: "paymob"}, {autoApproveFollowUps: "pending"}, {autoApproveBlocked: "x"},
+      {autoApproveBlockedText: "سبب مزور"}, {autoApproveQueue: "pending"}, {refundSuspension: {suspended: 0}},
+    ];
+    let i = 0;
+    for (const m of marks) {
+      await assertFails(as("hr1").doc(`delegate_requests/forged-${i++}`).set({...base, ...m}));
+      for (const uid of ["sup", "sa", "tech"]) {
+        await assertFails(as(uid).doc("delegate_requests/pending").update(m));
+      }
+    }
+    await assertSucceeds(as("hr1").doc("delegate_requests/clean").set(base));
+  });
+
   test("client cannot create a renewal that is already marked paid via amountPaid", async () => {
     await assertFails(as("hr1").doc("delegate_requests/paid-amt").set({
       requestType: "renewal", status: "pending", paymentStatus: "pending", paymentMethod: "paymob",

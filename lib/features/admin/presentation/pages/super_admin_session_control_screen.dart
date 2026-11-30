@@ -5,6 +5,7 @@ import 'package:delegate_app/core/services/session_management_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// شاشة السوبر أدمن المخصصة لإدارة جلسات المناديب والخروج الإجباري (فردي وجماعي)
 /// متوافقة بالكامل مع معايير Material Design 3 وقاعدة الـ 20 (Infinite Scroll Pagination)
 class SuperAdminSessionControlScreen extends StatefulWidget {
@@ -118,9 +119,7 @@ class _SuperAdminSessionControlScreenState
     } catch (e) {
       if (mounted) {
         setState(() => _isLoadingDelegates = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('خطأ في جلب المناديب: $e')),
-        );
+        showTashilSnackBar(context, 'خطأ في جلب المناديب: $e');
       }
     }
   }
@@ -457,19 +456,9 @@ class _SuperAdminSessionControlScreenState
           delegate['requireReLogin'] = true;
           delegate['forceLogoutAt'] = Timestamp.now();
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                'تم تسجيل خروج المندوب "$name" بنجاح، وسيلزمه إدخال بياناته للدخول'),
-            backgroundColor: Colors.green.shade800,
-            duration: const Duration(seconds: 3),
-          ),
-        );
+        showTashilSnackBar(context, 'تم تسجيل خروج المندوب "$name" بنجاح، وسيلزمه إدخال بياناته للدخول');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('تعذر إنهاء الجلسة. تأكد من الاتصال بالإنترنت.')),
-        );
+        showTashilSnackBar(context, 'تعذر إنهاء الجلسة. تأكد من الاتصال بالإنترنت.');
       }
     }
   }
@@ -477,9 +466,7 @@ class _SuperAdminSessionControlScreenState
   // ─── Action: Bulk Force Logout by Company ───
   Future<void> _confirmBulkLogoutCompany() async {
     if (_selectedCompanyUID == null || _selectedCompanyData == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى اختيار شركة أولاً')),
-      );
+      showTashilSnackBar(context, 'يرجى اختيار شركة أولاً');
       return;
     }
 
@@ -627,25 +614,15 @@ class _SuperAdminSessionControlScreenState
               d['forceLogoutAt'] = Timestamp.now();
             }
           }
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                  'تم إرسال أمر تسجيل الخروج لجميع مناديب شركة "$compName" بنجاح'),
-              backgroundColor: Colors.green.shade800,
-            ),
-          );
+          showTashilSnackBar(context, 'تم إرسال أمر تسجيل الخروج لجميع مناديب شركة "$compName" بنجاح');
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('فشل تنفيذ العملية. حاول مرة أخرى.')),
-          );
+          showTashilSnackBar(context, 'فشل تنفيذ العملية. حاول مرة أخرى.');
         }
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isProcessingBulk = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ: $e')),
-        );
+        showTashilSnackBar(context, 'حدث خطأ: $e');
       }
     }
   }
@@ -743,25 +720,15 @@ class _SuperAdminSessionControlScreenState
           for (final d in _delegatesList) {
             d['requireReLogin'] = true;
           }
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'تم إرسال أمر خروج الطوارئ الشامل بنجاح لجميع مناديب النظام'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          showTashilSnackBar(context, 'تم إرسال أمر خروج الطوارئ الشامل بنجاح لجميع مناديب النظام');
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('فشل تنفيذ خروج الطوارئ الشامل')),
-          );
+          showTashilSnackBar(context, 'فشل تنفيذ خروج الطوارئ الشامل');
         }
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isProcessingGlobal = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ: $e')),
-        );
+        showTashilSnackBar(context, 'حدث خطأ: $e');
       }
     }
   }

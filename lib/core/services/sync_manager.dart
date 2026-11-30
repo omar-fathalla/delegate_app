@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 import 'package:flutter/foundation.dart';
 import 'photo_cache_manager.dart';
@@ -49,10 +50,11 @@ const int kPhotoSyncMaxAttempts = 5;
 /// True when retrying will not help (rules refused, bad data), so the
 /// attempt counts toward [kPhotoSyncMaxAttempts].
 bool photoSyncErrorCounts(Object error) {
-  if (error is FirebaseException) {
-    return const {'permission-denied', 'invalid-argument', 'failed-precondition', 'not-found'}
-        .contains(error.code);
-  }
+  const refusals = {'permission-denied', 'invalid-argument', 'failed-precondition', 'not-found'};
+  if (error is FirebaseException) return refusals.contains(error.code);
+  // TAS-554: uploadPhoto turns a FirebaseException into a failure; before,
+  // the code was lost and a refused row retried forever.
+  if (error is CodedServerFailure) return refusals.contains(error.code);
   return false;
 }
 
@@ -77,12 +79,24 @@ class SyncManager {
   /// out: nothing is uploaded and the rows wait for their owner (TAS-369).
   final Set<String> Function() _selfIds;
 
+  /// TAS-554: set before the first `await`, so a second call (connection
+  /// back + «مزامنة الآن» at the same moment) returns at once instead of
+  /// uploading the same rows again. [SyncState.isSyncing] is set later and
+  /// only for the screen.
+  bool _running = false;
+
+  /// TAS-554: the fixed id of a queued photo; rows saved before v4 get one
+  /// stored before their first try. Overridable in tests.
+  final String Function() _newPhotoId;
+
   SyncManager({
     required this.offlineDataSource,
     required this.remoteDataSource,
     bool isBackground = false,
     Set<String> Function()? selfIds,
-  }) : _selfIds = selfIds ?? DelegateIdentity.selfIds {
+    String Function()? newPhotoId,
+  })  : _selfIds = selfIds ?? DelegateIdentity.selfIds,
+        _newPhotoId = newPhotoId ?? newCapturedPhotoId {
     refreshPendingCount();
 
     if (!isBackground) {
@@ -122,7 +136,8 @@ class SyncManager {
   }
 
   Future<void> syncPendingPhotos() async {
-    if (statusNotifier.value.isSyncing) return;
+    if (_running || statusNotifier.value.isSyncing) return;
+    _running = true;
 
     try {
       // TAS-369: the signed-in delegate's rows only, and not the ones that
@@ -163,6 +178,12 @@ class SyncManager {
             continue;
           }
 
+          // TAS-554: the same id on every try of this row.
+          final stored = photoData['photoId'] as String?;
+          final photoId = (stored != null && stored.isNotEmpty)
+              ? stored
+              : await offlineDataSource.ensurePhotoId(id, _newPhotoId());
+
           // Attempt to upload with strict timeout
           await remoteDataSource.uploadPhoto(
             organizationUID: photoData['organizationUID'],
@@ -180,6 +201,7 @@ class SyncManager {
             longitude: photoData['longitude'] ?? 0.0,
             capturedAt: pendingPhotoCapturedAt(photoData),
             watermarkFailed: ((photoData['watermarkFailed'] as int?) ?? 0) != 0,
+            photoId: photoId,
           ).timeout(const Duration(seconds: 12));
 
           // If upload succeeds, delete the local record and the local file
@@ -206,6 +228,7 @@ class SyncManager {
     } catch (e) {
       debugPrint('SyncManager: Error in sync process: $e');
     } finally {
+      _running = false;
       List<Map<String, dynamic>> remaining = const [];
       try {
         remaining = await _mine();

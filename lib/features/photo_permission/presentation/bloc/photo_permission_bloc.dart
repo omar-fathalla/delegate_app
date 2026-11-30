@@ -12,6 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
+import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
+    show newCapturedPhotoId;
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/models/photo_permission_model.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
@@ -135,6 +137,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
   final UpdatePhotoPermissionBranches updatePhotoPermissionBranches;
   final UpdatePhotoPermissionDates updatePhotoPermissionDates;
 
+  /// TAS-554: makes the fixed id of each photo (uuid v4); tests pass their own.
+  final String Function() _newPhotoId;
+
   PhotoPermissionBloc({
     required this.requestPhotoPermission,
     required this.approvePhotoPermission,
@@ -149,7 +154,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     required this.deletePhotoPermission,
     required this.updatePhotoPermissionBranches,
     required this.updatePhotoPermissionDates,
-  }) : super(PhotoPermissionInitial()) {
+    String Function()? newPhotoId,
+  })  : _newPhotoId = newPhotoId ?? newCapturedPhotoId,
+        super(PhotoPermissionInitial()) {
     on<RequestPermissionRequested>(_onRequestPermission);
     on<LoadPermissionsRequested>(_onLoadPermissions);
     on<LoadOngoingPermissionsRequested>(_onLoadOngoingPermissions);
@@ -550,6 +557,10 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     for (int i = 0; i < total; i++) {
       final shot = event.shots[i];
       final file = shot.file;
+      // TAS-554: one fixed id per photo, made before the first try and kept
+      // in the queue row, so the online try and the queue never make two
+      // files or two docs for the same photo.
+      final photoId = _newPhotoId();
       emit(PhotoBatchUploadInProgress(current: i + 1, total: total));
 
       bool photoUploaded = false;
@@ -573,6 +584,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
               longitude: event.longitude,
               capturedAt: shot.capturedAt,
               watermarkFailed: shot.watermarkFailed,
+              photoId: photoId,
             ),
           );
 
@@ -610,6 +622,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
             // TAS-537: the upload later writes these, not the queue time.
             'capturedAtMs': shot.capturedAt.millisecondsSinceEpoch,
             'watermarkFailed': shot.watermarkFailed ? 1 : 0,
+            'photoId': photoId,
           });
 
           offlineCount++;

@@ -9,6 +9,7 @@ import 'package:delegate_app/core/constants/cloud_functions.dart';
 import 'package:delegate_app/features/notifications/data/send_staff_notification_request.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// مركز بث وإرسال الإشعارات السحابية الشامل
 /// يتيح للسوبر أدمن والدعم الفني إرسال إشعارات فورية لجميع الأجهزة (Android & iOS)
 /// مع محاكي حي لشكل الإشعار وقوالب جاهزة للتحديثات والصيانة.
@@ -168,13 +169,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
       _selectedType = (!_isGlobalSender && type == 'update') ? 'announcement' : type;
       _targetAudience = audience;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم تطبيق قالب: $title'),
-        duration: const Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showTashilSnackBar(context, 'تم تطبيق قالب: $title');
   }
 
   Future<void> _sendNotification() async {
@@ -211,12 +206,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
 
       if (sentCount == 0) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('لم يتم العثور على مستلمين لهذا الاختيار داخل نطاقك.'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          showTashilSnackBar(context, 'لم يتم العثور على مستلمين لهذا الاختيار داخل نطاقك.');
         }
         return;
       }
@@ -244,21 +234,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
         _bodyController.clear();
         _phoneController.clear();
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('تم إرسال الإشعار السحابي بنجاح إلى $targetName 🚀'),
-                ),
-              ],
-            ),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
+        showTashilSnackBar(
+          context,
+          'تم إرسال الإشعار السحابي بنجاح إلى $targetName',
         );
 
         _tabController.animateTo(1);
@@ -268,24 +246,12 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
       final reason =
           details is Map ? details['reason']?.toString() : null;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(sendStaffNotificationErrorMessage(e.code, reason)),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, sendStaffNotificationErrorMessage(e.code, reason));
       }
     } catch (e, st) {
       debugPrint('SendNotificationScreen: send failed: $e\n$st');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(sendNotificationErrorMessage(e)),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, sendNotificationErrorMessage(e));
       }
     } finally {
       if (mounted) setState(() => _isSending = false);

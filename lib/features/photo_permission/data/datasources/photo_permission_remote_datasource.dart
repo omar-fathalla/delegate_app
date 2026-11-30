@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart' show UserRole;
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
@@ -93,6 +94,7 @@ abstract class PhotoPermissionRemoteDataSource {
     required double longitude,
     required DateTime capturedAt,
     required bool watermarkFailed,
+    required String photoId,
   });
 
   Future<List<CapturedPhotoModel>> getCapturedPhotos({
@@ -410,22 +412,31 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     required double longitude,
     required DateTime capturedAt,
     required bool watermarkFailed,
+    required String photoId,
   }) async {
     try {
-      final fileName = 'photo_${delegateUID}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      // TAS-554: the same name on every try (storage.rules wants
+      // photo_<uid>_<token> with no `_` in the token; a uuid has `-` only).
+      final fileName = capturedPhotoFileName(delegateUID, photoId);
       final ref = storage.ref().child(
           'organizations/$organizationUID/companies/$companyUID/permissions/$permissionId/$fileName');
 
-      await ref.putFile(
-        imageFile,
-        SettableMetadata(
-          contentType: 'image/jpeg',
-          customMetadata: {
-            'userId': delegateUID,
-            'delegateUid': delegateUID,
-          },
-        ),
-      );
+      // TAS-554 review: an earlier try (timed out, or the background sync)
+      // may have uploaded this object already. Uploading it again gives it a
+      // new download token, which breaks the legacy photoUrl that try wrote
+      // in the doc (and the doc cannot be updated). So upload only once.
+      if (!await capturedPhotoObjectUploaded(ref, delegateUID)) {
+        await ref.putFile(
+          imageFile,
+          SettableMetadata(
+            contentType: 'image/jpeg',
+            customMetadata: {
+              'userId': delegateUID,
+              'delegateUid': delegateUID,
+            },
+          ),
+        );
+      }
       // TAS-42: store the object path; the URL only for old app versions.
       final photoPath = ref.fullPath;
       final legacyUrl = await LegacyStorageUrls.urlFor(ref);
@@ -438,7 +449,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
           .collection('photo_permissions')
           .doc(permissionId)
           .collection('captured_photos')
-          .doc();
+          .doc(photoId);
 
       final model = CapturedPhotoModel(
         uid: docRef.id,
@@ -465,11 +476,25 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       // TAS-77: the stored capture time is the server's (a device clock is
       // easy to change and the photo is proof of a visit). The device time
       // is kept beside it for reference only.
-      await docRef.set(capturedPhotoWriteData(
-        model,
-        legacyUrl: legacyUrl,
-        watermarkFailed: watermarkFailed,
-      ));
+      try {
+        await docRef.set(capturedPhotoWriteData(
+          model,
+          legacyUrl: legacyUrl,
+          watermarkFailed: watermarkFailed,
+        ));
+      } on FirebaseException catch (e) {
+        // TAS-554: a second write on the same id is an update, which the
+        // rules refuse. If an earlier try (timed out, or a sync running at
+        // the same time) already wrote this photo, that is a success.
+        if (e.code != 'permission-denied' ||
+            !await capturedPhotoAlreadyWritten(
+              docRef,
+              delegateUID: delegateUID,
+              photoPath: photoPath,
+            )) {
+          rethrow;
+        }
+      }
       return model;
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في رفع الصورة وتسجيلها في النظام.');
@@ -931,6 +956,52 @@ String photoListOrgScope(UserRole role, String organizationUID) {
     return '';
   }
   return organizationUID;
+}
+
+/// TAS-554: a new fixed id for one photo, made once before its first try.
+/// A uuid v4 is not guessable (a colleague cannot take the id first) and has
+/// no `_`, which `storage.rules` `nameOwnedBySelf` needs after the uid.
+String newCapturedPhotoId() => const Uuid().v4();
+
+/// TAS-554: the Storage object name of a permission photo; the same on
+/// every try of that photo.
+String capturedPhotoFileName(String delegateUID, String photoId) =>
+    'photo_${delegateUID}_$photoId.jpg';
+
+/// TAS-554 review: true when this photo's object is already in Storage and
+/// was uploaded by [delegateUID] (an earlier try of the same photo). Any
+/// read error (not found, refused, network) means upload as usual.
+@visibleForTesting
+Future<bool> capturedPhotoObjectUploaded(Reference ref, String delegateUID) async {
+  try {
+    final meta = await ref.getMetadata();
+    final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
+    return owner == delegateUID && (meta.size ?? 0) > 0;
+  } on FirebaseException {
+    return false;
+  }
+}
+
+/// TAS-554: after a refused write on [docRef], true when this photo was in
+/// fact written before (same delegate, same object). The read comes from the
+/// server; a refused read (the doc does not exist: delegates can only read
+/// existing docs) means not written.
+@visibleForTesting
+Future<bool> capturedPhotoAlreadyWritten(
+  DocumentReference<Map<String, dynamic>> docRef, {
+  required String delegateUID,
+  required String photoPath,
+}) async {
+  try {
+    final snap = await docRef.get(const GetOptions(source: Source.server));
+    final data = snap.data();
+    return snap.exists &&
+        data != null &&
+        data['delegateUID'] == delegateUID &&
+        data['photoPath'] == photoPath;
+  } on FirebaseException {
+    return false;
+  }
 }
 
 /// TAS-77: what [PhotoPermissionRemoteDataSourceImpl.uploadPhoto] stores:

@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// TAS-352: AppSnackBar goes through the design system's snackbar: text
-/// only, no icon or status fill, one at a time, gone after 4 seconds.
+/// only, no icon or status fill, one at a time. TAS-593: it stays until
+/// closed with its × button.
 void main() {
   Future<BuildContext> pump(WidgetTester t) async {
     late BuildContext ctx;
@@ -36,11 +37,13 @@ void main() {
       final bar = t.widget<SnackBar>(find.byType(SnackBar));
       expect(bar.backgroundColor, isNull);
       expect(find.text('اتحفظ'), findsOneWidget);
-      expect(
+      // The only icon is the × close button (TAS-593).
+      final icons = t.widgetList<Icon>(
         find.descendant(of: find.byType(SnackBar), matching: find.byType(Icon)),
-        findsNothing,
       );
-      expect(bar.duration, const Duration(seconds: 4));
+      expect(icons.map((i) => i.icon), [Icons.close]);
+      expect(bar.persist, isTrue);
+      expect(bar.showCloseIcon, isTrue);
     });
   }
 
