@@ -859,10 +859,10 @@ class _CountingSync extends SyncManager {
   int directRuns = 0;
 
   @override
-  void requestSync() => requests++;
+  Future<void> requestSync() async => requests++;
 
   @override
-  Future<void> syncPendingPhotos() async => directRuns++;
+  Future<void> syncPendingPhotos({DateTime? deadline}) async => directRuns++;
 
   @override
   Future<void> refreshPendingCount() async {}
