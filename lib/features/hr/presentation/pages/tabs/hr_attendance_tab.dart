@@ -3356,20 +3356,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
     final posName = 'مندوب / مروج';
 
-    return Card(
-      elevation: 0,
+    // TAS-602: one card style for every delegate; the status lives in the
+    // pill only, never in the card's border or fill (m3-kit).
+    return Card.filled(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        side: BorderSide(
-          color: isPresent
-              ? statusColor.withValues(alpha: 0.4)
-              : colorScheme.outlineVariant.withValues(alpha: 0.5),
-          width: isPresent ? 1.5 : 1.0,
-        ),
       ),
-      color: isPresent
-          ? statusColor.withValues(alpha: 0.02)
-          : colorScheme.surfaceContainerLowest,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -3428,7 +3420,6 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(HrRadius.card),
-                    border: Border.all(color: statusColor.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -3663,7 +3654,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
                 // Action: Phone Call
                 if (record.delegate.phoneNumber.isNotEmpty) ...[
-                  TashilIconButton.tonal(
+                  TashilIconButton.filled(
                     icon: Icons.call_outlined,
                     tooltip: 'اتصال بالمندوب',
                     size: 34,
@@ -3671,7 +3662,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     onPressed: () => _callPhone(record.delegate.phoneNumber),
                   ),
                   const SizedBox(width: 6),
-                  TashilIconButton.tonal(
+                  TashilIconButton.filled(
                     icon: Icons.chat_outlined,
                     tooltip: 'مراسلة عبر واتساب',
                     size: 34,

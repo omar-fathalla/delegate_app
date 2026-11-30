@@ -1824,18 +1824,16 @@ class _HRDelegateAttendanceDetailScreenState
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TashilIconButton(
+                    TashilIconButton.filled(
                       icon: Icons.call_rounded,
-                      color: Theme.of(context).colorScheme.primary,
                       size: isWide ? 36 : 32,
                       iconSize: isWide ? 18 : 16,
                       tooltip: 'اتصال هاتفي بالمندوب',
                       onPressed: () => _makePhoneCall(widget.delegate.phoneNumber),
                     ),
                     const SizedBox(width: 6),
-                    TashilIconButton(
+                    TashilIconButton.filled(
                       icon: Icons.chat_bubble_outline_rounded,
-                      color: Theme.of(context).colorScheme.primary,
                       size: isWide ? 36 : 32,
                       iconSize: isWide ? 18 : 16,
                       tooltip: 'مراسلة عبر واتساب',
@@ -2449,22 +2447,16 @@ class _HRDelegateAttendanceDetailScreenState
       );
     }
 
-    final bool isAlert = _isIncompleteSession(s);
+    // TAS-602: an unfinished session is shown by its status pills only; the
+    // card itself keeps the one card style of the screen (m3-kit).
     return Card.outlined(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        side: BorderSide(
-          color: isAlert ? colorScheme.error.withValues(alpha: 0.55) : colorScheme.outlineVariant,
-        ),
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
-      child: Container(
-        decoration: isAlert
-            ? BoxDecoration(
-                border: BorderDirectional(start: BorderSide(color: colorScheme.error, width: 4)),
-              )
-            : null,
+      child: KeyedSubtree(
         child: InkWell(
         onTap: () => _showSessionDetailsDialog(s),
         child: Padding(
@@ -2481,7 +2473,7 @@ class _HRDelegateAttendanceDetailScreenState
                   const SizedBox(width: 8),
                   Text(dateStr, style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant)),
                   const Spacer(),
-                  TashilIconButton(
+                  TashilIconButton.filled(
                     icon: Icons.edit_calendar_rounded,
                     size: 32,
                     iconSize: 16,
@@ -2489,7 +2481,7 @@ class _HRDelegateAttendanceDetailScreenState
                     onPressed: () => _showEditAttendanceDialog(s),
                   ),
                   const SizedBox(width: 4),
-                  TashilIconButton(
+                  TashilIconButton.filled(
                     icon: Icons.info_outline_rounded,
                     size: 32,
                     iconSize: 16,
