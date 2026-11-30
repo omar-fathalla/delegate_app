@@ -29,6 +29,14 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "خلّصت المهمة"
     timeout: 15000
+# TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
+# over the bottom button, here and on the next page: close it when shown.
+- runFlow:
+    when:
+      visible: ".*تم تحديث المهمة بنجاح.*"
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تحديث المهمة بنجاح.*"
 - tapOn: "رجوع|Back"
 
 # Reopen: the started state must come back from the server (TAS-411).
@@ -52,4 +60,12 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "خلّصت المهمة"
     timeout: 15000
+# TAS-639: «تم تحديث المهمة بنجاح» stays until closed (TAS-593) and sits
+# over the bottom button, here and on the next page: close it when shown.
+- runFlow:
+    when:
+      visible: ".*تم تحديث المهمة بنجاح.*"
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تحديث المهمة بنجاح.*"
 - tapOn: "رجوع|Back"
