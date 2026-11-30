@@ -394,13 +394,34 @@ describe("company payment history (webhook + checkout)", () => {
     assert.equal((await entry(db)).refundedAmountCents, 30000);
   });
 
-  it("TAS-635: two partial refunds that add up to the payment keep it paid with the full amount refunded", async () => {
+  // TAS-636 (user decision 30 Nov): partial refunds that add up to the
+  // payment are a full refund (was: kept paid, TAS-635).
+  it("TAS-636: two partial refunds that add up to the payment mark it refunded", async () => {
     await checkout(db, A1);
     await webhook(db, {id: 3821});
-    await webhook(db, refundChild(3822, 3821, 20000));
-    await webhook(db, refundChild(3823, 3821, CENTS - 20000));
+    assert.equal((await webhook(db, refundChild(3822, 3821, 20000))).outcome, "ignored_after_paid");
+    assert.equal((await entry(db)).status, "paid");
+    assert.equal((await webhook(db, refundChild(3823, 3821, CENTS - 20000))).outcome, "reversed_after_paid");
     const e = await entry(db);
-    assert.equal(e.status, "paid");
+    assert.equal(e.status, "refunded");
+    assert.ok(e.refundedAt);
+    assert.equal(e.refundedAmountCents, CENTS);
+  });
+
+  it("TAS-636 (Grok point 1): a cumulative callback on the original that completes the refund marks it refunded", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3831});
+    const half = Math.floor(CENTS / 2);
+    assert.equal((await webhook(db, {id: 3831, is_refunded: true, refunded_amount_cents: half})).outcome,
+      "ignored_after_paid");
+    assert.equal((await entry(db)).status, "paid");
+    assert.equal((await webhook(db, {id: 3831, is_refunded: true, refunded_amount_cents: half})).outcome,
+      "duplicate", "the same cumulative amount again");
+    assert.equal((await webhook(db, {id: 3831, is_refunded: true, refunded_amount_cents: CENTS})).outcome,
+      "reversed_after_paid");
+    const e = await entry(db);
+    assert.equal(e.status, "refunded");
+    assert.ok(e.refundedAt);
     assert.equal(e.refundedAmountCents, CENTS);
   });
 

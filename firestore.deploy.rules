@@ -2331,7 +2331,7 @@ return ['orgCompanyCheck', 'orgCompanyCheckReason',
 'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
 'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
 'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
-'refusedAfterReversal', 'duplicatePayments'];
+'refusedAfterReversal', 'duplicatePayments', 'partialReversals'];
 }
 function orgCompanyCheckKeysLocked() {
 return request.method == 'create'
