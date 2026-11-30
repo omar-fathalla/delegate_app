@@ -1363,26 +1363,14 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
         children: [
           const SizedBox(height: TashilSpacing.lg),
           AdminHomeSectionTitle(isArabic ? 'الوصول السريع' : 'Quick access'),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: () {
-                    Navigator.pushNamed(context, '/admin/company-search');
-                  },
-                  icon: const Icon(Icons.search_rounded),
-                  label: const Text('البحث عن الشركات'),
-                ),
-              ),
-              const SizedBox(width: TashilSpacing.sm),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.business_rounded),
-                  label: const Text('إدارة الشركات'),
-                ),
-              ),
-            ],
+          // TAS-600 review: the «إدارة الشركات» button had no action
+          // (`onPressed: () {}`), so it is gone; company search stays.
+          FilledButton.tonalIcon(
+            onPressed: () {
+              Navigator.pushNamed(context, '/admin/company-search');
+            },
+            icon: const Icon(Icons.search_rounded),
+            label: const Text('البحث عن الشركات'),
           ),
         ],
       );
@@ -1548,9 +1536,11 @@ class _AdminHomeActionCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Two lines so a title never gets cut at 360dp or
+                    // with a large system font (TAS-600 review).
                     Text(
                       title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
