@@ -470,7 +470,7 @@ class _MonthlyPhotoReportContentState
             Row(
               children: [
                 // Symbols chevrons mirror in RTL by themselves.
-                IconButton.filledTonal(
+                IconButton.filled(
                   key: const Key('photo_month_previous'),
                   icon: const Icon(Symbols.chevron_left_rounded),
                   tooltip: l10n.previousMonth,
@@ -525,7 +525,7 @@ class _MonthlyPhotoReportContentState
                     ],
                   ),
                 ),
-                IconButton.filledTonal(
+                IconButton.filled(
                   key: const Key('photo_month_next'),
                   icon: const Icon(Symbols.chevron_right_rounded),
                   tooltip: l10n.nextMonth,
