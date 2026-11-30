@@ -190,6 +190,163 @@ describe("paymob scenario matrix (fake HMAC, no real keys)", () => {
     assert.equal((await req(db)).paymentStatus, "paid");
   });
 
+  // TAS-586 (Grok review 3): Paymob's real refund shapes.
+  // A refund is a NEW child transaction reporting success: true, with
+  // has_parent_transaction and parent_transaction = the paid one.
+  it("a full refund child transaction unpays the request and releases its coverage", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3005})).outcome, "paid");
+    const child = {success: true, id: 5101, is_refund: true, has_parent_transaction: true,
+      parent_transaction: 3005};
+    assert.equal((await webhook(db, child)).outcome, "reversed_after_paid");
+    const r = await req(db);
+    assert.equal(r.paymentStatus, "refunded");
+    assert.equal(r.laterPaymobEvent.ofTransaction, "3005");
+    assert.equal(r.needsReview, true);
+    // Coverage released and the request no longer covers the period, so the
+    // M1 job does not lift the refund suspension and a new renewal can pay.
+    const cov = (await db.collection("subscription_coverage").doc(`${r.periodCode}_d1`).get()).data();
+    assert.equal(cov.status, "failed");
+    const logic = require(path.join(__dirname, "../lib/subscription_logic.js"));
+    assert.equal(logic.requestCoversPeriod(r, r.periodCode), false);
+    // The same child callback again is a duplicate (one suspension only).
+    assert.equal((await webhook(db, child)).outcome, "duplicate");
+  });
+
+  it("a refund callback on the original transaction (same id) is not a duplicate", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3006})).outcome, "paid");
+    const parent = {success: true, id: 3006, is_refunded: true, refunded_amount_cents: CENTS};
+    assert.equal((await webhook(db, parent)).outcome, "reversed_after_paid");
+    assert.equal((await req(db)).paymentStatus, "refunded");
+  });
+
+  // Grok review 4: the same refund reported twice, in both orders.
+  for (const order of ["child-then-parent", "parent-then-child"]) {
+    it(`a refund reported twice (${order}) unpays once and keeps the paid record`, async () => {
+      await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+      const payId = order === "child-then-parent" ? 3010 : 3011;
+      assert.equal((await webhook(db, {success: true, id: payId})).outcome, "paid");
+      const child = {success: true, id: payId + 2000, is_refund: true, has_parent_transaction: true,
+        parent_transaction: payId};
+      const parent = {success: true, id: payId, is_refunded: true, refunded_amount_cents: CENTS};
+      const [first, second] = order === "child-then-parent" ? [child, parent] : [parent, child];
+      assert.equal((await webhook(db, first)).outcome, "reversed_after_paid");
+      assert.equal((await webhook(db, second)).outcome, "already_reversed");
+      const r = await req(db);
+      assert.equal(r.paymentStatus, "refunded");
+      assert.equal(r.paymob.transactionId, String(payId), "the paying transaction is kept");
+      assert.equal(r.repeatedReversal.ofTransaction, String(payId));
+      // An approved (renewal) request is never paid again: a new renewal is.
+      await assert.rejects(jobs.quoteSubscriptionRequest(db, "ren1", AT), (e) => e.reason === "not_payable");
+    });
+  }
+
+  // TAS-609 (Grok review 5 point 3).
+  it("after a refund, a failed callback or a refused success keeps the refund record", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3020})).outcome, "paid");
+    assert.equal((await webhook(db, {success: true, id: 5120, is_refund: true, has_parent_transaction: true,
+      parent_transaction: 3020})).outcome, "reversed_after_paid");
+    assert.equal((await webhook(db, {success: false, id: 3021})).outcome, "ignored_after_reversal");
+    let r = await req(db);
+    assert.equal(r.paymentStatus, "refunded");
+    assert.equal(r.paymob.transactionId, "3020");
+    assert.equal(r.eventsAfterReversal[0].kind, "failed");
+    assert.equal(r.laterPaymobEvent.kind, "refund", "the reversal record is never overwritten");
+    assert.equal(r.reversal.ofTransaction, "3020");
+    // A success (any amount) on the still refunded request is not a payment of it.
+    assert.equal((await webhook(db, {success: true, id: 3022, amount_cents: 1})).outcome, "ignored_after_reversal");
+    r = await req(db);
+    assert.equal(r.paymentStatus, "refunded");
+    assert.equal(r.paymob.transactionId, "3020");
+    assert.equal(r.eventsAfterReversal[1].kind, "refused_success");
+    assert.equal(r.eventsAfterReversal[1].reason, "payment_after_reversal");
+    assert.equal(r.needsReview, true);
+    assert.equal(r.refusedAfterReversal, true);
+    const s = (await db.collection("paymob_superseded_payments").doc("3022").get()).data();
+    assert.equal(s.needs_refund, true);
+    // TAS-616 (#725 Grok minor points 1, 2, 4): the record has its real reason.
+    assert.equal(s.reason, "payment_after_reversal");
+    assert.equal((await db.collection("admin_alerts").doc("3022").get()).data().reason, "payment_after_reversal");
+  });
+
+  // TAS-609 (Grok review 6 point 3).
+  it("a second, different successful payment of a paid request is recorded for a refund", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3030})).outcome, "paid");
+    assert.equal((await webhook(db, {success: true, id: 3031})).outcome, "duplicate_payment");
+    const r = await req(db);
+    assert.equal(r.paymob.transactionId, "3030");
+    assert.equal(r.needsReview, true);
+    assert.equal(r.duplicatePayments[0].transactionId, "3031");
+    const ref = db.collection("paymob_superseded_payments").doc("3031");
+    assert.equal((await ref.get()).data().needs_refund, true);
+    // TAS-616 (#725 Grok minor points 1, 2, 4): its real reason, on the record and the alert.
+    assert.equal((await ref.get()).data().reason, "duplicate_payment");
+    assert.equal((await db.collection("admin_alerts").doc("3031").get()).data().reason, "duplicate_payment");
+    // The same payment replayed is still a duplicate event, not a new charge.
+    assert.equal((await webhook(db, {success: true, id: 3030})).outcome, "duplicate");
+  });
+
+  // TAS-616 (#725 Grok minor points 3, 4).
+  it("a retried refused payment re-sends a missed alert but never reopens a closed refund record", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3040})).outcome, "paid");
+    assert.equal((await webhook(db, {success: true, id: 3041})).outcome, "duplicate_payment");
+    const ref = db.collection("paymob_superseded_payments").doc("3041");
+    const alertRef = db.collection("admin_alerts").doc("3041");
+    // The alert got lost: the retry sends it again, with the recorded reason.
+    await alertRef.delete();
+    assert.equal((await webhook(db, {success: true, id: 3041})).outcome, "duplicate");
+    assert.equal((await alertRef.get()).data().reason, "duplicate_payment");
+    assert.equal((await ref.get()).data().needs_refund, true);
+    // Refunded by hand and closed: a later retry leaves it closed and sends nothing.
+    await ref.set({needs_refund: false}, {merge: true});
+    await alertRef.delete();
+    assert.equal((await webhook(db, {success: true, id: 3041})).outcome, "duplicate");
+    assert.equal((await ref.get()).data().needs_refund, false);
+    assert.equal((await alertRef.get()).exists, false);
+    assert.equal((await ref.get()).data().reason, "duplicate_payment");
+  });
+
+  it("a void child transaction unpays the request as voided", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3007})).outcome, "paid");
+    const child = {success: true, id: 5102, is_void: true, has_parent_transaction: true,
+      parent_transaction: {id: 3007}};
+    assert.equal((await webhook(db, child)).outcome, "reversed_after_paid");
+    assert.equal((await req(db)).paymentStatus, "voided");
+  });
+
+  it("a partial refund, or a refund of another payment, only flags the request", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 3008})).outcome, "paid");
+    const partial = {success: true, id: 5103, amount_cents: 100, is_refund: true,
+      has_parent_transaction: true, parent_transaction: 3008};
+    assert.equal((await webhook(db, partial)).outcome, "ignored_after_paid");
+    let r = await req(db);
+    assert.equal(r.paymentStatus, "paid");
+    assert.equal(r.laterPaymobEvent.partial, true);
+    const other = {success: true, id: 5104, is_refund: true, has_parent_transaction: true,
+      parent_transaction: 999999};
+    assert.equal((await webhook(db, other)).outcome, "ignored_after_paid");
+    r = await req(db);
+    assert.equal(r.paymentStatus, "paid");
+  });
+
+  it("paymobReversal reads the child and the parent shapes, and nothing else", () => {
+    assert.deepEqual(paymob.paymobReversal(sampleObj({id: 9, is_refund: true, has_parent_transaction: true,
+      parent_transaction: 8, amount_cents: 500})), {kind: "refund", parentTxId: "8", cents: 500});
+    assert.deepEqual(paymob.paymobReversal(sampleObj({id: 9, is_void: true, has_parent_transaction: true,
+      parent_transaction: {id: 7}})), {kind: "void", parentTxId: "7", cents: CENTS});
+    assert.deepEqual(paymob.paymobReversal(sampleObj({id: 6, is_refunded: true, refunded_amount_cents: 300})),
+      {kind: "refund", parentTxId: "6", cents: 300});
+    assert.equal(paymob.paymobReversal(sampleObj({id: 5})), null);
+    // A child without is_refund / is_void (e.g. a capture) is not a reversal.
+    assert.equal(paymob.paymobReversal(sampleObj({id: 4, has_parent_transaction: true, parent_transaction: 3})), null);
+  });
+
   it("void of a still-pending transaction marks the request failed", async () => {
     await jobs.quoteSubscriptionRequest(db, "ren1", AT);
     const result = await webhook(db, {success: true, is_voided: true, id: 4003});

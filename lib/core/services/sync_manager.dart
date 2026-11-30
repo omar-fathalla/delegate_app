@@ -50,12 +50,26 @@ const int kPhotoSyncMaxAttempts = 5;
 /// True when retrying will not help (rules refused, bad data), so the
 /// attempt counts toward [kPhotoSyncMaxAttempts].
 bool photoSyncErrorCounts(Object error) {
-  const refusals = {'permission-denied', 'invalid-argument', 'failed-precondition', 'not-found'};
+  // TAS-554 review: Storage refuses an upload with `unauthorized`
+  // (Firestore says `permission-denied`); both are final.
+  const refusals = {
+    'permission-denied',
+    'unauthorized',
+    'invalid-argument',
+    'failed-precondition',
+    'not-found',
+  };
   if (error is FirebaseException) return refusals.contains(error.code);
   // TAS-554: uploadPhoto turns a FirebaseException into a failure; before,
   // the code was lost and a refused row retried forever.
   if (error is CodedServerFailure) return refusals.contains(error.code);
   return false;
+}
+
+/// TAS-629: true while the online try that saved [row] still holds it.
+bool photoRowClaimed(Map<String, dynamic> row, DateTime now) {
+  final until = row['claimedUntilMs'] as int?;
+  return until != null && until > now.millisecondsSinceEpoch;
 }
 
 /// TAS-537: when a queued photo was taken. Rows saved before the capture
@@ -89,6 +103,11 @@ class SyncManager {
   /// stored before their first try. Overridable in tests.
   final String Function() _newPhotoId;
 
+  /// TAS-629: the Workmanager sync runs in its own isolate, with its own
+  /// upload map, so it skips rows the online try still holds
+  /// (`claimedUntilMs`). The foreground sync shares the map with that try.
+  final bool _isBackground;
+
   SyncManager({
     required this.offlineDataSource,
     required this.remoteDataSource,
@@ -96,7 +115,8 @@ class SyncManager {
     Set<String> Function()? selfIds,
     String Function()? newPhotoId,
   })  : _selfIds = selfIds ?? DelegateIdentity.selfIds,
-        _newPhotoId = newPhotoId ?? newCapturedPhotoId {
+        _newPhotoId = newPhotoId ?? newCapturedPhotoId,
+        _isBackground = isBackground {
     refreshPendingCount();
 
     if (!isBackground) {
@@ -144,6 +164,7 @@ class SyncManager {
       // already failed too often (they wait for «إعادة المحاولة»).
       final pendingPhotos = (await _mine())
           .where((r) => _attempts(r) < kPhotoSyncMaxAttempts)
+          .where((r) => !_isBackground || !photoRowClaimed(r, DateTime.now()))
           .toList();
 
       if (pendingPhotos.isEmpty) {
@@ -184,6 +205,16 @@ class SyncManager {
               ? stored
               : await offlineDataSource.ensurePhotoId(id, _newPhotoId());
 
+          // TAS-641 review: hold the row while this sync uploads it. Today
+          // only the background (Workmanager) sync honours the claim; the
+          // foreground sync does not read it yet (TAS-643).
+          try {
+            await offlineDataSource.claimRow(
+              id,
+              DateTime.now().add(kPhotoOnlineClaim).millisecondsSinceEpoch,
+            );
+          } catch (_) {}
+
           // Attempt to upload with strict timeout
           await remoteDataSource.uploadPhoto(
             organizationUID: photoData['organizationUID'],
@@ -223,6 +254,11 @@ class SyncManager {
           try {
             await offlineDataSource.recordFailure(id, '$e', countAttempt: photoSyncErrorCounts(e));
           } catch (_) {}
+          // TAS-641 review: the network is too weak for this photo; its
+          // upload keeps running. Starting the next one now would only add a
+          // second upload on the same link: stop this run, the next run (or
+          // the network coming back) carries on.
+          if (e is TimeoutException) break;
         }
       }
     } catch (e) {

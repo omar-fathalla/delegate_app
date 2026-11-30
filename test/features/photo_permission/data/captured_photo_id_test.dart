@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -122,7 +123,7 @@ void main() {
     });
 
     test(
-      'object-not-found (first try) or any read error: false, upload as usual',
+      'object-not-found (first try) or unauthorized: false, upload as usual',
       () async {
         when(() => ref.getMetadata()).thenThrow(
           FirebaseException(
@@ -137,6 +138,38 @@ void main() {
         expect(await capturedPhotoObjectUploaded(ref, 'del-1'), isFalse);
       },
     );
+
+    // TAS-641 review: a read that may hide an existing object ends the try
+    // (canceled, not counted) instead of uploading over it.
+    Matcher canceled() => throwsA(
+      isA<FirebaseException>().having((e) => e.code, 'code', 'canceled'),
+    );
+
+    test('network error on the read: canceled, not "not there"', () async {
+      for (final code in ['retry-limit-exceeded', 'unknown']) {
+        when(
+          () => ref.getMetadata(),
+        ).thenThrow(FirebaseException(plugin: 'firebase_storage', code: code));
+        await expectLater(
+          capturedPhotoObjectUploaded(ref, 'del-1'),
+          canceled(),
+        );
+      }
+    });
+
+    test('a read that never answers: canceled after the cap', () async {
+      when(
+        () => ref.getMetadata(),
+      ).thenAnswer((_) => Completer<FullMetadata>().future);
+      await expectLater(
+        capturedPhotoObjectUploaded(
+          ref,
+          'del-1',
+          metadataCap: const Duration(milliseconds: 20),
+        ),
+        canceled(),
+      );
+    });
   });
 }
 

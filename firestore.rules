@@ -3573,9 +3573,17 @@ service cloud.firestore {
 
       // MED-2: the auditDelegateRequestOrgs stamp is server-only. Clients
       // (including HR and org-admin) cannot flip failed -> ok.
+      // Server-only keys a client may never create or change: the
+      // orgCompanyCheck stamp, and (TAS-586) the Paymob auto-approval and
+      // refund-suspension marks (a forged autoApprovedBy would let the
+      // follow-ups write a Paymob subscription on a company_deduction one).
       function orgCompanyCheckKeys() {
         return ['orgCompanyCheck', 'orgCompanyCheckReason',
-          'orgCompanyCheckMissing', 'orgCompanyCheckAt'];
+          'orgCompanyCheckMissing', 'orgCompanyCheckAt',
+          'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
+          'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
+          'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
+          'refusedAfterReversal', 'duplicatePayments'];
       }
 
       function orgCompanyCheckKeysLocked() {
@@ -4233,6 +4241,21 @@ service cloud.firestore {
 
     match /admin_alerts/{alertId} {
       allow read: if isSuperAdmin() || isTechnicalSupport();
+      allow create, update, delete: if false;
+    }
+
+    // TAS-591: the company's Paymob payment history. Owned by the company, so
+    // any supervisor / company admin / HR of that company reads it, whoever
+    // paid. Role and company come from the ID-token claims only (TAS-23): the
+    // users doc is not proof. A list must filter companyUID == the caller's
+    // claim. Written by the Admin SDK only (payment_history.ts).
+    match /company_payment_history/{entryId} {
+      allow read: if signedIn() && (
+        rawClaim('role') in superAdminRoleList()
+        || rawClaim('role') in techRoleList()
+        || ((rawClaim('role') in companyAdminRoles() || rawClaim('role') in hrRoles())
+          && rawClaim('companyId') != ''
+          && rawClaim('companyId') == resource.data.companyUID));
       allow create, update, delete: if false;
     }
 

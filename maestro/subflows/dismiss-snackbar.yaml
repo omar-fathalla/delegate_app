@@ -1,0 +1,15 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-611: snackbars stay until closed (TAS-593), so a journey that shows one
+# checks its text, closes it with its own × (stable id, not the «إغلاق» text
+# that dialogs and sheets also use), and waits until it is gone. Otherwise it
+# covers the buttons at the bottom, or a later `visible:` matches an old one.
+# Pass the message (a regex) as MESSAGE.
+- extendedWaitUntil:
+    visible: ${MESSAGE}
+    timeout: 60000
+- tapOn:
+    id: "tashil_snackbar_close"
+- extendedWaitUntil:
+    notVisible: ${MESSAGE}
+    timeout: 10000

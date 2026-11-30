@@ -38,6 +38,11 @@ class _FakeQueue extends PhotoOfflineDataSource {
   @override
   Future<void> deletePendingPhoto(int id) async => rows.removeWhere((r) => r['id'] == id);
 
+  final claims = <int, int>{};
+
+  @override
+  Future<void> claimRow(int id, int untilMs) async => claims[id] = untilMs;
+
   @override
   Future<String> ensurePhotoId(int id, String candidate) async {
     final r = rows.firstWhere((r) => r['id'] == id);
@@ -339,6 +344,10 @@ void main() {
     test('a coded refusal counts; a plain or network failure does not', () {
       expect(photoSyncErrorCounts(const CodedServerFailure('m', 'permission-denied')), isTrue);
       expect(photoSyncErrorCounts(const CodedServerFailure('m', 'unavailable')), isFalse);
+      // TAS-554 review (minor 2): Storage's refusal code counts too.
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'unauthorized')), isTrue);
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'unauthenticated')), isFalse);
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'retry-limit-exceeded')), isFalse);
       expect(photoSyncErrorCounts(const ServerFailure('m')), isFalse);
     });
 
@@ -382,16 +391,141 @@ void main() {
     final v2 = PhotoOfflineDataSource.upgradeStatements(2).take(4).toList();
     expect(v2.every((s) => s.startsWith('ALTER TABLE pending_photos ADD COLUMN')), isTrue);
     expect(v2.join(), allOf(contains('capturedAtMs'), contains('watermarkFailed'), contains('attempts'), contains('lastError')));
-    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(7));
-    expect(PhotoOfflineDataSource.upgradeStatements(4), isEmpty);
+    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(8));
+    expect(PhotoOfflineDataSource.upgradeStatements(5), isEmpty);
   });
 
-  // TAS-554: v3 -> v4 adds the photo's fixed id, nothing else.
-  test('queue migration v3 -> v4 adds photoId only', () {
-    expect(PhotoOfflineDataSource.upgradeStatements(3),
-        ['ALTER TABLE pending_photos ADD COLUMN photoId TEXT']);
-    expect(PhotoOfflineDataSource.upgradeStatements(2), hasLength(5));
-    expect(PhotoOfflineDataSource.schemaVersion, 4);
+  // TAS-554: v3 -> v4 adds the photo's fixed id.
+  test('queue migration v3 -> v4 adds photoId first', () {
+    expect(PhotoOfflineDataSource.upgradeStatements(3).first,
+        'ALTER TABLE pending_photos ADD COLUMN photoId TEXT');
+    expect(PhotoOfflineDataSource.upgradeStatements(2), hasLength(6));
+  });
+
+  // TAS-629: v4 -> v5 adds the online try's claim, nothing else.
+  test('queue migration v4 -> v5 adds claimedUntilMs only', () {
+    expect(PhotoOfflineDataSource.upgradeStatements(4),
+        ['ALTER TABLE pending_photos ADD COLUMN claimedUntilMs INTEGER']);
+    expect(PhotoOfflineDataSource.upgradeStatements(3), hasLength(2));
+    expect(PhotoOfflineDataSource.schemaVersion, 5);
+  });
+
+  // TAS-629: the background sync (own isolate) leaves a row alone while the
+  // online try that saved it may still run; the foreground sync does not.
+  group('claimed rows (TAS-629)', () {
+    final sent = <String>[];
+    void record() => when(() => remote.uploadPhoto(
+          organizationUID: any(named: 'organizationUID'),
+          companyUID: any(named: 'companyUID'),
+          companyName: any(named: 'companyName'),
+          companyCode: any(named: 'companyCode'),
+          permissionId: any(named: 'permissionId'),
+          branchId: any(named: 'branchId'),
+          branchName: any(named: 'branchName'),
+          delegateUID: any(named: 'delegateUID'),
+          delegateName: any(named: 'delegateName'),
+          imageFile: any(named: 'imageFile'),
+          comment: any(named: 'comment'),
+          latitude: any(named: 'latitude'),
+          longitude: any(named: 'longitude'),
+          capturedAt: any(named: 'capturedAt'),
+          watermarkFailed: any(named: 'watermarkFailed'),
+          photoId: any(named: 'photoId'),
+        )).thenAnswer((inv) async {
+          sent.add(inv.namedArguments[#photoId] as String);
+          return _FakePhoto();
+        });
+    setUp(sent.clear);
+
+    Map<String, dynamic> claimed(int id, String photoId, Duration left) => {
+          ...row(id, 'del-1'),
+          'photoId': photoId,
+          'claimedUntilMs': DateTime.now().add(left).millisecondsSinceEpoch,
+        };
+
+    test('background skips a claimed row and uploads an expired one', () async {
+      queue.rows.addAll([
+        claimed(1, 'held', const Duration(minutes: 5)),
+        claimed(2, 'expired', const Duration(minutes: -1)),
+      ]);
+      record();
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(sent, ['expired']);
+      expect(queue.rows.map((r) => r['photoId']), ['held']);
+    });
+
+    test('foreground uploads a claimed row (it shares the upload map)', () async {
+      queue.rows.add(claimed(1, 'held', const Duration(minutes: 5)));
+      record();
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote,
+          selfIds: () => {'del-1'});
+      await sync.syncPendingPhotos();
+      expect(sent, ['held']);
+    });
+
+    // TAS-631 / TAS-629: a stuck upload ends with `canceled`; that is the
+    // network, not a refusal, so it never pushes the row to «فشلت».
+    test('canceled (stuck upload ended) does not count', () {
+      expect(photoSyncErrorCounts(FirebaseException(plugin: 'firebase_storage', code: 'canceled')),
+          isFalse);
+      expect(photoSyncErrorCounts(const CodedServerFailure('m', 'canceled')), isFalse);
+    });
+
+    // TAS-641 review: a sync holds the row it uploads, and stops the run
+    // after a timeout instead of starting more uploads on a weak link.
+    test('the sync claims a row before uploading it', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      final before = DateTime.now().millisecondsSinceEpoch;
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(queue.claims[1], greaterThan(before + kPhotoPutMaxDuration.inMilliseconds));
+    });
+
+    test('a timeout stops the run; the next photo waits for the next run', () async {
+      queue.rows.addAll([
+        {...row(1, 'del-1'), 'photoId': 'slow'},
+        {...row(2, 'del-1'), 'photoId': 'next'},
+      ]);
+      when(() => remote.uploadPhoto(
+            organizationUID: any(named: 'organizationUID'),
+            companyUID: any(named: 'companyUID'),
+            companyName: any(named: 'companyName'),
+            companyCode: any(named: 'companyCode'),
+            permissionId: any(named: 'permissionId'),
+            branchId: any(named: 'branchId'),
+            branchName: any(named: 'branchName'),
+            delegateUID: any(named: 'delegateUID'),
+            delegateName: any(named: 'delegateName'),
+            imageFile: any(named: 'imageFile'),
+            comment: any(named: 'comment'),
+            latitude: any(named: 'latitude'),
+            longitude: any(named: 'longitude'),
+            capturedAt: any(named: 'capturedAt'),
+            watermarkFailed: any(named: 'watermarkFailed'),
+            photoId: any(named: 'photoId'),
+          )).thenAnswer((inv) {
+        sent.add(inv.namedArguments[#photoId] as String);
+        return Completer<CapturedPhotoModel>().future;
+      });
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(sent, ['slow'], reason: 'the run stopped after the first timeout');
+      expect(queue.failures[1], isNull, reason: 'a timeout is not counted');
+      expect(queue.rows, hasLength(2));
+    }, timeout: const Timeout(Duration(seconds: 40)));
+
+    test('photoRowClaimed', () {
+      final now = DateTime.utc(2026, 11, 30, 2);
+      expect(photoRowClaimed({'claimedUntilMs': now.millisecondsSinceEpoch + 1}, now), isTrue);
+      expect(photoRowClaimed({'claimedUntilMs': now.millisecondsSinceEpoch}, now), isFalse);
+      expect(photoRowClaimed({'claimedUntilMs': null}, now), isFalse);
+      expect(photoRowClaimed({}, now), isFalse);
+    });
   });
 }
 

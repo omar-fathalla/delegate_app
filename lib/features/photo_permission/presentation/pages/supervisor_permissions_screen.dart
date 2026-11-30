@@ -813,9 +813,16 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => DelegateCameraCaptureScreen(
-                                      delegate: widget.supervisorDelegate,
-                                      initialPermission: permission,
+                                    // TAS-613: the new route is not under this
+                                    // page's provider. A new bloc, not .value:
+                                    // the capture screen loads its own list into
+                                    // it, which would change the list behind.
+                                    builder: (_) => BlocProvider(
+                                      create: (_) => di.sl<PhotoPermissionBloc>(),
+                                      child: DelegateCameraCaptureScreen(
+                                        delegate: widget.supervisorDelegate,
+                                        initialPermission: permission,
+                                      ),
                                     ),
                                   ),
                                 );

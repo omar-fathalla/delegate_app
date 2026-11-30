@@ -22,6 +22,18 @@
  * It refuses to run if onLeaveRequestDecided / onUnbindRequestDecided are not
  * deployed on tashil-dev (the journey would then pass without the server).
  *
+ * TAS-634:
+ * - Fake Company Alpha is linked to the «فتح الله (تجريبي)» chain (TAS-487),
+ *   so autoLinkOnDelegateWrite keeps a second copy of the journey delegate
+ *   under that chain (organizations/<chain>/companies/seed-fake-co-alpha/...)
+ *   and the app hides «طلب حذف» on purpose. The seed resets the status and
+ *   binding fields of every copy with the same uid, not only the
+ *   seed-fake-hr-org one.
+ * - The journey delegate is journey-only: sweeps must not add leave requests
+ *   to it. An APPROVED leave of another run that overlaps the journey's dates
+ *   would make _leaveOverlapGate refuse the approval, so the seed stops and
+ *   prints its id instead of deleting someone else's fake data.
+ *
  *   node scripts/seed-supervisor-journey-data.js --project tashil-dev --apply
  *   node scripts/seed-supervisor-journey-data.js --project tashil-dev --check <runStartMs>
  *     (after the journey: the 4 decision notifications exist and are newer
@@ -132,6 +144,31 @@ async function main() {
     createdAt: t.createdAt ?? dayAt(-30, 10),
   });
   console.log(`delegate ${DEL}`);
+
+  // TAS-634: the autolink copies under the company's other chains.
+  const copies = await db.collectionGroup("delegates").where("uid", "==", DEL).get();
+  for (const doc of copies.docs) {
+    if (doc.ref.path === `${company}/delegates/${DEL}`) continue;
+    await doc.ref.update({
+      status: "active", isActive: true,
+      boundDeviceId: "seed-fake-tas414-device-a", boundDeviceModel: "Fake Phone A",
+    });
+    console.log(`copy ${doc.ref.path} reset`);
+  }
+
+  // TAS-634: an approved leave of another run overlapping the journey dates
+  // blocks the approval in journey 4 (_leaveOverlapGate).
+  const from = dayAt(3, 0).toMillis();
+  const to = dayAt(3 + (LEAVES.length - 1) * 4, 23).toMillis();
+  const others = (await db.collection("leave_requests").where("delegateUid", "==", DEL).get())
+    .docs.filter((d) => !LEAVES.includes(d.id) && d.get("status") === "approved" &&
+      (d.get("startDate")?.toMillis?.() ?? 0) <= to &&
+      (d.get("endDate")?.toMillis?.() ?? d.get("startDate")?.toMillis?.() ?? 0) >= from);
+  if (others.length) {
+    throw new Error(`approved leave(s) of another run overlap the journey dates on ${DEL}: ` +
+      `${others.map((d) => d.id).join(", ")}. Move them to another delegate or ` +
+      "another date (journey-only delegate, TAS-634).");
+  }
 
   const who = {
     delegateUid: DEL, delegateName: DEL_NAME, delegatePhone: "01000041401",

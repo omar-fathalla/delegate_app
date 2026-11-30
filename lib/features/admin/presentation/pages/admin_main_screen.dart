@@ -45,6 +45,7 @@ import 'package:delegate_app/features/marketing_search/presentation/pages/market
 import 'package:delegate_app/features/marketing/presentation/pages/branches_marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/branch_home_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
+import 'package:delegate_app/features/admin/presentation/pages/company_payment_history_page.dart';
 import 'package:delegate_app/features/admin/presentation/pages/subscription_renewal_screen.dart';
 import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -255,6 +256,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => SubscriptionRenewalScreen(supervisor: widget.delegate),
+          ),
+        );
+        break;
+      case 'company_payment_history':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CompanyPaymentHistoryPage(
+              companyUID: widget.delegate.companyUID,
+              companyName: widget.delegate.companyName,
+            ),
           ),
         );
         break;
@@ -809,6 +820,15 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                 value: 'delegate_renewal',
                 icon: Icons.autorenew_rounded,
                 title: SubscriptionRenewalScreen.title,
+              ),
+            if (canCreateSubscriptionRenewal(
+              role: widget.delegate.role,
+              companyUID: widget.delegate.companyUID,
+            ))
+              buildPopupItem(
+                value: 'company_payment_history',
+                icon: Icons.history_rounded,
+                title: CompanyPaymentHistoryPage.title,
               ),
             if (isSuperAdmin) ...[
               buildPopupItem(

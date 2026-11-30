@@ -33,6 +33,7 @@ import {CHECKOUT_IN_PROGRESS_SECONDS, isAwaitingPaymentExpired, payScopeDecision
 import {verifyTransactionPostHmac} from "./paymob_hmac";
 import {notifyPaymobSupersededPaymentRefund, PaymobMessaging} from "./paymob_superseded_alert";
 import {claimBackedCaller} from "./staff_claims";
+import {recordCheckoutAttempt, recordStaleAttemptTransaction} from "./payment_history";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
@@ -461,7 +462,9 @@ export const createSubscriptionCheckout = functions
     }
     let quote;
     try {
-      quote = await quoteSubscriptionRequest(db, requestId, new Date());
+      // TAS-588: quoted at `now`, stored on the attempt as quotedAt, so the
+      // webhook re-checks the very same quote (not the payment time's).
+      quote = await quoteSubscriptionRequest(db, requestId, now);
     } catch (e) {
       const reason = e instanceof QuoteError ? e.reason : "quote_failed";
       fail("failed-precondition", reason, quoteErrorMessage(reason));
@@ -498,15 +501,31 @@ export const createSubscriptionCheckout = functions
       specialReference,
       intentionId: intention.id,
       amountCents: intention.amountCents,
+      // TAS-588 (Grok point 3): what this attempt charged for.
+      periodCode: quote.periodCode,
+      remainingMonths: quote.remainingMonths,
+      items: quote.items.map((i) => ({uid: i.uid, fee: i.fee})),
+      quotedAt: admin.firestore.Timestamp.fromDate(now),
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     };
-    await Promise.all([
-      snap.ref.update({
+    // TAS-591: one transaction reads the request, points paymobCheckout at
+    // the new attempt, writes the attempt doc, and writes the company history
+    // (new attempt pending, the previous open one replaced). Two concurrent
+    // checkouts therefore cannot both "replace" the same older attempt.
+    await recordCheckoutAttempt(db, {
+      requestId,
+      attemptId,
+      callerUid: context.auth!.uid,
+      amountCents: intention.amountCents,
+      remainingMonths: quote.remainingMonths,
+      periodCode: quote.periodCode,
+      now,
+      requestUpdate: {
         paymobCheckout: attemptPayload,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      }),
-      snap.ref.collection(CHECKOUT_ATTEMPTS).doc(attemptId).set(attemptPayload),
-    ]);
+      },
+      attemptDoc: {path: CHECKOUT_ATTEMPTS, data: attemptPayload},
+    });
     return {
       checkoutUrl: intention.checkoutUrl,
       publicKey: intention.publicKey,
@@ -638,24 +657,54 @@ async function recordSupersededPayment(
     organizationUID: string;
     companyName?: string;
     messaging?: PaymobMessaging;
+    /** TAS-588: why the paid money is refused (superseded when absent). */
+    reason?: string;
+    /**
+     * TAS-616 (#725 Grok minor point 3): the record was written inside the
+     * payment transaction; only the alert is sent and the details added,
+     * so a record already closed (needs_refund false) is not reopened.
+     */
+    recordWritten?: boolean;
   },
 ): Promise<void> {
   const companyName = str(p.companyName);
-  await db.collection(SUPERSEDED_PAYMENTS).doc(p.txId).set({
-    requestId: p.requestId,
-    attemptId: p.attemptId,
-    paymobTransactionId: p.txId,
-    paymobOrderId: p.paymobOrderId,
+  const ref = db.collection(SUPERSEDED_PAYMENTS).doc(p.txId);
+  const details = {
     paymobReference: p.paymobRef,
-    amountCents: p.amountCents,
-    currency: p.currency,
-    needs_refund: true,
-    companyUID: p.companyUID,
-    organizationUID: p.organizationUID,
     ...(companyName ? {companyName} : {}),
-    paidAt: admin.firestore.Timestamp.fromDate(p.paidAt),
-    receivedAt: admin.firestore.FieldValue.serverTimestamp(),
-  }, {merge: true});
+  };
+  // TAS-588 (#725 Grok minor point 1, the stale-attempt path): a retried
+  // webhook finds the record already there and only adds its details; it
+  // never sets needs_refund back to true on a record already closed, and a
+  // closed record gets no alert.
+  const closed = await db.runTransaction(async (tx) => {
+    const snap = p.recordWritten ? null : await tx.get(ref);
+    if (p.recordWritten || snap?.exists) {
+      tx.set(ref, details, {merge: true});
+      return p.recordWritten ? false : snap?.get("needs_refund") === false;
+    }
+    tx.set(ref, {
+      requestId: p.requestId,
+      attemptId: p.attemptId,
+      paymobTransactionId: p.txId,
+      paymobOrderId: p.paymobOrderId,
+      amountCents: p.amountCents,
+      currency: p.currency,
+      needs_refund: true,
+      reason: str(p.reason) || "superseded",
+      companyUID: p.companyUID,
+      organizationUID: p.organizationUID,
+      ...details,
+      paidAt: admin.firestore.Timestamp.fromDate(p.paidAt),
+      receivedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return false;
+  });
+  if (closed) {
+    console.log(JSON.stringify({event: "paymob_superseded_payment_closed", requestId: p.requestId,
+      txId: p.txId}));
+    return;
+  }
   await notifyPaymobSupersededPaymentRefund(db, {
     requestId: p.requestId,
     attemptId: p.attemptId,
@@ -666,6 +715,7 @@ async function recordSupersededPayment(
     organizationUID: p.organizationUID,
     companyName: p.companyName,
     messaging: p.messaging,
+    reason: p.reason,
   });
   console.log(JSON.stringify({
     event: "paymob_superseded_payment",
@@ -673,6 +723,7 @@ async function recordSupersededPayment(
     attemptId: p.attemptId,
     txId: p.txId,
     needs_refund: true,
+    ...(p.recordWritten ? {recordWritten: true} : {}),
   }));
 }
 
@@ -774,9 +825,13 @@ export async function handlePaymobWebhook(opts: {
   const order = (opts.obj.order && typeof opts.obj.order === "object")
     ? opts.obj.order as Record<string, unknown>
     : {};
-  const isVoided = boolFlag(opts.obj.is_voided);
-  const isRefunded = boolFlag(opts.obj.is_refunded);
-  const success = boolFlag(opts.obj.success) && !isVoided && !isRefunded;
+  // TAS-586 (Grok review 3): a Paymob refund / void is a NEW child
+  // transaction (is_refund / is_void, has_parent_transaction,
+  // parent_transaction) that reports success: true. It is never a success.
+  const reversal = paymobReversal(opts.obj);
+  const isVoided = reversal?.kind === "void";
+  const isRefunded = reversal?.kind === "refund";
+  const success = boolFlag(opts.obj.success) && !reversal;
   const amountCents = Number(opts.obj.amount_cents);
   const currency = str(opts.obj.currency) || "EGP";
   const paidAt = opts.now || new Date();
@@ -792,9 +847,32 @@ export async function handlePaymobWebhook(opts: {
     paidAt,
     messaging: opts.messaging,
   });
+  // A refund of a superseded payment closes its refund alert instead.
+  if (reversal) await closeSupersededRefund(opts.db, reversal.parentTxId, reversal.kind, txId);
+  if (route === "superseded_needs_refund" || route === "ignored_stale_attempt") {
+    // TAS-591: the outcome belongs to the old attempt's history entry.
+    await recordStaleAttemptTransaction(opts.db, {
+      requestId,
+      attemptId: webhookAttemptId,
+      event: {
+        kind: "transaction",
+        txId,
+        orderId: idStr(order.id),
+        success,
+        superseded: success,
+        isRefunded,
+        isVoided,
+        ...(reversal ? {reversalCents: reversal.cents, cumulativeReversal: reversal.parentTxId === txId} : {}),
+        amountCents: Number.isFinite(amountCents) ? amountCents : 0,
+        currency,
+        at: paidAt,
+      },
+    });
+  }
   if (route !== "apply") return {status: 200, outcome: route};
   const outcome = await applyVerifiedSubscriptionPayment(opts.db, {
     requestId,
+    attemptId: webhookAttemptId,
     paymobTransactionId: txId,
     paymobOrderId: idStr(order.id),
     success,
@@ -803,8 +881,82 @@ export async function handlePaymobWebhook(opts: {
     paidAt,
     isVoided,
     isRefunded,
+    ...(reversal ? {reversalOf: reversal.parentTxId, reversalCents: reversal.cents} : {}),
   });
+  // Money taken that pays nothing gets the superseded refund record and
+  // alert, with its reason:
+  // - TAS-588: refused after the charge (amount / period mismatch, already
+  //   covered, delegates changed). The record itself is written inside the
+  //   payment transaction; a retried webhook ("duplicate") re-sends a missed alert.
+  // - TAS-609: a second payment of a paid request, a payment of a refunded one.
+  //   All three write the record inside the transaction (TAS-616, #725 Grok
+  //   minor point 1); here only the alert goes out, and a retry never reopens
+  //   a record already closed (point 3).
+  const refusedSuccess = success && (outcome === "rejected" || outcome === "duplicate_payment" ||
+    outcome === "ignored_after_reversal");
+  const refundRecord = (refusedSuccess || (outcome === "duplicate" && success))
+    ? await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get() : null;
+  if (refundRecord?.exists && refundRecord.get("needs_refund") !== false) {
+    const reqSnap = await opts.db.collection("delegate_requests").doc(requestId).get();
+    const data = (reqSnap.data() || {}) as Record<string, unknown>;
+    await recordSupersededPayment(opts.db, {
+      txId, requestId, attemptId: webhookAttemptId, paymobRef, paymobOrderId: idStr(order.id),
+      amountCents: Number.isFinite(amountCents) ? amountCents : 0, currency, paidAt,
+      companyUID: str(data.companyUID) || str(data.companyId),
+      organizationUID: str(data.organizationUID) || str(data.organizationId),
+      companyName: await resolveCompanyNameFromRequest(opts.db, data),
+      messaging: opts.messaging,
+      // The reason recorded with the payment (a retried webhook's quote may
+      // have cleared paymentError on the request).
+      reason: str(refundRecord.get("reason")) || str(data.paymentError) || "rejected",
+      recordWritten: true,
+    });
+  }
   return {status: 200, outcome};
+}
+
+/**
+ * TAS-586: the refund / void a verified callback reports, or null.
+ * - child transaction: is_refund / is_void with has_parent_transaction;
+ *   parent_transaction is the reversed payment (an id or {id}).
+ * - callback on the original transaction: is_refunded / is_voided; the
+ *   reversed payment is this one, refunded_amount_cents the amount.
+ */
+export function paymobReversal(obj: Record<string, unknown>):
+  {kind: "refund" | "void"; parentTxId: string; cents: number} | null {
+  const cents = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const isRefundChild = boolFlag(obj.is_refund);
+  const isVoidChild = boolFlag(obj.is_void);
+  if ((isRefundChild || isVoidChild) && boolFlag(obj.has_parent_transaction)) {
+    const parent = obj.parent_transaction;
+    const parentTxId = idStr(parent) ||
+      (parent && typeof parent === "object" ? idStr((parent as Record<string, unknown>).id) : "");
+    return {kind: isVoidChild ? "void" : "refund", parentTxId, cents: cents(obj.amount_cents)};
+  }
+  if (boolFlag(obj.is_voided)) return {kind: "void", parentTxId: idStr(obj.id), cents: cents(obj.amount_cents)};
+  if (boolFlag(obj.is_refunded)) {
+    const refunded = obj.refunded_amount_cents;
+    return {kind: "refund", parentTxId: idStr(obj.id),
+      cents: refunded === undefined || refunded === null ? cents(obj.amount_cents) : cents(refunded)};
+  }
+  return null;
+}
+
+/** A superseded payment that Paymob refunded no longer needs a refund. */
+async function closeSupersededRefund(
+  db: admin.firestore.Firestore, parentTxId: string, kind: string, reversalTxId: string,
+): Promise<void> {
+  if (!parentTxId) return;
+  const ref = db.collection(SUPERSEDED_PAYMENTS).doc(parentTxId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.get("needs_refund") !== true) return;
+  await ref.update({
+    needs_refund: false,
+    refundedBy: {transactionId: reversalTxId, kind, at: admin.firestore.FieldValue.serverTimestamp()},
+  });
 }
 
 export const paymobSubscriptionWebhook = functions

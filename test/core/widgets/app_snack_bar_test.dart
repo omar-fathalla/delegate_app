@@ -1,4 +1,5 @@
 import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,9 +42,15 @@ void main() {
       final icons = t.widgetList<Icon>(
         find.descendant(of: find.byType(SnackBar), matching: find.byType(Icon)),
       );
-      expect(icons.map((i) => i.icon), [Icons.close]);
+      expect(icons.map((i) => i.icon), [Icons.close_rounded]);
       expect(bar.persist, isTrue);
-      expect(bar.showCloseIcon, isTrue);
+      // TAS-611: our own × with a stable id, not SnackBar.showCloseIcon.
+      expect(bar.showCloseIcon, isNot(isTrue));
+      await t.pumpAndSettle();
+      expect(
+        find.bySemanticsIdentifier(kTashilSnackBarCloseId),
+        findsOneWidget,
+      );
     });
   }
 
