@@ -14,7 +14,7 @@ import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
-    show newCapturedPhotoId, kPhotoPutMaxDuration;
+    show newCapturedPhotoId, kPhotoOnlineClaim;
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/models/photo_permission_model.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
@@ -40,9 +40,6 @@ part 'photo_permission_state.dart';
 /// says it is saved and will upload later (the try keeps running).
 const Duration kPhotoOnlineTryTimeout = Duration(seconds: 20);
 
-/// TAS-629: how long a row saved before its online try stays out of the
-/// background sync: the longest upload ([kPhotoPutMaxDuration]) + margin.
-const Duration kPhotoOnlineClaim = Duration(minutes: 6);
 
 class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionState> {
   static final Map<String, List<PhotoPermission>> _permissionsCache = {};
@@ -568,6 +565,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     // The last problem number, for the delegate to give support.
     String? lastProblemCode;
 
+    bool onlineTimedOut = false;
     for (int i = 0; i < total; i++) {
       final shot = event.shots[i];
       final file = shot.file;
@@ -626,6 +624,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           'capturedAtMs': shot.capturedAt.millisecondsSinceEpoch,
           'watermarkFailed': shot.watermarkFailed ? 1 : 0,
           'photoId': photoId,
+          // TAS-641 review: every row of a connected batch is claimed, also
+          // the ones that skip the online try, so the background sync stays
+          // off them while the foreground uploads them.
           if (isConnected) 'claimedUntilMs': now + kPhotoOnlineClaim.inMilliseconds,
         });
       } catch (e, st) {
@@ -635,13 +636,17 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       }
 
       bool photoUploaded = false;
-      if (isConnected) {
+      // TAS-641: after one photo's try timed out, the network is too weak;
+      // the rest of the batch goes straight to the queue (the foreground
+      // sync uploads them one by one) instead of all uploading at once.
+      if (isConnected && !onlineTimedOut) {
         // Future.sync: a use case that throws at once lands in the catch.
         final upload = Future.sync(() => uploadCapturedPhoto(params));
         try {
           final result = await upload.timeout(_onlineTryTimeout);
           photoUploaded = result.isRight();
         } on TimeoutException {
+          onlineTimedOut = true;
           // TAS-629: stop waiting; the photo is in the queue. If this try
           // still succeeds later, it removes its own row.
           final id = rowId;

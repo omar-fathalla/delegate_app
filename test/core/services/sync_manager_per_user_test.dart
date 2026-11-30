@@ -38,6 +38,11 @@ class _FakeQueue extends PhotoOfflineDataSource {
   @override
   Future<void> deletePendingPhoto(int id) async => rows.removeWhere((r) => r['id'] == id);
 
+  final claims = <int, int>{};
+
+  @override
+  Future<void> claimRow(int id, int untilMs) async => claims[id] = untilMs;
+
   @override
   Future<String> ensurePhotoId(int id, String candidate) async {
     final r = rows.firstWhere((r) => r['id'] == id);
@@ -467,6 +472,52 @@ void main() {
           isFalse);
       expect(photoSyncErrorCounts(const CodedServerFailure('m', 'canceled')), isFalse);
     });
+
+    // TAS-641 review: a sync holds the row it uploads, and stops the run
+    // after a timeout instead of starting more uploads on a weak link.
+    test('the sync claims a row before uploading it', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      final before = DateTime.now().millisecondsSinceEpoch;
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(queue.claims[1], greaterThan(before + kPhotoPutMaxDuration.inMilliseconds));
+    });
+
+    test('a timeout stops the run; the next photo waits for the next run', () async {
+      queue.rows.addAll([
+        {...row(1, 'del-1'), 'photoId': 'slow'},
+        {...row(2, 'del-1'), 'photoId': 'next'},
+      ]);
+      when(() => remote.uploadPhoto(
+            organizationUID: any(named: 'organizationUID'),
+            companyUID: any(named: 'companyUID'),
+            companyName: any(named: 'companyName'),
+            companyCode: any(named: 'companyCode'),
+            permissionId: any(named: 'permissionId'),
+            branchId: any(named: 'branchId'),
+            branchName: any(named: 'branchName'),
+            delegateUID: any(named: 'delegateUID'),
+            delegateName: any(named: 'delegateName'),
+            imageFile: any(named: 'imageFile'),
+            comment: any(named: 'comment'),
+            latitude: any(named: 'latitude'),
+            longitude: any(named: 'longitude'),
+            capturedAt: any(named: 'capturedAt'),
+            watermarkFailed: any(named: 'watermarkFailed'),
+            photoId: any(named: 'photoId'),
+          )).thenAnswer((inv) {
+        sent.add(inv.namedArguments[#photoId] as String);
+        return Completer<CapturedPhotoModel>().future;
+      });
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(sent, ['slow'], reason: 'the run stopped after the first timeout');
+      expect(queue.failures[1], isNull, reason: 'a timeout is not counted');
+      expect(queue.rows, hasLength(2));
+    }, timeout: const Timeout(Duration(seconds: 40)));
 
     test('photoRowClaimed', () {
       final now = DateTime.utc(2026, 11, 30, 2);

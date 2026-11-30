@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
+import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
+    show kPhotoPutMaxDuration, kPhotoMetadataCap, kPhotoOnlineClaim;
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:get_it/get_it.dart';
@@ -749,6 +751,29 @@ void main() {
       expect(s.photos.map((p) => p.uid), unorderedEquals(['uuid-written', 'pending_8']));
     });
 
+    test('TAS-641: after one timeout, the rest of the batch goes straight to the queue', () async {
+      final b = timedBloc(const Duration(milliseconds: 50));
+      addTearDown(b.close);
+      var tries = 0;
+      when(() => mockUploadCapturedPhoto(any())).thenAnswer((_) {
+        tries++;
+        return Completer<Either<Failure, CapturedPhoto>>().future;
+      });
+      final done = b.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
+      b.add(batch());
+      final s = await done.timeout(const Duration(seconds: 5)) as PhotoBatchUploadSuccess;
+      expect(tries, 1, reason: 'the second photo did not start another upload');
+      expect(s.isOffline, isTrue);
+      expect(queue.rows, hasLength(2));
+      expect(queue.rows.first['claimedUntilMs'], isA<int>());
+      expect(queue.rows.last['claimedUntilMs'], isA<int>(),
+          reason: 'TAS-641 review: claimed too, the background stays off it');
+    });
+
+    test('TAS-641: the claim outlives the longest put', () {
+      expect(kPhotoOnlineClaim > kPhotoPutMaxDuration + kPhotoMetadataCap, isTrue);
+    });
+
     test('TAS-629: a try that succeeds after the timeout removes its row', () async {
       final b = timedBloc(const Duration(milliseconds: 50));
       addTearDown(b.close);
@@ -760,7 +785,9 @@ void main() {
       expect(queue.rows, hasLength(2));
       late.complete(Right(_FakePhoto()));
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(queue.rows, isEmpty);
+      // TAS-641: only the first photo tried online (the second went straight
+      // to the queue); the late success removes the first row only.
+      expect(queue.rows, hasLength(1));
     });
   });
 }

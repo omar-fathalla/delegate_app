@@ -168,6 +168,16 @@ class PhotoOfflineDataSource {
   /// TAS-554: gives a row saved before v4 its fixed id, once, and returns
   /// the id the row holds (the stored one wins if another sync set it
   /// first), so every later try uses the same Storage name and doc id.
+  /// TAS-641 review: the sync that is about to upload [id] holds it until
+  /// [untilMs], so the other isolate's sync does not upload it too.
+  Future<void> claimRow(int id, int untilMs) async {
+    final db = await database;
+    await db.rawUpdate(
+      'UPDATE $tableName SET claimedUntilMs = ? WHERE id = ?',
+      [untilMs, id],
+    );
+  }
+
   Future<String> ensurePhotoId(int id, String candidate) async {
     final db = await database;
     await db.rawUpdate(
