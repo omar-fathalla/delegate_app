@@ -64,18 +64,20 @@ appId: com.tashil.delegate.dev
 # journey's own approved request.
 - tapOn: "المعتمدة[\\s\\S]*"
 - assertVisible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
+# TAS-634: «رجوع» sometimes leaves the user on this screen (two runs, on the
+# emulator and the M31). Tap once, give the pop up to 8 s, and tap again only
+# if the leaves screen is still there. A second tap during the pop, or
+# hideKeyboard (an Android back press with no keyboard), pops the main screen
+# too and took the M31 out of the app to the launcher.
 - tapOn: "رجوع|Back"
-# TAS-634: one run stayed on this screen after the tap (the search box still
-# had focus). Tap back once more only if the leaves screen is still shown.
+- extendedWaitUntil:
+    notVisible: "إدارة إجازات وأرصدة المناديب"
+    timeout: 8000
+    optional: true
 - runFlow:
     when:
       visible: "إدارة إجازات وأرصدة المناديب"
     commands:
-      - hideKeyboard
-      # optional: if hideKeyboard (Android back with no keyboard) already left
-      # the screen, there is no «رجوع» to tap and the journey goes on.
-      - tapOn:
-          text: "رجوع|Back"
-          optional: true
+      - tapOn: "رجوع|Back"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
