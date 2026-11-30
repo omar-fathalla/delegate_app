@@ -2,12 +2,14 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
+import 'package:delegate_app/features/photo_permission/presentation/pages/delegate_camera_capture_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/marketing_permissions_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:delegate_app/injection_container.dart' as di;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -273,6 +275,47 @@ void main() {
       );
       expect((card.shape! as RoundedRectangleBorder).side.width, 2);
     });
+
+    testWidgets(
+      'TAS-613: the card «التقاط صورة» opens the capture screen on it',
+      (t) async {
+        // The capture route gets its own bloc from di (not the list's).
+        final captureBloc = _MockBloc();
+        whenListen(
+          captureBloc,
+          const Stream<PhotoPermissionState>.empty(),
+          initialState: OngoingPermissionsLoaded(
+            permissions: [_p('a', 'Co Alpha', status: 'approved')],
+          ),
+        );
+        if (di.sl.isRegistered<PhotoPermissionBloc>()) {
+          di.sl.unregister<PhotoPermissionBloc>();
+        }
+        di.sl.registerFactory<PhotoPermissionBloc>(() => captureBloc);
+        addTearDown(() => di.sl.unregister<PhotoPermissionBloc>());
+
+        await pumpSupervisor(t, 'a');
+        final cardButton = find.descendant(
+          of: find.byKey(const ValueKey('focused_permission_card')),
+          matching: find.text('التقاط صورة'),
+        );
+        await t.ensureVisible(cardButton);
+        await t.tap(cardButton);
+        await t.pumpAndSettle();
+
+        expect(t.takeException(), isNull);
+        expect(find.byType(DelegateCameraCaptureScreen), findsOneWidget);
+        expect(
+          DelegateCameraCaptureScreen.topSnapshot()?.permissionId,
+          'a',
+        );
+
+        Navigator.of(t.element(find.byType(DelegateCameraCaptureScreen))).pop();
+        await t.pumpAndSettle();
+        expect(find.byType(DelegateCameraCaptureScreen), findsNothing);
+        expect(DelegateCameraCaptureScreen.topSnapshot(), isNull);
+      },
+    );
 
     testWidgets('without a focus the order is unchanged', (t) async {
       await pumpSupervisor(t, null);
