@@ -322,6 +322,51 @@ describe("company payment history (webhook + checkout)", () => {
     assert.equal((await db.collection("paymob_superseded_payments").get()).size, alertsBefore);
   });
 
+  it("TAS-614: only the callback on the original (superseded) transaction marks it refunded", async () => {
+    await checkout(db, A1);
+    await checkout(db, A2);
+    await webhook(db, {id: 3701}, A1);
+    assert.equal((await entry(db, A1)).status, "superseded");
+    await webhook(db, {id: 3701, is_refunded: true, refunded_amount_cents: CENTS}, A1);
+    const e = await entry(db, A1);
+    assert.equal(e.status, "refunded");
+    assert.equal(e.refundedAmountCents, CENTS);
+    assert.equal(e.transactions["3701"].kind, "payment");
+    assert.equal(e.transactions["3701__refund"].kind, "refund");
+  });
+
+  it("TAS-614: a partial refund of a superseded payment keeps it superseded", async () => {
+    await checkout(db, A1);
+    await checkout(db, A2);
+    await webhook(db, {id: 3711}, A1);
+    await webhook(db, refundChild(3712, 3711, 10000), A1);
+    const e = await entry(db, A1);
+    assert.equal(e.status, "superseded");
+    assert.equal(e.refundedAmountCents, 10000);
+  });
+
+  it("TAS-614: two partial refunds add up, and the parent callback does not double count", async () => {
+    await checkout(db, A1);
+    await webhook(db, {id: 3721});
+    await webhook(db, refundChild(3722, 3721, 10000));
+    await webhook(db, refundChild(3723, 3721, 15000));
+    let e = await entry(db);
+    assert.equal(e.status, "paid");
+    assert.equal(e.refundedAmountCents, 25000);
+    // Paymob's callback on the original carries the cumulative amount.
+    await webhook(db, {id: 3721, is_refunded: true, refunded_amount_cents: 25000});
+    e = await entry(db);
+    assert.equal(e.refundedAmountCents, 25000);
+  });
+
+  it("TAS-614: refundedTotal sums children, uses the cumulative callback as a floor", () => {
+    const t = (kind, cents, cumulative = false) => ({kind, reversalCents: cents, cumulative});
+    assert.equal(history.refundedTotal({a: t("refund", 100), b: t("refund", 50)}), 150);
+    assert.equal(history.refundedTotal({a: t("refund", 100), p: t("refund", 300, true)}), 300);
+    assert.equal(history.refundedTotal({a: t("refund", 100), b: t("refund", 100), p: t("refund", 200, true)}), 200);
+    assert.equal(history.refundedTotal({x: {kind: "payment", amountCents: 999}}), 0);
+  });
+
   it("a failure on an older attempt is written on that attempt", async () => {
     await checkout(db, A1);
     await checkout(db, A2);

@@ -1241,7 +1241,8 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
         kind: "transaction", txId: isReversal ? `${txId}__${reversalKind}` : txId,
         orderId: str(p.paymobOrderId), success,
         isRefunded: !!p.isRefunded, isVoided: !!p.isVoided, partialReversal: partial,
-        ...(isReversal ? {reversalCents: Number(p.reversalCents ?? p.amountCents) || 0} : {}),
+        ...(isReversal ? {reversalCents: Number(p.reversalCents ?? p.amountCents) || 0,
+          cumulativeReversal: (str(p.reversalOf) || txId) === txId} : {}),
         amountCents: p.amountCents, currency: p.currency, at: p.paidAt, failureReason,
       });
     // TAS-586 (Grok review 4): the same refund / void can come twice (the

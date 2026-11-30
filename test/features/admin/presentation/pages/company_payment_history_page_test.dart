@@ -41,6 +41,8 @@ void main() {
     if (status == 'paid' || status == 'refunded')
       'paymobTransactionId': '900${created.day}',
     'failureReason': reason,
+    // The server writes 0 at checkout (TAS-614), so sum() always has a number.
+    'refundedAmountCents': 0,
   };
 
   late FakeFirebaseFirestore db;
@@ -49,16 +51,16 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     db = FakeFirebaseFirestore();
     final col = db.collection(CompanyPaymentHistoryRepository.collection);
-    await col
-        .doc('paid1')
-        .set(
-          entry(
-            company: 'co1',
-            status: 'paid',
-            created: DateTime(2027, 2, 10),
-            count: 2,
-          ),
-        );
+    await col.doc('paid1').set({
+      ...entry(
+        company: 'co1',
+        status: 'paid',
+        created: DateTime(2027, 2, 10),
+        count: 2,
+      ),
+      // TAS-614: a partial refund keeps it paid.
+      'refundedAmountCents': 10000,
+    });
     await col
         .doc('paid2')
         .set(
@@ -184,9 +186,30 @@ void main() {
   ) async {
     await pump(t);
     final summary = find.byKey(const Key('payment_history_summary'));
-    // 416.67 + 500.00 in 2027_H1; the 2026_H2 payment and the refund are out.
+    // 416.67 + 500.00 in 2027_H1, minus 100.00 partly refunded; the 2026_H2
+    // payment and the fully refunded one are out.
     expect(
-      find.descendant(of: summary, matching: find.text('916.67 ج.م')),
+      find.descendant(of: summary, matching: find.text('816.67 ج.م')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('TAS-614: a partly refunded payment shows the refunded amount', (
+    t,
+  ) async {
+    await pump(t);
+    final card = find.byKey(const Key('payment_history_entry_paid1'));
+    expect(
+      find.descendant(of: card, matching: find.text('مسترد جزئياً')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('100.00 ج.م')),
+      findsOneWidget,
+    );
+    final summary = find.byKey(const Key('payment_history_summary'));
+    expect(
+      find.descendant(of: summary, matching: find.text('اترجع منها')),
       findsOneWidget,
     );
   });

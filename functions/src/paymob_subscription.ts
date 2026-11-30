@@ -823,7 +823,7 @@ export async function handlePaymobWebhook(opts: {
         superseded: success,
         isRefunded,
         isVoided,
-        ...(reversal ? {reversalCents: reversal.cents} : {}),
+        ...(reversal ? {reversalCents: reversal.cents, cumulativeReversal: reversal.parentTxId === txId} : {}),
         amountCents: Number.isFinite(amountCents) ? amountCents : 0,
         currency,
         at: paidAt,
