@@ -529,7 +529,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         throw const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
       }
       if (error.reason == 'unavailable') return null;
-      if (error.reason == 'not_found') return const [];
+      // TAS-566: a rate limit or a bad phone is not "no staff account".
+      // Keep the code `rate_limited` (not `unavailable`) so «جرّب تاني»
+      // does not resend the login and burn more of the same window.
+      if (error.reason == 'rate_limited') {
+        throw const DelegateRateLimitFailure();
+      }
+      if (error.reason == 'invalid_phone') {
+        throw const AuthFailure('', 'invalid_phone');
+      }
       return const [];
     }
   }

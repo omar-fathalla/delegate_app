@@ -5,7 +5,7 @@
  * Deploy: functions:tashil-mobile-notifications:stampDelegateSource
  * Do not deploy suspendExpiredSubscriptions with this function.
  */
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
 import {FieldValue} from "firebase-admin/firestore";
 import {

@@ -159,6 +159,101 @@ void main() {
     });
   });
 
+  group('TAS-574: sessions of one day are paired, forgotten ones drop out', () {
+    const wallet = {'baseSalary': 2600, 'dailyShiftHours': 9};
+    Map<String, dynamic> inLog(String id, DateTime at, [Map<String, dynamic> extra = const {}]) =>
+        {...checkIn('fake-d1', at, extra: extra), '_id': id};
+    Map<String, dynamic> outLog(String id, DateTime at, {String? relatedTo}) => {
+          ...checkOut('fake-d1', at),
+          '_id': id,
+          'relatedCheckInId': ?relatedTo,
+          if (relatedTo != null) 'isManuallyAdjusted': true,
+        };
+    // The ticket: two forgotten sessions, HR fixed the second one only.
+    List<Map<String, dynamic>> oneFixedOneForgotten(int day) => [
+          inLog('a$day', DateTime(2026, 10, day, 10, 57), {'missingCheckOut': true}),
+          inLog('b$day', DateTime(2026, 10, day, 12, 57), {
+            'isManuallyAdjusted': true,
+            'checkOutTime': ts(2026, 10, day, 17),
+          }),
+          outLog('o$day', DateTime(2026, 10, day, 17), relatedTo: 'b$day'),
+        ];
+    DelegatePayrollItem run(List<Map<String, dynamic>> attendance) => _compute(
+          d: fakePayrollDelegate(),
+          wallet: wallet,
+          attendance: attendance,
+          leaves: const [],
+          penalties: const [],
+        );
+
+    test('(a) one fixed + one forgotten: only the fixed session is paid', () {
+      MissingCheckOutRule.debugSet(DateTime(2026, 10, 15));
+      final item = run(oneFixedOneForgotten(28));
+      expect(item.attendedDays, 1);
+      expect(item.totalWorkMinutes, 4 * 60 + 3); // 12:57 → 17:00, not 10:57 → 17:00
+      expect(item.forgottenSessionDays, 1); // the forgotten one still waits for HR
+    });
+
+    test('(b) two normal sessions keep the old span (gap paid, shift cap)', () {
+      MissingCheckOutRule.debugSet(DateTime(2026, 10, 15));
+      final item = _compute(
+        d: fakePayrollDelegate(),
+        wallet: {'baseSalary': 2600, 'dailyShiftHours': 12},
+        attendance: [
+          inLog('a', DateTime(2026, 10, 20, 8)),
+          outLog('x', DateTime(2026, 10, 20, 12)),
+          inLog('b', DateTime(2026, 10, 20, 14)),
+          outLog('y', DateTime(2026, 10, 20, 18)),
+        ],
+        leaves: const [],
+        penalties: const [],
+      );
+      expect(item.totalWorkMinutes, 10 * 60);
+      expect(item.forgottenSessionDays, 0);
+    });
+
+    test('(c) before the rule date the day keeps the old numbers', () {
+      MissingCheckOutRule.debugSet(DateTime(2026, 10, 15));
+      final item = run(oneFixedOneForgotten(10));
+      expect(item.totalWorkMinutes, 6 * 60 + 3); // old span 10:57 → 17:00
+      expect(item.forgottenSessionDays, 0);
+    });
+
+    test('(d) old data with no link pairs by time on the same day', () {
+      MissingCheckOutRule.debugSet(DateTime(2026, 10, 15));
+      final item = run([
+        checkIn('fake-d1', DateTime(2026, 10, 20, 8)),
+        checkOut('fake-d1', DateTime(2026, 10, 20, 12)),
+        checkIn('fake-d1', DateTime(2026, 10, 20, 13)),
+        checkOut('fake-d1', DateTime(2026, 10, 20, 16)),
+      ]);
+      expect(item.totalWorkMinutes, 8 * 60);
+      expect(item.forgottenSessionDays, 0);
+    });
+
+    test('(e) a shift past midnight is paid on its check-in day', () {
+      MissingCheckOutRule.debugSet(DateTime(2026, 10, 15));
+      final item = run([
+        inLog('n', DateTime(2026, 10, 20, 22)),
+        outLog('m', DateTime(2026, 10, 21, 5), relatedTo: 'n'),
+      ]);
+      expect(item.attendedDays, 1);
+      expect(item.totalWorkMinutes, 7 * 60);
+      expect(item.forgottenSessionDays, 0);
+    });
+
+    test('(f) overlapping fixed sessions are not paid twice', () {
+      MissingCheckOutRule.debugSet(DateTime(2026, 10, 15));
+      final item = run([
+        inLog('a', DateTime(2026, 10, 20, 10, 57), {'isManuallyAdjusted': true}),
+        outLog('x', DateTime(2026, 10, 20, 17), relatedTo: 'a'),
+        inLog('b', DateTime(2026, 10, 20, 12, 57), {'isManuallyAdjusted': true}),
+        outLog('y', DateTime(2026, 10, 20, 17), relatedTo: 'b'),
+      ]);
+      expect(item.totalWorkMinutes, 6 * 60 + 3);
+    });
+  });
+
   group('golden: same numbers as the old HR loop', () {
     final scenarios = <String, Map<String, dynamic>>{
       'monthly + base': {'baseSalary': 2600, 'dailyShiftHours': 8},

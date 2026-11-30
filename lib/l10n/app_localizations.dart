@@ -4116,6 +4116,24 @@ abstract class AppLocalizations {
   /// **'View task'**
   String get viewTask;
 
+  /// Notification list button that opens the photo-permission request (TAS-584)
+  ///
+  /// In en, this message translates to:
+  /// **'View request'**
+  String get viewPhotoRequest;
+
+  /// No description provided for @photoRequestNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the request now. Pick it from the list.'**
+  String get photoRequestNotLoaded;
+
+  /// No description provided for @photoRequestNotOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'This request cannot be opened for photos now.'**
+  String get photoRequestNotOpen;
+
   /// No description provided for @updateAppNow.
   ///
   /// In en, this message translates to:
@@ -6611,6 +6629,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We do not have the location of {branch}, so we cannot save your attendance. Ask your supervisor to record it'**
   String delegateMsgBranchLocationMissingBody(String branch);
+
+  /// No description provided for @delegateMsgOfflineBranchUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch location not on this phone'**
+  String get delegateMsgOfflineBranchUnknownTitle;
+
+  /// No description provided for @delegateMsgOfflineBranchUnknownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no network, and this branch’s location is not saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you'**
+  String get delegateMsgOfflineBranchUnknownBody;
+
+  /// No description provided for @delegateMsgOfflineOpenSessionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A saved check-in is open'**
+  String get delegateMsgOfflineOpenSessionTitle;
+
+  /// No description provided for @delegateMsgOfflineOpenSessionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A check-in saved on the phone is still open. Check out first; both will be sent when the network is back'**
+  String get delegateMsgOfflineOpenSessionBody;
 
   /// No description provided for @delegateMsgAttendanceFailedTitle.
   ///

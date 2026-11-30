@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/features/photo_permission/presentation/pages/delegate_camera_capture_screen.dart';
 import 'package:delegate_app/core/logging/release_log_guard.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
@@ -10,7 +12,7 @@ import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/services/app_bloc_observer.dart';
 import 'package:delegate_app/core/services/firestore_client_health.dart';
 import 'package:delegate_app/core/services/push_notification_service.dart';
-import 'package:delegate_app/core/services/task_push_route.dart';
+import 'package:delegate_app/core/services/push_navigation.dart';
 import 'package:delegate_app/core/services/web_path_to_hash.dart';
 import 'package:delegate_app/core/config/app_env.dart';
 import 'package:delegate_app/core/time/cairo_clock.dart';
@@ -41,6 +43,8 @@ import 'l10n/app_localizations_delegates.dart';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
+    // TAS-648: counted from here, before Firebase init (up to 8 s).
+    final deadline = backgroundSyncDeadline(DateTime.now());
     try {
       debugPrint("Native called background task: $task");
       WidgetsFlutterBinding.ensureInitialized();
@@ -53,10 +57,10 @@ void callbackDispatcher() {
         await di.initBackgroundSync();
 
         final syncManager = di.sl<SyncManager>();
-        await syncManager.syncPendingPhotos();
+        await syncManager.syncPendingPhotos(deadline: deadline);
         return true;
       }).timeout(
-        const Duration(seconds: 25),
+        kBackgroundTaskLimit,
         onTimeout: () {
           debugPrint("Background sync exceeded 25s timeout - completing task to prevent ANR.");
           return false;
@@ -178,13 +182,59 @@ void main() async {
   }
 
   // Set up notification tap handler for navigation
-  PushNotificationService.onNotificationTap = (data) {
-    final route = taskPushRoute(data);
-    if (route == null) return;
-    debugPrint('Notification tapped: opening $route');
+  // TAS-584: tasks open /tasks/<id> (go); a photo-permission push opens the
+  // screen the signed-in role reviews it on (push, so back returns home).
+  // TAS-597: a late or repeated tap must not open over a newer one.
+  final pushTapGuard = PushTapGuard();
+  PushNotificationService.onNotificationTap = (data) async {
+    final ticket = pushTapGuard.begin();
+    final target = await resolvePushTarget(
+      data,
+      viewer: () => viewerFromContext(
+        appRouter.routerDelegate.navigatorKey.currentContext,
+      ),
+      loadPermission: loadPhotoPermissionForPush,
+    );
+    if (target == null) return;
+    if (!pushTapGuard.shouldOpen(ticket)) {
+      debugPrint('Notification tapped: dropped (late or repeated)');
+      return;
+    }
+    debugPrint('Notification tapped: opening $target');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
-        appRouter.go(route);
+        if (target.push) {
+          // The top page: after `push`, `uri` still reports the base route.
+          final topPath = topPagePath(appRouter);
+          final top = DelegateCameraCaptureScreen.topSnapshot();
+          // TAS-610: a visible capture screen that is not the router's
+          // capture page was opened with Navigator.push (pageless).
+          final pageless =
+              top != null && topPath != '/photo-permissions/delegate';
+          switch (pushOpenFor(
+            topPath,
+            target,
+            topPermissionId: top?.permissionId,
+            topHasUnsentWork: top?.hasUnsentWork ?? false,
+            topIsPagelessCapture: pageless,
+          )) {
+            case PushOpen.none:
+              return;
+            case PushOpen.replace:
+              appRouter.pushReplacement(target.location, extra: target.extra);
+            case PushOpen.push:
+              appRouter.push(target.location, extra: target.extra);
+          }
+          if (target.permissionNotLoaded) {
+            final ctx = appRouter.routerDelegate.navigatorKey.currentContext;
+            final l10n = ctx == null ? null : AppLocalizations.of(ctx);
+            if (ctx != null && l10n != null) {
+              showTashilSnackBar(ctx, l10n.photoRequestNotLoaded);
+            }
+          }
+        } else {
+          appRouter.go(target.location, extra: target.extra);
+        }
       } catch (e) {
         debugPrint('Notification tap navigation error: $e');
       }
@@ -311,6 +361,15 @@ class _MyAppState extends State<MyApp> {
                           showDelegateMessage(nav, kind, detail: state.detail);
                         }
                       });
+                    } else if (state.message != null) {
+                      // TAS-583: the session was lost while signed in.
+                      final message = state.message!;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        final nav = appRouter
+                            .routerDelegate.navigatorKey.currentContext;
+                        if (nav == null || !nav.mounted) return;
+                        showTashilSnackBar(nav, message);
+                      });
                     }
                     return;
                   }
@@ -328,13 +387,7 @@ class _MyAppState extends State<MyApp> {
                     final navContext =
                         appRouter.routerDelegate.navigatorKey.currentContext;
                     if (navContext == null || !navContext.mounted) return;
-                    ScaffoldMessenger.of(navContext).showSnackBar(
-                      SnackBar(
-                        content: Text(message),
-                        duration: const Duration(seconds: 5),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
+                    showTashilSnackBar(navContext, message);
                   });
                 },
                 child: FirestoreClientHealthBanner(child: shown),

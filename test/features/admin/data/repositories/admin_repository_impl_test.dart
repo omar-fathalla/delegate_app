@@ -88,8 +88,9 @@ class MockAdminRemoteDataSource implements AdminRemoteDataSource {
   @override
   Future<List<DelegateModel>> getCompanyDelegates(
     String organizationUID,
-    String companyUID,
-  ) {
+    String companyUID, {
+    String preferOrganizationUID = '',
+  }) {
     throw UnimplementedError();
   }
 

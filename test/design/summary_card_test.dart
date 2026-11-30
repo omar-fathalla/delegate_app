@@ -61,4 +61,37 @@ void main() {
     final value = t.widget<Text>(find.byKey(const Key('summary_card_trailing_value')));
     expect(value.style?.color, cs.onSurfaceVariant);
   });
+
+  // TAS-575: a 360dp phone with a long value and a long label: no overflow,
+  // and the label stays on one line (it used to wrap one letter per line).
+  testWidgets('narrow card: long value and label do not squeeze the title', (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme(),
+        home: const Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: SummaryCard(
+              icon: Icons.storefront_rounded,
+              title: 'Fake Branch Alpha',
+              subtitle: 'Fake Test Organization',
+              trailingValue: 'انصراف مش متسجل وقت طويل جدًا',
+              trailingCaption: 'المدة',
+              labels: [
+                SummaryLabel('أُغلق تلقائيًا (11.5 س)', container: Colors.transparent, onContainer: Colors.black),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(t.takeException(), isNull);
+    final label = t.getSize(find.text('أُغلق تلقائيًا (11.5 س)'));
+    expect(label.height, lessThan(30)); // one line, not a column of letters
+    final title = t.getSize(find.text('Fake Branch Alpha'));
+    expect(title.width, greaterThan(100));
+  });
 }

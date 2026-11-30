@@ -314,22 +314,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            // TAS-623: one drag handle, from the theme (showDragHandle).
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: cs.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
                 Text(
                   'تحديد حالة التواجد بالصالة',
                   textAlign: TextAlign.center,
@@ -2063,27 +2053,16 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       ),
       builder: (sheetCtx) {
         return Padding(
+          // TAS-623: one drag handle, from the theme (showDragHandle).
           padding: EdgeInsets.fromLTRB(
             20,
-            16,
+            0,
             20,
             MediaQuery.of(sheetCtx).padding.bottom + 20,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Grab Handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
 
               // Header Avatar & Titles
               Row(
@@ -2125,6 +2104,8 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                   ),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
+                    // TAS-551: named for screen readers and Maestro.
+                    tooltip: 'إغلاق',
                     onPressed: () => Navigator.pop(sheetCtx),
                   ),
                 ],
@@ -2207,14 +2188,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                               Clipboard.setData(
                                 ClipboardData(text: supervisorPhone),
                               );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'تم نسخ رقم المشرف إلى الحافظة',
-                                  ),
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
+                              showTashilSnackBar(context, 'تم نسخ رقم المشرف إلى الحافظة');
                             },
                           ),
                         ],
@@ -2368,9 +2342,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     final delegateData = record['delegateData'] as Map<String, dynamic>?;
     final delegateId = record['delegateId'] as String? ?? '';
     if (delegateId.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('لا توجد بيانات للمندوب')));
+      showTashilSnackBar(context, 'لا توجد بيانات للمندوب');
       return;
     }
     try {
@@ -2395,9 +2367,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
         ),
       );
     } catch (_) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('تعذّر فتح سجل الحضور')));
+      showTashilSnackBar(context, 'تعذّر فتح سجل الحضور');
     }
   }
 
@@ -2463,6 +2433,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                         Icons.close_rounded,
                         color: Colors.white,
                       ),
+                      tooltip: 'إغلاق',
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -2758,9 +2729,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               : _favoriteBranches);
 
     if (branches.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد فروع لتصدير بياناتها')),
-      );
+      showTashilSnackBar(context, 'لا توجد فروع لتصدير بياناتها');
       return;
     }
 
@@ -3211,17 +3180,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
       minChildSize: 0.45,
       builder: (context, scrollController) => Column(
         children: [
-          const SizedBox(height: 12),
-          // Handle
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colorScheme.outline,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 16),
+          // TAS-623: one drag handle, from the theme (showDragHandle).
           // Header Row
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -3601,9 +3560,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     if (_isExporting) return;
     final records = _getTargetRecords();
     if (records.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد سجلات مطابقة للخيارات المحددة')),
-      );
+      showTashilSnackBar(context, 'لا توجد سجلات مطابقة للخيارات المحددة');
       return;
     }
 
@@ -3695,23 +3652,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
 
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: Text('تم تصدير كشف Excel بنجاح: $fileName')),
-              ],
-            ),
-            backgroundColor: const Color(0xFF2E7D32),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'تم تصدير كشف Excel بنجاح: $fileName');
       }
     } catch (e) {
       if (mounted) {

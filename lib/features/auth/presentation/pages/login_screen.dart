@@ -36,6 +36,7 @@ import 'package:delegate_app/features/auth/domain/usecases/login.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// SharedPreferences key for the last account type picked on login.
 const kLoginModePrefKey = 'login_selected_mode';
 
@@ -57,6 +58,13 @@ class _LoginScreenState extends State<LoginScreen>
   bool _obscurePassword = true;
   bool _obscureNationalId = true;
   final _shakeKey = GlobalKey<ShakeState>();
+
+  /// Login errors where «جرّب تاني» sends the same login again (TAS-562).
+  static const _networkRetryCodes = {
+    'no_network',
+    'slow_network',
+    'unavailable',
+  };
   bool _rememberMe = false;
   // TAS-112: picked country of the phone field (Egypt by default).
   PhoneCountry _phoneCountry = PhoneCountry.egypt;
@@ -944,9 +952,13 @@ class _LoginScreenState extends State<LoginScreen>
         _suppressWebError) {
       setState(() => _suppressWebError = false);
     }
+    // TAS-562: `!isDismissed`, not `value > 0`. An error that comes back
+    // before the first animation tick (no network) still finds value 0 with
+    // the status `forward`; the old check skipped the reverse and the loader
+    // stayed for good. On the web `forward` never runs, so nothing changes.
     if (state is! AuthLoading &&
         state is! AuthAuthenticated &&
-        _submit.value > 0) {
+        !_submit.isDismissed) {
       // Failure / extra step: bring the form back, then shake on error.
       final isError = state is AuthError || state is AuthDeviceMismatchState;
       _submit.reverse().then((_) {
@@ -977,24 +989,21 @@ class _LoginScreenState extends State<LoginScreen>
           context,
           delegateMessage,
           problemCode: state.code == 'unexpected' ? state.message : null,
+          // TAS-562: «جرّب تاني» sends the same login again when the network
+          // was the problem; for other messages it only closes (the delegate
+          // fixes the form first).
+          onRetry: _networkRetryCodes.contains(state.code)
+              ? () {
+                  if (mounted) _submitLogin(this.context);
+                }
+              : null,
         );
       } else if (!WebRuntimePolicy.isWeb) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              localizedAuthError(
+        showTashilSnackBar(context, localizedAuthError(
                 l10n,
                 message: state.message,
                 code: state.code,
-              ),
-            ),
-            backgroundColor: colorScheme.error,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        );
+              ));
       }
     } else if (state is AuthOrganizationSelectionRequired) {
       _showOrganizationSelector(context, state.delegates, state.rememberMe);
@@ -1104,7 +1113,6 @@ class _LoginScreenState extends State<LoginScreen>
   Future<void> _forgotPassword(BuildContext context, bool isArabic) async {
     final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
-    final colorScheme = Theme.of(context).colorScheme;
     String? email;
     final phone = composePhone(_phoneCountry, _phoneController.text);
     if (phone.isNotEmpty) {
@@ -1112,16 +1120,9 @@ class _LoginScreenState extends State<LoginScreen>
       final outcome = await StaffPasswordResetApi().request(phone);
       if (!context.mounted) return;
       if (outcome != StaffResetOutcome.invalidPhone) {
-        messenger.showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor:
-                outcome == StaffResetOutcome.failed ? colorScheme.error : null,
-            content: Text(outcome == StaffResetOutcome.failed
+        showTashilSnackBarOn(messenger, outcome == StaffResetOutcome.failed
                 ? l10n.resetLinkFailed
-                : l10n.resetLinkSentIfRegistered),
-          ),
-        );
+                : l10n.resetLinkSentIfRegistered);
         return;
       }
     }
@@ -1138,20 +1139,9 @@ class _LoginScreenState extends State<LoginScreen>
     if (entered == null || !context.mounted) return;
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: entered);
-      messenger.showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(l10n.resetLinkSentIfRegistered),
-        ),
-      );
+      showTashilSnackBarOn(messenger, l10n.resetLinkSentIfRegistered);
     } catch (_) {
-      messenger.showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: colorScheme.error,
-          content: Text(l10n.resetLinkFailed),
-        ),
-      );
+      showTashilSnackBarOn(messenger, l10n.resetLinkFailed);
     }
   }
 

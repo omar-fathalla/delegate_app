@@ -40,6 +40,7 @@ import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/attendance/domain/geofence_helpers.dart';
 import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
+import 'package:delegate_app/features/attendance/data/offline_branch_prefetch.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_branch_chain_guard.dart';
 import 'package:delegate_app/features/attendance/domain/branch_auto_locator.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -49,6 +50,7 @@ import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/branch_reports/presentation/report_branch_location_sheet.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -63,6 +65,29 @@ import 'package:delegate_app/core/services/security_audit_service.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
+import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
+
+/// What the attendance tab says after a sync (TAS-619).
+enum AttendanceSyncNotice { none, done, failed }
+
+/// Only on a change of [current] (a later emit that keeps the same status,
+/// like loading more history, says nothing again). «تمت المزامنة» only when
+/// the delegate asked for it (pull to refresh) or the network came back: the
+/// quiet sync when the tab opens has nothing to report, and a snackbar now
+/// stays until closed (TAS-593). A failure is always said.
+@visibleForTesting
+AttendanceSyncNotice attendanceSyncNotice({
+  required SyncStatus previous,
+  required SyncStatus current,
+  required bool announceSuccess,
+}) {
+  if (current == previous) return AttendanceSyncNotice.none;
+  if (current == SyncStatus.failure) return AttendanceSyncNotice.failed;
+  if (current == SyncStatus.success && announceSuccess) {
+    return AttendanceSyncNotice.done;
+  }
+  return AttendanceSyncNotice.none;
+}
 
 class AttendanceScreen extends StatefulWidget {
   final Delegate delegate;
@@ -122,6 +147,17 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   late final StreamSubscription<List<ConnectivityResult>> _connectivitySub;
 
   List<Attendance> _rawHistory = [];
+
+  /// TAS-619: the last sync status seen, and whether the next success
+  /// should be said (the delegate pulled to refresh, or the network came
+  /// back).
+  SyncStatus _lastSyncStatus = SyncStatus.initial;
+  bool _announceSync = false;
+
+  SyncRequested _announcedSyncRequest({bool reloadHistory = false}) {
+    _announceSync = true;
+    return _syncRequest(reloadHistory: reloadHistory);
+  }
   List<Attendance> _filteredHistory = [];
   Map<String, List<Attendance>> _groupedByDay = {};
   List<String> _dayKeys = [];
@@ -427,7 +463,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         setState(() => _isOffline = offline);
         // TAS-363: network back: send what was saved on the phone.
         if (!offline && !widget.viewOnly && !_attendanceBloc.isClosed) {
-          _attendanceBloc.add(_syncRequest(reloadHistory: true));
+          _attendanceBloc.add(_announcedSyncRequest(reloadHistory: true));
         }
       }
     });
@@ -470,6 +506,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             if (_isGeofenceMode) {
               _loadBranches();
             } else {
+              _cacheBranchesForOffline();
               _autoLocateAcrossChains(null);
             }
           });
@@ -556,6 +593,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           if (_isGeofenceMode) {
             _loadBranches();
           } else {
+            _cacheBranchesForOffline();
             _autoLocateAcrossChains(null);
           }
         });
@@ -767,11 +805,30 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 ),
               );
             }
-            if (state.syncStatus == SyncStatus.success) {
+            final previousSync = _lastSyncStatus;
+            _lastSyncStatus = state.syncStatus;
+            final notice = attendanceSyncNotice(
+              previous: previousSync,
+              current: state.syncStatus,
+              announceSuccess: _announceSync,
+            );
+            if (state.syncStatus == SyncStatus.success ||
+                state.syncStatus == SyncStatus.failure) {
+              _announceSync = false;
+            }
+            if (notice == AttendanceSyncNotice.done) {
               AppSnackBar.showSuccess(
                 context,
                 AppLocalizations.of(context)!.syncDone,
               );
+            } else if (notice == AttendanceSyncNotice.failed) {
+              AppSnackBar.showError(
+                context,
+                AppLocalizations.of(context)!.syncFailed,
+              );
+            }
+            if (state.syncStatus == SyncStatus.success &&
+                previousSync != SyncStatus.success) {
               Future.delayed(const Duration(seconds: 1), () {
                 if (context.mounted) {
                   context.read<AttendanceBloc>().add(
@@ -785,11 +842,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   );
                 }
               });
-            } else if (state.syncStatus == SyncStatus.failure) {
-              AppSnackBar.showError(
-                context,
-                AppLocalizations.of(context)!.syncFailed,
-              );
             }
           }
         },
@@ -828,43 +880,22 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             );
           }
 
-          return Scaffold(
-            backgroundColor: colorScheme.surfaceContainerLowest,
-            appBar: widget.viewOnly
-                ? AppBar(
-                    title: Text(
-                      widget.delegate.fullName.isNotEmpty
-                          ? widget.delegate.fullName
-                          : (widget.delegate.companyName.isNotEmpty
-                                ? AppLocalizations.of(
-                                    context,
-                                  )!.attDelegateOfCompany(
-                                    widget.delegate.companyName,
-                                  )
-                                : AppLocalizations.of(context)!.attendanceLog),
-                    ),
-                  )
-                : null,
-            body: SafeArea(
-              child: NotificationListener<UserScrollNotification>(
-                onNotification: _onFabScroll,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: TashilSpacing.page,
-                  ),
-                  child: _buildBody(context, state),
-                ),
-              ),
-            ),
-            // TAS-352 (C-04): the extended FAB shrinks to an icon while the
-            // list scrolls down and comes back on scroll up. Colours are
-            // the container roles with their on colours; shape, elevation
-            // and press feedback come from the theme.
-            floatingActionButton: widget.viewOnly
+          // TAS-352 (C-04): the extended FAB shrinks to an icon while the
+          // list scrolls down and comes back on scroll up. Colours are
+          // the container roles with their on colours; shape, elevation
+          // and press feedback come from the theme.
+          final Widget? fab = widget.viewOnly
                 ? null
                 : Builder(
-                    builder: (context) {
-                      final cs = Theme.of(context).colorScheme;
+                    // TAS-619: inside the delegate shell this Builder is
+                    // drawn on the shell Scaffold, and it is replaced when
+                    // the delegate changes tab. So [fabContext] is only for
+                    // theme and text here; every action uses the screen's
+                    // own context ([this.context]), which stays mounted
+                    // while the tab is hidden (the QR flow awaits the
+                    // location after the scan).
+                    builder: (fabContext) {
+                      final cs = Theme.of(fabContext).colorScheme;
                       final secondary =
                           !isCheckedIn && _isGeofenceMode && !_isInsideGeofence;
                       final fabBg = secondary
@@ -876,7 +907,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       final label = _actionLock.isBusy
                           ? l10n.attLocatingShort
                           : _buildFabLabel(
-                              context,
+                              fabContext,
                               isCheckedIn: isCheckedIn,
                               activeAttendance: activeAttendance,
                               l10n: l10n,
@@ -901,7 +932,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                                   action: () {
                                     if (!WebRuntimePolicy.checkInEnabled) {
                                       AppSnackBar.showInfo(
-                                        context,
+                                        this.context,
                                         WebRuntimePolicy.checkInWebMessage,
                                       );
                                       return Future<void>.value();
@@ -912,7 +943,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                                             activeAttendance: activeAttendance,
                                           )
                                         : _showQRScanner(
-                                            context,
+                                            this.context,
                                             isCheckedIn,
                                             activeAttendance,
                                           );
@@ -944,7 +975,44 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                         label: Text(label),
                       );
                     },
+                  );
+          // TAS-619: inside the delegate shell the FAB is drawn on the
+          // shell Scaffold, so the snackbar (it stays until closed) floats
+          // above «تسجيل الانصراف» instead of covering it.
+          final shellHosted = ShellFabHost.maybeOf(context) != null;
+          return Scaffold(
+            backgroundColor: colorScheme.surfaceContainerLowest,
+            appBar: widget.viewOnly
+                ? AppBar(
+                    title: Text(
+                      widget.delegate.fullName.isNotEmpty
+                          ? widget.delegate.fullName
+                          : (widget.delegate.companyName.isNotEmpty
+                                ? AppLocalizations.of(
+                                    context,
+                                  )!.attDelegateOfCompany(
+                                    widget.delegate.companyName,
+                                  )
+                                : AppLocalizations.of(context)!.attendanceLog),
+                    ),
+                  )
+                : null,
+            body: ShellFab(
+              fab: shellHosted ? fab : null,
+              location: FloatingActionButtonLocation.centerFloat,
+              child: SafeArea(
+                child: NotificationListener<UserScrollNotification>(
+                  onNotification: _onFabScroll,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: TashilSpacing.page,
+                    ),
+                    child: _buildBody(context, state),
                   ),
+                ),
+              ),
+            ),
+            floatingActionButton: shellHosted ? null : fab,
             floatingActionButtonLocation:
                 FloatingActionButtonLocation.centerFloat,
           );
@@ -1614,7 +1682,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             if (_isGeofenceMode) {
               _detectNearestBranch(showSnackBar: false);
             }
-            _attendanceBloc.add(_syncRequest());
+            _attendanceBloc.add(_announcedSyncRequest());
             _attendanceBloc.add(
               HistoryRequested(
                 userId: widget.delegate.uid,
@@ -1727,7 +1795,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           if (_isGeofenceMode) {
             _detectNearestBranch(showSnackBar: false);
           }
-          _attendanceBloc.add(_syncRequest());
+          _attendanceBloc.add(_announcedSyncRequest());
           _attendanceBloc.add(
             HistoryRequested(
               userId: widget.delegate.uid,
@@ -1844,21 +1912,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     branchName: item.branchName,
                     isArabic: isArabic,
                   );
-                  String durationStr;
-                  if (effectiveOut != null) {
-                    final diff = effectiveOut.difference(item.checkInTime);
-                    final hours = diff.inHours;
-                    final minutes = diff.inMinutes.remainder(60);
-                    // TAS-387: hh:mm, digits only, kept LTR in Arabic.
-                    durationStr = Bidi.ltr(
-                      '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}',
-                    );
-                  } else if (item.isMissingCheckOut) {
-                    // TAS-362: zero hours until HR sets the check-out.
-                    durationStr = l10n.missingCheckOut;
-                  } else {
-                    durationStr = l10n.inProgress;
-                  }
+                  // TAS-618: hh:mm / 00:00 (forgotten, TAS-362) / --:--
+                  // (open; the «نشط» label says it), one rule with home.
+                  final durationStr = Bidi.ltr(sessionDurationLabel(item));
 
                   // TAS-387: the session as a SummaryCard (P-07): branch and
                   // chain, the duration large on the end side, then check-in
@@ -1881,7 +1937,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                           container: colorScheme.tertiaryContainer,
                           onContainer: colorScheme.onTertiaryContainer,
                         ),
-                      if (item.isEffectiveAutoCheckOut)
+                      if (item.isMissingCheckOut)
+                        SummaryLabel(
+                          l10n.missingCheckOut,
+                          container: warn?.warningContainer ??
+                              colorScheme.surfaceContainerHighest,
+                          onContainer: warn?.onWarningContainer ??
+                              colorScheme.onSurfaceVariant,
+                        ),
+                      if (item.showsAutoClosedBadge)
                         Tooltip(
                           message: l10n.attAutoClosedNote,
                           child: SummaryLabel(
@@ -1906,7 +1970,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                         value: inTime,
                       ),
                       SummaryFact(
-                        icon: item.isEffectiveAutoCheckOut
+                        icon: item.showsAutoClosedBadge
                             ? Symbols.auto_mode_rounded
                             : Symbols.logout_rounded,
                         label: l10n.attCheckOutLabel,
@@ -1980,6 +2044,18 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         });
       }
     } catch (_) {}
+  }
+
+  /// TAS-589: in a QR chain the branch list is not loaded, but its
+  /// coordinates are still needed for a check-in without network.
+  void _cacheBranchesForOffline() {
+    cacheChainBranchesForOffline(
+      widget.delegate.organizationUID,
+      load: (org) => ChainBranchesLoader().load(org),
+      cache: sl.isRegistered<OfflineBranchCache>()
+          ? sl<OfflineBranchCache>()
+          : null,
+    ).ignore();
   }
 
   Future<void> _loadBranches() async {
@@ -2231,8 +2307,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
 
     final all = <Branch>[];
+    // TAS-589: keep the other chains' coordinates too, for a check-in
+    // without network after switching chain (no extra reads).
+    final branchCache = sl.isRegistered<OfflineBranchCache>()
+        ? sl<OfflineBranchCache>()
+        : null;
     for (final org in orgIds) {
-      all.addAll(mergeOrgBranches(const [], byOrg[org] ?? const []));
+      final merged = mergeOrgBranches(const [], byOrg[org] ?? const []);
+      all.addAll(merged);
+      if (merged.isNotEmpty) branchCache?.saveAll(org, merged).ignore();
     }
     _otherGeofenceOrgIds
       ..clear()

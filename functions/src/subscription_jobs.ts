@@ -1,4 +1,5 @@
 import * as admin from "firebase-admin";
+import {autoApprovePaidNewDelegate} from "./paymob_auto_approve";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {
   PaymentStatus,
@@ -15,6 +16,10 @@ import {
   parseAdvanceRenewalConfig,
   parseFreePromotionLastDay,
   parseSubscriptionReminderDays,
+  parseGraceReminderDays,
+  previousPeriod,
+  isGraceReminderDay,
+  isAdvanceRenewalOpen,
   periodOf,
   nextPeriod,
   isWithinSubscriptionGrace,
@@ -29,6 +34,9 @@ import {
   type AdvanceRenewalConfig,
 } from "./subscription_logic";
 import {holdsMode, HOLDS_MODE_AUTHORITATIVE} from "./holds";
+import {
+  applyHistoryEventTx, baseFieldsFromRequest, closeCurrentAttemptTx, historyRef, recordRefundSuspensionInHistory,
+} from "./payment_history";
 import {freeChainIds, mirrorUserStatusPlan} from "./company_chain_autolink_logic";
 import {M1_SOURCE, M2_SOURCE, planExpiryHoldWrite, shouldShadowReactivateAfterExpiryClear} from "./subscription_holds";
 import {
@@ -38,6 +46,9 @@ import {
   recipientUidsForSubscriptionReminder,
   supervisorCompanyInboxKey,
   subscriptionReminderAlertDoc,
+  reminderRunId,
+  reminderNotificationId,
+  ReminderKind,
   type SubscriptionInvoiceUserCandidate,
 } from "./subscription_reminder_logic";
 
@@ -415,8 +426,12 @@ export async function quoteSubscriptionRequest(db: Db, requestId: string, at: Da
   if (status === "paid") throw new QuoteError("already_paid");
   const requestStatus = str(data.status);
   if (requestStatus === "rejected" || requestStatus === "cancelled") throw new QuoteError("not_payable");
-  // failed / expired: coverage was released; the same request may be retried.
-  if (status !== "pending" && status !== "failed" && status !== "expired") throw new QuoteError("not_payable");
+  // TAS-586 (Grok review 4): an approved request is never paid again (after a
+  // refund the delegate pays through a new renewal).
+  if (requestStatus === "approved") throw new QuoteError("not_payable");
+  // failed / expired / refunded / voided: coverage was released; the same
+  // (still pending) request may be paid again.
+  if (!["pending", "failed", "expired", "refunded", "voided"].includes(status)) throw new QuoteError("not_payable");
   const type = str(data.requestType || REQUEST_TYPE_NEW);
   if (type !== REQUEST_TYPE_NEW && type !== REQUEST_TYPE_RENEWAL) throw new QuoteError("not_payable");
   const publicCfg = await loadPublicSubscriptionConfig(db);
@@ -474,6 +489,7 @@ async function loadPublicSubscriptionConfig(db: Db): Promise<{
   advance: AdvanceRenewalConfig;
   freePromotionLastDay: string;
   reminderDays: number;
+  graceReminderDays: number[];
 }> {
   const snap = await db.doc("config/subscriptions").get();
   const raw = snap.exists ? (snap.data() as Record<string, unknown>) : null;
@@ -481,58 +497,78 @@ async function loadPublicSubscriptionConfig(db: Db): Promise<{
     advance: parseAdvanceRenewalConfig(raw),
     freePromotionLastDay: parseFreePromotionLastDay(raw),
     reminderDays: parseSubscriptionReminderDays(raw),
+    graceReminderDays: parseGraceReminderDays(raw),
   };
 }
 
 export interface ReminderResult {
   endingPeriodCode: string;
   nextPeriodCode: string;
+  /** pre_end (before the period ends) or grace (1–15 Jan / Jul). */
+  reminderKind?: ReminderKind;
   skipped?: "free_promotion" | "not_reminder_day" | "no_uncovered";
   reminderDays: number;
   /** Distinct reminder recipients (supervisor uids + fallback inbox keys). */
   supervisors: number;
   /** Companies with at least one uncovered app-added delegate. */
   companies?: number;
+  /** Notifications written by this run (fixed ids already present are skipped). */
   notifications: number;
+  /** Fixed-id notifications already present from an earlier, partial run. */
+  alreadyNotified?: number;
   uncoveredDelegates: number;
+  /** Uncovered app-added delegates left out: every chain copy is a free chain (فتح الله). */
+  skippedFreeChainDelegates?: number;
 }
 
 /**
- * One reminder per company per live supervisor when today is exactly
- * `reminderDays` before the current period ends (fan-out to each supervisor uid,
- * else `supervisor_{companyUID}`). Not `delegate_requests.supervisorUid`.
- * Only app-added delegates without paid coverage for the *next* period are
- * counted. Idempotent per day.
+ * Supervisor reminders, once per company per live supervisor (fan-out to each
+ * supervisor uid, else `supervisor_{companyUID}`). Not
+ * `delegate_requests.supervisorUid`.
+ * - pre_end: `reminderDays` before the current period ends; counts app-added
+ *   delegates without paid coverage for the *next* period.
+ * - grace (TAS-560): `graceReminderDays` before the first suspension day
+ *   (default 10 and 15 Jan / Jul); counts coverage for the *current* period.
+ * Only delegates the suspension job would hold are counted: a delegate whose
+ * every chain copy is a free chain (فتح الله) is left out, as in
+ * runSubscriptionSuspension. Idempotent per target period, kind and day, and
+ * notification ids are fixed, so a rerun never sends twice.
  */
 export async function runSubscriptionReminders(db: Db, now: Date): Promise<ReminderResult> {
   const publicCfg = await loadPublicSubscriptionConfig(db);
   const current = periodOf(now);
-  const upcoming = nextPeriod(current);
+  let kind: ReminderKind | null = null;
+  if (isSubscriptionReminderDay(now, publicCfg.reminderDays)) kind = "pre_end";
+  else if (isGraceReminderDay(now, publicCfg.graceReminderDays)) kind = "grace";
+  const target = kind === "grace" ? current : nextPeriod(current);
+  const ending = kind === "grace" ? previousPeriod(current) : current;
   const base: ReminderResult = {
-    endingPeriodCode: current.code,
-    nextPeriodCode: upcoming.code,
+    endingPeriodCode: ending.code,
+    nextPeriodCode: target.code,
+    ...(kind ? {reminderKind: kind} : {}),
     reminderDays: publicCfg.reminderDays,
     supervisors: 0,
     notifications: 0,
     uncoveredDelegates: 0,
   };
-  if (isPeriodFreePromotion(upcoming, publicCfg.freePromotionLastDay)) {
-    const res = {...base, skipped: "free_promotion" as const};
-    console.log(JSON.stringify({event: "subscription_reminder", ...res}));
-    return res;
-  }
-  if (!isSubscriptionReminderDay(now, publicCfg.reminderDays)) {
+  if (!kind) {
     const res = {...base, skipped: "not_reminder_day" as const};
     console.log(JSON.stringify({event: "subscription_reminder", ...res}));
     return res;
   }
+  if (isPeriodFreePromotion(target, publicCfg.freePromotionLastDay)) {
+    const res = {...base, skipped: "free_promotion" as const};
+    console.log(JSON.stringify({event: "subscription_reminder", ...res}));
+    return res;
+  }
   const dayKey = isoReminderDay(now);
-  const runRef = db.collection(REMINDER_RUNS).doc(`${current.code}_${dayKey}`);
+  const runRef = db.collection(REMINDER_RUNS).doc(reminderRunId(target.code, kind, dayKey));
   const prior = await runRef.get();
   if (prior.exists && prior.get("notifications") > 0) {
     const res: ReminderResult = {
-      endingPeriodCode: String(prior.get("endingPeriodCode") || current.code),
-      nextPeriodCode: String(prior.get("nextPeriodCode") || upcoming.code),
+      endingPeriodCode: String(prior.get("endingPeriodCode") || ending.code),
+      nextPeriodCode: String(prior.get("nextPeriodCode") || target.code),
+      reminderKind: kind,
       reminderDays: Number(prior.get("reminderDays")) || publicCfg.reminderDays,
       supervisors: Number(prior.get("supervisors")) || 0,
       companies: Number(prior.get("companies")) || undefined,
@@ -544,11 +580,21 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
   }
 
   const appAdded = await appAddedDelegateUids(db);
-  const covered = await coveredDelegateUids(db, upcoming, publicCfg.freePromotionLastDay);
+  const covered = await coveredDelegateUids(db, target, publicCfg.freePromotionLastDay);
+  const uncovered = [...appAdded.keys()].filter((uid) => !covered.has(uid));
+  // Same rule as runSubscriptionSuspension: only non-free chain copies get a hold.
+  const freeChains = await loadFreeChainSet(db);
+  const billable = new Set<string>();
+  for (const doc of await delegateDocsFor(db, uncovered)) {
+    if (freeChains.has(chainOfDelegateDoc(doc.ref))) continue;
+    billable.add(str(doc.get("uid")) || doc.ref.id);
+  }
+  const skippedFreeChainDelegates = uncovered.length - uncovered.filter((u) => billable.has(u)).length;
   let uncoveredDelegates = 0;
   const uncoveredEntries: {companyUID: unknown; organizationUID?: unknown; organizationId?: unknown}[] = [];
-  for (const [uid, req] of appAdded) {
-    if (covered.has(uid)) continue;
+  for (const uid of uncovered) {
+    if (!billable.has(uid)) continue;
+    const req = appAdded.get(uid) || {};
     uncoveredDelegates++;
     if (!str(req.companyUID)) continue;
     uncoveredEntries.push({
@@ -559,7 +605,7 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
   }
   const groups = groupUncoveredDelegatesByCompany(uncoveredEntries);
   if (groups.size === 0) {
-    const res = {...base, uncoveredDelegates, skipped: "no_uncovered" as const};
+    const res = {...base, uncoveredDelegates, skippedFreeChainDelegates, skipped: "no_uncovered" as const};
     await runRef.set({...res, ranAt: FieldValue.serverTimestamp()}, {merge: true});
     console.log(JSON.stringify({event: "subscription_reminder", ...res}));
     return res;
@@ -572,8 +618,9 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
     partialLookupCompanyUids,
   } = await loadCompanySupervisorCandidates(db, companyUIDs);
 
-  const writer = new Batcher(db);
-  let notifications = 0;
+  const endingWasFree = isPeriodFreePromotion(ending, publicCfg.freePromotionLastDay);
+  const payableNow = kind === "grace" || isAdvanceRenewalOpen(now, publicCfg.advance, current);
+  const planned: {ref: admin.firestore.DocumentReference; data: Data}[] = [];
   const uniqueRecipients = new Set<string>();
   for (const g of groups.values()) {
     if (g.orgConflict) {
@@ -609,15 +656,31 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
         recipientUid,
         organizationUID: g.organizationUID,
         companyUID: g.companyUID,
-        endingPeriod: current,
-        nextPeriod: upcoming,
+        endingPeriod: ending,
+        nextPeriod: target,
         uncoveredCount: g.count,
         reminderDays: publicCfg.reminderDays,
+        kind,
+        endingWasFree,
+        payableNow,
       });
-      await writer.set(db.collection("notifications").doc(), {
-        ...doc,
-        createdAt: FieldValue.serverTimestamp(),
+      const id = reminderNotificationId({
+        targetPeriodCode: target.code, kind, cairoDay: dayKey, companyUID: g.companyUID, recipientUid,
       });
+      planned.push({ref: db.collection("notifications").doc(id), data: doc});
+    }
+  }
+  const writer = new Batcher(db);
+  let notifications = 0;
+  let alreadyNotified = 0;
+  for (const part of chunks(planned, IN_LIMIT)) {
+    const snaps = await db.getAll(...part.map((p) => p.ref));
+    for (let i = 0; i < part.length; i++) {
+      if (snaps[i].exists) {
+        alreadyNotified++;
+        continue;
+      }
+      await writer.set(part[i].ref, {...part[i].data, createdAt: FieldValue.serverTimestamp()});
       notifications++;
     }
   }
@@ -627,7 +690,9 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
     supervisors: uniqueRecipients.size,
     companies: groups.size,
     notifications,
+    alreadyNotified,
     uncoveredDelegates,
+    skippedFreeChainDelegates,
   };
   await runRef.set({...res, ranAt: FieldValue.serverTimestamp()}, {merge: true});
   console.log(JSON.stringify({event: "subscription_reminder", ...res}));
@@ -815,6 +880,8 @@ function applyTerminalUpdate(
   if (reason === "cancelled" && str(data.status) !== "cancelled") update.status = "cancelled";
   if (reason === "expired" && str(data.status) !== "expired") update.status = "expired";
   tx.update(db.collection(REQUESTS).doc(requestId), update);
+  // TAS-591: close the current checkout attempt in the company's payment history.
+  closeCurrentAttemptTx(tx, db, requestId, data, reason);
 }
 
 async function readCoverageSnaps(
@@ -1093,14 +1160,59 @@ export interface VerifiedPayment {
   success: boolean;
   amountCents: number;
   currency: string;
-  /** Paymob transaction time. */
+  /**
+   * When the verified webhook was received (TAS-588: not Paymob's transaction
+   * time; a late or retried webhook can arrive after midnight).
+   */
   paidAt: Date;
   isVoided?: boolean;
   isRefunded?: boolean;
+  /**
+   * Checkout attempt from the Paymob special reference ("" for legacy refs).
+   * TAS-591 (company history) and TAS-588 (quote at the attempt's time).
+   */
+  attemptId?: string;
+  /**
+   * TAS-586 (Grok review 3): for a refund / void, the Paymob transaction it
+   * reverses. A refund is a NEW child transaction (has_parent_transaction,
+   * parent_transaction); a callback on the original one carries its own id.
+   */
+  reversalOf?: string;
+  /** Refunded amount (child amount_cents, or the parent's refunded_amount_cents). */
+  reversalCents?: number;
+}
+
+/** TAS-588 (Grok point 5): an attempt's own quote is trusted this long after its checkout. */
+export const ATTEMPT_QUOTE_MAX_AGE_MS = 90 * 60 * 1000;
+const CHECKOUT_ATTEMPTS = "paymob_checkout_attempts";
+
+/**
+ * The time to quote a payment at: its checkout attempt's quotedAt when the
+ * attempt is known, carries the quote (TAS-588 fields) and is younger than
+ * ATTEMPT_QUOTE_MAX_AGE_MS; else the payment time (legacy behaviour).
+ */
+export async function attemptQuoteTime(
+  db: Db, p: {requestId: string; attemptId?: string; paidAt: Date},
+): Promise<{at: Date; periodCode?: string; uids?: string[]}> {
+  const attemptId = str(p.attemptId);
+  if (!attemptId) return {at: p.paidAt};
+  const snap = await db.collection(REQUESTS).doc(p.requestId).collection(CHECKOUT_ATTEMPTS).doc(attemptId).get();
+  if (!snap.exists) return {at: p.paidAt};
+  const quotedAt = asDate(snap.get("quotedAt"));
+  const createdAt = asDate(snap.get("createdAt")) || quotedAt;
+  const periodCode = str(snap.get("periodCode"));
+  if (!quotedAt || !createdAt || !periodCode) return {at: p.paidAt};
+  if (p.paidAt.getTime() - createdAt.getTime() > ATTEMPT_QUOTE_MAX_AGE_MS) return {at: p.paidAt};
+  const items = snap.get("items");
+  const uids = Array.isArray(items)
+    ? items.map((i) => str((i as Data | null)?.uid)).filter(Boolean)
+    : undefined;
+  return {at: quotedAt, periodCode, ...(uids && uids.length ? {uids} : {})};
 }
 
 export type ApplyOutcome =
   | "duplicate" | "not_found" | "already_paid" | "ignored_after_paid"
+  | "reversed_after_paid" | "already_reversed" | "ignored_after_reversal" | "duplicate_payment"
   | "failed" | "rejected" | "paid";
 
 /**
@@ -1109,12 +1221,17 @@ export type ApplyOutcome =
  * - success=false: request -> failed, nobody is (re)activated.
  * - amount/period/delegate mismatch: request -> failed + needsReview, nobody is activated.
  * - success: request -> paid; renewal delegates are reactivated for the period;
- *   a new_delegate stays pending until staff approve the documents.
+ *   a Paymob new_delegate is then approved on the server (TAS-586,
+ *   paymob_auto_approve.ts), or left pending + needsReview when a check fails.
  */
 export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPayment): Promise<ApplyOutcome> {
   const txId = str(p.paymobTransactionId);
   if (txId === "" || str(p.requestId) === "") throw new Error("requestId and paymobTransactionId are required");
-  const eventRef = db.collection(EVENTS).doc(txId);
+  const isReversal = !!p.isVoided || !!p.isRefunded;
+  const reversalKind = p.isVoided ? "void" : "refund";
+  // A refund / void callback on the ORIGINAL transaction carries the payment's
+  // own id: its event gets its own key, else it would be a "duplicate".
+  const eventRef = db.collection(EVENTS).doc(isReversal ? `${txId}__${reversalKind}` : txId);
   const reqRef = db.collection(REQUESTS).doc(p.requestId);
   const ts = FieldValue.serverTimestamp();
   const paymob = {
@@ -1127,9 +1244,35 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
   };
 
   let rejectReason = "";
-  if (p.success) {
+  // TAS-609 (Grok review 6 point 2): a success on a request still refunded /
+  // voided (no new checkout since, which would have re-quoted it to pending)
+  // is not a payment of it: no quote (it would persist pending and claim
+  // coverage), it is only recorded.
+  const pre = p.success ? (await reqRef.get()).data() || {} : {};
+  const preStatus = str(pre.paymentStatus);
+  if (p.success && (preStatus === "refunded" || preStatus === "voided")) {
+    rejectReason = "payment_after_reversal";
+  } else if (p.success) {
     try {
-      const quote = await quoteSubscriptionRequest(db, p.requestId, p.paidAt);
+      // TAS-588: a fresh attempt is re-quoted at its own checkout time, so the
+      // amount and the persisted quote are the checkout's, also when the
+      // payment lands after midnight. Its period must still be payable now.
+      const at = await attemptQuoteTime(db, p);
+      if (at.periodCode) {
+        const cfg = await loadPublicSubscriptionConfig(db);
+        const payable = resolvePayablePeriod(p.paidAt, at.periodCode, cfg.advance);
+        if (!payable || payable.code !== at.periodCode) throw new QuoteError("period_mismatch");
+      }
+      if (at.uids) {
+        // Grok point 1: the delegates paid for are the attempt's, also when
+        // one was swapped for another of the same fee after the checkout.
+        const now = (await db.collection(REQUESTS).doc(p.requestId).get()).data() || {};
+        const current = new Set(coveredUids(p.requestId, now as Data));
+        if (current.size !== at.uids.length || at.uids.some((u) => !current.has(u))) {
+          throw new QuoteError("delegates_changed");
+        }
+      }
+      const quote = await quoteSubscriptionRequest(db, p.requestId, at.at);
       if (str(p.currency).toUpperCase() !== "EGP") rejectReason = "currency_mismatch";
       else if (quote.amountCents !== p.amountCents) rejectReason = "amount_mismatch";
     } catch (e) {
@@ -1137,8 +1280,10 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     }
   }
 
+  const attemptId = str(p.attemptId);
+  const histRef = historyRef(db, p.requestId, attemptId, str(p.reversalOf) || txId);
   const outcome = await db.runTransaction(async (tx): Promise<ApplyOutcome> => {
-    const [event, req] = await Promise.all([tx.get(eventRef), tx.get(reqRef)]);
+    const [event, req, histSnap] = await Promise.all([tx.get(eventRef), tx.get(reqRef), tx.get(histRef)]);
     const data = (req.exists ? (req.data() || {}) : {}) as Data;
     const periodCode = str(data.periodCode);
     const uids = req.exists ? coveredUids(p.requestId, data) : [];
@@ -1149,9 +1294,75 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       isVoided: !!p.isVoided, isRefunded: !!p.isRefunded,
     });
     if (!req.exists) return "not_found";
-    const isReversal = !!p.isVoided || !!p.isRefunded;
+    // TAS-591: the company's payment history, in this same transaction. A
+    // refund / void is keyed on what it reverses; `partial` keeps the status
+    // (a partial or foreign reversal does not unpay the request either).
+    const history = (success: boolean, failureReason?: string, partial = false) => applyHistoryEventTx(
+      tx, histRef, histSnap, baseFieldsFromRequest(p.requestId, attemptId, data), {
+        kind: "transaction", txId: isReversal ? `${txId}__${reversalKind}` : txId,
+        orderId: str(p.paymobOrderId), success,
+        isRefunded: !!p.isRefunded, isVoided: !!p.isVoided, partialReversal: partial,
+        ...(isReversal ? {reversalCents: Number(p.reversalCents ?? p.amountCents) || 0,
+          cumulativeReversal: (str(p.reversalOf) || txId) === txId} : {}),
+        amountCents: p.amountCents, currency: p.currency, at: p.paidAt, failureReason,
+      });
+    // TAS-586 (Grok review 4): the same refund / void can come twice (the
+    // child transaction and a callback on the original): the second one is
+    // recorded and changes nothing (paymentStatus, paymob, coverage stay).
+    const currentPay = str(req.get("paymentStatus"));
+    if (isReversal && (currentPay === "refunded" || currentPay === "voided")) {
+      tx.update(reqRef, {
+        repeatedReversal: {transactionId: txId, kind: reversalKind, ofTransaction: str(p.reversalOf) || txId,
+          receivedAt: ts},
+        updatedAt: ts,
+      });
+      return "already_reversed";
+    }
+    // TAS-588 (Grok point 2) / TAS-616 (#725 Grok minor points 1-2): money
+    // taken that pays nothing gets its refund record, with its real reason,
+    // inside the payment transaction, so a failed alert can never lose it.
+    const recordRefundTx = (reason: string) => tx.set(db.collection("paymob_superseded_payments").doc(txId), {
+      requestId: p.requestId, attemptId: str(p.attemptId), paymobTransactionId: txId,
+      paymobOrderId: str(p.paymobOrderId), amountCents: p.amountCents, currency: p.currency,
+      needs_refund: true, reason,
+      companyUID: str(data.companyUID) || str(data.companyId),
+      organizationUID: str(data.organizationUID) || str(data.organizationId),
+      paidAt: Timestamp.fromDate(p.paidAt), receivedAt: ts,
+    }, {merge: true});
     if (str(req.get("paymentStatus")) === "paid") {
-      // A later failed / void / refund webhook must not unpay a success.
+      // TAS-586 (user decision 30 Nov, Grok review 3): a FULL refund / void of
+      // the very payment that paid this request unpays it: paymentStatus
+      // refunded / voided, coverage released (so the M1 job no longer counts
+      // it and the company can pay again), and the delegates are suspended
+      // after the transaction. Anything else (a failed event, a partial
+      // refund, a refund of another / duplicate payment) is only flagged.
+      const paidPaymob = (data.paymob && typeof data.paymob === "object") ? data.paymob as Data : {};
+      const paidTx = str(paidPaymob.transactionId);
+      const reversedTx = str(p.reversalOf) || txId;
+      const paidCents = Number(paidPaymob.amountCents) || 0;
+      const reversedCents = Number(p.reversalCents ?? p.amountCents) || 0;
+      const full = !!p.isVoided || (paidCents > 0 && reversedCents >= paidCents);
+      if (isReversal && paidTx !== "" && reversedTx === paidTx && full) {
+        const reversalRecord = {
+          transactionId: txId, orderId: str(p.paymobOrderId), kind: reversalKind,
+          ofTransaction: paidTx, amountCents: reversedCents,
+        };
+        tx.update(reqRef, {
+          paymentStatus: p.isVoided ? "voided" : "refunded",
+          needsReview: true,
+          laterPaymobEvent: {...reversalRecord, receivedAt: ts},
+          // TAS-609 (Grok review 6 point 1): the reversal's own mark, never
+          // overwritten by a later event; a clean new payment clears it.
+          reversal: {...reversalRecord, at: Timestamp.fromDate(new Date())},
+          autoApproveQueue: FieldValue.delete(),
+          updatedAt: ts,
+        });
+        if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
+        history(false);
+        return "reversed_after_paid";
+      }
+      // A later failed / partial / foreign void / refund webhook must not unpay a success.
+      history(!isReversal && p.success, undefined, isReversal);
       if (isReversal || !p.success) {
         tx.update(reqRef, {
           needsReview: true,
@@ -1159,29 +1370,88 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
             transactionId: txId,
             orderId: str(p.paymobOrderId),
             kind: p.isRefunded ? "refund" : p.isVoided ? "void" : "failed",
+            ...(isReversal ? {ofTransaction: reversedTx, amountCents: reversedCents, partial: !full} : {}),
             receivedAt: ts,
           },
           updatedAt: ts,
         });
         return "ignored_after_paid";
       }
+      // TAS-609 (Grok review 6 point 3): a second, different successful
+      // payment of a paid request (two checkouts paid): recorded for a refund.
+      if (paidTx !== "" && txId !== paidTx) {
+        tx.update(reqRef, {
+          needsReview: true,
+          duplicatePayments: FieldValue.arrayUnion({
+            transactionId: txId, orderId: str(p.paymobOrderId), amountCents: p.amountCents,
+            at: Timestamp.fromDate(new Date()),
+          }),
+          updatedAt: ts,
+        });
+        recordRefundTx("duplicate_payment");
+        return "duplicate_payment";
+      }
       return "already_paid";
+    }
+    // TAS-609 (Grok review 5 point 3): on a refunded / voided request, anything
+    // but a clean new payment is only recorded: paymentStatus and the paymob
+    // record of the reversed payment stay. A success that was refused (e.g.
+    // not_payable on an approved one) took money: it needs review.
+    const wasReversed = currentPay === "refunded" || currentPay === "voided";
+    // TAS-616 (Grok point 1): payment_after_reversal was decided before the
+    // transaction; a checkout in between re-quoted the request to pending,
+    // but the money still pays nothing: same record, not "rejected".
+    const afterReversal = wasReversed || rejectReason === "payment_after_reversal";
+    if (afterReversal && (!p.success || (rejectReason !== "" && rejectReason !== "already_paid"))) {
+      // TAS-609 (Grok review 6 point 1): never over laterPaymobEvent / reversal.
+      tx.update(reqRef, {
+        eventsAfterReversal: FieldValue.arrayUnion({
+          transactionId: txId, orderId: str(p.paymobOrderId), kind: p.success ? "refused_success" : "failed",
+          ...(rejectReason ? {reason: rejectReason} : {}), amountCents: p.amountCents,
+          at: Timestamp.fromDate(new Date()),
+        }),
+        ...(p.success ? {needsReview: true, refusedAfterReversal: true} : {}),
+        updatedAt: ts,
+      });
+      if (p.success) recordRefundTx(rejectReason || "payment_after_reversal");
+      return "ignored_after_reversal";
     }
     if (isReversal || !p.success) {
       const paymentError = p.isRefunded ? "refunded" : p.isVoided ? "voided" : "payment_failed";
+      history(false, paymentError);
       tx.update(reqRef, {paymentStatus: "failed", paymob, paymentError, updatedAt: ts});
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "failed";
     }
+    // The quote before this payment puts paymentStatus back to pending: the
+    // earlier refund / void is known by its own mark (reversal), or (TAS-616,
+    // Grok point 3: refunds written by the #717 code, before the mark existed)
+    // by a laterPaymobEvent of kind refund / void that was a full one (a
+    // partial or foreign one is written with partial: true and never unpaid
+    // the request; TAS-616 review point 2).
+    const later = (data.laterPaymobEvent && typeof data.laterPaymobEvent === "object")
+      ? data.laterPaymobEvent as Data : null;
+    const legacyReversal = later && (str(later.kind) === "refund" || str(later.kind) === "void") &&
+      later.partial !== true ? later : null;
+    const reversalMark = (data.reversal && typeof data.reversal === "object") ? data.reversal as Data : legacyReversal;
     if (rejectReason !== "" && rejectReason !== "already_paid") {
+      history(false, rejectReason);
       tx.update(reqRef, {
         paymentStatus: "failed", paymob, paymentError: rejectReason, needsReview: true, updatedAt: ts,
+        // TAS-616 (Grok point 1): a refused payment after a refund keeps a
+        // mark next to the reversal (its money is in paymob_superseded_payments).
+        ...(p.success && reversalMark ? {refusedAfterReversal: true} : {}),
       });
+      // TAS-588 (Grok point 2): the money was taken: its refund record lands
+      // with the payment event, so a failed alert can never lose it.
+      if (p.success) recordRefundTx(rejectReason);
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "rejected";
     }
+    const hadReversal = wasReversed || reversalMark !== null;
     const isRenewal = str(req.get("requestType")) === REQUEST_TYPE_RENEWAL;
     const stealsCoverage = periodCode && uids.length && covs.some((s) => !canClaimCoverage(s, p.requestId));
+    history(true);
     tx.update(reqRef, {
       paymentStatus: "paid",
       paymob,
@@ -1189,8 +1459,28 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       paidAt: paymob.paidAt,
       paymentError: FieldValue.delete(),
       applyState: "pending",
+      // TAS-609 (Grok review 5 point 1): a clean payment after a refund before
+      // the approval: the old reversal is kept aside, the request is clean
+      // again and joins the auto-approval like any payment.
+      ...(hadReversal ? {
+        ...(reversalMark ? {previousReversals: FieldValue.arrayUnion(reversalMark)} : {}),
+        reversal: FieldValue.delete(),
+        laterPaymobEvent: FieldValue.delete(),
+        // TAS-616 (Grok point 2): the auto-approval goes on. Money refused
+        // after the refund has its own needs_refund record and alert in
+        // paymob_superseded_payments, so the review mark is cleared too.
+        needsReview: FieldValue.delete(),
+        refusedAfterReversal: FieldValue.delete(),
+        autoApproveBlocked: FieldValue.delete(),
+        autoApproveBlockedText: FieldValue.delete(),
+      } : {}),
       ...(isRenewal ? {status: "approved", reviewedBy: "Paymob", reviewedAt: new Date().toISOString()} : {}),
       ...(stealsCoverage ? {needsReview: true, paymentError: "coverage_held_elsewhere"} : {}),
+      // TAS-586: only a clean payment made after this code is live joins the
+      // auto-approval queue (a request paid before stays a manual approval).
+      ...(!isRenewal && !stealsCoverage &&
+        str(req.get("requestType") || "new_delegate") === "new_delegate" &&
+        str(req.get("paymentMethod")) === "paymob" ? {autoApproveQueue: "pending"} : {}),
       updatedAt: ts,
     });
     if (periodCode && uids.length && !stealsCoverage) {
@@ -1200,8 +1490,136 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
   });
 
   if (outcome === "paid") await applyPaidRequest(db, p.requestId, p.paidAt);
+  // TAS-586: a paid Paymob new_delegate is approved on the server right away
+  // (also on a replayed webhook, already_paid). A failure here never fails
+  // the payment: the 15-minute sweep tries again.
+  if (outcome === "paid" || outcome === "already_paid") {
+    try {
+      await autoApprovePaidNewDelegate(db, p.requestId);
+    } catch (e) {
+      console.error(JSON.stringify({event: "paymob_auto_approve_error", requestId: p.requestId,
+        error: e instanceof Error ? e.message : String(e)}));
+    }
+  }
+  // TAS-586, user decision 30 Nov («لو الفلوس رجعت المندوب يتوقف اوتوماتيك»):
+  // a full refund / void of the payment that paid the request suspends its delegates.
+  if (outcome === "reversed_after_paid") {
+    try {
+      await suspendAfterPaymobRefund(db, p.requestId, txId, reversalKind);
+    } catch (e) {
+      console.error(JSON.stringify({event: "paymob_refund_suspend_error", requestId: p.requestId,
+        error: e instanceof Error ? e.message : String(e)}));
+    }
+  }
+  // TAS-591: show how many delegates the refund suspended (display only).
+  if (outcome === "reversed_after_paid") {
+    try {
+      await recordRefundSuspensionInHistory(db, p.requestId, histRef);
+    } catch (e) {
+      console.error(JSON.stringify({event: "payment_history_suspension_error", requestId: p.requestId}));
+    }
+  }
   console.log(JSON.stringify({event: "subscription_payment", requestId: p.requestId, txId, outcome, rejectReason}));
   return outcome;
+}
+
+/** Source of the expiry hold a Paymob refund / void adds (TAS-586). */
+export const PAYMOB_REFUND_SOURCE = "paymob_refund";
+
+/**
+ * TAS-586 (user decision 30 Nov): the money of a paid Paymob request came
+ * back (refund / void). The request is already refunded / voided with its
+ * coverage released (applyVerifiedSubscriptionPayment). Every delegate it
+ * covered is suspended at once with the subscription_expired hold (source
+ * paymob_refund): the delegate sees "subscription expired", and a new
+ * payment (a renewal) clears it like any renewal. The delegate docs' status
+ * is written whatever HOLDS_AUTHORITY_MODE is (a real stop, also before
+ * 16 Jan); users/{uid} follows holdsMode(), the same as the reactivation,
+ * so a new payment always undoes what this did. A request refunded before
+ * it was approved gets no hold (nothing is active; the manual approval is
+ * refused because it is no longer paid). Free chains (فتح الله) stay
+ * active. Idempotent per transaction; the supervisor is notified once.
+ */
+export async function suspendAfterPaymobRefund(
+  db: Db,
+  requestId: string,
+  transactionId: string,
+  kind: "refund" | "void",
+  now = new Date(),
+): Promise<number> {
+  const reqRef = db.collection(REQUESTS).doc(requestId);
+  const snap = await reqRef.get();
+  if (!snap.exists) return 0;
+  const data = snap.data() as Data;
+  const done = data.refundSuspension as Data | undefined;
+  if (done && str(done.transactionId) === transactionId) return 0;
+  if (str(data.status) !== "approved") {
+    // Grok review 3 point 5: refunded before approval, nothing to suspend.
+    await reqRef.update({
+      refundSuspension: {transactionId, kind, reason: "payment_refunded_before_approval", suspended: 0,
+        at: FieldValue.serverTimestamp()},
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return 0;
+  }
+  const uids = coveredUids(requestId, data);
+  const companyUID = str(data.companyUID);
+  const period = str(data.periodCode) || periodOf(now).code;
+  const ts = FieldValue.serverTimestamp();
+  const at = now.toISOString();
+  const writer = new Batcher(db);
+  const freeChains = await loadFreeChainSet(db);
+  const suspendedUids = new Set<string>();
+  let suspended = 0;
+  for (const doc of await delegateDocsFor(db, uids)) {
+    if (!doc.ref.path.startsWith("organizations/")) continue;
+    if (companyUID && str(doc.get("companyUID")) !== companyUID) continue;
+    if (freeChains.has(chainOfDelegateDoc(doc.ref))) continue;
+    const planned = planExpiryHoldWrite({
+      data: (doc.data() || {}) as Data,
+      op: "add",
+      at,
+      actor: "paymob",
+      source: PAYMOB_REFUND_SOURCE,
+      periodCode: period,
+      requestId,
+      mode: HOLDS_MODE_AUTHORITATIVE,
+    });
+    if (!planned.ok || planned.unchanged) continue;
+    await writer.update(doc.ref, withWriteMeta({
+      ...planned.update,
+      "subscription.paymentStatus": kind === "refund" ? "refunded" : "voided",
+      "subscription.suspendedAt": ts,
+    }, ts));
+    if (planned.plan.history && Object.keys(planned.plan.history).length) {
+      await writer.set(doc.ref.collection("statusHistory").doc(), {...planned.plan.history, writtenAt: ts});
+    }
+    suspended++;
+    suspendedUids.add(str(doc.get("uid")) || doc.ref.id);
+  }
+  await mirrorUsersForExpiry(db, writer, [...suspendedUids], "suspend", freeChains, holdsMode());
+  await writer.update(reqRef, {
+    refundSuspension: {transactionId, kind, reason: "payment_refunded", suspended, at: ts},
+    updatedAt: ts,
+  });
+  const supUid = str(data.supervisorUid);
+  if (supUid && suspendedUids.size > 0) {
+    await writer.set(db.collection("notifications").doc(`paymob_refund_${requestId}_${transactionId}`), {
+      delegateUid: supUid,
+      title: "تم إيقاف مناديب بسبب استرداد الدفع",
+      body: `تم ${kind === "refund" ? "استرداد" : "إلغاء"} دفعة Paymob للطلب، فتم إيقاف ` +
+        `${suspendedUids.size} ${suspendedUids.size === 1 ? "مندوب" : "مناديب"} لحين الدفع مرة أخرى.`,
+      type: "subscription_refunded",
+      senderName: "الإدارة العامة",
+      senderRole: "superAdmin",
+      requestId,
+      isRead: false,
+      createdAt: ts,
+    });
+  }
+  await writer.flush();
+  console.log(JSON.stringify({event: "paymob_refund_suspended", requestId, kind, suspended}));
+  return suspended;
 }
 
 /**

@@ -1,5 +1,6 @@
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Subscription cycle banner, payment cards, and submit CTA used by
@@ -23,12 +24,12 @@ class AddDelegateCycleBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isFree
-            ? const Color(0xFFDCFCE7).withValues(alpha: 0.6)
+            ? cs.surfaceContainerLow
             : cs.primaryContainer.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isFree
-              ? const Color(0xFF86EFAC)
+              ? cs.outlineVariant
               : cs.primary.withValues(alpha: 0.25),
         ),
       ),
@@ -37,7 +38,9 @@ class AddDelegateCycleBanner extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: isFree ? const Color(0xFF16A34A) : cs.primary,
+              color: isFree
+                  ? TashilSemanticColors.of(context).success
+                  : cs.primary,
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -56,10 +59,11 @@ class AddDelegateCycleBanner extends StatelessWidget {
                   isFree
                       ? 'عرض ترويجي مجاني ممتد لنهاية العام'
                       : 'دورة الاشتراك النصف سنوية المطبقة',
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: isFree ? const Color(0xFF14532D) : cs.onSurface,
+                    color: isFree
+                        ? TashilSemanticColors.of(context).onSuccessContainer
+                        : cs.onSurface,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -67,10 +71,9 @@ class AddDelegateCycleBanner extends StatelessWidget {
                   isFree
                       ? 'الخدمة مجانية بالكامل لجميع السلاسل والمنظمات حتى 31 ديسمبر 2026'
                       : cycleTitle,
-                  style: TextStyle(
-                    fontSize: 11.5,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: isFree
-                        ? const Color(0xFF15803D)
+                        ? TashilSemanticColors.of(context).onSuccessContainer
                         : cs.onSurfaceVariant,
                   ),
                 ),
@@ -121,9 +124,8 @@ class AddDelegatePaymobCard extends StatelessWidget {
                 ),
                 Text(
                   '${SubscriptionCycleHelper.formatEgp(fee)} ج.م',
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
                     color: cs.primary,
                   ),
                 ),
@@ -133,11 +135,9 @@ class AddDelegatePaymobCard extends StatelessWidget {
             Text(
               'اشتراك $months ${months == 1 ? 'شهر' : 'أشهر'} حتى نهاية ${SubscriptionCycleHelper.getCycleShortTitleArabic()}. '
               'الاشتراك الواحد يغطي كل السلاسل. يتم تفعيل المندوب بعد تأكيد الدفع واعتماد المستندات.',
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.5,
-                color: cs.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
         ),
@@ -191,11 +191,9 @@ class AddDelegateSubmitButton extends StatelessWidget {
             isBusy
                 ? 'جاري رفع البيانات وإرسال الطلب...'
                 : (isFree ? 'إرسال طلب التسجيل (مجاناً)' : 'إرسال طلب التسجيل'),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              height: 1.25,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
       ),
@@ -245,10 +243,9 @@ class AddDelegateSubscriptionSection extends StatelessWidget {
                 isFree
                     ? 'الاشتراك والربط (مجاناً حتى 31/12)'
                     : 'الاشتراك والدفع الإلكتروني ($months أشهر - ${SubscriptionCycleHelper.formatEgp(fee)} ج.م)',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -286,19 +283,17 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? cs.surfaceContainerLow : const Color(0xFFF0FDF4),
+        color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark
-              ? const Color(0xFF16A34A).withValues(alpha: 0.4)
-              : const Color(0xFF86EFAC),
+          color: isDark ? cs.outlineVariant : cs.outlineVariant,
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(
-              0xFF16A34A,
-            ).withValues(alpha: isDark ? 0.05 : 0.08),
+            color: TashilSemanticColors.of(
+              context,
+            ).success.withValues(alpha: isDark ? 0.05 : 0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -308,9 +303,12 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Row: Badges
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Top row: badges. A Wrap so they never overflow on a 360dp phone
+          // with a large font (TAS-601 review).
+          Wrap(
+            spacing: TashilSpacing.sm,
+            runSpacing: TashilSpacing.xs,
+            alignment: WrapAlignment.spaceBetween,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -319,32 +317,35 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF166534).withValues(alpha: 0.4)
-                      : const Color(0xFFDCFCE7),
+                      ? TashilSemanticColors.of(
+                          context,
+                        ).onSuccessContainer.withValues(alpha: 0.4)
+                      : TashilSemanticColors.of(context).successContainer,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF16A34A)
-                        : const Color(0xFF86EFAC),
+                        ? TashilSemanticColors.of(context).success
+                        : TashilSemanticColors.of(context).success,
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.local_offer_rounded,
                       size: 15,
-                      color: Color(0xFF16A34A),
+                      color: TashilSemanticColors.of(context).success,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       'عرض خاص حتى 31 ديسمبر 2026',
-                      style: TextStyle(
-                        fontSize: 11.5,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: isDark
-                            ? const Color(0xFF86EFAC)
-                            : const Color(0xFF15803D),
+                            ? TashilSemanticColors.of(context).success
+                            : TashilSemanticColors.of(
+                                context,
+                              ).onSuccessContainer,
                       ),
                     ),
                   ],
@@ -356,10 +357,10 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF16A34A),
+                  color: TashilSemanticColors.of(context).success,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
@@ -370,8 +371,7 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                     SizedBox(width: 4),
                     Text(
                       'مجاناً 0 ج.م',
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),
@@ -390,13 +390,15 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF166534).withValues(alpha: 0.4)
-                      : const Color(0xFFDCFCE7),
+                      ? TashilSemanticColors.of(
+                          context,
+                        ).onSuccessContainer.withValues(alpha: 0.4)
+                      : TashilSemanticColors.of(context).successContainer,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.card_giftcard_rounded,
-                  color: Color(0xFF16A34A),
+                  color: TashilSemanticColors.of(context).success,
                   size: 22,
                 ),
               ),
@@ -404,10 +406,11 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'اشتراك ومتابعة مجاناً بالكامل حتى 31/12',
-                  style: TextStyle(
-                    fontSize: 15.5,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: isDark ? cs.onSurface : const Color(0xFF14532D),
+                    color: isDark
+                        ? cs.onSurface
+                        : TashilSemanticColors.of(context).onSuccessContainer,
                   ),
                 ),
               ),
@@ -422,26 +425,26 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
               color: isDark ? cs.surfaceContainer : Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isDark ? cs.outlineVariant : const Color(0xFFBBF7D0),
+                color: isDark
+                    ? cs.outlineVariant
+                    : TashilSemanticColors.of(context).successContainer,
               ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline_rounded,
                   size: 18,
-                  color: Color(0xFF16A34A),
+                  color: TashilSemanticColors.of(context).success,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى 31/12 بدون أي رسوم اشتراك.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.5,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: isDark ? cs.onSurface : const Color(0xFF1F2937),
+                      color: cs.onSurface,
                     ),
                   ),
                 ),
@@ -492,7 +495,9 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: isDark ? cs.surfaceContainerHigh : const Color(0xFFF8FAFC),
+              color: isDark
+                  ? cs.surfaceContainerHigh
+                  : Theme.of(context).colorScheme.surfaceContainerLowest,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: cs.outlineVariant.withValues(alpha: 0.5),
@@ -505,10 +510,9 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'سيتم اعتماد وتفعيل حساب المندوب فور مراجعة المستندات من الدعم الفني.',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
               ],
@@ -544,11 +548,17 @@ class _AddDelegatePromotionBenefitItem extends StatelessWidget {
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
             color: isDark
-                ? const Color(0xFF166534).withValues(alpha: 0.3)
-                : const Color(0xFFDCFCE7),
+                ? TashilSemanticColors.of(
+                    context,
+                  ).onSuccessContainer.withValues(alpha: 0.3)
+                : TashilSemanticColors.of(context).successContainer,
             borderRadius: BorderRadius.circular(7),
           ),
-          child: Icon(icon, size: 15, color: const Color(0xFF16A34A)),
+          child: Icon(
+            icon,
+            size: 15,
+            color: TashilSemanticColors.of(context).success,
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -557,21 +567,18 @@ class _AddDelegatePromotionBenefitItem extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: TextStyle(
-                  fontSize: 12.5,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: isDark
                       ? colorScheme.onSurface
-                      : const Color(0xFF1E293B),
+                      : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 1),
               Text(
                 subtitle,
-                style: TextStyle(
-                  fontSize: 11,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
-                  height: 1.3,
                 ),
               ),
             ],

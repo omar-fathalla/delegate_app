@@ -9,6 +9,7 @@ import 'package:delegate_app/features/wallet/data/datasources/wallet_remote_data
 import 'package:delegate_app/features/wallet/data/models/user_wallet_model.dart';
 import 'package:delegate_app/features/wallet/domain/entities/user_wallet_entity.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// تاب محافظ المستحقات والحسابات الداخلية الخاصة بإدارة الحسابات
 class AccountantBeneficiaryWalletsTab extends StatefulWidget {
   final Delegate accountantDelegate;
@@ -1225,9 +1226,7 @@ class _AccountantBeneficiaryWalletsTabState
   // --- Export All Beneficiary Wallets to CSV ---
   Future<void> _exportAllWalletsCsv(List<UserWalletModel> wallets) async {
     if (wallets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد بيانات محافظ للتصدير')),
-      );
+      showTashilSnackBar(context, 'لا توجد بيانات محافظ للتصدير');
       return;
     }
 
@@ -1262,9 +1261,7 @@ class _AccountantBeneficiaryWalletsTabState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ أثناء تصدير الملف: $e')),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء تصدير الملف: $e');
       }
     }
   }
@@ -1275,9 +1272,7 @@ class _AccountantBeneficiaryWalletsTabState
       final transSnap = await _dataSource.streamUserTransactions(wallet.userId).first;
       if (transSnap.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('لا توجد حركات مسجلة لمحفظة ${wallet.userName}')),
-          );
+          showTashilSnackBar(context, 'لا توجد حركات مسجلة لمحفظة ${wallet.userName}');
         }
         return;
       }
@@ -1309,9 +1304,7 @@ class _AccountantBeneficiaryWalletsTabState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ أثناء التصدير: $e')),
-        );
+        showTashilSnackBar(context, 'حدث خطأ أثناء التصدير: $e');
       }
     }
   }

@@ -1062,9 +1062,10 @@ match /captured_photos/{photoId} {
 function capturedPhotoTimeOk() {
 let end = get(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/photo_permissions/$(permissionId)).data.get('endDate', null);
 let shot = request.resource.data.get('deviceCapturedAt', null);
-return !(end is timestamp)
+return (shot == null || shot is timestamp)
+&& (!(end is timestamp)
 || (request.time <= end + duration.value(72, 'h')
-&& (!(shot is timestamp) || shot <= end + duration.value(24, 'h')));
+&& (shot == null || shot <= end + duration.value(24, 'h'))));
 }
 allow create: if signedIn() && (staffToken()
 ? staffTargetOk(orgId, compId, true)
@@ -1850,7 +1851,8 @@ function isPrivilegedStaffAlert() {
 return resource.data.get('type', '') in [
 'delegate_profile_edit',
 'delegate_national_id_request',
-'paymob_superseded_payment'
+'paymob_superseded_payment',
+'delegate_doc_reupload_request'
 ];
 }
 function canReadOwnNotification() {
@@ -2326,7 +2328,11 @@ return (reviewKeysOnly || addOrgLiveIdHeal)
 }
 function orgCompanyCheckKeys() {
 return ['orgCompanyCheck', 'orgCompanyCheckReason',
-'orgCompanyCheckMissing', 'orgCompanyCheckAt'];
+'orgCompanyCheckMissing', 'orgCompanyCheckAt',
+'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
+'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
+'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
+'refusedAfterReversal', 'duplicatePayments'];
 }
 function orgCompanyCheckKeysLocked() {
 return request.method == 'create'
@@ -2432,6 +2438,9 @@ return !d.keys().hasAll(['organizationUIDs'])
 || org == ''
 || exists(/databases/$(database)/documents/organizations/$(org));
 }
+function serverOnlyRequestTypes() {
+return ['update_national_id', 'doc_reupload'];
+}
 function createDelegateRequestOk() {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
 let r = u.get('role', '');
@@ -2453,8 +2462,8 @@ let isCoStaff = r in companyAdminHrRoles()
 && co != ''
 && incomingCo == co;
 return signedIn() && (isSa || isOa || isCoStaff)
-&& d.get('requestType', '') != 'update_national_id'
-&& d.get('actionType', '') != 'update_national_id'
+&& !(d.get('requestType', '') in serverOnlyRequestTypes())
+&& !(d.get('actionType', '') in serverOnlyRequestTypes())
 && subscriptionPaymentCreateOk()
 && requestOrganizationUIDsOk()
 && requestPrimaryOrgExists();
@@ -2488,12 +2497,10 @@ allow create: if createDelegateRequestOk()
 allow update: if (signedIn()
 && (!changedKeys().hasAny(['status']) || newDelegateApprovalPaymentOk())
 && !changedKeys().hasAny(['proposedNationalId'])
-&& (resource.data.get('requestType', '') == 'update_national_id'
-|| request.resource.data.get('requestType', '') != 'update_national_id')
-&& (resource.data.get('actionType', '') == 'update_national_id'
-|| request.resource.data.get('actionType', '') != 'update_national_id')
-&& resource.data.get('requestType', '') != 'update_national_id'
-&& resource.data.get('actionType', '') != 'update_national_id'
+&& !(resource.data.get('requestType', '') in serverOnlyRequestTypes())
+&& !(resource.data.get('actionType', '') in serverOnlyRequestTypes())
+&& !(request.resource.data.get('requestType', '') in serverOnlyRequestTypes())
+&& !(request.resource.data.get('actionType', '') in serverOnlyRequestTypes())
 && orgCompanyCheckKeysLocked()
 && requestApprovalOrgCheckOk())
 ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])
@@ -2760,6 +2767,15 @@ allow create, update, delete: if false;
 }
 match /admin_alerts/{alertId} {
 allow read: if isSuperAdmin() || isTechnicalSupport();
+allow create, update, delete: if false;
+}
+match /company_payment_history/{entryId} {
+allow read: if signedIn() && (
+rawClaim('role') in superAdminRoleList()
+|| rawClaim('role') in techRoleList()
+|| ((rawClaim('role') in companyAdminRoles() || rawClaim('role') in hrRoles())
+&& rawClaim('companyId') != ''
+&& rawClaim('companyId') == resource.data.companyUID));
 allow create, update, delete: if false;
 }
 match /_system_metadata/{docId} {

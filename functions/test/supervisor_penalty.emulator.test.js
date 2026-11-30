@@ -57,3 +57,55 @@ test("only the company supervisor / HR records a penalty", {skip: !live}, async 
   assert.equal(p.fineAmount, 1);
   assert.equal((await db.collection("penalties").where("targetDelegateId", "==", "tas424-d1").get()).size, before + 2);
 });
+
+// TAS-580: one penalty per requestId; a changed retry or another writer is a
+// conflict; two calls at once write one doc; no requestId keeps the old path.
+test("same requestId writes one penalty", {skip: !live}, async () => {
+  const admin = require("firebase-admin");
+  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas424"});
+  const {createSupervisorPenalty} = require("../lib/supervisor_penalty");
+  const db = admin.firestore();
+  const ORG = "tas580-o1";
+  const CO = "tas580-c1";
+  const co = db.doc(`organizations/${ORG}/companies/${CO}`);
+  await co.set({name: "شركة TAS-580"});
+  await co.collection("delegates").doc("tas580-d1").set({fullName: "مندوب 580", status: "active", position: "Promoter"});
+  for (const uid of ["tas580-boss", "tas580-hr"]) {
+    await db.doc(`users/${uid}`).set({role: uid.endsWith("hr") ? "hr" : "supervisor", companyUID: CO,
+      organizationUID: ORG, name: uid});
+  }
+  const body = {organizationUID: ORG, companyUID: CO, targetDelegateId: "tas580-d1",
+    title: "تأخير", category: "PROTOCOL_BREACH", fineAmount: 100};
+  const call = (b, uid = "tas580-boss") =>
+    createSupervisorPenalty.run(b, {auth: {uid, token: {role: uid.endsWith("hr") ? "hr" : "supervisor"}}});
+  const count = async () =>
+    (await db.collection("penalties").where("targetDelegateId", "==", "tas580-d1").get()).size;
+
+  const requestId = "tas580-req-0001";
+  const first = await call({...body, requestId});
+  const retry = await call({...body, requestId});
+  assert.equal(first.penaltyId, `sp_${requestId}`);
+  assert.equal(retry.penaltyId, first.penaltyId);
+  assert.equal(retry.already, true);
+  assert.equal(await count(), 1);
+
+  // Edited amount, or another supervisor, on the same requestId: refused.
+  const conflict = (e) => e.code === "failed-precondition" && e.details?.reason === "request_conflict";
+  await assert.rejects(call({...body, requestId, fineAmount: 50}), conflict);
+  await assert.rejects(call({...body, requestId}, "tas580-hr"), conflict);
+  // A doc a client wrote at that id is not "this request".
+  await db.doc("penalties/sp_tas580-req-client").set({...body, status: "PENDING", createdVia: "client"});
+  await assert.rejects(call({...body, requestId: "tas580-req-client"}), conflict);
+
+  // Two calls at once: one doc, nobody gets internal.
+  const raced = await Promise.all([call({...body, requestId: "tas580-req-race"}),
+    call({...body, requestId: "tas580-req-race"})]);
+  assert.equal(raced[0].penaltyId, raced[1].penaltyId);
+  assert.equal(await count(), 3); // first + the client-written doc + the race
+
+  // Bad requestId refused; no requestId = old random id.
+  await assert.rejects(call({...body, requestId: "a/b/c/d"}), (e) => e.code === "invalid-argument");
+  const legacy = await call(body);
+  assert.ok(!legacy.penaltyId.startsWith("sp_"));
+  assert.equal(await count(), 4);
+});

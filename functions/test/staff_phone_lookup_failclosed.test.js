@@ -54,3 +54,22 @@ test("staffPhoneLookup source: a failed query throws before writeFailure and map
   const callable = src.slice(src.indexOf("export const staffPhoneLookup"), src.indexOf("async function handleStaffPhoneLookup("));
   assert.match(callable, /"internal"[\s\S]*reason: "unavailable"/);
 });
+
+// TAS-572: every caller that is not the owner hits the IP window before any
+// lock read, failure write or answer.
+test("staffPhoneLookup: the IP window runs before the lock, the failure write and the answer", () => {
+  const src = fs.readFileSync(path.join(__dirname, "../src/staff_phone_lookup.ts"), "utf8");
+  const body = src.slice(src.indexOf("async function handleStaffPhoneLookup("));
+  const signedOut = body.indexOf("if (!signedIn) await enforceIpWindow(ip);");
+  const owner = body.indexOf("if (!countsAgainstIpWindow(profile, caller))");
+  const signedInWindow = body.indexOf("await enforceIpWindow(ip);", owner);
+  const lock = body.indexOf("await readLock(phoneKey)");
+  const failure = body.indexOf("await writeFailure(phoneKey)");
+  const answer = body.indexOf("staffLookupResponse(profile, caller)");
+  assert.ok(signedOut > 0 && owner > signedOut && signedInWindow > owner);
+  assert.ok(lock > signedInWindow && failure > lock && answer > failure);
+  // the owner return is the only return before the window
+  const ownerReturn = body.indexOf("return profile as PublicStaffProfile;");
+  assert.ok(ownerReturn > owner && ownerReturn < signedInWindow);
+  assert.equal(body.slice(0, signedOut).includes("return "), false);
+});

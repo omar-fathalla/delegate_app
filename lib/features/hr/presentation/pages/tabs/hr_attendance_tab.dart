@@ -1,4 +1,5 @@
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,7 +29,85 @@ import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_colors.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Model representing a delegate's attendance record on a specific date for HR
+
+/// TAS-576: same calendar day.
+bool hrSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// TAS-576: check-in time on the HR card / table. A session carried over
+/// from the day before says so, so "8:00 م" under today is not misread.
+String hrCheckInLabel(DateTime checkIn, DateTime selectedDay) {
+  final time = DateFormat('hh:mm a', 'ar').format(checkIn);
+  return hrSameDay(checkIn, selectedDay) ? time : 'من الأمس $time';
+}
+
+/// TAS-576: the logs of one delegate that belong to [day] in the HR
+/// attendance tab, from all of the delegate's logs.
+///
+/// * The day's own logs (timestamp inside the day; a log with no timestamp
+///   stays, as before).
+/// * A check-out after midnight paired with a check-in of [day] (by
+///   `relatedCheckInId` / `checkOutDocId`, or the old same-day fallback):
+///   kept, so the past day is not auto-closed by mistake.
+/// * A check-out of [day] whose check-in is from the day before: dropped, so
+///   it does not stand alone on the next day.
+/// * A check-in from the day before with no check-out that is still running
+///   (`MissingCheckOutRule.isRunning`): added, so the delegate shows present.
+List<Map<String, dynamic>> logsForHrDay(
+  Iterable<Map<String, dynamic>> logs,
+  DateTime day,
+  DateTime now,
+) {
+  final start = DateTime(day.year, day.month, day.day);
+  final end = DateTime(day.year, day.month, day.day, 23, 59, 59);
+  final prevStart = start.subtract(const Duration(days: 1));
+  final lateEnd = end.add(kAttendanceAutoCloseAfter);
+
+  DateTime? at(Map<String, dynamic> log) {
+    final ts = log['timestamp'];
+    return ts is Timestamp ? ts.toDate() : null;
+  }
+
+  bool inDay(DateTime t) => !t.isBefore(start) && !t.isAfter(end);
+
+  final window = <Map<String, dynamic>>[];
+  final out = <Map<String, dynamic>>[];
+  for (final log in logs) {
+    final t = at(log);
+    if (t == null) {
+      out.add(log);
+      continue;
+    }
+    if (!t.isBefore(prevStart) && !t.isAfter(lateEnd)) window.add(log);
+  }
+
+  final add = <Map<String, dynamic>>{};
+  final drop = <Map<String, dynamic>>{};
+  for (final s in pairAttendanceSessions(window)) {
+    final inT = s.checkInTime;
+    final outLog = s.checkOut;
+    final outT = s.checkOutTime;
+    if (inDay(inT)) {
+      if (outLog != null && outT != null && outT.isAfter(end)) add.add(outLog);
+    } else if (inT.isBefore(start)) {
+      if (outLog != null && outT != null && inDay(outT)) drop.add(outLog);
+      if (outT == null &&
+          MissingCheckOutRule.isRunning(checkIn: inT, now: now)) {
+        add.add(s.checkIn);
+      }
+    }
+  }
+
+  for (final log in window) {
+    final t = at(log)!;
+    if (drop.contains(log)) continue;
+    if (inDay(t) || add.contains(log)) out.add(log);
+  }
+  return out;
+}
+
 class HRAttendanceRecord {
   final Delegate delegate;
   final DateTime? checkInTime;
@@ -109,7 +188,10 @@ class HRAttendanceRecord {
   }
 
   /// صافي مدة العمل المحسوبة
-  Duration? get duration {
+  Duration? get duration => durationAt(DateTime.now());
+
+  @visibleForTesting
+  Duration? durationAt(DateTime now, {DateTime? ruleFrom}) {
     if (checkInTime == null) return null;
     if (isMissingCheckOut) return Duration.zero;
     if (checkOutTime != null) {
@@ -118,26 +200,28 @@ class HRAttendanceRecord {
     if (isAutoCheckOut) {
       return kAttendanceAutoCloseAfter;
     }
-    // إذا كان المندوب على رأس العمل اليوم ولم ينصرف بعد
-    final now = DateTime.now();
-    if (checkInTime!.year == now.year &&
-        checkInTime!.month == now.month &&
-        checkInTime!.day == now.day) {
+    // إذا كان المندوب على رأس العمل ولم ينصرف بعد (TAS-530: حتى بعد نص الليل
+    // من تاريخ القاعدة)
+    if (MissingCheckOutRule.isRunning(checkIn: checkInTime!, now: now, ruleFrom: ruleFrom)) {
       return now.difference(checkInTime!);
     }
     return null;
   }
 
   /// صياغة نصية مفهومة لصافي ساعات العمل
-  String get formattedDuration {
+  String get formattedDuration => formattedDurationAt(DateTime.now());
+
+  @visibleForTesting
+  String formattedDurationAt(DateTime now, {DateTime? ruleFrom}) {
     if (checkInTime == null) return '-';
     if (isMissingCheckOut) return 'انصراف غير مسجل';
     if (checkOutTime == null && !isAutoCheckOut) {
-      final now = DateTime.now();
-      final isToday = checkInTime!.year == now.year &&
-          checkInTime!.month == now.month &&
-          checkInTime!.day == now.day;
-      if (isToday) {
+      final isRunning = MissingCheckOutRule.isRunning(
+        checkIn: checkInTime!,
+        now: now,
+        ruleFrom: ruleFrom,
+      );
+      if (isRunning) {
         final d = now.difference(checkInTime!);
         final hours = d.inHours;
         final minutes = d.inMinutes.remainder(60);
@@ -539,27 +623,30 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final Map<String, List<Map<String, dynamic>>> logsByDelegate = {};
       final Set<String> branchNames = {};
 
+      // TAS-576: keep every log of the delegate, then pick the selected
+      // day's logs with logsForHrDay (a session still running from the day
+      // before counts today, a check-out after midnight stays on its day).
+      final Map<String, List<Map<String, dynamic>>> allLogsByDelegate = {};
       for (final doc in snapshot.docs) {
         final data = doc.data();
-        final ts = data['timestamp'];
-        if (ts is Timestamp) {
-          final date = ts.toDate();
-          if (date.isBefore(startOfDay) || date.isAfter(endOfDay)) {
-            continue;
-          }
-        }
-
         final delegateId =
             (data['delegateId'] ?? data['userId'] ?? '').toString();
         if (delegateId.isNotEmpty) {
-          logsByDelegate.putIfAbsent(delegateId, () => []).add(data);
-        }
-
-        final bName = (data['branchName'] ?? '').toString().trim();
-        if (bName.isNotEmpty) {
-          branchNames.add(bName);
+          allLogsByDelegate
+              .putIfAbsent(delegateId, () => [])
+              .add({...data, kAttendanceDocIdKey: doc.id}); // TAS-574
         }
       }
+      final nowForDay = DateTime.now();
+      allLogsByDelegate.forEach((delegateId, all) {
+        final dayLogs = logsForHrDay(all, _selectedDate, nowForDay);
+        if (dayLogs.isEmpty) return;
+        logsByDelegate[delegateId] = dayLogs;
+        for (final log in dayLogs) {
+          final bName = (log['branchName'] ?? '').toString().trim();
+          if (bName.isNotEmpty) branchNames.add(bName);
+        }
+      });
 
       // Build attendance records for each delegate
       final List<HRAttendanceRecord> list = [];
@@ -649,21 +736,23 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
         // TAS-362: from the rule date, a forgotten session counts zero until
         // HR sets the check-out.
+        // TAS-574: per session, so a day where HR fixed one session and
+        // another is still forgotten keeps showing «انصراف غير مسجل».
         final bool isMissingCheckOut = checkIn != null &&
-            MissingCheckOutRule.isUnpaid(
-              checkIn: checkIn,
-              checkOut: checkOut,
-              flagged: MissingCheckOutRule.flaggedIn(logs),
-              manuallyAdjusted: MissingCheckOutRule.adjustedIn(logs),
-              now: DateTime.now(),
-            );
+            pairAttendanceSessions(logs)
+                .any((session) => session.isUnpaid(DateTime.now()));
         if (isMissingCheckOut) {
           checkOut = null;
           isAutoCheckOut = false;
         }
 
         // قاعدة الإغلاق التلقائي: إغلاق الانصراف ديناميكياً إذا انقضت الوردية (11.5 ساعة) أو كان تاريخاً سابقاً
-        if (checkIn != null && checkOut == null && !isMissingCheckOut) {
+        // TAS-530: a session still running (from the rule date, even across
+        // midnight) is never closed here.
+        if (checkIn != null &&
+            checkOut == null &&
+            !isMissingCheckOut &&
+            !MissingCheckOutRule.isRunning(checkIn: checkIn, now: DateTime.now())) {
           final now = DateTime.now();
           final isPastDate = _selectedDate.isBefore(DateTime(now.year, now.month, now.day));
           final isElapsedAutoClose = now.difference(checkIn) >= kAttendanceAutoCloseAfter;
@@ -962,9 +1051,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   Future<void> _exportDailyToExcel() async {
     final filtered = _filteredRecords;
     if (filtered.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد سجلات لتصديرها.')),
-      );
+      showTashilSnackBar(context, 'لا توجد سجلات لتصديرها.');
       return;
     }
 
@@ -976,8 +1063,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final csvRows = filtered.map((r) {
         final name = r.delegate.fullName.replaceAll(',', ' ');
         final phone = r.delegate.phoneNumber;
+        // TAS-576: a session carried over from the day before shows its date.
         final checkIn = r.checkInTime != null
-            ? DateFormat('HH:mm:ss').format(r.checkInTime!)
+            ? DateFormat(hrSameDay(r.checkInTime!, _selectedDate)
+                    ? 'HH:mm:ss'
+                    : 'yyyy-MM-dd HH:mm:ss')
+                .format(r.checkInTime!)
             : 'لم يسجل';
         final checkOut = r.checkOutTime != null
             ? DateFormat('HH:mm:ss').format(r.checkOutTime!)
@@ -1038,18 +1129,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم تصدير كشف الحضور اليومي بنجاح'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تم تصدير كشف الحضور اليومي بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في تصدير التقرير اليومي: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في تصدير التقرير اليومي: $e');
       }
     }
   }
@@ -1057,24 +1141,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   // ── 2. تصدير التقرير الشهري التجميعي للشركة إلى Excel ──
   Future<void> _exportMonthlyConsolidatedToExcel() async {
     try {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Row(
-            children: [
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              ),
-              SizedBox(width: 12),
-              Text('جاري تجميع وإعداد التقرير الشهري للشركة...'),
-            ],
-          ),
-          duration: Duration(seconds: 4),
-        ),
+      showTashilSnackBar(
+        context,
+        'جاري تجميع وإعداد التقرير الشهري للشركة...',
       );
 
       final monthStart =
@@ -1252,18 +1321,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم تصدير التقرير الشهري التجميعي بنجاح'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تم تصدير التقرير الشهري التجميعي بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في تصدير التقرير الشهري: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في تصدير التقرير الشهري: $e');
       }
     }
   }
@@ -3444,7 +3506,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     Directionality(
                       textDirection: TextDirection.ltr,
                       child: Text(
-                        DateFormat('hh:mm a', 'ar').format(record.checkInTime!),
+                        hrCheckInLabel(record.checkInTime!, _selectedDate),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: HrStatusColors.of(context).success,
@@ -3776,7 +3838,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
     final hasLocation = record.latitude != null && record.longitude != null;
 
     final checkInStr = record.checkInTime != null
-        ? DateFormat('hh:mm a', 'ar').format(record.checkInTime!)
+        ? hrCheckInLabel(record.checkInTime!, widget.selectedDate)
         : '—';
 
     final checkOutStr = record.checkOutTime != null

@@ -267,7 +267,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         !loc.hasCoordinates ||
         branchId == null ||
         branchId.isEmpty) {
-      throw const ServerFailure(kOfflineBranchUnknownMessage);
+      // TAS-589: a message that stays until closed (it says what to do).
+      throw const DelegateProblemFailure(
+        kOfflineBranchUnknownMessage,
+        DelegateMessage.offlineBranchUnknown,
+      );
     }
     final distance = Geolocator.distanceBetween(
       a.lat,
@@ -277,9 +281,15 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     );
     final allowed = loc.geofenceRadius + 50.0;
     if (distance > allowed) {
-      throw ServerFailure(
+      // TAS-589: typed like the online refusal, so the screen shows the
+      // same «outside the branch» message instead of a short snackbar.
+      throw GeofenceOutsideFailure(
         'أنت خارج نطاق الفرع (${distance.toInt()} متر). '
         'النطاق المسموح: ${allowed.toInt()} متر لـتسجيل الحضور.',
+        distanceMeters: distance,
+        allowedMeters: allowed,
+        branchId: branchId,
+        branchName: name,
       );
     }
     final pending = offlineQueue.pending(a.userId);
@@ -288,7 +298,10 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         .map((p) => p.attendanceId)
         .toSet();
     if (pending.any((p) => p.isCheckIn && !closed.contains(p.id))) {
-      throw const ServerFailure(kOfflineOpenSessionMessage);
+      throw const DelegateProblemFailure(
+        kOfflineOpenSessionMessage,
+        DelegateMessage.offlineOpenSession,
+      );
     }
 
     final time = _offlineTime();

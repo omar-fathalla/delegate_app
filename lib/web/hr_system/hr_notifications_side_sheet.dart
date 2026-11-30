@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Pinned clock for screenshots and tests. Production leaves this null.
 @visibleForTesting
 DateTime Function()? hrNotificationsSheetDebugNow;
@@ -214,24 +215,18 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
     final message = AppLocalizations.of(context)!.notificationDeleted;
     var undone = false;
     final messenger = _messenger.currentState;
-    messenger?.hideCurrentSnackBar();
-    final controller = messenger?.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(
-          message,
-          style: const TextStyle(fontFamily: 'Cairo'),
-        ),
-        action: SnackBarAction(
-          label: 'تراجع',
-          onPressed: () {
-            undone = true;
-            if (!mounted) return;
-            setState(() => _pendingDelete.remove(id));
-          },
-        ),
-      ),
-    );
+    final controller = messenger == null
+        ? null
+        : showTashilSnackBarOn(
+            messenger,
+            message,
+            actionLabel: 'تراجع',
+            onAction: () {
+              undone = true;
+              if (!mounted) return;
+              setState(() => _pendingDelete.remove(id));
+            },
+          );
     controller?.closed.then((reason) {
       if (undone || reason == SnackBarClosedReason.action) return;
       bloc.add(

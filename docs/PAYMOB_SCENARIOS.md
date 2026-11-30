@@ -1,8 +1,8 @@
 # مصفوفة سيناريوهات الدفع لتجديد المجموعة (Paymob)
 
-بيئة الاختبار `tashil-dev` فقط. **تكامل Paymob للاختبار فقط:** `PAYMOB_INTEGRATION_IDS=5882985` (ثابت `TASHIL_DEV_PAYMOB_INTEGRATION_ID` في `paymob_subscription.ts`). لا تستخدم معرّفات الإنتاج (`6033728` / `6033727`). المفاتيح سرية على الخادم، والاختبارات تستخدم حمولة HMAC مزيفة (`sk_test_` / سر اختبار محلي). لا مفاتيح حقيقية في المستودع ولا في التطبيق.
+بيئة الاختبار `tashil-dev` فقط. **تكامل Paymob للاختبار فقط:** `PAYMOB_INTEGRATION_IDS=5882985` (ثابت `TASHIL_DEV_PAYMOB_INTEGRATION_ID` في `paymob_subscription.ts`). معرّفات الإنتاج (`6033728` / `6033727`) مرفوضة على `tashil-dev`، ومسموحة على الإنتاج بس مع مفاتيح live و`PAYMOB_MODE=live` (TAS-559). المفاتيح سرية على الخادم، والاختبارات تستخدم حمولة HMAC مزيفة (`sk_test_` / سر اختبار محلي). لا مفاتيح حقيقية في المستودع ولا في التطبيق.
 
-**Phase 3 (اشتراكات + Paymob على dev):** تذكير 16 يونيو / 17 ديسمبر (14 يوماً قبل نهاية الدورة)، مهلة 15 يوماً ثم إيقاف 15 يناير / 15 يوليو؛ الوظائف المجدولة `remindSupervisorsBeforeSubscriptionPeriodEnd` و`suspendExpiredSubscriptions` **لا تُنشر** حتى موافقة محمد. سيناريوهات الدفع أدناه + `functions/test/paymob_scenarios.test.js`. المبلغ بالقرش (cents)، و`applyVerifiedSubscriptionPayment` لا يُستدعى إلا بعد التحقق من HMAC (20 حقلاً، SHA-512). مصدر الحقيقة هو الويب هوك. الـ idempotency بمفتاح معرّف معاملة / طلب Paymob (`subscription_payment_events/{transactionId}`). طلب الموافقة يبقى مخفياً حتى `paymentStatus=paid`. مهلة الانتظار الافتراضية 60 دقيقة من بدء الـ checkout (أو من `quotedAt` إن لم يبدأ)، مع تسوية مجدولة كل 15 دقيقة وقابل للاستدعاء عند الطلب (`reconcileSubscriptionPayments`).
+**Phase 3 (اشتراكات + Paymob على dev):** تذكير 16 يونيو / 17 ديسمبر (14 يوماً قبل نهاية الدورة)، مهلة 15 يوماً (1–15) ثم إيقاف 16 يناير / 16 يوليو؛ الوظائف المجدولة `remindSupervisorsBeforeSubscriptionPeriodEnd` و`suspendExpiredSubscriptions` **لا تُنشر** حتى موافقة محمد. سيناريوهات الدفع أدناه + `functions/test/paymob_scenarios.test.js`. المبلغ بالقرش (cents)، و`applyVerifiedSubscriptionPayment` لا يُستدعى إلا بعد التحقق من HMAC (20 حقلاً، SHA-512). مصدر الحقيقة هو الويب هوك. الـ idempotency بمفتاح معرّف معاملة / طلب Paymob (`subscription_payment_events/{transactionId}`). طلب الموافقة يبقى مخفياً حتى `paymentStatus=paid`. مهلة الانتظار الافتراضية 60 دقيقة من بدء الـ checkout (أو من `quotedAt` إن لم يبدأ)، مع تسوية مجدولة كل 15 دقيقة وقابل للاستدعاء عند الطلب (`reconcileSubscriptionPayments`).
 
 ## الحالات وحالة الطلب وواجهة المستخدم
 
@@ -22,6 +22,14 @@
 | 12 | مندوب مضمَّن في طلبين | نفس (11): `coveredUids` + `assertNotAlreadyCovered`. | نفس الرسالة. |
 | 13 | مندوب معلّق أو محذوف بين الطلب والدفع | المعلّق: تُكتب التغطية ويُرفع فقط حظر انتهاء الاشتراك؛ حظر إداري يبقى (لا يُنشَّط مبكراً). المحذوف: يُتخطى، والباقون يُدفع لهم، مع `needsReview` و`applyError=partial_apply`. | النجاح إن دُفع، مع حاجة لمراجعة داخلية للناقص. |
 | 14 | نجاح جزئي | انظر (13). الطلب يبقى `paid` لمن وُجدوا. | شريط النجاح. الموافقة لا تظهر قبل الدفع. |
+
+| 15 | الدفع بيعدّي نص الليل أول الشهر (TAS-588) | الـ webhook بيحسب المبلغ بوقت الـ checkout (`quotedAt` على الـ attempt، لو عمره أقل من 90 دقيقة)، فالمبلغ والشهور اللي على الطلب بيفضلوا زي الـ checkout. ولو الفترة نفسها خلصت (31/12 ← 1/1، أو 30/6 ← 1/7) بيترفض `period_mismatch`. والـ sweeper مابيعملش expire للـ checkout اللي بدأ قبل ما الـ TTL بتاعه يخلص. | شريط النجاح، أو رسالة الفشل لو الفترة خلصت. |
+| 16 | الفلوس اتخصمت والدفع اترفض (`amount_mismatch`، `period_mismatch`، `already_covered`…) | `failed` و`needsReview`، ومعاهم سجل في `paymob_superseded_payments/{txId}` بـ `needs_refund: true` و`reason`، وتنبيه للأدمن زي الدفعة الـ superseded. | رسالة الفشل. والفلوس بترجع يدوي (تحت). |
+
+**الـ refund اليدوي للدفعة المرفوضة بعد الخصم (TAS-588):**
+1. افتح `paymob_superseded_payments` واختار الـ docs اللي فيها `needs_refund: true`، وخد `paymobTransactionId` و`amountCents` و`reason`.
+2. من لوحة Paymob، افتح المعاملة بالرقم ده واعمل Refund بالمبلغ كله.
+3. أول ما الـ refund callback يوصل، `closeSupersededRefund` بيحوّل `needs_refund` لـ `false`، وبيكتب `refundedBy`. ولو ماوصلش، حدّث الـ doc يدوي بالسبب.
 
 ## قواعد ثابتة
 
