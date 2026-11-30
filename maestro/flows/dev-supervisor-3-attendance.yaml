@@ -7,11 +7,10 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/resume-staff-journey.yaml
 
-- runFlow:
-    file: ../subflows/open-main-menu.yaml
-- tapOn: "سجل الحضور والانصراف"
+# TAS-657: the attendance log is the «الحضور» tab (no menu item).
+- tapOn: "الحضور(\\n.*)?|الحضور \\| علامة التبويب[\\s\\S]*"
 - extendedWaitUntil:
-    visible: "[\\s\\S]*سجل الحضور والانصراف[\\s\\S]*Fake Company Alpha[\\s\\S]*"
+    visible: "إجمالي[\\s\\S]*"
     timeout: 60000
 - assertVisible: "إجمالي[\\s\\S]*"
 - assertVisible: "حاضر الآن[\\s\\S]*"
@@ -20,11 +19,13 @@ appId: com.tashil.delegate.dev
 - tapOn: "جدول"
 - tapOn: "جميع السلاسل"
 - pressKey: back
-- tapOn: "رجوع|Back"
+- tapOn: "الرئيسية(\\n.*)?|الرئيسية \\| علامة التبويب[\\s\\S]*"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "التتبع المباشر|Live Tracking"
+- tapOn: "(التتبع المباشر|Live Tracking)(\\n.*)?"
 - extendedWaitUntil:
     visible: "[\\s\\S]*الإجمالي[\\s\\S]*"
     timeout: 30000
@@ -33,7 +34,7 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "سجل تعديلات الحضور والانصراف"
+- tapOn: "سجل تعديلات الحضور والانصراف(\\n.*)?"
 - extendedWaitUntil:
     visible: "[\\s\\S]*سجل تعديلات الحضور والانصراف[\\s\\S]*"
     timeout: 30000
@@ -43,7 +44,7 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "تدقيق الأمان ومكافحة الاحتيال"
+- tapOn: "تدقيق الأمان ومكافحة الاحتيال(\\n.*)?"
 - extendedWaitUntil:
     visible: "[\\s\\S]*سجل الأمان وكشف التزييف[\\s\\S]*"
     timeout: 30000

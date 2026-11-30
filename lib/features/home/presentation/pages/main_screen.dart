@@ -1,4 +1,3 @@
-import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +17,6 @@ import 'package:delegate_app/features/auth/domain/repositories/auth_repository.d
 import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/delegate_tasks_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_bloc.dart';
-import 'package:delegate_app/features/notifications/presentation/bloc/notification_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/company_penalties_settings_page.dart';
@@ -28,6 +26,7 @@ import 'dart:async';
 import 'package:delegate_app/features/admin/presentation/pages/manage_organizations_page.dart';
 import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/core/widgets/header_notifications_button.dart';
 import 'package:delegate_app/core/widgets/universal_app_header.dart';
 import 'package:delegate_app/core/widgets/app_logout_modal.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -289,47 +288,8 @@ class _MainScreenState extends State<MainScreen> {
       appBar: UniversalAppHeader(
         delegate: delegate,
         extraActions: [
-          // Notification Bell with Badge
-          BlocProvider(
-            create: (_) => di.sl<NotificationBloc>()
-              ..add(
-                SubscribeToUnreadCount(
-                  delegateUid: delegate.uid,
-                  organizationId: delegate.organizationUID,
-                  phoneNumber: delegate.phoneNumber,
-                  userRole: delegate.role.name,
-                  accountCreatedAt: delegate.createdAt,
-                ),
-              ),
-            child: BlocBuilder<NotificationBloc, NotificationState>(
-              builder: (context, state) {
-                final unreadCount = state is NotificationLoaded
-                    ? state.unreadCount
-                    : 0;
-
-                // M3: the badge sits on the icon, not on the 48dp button
-                // corner (it was far from the bell, and under the DEV ribbon).
-                // TAS-410: a fixed id for Maestro; with unread items the
-                // button's text is the badge count, not «الإشعارات».
-                return tashilMaestroDevSemantics(
-                  identifier: 'tashil_notifications_button',
-                  child: IconButton(
-                    key: const Key('header_notifications_button'),
-                    icon: Badge(
-                      key: const Key('header_notifications_badge'),
-                      label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
-                      isLabelVisible: unreadCount > 0,
-                      child: const Icon(Symbols.notifications_rounded),
-                    ),
-                    tooltip: l10n.notifications,
-                    onPressed: () {
-                      context.push('/notifications', extra: delegate);
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
+          // TAS-657: the same bell widget as the company supervisor.
+          HeaderNotificationsButton(delegate: delegate),
         ],
         useDrawer: true,
         onMenuSelected: onMenu,

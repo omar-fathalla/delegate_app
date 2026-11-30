@@ -11,7 +11,7 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "المهام"
+- tapOn: "المهام(\\n.*)?"
 - extendedWaitUntil:
     visible: "إنشاء مهمة"
     timeout: 60000
