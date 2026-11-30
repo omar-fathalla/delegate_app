@@ -782,13 +782,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   if (_isSuperAdmin)
-                    IconButton(
+                    IconButton.filled(
                       onPressed: () => _confirmDeletePermission(context, permission),
                       tooltip: 'حذف الإذن نهائياً',
-                      icon: Icon(Icons.delete_forever_rounded, color: Colors.red.shade700, size: 20),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.red.withValues(alpha: 0.1),
-                      ),
+                      icon: const Icon(Icons.delete_forever_rounded, size: 20),
                     )
                   else
                     Text(
