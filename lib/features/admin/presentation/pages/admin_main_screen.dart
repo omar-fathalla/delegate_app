@@ -708,7 +708,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       required String title,
       Color? color,
     }) {
-      // TAS-600: menu items take their text style from the theme (C-10);
+      // TAS-600: menu items take their text style from the theme (C-10,
+      // labelLarge like M3 menus);
       // an icon + label row, the icon in onSurfaceVariant.
       final scheme = Theme.of(context).colorScheme;
       return PopupMenuItem<String>(
@@ -727,7 +728,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             Expanded(
               child: Text(
                 title,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                // M3 menu item label text: labelLarge.
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: color,
                 ),
               ),
