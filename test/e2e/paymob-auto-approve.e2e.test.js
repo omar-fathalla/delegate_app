@@ -391,3 +391,109 @@ test("TAS-609: refunded before approval, paid again, then approved automatically
   assert.equal(r.needsReview, undefined);
   assert.equal((await db.doc(del("o5", "c1", rid)).get()).get("status"), "active");
 });
+
+// TAS-616 (Grok minor notes on #723).
+async function repaySetup(rid, extra = {}) {
+  const logic = require("../../functions/lib/subscription_logic.js");
+  const paidAt = new Date("2027-02-10T10:00:00Z");
+  const cents = logic.toCents(logic.feeForMonths(logic.remainingMonths(paidAt)));
+  await seedRequest(rid, {organizationUID: "o5", organizationName: "Sup Chain", organizationUIDs: ["o5"],
+    organizationNames: ["Sup Chain"], periodCode: "2027_H1", subscriptionCycle: "2027_H1",
+    cycleStartDate: "2027-01-01T00:00:00.000Z", fee: cents / 100,
+    paymob: {transactionId: `pay-${rid}`, amountCents: cents, currency: "EGP", success: true}, ...extra});
+  await seedPlaceholder("o5", rid, {subscription: {registrationRequestId: rid, periodCode: "2027_H1",
+    amountDue: cents / 100}});
+  return {paidAt, cents};
+}
+
+test("TAS-616 point 1: a refused payment after a refund keeps its mark and refund record; a clean one approves", async () => {
+  const rid = "tas616-refused";
+  const {paidAt, cents} = await repaySetup(rid);
+  await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "pending"});
+  await auto.autoApprovePaidNewDelegate(db, rid);
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `refund-${rid}`,
+    success: false, isRefunded: true, reversalOf: `pay-${rid}`, reversalCents: cents, amountCents: cents,
+    currency: "EGP", paidAt}), "reversed_after_paid");
+  await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "ok"});
+  // Pay again with a wrong amount: refused, marked, refund record.
+  await jobs.quoteSubscriptionRequest(db, rid, paidAt);
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `bad-${rid}`,
+    success: true, amountCents: cents - 100, currency: "EGP", paidAt}), "rejected");
+  let r = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  assert.equal(r.refusedAfterReversal, true);
+  assert.ok(r.reversal, "the refund mark stays");
+  assert.equal((await db.doc(`paymob_superseded_payments/bad-${rid}`).get()).get("needs_refund"), true);
+  // Then a clean payment: approved automatically, marks cleared, the refund record stays.
+  await jobs.quoteSubscriptionRequest(db, rid, paidAt);
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `good-${rid}`,
+    success: true, amountCents: cents, currency: "EGP", paidAt}), "paid");
+  r = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  assert.equal(r.status, "approved", JSON.stringify({nr: r.needsReview, b: r.autoApproveBlocked}));
+  assert.equal(r.refusedAfterReversal, undefined);
+  assert.equal(r.previousReversals.length, 1);
+  assert.equal((await db.doc(`paymob_superseded_payments/bad-${rid}`).get()).get("needs_refund"), true);
+});
+
+test("TAS-616 point 3: a refund written before the reversal mark (laterPaymobEvent only) still lets a new payment approve", async () => {
+  const rid = "tas616-legacy";
+  const {paidAt, cents} = await repaySetup(rid, {paymentStatus: "refunded", needsReview: true,
+    autoApproveQueue: null,
+    laterPaymobEvent: {transactionId: `refund-${rid}`, kind: "refund", ofTransaction: `pay-${rid}`, amountCents: 1}});
+  await jobs.quoteSubscriptionRequest(db, rid, paidAt);
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `new-${rid}`,
+    success: true, amountCents: cents, currency: "EGP", paidAt}), "paid");
+  const r = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  assert.equal(r.status, "approved");
+  assert.equal(r.previousReversals[0].kind, "refund");
+  assert.ok(r.previousReversals.every((x) => x !== null));
+});
+
+// TAS-616 (Grok review on ce7fdc34, point 1): the money of a success refused
+// on a refunded request has its refund record from the payment transaction
+// itself (no webhook, no alert here), and it stays after a clean payment.
+test("TAS-616 review 1: a success on a refunded request is recorded for a refund inside the transaction", async () => {
+  const rid = "tas616-after-refund";
+  const {paidAt, cents} = await repaySetup(rid);
+  await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "pending"});
+  await auto.autoApprovePaidNewDelegate(db, rid);
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `refund-${rid}`,
+    success: false, isRefunded: true, reversalOf: `pay-${rid}`, reversalCents: cents, amountCents: cents,
+    currency: "EGP", paidAt}), "reversed_after_paid");
+  await db.doc(`delegate_requests/${rid}`).update({orgCompanyCheck: "ok"});
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `late-${rid}`,
+    success: true, amountCents: cents, currency: "EGP", paidAt}), "ignored_after_reversal");
+  const rec = db.doc(`paymob_superseded_payments/late-${rid}`);
+  assert.equal((await rec.get()).get("needs_refund"), true);
+  assert.equal((await rec.get()).get("reason"), "payment_after_reversal");
+  await jobs.quoteSubscriptionRequest(db, rid, paidAt);
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: rid, paymobTransactionId: `good-${rid}`,
+    success: true, amountCents: cents, currency: "EGP", paidAt}), "paid");
+  const r = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  assert.equal(r.status, "approved");
+  assert.equal(r.refusedAfterReversal, undefined);
+  assert.equal((await rec.get()).get("needs_refund"), true, "the refund record outlives the cleared marks");
+});
+
+// TAS-616 (Grok review on ce7fdc34, point 2).
+test("TAS-616 review 2: a partial legacy refund is not a reversal; a full one marks a refused payment", async () => {
+  const partial = "tas616-partial";
+  const p1 = await repaySetup(partial, {paymentStatus: "pending",
+    laterPaymobEvent: {transactionId: `refund-${partial}`, kind: "refund", ofTransaction: `pay-${partial}`,
+      amountCents: 100, partial: true}});
+  await jobs.quoteSubscriptionRequest(db, partial, p1.paidAt);
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: partial,
+    paymobTransactionId: `new-${partial}`, success: true, amountCents: p1.cents, currency: "EGP",
+    paidAt: p1.paidAt}), "paid");
+  const r1 = (await db.doc(`delegate_requests/${partial}`).get()).data();
+  assert.equal(r1.previousReversals, undefined, "a partial refund is never moved to previousReversals");
+
+  const legacy = "tas616-legacy-refused";
+  const p2 = await repaySetup(legacy, {paymentStatus: "refunded",
+    laterPaymobEvent: {transactionId: `refund-${legacy}`, kind: "refund", ofTransaction: `pay-${legacy}`,
+      amountCents: 1}});
+  await jobs.quoteSubscriptionRequest(db, legacy, p2.paidAt);
+  assert.equal(await jobs.applyVerifiedSubscriptionPayment(db, {requestId: legacy,
+    paymobTransactionId: `bad-${legacy}`, success: true, amountCents: p2.cents - 100, currency: "EGP",
+    paidAt: p2.paidAt}), "rejected");
+  assert.equal((await db.doc(`delegate_requests/${legacy}`).get()).get("refusedAfterReversal"), true);
+});

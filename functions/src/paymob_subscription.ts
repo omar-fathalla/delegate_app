@@ -659,10 +659,19 @@ async function recordSupersededPayment(
     messaging?: PaymobMessaging;
     /** TAS-588: why the paid money is refused (superseded when absent). */
     reason?: string;
+    /**
+     * TAS-616 (#725 Grok minor point 3): the record was written inside the
+     * payment transaction; only the alert is sent and the details added,
+     * so a record already closed (needs_refund false) is not reopened.
+     */
+    recordWritten?: boolean;
   },
 ): Promise<void> {
   const companyName = str(p.companyName);
-  await db.collection(SUPERSEDED_PAYMENTS).doc(p.txId).set({
+  await db.collection(SUPERSEDED_PAYMENTS).doc(p.txId).set(p.recordWritten ? {
+    paymobReference: p.paymobRef,
+    ...(companyName ? {companyName} : {}),
+  } : {
     requestId: p.requestId,
     attemptId: p.attemptId,
     paymobTransactionId: p.txId,
@@ -696,6 +705,7 @@ async function recordSupersededPayment(
     attemptId: p.attemptId,
     txId: p.txId,
     needs_refund: true,
+    ...(p.recordWritten ? {recordWritten: true} : {}),
   }));
 }
 
@@ -861,11 +871,14 @@ export async function handlePaymobWebhook(opts: {
   //   covered, delegates changed). The record itself is written inside the
   //   payment transaction; a retried webhook ("duplicate") re-sends a missed alert.
   // - TAS-609: a second payment of a paid request, a payment of a refunded one.
-  const refusedBefore = outcome === "duplicate" && success &&
-    (await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get()).exists;
+  //   All three write the record inside the transaction (TAS-616, #725 Grok
+  //   minor point 1); here only the alert goes out, and a retry never reopens
+  //   a record already closed (point 3).
   const refusedSuccess = success && (outcome === "rejected" || outcome === "duplicate_payment" ||
     outcome === "ignored_after_reversal");
-  if (refusedSuccess || refusedBefore) {
+  const refundRecord = (refusedSuccess || (outcome === "duplicate" && success))
+    ? await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get() : null;
+  if (refundRecord?.exists && refundRecord.get("needs_refund") !== false) {
     const reqSnap = await opts.db.collection("delegate_requests").doc(requestId).get();
     const data = (reqSnap.data() || {}) as Record<string, unknown>;
     await recordSupersededPayment(opts.db, {
@@ -877,10 +890,8 @@ export async function handlePaymobWebhook(opts: {
       messaging: opts.messaging,
       // The reason recorded with the payment (a retried webhook's quote may
       // have cleared paymentError on the request).
-      reason: str((await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get()).get("reason")) ||
-        (outcome === "duplicate_payment" ? "duplicate_payment" : "") ||
-        (outcome === "ignored_after_reversal" ? "payment_after_reversal" : "") ||
-        str(data.paymentError) || "rejected",
+      reason: str(refundRecord.get("reason")) || str(data.paymentError) || "rejected",
+      recordWritten: true,
     });
   }
   return {status: 200, outcome};
