@@ -3,6 +3,7 @@ import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/money.dart';
+import 'package:delegate_app/features/hr/domain/payroll_penalty_policy.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
@@ -1627,8 +1628,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           ),
           _buildStatItem(
             'الإجمالي',
-            // TAS-605: penalty amounts are values (minus sign, neutral).
-            Money.deductionEgp(totalFines),
+            // TAS-605 (Grok note 1): the total sums every filtered penalty,
+            // rejected and cancelled too, so it is a plain sum with no sign.
+            Money.formatEgp(totalFines),
             Icons.monetization_on_rounded,
             colorScheme.onSurface,
           ),
@@ -1952,7 +1954,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 
                   // Fine Amount
                   Text(
-                    Money.deductionEgp(widget.penalty.fineAmount),
+                    penaltyAmountLabel(widget.penalty),
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
@@ -2393,10 +2395,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                     const SizedBox(width: 6),
 
                     // Call creator action button
-                    IconButton(
+                    // TAS-384 (Grok note 3): every icon button on the card
+                    // is the same filled primary button.
+                    IconButton.filled(
                       style: IconButton.styleFrom(
-                        backgroundColor: colorScheme.primary.withValues(alpha: 0.1),
-                        foregroundColor: colorScheme.primary,
                         visualDensity: VisualDensity.compact,
                       ),
                       icon: const Icon(Icons.phone_forwarded_rounded, size: 18),
@@ -2411,10 +2413,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             widget.currentDelegate.role == UserRole.branchesMarketingManager ||
                             widget.penalty.createdById == widget.currentDelegate.uid)) ...[
                       const SizedBox(width: 4),
-                      IconButton(
+                      IconButton.filled(
                         style: IconButton.styleFrom(
-                          backgroundColor: colorScheme.secondary.withValues(alpha: 0.1),
-                          foregroundColor: colorScheme.secondary,
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.edit_note_rounded, size: 20),
@@ -2425,7 +2425,6 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 
                     if (!widget.isReadOnly && widget.onDelete != null) ...[
                       const SizedBox(width: 4),
-                      // TAS-384: icon buttons on cards are filled primary.
                       IconButton.filled(
                         style: IconButton.styleFrom(
                           visualDensity: VisualDensity.compact,
@@ -2601,3 +2600,11 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
     );
   }
 }
+
+/// TAS-605 (Grok note 1): a penalty's amount with «−» only when payroll
+/// deducts it (the same statuses as [isPayrollDeductiblePenaltyStatus]);
+/// pending, rejected, disputed and cancelled ones show the plain amount.
+String penaltyAmountLabel(PenaltyEntity penalty) =>
+    isPayrollDeductiblePenaltyStatus(penalty.status.toFirestoreString())
+        ? Money.deductionEgp(penalty.fineAmount)
+        : Money.formatEgp(penalty.fineAmount);

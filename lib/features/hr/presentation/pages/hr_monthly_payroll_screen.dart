@@ -3,7 +3,6 @@ import 'package:delegate_app/features/attendance/domain/attendance_session_pairi
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
-import 'package:delegate_app/core/design/bidi.dart' as design;
 import 'package:delegate_app/core/design/money.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -581,11 +580,11 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                           final penaltiesCard = _buildKpiCard(
                             title: 'خصومات الجزاءات',
                             // TAS-605: deductions are values, not errors.
-                            value: Money.deductionEgp(totalPenalties),
+                            value: Money.deductionWholeEgp(totalPenalties),
                             icon: Icons.gavel_rounded,
                             color: totalPenalties > 0 ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
                             colorScheme: colorScheme,
-                            subtitle: totalAbsenceDeductions > 0 ? 'استقطاع غياب: ${Money.deductionEgp(totalAbsenceDeductions)}' : null,
+                            subtitle: totalAbsenceDeductions > 0 ? 'استقطاع غياب: ${Money.deductionWholeEgp(totalAbsenceDeductions)}' : null,
                           );
                           final netCard = _buildKpiCard(
                             title: 'صافي المستحق للصرف',
@@ -873,7 +872,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                                                     mainAxisAlignment: MainAxisAlignment.center,
                                                     children: [
                                                       Text(
-                                                        Money.deductionEgp(item.totalDeductions),
+                                                        Money.deductionWholeEgp(item.totalDeductions),
                                                         style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                                           color: item.totalDeductions > 0 ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
                                                           fontWeight: FontWeight.bold,
@@ -948,8 +947,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
 
   /// A web deduction in whole pounds like [_webMoney]: minus sign (U+2212),
   /// the number LTR-isolated, neutral colour (TAS-605, see Money.deduction).
-  static String _webDeduction(double value) =>
-      '${design.Bidi.ltr('\u2212${_webMoneyFormat.format(value.abs().round())}')} ج.م';
+  static String _webDeduction(double value) => Money.deductionWholeEgp(value);
 
   /// Table columns for the web payroll table. The last one holds the «⋮» menu.
   static const List<HrTableColumn> _webColumns = [
@@ -2868,7 +2866,7 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'استقطاع أيام الغياب${item.unpaidLeaveDays > 0 ? ' والإجازات غير المدفوعة' : ''} (${item.deductibleDays} يوم × ${item.effectiveDailyRate.toStringAsFixed(1)} ج.م): ${Money.deductionEgp(item.absenceDeductionAmount)}',
+                                'استقطاع أيام الغياب${item.unpaidLeaveDays > 0 ? ' والإجازات غير المدفوعة' : ''} (${item.deductibleDays} يوم × ${item.effectiveDailyRate.toStringAsFixed(1)} ج.م): ${Money.deductionWholeEgp(item.absenceDeductionAmount)}',
                                 style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: colorScheme.onSurface,
                                   fontWeight: FontWeight.bold,
@@ -2911,7 +2909,7 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                           context: context,
                           icon: Icons.remove_circle_rounded,
                           label: p['title']?.toString() ?? 'مخالفة جزاء',
-                          value: Money.deductionEgp(((p['fineAmount'] as num?) ?? 0).toDouble()),
+                          value: Money.deductionWholeEgp(((p['fineAmount'] as num?) ?? 0).toDouble()),
                           isBold: true,
                         ),
                       ),

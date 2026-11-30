@@ -33,4 +33,11 @@ void main() {
     expect(Money.deductionEgp(1250.5), '\u2066\u22121,250.50\u2069 ج.م');
     expect(Money.deductionEgp(0.1 + 0.2), '\u2066\u22120.30\u2069 ج.م');
   });
+
+  // TAS-605 (Grok note 2): payroll shows whole pounds everywhere.
+  test('deductionWholeEgp rounds to whole pounds with a minus sign', () {
+    expect(Money.deductionWholeEgp(50.4), '\u2066\u221250\u2069 ج.م');
+    expect(Money.deductionWholeEgp(-1234.6), '\u2066\u22121,235\u2069 ج.م');
+    expect(Money.deductionWholeEgp(0.4), '0 ج.م');
+  });
 }
