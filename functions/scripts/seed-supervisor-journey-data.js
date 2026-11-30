@@ -30,9 +30,9 @@
  *   binding fields of every copy with the same uid, not only the
  *   seed-fake-hr-org one.
  * - The journey delegate is journey-only: sweeps must not add leave requests
- *   to it. An APPROVED leave of another run that overlaps the journey's dates
- *   would make _leaveOverlapGate refuse the approval, so the seed stops and
- *   prints its id instead of deleting someone else's fake data.
+ *   to it. A pending or approved leave of another run on the day journey 4
+ *   approves (+3) would make _leaveOverlapGate stop the approval, so the seed
+ *   stops and prints its id instead of deleting someone else's fake data.
  *
  *   node scripts/seed-supervisor-journey-data.js --project tashil-dev --apply
  *   node scripts/seed-supervisor-journey-data.js --project tashil-dev --check <runStartMs>
@@ -156,16 +156,20 @@ async function main() {
     console.log(`copy ${doc.ref.path} reset`);
   }
 
-  // TAS-634: an approved leave of another run overlapping the journey dates
-  // blocks the approval in journey 4 (_leaveOverlapGate).
+  // TAS-634: a pending or approved leave of another run sharing a day with
+  // the leave journey 4 approves (day +3) stops the approval: _leaveOverlapGate
+  // (approve only, the reject path skips it) counts pending and approved
+  // (lib/features/hr/domain/leave_overlap.dart) and opens a dialog the
+  // journey does not answer.
   const from = dayAt(3, 0).toMillis();
-  const to = dayAt(3 + (LEAVES.length - 1) * 4, 23).toMillis();
+  const to = dayAt(3, 23).toMillis();
   const others = (await db.collection("leave_requests").where("delegateUid", "==", DEL).get())
-    .docs.filter((d) => !LEAVES.includes(d.id) && d.get("status") === "approved" &&
+    .docs.filter((d) => !LEAVES.includes(d.id) &&
+      ["pending", "approved"].includes(d.get("status")) &&
       (d.get("startDate")?.toMillis?.() ?? 0) <= to &&
       (d.get("endDate")?.toMillis?.() ?? d.get("startDate")?.toMillis?.() ?? 0) >= from);
   if (others.length) {
-    throw new Error(`approved leave(s) of another run overlap the journey dates on ${DEL}: ` +
+    throw new Error(`pending/approved leave(s) of another run share the approve day on ${DEL}: ` +
       `${others.map((d) => d.id).join(", ")}. Move them to another delegate or ` +
       "another date (journey-only delegate, TAS-634).");
   }

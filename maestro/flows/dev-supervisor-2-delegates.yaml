@@ -37,7 +37,9 @@ appId: com.tashil.delegate.dev
     visible: "[\\s\\S]*رقم الهوية الوطنية[\\s\\S]*"
     timeout: 30000
 - tapOn: "المستندات[\\s\\S]*"
-- assertVisible: "[\\s\\S]*لا توجد مستندات مرفوعة.*|.*البطاقة[\\s\\S]*"
+# TAS-642: the card opens the supervisor's own chain copy (seed-fake-hr-org),
+# which has a profile photo, so the tab may list «الصورة الشخصية» only.
+- assertVisible: "[\\s\\S]*لا توجد مستندات مرفوعة.*|.*البطاقة[\\s\\S]*|[\\s\\S]*الصورة الشخصية[\\s\\S]*"
 - tapOn: "رجوع|Back"
 
 - tapOn: "إضافة مندوب"
