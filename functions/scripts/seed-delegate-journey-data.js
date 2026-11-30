@@ -47,7 +47,8 @@ const DEL_NAME = "مندوب تجريبي";
 const STAFF = "seed-fake-supervisor-tas410";
 const STAFF_NAME = "Fake Supervisor TAS-410";
 // TAS-638: where the M31 lies on its desk (the camera tickets' branches
-// seed-fake-tas333-dev-near / -tas422-dev-near* were put on this spot,
+// seed-fake-tas333-dev-near / -tas422-dev-near* were put on this spot
+// and later moved away by scripts/tas638-camera-branches-move.js,
 // DEV-FAKE-DATA.md). The seed cannot ask the device; a GPS fix a few dozen
 // metres off is covered by DEVICE_SLACK_M.
 const M31_LAT = 31.2;
