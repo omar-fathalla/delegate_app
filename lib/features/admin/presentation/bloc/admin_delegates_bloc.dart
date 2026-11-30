@@ -24,7 +24,8 @@ class AdminDelegatesBloc
     LoadCompanyDelegates event,
     Emitter<AdminDelegatesState> emit,
   ) async {
-    final cacheKey = '${event.organizationUID}_${event.companyUID}';
+    final cacheKey = '${event.organizationUID}_${event.companyUID}'
+        '_${event.preferOrganizationUID}';
     final cached = _delegatesCache[cacheKey];
 
     // If cached data is available, emit loaded state immediately for 0ms loading
@@ -38,6 +39,7 @@ class AdminDelegatesBloc
       GetCompanyDelegatesParams(
         organizationUID: event.organizationUID,
         companyUID: event.companyUID,
+        preferOrganizationUID: event.preferOrganizationUID,
       ),
     );
 
