@@ -462,7 +462,9 @@ export const createSubscriptionCheckout = functions
     }
     let quote;
     try {
-      quote = await quoteSubscriptionRequest(db, requestId, new Date());
+      // TAS-588: quoted at `now`, stored on the attempt as quotedAt, so the
+      // webhook re-checks the very same quote (not the payment time's).
+      quote = await quoteSubscriptionRequest(db, requestId, now);
     } catch (e) {
       const reason = e instanceof QuoteError ? e.reason : "quote_failed";
       fail("failed-precondition", reason, quoteErrorMessage(reason));
@@ -499,6 +501,11 @@ export const createSubscriptionCheckout = functions
       specialReference,
       intentionId: intention.id,
       amountCents: intention.amountCents,
+      // TAS-588 (Grok point 3): what this attempt charged for.
+      periodCode: quote.periodCode,
+      remainingMonths: quote.remainingMonths,
+      items: quote.items.map((i) => ({uid: i.uid, fee: i.fee})),
+      quotedAt: admin.firestore.Timestamp.fromDate(now),
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     };
     // TAS-591: one transaction reads the request, points paymobCheckout at
@@ -650,6 +657,8 @@ async function recordSupersededPayment(
     organizationUID: string;
     companyName?: string;
     messaging?: PaymobMessaging;
+    /** TAS-588: why the paid money is refused (superseded when absent). */
+    reason?: string;
   },
 ): Promise<void> {
   const companyName = str(p.companyName);
@@ -662,6 +671,7 @@ async function recordSupersededPayment(
     amountCents: p.amountCents,
     currency: p.currency,
     needs_refund: true,
+    reason: str(p.reason) || "superseded",
     companyUID: p.companyUID,
     organizationUID: p.organizationUID,
     ...(companyName ? {companyName} : {}),
@@ -678,6 +688,7 @@ async function recordSupersededPayment(
     organizationUID: p.organizationUID,
     companyName: p.companyName,
     messaging: p.messaging,
+    reason: p.reason,
   });
   console.log(JSON.stringify({
     event: "paymob_superseded_payment",
@@ -844,12 +855,17 @@ export async function handlePaymobWebhook(opts: {
     isRefunded,
     ...(reversal ? {reversalOf: reversal.parentTxId, reversalCents: reversal.cents} : {}),
   });
-  // TAS-609 (Grok review 6 points 2, 3): money taken that pays nothing (a
-  // second payment of a paid request, a payment of a refunded one): same
-  // refund record and alert as a superseded payment.
-  const refusedSuccess = success && (outcome === "duplicate_payment" ||
-    (outcome === "ignored_after_reversal"));
-  if (refusedSuccess) {
+  // Money taken that pays nothing gets the superseded refund record and
+  // alert, with its reason:
+  // - TAS-588: refused after the charge (amount / period mismatch, already
+  //   covered, delegates changed). The record itself is written inside the
+  //   payment transaction; a retried webhook ("duplicate") re-sends a missed alert.
+  // - TAS-609: a second payment of a paid request, a payment of a refunded one.
+  const refusedBefore = outcome === "duplicate" && success &&
+    (await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get()).exists;
+  const refusedSuccess = success && (outcome === "rejected" || outcome === "duplicate_payment" ||
+    outcome === "ignored_after_reversal");
+  if (refusedSuccess || refusedBefore) {
     const reqSnap = await opts.db.collection("delegate_requests").doc(requestId).get();
     const data = (reqSnap.data() || {}) as Record<string, unknown>;
     await recordSupersededPayment(opts.db, {
@@ -859,6 +875,12 @@ export async function handlePaymobWebhook(opts: {
       organizationUID: str(data.organizationUID) || str(data.organizationId),
       companyName: await resolveCompanyNameFromRequest(opts.db, data),
       messaging: opts.messaging,
+      // The reason recorded with the payment (a retried webhook's quote may
+      // have cleared paymentError on the request).
+      reason: str((await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get()).get("reason")) ||
+        (outcome === "duplicate_payment" ? "duplicate_payment" : "") ||
+        (outcome === "ignored_after_reversal" ? "payment_after_reversal" : "") ||
+        str(data.paymentError) || "rejected",
     });
   }
   return {status: 200, outcome};

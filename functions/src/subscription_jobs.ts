@@ -1160,11 +1160,17 @@ export interface VerifiedPayment {
   success: boolean;
   amountCents: number;
   currency: string;
-  /** Paymob transaction time. */
+  /**
+   * When the verified webhook was received (TAS-588: not Paymob's transaction
+   * time; a late or retried webhook can arrive after midnight).
+   */
   paidAt: Date;
   isVoided?: boolean;
   isRefunded?: boolean;
-  /** Checkout attempt from the Paymob special reference ("" for legacy refs). TAS-591. */
+  /**
+   * Checkout attempt from the Paymob special reference ("" for legacy refs).
+   * TAS-591 (company history) and TAS-588 (quote at the attempt's time).
+   */
   attemptId?: string;
   /**
    * TAS-586 (Grok review 3): for a refund / void, the Paymob transaction it
@@ -1174,6 +1180,34 @@ export interface VerifiedPayment {
   reversalOf?: string;
   /** Refunded amount (child amount_cents, or the parent's refunded_amount_cents). */
   reversalCents?: number;
+}
+
+/** TAS-588 (Grok point 5): an attempt's own quote is trusted this long after its checkout. */
+export const ATTEMPT_QUOTE_MAX_AGE_MS = 90 * 60 * 1000;
+const CHECKOUT_ATTEMPTS = "paymob_checkout_attempts";
+
+/**
+ * The time to quote a payment at: its checkout attempt's quotedAt when the
+ * attempt is known, carries the quote (TAS-588 fields) and is younger than
+ * ATTEMPT_QUOTE_MAX_AGE_MS; else the payment time (legacy behaviour).
+ */
+export async function attemptQuoteTime(
+  db: Db, p: {requestId: string; attemptId?: string; paidAt: Date},
+): Promise<{at: Date; periodCode?: string; uids?: string[]}> {
+  const attemptId = str(p.attemptId);
+  if (!attemptId) return {at: p.paidAt};
+  const snap = await db.collection(REQUESTS).doc(p.requestId).collection(CHECKOUT_ATTEMPTS).doc(attemptId).get();
+  if (!snap.exists) return {at: p.paidAt};
+  const quotedAt = asDate(snap.get("quotedAt"));
+  const createdAt = asDate(snap.get("createdAt")) || quotedAt;
+  const periodCode = str(snap.get("periodCode"));
+  if (!quotedAt || !createdAt || !periodCode) return {at: p.paidAt};
+  if (p.paidAt.getTime() - createdAt.getTime() > ATTEMPT_QUOTE_MAX_AGE_MS) return {at: p.paidAt};
+  const items = snap.get("items");
+  const uids = Array.isArray(items)
+    ? items.map((i) => str((i as Data | null)?.uid)).filter(Boolean)
+    : undefined;
+  return {at: quotedAt, periodCode, ...(uids && uids.length ? {uids} : {})};
 }
 
 export type ApplyOutcome =
@@ -1220,7 +1254,25 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     rejectReason = "payment_after_reversal";
   } else if (p.success) {
     try {
-      const quote = await quoteSubscriptionRequest(db, p.requestId, p.paidAt);
+      // TAS-588: a fresh attempt is re-quoted at its own checkout time, so the
+      // amount and the persisted quote are the checkout's, also when the
+      // payment lands after midnight. Its period must still be payable now.
+      const at = await attemptQuoteTime(db, p);
+      if (at.periodCode) {
+        const cfg = await loadPublicSubscriptionConfig(db);
+        const payable = resolvePayablePeriod(p.paidAt, at.periodCode, cfg.advance);
+        if (!payable || payable.code !== at.periodCode) throw new QuoteError("period_mismatch");
+      }
+      if (at.uids) {
+        // Grok point 1: the delegates paid for are the attempt's, also when
+        // one was swapped for another of the same fee after the checkout.
+        const now = (await db.collection(REQUESTS).doc(p.requestId).get()).data() || {};
+        const current = new Set(coveredUids(p.requestId, now as Data));
+        if (current.size !== at.uids.length || at.uids.some((u) => !current.has(u))) {
+          throw new QuoteError("delegates_changed");
+        }
+      }
+      const quote = await quoteSubscriptionRequest(db, p.requestId, at.at);
       if (str(p.currency).toUpperCase() !== "EGP") rejectReason = "currency_mismatch";
       else if (quote.amountCents !== p.amountCents) rejectReason = "amount_mismatch";
     } catch (e) {
@@ -1358,6 +1410,18 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       tx.update(reqRef, {
         paymentStatus: "failed", paymob, paymentError: rejectReason, needsReview: true, updatedAt: ts,
       });
+      // TAS-588 (Grok point 2): the money was taken: its refund record lands
+      // with the payment event, so a failed alert can never lose it.
+      if (p.success) {
+        tx.set(db.collection("paymob_superseded_payments").doc(txId), {
+          requestId: p.requestId, attemptId: str(p.attemptId), paymobTransactionId: txId,
+          paymobOrderId: str(p.paymobOrderId), amountCents: p.amountCents, currency: p.currency,
+          needs_refund: true, reason: rejectReason,
+          companyUID: str(data.companyUID) || str(data.companyId),
+          organizationUID: str(data.organizationUID) || str(data.organizationId),
+          paidAt: Timestamp.fromDate(p.paidAt), receivedAt: ts,
+        }, {merge: true});
+      }
       if (periodCode && uids.length) releaseCoverageIfOwned(tx, db, p.requestId, periodCode, uids, covs);
       return "rejected";
     }
