@@ -1477,7 +1477,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           }
         }
         try {
-          await _functions
+          final res = await _functions
               .httpsCallable(CloudCallableNames.approveDelegateDocuments)
               .call<dynamic>({
             'requestId': request.id,
@@ -1486,6 +1486,8 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
             ],
             'reviewerName': reviewerName,
           });
+          final adminNote = approveCallableAdminNote(res.data);
+          if (adminNote != null) debugPrint('approveDelegateDocuments ${request.id}: $adminNote');
         } on FirebaseFunctionsException catch (e) {
           return Left(ServerFailure(approveDocumentsCallableMessage(e)));
         }
@@ -2034,6 +2036,22 @@ const approvalBatchDeniedMessage =
 /// TAS-336: approveDelegateDocuments failed. Nothing was written (one
 /// server transaction). The server sends an Arabic message with a `reason`
 /// in details; without one (function not deployed, network) a generic text.
+/// TAS-492 (Grok review on #667, point 2): a note when the server did not
+/// add the supervisor as admin: `adminSkipped` (not of the request's
+/// company, no users doc) or no `adminsCreated` at all (an older function
+/// than the app). Null when the server handled it. Logged only; the
+/// approval itself succeeded.
+String? approveCallableAdminNote(dynamic data) {
+  if (data is! Map) return 'no response data (older approveDelegateDocuments?)';
+  if (data['alreadyApproved'] == true) return null;
+  final skipped = data['adminSkipped'];
+  if (skipped is String && skipped.isNotEmpty) return 'supervisor admin skipped: $skipped';
+  if (!data.containsKey('adminsCreated')) {
+    return 'no adminsCreated (approveDelegateDocuments older than TAS-492)';
+  }
+  return null;
+}
+
 String approveDocumentsCallableMessage(FirebaseFunctionsException e) {
   final details = e.details;
   final msg = e.message?.trim() ?? '';
