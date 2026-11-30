@@ -210,7 +210,9 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
           const SizedBox(height: 6),
           Text(
             'الجزاء بيتسجل على طول ويتخصم من مرتب الشهر الحالي.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant,),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<ViolationCategory>(

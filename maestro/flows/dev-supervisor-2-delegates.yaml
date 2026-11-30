@@ -28,7 +28,9 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "تعديل البيانات(\\n.*)?"
     timeout: 10000
-- assertVisible: "طلب حذف(\\n.*)?"
+# TAS-634: Fake Delegate TAS-414 is in «فتح الله ماركت», so the card has
+# no «طلب حذف» on purpose (isFathallaDelegate).
+- assertNotVisible: "طلب حذف(\\n.*)?"
 - assertVisible: "إضافة جزاء(\\n.*)?"
 - assertVisible: "إيقاف المندوب(\\n.*)?"
 # MenuAnchor does not close on Android back (that would leave the app), so

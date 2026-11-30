@@ -12,6 +12,7 @@ import 'package:delegate_app/features/admin/presentation/pages/delegate_subscrip
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
@@ -29,6 +30,7 @@ import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_pro
 import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_penalty_sheet.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class AdminDelegatesScreen extends StatelessWidget {
   final Delegate adminDelegate;
 
@@ -73,35 +75,40 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
 
   Future<void> _loadOrganizations() async {
     try {
-      final snap =
-          await FirebaseFirestore.instance.collection('organizations').get();
+      final snap = await FirebaseFirestore.instance
+          .collection('organizations')
+          .get();
       final companyUID = widget.adminDelegate.companyUID;
       final List<Map<String, String>> orgs = [];
       if (companyUID.isEmpty) {
-        orgs.addAll(snap.docs.map((d) {
-          final name = formatChainDisplayName(
-            d.data()['name']?.toString() ?? d.id,
-          );
-          return {'id': d.id, 'name': name};
-        }));
-      } else {
-        final checks = await Future.wait(snap.docs.map((d) async {
-          try {
-            final cDoc = await FirebaseFirestore.instance
-                .collection('organizations')
-                .doc(d.id)
-                .collection('companies')
-                .doc(companyUID)
-                .get();
-            if (!cDoc.exists) return null;
+        orgs.addAll(
+          snap.docs.map((d) {
             final name = formatChainDisplayName(
               d.data()['name']?.toString() ?? d.id,
             );
             return {'id': d.id, 'name': name};
-          } catch (_) {
-            return null;
-          }
-        }));
+          }),
+        );
+      } else {
+        final checks = await Future.wait(
+          snap.docs.map((d) async {
+            try {
+              final cDoc = await FirebaseFirestore.instance
+                  .collection('organizations')
+                  .doc(d.id)
+                  .collection('companies')
+                  .doc(companyUID)
+                  .get();
+              if (!cDoc.exists) return null;
+              final name = formatChainDisplayName(
+                d.data()['name']?.toString() ?? d.id,
+              );
+              return {'id': d.id, 'name': name};
+            } catch (_) {
+              return null;
+            }
+          }),
+        );
         orgs.addAll(checks.whereType<Map<String, String>>());
       }
       if (mounted) {
@@ -121,16 +128,19 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
     Map<String, String> orgsMap,
   ) {
     final query = _searchController.text.toLowerCase().trim();
-    final selectedOrgName =
-        _selectedOrgUID != null ? orgsMap[_selectedOrgUID] : null;
+    final selectedOrgName = _selectedOrgUID != null
+        ? orgsMap[_selectedOrgUID]
+        : null;
 
     return delegates.where((delegate) {
-      final matchesName = query.isEmpty ||
+      final matchesName =
+          query.isEmpty ||
           delegate.fullName.toLowerCase().contains(query) ||
           delegate.phoneNumber.contains(query);
       final matchesStatus =
           _selectedStatus == null || delegate.status == _selectedStatus;
-      final matchesOrg = _selectedOrgUID == null ||
+      final matchesOrg =
+          _selectedOrgUID == null ||
           delegate.organizationUID == _selectedOrgUID ||
           (selectedOrgName != null &&
               (formatChainDisplayName(delegate.organizationName) ==
@@ -172,7 +182,10 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                   size: 48,
                 ),
                 const SizedBox(height: 16),
-                Text(state.message, style: TextStyle(color: theme.colorScheme.error)),
+                Text(
+                  state.message,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
                 const SizedBox(height: 16),
                 FilledButton.tonal(
                   onPressed: () {
@@ -181,8 +194,8 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                       LoadCompanyDelegates(
                         organizationUID:
                             widget.adminDelegate.companyUID.isNotEmpty
-                                ? ''
-                                : widget.adminDelegate.organizationUID,
+                            ? ''
+                            : widget.adminDelegate.organizationUID,
                         companyUID: widget.adminDelegate.companyUID,
                       ),
                     );
@@ -229,8 +242,8 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                             LoadCompanyDelegates(
                               organizationUID:
                                   widget.adminDelegate.companyUID.isNotEmpty
-                                      ? ''
-                                      : widget.adminDelegate.organizationUID,
+                                  ? ''
+                                  : widget.adminDelegate.organizationUID,
                               companyUID: widget.adminDelegate.companyUID,
                             ),
                           );
@@ -292,14 +305,20 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                           Expanded(
                             child: Container(
                               height: 44,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
                               decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                                color: theme.colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.35),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: _selectedOrgUID != null
-                                      ? theme.colorScheme.primary.withValues(alpha: 0.7)
-                                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+                                      ? theme.colorScheme.primary.withValues(
+                                          alpha: 0.7,
+                                        )
+                                      : theme.colorScheme.outlineVariant
+                                            .withValues(alpha: 0.6),
                                   width: _selectedOrgUID != null ? 1.4 : 1.0,
                                 ),
                               ),
@@ -319,13 +338,16 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                       Icon(
                                         Icons.storefront_rounded,
                                         size: 16,
-                                        color: theme.colorScheme.onSurfaceVariant,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
                                       ),
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
                                           'كل السلاسل',
-                                          style: Theme.of(context).textTheme.bodyMedium,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodyMedium,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -341,28 +363,51 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                             size: 16,
                                             color: _selectedOrgUID == null
                                                 ? theme.colorScheme.primary
-                                                : theme.colorScheme.onSurfaceVariant,
+                                                : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
                                           ),
                                           const SizedBox(width: 8),
                                           Text(
                                             'جميع السلاسل (${allDelegates.length})',
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                              fontWeight: _selectedOrgUID == null
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                            ),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight:
+                                                      _selectedOrgUID == null
+                                                      ? FontWeight.bold
+                                                      : FontWeight.normal,
+                                                ),
                                           ),
                                         ],
                                       ),
                                     ),
                                     ...orgsMap.entries.map((entry) {
-                                      final isSelected = _selectedOrgUID == entry.key;
-                                      final (_, badgeFg, _) =
-                                          getOrgBadgeColors(context, entry.value);
-                                      final count = allDelegates.where((d) =>
-                                          d.organizationUID == entry.key ||
-                                          formatChainDisplayName(d.organizationName) == entry.value ||
-                                          d.allOrganizationNames.any((o) => formatChainDisplayName(o) == entry.value)).length;
+                                      final isSelected =
+                                          _selectedOrgUID == entry.key;
+                                      final (_, badgeFg, _) = getOrgBadgeColors(
+                                        context,
+                                        entry.value,
+                                      );
+                                      final count = allDelegates
+                                          .where(
+                                            (d) =>
+                                                d.organizationUID ==
+                                                    entry.key ||
+                                                formatChainDisplayName(
+                                                      d.organizationName,
+                                                    ) ==
+                                                    entry.value ||
+                                                d.allOrganizationNames.any(
+                                                  (o) =>
+                                                      formatChainDisplayName(
+                                                        o,
+                                                      ) ==
+                                                      entry.value,
+                                                ),
+                                          )
+                                          .length;
                                       return DropdownMenuItem<String?>(
                                         value: entry.key,
                                         child: Row(
@@ -379,14 +424,19 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                             Expanded(
                                               child: Text(
                                                 '${entry.value} ($count)',
-                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.bold
-                                                      : FontWeight.normal,
-                                                  color: isSelected
-                                                      ? theme.colorScheme.primary
-                                                      : null,
-                                                ),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      fontWeight: isSelected
+                                                          ? FontWeight.bold
+                                                          : FontWeight.normal,
+                                                      color: isSelected
+                                                          ? theme
+                                                                .colorScheme
+                                                                .primary
+                                                          : null,
+                                                    ),
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
@@ -408,14 +458,20 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                           Expanded(
                             child: Container(
                               height: 44,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
                               decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                                color: theme.colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.35),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: _selectedStatus != null
-                                      ? theme.colorScheme.primary.withValues(alpha: 0.7)
-                                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+                                      ? theme.colorScheme.primary.withValues(
+                                          alpha: 0.7,
+                                        )
+                                      : theme.colorScheme.outlineVariant
+                                            .withValues(alpha: 0.6),
                                   width: _selectedStatus != null ? 1.4 : 1.0,
                                 ),
                               ),
@@ -435,13 +491,16 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                       Icon(
                                         Icons.filter_list_rounded,
                                         size: 16,
-                                        color: theme.colorScheme.onSurfaceVariant,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
                                       ),
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
                                           'كل الحالات',
-                                          style: Theme.of(context).textTheme.bodyMedium,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodyMedium,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -457,24 +516,36 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                             size: 16,
                                             color: _selectedStatus == null
                                                 ? theme.colorScheme.primary
-                                                : theme.colorScheme.onSurfaceVariant,
+                                                : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
                                           ),
                                           const SizedBox(width: 8),
                                           Text(
                                             'جميع الحالات (${allDelegates.length})',
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                              fontWeight: _selectedStatus == null
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                            ),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight:
+                                                      _selectedStatus == null
+                                                      ? FontWeight.bold
+                                                      : FontWeight.normal,
+                                                ),
                                           ),
                                         ],
                                       ),
                                     ),
                                     ...DelegateStatus.values.map((status) {
-                                      final isSelected = _selectedStatus == status;
-                                      final statusColor = _getStatusColor(context, status);
-                                      final count = allDelegates.where((d) => d.status == status).length;
+                                      final isSelected =
+                                          _selectedStatus == status;
+                                      final statusColor = _getStatusColor(
+                                        context,
+                                        status,
+                                      );
+                                      final count = allDelegates
+                                          .where((d) => d.status == status)
+                                          .length;
                                       return DropdownMenuItem<DelegateStatus?>(
                                         value: status,
                                         child: Row(
@@ -491,14 +562,19 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                             Expanded(
                                               child: Text(
                                                 '${_getStatusLabel(context, status)} ($count)',
-                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.bold
-                                                      : FontWeight.normal,
-                                                  color: isSelected
-                                                      ? theme.colorScheme.primary
-                                                      : null,
-                                                ),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      fontWeight: isSelected
+                                                          ? FontWeight.bold
+                                                          : FontWeight.normal,
+                                                      color: isSelected
+                                                          ? theme
+                                                                .colorScheme
+                                                                .primary
+                                                          : null,
+                                                    ),
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
@@ -529,7 +605,9 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                             ),
                           );
                         },
-                        borderRadius: BorderRadius.circular(TashilRadius.medium),
+                        borderRadius: BorderRadius.circular(
+                          TashilRadius.medium,
+                        ),
                         // TAS-601: a plain kit row (primary icon, theme text)
                         // instead of the hand-picked gold banner.
                         child: Ink(
@@ -540,7 +618,9 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                           ),
                           decoration: BoxDecoration(
                             color: theme.colorScheme.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(TashilRadius.medium),
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.medium,
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -580,8 +660,8 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                         LoadCompanyDelegates(
                           organizationUID:
                               widget.adminDelegate.companyUID.isNotEmpty
-                                  ? ''
-                                  : widget.adminDelegate.organizationUID,
+                              ? ''
+                              : widget.adminDelegate.organizationUID,
                           companyUID: widget.adminDelegate.companyUID,
                         ),
                       );
@@ -595,8 +675,8 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                               child: _NoResultsView(
                                 isSearching:
                                     _searchController.text.isNotEmpty ||
-                                        _selectedStatus != null ||
-                                        _selectedOrgUID != null,
+                                    _selectedStatus != null ||
+                                    _selectedOrgUID != null,
                                 allEmpty: allDelegates.isEmpty,
                               ),
                             ),
@@ -620,14 +700,20 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                 onRefresh: () {
                                   AdminDelegatesBloc.clearCache();
                                   context.read<AdminDelegatesBloc>().add(
-                                        LoadCompanyDelegates(
-                                          organizationUID:
-                                              widget.adminDelegate.companyUID.isNotEmpty
-                                                  ? ''
-                                                  : widget.adminDelegate.organizationUID,
-                                          companyUID: widget.adminDelegate.companyUID,
-                                        ),
-                                      );
+                                    LoadCompanyDelegates(
+                                      organizationUID:
+                                          widget
+                                              .adminDelegate
+                                              .companyUID
+                                              .isNotEmpty
+                                          ? ''
+                                          : widget
+                                                .adminDelegate
+                                                .organizationUID,
+                                      companyUID:
+                                          widget.adminDelegate.companyUID,
+                                    ),
+                                  );
                                 },
                               );
                             },
@@ -640,22 +726,21 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
               onPressed: () async {
                 final result = await Navigator.of(context).push<bool>(
                   MaterialPageRoute(
-                    builder: (_) => AddDelegateFormScreen(
-                      supervisor: widget.adminDelegate,
-                    ),
+                    builder: (_) =>
+                        AddDelegateFormScreen(supervisor: widget.adminDelegate),
                   ),
                 );
                 if (result == true && context.mounted) {
                   AdminDelegatesBloc.clearCache();
                   context.read<AdminDelegatesBloc>().add(
-                        LoadCompanyDelegates(
-                          organizationUID:
-                              widget.adminDelegate.companyUID.isNotEmpty
-                                  ? ''
-                                  : widget.adminDelegate.organizationUID,
-                          companyUID: widget.adminDelegate.companyUID,
-                        ),
-                      );
+                    LoadCompanyDelegates(
+                      organizationUID:
+                          widget.adminDelegate.companyUID.isNotEmpty
+                          ? ''
+                          : widget.adminDelegate.organizationUID,
+                      companyUID: widget.adminDelegate.companyUID,
+                    ),
+                  );
                 }
               },
               icon: const Icon(Icons.person_add_rounded),
@@ -740,7 +825,9 @@ String formatChainDisplayName(String raw) => chainDisplayName(raw);
 bool isFathallaDelegate(Delegate delegate) {
   final orgName = delegate.organizationName.toLowerCase().trim();
   final orgUid = delegate.organizationUID.toLowerCase().trim();
-  final allOrgs = delegate.allOrganizationNames.map((e) => e.toLowerCase().trim());
+  final allOrgs = delegate.allOrganizationNames.map(
+    (e) => e.toLowerCase().trim(),
+  );
   return orgName.contains('fathalla') ||
       orgName.contains('فتح الله') ||
       orgName.contains('فتح_الله') ||
@@ -748,10 +835,12 @@ bool isFathallaDelegate(Delegate delegate) {
       orgUid.contains('فتح الله') ||
       orgUid.contains('فتح_الله') ||
       orgUid == 'piiobfgxahaeurdjldgj' ||
-      allOrgs.any((name) =>
-          name.contains('fathalla') ||
-          name.contains('فتح الله') ||
-          name.contains('فتح_الله'));
+      allOrgs.any(
+        (name) =>
+            name.contains('fathalla') ||
+            name.contains('فتح الله') ||
+            name.contains('فتح_الله'),
+      );
 }
 
 /// The actions in a delegate card's ⋮ menu (TAS-601).
@@ -768,11 +857,13 @@ List<DelegateCardAction> delegateCardActions({
   final isSuperAdmin = viewer?.role == UserRole.superAdmin;
   // TAS-434: the role decides; a delegate account is never a supervisor,
   // whatever its position.
-  final isSupervisor = viewer?.role == UserRole.admin ||
+  final isSupervisor =
+      viewer?.role == UserRole.admin ||
       (viewer?.role != UserRole.delegate &&
           viewer?.position == DelegatePosition.supervisor);
   final canRequestDelete = isSupervisor && !isFathallaDelegate(delegate);
-  final canEditProfile = viewer != null &&
+  final canEditProfile =
+      viewer != null &&
       canShowEditDelegateProfile(
         role: viewer.role,
         callerCompanyUID: viewer.companyUID,
@@ -781,8 +872,10 @@ List<DelegateCardAction> delegateCardActions({
       );
   // TAS-320 / TAS-424: the company supervisor adds a penalty on a delegate
   // of its company.
-  final canAddPenalty =
-      SupervisorPenaltySheet.canAdd(viewer: viewer, target: delegate);
+  final canAddPenalty = SupervisorPenaltySheet.canAdd(
+    viewer: viewer,
+    target: delegate,
+  );
   return [
     if (canEditProfile) DelegateCardAction.edit,
     if (canAddPenalty) DelegateCardAction.penalty,
@@ -790,6 +883,34 @@ List<DelegateCardAction> delegateCardActions({
     if (isSuperAdmin) DelegateCardAction.forceLogout,
     if (canRequestDelete) DelegateCardAction.deleteRequest,
   ];
+}
+
+/// The ⋮ button on a delegate card (TAS-601): the kit's [MenuButton] (C-10,
+/// stays pressed while open, a second tap closes it), with the Maestro id on
+/// dev builds through [tashilMaestroDevSemantics] (a container node on the
+/// button itself, so `tapOn: id` hits the button, not the card).
+class DelegateActionsMenuButton extends StatelessWidget {
+  const DelegateActionsMenuButton({super.key, required this.options});
+
+  static const String semanticsId = 'delegate_actions_menu';
+  static const String tooltip = 'إجراءات المندوب';
+
+  final List<Widget> options;
+
+  @override
+  Widget build(BuildContext context) {
+    return tashilMaestroDevSemantics(
+      identifier: semanticsId,
+      label: tooltip,
+      button: true,
+      child: MenuButton(
+        key: const Key('delegate_actions_menu'),
+        icon: Icons.more_vert_rounded,
+        tooltip: tooltip,
+        menuChildren: options,
+      ),
+    );
+  }
 }
 
 /// Colours for a chain (organisation) label. TAS-601: chains are read-only
@@ -828,29 +949,32 @@ class _CompactDelegateTile extends StatelessWidget {
       );
 
   bool get _showHoldControl => delegateHoldShowsReactivate(
-        canSetHold: _canSetHold,
-        delegateSuspended: _isVisiblySuspended,
-        viewerRole: adminDelegate?.role,
-      );
+    canSetHold: _canSetHold,
+    delegateSuspended: _isVisiblySuspended,
+    viewerRole: adminDelegate?.role,
+  );
 
   bool get _isVisiblySuspended => delegate.status == DelegateStatus.suspended;
 
-  Future<void> _confirmSetHold(BuildContext context, {required bool suspend}) async {
+  Future<void> _confirmSetHold(
+    BuildContext context, {
+    required bool suspend,
+  }) async {
     final action = suspend ? 'إيقاف' : 'إعادة تفعيل';
     final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) {
         final colorScheme = Theme.of(ctx).colorScheme;
         return AlertDialog(
-                    title: Text('$action المندوب'),
+          title: Text('$action المندوب'),
           content: Text(
             suspend
                 ? 'هل تريد إيقاف المندوب "${delegate.fullName}"؟\n\n'
-                    'سيتم إيقاف حساب المندوب وتسجيل خروجه. إذا كان عليه إيقاف آخر '
-                    '(مثل انتهاء الاشتراك) فسيبقى موقوفاً حتى تُرفع كل أسباب الإيقاف.'
+                      'سيتم إيقاف حساب المندوب وتسجيل خروجه. إذا كان عليه إيقاف آخر '
+                      '(مثل انتهاء الاشتراك) فسيبقى موقوفاً حتى تُرفع كل أسباب الإيقاف.'
                 : 'هل تريد إعادة تفعيل المندوب "${delegate.fullName}"؟\n\n'
-                    'سيتم رفع إيقاف الإدارة فقط. إذا كان المندوب موقوفاً لسبب آخر '
-                    '(مثل انتهاء الاشتراك) فسيبقى موقوفاً.',
+                      'سيتم رفع إيقاف الإدارة فقط. إذا كان المندوب موقوفاً لسبب آخر '
+                      '(مثل انتهاء الاشتراك) فسيبقى موقوفاً.',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           actions: [
@@ -860,8 +984,12 @@ class _CompactDelegateTile extends StatelessWidget {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: suspend ? colorScheme.error : colorScheme.primary,
-                foregroundColor: suspend ? colorScheme.onError : colorScheme.onPrimary,
+                backgroundColor: suspend
+                    ? colorScheme.error
+                    : colorScheme.primary,
+                foregroundColor: suspend
+                    ? colorScheme.onError
+                    : colorScheme.onPrimary,
               ),
               onPressed: () => Navigator.of(ctx).pop(true),
               child: Text('تأكيد $action'),
@@ -932,7 +1060,7 @@ class _CompactDelegateTile extends StatelessWidget {
       builder: (ctx) {
         final colorScheme = Theme.of(ctx).colorScheme;
         return AlertDialog(
-                    title: Row(
+          title: Row(
             children: [
               Icon(Icons.logout_rounded, color: colorScheme.error),
               const SizedBox(width: 8),
@@ -976,7 +1104,10 @@ class _CompactDelegateTile extends StatelessWidget {
 
       if (context.mounted) {
         if (success) {
-          showTashilSnackBar(context, 'تم تسجيل خروج المندوب "${delegate.fullName}" بنجاح.');
+          showTashilSnackBar(
+            context,
+            'تم تسجيل خروج المندوب "${delegate.fullName}" بنجاح.',
+          );
           onRefresh?.call();
         } else {
           showTashilSnackBar(context, 'فشل تنفيذ تسجيل الخروج الإجباري');
@@ -984,7 +1115,6 @@ class _CompactDelegateTile extends StatelessWidget {
       }
     }
   }
-
 
   Widget _buildOrgBadge(
     BuildContext context,
@@ -1003,9 +1133,9 @@ class _CompactDelegateTile extends StatelessWidget {
         Flexible(
           child: Text(
             displayOrg,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -1022,11 +1152,7 @@ class _CompactDelegateTile extends StatelessWidget {
     return badge;
   }
 
-  Widget _buildMoreBadge(
-    BuildContext context,
-    int count,
-    VoidCallback onTap,
-  ) {
+  Widget _buildMoreBadge(BuildContext context, int count, VoidCallback onTap) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     return InkWell(
@@ -1142,14 +1268,21 @@ class _CompactDelegateTile extends StatelessWidget {
                       children: allOrgs.asMap().entries.map((entry) {
                         final idx = entry.key;
                         final name = formatChainDisplayName(entry.value);
-                        final isPrimary = (idx == 0 &&
+                        final isPrimary =
+                            (idx == 0 &&
                             formatChainDisplayName(delegate.organizationName) ==
                                 name);
-                        final (bg, fg, border) = getOrgBadgeColors(context, name);
+                        final (bg, fg, border) = getOrgBadgeColors(
+                          context,
+                          name,
+                        );
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: bg.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(10),
@@ -1168,10 +1301,11 @@ class _CompactDelegateTile extends StatelessWidget {
                                 alignment: Alignment.center,
                                 child: Text(
                                   '${idx + 1}',
-                                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                    color: fg,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: fg,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -1186,17 +1320,23 @@ class _CompactDelegateTile extends StatelessWidget {
                               ),
                               if (isPrimary) ...[
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: colorScheme.primaryContainer,
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
                                     'الأساسية',
-                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                      color: colorScheme.onPrimaryContainer,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: colorScheme.onPrimaryContainer,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                   ),
                                 ),
                               ],
@@ -1208,7 +1348,6 @@ class _CompactDelegateTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-
               ],
             ),
           ),
@@ -1221,8 +1360,8 @@ class _CompactDelegateTile extends StatelessWidget {
     final rawList = delegate.allOrganizationNames.isNotEmpty
         ? delegate.allOrganizationNames
         : (delegate.organizationName.isNotEmpty
-            ? [delegate.organizationName]
-            : <String>[]);
+              ? [delegate.organizationName]
+              : <String>[]);
     final allOrgs = rawList
         .map(formatChainDisplayName)
         .where((name) => name.isNotEmpty)
@@ -1271,7 +1410,6 @@ class _CompactDelegateTile extends StatelessWidget {
       ),
     );
   }
-
 
   Widget _buildActionButtons(
     BuildContext context,
@@ -1361,17 +1499,8 @@ class _CompactDelegateTile extends StatelessWidget {
       }
     }
 
-    // TAS-601: one ⋮ menu from the kit (C-10 MenuButton: stays pressed while
-    // open) instead of a column of tinted pills. Maestro finds it by the
-    // semantics identifier.
-    return Semantics(
-      identifier: 'delegate_actions_menu',
-      child: MenuButton(
-        key: const Key('delegate_actions_menu'),
-        icon: Icons.more_vert_rounded,
-        tooltip: 'إجراءات المندوب',
-        menuChildren: [for (final a in actions) option(a)],
-      ),
+    return DelegateActionsMenuButton(
+      options: [for (final a in actions) option(a)],
     );
   }
 
@@ -1426,7 +1555,8 @@ class _CompactDelegateTile extends StatelessWidget {
     final photoUrl = delegate.personalPhotoUrl;
 
     final selection = AdminDelegateSelectionScope.maybeOf(context);
-    final isSelected = selection != null && selection.selectedUid == delegate.uid;
+    final isSelected =
+        selection != null && selection.selectedUid == delegate.uid;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () async {
@@ -1439,10 +1569,7 @@ class _CompactDelegateTile extends StatelessWidget {
           MaterialPageRoute(
             builder: (_) => BlocProvider(
               create: (_) => sl<ProfileBloc>(),
-              child: ProfileScreen(
-                delegate: delegate,
-                showBackButton: true,
-              ),
+              child: ProfileScreen(delegate: delegate, showBackButton: true),
             ),
           ),
         );
@@ -1455,7 +1582,9 @@ class _CompactDelegateTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? theme.colorScheme.secondaryContainer
-              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+              : theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
@@ -1531,8 +1660,6 @@ class _CompactDelegateTile extends StatelessWidget {
     );
   }
 }
-
-
 
 /// Optional selection hook for a list-detail layout (used by the web-only
 /// desktop shell). When absent (mobile), tapping a delegate pushes the full

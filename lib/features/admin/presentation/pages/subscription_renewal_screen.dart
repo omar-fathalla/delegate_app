@@ -176,7 +176,9 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
               children: [
                 Text(
                   'ملخص التجديد قبل الدفع',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text('الفترة: $periodTitle'),
@@ -368,7 +370,9 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
                     'إيصالات التجديد',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 for (final r in list)
@@ -742,7 +746,9 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                 ),
                 child: Text(
                   'موقوف لانتهاء الاشتراك',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onTertiaryContainer,),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: cs.onTertiaryContainer,
+                  ),
                 ),
               ),
             ),
@@ -792,7 +798,9 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                   Text(
                     'المحدد: ${_selection.count} • ${SubscriptionCycleHelper.formatEgp(fee)} ج.م للمندوب',
                     key: const Key('renewal_selected_count'),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith( color: cs.onSurfaceVariant),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   Text(
                     'الإجمالي: ${SubscriptionCycleHelper.formatEgp(total)} ج.م',
@@ -955,7 +963,9 @@ class _PaymentStatusBanner extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 18),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+          ),
           if (onRetry != null)
             TextButton(
               key: const Key('renewal_retry_payment'),

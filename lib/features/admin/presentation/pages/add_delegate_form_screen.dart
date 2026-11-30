@@ -56,8 +56,8 @@ class AddDelegateFormScreen extends StatefulWidget {
   State<AddDelegateFormScreen> createState() => _AddDelegateFormScreenState();
 }
 
-class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with WidgetsBindingObserver, PromoClockBinding {
-
+class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
+    with WidgetsBindingObserver, PromoClockBinding {
   final _formKey = GlobalKey<FormState>();
 
   // Text Controllers
@@ -81,7 +81,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
   File? _receiptImage;
 
   // Payment Selection
-  SubscriptionPaymentMethod _paymentMethod = SubscriptionPaymentMethod.companyDeduction;
+  SubscriptionPaymentMethod _paymentMethod =
+      SubscriptionPaymentMethod.companyDeduction;
 
   // Receipt code validation state
   bool? _isReceiptCodeValid;
@@ -120,7 +121,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         orgs = all.isEmpty ? const [] : [all.first];
       } else {
         final base = await loadBaseChain(FirebaseFirestore.instance);
-        if (base != null) orgs = [{'uid': base.uid, 'name': base.name}];
+        if (base != null)
+          orgs = [
+            {'uid': base.uid, 'name': base.name},
+          ];
       }
     } catch (_) {
       orgs = const [];
@@ -147,7 +151,6 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
     }
   }
 
-
   void _resetFormAfterSuccessfulSubmit() {
     _formKey.currentState?.reset();
     _firstNameController.clear();
@@ -167,7 +170,6 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
     _isReceiptCodeValid = null;
     _syncPaymentMethod();
   }
-
 
   String? get _companyUID => widget.supervisor.companyUID;
 
@@ -189,12 +191,18 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
   Future<void> _submit() async {
     if (_isSubmitting || _submitSucceeded) return;
     if (!_formKey.currentState!.validate()) {
-      AppSnackBar.showError(context, 'يرجى استكمال البيانات المطلوبة وتصحيح الأخطاء.');
+      AppSnackBar.showError(
+        context,
+        'يرجى استكمال البيانات المطلوبة وتصحيح الأخطاء.',
+      );
       return;
     }
 
     final chainOptions = _organizations
-        .map((o) => ChainOption(uid: o['uid'] as String, name: o['name'] as String))
+        .map(
+          (o) =>
+              ChainOption(uid: o['uid'] as String, name: o['name'] as String),
+        )
         .toList();
     if (_selectedOrgUIDs.isEmpty) {
       AppSnackBar.showError(context, _baseChainMissingMessage);
@@ -247,18 +255,17 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       final repo = sl<DelegateSubscriptionRepository>();
       final existing = await repo.loadCompanyDelegate(
         companyUID: widget.supervisor.companyUID,
-        organizationUID: lookup.existingDelegateOrganizationUID ?? selection.skippedUids.first,
+        organizationUID:
+            lookup.existingDelegateOrganizationUID ??
+            selection.skippedUids.first,
         uid: lookup.existingDelegateUid!,
       );
       if (!mounted) return;
-      final loaded = existing.fold<Delegate?>(
-        (f) {
-          setState(() => _isSubmitting = false);
-          AppSnackBar.showError(context, f.message);
-          return null;
-        },
-        (d) => d,
-      );
+      final loaded = existing.fold<Delegate?>((f) {
+        setState(() => _isSubmitting = false);
+        AppSnackBar.showError(context, f.message);
+        return null;
+      }, (d) => d);
       if (loaded == null) return;
       final result = await repo.submitAddOrganizationRequest(
         supervisorUid: widget.supervisor.uid,
@@ -292,14 +299,25 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             context: context,
             barrierDismissible: false,
             builder: (ctx) => AlertDialog(
-                            title: Row(
+              title: Row(
                 children: [
-                  Icon(Icons.check_circle_rounded, color: Theme.of(ctx).colorScheme.primary, size: 26),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: Theme.of(ctx).colorScheme.primary,
+                    size: 26,
+                  ),
                   const SizedBox(width: 10),
-                  Text('تم إرسال الطلب بنجاح', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,)),
+                  Text(
+                    'تم إرسال الطلب بنجاح',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
-              content: const Text('سيتم ربط المندوب الحالي بالسلاسل المتبقية بدون إنشاء هوية أو رسم جديد.'),
+              content: const Text(
+                'سيتم ربط المندوب الحالي بالسلاسل المتبقية بدون إنشاء هوية أو رسم جديد.',
+              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
@@ -323,14 +341,20 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
     }
 
     if (_nationalIdFront == null || _nationalIdBack == null) {
-      AppSnackBar.showError(context, 'يرجى رفع صورة بطاقة الرقم القومي (الوجه والظهر).');
+      AppSnackBar.showError(
+        context,
+        'يرجى رفع صورة بطاقة الرقم القومي (الوجه والظهر).',
+      );
       return;
     }
 
     if (_paymentMethod == SubscriptionPaymentMethod.branchReceipt) {
       final code = _receiptCodeController.text.trim();
       if (code.length != 5) {
-        AppSnackBar.showError(context, 'كود الإيصال الإلكتروني يجب أن يتكون من 5 أرقام بالضبط.');
+        AppSnackBar.showError(
+          context,
+          'كود الإيصال الإلكتروني يجب أن يتكون من 5 أرقام بالضبط.',
+        );
         return;
       }
       if (_isReceiptCodeValid == false) {
@@ -341,12 +365,18 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         return;
       }
       if (_receiptImage == null) {
-        AppSnackBar.showError(context, 'يرجى إرفاق صورة الإيصال الإلكتروني من تسويق الفرع.');
+        AppSnackBar.showError(
+          context,
+          'يرجى إرفاق صورة الإيصال الإلكتروني من تسويق الفرع.',
+        );
         return;
       }
     } else if (_paymentMethod == SubscriptionPaymentMethod.instaPay) {
       if (_receiptImage == null) {
-        AppSnackBar.showError(context, 'يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.');
+        AppSnackBar.showError(
+          context,
+          'يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.',
+        );
         return;
       }
     }
@@ -378,7 +408,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
 
     _syncPaymentMethod();
     final remainingMonths = SubscriptionCycleHelper.getRemainingMonthsInCycle();
-    final fee = SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID);
+    final fee = SubscriptionCycleHelper.getProratedSubscriptionFee(
+      null,
+      _companyUID,
+    );
 
     final repo = sl<DelegateSubscriptionRepository>();
     final result = await repo.submitSubscriptionRequest(
@@ -406,7 +439,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       receiptCode: _paymentMethod == SubscriptionPaymentMethod.branchReceipt
           ? _receiptCodeController.text.trim()
           : null,
-      receiptImage: (_paymentMethod == SubscriptionPaymentMethod.branchReceipt ||
+      receiptImage:
+          (_paymentMethod == SubscriptionPaymentMethod.branchReceipt ||
               _paymentMethod == SubscriptionPaymentMethod.instaPay)
           ? _receiptImage
           : null,
@@ -420,7 +454,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         AppSnackBar.showError(context, failure.message);
       },
       (requestId) async {
-        final isFree = _paymentMethod == SubscriptionPaymentMethod.freePromotion;
+        final isFree =
+            _paymentMethod == SubscriptionPaymentMethod.freePromotion;
         setState(() {
           _submitSucceeded = true;
           _resetFormAfterSuccessfulSubmit();
@@ -428,12 +463,13 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         String? checkoutError;
         if (!isFree) {
           // Paymob checkout: the server creates the order and computes the amount.
-          final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(requestId: requestId);
-          if (!mounted) return;
-          checkout.fold(
-            (f) => checkoutError = f.message,
-            (c) { launchUrl(c.checkoutUrl, mode: LaunchMode.externalApplication); },
+          final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(
+            requestId: requestId,
           );
+          if (!mounted) return;
+          checkout.fold((f) => checkoutError = f.message, (c) {
+            launchUrl(c.checkoutUrl, mode: LaunchMode.externalApplication);
+          });
           if (!mounted) return;
         }
 
@@ -443,14 +479,20 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             context: context,
             barrierDismissible: false,
             builder: (ctx) => AlertDialog(
-                            title: Row(
+              title: Row(
                 children: [
-                  Icon(Icons.error_rounded, color: Theme.of(ctx).colorScheme.error, size: 26),
+                  Icon(
+                    Icons.error_rounded,
+                    color: Theme.of(ctx).colorScheme.error,
+                    size: 26,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'تعذر بدء الدفع الإلكتروني',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -499,11 +541,20 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-                        title: Row(
+            title: Row(
               children: [
-                Icon(Icons.check_circle_rounded, color: Theme.of(ctx).colorScheme.primary, size: 26),
+                Icon(
+                  Icons.check_circle_rounded,
+                  color: Theme.of(ctx).colorScheme.primary,
+                  size: 26,
+                ),
                 const SizedBox(width: 10),
-                Text('تم إرسال الطلب بنجاح', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,)),
+                Text(
+                  'تم إرسال الطلب بنجاح',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ],
             ),
             content: Text(
@@ -578,9 +629,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         titleSpacing: 0,
         title: Text(
           'إضافة مندوب لمنظمة جديدة',
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         elevation: 0,
@@ -589,7 +640,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -604,13 +658,19 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                       const SizedBox(height: 16),
 
                       // 3. Personal Information
-                      _buildSectionHeader('البيانات الشخصية للمندوب', Icons.badge_rounded),
+                      _buildSectionHeader(
+                        'البيانات الشخصية للمندوب',
+                        Icons.badge_rounded,
+                      ),
                       const SizedBox(height: 8),
                       _buildPersonalInfoCard(colorScheme),
                       const SizedBox(height: 16),
 
                       // 4. Documents & Photos Upload
-                      _buildSectionHeader('المستندات والصور المرفقة', Icons.upload_file_rounded),
+                      _buildSectionHeader(
+                        'المستندات والصور المرفقة',
+                        Icons.upload_file_rounded,
+                      ),
                       const SizedBox(height: 8),
                       _buildDocumentsCard(colorScheme),
                       const SizedBox(height: 16),
@@ -646,9 +706,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
   }
 
   Widget _buildCycleBanner(ColorScheme colorScheme) {
-    return AddDelegateCycleBanner(isFree: _isFreePromotion, colorScheme: colorScheme);
+    return AddDelegateCycleBanner(
+      isFree: _isFreePromotion,
+      colorScheme: colorScheme,
+    );
   }
-
 
   String get _baseChainMissingMessage =>
       'تعذر تحديد السلسلة الأساسية للمندوب. حاول مرة تانية أو كلم الدعم الفني.';
@@ -656,13 +718,17 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
   /// TAS-254: replaces the chain picker. The delegate is registered under the
   /// base chain and linked to every company chain automatically.
   Widget _buildOrganizationSelector(ColorScheme colorScheme) {
-    final base = _organizations.isEmpty ? null : _organizations.first['name']?.toString();
+    final base = _organizations.isEmpty
+        ? null
+        : _organizations.first['name']?.toString();
     final missing = !_isLoadingOrgs && base == null;
     return Container(
       key: const ValueKey('add_delegate_base_chain_note'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: missing ? colorScheme.errorContainer : colorScheme.surfaceContainerLow,
+        color: missing
+            ? colorScheme.errorContainer
+            : colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: colorScheme.outlineVariant),
       ),
@@ -679,10 +745,12 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
               _isLoadingOrgs
                   ? 'جاري تحميل بيانات الشركة...'
                   : missing
-                      ? _baseChainMissingMessage
-                      : 'المندوب هيتسجل في الشركة على $base، وبعد الاعتماد بيتربط تلقائياً بكل السلاسل المضافة للشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».',
+                  ? _baseChainMissingMessage
+                  : 'المندوب هيتسجل في الشركة على $base، وبعد الاعتماد بيتربط تلقائياً بكل السلاسل المضافة للشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: missing ? colorScheme.onErrorContainer : colorScheme.onSurface,
+                color: missing
+                    ? colorScheme.onErrorContainer
+                    : colorScheme.onSurface,
               ),
             ),
           ),
@@ -690,6 +758,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       ),
     );
   }
+
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
@@ -697,7 +766,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         const SizedBox(width: 8),
         Text(
           title,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold,),
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -733,12 +804,13 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
         color: colorScheme.outline.withValues(alpha: 0.6),
       ),
-      helperStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: colorScheme.outline,
-      ),
-      errorStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-      ),
-      contentPadding: contentPadding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      helperStyle: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: colorScheme.outline),
+      errorStyle: Theme.of(context).textTheme.bodySmall?.copyWith(),
+      contentPadding:
+          contentPadding ??
+          const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(
@@ -753,23 +825,15 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.primary,
-          width: 1.5,
-        ),
+        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.error,
-        ),
+        borderSide: BorderSide(color: colorScheme.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.error,
-          width: 1.5,
-        ),
+        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
       ),
     );
   }
@@ -805,7 +869,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         labelText: 'رقم الهاتف (لتسجيل الدخول) *',
         hintText: '01xxxxxxxxx',
         desktop: desktop,
-        prefixIcon: Icon(Icons.phone_android_rounded, size: 20, color: colorScheme.primary),
+        prefixIcon: Icon(
+          Icons.phone_android_rounded,
+          size: 20,
+          color: colorScheme.primary,
+        ),
       ),
       validator: (v) {
         if (v == null || v.trim().isEmpty) return 'يرجى إدخال رقم الهاتف';
@@ -817,7 +885,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
     );
   }
 
-  Widget _buildNationalIdField(ColorScheme colorScheme, {bool desktop = false}) {
+  Widget _buildNationalIdField(
+    ColorScheme colorScheme, {
+    bool desktop = false,
+  }) {
     return TextFormField(
       controller: _nationalIdController,
       keyboardType: TextInputType.number,
@@ -829,13 +900,19 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       decoration: _buildM3InputDecoration(
         context: context,
         labelText: 'الرقم القومي (14 رقم) للباسورد *',
-        helperText: 'يُعتمد الرقم القومي ككلمة مرور افتراضية لتسجيل دخول المندوب',
+        helperText:
+            'يُعتمد الرقم القومي ككلمة مرور افتراضية لتسجيل دخول المندوب',
         desktop: desktop,
-        prefixIcon: Icon(Symbols.credit_card_rounded, size: 20, color: colorScheme.primary),
+        prefixIcon: Icon(
+          Symbols.credit_card_rounded,
+          size: 20,
+          color: colorScheme.primary,
+        ),
       ),
       validator: (v) {
         if (v == null || v.trim().isEmpty) return 'يرجى إدخال الرقم القومي';
-        if (v.trim().length != 14) return 'الرقم القومي يجب أن يتكون من 14 رقماً';
+        if (v.trim().length != 14)
+          return 'الرقم القومي يجب أن يتكون من 14 رقماً';
         return null;
       },
     );
@@ -846,7 +923,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -854,11 +933,17 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
           children: [
             Row(
               children: [
-                Expanded(child: _buildNameField(_firstNameController, 'الاسم الأول *')),
+                Expanded(
+                  child: _buildNameField(_firstNameController, 'الاسم الأول *'),
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: _buildNameField(_secondNameController, 'اسم الأب *')),
+                Expanded(
+                  child: _buildNameField(_secondNameController, 'اسم الأب *'),
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: _buildNameField(_thirdNameController, 'اللقب *')),
+                Expanded(
+                  child: _buildNameField(_thirdNameController, 'اللقب *'),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -876,7 +961,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -928,12 +1015,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         if (file != null)
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: Image.file(
-              file,
-              width: 54,
-              height: 54,
-              fit: BoxFit.cover,
-            ),
+            child: Image.file(file, width: 54, height: 54, fit: BoxFit.cover),
           )
         else
           Container(
@@ -952,12 +1034,16 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             children: [
               Text(
                 title,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.outline),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colorScheme.outline),
               ),
             ],
           ),
@@ -972,7 +1058,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             onPressed: onPick,
             icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
@@ -984,9 +1072,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
 
   /// كارت الدفع الإلكتروني عبر Paymob بعد انتهاء العرض الترويجي.
   Widget _buildPaymobCard(ColorScheme colorScheme) {
-    return AddDelegatePaymobCard(companyUID: _companyUID, colorScheme: colorScheme);
+    return AddDelegatePaymobCard(
+      companyUID: _companyUID,
+      colorScheme: colorScheme,
+    );
   }
-
 
   Widget _buildFreePromotionCard(ColorScheme colorScheme) {
     return AddDelegateFreePromotionCard(colorScheme: colorScheme);
@@ -1001,7 +1091,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       usesWebHrSystem(widget.supervisor.role, isWeb: WebRuntimePolicy.isWeb);
 
   List<ChainOption> get _chainOptions => _organizations
-      .map((o) => ChainOption(uid: o['uid'] as String, name: o['name'] as String))
+      .map(
+        (o) => ChainOption(uid: o['uid'] as String, name: o['name'] as String),
+      )
       .toList();
 
   ImageProvider? _previewOf(File? file) {
@@ -1018,7 +1110,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
 
   Widget _buildDesktopScaffold(ColorScheme colorScheme, double width) {
     final twoColumns = width >= AddDelegateDesktopBreakpoints.twoColumns;
-    final navExpanded = _navExpandedOverride ??
+    final navExpanded =
+        _navExpandedOverride ??
         (width >= AddDelegateDesktopBreakpoints.expandedNav);
     final content = Column(
       children: [
@@ -1053,8 +1146,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                 }
                 _leaveTo(() => HrShellLink.selectTab(index));
               },
-              onOpenProfile: () => _leaveTo(() => HrShellLink.selectMenu('profile')),
-              onOpenSettings: () => _leaveTo(() => HrShellLink.selectMenu('settings')),
+              onOpenProfile: () =>
+                  _leaveTo(() => HrShellLink.selectMenu('profile')),
+              onOpenSettings: () =>
+                  _leaveTo(() => HrShellLink.selectMenu('settings')),
               onLogout: () => _leaveTo(() => HrShellLink.selectMenu('logout')),
             ),
           Expanded(child: content),
@@ -1109,7 +1204,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                   children: [
                     Text(
                       'مناديب الشركة',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     Icon(
                       Icons.chevron_left_rounded,
@@ -1118,7 +1215,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                     ),
                     Text(
                       l10n?.addDelegate ?? 'إضافة مندوب',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -1126,7 +1225,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                   'إضافة مندوب لمنظمة جديدة',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith( fontWeight: FontWeight.w800,),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ],
             ),
@@ -1164,11 +1265,29 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: _buildNameField(_firstNameController, 'الاسم الأول *', desktop: true)),
+                Expanded(
+                  child: _buildNameField(
+                    _firstNameController,
+                    'الاسم الأول *',
+                    desktop: true,
+                  ),
+                ),
                 const SizedBox(width: 12),
-                Expanded(child: _buildNameField(_secondNameController, 'اسم الأب *', desktop: true)),
+                Expanded(
+                  child: _buildNameField(
+                    _secondNameController,
+                    'اسم الأب *',
+                    desktop: true,
+                  ),
+                ),
                 const SizedBox(width: 12),
-                Expanded(child: _buildNameField(_thirdNameController, 'اللقب *', desktop: true)),
+                Expanded(
+                  child: _buildNameField(
+                    _thirdNameController,
+                    'اللقب *',
+                    desktop: true,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -1231,7 +1350,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         AddDelegateSectionCard(
           key: const ValueKey('add_delegate_payment_section'),
           icon: Symbols.payments_rounded,
-          title: 'الاشتراك والدفع الإلكتروني (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
+          title:
+              'الاشتراك والدفع الإلكتروني (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
           child: _buildPaymobCard(colorScheme),
         ),
       ],
@@ -1239,7 +1359,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
   }
 
   Widget _buildTwoColumnBody(ColorScheme colorScheme, double width) {
-    final summaryWidth = width >= AddDelegateDesktopBreakpoints.expandedNav ? 360.0 : 320.0;
+    final summaryWidth = width >= AddDelegateDesktopBreakpoints.expandedNav
+        ? 360.0
+        : 320.0;
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
@@ -1335,10 +1457,15 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       selectedUids: _selectedOrgUIDs,
       duplicateUids: _duplicateOrgUIDs,
     );
-    final images = [_profileImage, _nationalIdFront, _nationalIdBack]
-        .where((f) => f != null)
-        .length;
-    final fee = SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID);
+    final images = [
+      _profileImage,
+      _nationalIdFront,
+      _nationalIdBack,
+    ].where((f) => f != null).length;
+    final fee = SubscriptionCycleHelper.getProratedSubscriptionFee(
+      null,
+      _companyUID,
+    );
     return Card(
       key: const ValueKey('add_delegate_summary'),
       elevation: 0,
@@ -1346,7 +1473,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       color: colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
@@ -1369,12 +1498,16 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
               children: [
                 Text(
                   'ملخص الطلب',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 AddDelegateSummaryLine(
                   label: 'السلسلة الأساسية',
-                  value: selection.kept.isEmpty ? '—' : selection.kept.first.name,
+                  value: selection.kept.isEmpty
+                      ? '—'
+                      : selection.kept.first.name,
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -1391,10 +1524,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                   value: phone.isEmpty ? '—' : phone,
                   ltrValue: phone.isNotEmpty,
                 ),
-                AddDelegateSummaryLine(
-                  label: 'الصور',
-                  value: '$images من 3',
-                ),
+                AddDelegateSummaryLine(label: 'الصور', value: '$images من 3'),
                 const Divider(height: 20),
                 AddDelegateSummaryLine(
                   label: 'تكلفة الاشتراك',
@@ -1413,7 +1543,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                 TextButton(
                   key: const ValueKey('add_delegate_cancel'),
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: _isSubmitting ? null : () => Navigator.of(context).maybePop(),
+                  onPressed: _isSubmitting
+                      ? null
+                      : () => Navigator.of(context).maybePop(),
                   child: const Text('إلغاء'),
                 ),
               ],

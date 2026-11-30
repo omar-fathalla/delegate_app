@@ -38,7 +38,9 @@ class SubscriptionRenewalReceiptPage extends StatelessWidget {
             Text(
               periodTitle.isEmpty ? receipt.periodCode : periodTitle,
               key: const Key('renewal_receipt_period'),
-              style: Theme.of(context).textTheme.titleLarge?.copyWith( fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text('الحالة: $status', key: const Key('renewal_receipt_status')),
