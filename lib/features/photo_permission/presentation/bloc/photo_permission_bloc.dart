@@ -42,7 +42,9 @@ const Duration kPhotoOnlineTryTimeout = Duration(seconds: 20);
 
 /// TAS-629: how long a row saved before its online try stays out of the
 /// background sync: the longest upload ([kPhotoPutMaxDuration]) + margin.
-const Duration kPhotoOnlineClaim = Duration(minutes: 6);
+/// TAS-641: tied to the put cap, so the claim outlives the slowest try
+/// (metadata read + put + doc write); was a fixed 6 minutes.
+final Duration kPhotoOnlineClaim = kPhotoPutMaxDuration + const Duration(minutes: 3);
 
 class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionState> {
   static final Map<String, List<PhotoPermission>> _permissionsCache = {};
@@ -568,6 +570,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     // The last problem number, for the delegate to give support.
     String? lastProblemCode;
 
+    bool onlineTimedOut = false;
     for (int i = 0; i < total; i++) {
       final shot = event.shots[i];
       final file = shot.file;
@@ -626,7 +629,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           'capturedAtMs': shot.capturedAt.millisecondsSinceEpoch,
           'watermarkFailed': shot.watermarkFailed ? 1 : 0,
           'photoId': photoId,
-          if (isConnected) 'claimedUntilMs': now + kPhotoOnlineClaim.inMilliseconds,
+          if (isConnected && !onlineTimedOut)
+            'claimedUntilMs': now + kPhotoOnlineClaim.inMilliseconds,
         });
       } catch (e, st) {
         // TAS-467 review: recorded with a problem number. The online try
@@ -635,13 +639,17 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       }
 
       bool photoUploaded = false;
-      if (isConnected) {
+      // TAS-641: after one photo's try timed out, the network is too weak;
+      // the rest of the batch goes straight to the queue (the foreground
+      // sync uploads them one by one) instead of all uploading at once.
+      if (isConnected && !onlineTimedOut) {
         // Future.sync: a use case that throws at once lands in the catch.
         final upload = Future.sync(() => uploadCapturedPhoto(params));
         try {
           final result = await upload.timeout(_onlineTryTimeout);
           photoUploaded = result.isRight();
         } on TimeoutException {
+          onlineTimedOut = true;
           // TAS-629: stop waiting; the photo is in the queue. If this try
           // still succeeds later, it removes its own row.
           final id = rowId;

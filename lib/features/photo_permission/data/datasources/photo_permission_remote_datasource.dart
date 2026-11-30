@@ -406,6 +406,10 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
   @visibleForTesting
   static int get inFlightCount => _inFlight.length;
 
+  /// TAS-641: cap of the "already uploaded?" read; tests shorten it.
+  @visibleForTesting
+  static Duration metadataCap = kPhotoMetadataCap;
+
   @override
   Future<CapturedPhotoModel> uploadPhoto({
     required String organizationUID,
@@ -482,7 +486,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       // may have uploaded this object already. Uploading it again gives it a
       // new download token, which breaks the legacy photoUrl that try wrote
       // in the doc (and the doc cannot be updated). So upload only once.
-      if (!await capturedPhotoObjectUploaded(ref, delegateUID)) {
+      if (!await capturedPhotoObjectUploaded(ref, delegateUID, metadataCap: metadataCap)) {
         final task = ref.putFile(
           imageFile,
           SettableMetadata(
@@ -1082,15 +1086,31 @@ Future<void> awaitUploadWithCap({
   }
 }
 
+/// TAS-641: the longest the "already uploaded?" metadata read may take.
+const Duration kPhotoMetadataCap = Duration(seconds: 30);
+
 /// TAS-554 review: true when this photo's object is already in Storage and
-/// was uploaded by [delegateUID] (an earlier try of the same photo). Any
-/// read error (not found, refused, network) means upload as usual.
+/// was uploaded by [delegateUID] (an earlier try of the same photo). A read
+/// error (not found, refused) means upload as usual. TAS-641: a read that
+/// takes longer than [metadataCap] ends the try with `canceled` (not
+/// counted; the queue retries). It is NOT taken as "not there": uploading
+/// over an object that may exist would change its download token.
 @visibleForTesting
-Future<bool> capturedPhotoObjectUploaded(Reference ref, String delegateUID) async {
+Future<bool> capturedPhotoObjectUploaded(
+  Reference ref,
+  String delegateUID, {
+  Duration metadataCap = kPhotoMetadataCap,
+}) async {
   try {
-    final meta = await ref.getMetadata();
+    final meta = await ref.getMetadata().timeout(metadataCap);
     final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
     return owner == delegateUID && (meta.size ?? 0) > 0;
+  } on TimeoutException {
+    throw FirebaseException(
+      plugin: 'firebase_storage',
+      code: 'canceled',
+      message: 'metadata read took longer than ${metadataCap.inSeconds} s',
+    );
   } on FirebaseException {
     return false;
   }
