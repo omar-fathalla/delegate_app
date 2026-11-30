@@ -11,6 +11,14 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: ".*إعلان تجريبي TAS-410.*"
     timeout: 30000
+# TAS-658: newer notifications (the hourly missing-checkout job, other
+# tickets) sort above the seeded one (createdAt, newest first), so bring it
+# into view before acting on it.
+- scrollUntilVisible:
+    element: ".*إعلان تجريبي TAS-410.*"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
 
 # Tap: expands the item and marks it read.
 - tapOn: ".*إعلان تجريبي TAS-410.*"
@@ -31,19 +39,42 @@ appId: com.tashil.delegate.dev
 - tapOn: "إلغاء"
 - assertVisible: ".*إعلان تجريبي TAS-410.*"
 
-# Item menu: delete the seeded one.
+# Item menu: open it on the first card and close it, nothing chosen. The
+# first card is not always the seeded one (TAS-658), so nothing is deleted
+# from the menu.
 - tapOn:
     text: "عرض القائمة"
     index: 0
 - extendedWaitUntil:
     visible: "حذف الإشعار"
     timeout: 10000
-- tapOn: "حذف الإشعار"
+- back
+- extendedWaitUntil:
+    notVisible: "حذف الإشعار"
+    timeout: 10000
+
+# Delete the seeded one by swiping its own card (TAS-658). The card is a
+# Dismissible endToStart that opens the same «حذف» dialog; in RTL the end is
+# the left edge, so the swipe goes left to right. Not «عرض القائمة» below the
+# title: the ⋮ sits in the title's Row, so the next ⋮ below it belongs to the
+# card under it.
+- scrollUntilVisible:
+    element: ".*إعلان تجريبي TAS-410.*"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- swipe:
+    from: ".*إعلان تجريبي TAS-410.*"
+    direction: RIGHT
+# Wait for the dialog title, not «حذف»: the swipe background also says «حذف».
+- extendedWaitUntil:
+    visible: "حذف الإشعار"
+    timeout: 10000
+- tapOn: "حذف"
 - runFlow:
-    when:
-      visible: "حذف"
-    commands:
-      - tapOn: "حذف"
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم حذف الإشعار.*"
 - extendedWaitUntil:
     notVisible: ".*إعلان تجريبي TAS-410.*"
     timeout: 15000
