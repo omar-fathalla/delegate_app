@@ -48,10 +48,16 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "حذف الإشعار"
     timeout: 10000
-- back
+# Close it with the same ⋮ (its onPressed closes an open menu). Not «back»:
+# the menu is a MenuAnchor overlay, not a route, so Android back would pop
+# the notifications page itself (flutter/flutter#150672).
+- tapOn:
+    text: "عرض القائمة"
+    index: 0
 - extendedWaitUntil:
     notVisible: "حذف الإشعار"
     timeout: 10000
+- assertVisible: "حذف جميع الإشعارات"
 
 # Delete the seeded one by swiping its own card (TAS-658). The card is a
 # Dismissible endToStart that opens the same «حذف» dialog; in RTL the end is
