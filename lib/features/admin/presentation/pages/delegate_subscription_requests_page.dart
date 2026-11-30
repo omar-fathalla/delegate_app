@@ -250,10 +250,9 @@ class _DelegateSubscriptionRequestsPageState
 
     // TAS-601: the kit's connected ButtonGroup (C-06) for the 4 exclusive
     // status filters; counts in the labels, Western digits.
-    final statusButtonGroup = ButtonGroup<SubscriptionRequestStatus?>(
+    final statusGroup = ButtonGroup<SubscriptionRequestStatus?>(
       key: const Key('subscription_requests_status_group'),
       variant: ButtonGroupVariant.connected,
-      expand: !isWide,
       selected: {_statusFilter},
       onSelectionChanged: (val) => setState(() => _statusFilter = val.first),
       items: [
@@ -275,6 +274,15 @@ class _DelegateSubscriptionRequestsPageState
         ),
       ],
     );
+
+    // Full labels on phones: the group scrolls sideways instead of
+    // squeezing «قيد الانتظار» into a quarter of the width.
+    final statusButtonGroup = isWide
+        ? statusGroup
+        : SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: statusGroup,
+          );
 
     if (isWide) {
       return Padding(
