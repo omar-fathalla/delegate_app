@@ -12,7 +12,11 @@ import 'package:delegate_app/features/admin/presentation/pages/delegate_subscrip
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/menus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
@@ -146,7 +150,17 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
     return BlocBuilder<AdminDelegatesBloc, AdminDelegatesState>(
       builder: (context, state) {
         if (state is AdminDelegatesLoading) {
-          return const Center(child: CircularProgressIndicator());
+          // TAS-601: skeleton cards while the list loads (P-08).
+          return ListView(
+            padding: const EdgeInsets.all(TashilSpacing.lg),
+            physics: const NeverScrollableScrollPhysics(),
+            children: const [
+              SummaryCardSkeleton(),
+              SummaryCardSkeleton(),
+              SummaryCardSkeleton(),
+              SummaryCardSkeleton(),
+            ],
+          );
         } else if (state is AdminDelegatesError) {
           return Center(
             child: Column(
@@ -311,7 +325,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                       Expanded(
                                         child: Text(
                                           'كل السلاسل',
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
+                                          style: Theme.of(context).textTheme.bodyMedium,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -427,7 +441,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                       Expanded(
                                         child: Text(
                                           'كل الحالات',
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
+                                          style: Theme.of(context).textTheme.bodyMedium,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -558,7 +572,8 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
 
                 // ── Compact Delegate List ──
                 Expanded(
-                  child: RefreshIndicator(
+                  // TAS-601: the kit's pull to refresh (P-09).
+                  child: PullToRefresh(
                     onRefresh: () async {
                       AdminDelegatesBloc.clearCache();
                       context.read<AdminDelegatesBloc>().add(
@@ -720,8 +735,63 @@ class _NoResultsView extends StatelessWidget {
 /// Normalizes raw organization / retail chain names into clean Arabic display names.
 String formatChainDisplayName(String raw) => chainDisplayName(raw);
 
-/// Returns a tuple of (backgroundColor, foregroundColor, borderColor) for an organization
-/// with distinct, recognizable colors for quick visual differentiation.
+/// True when [delegate] belongs to the Fathalla chain (its delete requests
+/// go through another path, so the card has no «طلب حذف»).
+bool isFathallaDelegate(Delegate delegate) {
+  final orgName = delegate.organizationName.toLowerCase().trim();
+  final orgUid = delegate.organizationUID.toLowerCase().trim();
+  final allOrgs = delegate.allOrganizationNames.map((e) => e.toLowerCase().trim());
+  return orgName.contains('fathalla') ||
+      orgName.contains('فتح الله') ||
+      orgName.contains('فتح_الله') ||
+      orgUid.contains('fathalla') ||
+      orgUid.contains('فتح الله') ||
+      orgUid.contains('فتح_الله') ||
+      orgUid == 'piiobfgxahaeurdjldgj' ||
+      allOrgs.any((name) =>
+          name.contains('fathalla') ||
+          name.contains('فتح الله') ||
+          name.contains('فتح_الله'));
+}
+
+/// The actions in a delegate card's ⋮ menu (TAS-601).
+enum DelegateCardAction { edit, penalty, hold, forceLogout, deleteRequest }
+
+/// Which ⋮ actions [viewer] gets on [delegate], in menu order. Same
+/// conditions the card's pills used before TAS-601; pure so it is tested
+/// per role. [showHold] is the card's hold rule (`delegateHoldShowsReactivate`).
+List<DelegateCardAction> delegateCardActions({
+  required Delegate? viewer,
+  required Delegate delegate,
+  required bool showHold,
+}) {
+  final isSuperAdmin = viewer?.role == UserRole.superAdmin;
+  // TAS-434: the role decides; a delegate account is never a supervisor,
+  // whatever its position.
+  final isSupervisor = viewer?.role == UserRole.admin ||
+      (viewer?.role != UserRole.delegate &&
+          viewer?.position == DelegatePosition.supervisor);
+  final canRequestDelete = isSupervisor && !isFathallaDelegate(delegate);
+  final canEditProfile = viewer != null &&
+      canShowEditDelegateProfile(
+        role: viewer.role,
+        callerCompanyUID: viewer.companyUID,
+        targetCompanyUID: delegate.companyUID,
+        targetEditableStatus: isEditableDelegateProfileStatus(delegate.status),
+      );
+  // TAS-320 / TAS-424: the company supervisor adds a penalty on a delegate
+  // of its company.
+  final canAddPenalty =
+      SupervisorPenaltySheet.canAdd(viewer: viewer, target: delegate);
+  return [
+    if (canEditProfile) DelegateCardAction.edit,
+    if (canAddPenalty) DelegateCardAction.penalty,
+    if (showHold) DelegateCardAction.hold,
+    if (isSuperAdmin) DelegateCardAction.forceLogout,
+    if (canRequestDelete) DelegateCardAction.deleteRequest,
+  ];
+}
+
 /// Colours for a chain (organisation) label. TAS-601: chains are read-only
 /// values, so every chain uses the same neutral roles from the scheme (no
 /// hand-picked colour per chain, TAS-384 / F-01). Kept as a function so the
@@ -767,13 +837,12 @@ class _CompactDelegateTile extends StatelessWidget {
 
   Future<void> _confirmSetHold(BuildContext context, {required bool suspend}) async {
     final action = suspend ? 'إيقاف' : 'إعادة تفعيل';
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) {
         final colorScheme = Theme.of(ctx).colorScheme;
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text('$action المندوب'),
+                    title: Text('$action المندوب'),
           content: Text(
             suspend
                 ? 'هل تريد إيقاف المندوب "${delegate.fullName}"؟\n\n'
@@ -782,7 +851,7 @@ class _CompactDelegateTile extends StatelessWidget {
                 : 'هل تريد إعادة تفعيل المندوب "${delegate.fullName}"؟\n\n'
                     'سيتم رفع إيقاف الإدارة فقط. إذا كان المندوب موقوفاً لسبب آخر '
                     '(مثل انتهاء الاشتراك) فسيبقى موقوفاً.',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
           actions: [
             TextButton(
@@ -858,13 +927,12 @@ class _CompactDelegateTile extends StatelessWidget {
   }
 
   Future<void> _confirmForceLogout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) {
         final colorScheme = Theme.of(ctx).colorScheme;
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
+                    title: Row(
             children: [
               Icon(Icons.logout_rounded, color: colorScheme.error),
               const SizedBox(width: 8),
@@ -874,7 +942,7 @@ class _CompactDelegateTile extends StatelessWidget {
           content: Text(
             'هل تريد إجبار المندوب "${delegate.fullName}" على تسجيل الخروج؟\n\n'
             'سيتم إعادته لشاشة تسجيل الدخول لإدخال رقم الهاتف والرقم القومي للتحقق من شركته الحالية وتحديث بياناته.',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
           actions: [
             TextButton(
@@ -1204,150 +1272,105 @@ class _CompactDelegateTile extends StatelessWidget {
     );
   }
 
-  bool _isFathallaDelegate(Delegate delegate) {
-    final orgName = delegate.organizationName.toLowerCase().trim();
-    final orgUid = delegate.organizationUID.toLowerCase().trim();
-    final allOrgs = delegate.allOrganizationNames.map((e) => e.toLowerCase().trim());
-    return orgName.contains('fathalla') ||
-        orgName.contains('فتح الله') ||
-        orgName.contains('فتح_الله') ||
-        orgUid.contains('fathalla') ||
-        orgUid.contains('فتح الله') ||
-        orgUid.contains('فتح_الله') ||
-        orgUid == 'piiobfgxahaeurdjldgj' ||
-        allOrgs.any((name) =>
-            name.contains('fathalla') ||
-            name.contains('فتح الله') ||
-            name.contains('فتح_الله'));
-  }
 
   Widget _buildActionButtons(
     BuildContext context,
     ThemeData theme,
     AppLocalizations l10n,
   ) {
-    final isSuperAdmin = adminDelegate?.role == UserRole.superAdmin;
-    // TAS-434: the role decides; a delegate account is never a supervisor,
-    // whatever its position.
-    final isSupervisor = adminDelegate?.role == UserRole.admin ||
-        (adminDelegate?.role != UserRole.delegate &&
-            adminDelegate?.position == DelegatePosition.supervisor);
-    final isFathalla = _isFathallaDelegate(delegate);
-    final canRequestDelete = isSupervisor && !isFathalla;
-    final canEditProfile = adminDelegate != null &&
-        canShowEditDelegateProfile(
-          role: adminDelegate!.role,
-          callerCompanyUID: adminDelegate!.companyUID,
-          targetCompanyUID: delegate.companyUID,
-          targetEditableStatus:
-              isEditableDelegateProfileStatus(delegate.status),
-        );
-
     // TAS-254: no per-delegate chain link. Chains are added to the company
     // («إضافة سلاسل للشركة») and every delegate is linked automatically.
-    // TAS-320 / TAS-424: the company supervisor adds a penalty on a delegate
-    // of its company.
-    final canAddPenalty = SupervisorPenaltySheet.canAdd(
+    final actions = delegateCardActions(
       viewer: adminDelegate,
-      target: delegate,
+      delegate: delegate,
+      showHold: _showHoldControl,
     );
+    if (actions.isEmpty) return const SizedBox.shrink();
 
-    // TAS-601: the actions on a delegate are one ⋮ menu (C-10 MenuAnchor),
-    // like the marketing permission cards (TAS-392), instead of a column of
-    // tinted pills. Same actions, same conditions, same handlers.
-    final items = <(Key, IconData, String, bool, Future<void> Function())>[
-      if (canEditProfile)
-        (
-          const Key('delegate_action_edit'),
-          Icons.edit_rounded,
-          'تعديل البيانات',
-          false,
-          () async {
-            final result = await Navigator.of(context).push<bool>(
-              MaterialPageRoute(
-                builder: (_) => EditDelegateProfileScreen(
-                  supervisor: adminDelegate!,
-                  delegate: delegate,
+    MenuOption option(DelegateCardAction action) {
+      switch (action) {
+        case DelegateCardAction.edit:
+          return MenuOption(
+            key: const Key('delegate_action_edit'),
+            icon: Icons.edit_rounded,
+            label: 'تعديل البيانات',
+            supportingText: 'الاسم أو الموبايل أو الصور',
+            onPressed: () async {
+              final result = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => EditDelegateProfileScreen(
+                    supervisor: adminDelegate!,
+                    delegate: delegate,
+                  ),
                 ),
-              ),
-            );
-            if (result == true) onRefresh?.call();
-          },
-        ),
-      if (canAddPenalty)
-        (
-          const Key('delegate_action_penalty'),
-          Icons.gavel_rounded,
-          'إضافة جزاء',
-          false,
-          () async {
-            final result = await SupervisorPenaltySheet.show(
-              context,
-              delegate: delegate,
-              supervisor: adminDelegate!,
-            );
-            if (result == true) onRefresh?.call();
-          },
-        ),
-      if (_showHoldControl)
-        (
-          const Key('delegate_action_hold'),
-          _isVisiblySuspended
-              ? Icons.play_circle_outline_rounded
-              : Icons.pause_circle_outline_rounded,
-          _isVisiblySuspended ? 'إعادة تفعيل' : 'إيقاف المندوب',
-          !_isVisiblySuspended,
-          () async => _confirmSetHold(context, suspend: !_isVisiblySuspended),
-        ),
-      if (isSuperAdmin)
-        (
-          const Key('delegate_action_force_logout'),
-          Icons.logout_rounded,
-          'خروج إجباري',
-          true,
-          () async => _confirmForceLogout(context),
-        ),
-      if (canRequestDelete)
-        (
-          const Key('delegate_action_delete_request'),
-          Icons.person_remove_rounded,
-          'طلب حذف',
-          true,
-          () async {
-            final result = await DeleteDelegateRequestSheet.show(
-              context,
-              delegate: delegate,
-              supervisor: adminDelegate!,
-            );
-            if (result == true) onRefresh?.call();
-          },
-        ),
-    ];
-    if (items.isEmpty) return const SizedBox.shrink();
-    final cs = theme.colorScheme;
-    return MenuAnchor(
-      menuChildren: [
-        for (final (key, icon, label, destructive, onPressed) in items)
-          MenuItemButton(
-            key: key,
-            leadingIcon: Icon(icon, color: destructive ? cs.error : null),
-            onPressed: onPressed,
-            child: Text(
-              label,
-              style: destructive ? TextStyle(color: cs.error) : null,
-            ),
-          ),
-      ],
-      // Maestro finds the button by this identifier (TAS-601).
-      builder: (context, controller, _) => Semantics(
-        identifier: 'delegate_actions_menu',
-        child: IconButton(
-          key: const Key('delegate_actions_menu'),
-          tooltip: 'إجراءات المندوب',
-          icon: const Icon(Icons.more_vert_rounded),
-          onPressed: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-        ),
+              );
+              if (result == true) onRefresh?.call();
+            },
+          );
+        case DelegateCardAction.penalty:
+          return MenuOption(
+            key: const Key('delegate_action_penalty'),
+            icon: Icons.gavel_rounded,
+            label: 'إضافة جزاء',
+            supportingText: 'بيتسجل على طول ويتخصم من المرتب',
+            onPressed: () async {
+              final result = await SupervisorPenaltySheet.show(
+                context,
+                delegate: delegate,
+                supervisor: adminDelegate!,
+              );
+              if (result == true) onRefresh?.call();
+            },
+          );
+        case DelegateCardAction.hold:
+          return MenuOption(
+            key: const Key('delegate_action_hold'),
+            icon: _isVisiblySuspended
+                ? Icons.play_circle_outline_rounded
+                : Icons.pause_circle_outline_rounded,
+            label: _isVisiblySuspended ? 'إعادة تفعيل' : 'إيقاف المندوب',
+            supportingText: _isVisiblySuspended
+                ? 'بيرفع إيقاف الإدارة بس'
+                : 'بيوقف الحساب ويسجّل خروجه',
+            onPressed: () =>
+                _confirmSetHold(context, suspend: !_isVisiblySuspended),
+          );
+        case DelegateCardAction.forceLogout:
+          return MenuOption(
+            key: const Key('delegate_action_force_logout'),
+            icon: Icons.logout_rounded,
+            label: 'خروج إجباري',
+            supportingText: 'للتحقق من الشركة',
+            onPressed: () => _confirmForceLogout(context),
+          );
+        case DelegateCardAction.deleteRequest:
+          return MenuOption(
+            key: const Key('delegate_action_delete_request'),
+            icon: Icons.person_remove_rounded,
+            label: 'طلب حذف',
+            supportingText: 'طلب للإدارة العليا بحذف المندوب نهائياً',
+            onPressed: () async {
+              final result = await DeleteDelegateRequestSheet.show(
+                context,
+                delegate: delegate,
+                supervisor: adminDelegate!,
+              );
+              if (result == true) onRefresh?.call();
+            },
+          );
+      }
+    }
+
+    // TAS-601: one ⋮ menu from the kit (C-10 MenuButton: stays pressed while
+    // open) instead of a column of tinted pills. Maestro finds it by the
+    // semantics identifier.
+    return Semantics(
+      identifier: 'delegate_actions_menu',
+      child: MenuButton(
+        key: const Key('delegate_actions_menu'),
+        icon: Icons.more_vert_rounded,
+        tooltip: 'إجراءات المندوب',
+        menuChildren: [for (final a in actions) option(a)],
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/web/hr_system/delegate_subscription_requests_web.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
@@ -483,7 +484,7 @@ class _DelegateSubscriptionRequestsPageState
                   });
                 },
                 icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: Text('عرض جميع الطلبات', style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
+                label: Text('عرض جميع الطلبات', style: Theme.of(context).textTheme.bodyMedium),
               ),
             ],
           ],
@@ -509,11 +510,10 @@ class _DelegateSubscriptionRequestsPageState
     required bool approve,
   }) async {
     final reasonController = TextEditingController();
-    final confirm = await showDialog<bool>(
+    final confirm = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text(
+                title: Text(
           approve ? 'اعتماد تعديل الرقم القومي' : 'رفض تعديل الرقم القومي',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
         ),
@@ -607,11 +607,10 @@ class _DelegateSubscriptionRequestsPageState
     }
     final isDelete = request.requestType == 'delete_delegate';
 
-    final confirm = await showDialog<bool>(
+    final confirm = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(
+                title: Row(
           children: [
             Icon(
               isDelete ? Icons.delete_forever_rounded : Icons.check_circle_rounded,
@@ -701,7 +700,7 @@ class _DelegateSubscriptionRequestsPageState
   Future<void> _retryApprovalFollowUps(ApprovalFollowUpFailure failure) async {
     var message = failure.message;
     while (mounted) {
-      final retry = await showDialog<bool>(
+      final retry = await showTashilDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
@@ -737,11 +736,10 @@ class _DelegateSubscriptionRequestsPageState
     }
     final isDelete = request.requestType == 'delete_delegate';
     final reasonController = TextEditingController();
-    final confirm = await showDialog<bool>(
+    final confirm = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(
+                title: Row(
           children: [
             Icon(Icons.cancel_rounded, color: Theme.of(context).colorScheme.error),
             const SizedBox(width: 8),

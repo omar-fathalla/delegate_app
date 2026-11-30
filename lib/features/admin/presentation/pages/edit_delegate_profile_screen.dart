@@ -102,7 +102,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
     return InputDecoration(
       labelText: label,
       helperText: helper,
-      labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(),
+      labelStyle: Theme.of(context).textTheme.bodyMedium,
       helperStyle: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.outline),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -224,7 +224,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _nameController,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
+                style: Theme.of(context).textTheme.bodyLarge,
                 textInputAction: TextInputAction.next,
                 decoration: _decoration(label: 'الاسم الكامل'),
                 validator: (v) =>
@@ -233,7 +233,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _phoneController,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
+                style: Theme.of(context).textTheme.bodyLarge,
                 keyboardType: TextInputType.phone,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: _decoration(
@@ -317,12 +317,12 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                       const SizedBox(height: 4),
                       Text(
                         _nationalId.isEmpty ? 'غير متوفر' : _nationalId,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(),
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'لا يمكن تعديل الرقم القومي مباشرة. أرسل طلباً للإدارة العليا أو الدعم الفني للاعتماد.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(),
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
@@ -442,7 +442,7 @@ class _ImageRow extends StatelessWidget {
             ),
             onPressed: onPick,
             icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
-            label: Text('اختيار', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
+            label: Text('اختيار', style: Theme.of(context).textTheme.bodySmall),
           ),
       ],
     );

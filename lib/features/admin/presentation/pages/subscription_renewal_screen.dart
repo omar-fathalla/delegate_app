@@ -13,6 +13,7 @@ import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/features/admin/presentation/pages/subscription_renewal_receipt_page.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -186,7 +187,7 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                 const SizedBox(height: 6),
                 Text(
                   'دفعة واحدة عبر Paymob. المبلغ يحسبه الخادم، ولن يُجدَّد أي مندوب إن فشل الدفع.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -273,7 +274,7 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
   }
 
   Future<void> _cancelPending(String requestId) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
@@ -905,7 +906,7 @@ class _PeriodBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: cs.outlineVariant),
       ),
-      child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
+      child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
     );
   }
 }
@@ -954,7 +955,7 @@ class _PaymentStatusBanner extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 18),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith())),
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
           if (onRetry != null)
             TextButton(
               key: const Key('renewal_retry_payment'),

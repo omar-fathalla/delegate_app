@@ -26,12 +26,18 @@ appId: com.tashil.delegate.dev
 - tapOn:
     id: "delegate_actions_menu"
 - extendedWaitUntil:
-    visible: "تعديل البيانات"
+    visible: "تعديل البيانات(\\n.*)?"
     timeout: 10000
-- assertVisible: "طلب حذف"
-- assertVisible: "إضافة جزاء"
-- assertVisible: "إيقاف المندوب"
-- pressKey: back
+- assertVisible: "طلب حذف(\\n.*)?"
+- assertVisible: "إضافة جزاء(\\n.*)?"
+- assertVisible: "إيقاف المندوب(\\n.*)?"
+# MenuAnchor does not close on Android back (that would leave the app), so
+# tap the ⋮ button again: it toggles the menu (TAS-601 review).
+- tapOn:
+    id: "delegate_actions_menu"
+- extendedWaitUntil:
+    notVisible: "تعديل البيانات(\\n.*)?"
+    timeout: 10000
 
 - tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
 - extendedWaitUntil:

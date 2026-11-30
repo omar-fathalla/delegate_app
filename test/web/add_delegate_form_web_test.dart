@@ -299,4 +299,42 @@ void main() {
     expect(find.text('2 مختارة'), findsOneWidget);
     await _shot(t, 'add-delegate-duplicate');
   });
+
+  // TAS-601 review: the mobile form after the text-style cleanup, on a
+  // 360dp phone with a large system font and every validation error shown.
+  testWidgets('mobile 360dp, text scale 1.3, errors shown: no overflow', (t) async {
+    WebRuntimePolicy.debugIsWebOverride = false;
+    t.view.physicalSize = const Size(360, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final theme = AppTheme.lightTheme(const Color(0xFF6750A4));
+    await t.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(360, 2400),
+          textScaler: TextScaler.linear(1.3),
+        ),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: theme.copyWith(
+            textTheme: theme.textTheme.apply(fontFamily: 'Cairo'),
+          ),
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AddDelegateFormScreen(
+            supervisor: _supervisor(),
+            debugOrganizationsLoader: _loader,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull, reason: 'overflow before validation');
+    t.state<FormState>(find.byType(Form).first).validate();
+    await t.pumpAndSettle();
+    expect(find.text('مطلوب'), findsWidgets);
+    expect(t.takeException(), isNull, reason: 'no RenderFlex overflow');
+  });
 }

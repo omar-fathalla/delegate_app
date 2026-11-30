@@ -36,7 +36,7 @@ appId: com.tashil.delegate.dev
 # TAS-601: «إضافة جزاء» is in the card's ⋮ menu.
 - tapOn:
     id: "delegate_actions_menu"
-- tapOn: "إضافة جزاء"
+- tapOn: "إضافة جزاء(\\n.*)?"
 - extendedWaitUntil:
     visible: "[\\s\\S]*إضافة جزاء: Fake Delegate TAS-414[\\s\\S]*"
     timeout: 30000

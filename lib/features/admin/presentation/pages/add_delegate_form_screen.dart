@@ -11,6 +11,7 @@ import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -287,12 +288,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             context,
             'تم إرسال طلب ربط المندوب الحالي بالسلاسل المتبقية بدون رسوم إضافية. بانتظار اعتماد الإدارة.',
           );
-          final goToApprovals = await showDialog<bool>(
+          final goToApprovals = await showTashilDialog<bool>(
             context: context,
             barrierDismissible: false,
             builder: (ctx) => AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-              title: Row(
+                            title: Row(
                 children: [
                   Icon(Icons.check_circle_rounded, color: Theme.of(ctx).colorScheme.primary, size: 26),
                   const SizedBox(width: 10),
@@ -439,12 +439,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
 
         if (checkoutError != null) {
           AppSnackBar.showError(context, checkoutError!);
-          final goToApprovals = await showDialog<bool>(
+          final goToApprovals = await showTashilDialog<bool>(
             context: context,
             barrierDismissible: false,
             builder: (ctx) => AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-              title: Row(
+                            title: Row(
                 children: [
                   Icon(Icons.error_rounded, color: Theme.of(ctx).colorScheme.error, size: 26),
                   const SizedBox(width: 10),
@@ -458,7 +457,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
               ),
               content: Text(
                 '$checkoutError\n\nتم حفظ طلب التسجيل، لكن لم يبدأ الدفع. يمكنك إعادة المحاولة من شاشة الاعتمادات.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
               actions: [
                 TextButton(
@@ -496,12 +495,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
               : 'تم إرسال طلب التسجيل بانتظار الدفع الإلكتروني، ثم اعتماد الدعم الفني.',
         );
 
-        final goToApprovals = await showDialog<bool>(
+        final goToApprovals = await showTashilDialog<bool>(
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            title: Row(
+                        title: Row(
               children: [
                 Icon(Icons.check_circle_rounded, color: Theme.of(ctx).colorScheme.primary, size: 26),
                 const SizedBox(width: 10),
@@ -510,7 +508,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             ),
             content: Text(
               'تم إرسال طلب تسجيل المندوب بنجاح! يمكنك الآن متابعة حالة اعتماد المندوب (قيد الانتظار / تم الاعتماد / مرفوض) من شاشة الاعتمادات.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
             actions: [
               TextButton(
@@ -783,7 +781,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
   }) {
     return TextFormField(
       controller: controller,
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
+      style: Theme.of(context).textTheme.bodyLarge,
       decoration: _buildM3InputDecoration(
         context: context,
         labelText: label,
@@ -801,7 +799,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
       controller: _phoneController,
       keyboardType: TextInputType.phone,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
+      style: Theme.of(context).textTheme.bodyLarge,
       decoration: _buildM3InputDecoration(
         context: context,
         labelText: 'رقم الهاتف (لتسجيل الدخول) *',
@@ -827,7 +825,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
         FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(14),
       ],
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(),
+      style: Theme.of(context).textTheme.bodyLarge,
       decoration: _buildM3InputDecoration(
         context: context,
         labelText: 'الرقم القومي (14 رقم) للباسورد *',
@@ -978,7 +976,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
             ),
             onPressed: onPick,
             icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
-            label: Text('اختيار', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
+            label: Text('اختيار', style: Theme.of(context).textTheme.bodySmall),
           ),
       ],
     );
@@ -1381,7 +1379,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen> with Widg
                 const SizedBox(height: 4),
                 Text(
                   'بعد الاعتماد يتربط المندوب تلقائياً بكل سلاسل الشركة.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const Divider(height: 20),
                 AddDelegateSummaryLine(
