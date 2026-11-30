@@ -51,6 +51,24 @@ export function countedOrg(ledger: Data | null): string {
   return parts.length >= 2 && parts[0] === "organizations" ? parts[1] : "";
 }
 
+/** This write raised the doc's version (the web's own approval writes version + 1). */
+export function versionRaised(before: Data | null, after: Data): boolean {
+  const n = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN);
+  const to = n(after.version);
+  if (!Number.isFinite(to)) return false;
+  const from = before ? n(before.version) : NaN;
+  return !Number.isFinite(from) || to > from;
+}
+
+async function hasWebCreateRequest(db: Db, uid: string): Promise<boolean> {
+  if (!uid) return false;
+  const snap = await db.collectionGroup("requests")
+    .where("targetDelegateId", "==", uid)
+    .where("actionType", "==", "create")
+    .limit(1).get();
+  return !snap.empty;
+}
+
 export type CountOutcome =
   | "not_activation" | "off" | "not_web" | "exempt" | "no_target"
   | "already_counted" | "same_event" | "counted";
@@ -74,13 +92,21 @@ export async function countBilledActivation(db: Db, a: CountArgs): Promise<{outc
   const periodCode = periodCodeAt(now);
   const cfg = await db.doc(BILLING_CONFIG_DOC).get();
   const on = cfg.exists && cfg.get(SERVER_COUNTS_FLAG) === true;
-  // Web only, fail-closed: web from evidence (rule 3), stamped or inferred
-  // now. A rule-5 stamp (web with no evidence, chainOrigin unknown) is not
-  // counted, like the same doc not stamped yet (Grok 14:36 point 3): the
-  // rule-5 review marks the confirmed ones before the flag is turned on.
-  let source = inferSource(after.delegateSource, after.source);
-  if (source === "web" && !str(after.source) && str(after.chainOrigin) === "unknown") source = "";
-  else if (!source) {
+  // Web only, fail-closed.
+  // - Stamped web (not rule 5): counted.
+  // - Not stamped yet: the stamp's own evidence decides (web, high
+  //   confidence), as stampDelegateSource would stamp it.
+  // - A rule-5 stamp (web with no evidence, chainOrigin unknown): only
+  //   evidence of this very write counts (Grok 15:09): the web raised the
+  //   doc's version (approveUpdateRequest writes version + 1), or a web
+  //   create request exists for the uid. Never statusReason or sibling
+  //   copies: the reset itself writes billing_cycle_reset there.
+  const stamped = inferSource(after.delegateSource, after.source);
+  let source = stamped;
+  if (stamped === "web" && !str(after.source) && str(after.chainOrigin) === "unknown") {
+    source = versionRaised(a.before, after) || await hasWebCreateRequest(db, str(after.uid) || parsed.uid) ?
+      "web" : "";
+  } else if (!stamped) {
     const inferred = await (a.inferNow || inferPersonSourceNow)(a.path, parsed.uid, after);
     source = inferred.source === "web" && inferred.confidence === "high" ? "web" : "";
   }
