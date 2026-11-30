@@ -341,6 +341,7 @@ export {
   syncDelegateFolderReaders, syncRequestFolderReaders, syncFreeChainFolderReaders, processStorageReaderJob,
 } from "./storage_folder_readers";
 export {startBillingCycle} from "./start_billing_cycle";
+export {countBilledDelegateActivation} from "./billing_counter";
 export {auditDelegateHoldShadow} from "./holds_shadow";
 export {auditDelegateRequestOrgs} from "./request_org_company_check";
 export {auditDelegateCreateOrgs} from "./request_org_company_check";
