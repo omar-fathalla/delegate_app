@@ -335,6 +335,93 @@ describe("paymob scenario matrix (fake HMAC, no real keys)", () => {
     assert.equal(r.paymentStatus, "paid");
   });
 
+  // TAS-636 (user decision 30 Nov): partial refunds of the paying transaction add up.
+  const child = (id, parent, cents) => ({success: true, id, amount_cents: cents, is_refund: true,
+    has_parent_transaction: true, parent_transaction: parent});
+  const half = Math.floor(CENTS / 2);
+
+  it("TAS-636: two partial child refunds that reach the amount unpay, release coverage and suspend", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 6001})).outcome, "paid");
+    await db.doc("organizations/org1/companies/co1/delegates/d1").set({companyUID: "co1"}, {merge: true});
+    assert.equal((await webhook(db, child(6101, 6001, half))).outcome, "ignored_after_paid");
+    let r = await req(db);
+    assert.equal(r.paymentStatus, "paid");
+    assert.equal(r.partialReversals["6101"].reversalCents, half);
+    assert.equal((await webhook(db, child(6101, 6001, half))).outcome, "duplicate", "same child again");
+    assert.equal((await webhook(db, child(6102, 6001, CENTS - half))).outcome, "reversed_after_paid");
+    r = await req(db);
+    assert.equal(r.paymentStatus, "refunded");
+    assert.equal(r.reversal.transactionId, "6102");
+    assert.equal(r.reversal.amountCents, CENTS);
+    const cov = (await db.collection("subscription_coverage").doc(`${r.periodCode}_d1`).get()).data();
+    assert.equal(cov.status, "failed");
+    assert.equal(r.refundSuspension.transactionId, "6102");
+    assert.equal(r.refundSuspension.suspended, 1);
+    const d1 = (await db.doc("organizations/org1/companies/co1/delegates/d1").get()).data();
+    assert.equal(d1.status, "suspended");
+  });
+
+  it("TAS-636: a child plus the cumulative callback for the same refund is not counted twice", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 6002})).outcome, "paid");
+    assert.equal((await webhook(db, child(6201, 6002, half))).outcome, "ignored_after_paid");
+    assert.equal((await webhook(db, {success: true, id: 6002, is_refunded: true, refunded_amount_cents: half}))
+      .outcome, "ignored_after_paid");
+    assert.equal((await req(db)).paymentStatus, "paid");
+    // The second refund comes on the original with the cumulative amount.
+    assert.equal((await webhook(db, {success: true, id: 6002, is_refunded: true, refunded_amount_cents: CENTS}))
+      .outcome, "reversed_after_paid");
+    assert.equal((await req(db)).paymentStatus, "refunded");
+  });
+
+  it("TAS-636 (Grok point 3): a smaller cumulative callback arriving late never lowers the sum", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 6003})).outcome, "paid");
+    await webhook(db, {success: true, id: 6003, is_refunded: true, refunded_amount_cents: 20000});
+    await webhook(db, {success: true, id: 6003, is_refunded: true, refunded_amount_cents: 10000});
+    const r = await req(db);
+    assert.equal(r.paymentStatus, "paid");
+    assert.equal(r.partialReversals["6003"].reversalCents, 20000);
+  });
+
+  it("TAS-636: refunds of another payment never add up with the paying one", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 6004})).outcome, "paid");
+    assert.equal((await webhook(db, child(6401, 999999, half))).outcome, "ignored_after_paid");
+    assert.equal((await webhook(db, child(6402, 6004, CENTS - half))).outcome, "ignored_after_paid");
+    assert.equal((await req(db)).paymentStatus, "paid");
+  });
+
+  it("TAS-636 (Grok point 3): after a full refund and a new payment, a partial refund keeps it paid", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 6005})).outcome, "paid");
+    assert.equal((await webhook(db, child(6501, 6005, half))).outcome, "ignored_after_paid");
+    assert.equal((await webhook(db, child(6502, 6005, CENTS - half))).outcome, "reversed_after_paid");
+    // A clean new payment of the same request (not yet approved, so payable again).
+    await db.collection("delegate_requests").doc("ren1").set({status: "pending"}, {merge: true});
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 6006})).outcome, "paid");
+    let r = await req(db);
+    assert.equal(r.partialReversals, undefined, "the old payment's partial refunds are gone");
+    assert.equal((await webhook(db, child(6601, 6006, 100))).outcome, "ignored_after_paid");
+    r = await req(db);
+    assert.equal(r.paymentStatus, "paid");
+    assert.deepEqual(Object.keys(r.partialReversals), ["6601"]);
+  });
+
+  it("TAS-636 (Grok point 4): a partial refund recorded before TAS-636 still counts", async () => {
+    await jobs.quoteSubscriptionRequest(db, "ren1", AT);
+    assert.equal((await webhook(db, {success: true, id: 6007})).outcome, "paid");
+    // Only laterPaymobEvent, as the old code wrote it.
+    await db.collection("delegate_requests").doc("ren1").set({
+      laterPaymobEvent: {transactionId: "6701", kind: "refund", ofTransaction: "6007", amountCents: half,
+        partial: true},
+    }, {merge: true});
+    assert.equal((await webhook(db, child(6702, 6007, CENTS - half))).outcome, "reversed_after_paid");
+    assert.equal((await req(db)).paymentStatus, "refunded");
+  });
+
   it("paymobReversal reads the child and the parent shapes, and nothing else", () => {
     assert.deepEqual(paymob.paymobReversal(sampleObj({id: 9, is_refund: true, has_parent_transaction: true,
       parent_transaction: 8, amount_cents: 500})), {kind: "refund", parentTxId: "8", cents: 500});

@@ -103,6 +103,9 @@ String subscriptionRequestTypeLabel(DelegateSubscriptionRequest request) {
   if (request.isAddOrganizationRequest) return 'طلب ربط بسلسلة إضافية';
   if (request.isRenewalRequest) return 'طلب تجديد اشتراك';
   if (request.isNationalIdUpdateRequest) return 'طلب تعديل الرقم القومي';
+  if (request.isDocReuploadRequest) {
+    return 'مراجعة ${request.docReuploadLabel} بعد تغيير المشرف';
+  }
   if (request.isDeleteRequest) return 'طلب حذف مندوب';
   return 'طلب اشتراك مندوب جديد';
 }
@@ -205,6 +208,8 @@ Widget subscriptionLtrText(String value, TextStyle? style) {
         ? 'تم تنفيذ الحذف'
         : request.isNationalIdUpdateRequest
         ? 'تم اعتماد تعديل الرقم القومي'
+        : request.isDocReuploadRequest
+        ? 'تم اعتماد المستندات'
         : 'تم الاعتماد';
     return (
       before: [
@@ -404,6 +409,12 @@ class _DelegateSubscriptionRequestsWebState
     List<DelegateSubscriptionRequest> raw,
   ) {
     final admin = widget.currentAdmin;
+    // TAS-534: doc_reupload requests are reviewed by the super admin and
+    // the technical support only.
+    if (admin.role != UserRole.superAdmin &&
+        admin.role != UserRole.technicalSupport) {
+      raw = raw.where((r) => !r.isDocReuploadRequest).toList();
+    }
     if (admin.role == UserRole.admin && admin.companyUID.isNotEmpty) {
       return raw.where((r) => r.companyUID == admin.companyUID).toList();
     }
@@ -1790,8 +1801,12 @@ class _DetailContent extends StatelessWidget {
     final front = request.nationalIdFrontDisplay.trim();
     final back = request.nationalIdBackDisplay.trim();
     final photo = request.profileImageDisplay.trim();
+    // TAS-534 review (1): a doc_reupload request may carry only a receipt.
+    final receipt = request.isDocReuploadRequest
+        ? request.receiptImageDisplay.trim()
+        : '';
     final hasId = front.isNotEmpty || back.isNotEmpty;
-    if (!hasId && photo.isEmpty) {
+    if (!hasId && photo.isEmpty && receipt.isEmpty) {
       return Text(
         'لا توجد مستندات مرفقة',
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -1811,6 +1826,17 @@ class _DetailContent extends StatelessWidget {
             icon: Icons.badge_rounded,
             onPressed: () => _openId(context, front, back),
           ),
+        if (receipt.isNotEmpty)
+          _documentButton(
+            context,
+            label: 'إيصال الدفع',
+            icon: Icons.receipt_long_rounded,
+            onPressed: () => _showImage(
+              context,
+              'إيصال الدفع - ${request.fullName}',
+              receipt,
+            ),
+          ),
         if (photo.isNotEmpty)
           _documentButton(
             context,
@@ -1822,7 +1848,7 @@ class _DetailContent extends StatelessWidget {
               photo,
             ),
           )
-        else
+        else if (!request.isDocReuploadRequest)
           Text(
             'لا توجد صور',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -2093,7 +2119,9 @@ Widget? decisionBarFor(
   if (request.status != SubscriptionRequestStatus.pending) return null;
   if (!subscriptionRequestReviewerCanDecide(role)) return null;
   final showApprove =
-      !request.isAwaitingPaymobPayment && !request.isRenewalRequest;
+      !request.isAwaitingPaymobPayment &&
+      !request.isRenewalRequest &&
+      request.docReuploadApprovable;
   const showReject = true;
   return _DecisionBar(
     showApprove: showApprove,
@@ -2113,6 +2141,9 @@ String? _noteFor(DelegateSubscriptionRequest request, UserRole role) {
   }
   if (request.isRenewalRequest) {
     return 'طلب التجديد يُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني.';
+  }
+  if (!request.docReuploadApprovable) {
+    return 'الطلب مفيهوش صورة المستند. راجعه من بروفايل المندوب.';
   }
   if (!subscriptionRequestReviewerCanDecide(role)) {
     return 'الطلب قيد الانتظار وبانتظار المراجعة والاعتماد.';

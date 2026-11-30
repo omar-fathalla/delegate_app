@@ -144,7 +144,9 @@ export function decideSupervisorDocReupload(
     organizationUID: string;
     companyUID: string;
     status: unknown;
+    statusReason?: unknown;
   },
+  docType?: string,
 ): SupervisorDocReuploadDecision {
   const role = normalizeRoleKey(caller.role);
   if (!SUPERVISOR.has(role)) return {ok: false, reason: "caller_not_supervisor"};
@@ -160,7 +162,14 @@ export function decideSupervisorDocReupload(
     return {ok: false, reason: "out_of_scope"};
   }
   const st = String(target.status || "").trim().toLowerCase();
-  if (st !== "active") return {ok: false, reason: "delegate_not_active"};
+  // TAS-534 (user decision 2026-11-29): while the delegate waits for the
+  // review of an ID card this supervisor flow replaced, the supervisor may
+  // replace the card again (front or back, or after a rejection). Photo and
+  // receipt still need an active delegate.
+  const idReuploadPending = st === "pending"
+    && String(target.statusReason || "") === SUPERVISOR_ID_REUPLOAD_REASON
+    && reuploadSetsDelegatePending(String(docType || ""));
+  if (st !== "active" && !idReuploadPending) return {ok: false, reason: "delegate_not_active"};
   if (caller.uid === target.delegateUid) return {ok: false, reason: "self"};
   return {ok: true};
 }

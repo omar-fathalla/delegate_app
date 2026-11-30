@@ -36,6 +36,7 @@ import {
 import {holdsMode, HOLDS_MODE_AUTHORITATIVE} from "./holds";
 import {
   applyHistoryEventTx, baseFieldsFromRequest, closeCurrentAttemptTx, historyRef, recordRefundSuspensionInHistory,
+  refundedTotal,
 } from "./payment_history";
 import {freeChainIds, mirrorUserStatusPlan} from "./company_chain_autolink_logic";
 import {M1_SOURCE, M2_SOURCE, planExpiryHoldWrite, shouldShadowReactivateAfterExpiryClear} from "./subscription_holds";
@@ -1210,6 +1211,31 @@ export async function attemptQuoteTime(
   return {at: quotedAt, periodCode, ...(uids && uids.length ? {uids} : {})};
 }
 
+/**
+ * TAS-636: the stored partial refunds of the paying transaction `paidTx`
+ * (others are dropped). A refund recorded before TAS-636 is only on
+ * laterPaymobEvent (partial: true): it seeds the map (Grok point 4).
+ */
+export function partialReversalsOf(data: Data, paidTx: string): Record<string, Data> {
+  const out: Record<string, Data> = {};
+  if (!paidTx) return out;
+  const raw = (data.partialReversals && typeof data.partialReversals === "object")
+    ? data.partialReversals as Data : {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v && typeof v === "object" && str((v as Data).ofTransaction) === paidTx) out[k] = {...(v as Data)};
+  }
+  if (Object.keys(out).length) return out;
+  const later = (data.laterPaymobEvent && typeof data.laterPaymobEvent === "object")
+    ? data.laterPaymobEvent as Data : null;
+  if (later && str(later.kind) === "refund" && later.partial === true &&
+      str(later.ofTransaction) === paidTx && str(later.transactionId)) {
+    const id = str(later.transactionId);
+    out[id] = {kind: "refund", ofTransaction: paidTx, cumulative: id === paidTx,
+      reversalCents: Number(later.amountCents) || 0};
+  }
+  return out;
+}
+
 export type ApplyOutcome =
   | "duplicate" | "not_found" | "already_paid" | "ignored_after_paid"
   | "reversed_after_paid" | "already_reversed" | "ignored_after_reversal" | "duplicate_payment"
@@ -1231,7 +1257,14 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
   const reversalKind = p.isVoided ? "void" : "refund";
   // A refund / void callback on the ORIGINAL transaction carries the payment's
   // own id: its event gets its own key, else it would be a "duplicate".
-  const eventRef = db.collection(EVENTS).doc(isReversal ? `${txId}__${reversalKind}` : txId);
+  // TAS-636: a refund callback on the original carries the CUMULATIVE refunded
+  // amount; a larger one (after another partial refund) is a new event, the
+  // same amount again stays a duplicate.
+  const refundOnOriginal = !!p.isRefunded && !p.isVoided && (str(p.reversalOf) || txId) === txId;
+  const eventKey = !isReversal ? txId : refundOnOriginal
+    ? `${txId}__refund__${Number(p.reversalCents ?? p.amountCents) || 0}`
+    : `${txId}__${reversalKind}`;
+  const eventRef = db.collection(EVENTS).doc(eventKey);
   const reqRef = db.collection(REQUESTS).doc(p.requestId);
   const ts = FieldValue.serverTimestamp();
   const paymob = {
@@ -1299,7 +1332,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     // (a partial or foreign reversal does not unpay the request either).
     const history = (success: boolean, failureReason?: string, partial = false) => applyHistoryEventTx(
       tx, histRef, histSnap, baseFieldsFromRequest(p.requestId, attemptId, data), {
-        kind: "transaction", txId: isReversal ? `${txId}__${reversalKind}` : txId,
+        kind: "transaction", txId: eventKey,
         orderId: str(p.paymobOrderId), success,
         isRefunded: !!p.isRefunded, isVoided: !!p.isVoided, partialReversal: partial,
         ...(isReversal ? {reversalCents: Number(p.reversalCents ?? p.amountCents) || 0,
@@ -1341,13 +1374,30 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       const reversedTx = str(p.reversalOf) || txId;
       const paidCents = Number(paidPaymob.amountCents) || 0;
       const reversedCents = Number(p.reversalCents ?? p.amountCents) || 0;
-      const full = !!p.isVoided || (paidCents > 0 && reversedCents >= paidCents);
+      // TAS-636 (user decision 30 Nov): partial refunds of the paying
+      // transaction add up; when they reach the paid amount it is a full
+      // refund. Same sum as the payment history (refundedTotal: distinct
+      // child refunds, the cumulative callback on the original as a floor).
+      const partials = partialReversalsOf(data, paidTx);
+      if (isReversal && !p.isVoided && paidTx !== "" && reversedTx === paidTx) {
+        const cumulative = txId === paidTx;
+        const prior = Number(partials[txId]?.reversalCents) || 0;
+        partials[txId] = {
+          kind: "refund", ofTransaction: paidTx, cumulative,
+          reversalCents: cumulative ? Math.max(prior, reversedCents) : reversedCents,
+        };
+      }
+      const refundedSoFar = refundedTotal(partials);
+      const full = !!p.isVoided || (paidCents > 0 && reversedCents >= paidCents) ||
+        (paidCents > 0 && reversedTx === paidTx && refundedSoFar >= paidCents);
+      const partialsWrite = Object.keys(partials).length ? {partialReversals: partials} : {};
       if (isReversal && paidTx !== "" && reversedTx === paidTx && full) {
         const reversalRecord = {
           transactionId: txId, orderId: str(p.paymobOrderId), kind: reversalKind,
-          ofTransaction: paidTx, amountCents: reversedCents,
+          ofTransaction: paidTx, amountCents: Math.max(reversedCents, p.isVoided ? 0 : refundedSoFar),
         };
         tx.update(reqRef, {
+          ...partialsWrite,
           paymentStatus: p.isVoided ? "voided" : "refunded",
           needsReview: true,
           laterPaymobEvent: {...reversalRecord, receivedAt: ts},
@@ -1373,6 +1423,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
             ...(isReversal ? {ofTransaction: reversedTx, amountCents: reversedCents, partial: !full} : {}),
             receivedAt: ts,
           },
+          ...(isReversal && reversedTx === paidTx ? partialsWrite : {}),
           updatedAt: ts,
         });
         return "ignored_after_paid";
@@ -1466,6 +1517,9 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
         ...(reversalMark ? {previousReversals: FieldValue.arrayUnion(reversalMark)} : {}),
         reversal: FieldValue.delete(),
         laterPaymobEvent: FieldValue.delete(),
+        // TAS-636 (Grok point 3): the old payment's partial refunds never add
+        // up with refunds of the new one.
+        partialReversals: FieldValue.delete(),
         // TAS-616 (Grok point 2): the auto-approval goes on. Money refused
         // after the refund has its own needs_refund record and alert in
         // paymob_superseded_payments, so the review mark is cleared too.

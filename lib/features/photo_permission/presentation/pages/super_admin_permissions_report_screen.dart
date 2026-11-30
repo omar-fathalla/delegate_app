@@ -321,7 +321,7 @@ class _SuperAdminPermissionsReportScreenState
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              IconButton.filledTonal(
+                              IconButton.filled(
                                 onPressed: () => _exportToCSV(activePermissions),
                                 icon: const Icon(Icons.file_download_rounded),
                                 tooltip: 'تصدير Excel',

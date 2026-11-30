@@ -456,6 +456,8 @@ export const PRIVILEGED_ALERT_TYPES = [
   "delegate_profile_edit",
   "delegate_national_id_request",
   "paymob_superseded_payment",
+  // TAS-534: a supervisor replaced a delegate's document.
+  "delegate_doc_reupload_request",
 ] as const;
 
 /** One alert payload per recipient. No phone numbers. */

@@ -1,6 +1,7 @@
 import 'package:delegate_app/features/tasks/data/services/task_image_storage.dart';
 import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
@@ -246,7 +247,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                         children: TaskPriority.values.map((p) {
                           final isSelected = _selectedPriority == p;
                           final color = _getPriorityColor(p);
-                          return ChoiceChip(
+                          // TAS-604: FilterChip with theme colours; the
+                          // priority colour stays on its icon only.
+                          return FilterChip(
                             avatar: isSelected
                                 ? null
                                 : _getPriorityIcon(p, color: color),
@@ -257,14 +260,6 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                                 setState(() => _selectedPriority = p);
                               }
                             },
-                            showCheckmark: true,
-                            selectedColor: color.withValues(alpha: 0.2),
-                            labelStyle: TextStyle(
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: isSelected ? color : null,
-                            ),
                           );
                         }).toList(),
                       ),
@@ -436,10 +431,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                                       children: [
                                         Text(
                                           'اختر / تغيير',
-                                          style: TextStyle(
+                                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                             color: theme.colorScheme.primary,
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 13,
                                           ),
                                         ),
                                         const SizedBox(width: 4),
@@ -586,11 +580,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   Color _getPriorityColor(TaskPriority priority) {
     switch (priority) {
       case TaskPriority.high:
-        return Colors.red.shade700;
+        return Theme.of(context).colorScheme.error;
       case TaskPriority.medium:
-        return Colors.orange.shade700;
+        return TashilSemanticColors.of(context).warning;
       case TaskPriority.low:
-        return Colors.green.shade700;
+        return TashilSemanticColors.of(context).success;
     }
   }
 }
@@ -662,7 +656,7 @@ class _TaskAssigneeSelectionBottomSheetState
         title: 'جميع المناديب',
         subtitle: 'إسناد المهمة لكافة مناديب الشركة',
         icon: Icons.groups_rounded,
-        color: Colors.blue.shade700,
+        color: Theme.of(context).colorScheme.primary,
         isSector: true,
       ));
     }
@@ -673,7 +667,7 @@ class _TaskAssigneeSelectionBottomSheetState
         title: 'قطاع تسويق الفروع',
         subtitle: 'جميع موظفي مسؤولي تسويق الفروع (Branch Marketing)',
         icon: Icons.campaign_rounded,
-        color: Colors.amber.shade800,
+        color: Theme.of(context).colorScheme.primary,
         isSector: true,
       ));
       options.add(_AssigneeItem(
@@ -681,7 +675,7 @@ class _TaskAssigneeSelectionBottomSheetState
         title: 'قطاع تسويق العروض',
         subtitle: 'جميع موظفي مسؤولي تسويق العروض (Marketing Promotion)',
         icon: Icons.photo_library_rounded,
-        color: Colors.purple.shade700,
+        color: Theme.of(context).colorScheme.primary,
         isSector: true,
       ));
     }
@@ -933,11 +927,12 @@ class _TaskAssigneeSelectionBottomSheetState
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
+                          // TAS-384: primary / onPrimary icon.
                           leading: CircleAvatar(
-                            backgroundColor: item.color.withValues(alpha: 0.15),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             child: Icon(
                               item.icon,
-                              color: item.color,
+                              color: Theme.of(context).colorScheme.onPrimary,
                               size: 22,
                             ),
                           ),
@@ -954,8 +949,7 @@ class _TaskAssigneeSelectionBottomSheetState
                           ),
                           subtitle: Text(
                             item.subtitle,
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -982,21 +976,10 @@ class _TaskAssigneeSelectionBottomSheetState
 
   Widget _buildFilterChip(String key, String label, ThemeData theme) {
     final isSelected = _selectedFilterChip == key;
-    final colorScheme = theme.colorScheme;
 
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          fontSize: 13,
-          color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
-        ),
-      ),
+    return FilterChip(
+      label: Text(label),
       selected: isSelected,
-      selectedColor: colorScheme.primary,
-      backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-      showCheckmark: false,
       onSelected: (val) {
         if (val) setState(() => _selectedFilterChip = key);
       },

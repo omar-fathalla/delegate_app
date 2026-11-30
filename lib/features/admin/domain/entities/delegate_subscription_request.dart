@@ -10,6 +10,23 @@ List<String> _stringList(dynamic raw) {
 
 String _trimmed(Object? v) => v is String ? v.trim() : '';
 
+/// TAS-534: a supervisor replaced a delegate's document; only the super
+/// admin and the technical support review it (callable reviewDocReuploadRequest).
+const kRequestTypeDocReupload = 'doc_reupload';
+
+String docReuploadDocLabel(String key) => switch (key) {
+      'nationalityId' => 'البطاقة',
+      'personalPhoto' => 'الصورة الشخصية',
+      'paymentReceipt' => 'إيصال الدفع',
+      _ => key,
+    };
+
+/// TAS-534 (user decision 2026-11-29): company and chain admins cannot review
+/// a `doc_reupload` request, so it is not counted in their pending badges nor
+/// listed for them.
+bool shownToScopedStaff(Map<String, dynamic> data) =>
+    data['requestType'] != kRequestTypeDocReupload;
+
 enum SubscriptionPaymentMethod {
   companyDeduction,
   instaPay,
@@ -159,6 +176,12 @@ class DelegateSubscriptionRequest extends Equatable {
   final String phoneNumber;
   final String nationalId;
   final String proposedNationalId;
+  /// TAS-534: documents a `doc_reupload` request waits on
+  /// (`nationalityId`, `personalPhoto`, `paymentReceipt`).
+  final List<String> docKeys;
+  /// TAS-534 review: ISO time of the last file added to a `doc_reupload`
+  /// request. Sent back on review so a newer, unseen file is not approved.
+  final String lastUploadAt;
   final String profileImageUrl;
   final String nationalIdFrontUrl;
   final String nationalIdBackUrl;
@@ -218,6 +241,8 @@ class DelegateSubscriptionRequest extends Equatable {
     required this.phoneNumber,
     required this.nationalId,
     this.proposedNationalId = '',
+    this.docKeys = const [],
+    this.lastUploadAt = '',
     required this.profileImageUrl,
     required this.nationalIdFrontUrl,
     required this.nationalIdBackUrl,
@@ -274,6 +299,8 @@ class DelegateSubscriptionRequest extends Equatable {
       'phoneNumber': phoneNumber,
       'nationalId': nationalId,
       'proposedNationalId': proposedNationalId,
+      if (docKeys.isNotEmpty) 'docKeys': docKeys,
+      if (lastUploadAt.isNotEmpty) 'lastUploadAt': lastUploadAt,
       'profileImageUrl': profileImageUrl,
       'nationalIdFrontUrl': nationalIdFrontUrl,
       'nationalIdBackUrl': nationalIdBackUrl,
@@ -366,6 +393,8 @@ class DelegateSubscriptionRequest extends Equatable {
       phoneNumber: map['phoneNumber'] ?? '',
       nationalId: map['nationalId'] ?? '',
       proposedNationalId: map['proposedNationalId'] ?? '',
+      docKeys: _stringList(map['docKeys']),
+      lastUploadAt: _trimmed(map['lastUploadAt']),
       profileImageUrl: map['profileImageUrl'] ?? '',
       nationalIdFrontUrl: map['nationalIdFrontUrl'] ?? '',
       nationalIdBackUrl: map['nationalIdBackUrl'] ?? '',
@@ -424,6 +453,8 @@ class DelegateSubscriptionRequest extends Equatable {
     String? phoneNumber,
     String? nationalId,
     String? proposedNationalId,
+    List<String>? docKeys,
+    String? lastUploadAt,
     String? profileImageUrl,
     String? nationalIdFrontUrl,
     String? nationalIdBackUrl,
@@ -470,6 +501,8 @@ class DelegateSubscriptionRequest extends Equatable {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       nationalId: nationalId ?? this.nationalId,
       proposedNationalId: proposedNationalId ?? this.proposedNationalId,
+      docKeys: docKeys ?? this.docKeys,
+      lastUploadAt: lastUploadAt ?? this.lastUploadAt,
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
       nationalIdFrontUrl: nationalIdFrontUrl ?? this.nationalIdFrontUrl,
       nationalIdBackUrl: nationalIdBackUrl ?? this.nationalIdBackUrl,
@@ -524,6 +557,12 @@ class DelegateSubscriptionRequest extends Equatable {
   bool get isNewDelegateRequest => requestType == 'new_delegate';
   bool get isRenewalRequest => requestType == kRequestTypeRenewal;
   bool get isNationalIdUpdateRequest => requestType == 'update_national_id';
+  bool get isDocReuploadRequest => requestType == kRequestTypeDocReupload;
+
+  /// Arabic names of the documents a `doc_reupload` request waits on.
+  String get docReuploadLabel => docKeys.isEmpty
+      ? 'مستندات'
+      : docKeys.map(docReuploadDocLabel).join(' و');
 
   /// Staff may activate a new delegate only when the subscription is settled.
   bool get isPaymentSettled =>
@@ -585,6 +624,19 @@ class DelegateSubscriptionRequest extends Equatable {
   String get receiptImageDisplay =>
       StorageMediaRef.pickFresh(path: receiptImagePath, url: receiptImageUrl);
 
+  /// TAS-534 review (1): a doc_reupload request carries the uploaded file's
+  /// URL/path. Without any (requests opened before that change), approving
+  /// would approve a file nobody saw, so the approve button is hidden.
+  bool get hasDocReuploadImages =>
+      nationalIdFrontDisplay.trim().isNotEmpty ||
+      nationalIdBackDisplay.trim().isNotEmpty ||
+      profileImageDisplay.trim().isNotEmpty ||
+      receiptImageDisplay.trim().isNotEmpty;
+
+  /// Approve is offered only when the reviewer can see what is approved.
+  bool get docReuploadApprovable =>
+      !isDocReuploadRequest || hasDocReuploadImages;
+
   @override
   List<Object?> get props => [
         id,
@@ -596,6 +648,8 @@ class DelegateSubscriptionRequest extends Equatable {
         phoneNumber,
         nationalId,
         proposedNationalId,
+        docKeys,
+        lastUploadAt,
         paymentMethod,
         receiptCode,
         subscriptionCycle,
