@@ -4092,6 +4092,18 @@ abstract class AppLocalizations {
   /// **'Notification deleted'**
   String get notificationDeleted;
 
+  /// No description provided for @notificationDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the notification. Try again.'**
+  String get notificationDeleteFailed;
+
+  /// No description provided for @allNotificationsDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the notifications. Try again.'**
+  String get allNotificationsDeleteFailed;
+
   /// No description provided for @systemAdministration.
   ///
   /// In en, this message translates to:

@@ -116,3 +116,45 @@ describe("shared notifications are per user", () => {
     await assertDeniedByRule(updateDoc(doc(delegate(), "notifications/own-del"), {title: "changed"}));
   });
 });
+
+// TAS-661: the app's delete is `set({deletedBy: arrayUnion(ids)}, merge)`
+// with ids = {delegate.uid, DelegateIdentity.current()}. The rules take it
+// only when every id is the caller's own (auth uid or delegateId claim); a
+// different uid refuses the whole write, which the app now reports.
+describe("TAS-661: deletedBy delete (the app's exact write)", () => {
+  const seedOwn = async (id, delegateUid) => env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `notifications/${id}`), {
+      delegateUid, title: "Fake", isRead: false, companyUID: CO, fake: true,
+    });
+  });
+  const claimDelegate = (authUid, delegateId) => env.authenticatedContext(authUid, {
+    role: "delegate", orgId: ORG, companyId: CO, delegateId,
+  }).firestore();
+
+  test("deletedBy with the caller's own uid is allowed", async () => {
+    await seedOwn("tas661-own", "del-a");
+    await assertSucceeds(setDoc(doc(delegate(), "notifications/tas661-own"),
+      {deletedBy: arrayUnion("del-a")}, {merge: true}));
+  });
+  test("auth uid + delegateId claim together (TAS-28) is allowed", async () => {
+    await seedOwn("tas661-claim", "seed-fake-tas661-del");
+    await assertSucceeds(setDoc(doc(claimDelegate("auth-tas661", "seed-fake-tas661-del"), "notifications/tas661-claim"),
+      {deletedBy: arrayUnion("seed-fake-tas661-del", "auth-tas661")}, {merge: true}));
+  });
+  test("deletedBy with a different uid is denied", async () => {
+    await seedOwn("tas661-other", "del-a");
+    await assertDeniedByRule(setDoc(doc(delegate(), "notifications/tas661-other"),
+      {deletedBy: arrayUnion("del-other-chain")}, {merge: true}));
+  });
+  test("own uid + a different uid (stale delegate.uid) is denied as a whole", async () => {
+    await seedOwn("tas661-mixed", "del-a");
+    await assertDeniedByRule(setDoc(doc(delegate(), "notifications/tas661-mixed"),
+      {deletedBy: arrayUnion("del-a", "del-other-chain")}, {merge: true}));
+  });
+  test("staff: own uid allowed, someone else's denied", async () => {
+    await assertSucceeds(setDoc(doc(as("hr-a"), "notifications/shared-all"),
+      {deletedBy: arrayUnion("hr-a")}, {merge: true}));
+    await assertDeniedByRule(setDoc(doc(as("hr-a"), "notifications/shared-all"),
+      {deletedBy: arrayUnion("admin-a")}, {merge: true}));
+  });
+});
