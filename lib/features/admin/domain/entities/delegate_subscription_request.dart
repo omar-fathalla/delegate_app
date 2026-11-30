@@ -616,6 +616,19 @@ class DelegateSubscriptionRequest extends Equatable {
   String get receiptImageDisplay =>
       StorageMediaRef.pickFresh(path: receiptImagePath, url: receiptImageUrl);
 
+  /// TAS-534 review (1): a doc_reupload request carries the uploaded file's
+  /// URL/path. Without any (requests opened before that change), approving
+  /// would approve a file nobody saw, so the approve button is hidden.
+  bool get hasDocReuploadImages =>
+      nationalIdFrontDisplay.trim().isNotEmpty ||
+      nationalIdBackDisplay.trim().isNotEmpty ||
+      profileImageDisplay.trim().isNotEmpty ||
+      receiptImageDisplay.trim().isNotEmpty;
+
+  /// Approve is offered only when the reviewer can see what is approved.
+  bool get docReuploadApprovable =>
+      !isDocReuploadRequest || hasDocReuploadImages;
+
   @override
   List<Object?> get props => [
         id,

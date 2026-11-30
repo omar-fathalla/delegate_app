@@ -387,7 +387,10 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
   /// Hide approve while a Paymob new-delegate is unpaid, and for renewals
   /// (those are approved by the Paymob webhook — F9). Reject stays available.
   bool get _showApprove =>
-      _isStaff && !request.isAwaitingPaymobPayment && !request.isRenewalRequest;
+      _isStaff &&
+      !request.isAwaitingPaymobPayment &&
+      !request.isRenewalRequest &&
+      request.docReuploadApprovable;
 
   bool get _showReject => _isStaff;
 

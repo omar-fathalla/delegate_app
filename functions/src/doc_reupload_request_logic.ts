@@ -113,3 +113,27 @@ export function docReuploadOverdue(req: Record<string, unknown>, nowMs: number):
   if (!Number.isFinite(created)) return false;
   return nowMs - created >= DOC_REUPLOAD_SLA_MS;
 }
+
+/**
+ * TAS-534 review (4): the supervisor who sent a rejected request gets one
+ * alert (fixed id + create()), so they know to upload another document.
+ */
+export const DOC_REUPLOAD_REJECTED_ALERT_TYPE = "delegate_doc_reupload_rejected";
+
+export function docReuploadRejectedAlertId(requestId: string): string {
+  return `doc_reupload_rejected_${requestId}`;
+}
+
+export function docReuploadRejectedAlertText(opts: {
+  delegateName: string;
+  docKeys: string[];
+  reason: string;
+}): {title: string; body: string} {
+  const docs = opts.docKeys.map(docLabel).join(" و") || "المستندات";
+  const who = opts.delegateName || "المندوب";
+  const why = opts.reason ? ` السبب: ${opts.reason}.` : "";
+  return {
+    title: "المستندات اترفضت",
+    body: `${docs} اللي رفعتها للمندوب ${who} اترفضت.${why} ارفع نسخة جديدة علشان المندوب يرجع يشتغل.`,
+  };
+}

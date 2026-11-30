@@ -17,13 +17,16 @@
  *   functions:tashil-mobile-notifications:remindPendingDocReuploads
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {FieldValue} from "firebase-admin/firestore";
 import {
   DOC_REUPLOAD_ALERT_TYPE,
+  DOC_REUPLOAD_REJECTED_ALERT_TYPE,
   OPEN_DOC_REUPLOAD_FIELD,
   docReuploadAlertId,
   docReuploadAlertText,
+  docReuploadRejectedAlertId,
+  docReuploadRejectedAlertText,
   docReuploadOutcome,
   docReuploadOverdue,
   docTypeForKey,
@@ -65,6 +68,9 @@ export async function notifyDocReupload(
     recipients = await privilegedRecipients(db);
   } catch (err) {
     functions.logger.warn("doc_reupload: privileged user query failed", {err: String(err)});
+    // TAS-534 review (5): a reminder must not be marked sent when nobody got
+    // it, so the reminder run sees the failure and retries next hour.
+    if (opts.kind === "reminder") throw err;
     return 0;
   }
   const r = opts.req;
@@ -100,6 +106,44 @@ export async function notifyDocReupload(
     }
   }
   return sent;
+}
+
+/**
+ * TAS-534 review (4): one alert to the supervisor who sent a request that was
+ * rejected. Read like every supervisor alert (delegateUid = the supervisor,
+ * company-scoped). Never fails the review that closed the request.
+ */
+export async function notifyDocReuploadRejectedSafe(
+  db: FirebaseFirestore.Firestore,
+  requestId: string,
+  req: Record<string, unknown>,
+  reason: string,
+): Promise<boolean> {
+  const supervisorUid = str(req.supervisorUid);
+  if (!supervisorUid) return false;
+  const docKeys = Array.isArray(req.docKeys) ? req.docKeys.filter((k): k is string => typeof k === "string") : [];
+  const text = docReuploadRejectedAlertText({delegateName: str(req.fullName), docKeys, reason});
+  try {
+    await db.collection("notifications").doc(docReuploadRejectedAlertId(requestId)).create({
+      delegateUid: supervisorUid,
+      title: text.title,
+      body: text.body,
+      type: DOC_REUPLOAD_REJECTED_ALERT_TYPE,
+      senderRole: "superAdmin",
+      companyUID: str(req.companyUID),
+      companyId: str(req.companyUID),
+      organizationId: str(req.organizationUID),
+      requestId,
+      targetDelegateUid: str(req.existingDelegateUid),
+      isRead: false,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return true;
+  } catch (e) {
+    if ((e as {code?: number}).code === 6) return false; // already sent
+    functions.logger.error("doc_reupload rejected alert failed", {requestId, err: String(e)});
+    return false;
+  }
 }
 
 /**
@@ -174,7 +218,7 @@ export const reviewDocReuploadRequest = functions
     const at = new Date().toISOString();
     const reqRef = db.collection("delegate_requests").doc(requestId);
 
-    return db.runTransaction(async (tx) => {
+    const out = await db.runTransaction(async (tx) => {
       const reqSnap = await tx.get(reqRef);
       const req = reqSnap.data() || {};
       if (!reqSnap.exists || !isDocReuploadRequest(req)) {
@@ -228,8 +272,15 @@ export const reviewDocReuploadRequest = functions
         tx.set(activationRef, {documents: actDocs, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
       }
       tx.set(reqRef, close, {merge: true});
-      return {ok: true, status: close.status, ...(restore ? {delegateStatus: "active"} : {})};
+      return {
+        res: {ok: true, status: close.status, ...(restore ? {delegateStatus: "active"} : {})},
+        req,
+      };
     });
+    if (out.res.status === "rejected") {
+      await notifyDocReuploadRejectedSafe(db, requestId, out.req, rejectionReason);
+    }
+    return out.res;
   });
 
 /** One reminder run. Exported for the emulator test. */
@@ -247,7 +298,13 @@ export async function remindPendingDocReuploadsRun(
   for (const d of snap.docs) {
     const req = d.data();
     if (!docReuploadOverdue(req, nowMs)) continue;
-    await notifyDocReupload(db, {kind: "reminder", requestId: d.id, req});
+    try {
+      await notifyDocReupload(db, {kind: "reminder", requestId: d.id, req});
+    } catch (err) {
+      // TAS-534 review (5): not marked sent, so the next run retries.
+      functions.logger.error("doc_reupload reminder failed", {requestId: d.id, err: String(err)});
+      continue;
+    }
     await d.ref.set({reminderSentAt: FieldValue.serverTimestamp()}, {merge: true});
     reminded++;
   }

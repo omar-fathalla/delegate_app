@@ -117,6 +117,9 @@ test("ID front opens one request and alerts each super admin and technical suppo
   assert.deepEqual(req.docKeys, ["nationalityId"]);
   assert.equal(req.supervisorUid, "sup");
   assert.equal(req.companyUID, "c1");
+  // TAS-534 review (1): the request carries the new file, so the card shows it.
+  assert.match(String(req.nationalIdFrontUrl), /^https:\/\/cdn\.example\/nationalIdFront-/);
+  assert.equal(req.nationalIdFrontPath, undefined, "no path sent, no delete sentinel on create");
   assert.equal((await delegate("d1")).openDocReuploadRequestId, req.id);
   const alerts = await alertsFor(req.id);
   assert.deepEqual(alerts.map((a) => a.delegateUid).sort(), ["sa", "ts"]);
@@ -129,6 +132,8 @@ test("ID front opens one request and alerts each super admin and technical suppo
   const again = await openRequests("d1");
   assert.equal(again.length, 1);
   assert.deepEqual(again[0].docTypes, ["nationalIdFront", "nationalIdBack"]);
+  assert.match(String(again[0].nationalIdBackUrl), /nationalIdBack-/, "the back side joins the request card");
+  assert.ok(again[0].nationalIdFrontUrl, "the front stays");
   assert.equal((await alertsFor(req.id)).length, 2);
 
   // A photo still needs an active delegate.
@@ -176,6 +181,13 @@ test("rejecting leaves the delegate pending, and the supervisor can send another
   assert.equal(d.status, "pending");
   assert.equal(d.statusReason, "supervisor_id_reupload");
   assert.equal(d.openDocReuploadRequestId, undefined);
+  // TAS-534 review (4): the supervisor gets one alert.
+  const rejAlerts = (await alertsFor(req.id)).filter((a) => a.type === "delegate_doc_reupload_rejected");
+  assert.equal(rejAlerts.length, 1);
+  assert.equal(rejAlerts[0].id, `doc_reupload_rejected_${req.id}`);
+  assert.equal(rejAlerts[0].delegateUid, "sup");
+  assert.equal(rejAlerts[0].companyUID, "c1");
+  assert.match(rejAlerts[0].body, /صورة مش واضحة/);
   const again = await code(sup("d3", "nationalIdFront"));
   assert.equal(again.ok, true, again.reason);
   const pending = (await openRequests("d3")).filter((x) => x.status === "pending");
@@ -246,4 +258,45 @@ test("reminder after 24 hours, once per recipient (decision 1)", async () => {
   const remindedAgain = (await alertsFor(req.id)).filter((a) => a.id.startsWith("doc_reupload_reminder_"));
   assert.equal(remindedAgain.length, 2);
   assert.equal(later.reminded, 0, "each request is reminded once");
+});
+
+test("rejecting from the profile review mode closes the request and alerts the supervisor once", async () => {
+  await db.doc(delPath("d9")).set(active("d9"));
+  await sup("d9", "nationalIdFront");
+  const [req] = await openRequests("d9");
+  const r = await fn.privilegedReuploadDelegateDocument.run(
+    {uid: "d9", organizationUID: "o1", companyUID: "c1", docType: "nationalIdFront", approve: false,
+      rejectionReason: "مقصوصة"}, ctx("sa"));
+  assert.equal(r.documentStatus, "rejected");
+  assert.equal((await db.doc(`delegate_requests/${req.id}`).get()).data().status, "rejected");
+  const d = await delegate("d9");
+  assert.equal(d.status, "pending");
+  assert.equal(d.openDocReuploadRequestId, undefined);
+  const rej = (await alertsFor(req.id)).filter((a) => a.type === "delegate_doc_reupload_rejected");
+  assert.deepEqual(rej.map((a) => a.delegateUid), ["sup"]);
+});
+
+test("a suspended delegate is refused and stays suspended", async () => {
+  await db.doc(delPath("d10")).set({...active("d10"), status: "suspended"});
+  const r = await code(sup("d10", "nationalIdFront"));
+  assert.equal(r.ok, false);
+  assert.equal((await delegate("d10")).status, "suspended");
+  assert.equal((await openRequests("d10")).length, 0);
+});
+
+test("a failed recipients query does not mark the reminder sent (review 5)", async () => {
+  await db.doc(delPath("d11")).set(active("d11"));
+  await sup("d11", "nationalIdFront");
+  const [req] = await openRequests("d11");
+  const created = Date.parse(req.createdAt);
+  const broken = {
+    collection: (name) => name === "users" ?
+      {where: () => ({get: async () => { throw new Error("users query down"); }})} :
+      db.collection(name),
+  };
+  await remindRun(broken, created + 25 * 3600 * 1000);
+  assert.equal((await db.doc(`delegate_requests/${req.id}`).get()).data().reminderSentAt, undefined);
+  const retry = await remindRun(db, created + 26 * 3600 * 1000);
+  assert.ok(retry.reminded >= 1, "the next run sends it");
+  assert.ok((await db.doc(`delegate_requests/${req.id}`).get()).data().reminderSentAt);
 });
