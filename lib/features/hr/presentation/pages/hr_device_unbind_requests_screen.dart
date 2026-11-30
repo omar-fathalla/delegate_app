@@ -77,7 +77,7 @@ class _HRDeviceUnbindRequestsScreenState
                   ),
                   Text(
                     widget.hrDelegate.companyName,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    style: HrFont.labelSmallOf(context)?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
@@ -496,7 +496,7 @@ class _HRDeviceUnbindRequestsScreenState
                       const SizedBox(width: 4),
                       Text(
                         statusLabel,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: statusColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -531,7 +531,7 @@ class _HRDeviceUnbindRequestsScreenState
                       const SizedBox(width: 6),
                       Text(
                         'الجهاز الحالي المقترن: ',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -557,7 +557,7 @@ class _HRDeviceUnbindRequestsScreenState
                       const SizedBox(width: 6),
                       Text(
                         'الجهاز الجديد المطلوب: ',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -592,7 +592,7 @@ class _HRDeviceUnbindRequestsScreenState
                 ),
                 child: Text(
                   'سبب الطلب: $reason',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -616,7 +616,7 @@ class _HRDeviceUnbindRequestsScreenState
                 ),
                 child: Text(
                   'سبب الرفض: $rejectReason',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     color: colorScheme.error,
                     fontWeight: FontWeight.w600,
                   ),
@@ -630,7 +630,7 @@ class _HRDeviceUnbindRequestsScreenState
                 alignment: AlignmentDirectional.centerEnd,
                 child: Text(
                   'تاريخ الطلب: $reqDateStr',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  style: HrFont.labelSmallOf(context)?.copyWith(
                     color: colorScheme.outline,
                   ),
                 ),
@@ -1027,7 +1027,7 @@ class _HRDeviceUnbindRequestsScreenState
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              style: HrFont.labelSmallOf(context)?.copyWith(
                 color: isSelected
                     ? selectedFg.withValues(alpha: 0.85)
                     : colorScheme.onSurfaceVariant.withValues(alpha: 0.75),

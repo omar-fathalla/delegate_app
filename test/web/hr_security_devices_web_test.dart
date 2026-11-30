@@ -24,6 +24,8 @@ import 'package:firebase_core_platform_interface/test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/min_font_size.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
@@ -401,6 +403,15 @@ void main() {
       );
       expect(approve, findsWidgets);
     });
+  });
+
+  // TAS-603 (TAS-602 review rule): HR web text never goes below 12.
+  testWidgets('device unbind on web: no text below 12', (t) async {
+    t.view.physicalSize = const Size(1280, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await _pumpUnbind(t, await _unbindDb());
+    expect(textsBelow(t), isEmpty);
   });
 
   // TAS-603 (m3-kit C-27): on the app, approve and reject confirm in an

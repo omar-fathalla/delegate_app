@@ -14,6 +14,8 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/min_font_size.dart';
+
 const _co = 'seed-fake-co';
 
 Delegate _person(String uid, String fullName, {UserRole role = UserRole.delegate}) =>
@@ -119,6 +121,12 @@ void main() {
   });
 
   tearDown(WebRuntimePolicy.debugReset);
+
+  // TAS-603 (TAS-602 review rule): HR web text never goes below 12.
+  testWidgets('web: no text below 12', (t) async {
+    await _pump(t, web: true);
+    expect(textsBelow(t), isEmpty);
+  });
 
   testWidgets('web: toolbar «تسجيل إجازة» button, no FAB', (t) async {
     await _pump(t, web: true);
