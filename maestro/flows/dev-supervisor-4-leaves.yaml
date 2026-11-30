@@ -65,6 +65,10 @@ appId: com.tashil.delegate.dev
 - tapOn: "المعتمدة[\\s\\S]*"
 - assertVisible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
 # TAS-657: back to the home tab (the leaves are a tab now, nothing to pop).
+# TAS-670: no hideKeyboard here. The search field drops its focus on a tap
+# outside it, so the keyboard no longer comes back over the tabs when the
+# reject dialog closes (it did on the M31); and with no keyboard open,
+# hideKeyboard is an Android back press that leaves the app (TAS-552).
 - tapOn: "الرئيسية(\\n.*)?|الرئيسية \\| علامة التبويب[\\s\\S]*"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
