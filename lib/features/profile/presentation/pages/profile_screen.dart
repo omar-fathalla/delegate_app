@@ -448,7 +448,8 @@ class _ProfileBody extends StatelessWidget {
           return false;
         }
         // Only administrative roles have delete permissions
-        final isAdmin = currentUser.role == UserRole.superAdmin ||
+        final isAdmin =
+            currentUser.role == UserRole.superAdmin ||
             currentUser.role == UserRole.admin ||
             currentUser.role == UserRole.organizationAdmin;
         if (!isAdmin) {
@@ -554,7 +555,10 @@ class _ProfileBody extends StatelessWidget {
     final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: Icon(Icons.warning_amber_rounded, color: Theme.of(ctx).colorScheme.error),
+        icon: Icon(
+          Icons.warning_amber_rounded,
+          color: Theme.of(ctx).colorScheme.error,
+        ),
         title: Text(isArabic ? 'حذف المندوب' : 'Delete Delegate'),
         content: Text(
           isArabic
@@ -634,8 +638,9 @@ class _ProfileBody extends StatelessWidget {
 
       // 3. Delete from delegate_requests if exists
       try {
-        final reqRef =
-            firestore.collection('delegate_requests').doc(delegate.uid);
+        final reqRef = firestore
+            .collection('delegate_requests')
+            .doc(delegate.uid);
         final reqSnap = await reqRef.get();
         if (reqSnap.exists) {
           await reqRef.delete();
@@ -643,8 +648,9 @@ class _ProfileBody extends StatelessWidget {
         // Company is the tenant: company staff list by companyUID (any chain).
         // Org-admin lists by organizationUID. Never run an unscoped list query.
         Query<Map<String, dynamic>>? cleanupRequestsQuery() {
-          Query<Map<String, dynamic>> q =
-              firestore.collection('delegate_requests');
+          Query<Map<String, dynamic>> q = firestore.collection(
+            'delegate_requests',
+          );
           Delegate? me;
           try {
             final state = context.read<AuthBloc>().state;
@@ -680,8 +686,9 @@ class _ProfileBody extends StatelessWidget {
             }
           }
           if (delegate.phoneNumber.isNotEmpty) {
-            final cleanPhone =
-                delegate.phoneNumber.replaceAll(RegExp(r'\s+'), '').trim();
+            final cleanPhone = delegate.phoneNumber
+                .replaceAll(RegExp(r'\s+'), '')
+                .trim();
             final reqByPhone = await cleanupQuery
                 .where('phoneNumber', isEqualTo: cleanPhone)
                 .get();
@@ -732,7 +739,9 @@ class _ProfileBody extends StatelessWidget {
         Navigator.pop(context); // Dismiss progress dialog
         AppSnackBar.showSuccess(
           context,
-          isArabic ? '✅ تم حذف المندوب بنجاح' : '✅ Delegate deleted successfully',
+          isArabic
+              ? '✅ تم حذف المندوب بنجاح'
+              : '✅ Delegate deleted successfully',
         );
         Navigator.pop(context, true); // Return to previous screen with true
       }
@@ -959,9 +968,9 @@ class _ProfileBody extends StatelessWidget {
             children: [
               Text(
                 'تحديث ${item.title}',
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(
+                  ctx,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               ListTile(
@@ -1002,10 +1011,7 @@ class _ProfileBody extends StatelessWidget {
 
     if (source == null) return;
 
-    final picked = await picker.pickImage(
-      source: source,
-      imageQuality: 85,
-    );
+    final picked = await picker.pickImage(source: source, imageQuality: 85);
     if (picked == null) return;
 
     if (!context.mounted) return;
@@ -1037,13 +1043,14 @@ class _ProfileBody extends StatelessWidget {
 
       final authState = context.read<AuthBloc>().state;
       final viewer = authState is AuthAuthenticated ? authState.delegate : null;
-      final supervisorPendingReupload = shouldSupervisorMarkDelegatePendingOnDocReplace(
-        target: delegate,
-        viewerRole: viewer?.role,
-        viewerUid: viewer?.uid ?? '',
-        viewerCompanyUID: viewer?.companyUID,
-        viewerIsDocApprover: approverUid != null,
-      );
+      final supervisorPendingReupload =
+          shouldSupervisorMarkDelegatePendingOnDocReplace(
+            target: delegate,
+            viewerRole: viewer?.role,
+            viewerUid: viewer?.uid ?? '',
+            viewerCompanyUID: viewer?.companyUID,
+            viewerIsDocApprover: approverUid != null,
+          );
 
       if (supervisorPendingReupload) {
         await SupervisorDelegateDocReuploadRemote().replaceWithFile(
@@ -1174,8 +1181,9 @@ class _ProfileBody extends StatelessWidget {
       }
 
       try {
-        final reqRef =
-            firestore.collection('delegate_requests').doc(delegate.uid);
+        final reqRef = firestore
+            .collection('delegate_requests')
+            .doc(delegate.uid);
         final reqSnap = await reqRef.get();
         if (reqSnap.exists) {
           await reqRef.set({
@@ -1209,10 +1217,7 @@ class _ProfileBody extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         Navigator.pop(context); // dismiss progress dialog
-        AppSnackBar.showError(
-          context,
-          supervisorDocReplaceErrorMessage(e),
-        );
+        AppSnackBar.showError(context, supervisorDocReplaceErrorMessage(e));
       }
     }
   }
@@ -1517,7 +1522,7 @@ class _DocumentCard extends StatelessWidget {
             child: InkWell(
               onTap: hasImage
                   ? () =>
-                      _showFullScreenImage(context, item.title, item.imageUrl)
+                        _showFullScreenImage(context, item.title, item.imageUrl)
                   : null,
               child: Stack(
                 fit: StackFit.expand,
@@ -1526,41 +1531,44 @@ class _DocumentCard extends StatelessWidget {
                       ? StorageResolvedImage.wrap(
                           pathOrUrl: item.imageUrl,
                           builder: (context, resolvedUrl) => CachedNetworkImage(
-                          imageUrl: resolvedUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(
-                            color: colorScheme.surfaceContainerHighest,
-                            child: const Center(
-                              child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
+                            imageUrl: resolvedUrl,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Container(
+                              color: colorScheme.surfaceContainerHighest,
+                              child: const Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          errorWidget: (context, url, error) => Container(
-                            color: colorScheme.surfaceContainerHighest,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.broken_image_outlined,
-                                  size: 32,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'فشل التحميل',
-                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            errorWidget: (context, url, error) => Container(
+                              color: colorScheme.surfaceContainerHighest,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.broken_image_outlined,
+                                    size: 32,
                                     color: colorScheme.onSurfaceVariant,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'فشل التحميل',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
                         )
                       : Container(
                           color: colorScheme.surfaceContainerHighest,
@@ -1589,15 +1597,22 @@ class _DocumentCard extends StatelessWidget {
                           Icon(
                             statusIcon,
                             size: 12,
-                            color: _getStatusOnColorHelper(item.status, colorScheme),
+                            color: _getStatusOnColorHelper(
+                              item.status,
+                              colorScheme,
+                            ),
                           ),
                           const SizedBox(width: 3),
                           Text(
                             statusText,
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: _getStatusOnColorHelper(item.status, colorScheme),
-                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: _getStatusOnColorHelper(
+                                    item.status,
+                                    colorScheme,
+                                  ),
+                                ),
                           ),
                         ],
                       ),
@@ -1612,7 +1627,9 @@ class _DocumentCard extends StatelessWidget {
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
                           color: colorScheme.inverseSurface,
-                          borderRadius: BorderRadius.circular(TashilRadius.small),
+                          borderRadius: BorderRadius.circular(
+                            TashilRadius.small,
+                          ),
                         ),
                         child: Icon(
                           Icons.zoom_in_rounded,
@@ -1656,9 +1673,8 @@ class _DocumentCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             DateFormat('yyyy/MM/dd').format(item.uploadedAt!),
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1678,8 +1694,10 @@ class _DocumentCard extends StatelessWidget {
                                 visualDensity: VisualDensity.compact,
                               ),
                               onPressed: () => onReview!(true),
-                              child: Text('اعتماد',
-                                  style: Theme.of(context).textTheme.labelSmall?.copyWith()),
+                              child: Text(
+                                'اعتماد',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
                             ),
                           ),
                         ),
@@ -1695,8 +1713,10 @@ class _DocumentCard extends StatelessWidget {
                                 foregroundColor: colorScheme.error,
                               ),
                               onPressed: () => onReview!(false),
-                              child: Text('رفض',
-                                  style: Theme.of(context).textTheme.labelSmall?.copyWith()),
+                              child: Text(
+                                'رفض',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
                             ),
                           ),
                         ),

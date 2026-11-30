@@ -196,7 +196,7 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
         children: [
           Row(
             children: [
-              Icon(Icons.gavel_rounded, color: cs.error),
+              Icon(Icons.gavel_rounded, color: cs.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -210,7 +210,9 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
           const SizedBox(height: 6),
           Text(
             'الجزاء بيتسجل على طول ويتخصم من مرتب الشهر الحالي.',
-            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<ViolationCategory>(
@@ -302,7 +304,6 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
                 Expanded(
                   child: FilledButton.icon(
                     key: const Key('supervisor_penalty_submit'),
-                    style: FilledButton.styleFrom(backgroundColor: cs.error),
                     onPressed: _submitting ? null : _submit,
                     icon: _submitting
                         ? const SizedBox(

@@ -28,10 +28,23 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
     timeout: 30000
-- assertVisible: "تعديل البيانات"
-- assertNotVisible: "طلب حذف"
-- assertVisible: "إضافة جزاء"
-- assertVisible: "إيقاف المندوب"
+# TAS-601: the card actions live in one ⋮ menu («إجراءات المندوب»).
+- tapOn:
+    id: "delegate_actions_menu"
+- extendedWaitUntil:
+    visible: "تعديل البيانات(\\n.*)?"
+    timeout: 10000
+# TAS-634: no «طلب حذف» (see the header).
+- assertNotVisible: "طلب حذف(\\n.*)?"
+- assertVisible: "إضافة جزاء(\\n.*)?"
+- assertVisible: "إيقاف المندوب(\\n.*)?"
+# The ⋮ menu is a popup route (TAS-601, TAS-644): Android back closes the
+# menu only, not the app. Its barrier hides the ⋮ button, so it is not
+# tapped again.
+- pressKey: Back
+- extendedWaitUntil:
+    notVisible: "تعديل البيانات(\\n.*)?"
+    timeout: 10000
 
 - tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
 - extendedWaitUntil:

@@ -1,4 +1,3 @@
-
 import 'package:delegate_app/core/widgets/app_photo_image.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_profile_edit_repository.dart';
@@ -48,7 +47,8 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
       widget.delegate?.phoneNumber ?? widget.request?.phoneNumber ?? '';
   String get _nationalId =>
       widget.delegate?.nationalityID ?? widget.request?.nationalId ?? '';
-  String get _companyUID => widget.delegate?.companyUID ??
+  String get _companyUID =>
+      widget.delegate?.companyUID ??
       widget.request?.companyUID ??
       widget.supervisor.companyUID;
   String get _delegateUid =>
@@ -64,12 +64,14 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
     if (fromRequest.isNotEmpty) return fromRequest;
     final docs = widget.delegate?.documents ?? const [];
     for (final d in docs) {
-      if (d.documentKey == DocumentKey.nationalityId && d.displayUrl.isNotEmpty) {
+      if (d.documentKey == DocumentKey.nationalityId &&
+          d.displayUrl.isNotEmpty) {
         return d.displayUrl;
       }
     }
     return '';
   }
+
   String get _backUrl {
     final fromRequest = widget.request?.nationalIdBackDisplay ?? '';
     if (fromRequest.isNotEmpty) return fromRequest;
@@ -102,8 +104,10 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
     return InputDecoration(
       labelText: label,
       helperText: helper,
-      labelStyle: const TextStyle(fontSize: 13),
-      helperStyle: TextStyle(fontSize: 11, color: colorScheme.outline),
+      labelStyle: Theme.of(context).textTheme.bodyMedium,
+      helperStyle: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: colorScheme.outline),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       enabledBorder: OutlineInputBorder(
@@ -206,9 +210,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('تعديل بيانات المندوب'),
-      ),
+      appBar: AppBar(title: const Text('تعديل بيانات المندوب')),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -217,14 +219,14 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
             children: [
               Text(
                 _fullName.isNotEmpty ? _fullName : 'مندوب',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _nameController,
-                style: const TextStyle(fontSize: 14),
+                style: Theme.of(context).textTheme.bodyLarge,
                 textInputAction: TextInputAction.next,
                 decoration: _decoration(label: 'الاسم الكامل'),
                 validator: (v) =>
@@ -233,7 +235,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _phoneController,
-                style: const TextStyle(fontSize: 14),
+                style: Theme.of(context).textTheme.bodyLarge,
                 keyboardType: TextInputType.phone,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: _decoration(
@@ -254,10 +256,12 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                 icon: Icons.person_rounded,
                 bytes: _personalPhotoBytes,
                 existingUrl: _photoUrl,
-                onPick: () => _pick(assign: (f, b) {
-                  _personalPhoto = f;
-                  _personalPhotoBytes = b;
-                }),
+                onPick: () => _pick(
+                  assign: (f, b) {
+                    _personalPhoto = f;
+                    _personalPhotoBytes = b;
+                  },
+                ),
                 onRemove: () => setState(() {
                   _personalPhoto = null;
                   _personalPhotoBytes = null;
@@ -270,10 +274,12 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                 icon: Icons.badge_outlined,
                 bytes: _idFrontBytes,
                 existingUrl: _frontUrl,
-                onPick: () => _pick(assign: (f, b) {
-                  _idFront = f;
-                  _idFrontBytes = b;
-                }),
+                onPick: () => _pick(
+                  assign: (f, b) {
+                    _idFront = f;
+                    _idFrontBytes = b;
+                  },
+                ),
                 onRemove: () => setState(() {
                   _idFront = null;
                   _idFrontBytes = null;
@@ -286,10 +292,12 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                 icon: Icons.flip_rounded,
                 bytes: _idBackBytes,
                 existingUrl: _backUrl,
-                onPick: () => _pick(assign: (f, b) {
-                  _idBack = f;
-                  _idBackBytes = b;
-                }),
+                onPick: () => _pick(
+                  assign: (f, b) {
+                    _idBack = f;
+                    _idBackBytes = b;
+                  },
+                ),
                 onRemove: () => setState(() {
                   _idBack = null;
                   _idBackBytes = null;
@@ -298,7 +306,9 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
               const SizedBox(height: 20),
               Card(
                 elevation: 0,
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.45,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
@@ -310,24 +320,29 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'الرقم القومي',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         _nationalId.isEmpty ? 'غير متوفر' : _nationalId,
-                        style: const TextStyle(fontSize: 16, letterSpacing: 1),
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'لا يمكن تعديل الرقم القومي مباشرة. أرسل طلباً للإدارة العليا أو الدعم الفني للاعتماد.',
-                        style: TextStyle(fontSize: 12, height: 1.4),
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
                         onPressed: _saving ? null : _openNationalIdSheet,
-                        icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
+                        icon: const Icon(
+                          Icons.assignment_turned_in_outlined,
+                          size: 18,
+                        ),
                         label: const Text('طلب تعديل الرقم القومي'),
                       ),
                     ],
@@ -348,7 +363,10 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                       : const Icon(Icons.save_rounded),
                   label: Text(_saving ? 'جاري الحفظ...' : 'حفظ التعديلات'),
                   style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     minimumSize: const Size(0, 44),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     shape: RoundedRectangleBorder(
@@ -422,9 +440,19 @@ class _ImageRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              Text(
+                title,
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 2),
-              Text(subtitle, style: TextStyle(fontSize: 11, color: colorScheme.outline)),
+              Text(
+                subtitle,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colorScheme.outline),
+              ),
             ],
           ),
         ),
@@ -438,11 +466,13 @@ class _ImageRow extends StatelessWidget {
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             onPressed: onPick,
             icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
-            label: const Text('اختيار', style: TextStyle(fontSize: 12)),
+            label: Text('اختيار', style: Theme.of(context).textTheme.bodySmall),
           ),
       ],
     );
