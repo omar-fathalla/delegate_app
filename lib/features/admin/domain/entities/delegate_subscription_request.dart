@@ -61,7 +61,10 @@ enum SubscriptionRequestStatus { pending, approved, rejected, cancelled, expired
 
 /// Payment state of a request. Only the server (verified Paymob webhook)
 /// may set [paid]; firestore.rules deny it from clients.
-enum SubscriptionPaymentStatus { pending, paid, failed, waived, notRequired, expired }
+/// TAS-586: [refunded] / [voided] are set by the server when Paymob returns
+/// the money of a paid request (the delegates are suspended, the coverage is
+/// released). Never settled.
+enum SubscriptionPaymentStatus { pending, paid, failed, waived, notRequired, expired, refunded, voided }
 
 extension SubscriptionPaymentStatusX on SubscriptionPaymentStatus {
   String get wire => switch (this) {
@@ -71,6 +74,8 @@ extension SubscriptionPaymentStatusX on SubscriptionPaymentStatus {
         SubscriptionPaymentStatus.waived => 'waived',
         SubscriptionPaymentStatus.notRequired => 'not_required',
         SubscriptionPaymentStatus.expired => 'expired',
+        SubscriptionPaymentStatus.refunded => 'refunded',
+        SubscriptionPaymentStatus.voided => 'voided',
       };
 
   String get arabicLabel => switch (this) {
@@ -80,6 +85,8 @@ extension SubscriptionPaymentStatusX on SubscriptionPaymentStatus {
         SubscriptionPaymentStatus.waived => 'مجاني (سجل 2026)',
         SubscriptionPaymentStatus.notRequired => 'بدون رسوم',
         SubscriptionPaymentStatus.expired => 'منتهية',
+        SubscriptionPaymentStatus.refunded => 'تم استرداد الدفع',
+        SubscriptionPaymentStatus.voided => 'تم إلغاء الدفع',
       };
 
   static SubscriptionPaymentStatus parse(dynamic v, {SubscriptionPaymentStatus fallback = SubscriptionPaymentStatus.pending}) {
@@ -96,6 +103,10 @@ extension SubscriptionPaymentStatusX on SubscriptionPaymentStatus {
         return SubscriptionPaymentStatus.pending;
       case 'expired':
         return SubscriptionPaymentStatus.expired;
+      case 'refunded':
+        return SubscriptionPaymentStatus.refunded;
+      case 'voided':
+        return SubscriptionPaymentStatus.voided;
       default:
         return fallback;
     }
@@ -181,6 +192,10 @@ class DelegateSubscriptionRequest extends Equatable {
   final String? paymobTransactionId;
   final String? paymentError;
 
+  /// TAS-586: why the server's Paymob auto-approval stopped (Arabic), so
+  /// staff see it on the paid request it left pending for review.
+  final String? autoApproveBlockedText;
+
   const DelegateSubscriptionRequest({
     required this.id,
     required this.supervisorUid,
@@ -228,6 +243,7 @@ class DelegateSubscriptionRequest extends Equatable {
     this.items = const [],
     this.paymobTransactionId,
     this.paymentError,
+    this.autoApproveBlockedText,
   });
 
   /// Amount this request charges (server re-computes it before Paymob).
@@ -380,6 +396,7 @@ class DelegateSubscriptionRequest extends Equatable {
           const [],
       paymobTransactionId: (map['paymob'] is Map) ? (map['paymob']['transactionId'])?.toString() : null,
       paymentError: map['paymentError'] as String?,
+      autoApproveBlockedText: (map['autoApproveBlockedText'] as String?)?.trim(),
     );
   }
 
@@ -476,6 +493,7 @@ class DelegateSubscriptionRequest extends Equatable {
       items: items ?? this.items,
       paymobTransactionId: paymobTransactionId,
       paymentError: paymentError,
+      autoApproveBlockedText: autoApproveBlockedText,
     );
   }
 

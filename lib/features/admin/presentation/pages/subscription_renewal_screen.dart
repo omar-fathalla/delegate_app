@@ -929,6 +929,12 @@ class _PaymentStatusBanner extends StatelessWidget {
         cs.error,
         'فشل الدفع (رفض البطاقة أو 3D Secure أو إلغاء العملية)، ولم يتم تفعيل أي مندوب.',
       ),
+      // TAS-586: Paymob returned the money; the delegates are suspended.
+      SubscriptionPaymentStatus.refunded || SubscriptionPaymentStatus.voided => (
+        Icons.undo_rounded,
+        cs.error,
+        '${status.arabicLabel}، فتم إيقاف المناديب. لتفعيلهم ادفع تجديداً جديداً.',
+      ),
       SubscriptionPaymentStatus.expired => (
         Icons.timer_off_rounded,
         Colors.orange.shade800,

@@ -94,12 +94,37 @@ export function checkRequest(
   if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
   if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
+  const caller = checkStaffCaller(role, callerUid, requestId, req);
+  if (!caller.ok) return caller;
+  return checkRequestState(requestId, req);
+}
+
+/**
+ * TAS-586: the staff-only part of checkRequest (who may approve this
+ * request). The Paymob auto-approval has no caller and skips it, never
+ * the request state below.
+ */
+export function checkStaffCaller(
+  role: ApproverRole,
+  callerUid: string,
+  requestId: string,
+  req: Record<string, unknown>,
+): Decision {
   if (role === "tech_support"
     && (str(req.supervisorUid) === callerUid || str(req.createdBy) === callerUid)) {
     return {ok: false, reason: "own_request"};
   }
   // A delegate never approves itself (staffDocsApproveOk: auth.uid != delegateId).
   if (boundDelegateId(requestId, req) === callerUid) return {ok: false, reason: "own_request"};
+  return {ok: true};
+}
+
+/** TAS-586: request checks that hold for every approver, staff or Paymob. */
+export function checkRequestState(requestId: string, req: Record<string, unknown>): Decision {
+  const ty = str(req.requestType) || "new_delegate";
+  if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
+  if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
+  if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
   const method = str(req.paymentMethod);
   const pay = str(req.paymentStatus);
   if (ty === "new_delegate" && method === "paymob"
