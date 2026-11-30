@@ -168,3 +168,28 @@ test("the deployed trigger handler counts from real snapshots (pending -> active
   await fn.run({before: after, after: await ref.get()}, {eventId: "trig-2", params: {}});
   assert.equal(await company("x", "c1"), start + 1);
 });
+
+test("a rule-5 stamp with web evidence on the doc at activation (version) is counted (Grok 14:55 point 1)", async () => {
+  const r = await C.countBilledActivation(db, {path: delPath("x", "c3", "u-r5v"), before: {status: "suspended"},
+    after: web("u-r5v", {chainOrigin: "unknown", version: 3}), eventId: "r5v-1", now: NOW});
+  assert.equal(r.outcome, "counted");
+});
+
+test("a company that joins Fathalla mid-period stays counted in its old chain until the next period (Grok 14:55 point 3)", async () => {
+  await db.doc("organizations/w1").set({name: "w1"});
+  await db.doc("organizations/w1/companies/c7").set({name: "c7", totalApprovedDelegates: 0});
+  const go = (org, ms, id) => C.countBilledActivation(db, {path: delPath(org, "c7", "u-join"),
+    before: {status: "suspended"}, after: web("u-join"), eventId: id, now: new Date(NOW.getTime() + ms)});
+  assert.equal((await go("w1", 0, "join-1")).outcome, "counted");
+  // The company gets a Fathalla copy, Fathalla alone resets, the delegate comes back.
+  await db.doc("organizations/fat/companies/c7").set({name: "c7", totalApprovedDelegates: 0});
+  await db.collection("delegate_status_audit_logs").add({type: "billing_cycle_reset", organizationUID: "fat",
+    at: admin.firestore.Timestamp.fromMillis(NOW.getTime() + 1000)});
+  assert.equal((await go("w1", 2000, "join-2")).outcome, "already_counted");
+  // Next period: counted on the Fathalla copy.
+  const next = new Date(NOW.getTime() + 200 * 24 * 3600 * 1000);
+  const r = await C.countBilledActivation(db, {path: delPath("w1", "c7", "u-join"), before: {status: "suspended"},
+    after: web("u-join"), eventId: "join-3", now: next});
+  assert.equal(r.outcome, "counted");
+  assert.equal(r.targetPath, "organizations/fat/companies/c7");
+});

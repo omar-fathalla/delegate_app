@@ -80,7 +80,9 @@ export async function countBilledActivation(db: Db, a: CountArgs): Promise<{outc
   // rule-5 review marks the confirmed ones before the flag is turned on.
   let source = inferSource(after.delegateSource, after.source);
   if (source === "web" && !str(after.source) && str(after.chainOrigin) === "unknown") source = "";
-  else if (!source) {
+  // Not stamped, or a rule-5 stamp: the doc's evidence now decides (a web
+  // reactivation writes version + 1, rule 3), still fail-closed (Grok 14:55 point 1).
+  if (!source) {
     const inferred = await (a.inferNow || inferPersonSourceNow)(a.path, parsed.uid, after);
     source = inferred.source === "web" && inferred.confidence === "high" ? "web" : "";
   }
