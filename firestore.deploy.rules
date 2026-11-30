@@ -1190,9 +1190,6 @@ return !request.resource.data.diff(resource.data).affectedKeys()
 function taskDelegateTarget() {
 return delegateInOrg(orgId) && (
 ownsDelegateId(resource.data.assignedTo)
-|| ((resource.data.get('companyId', '') == claimString('companyId')
-|| claimListHas('companyIds', resource.data.get('companyId', '')))
-&& resource.data.assignedTo in ['all', 'all_marketing_promotion', 'all_branch_marketing'])
 || ownsDelegateId(resource.data.createdBy)
 );
 }
