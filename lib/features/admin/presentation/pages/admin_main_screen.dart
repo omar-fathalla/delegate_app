@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/company_supervisor_navigation.dart';
+import 'package:delegate_app/core/design/widgets/navigation.dart';
+import 'package:delegate_app/core/widgets/header_notifications_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -67,6 +72,11 @@ class AdminMainScreen extends StatefulWidget {
 
   const AdminMainScreen({super.key, required this.delegate});
 
+  /// Tests: replaces the company supervisor's pending-count streams
+  /// (`leave_requests`, `device_unbind_requests`), TAS-657.
+  @visibleForTesting
+  static Stream<int> Function(String collection)? debugPendingCounts;
+
   @override
   State<AdminMainScreen> createState() => _AdminMainScreenState();
 }
@@ -76,9 +86,18 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       ? 2
       : 0;
   late final List<Widget> _screens;
+
+  // TAS-657: the company supervisor's pending counts, one listener per
+  // collection for the shell's life (TAS-231), shown on the rail and on the
+  // «الطلبات» tab.
+  int _pendingLeaves = 0;
+  int _pendingUnbinds = 0;
+  final List<StreamSubscription<int>> _badgeSubs = [];
+
   @override
   void initState() {
     super.initState();
+    _listenSupervisorBadges();
     final delegate = widget.delegate;
     if (isSuperAdmin) {
       _screens = [
@@ -185,7 +204,103 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
 
   @override
   void dispose() {
+    for (final sub in _badgeSubs) {
+      sub.cancel();
+    }
     super.dispose();
+  }
+
+  Stream<int> _pendingCount(String collection) {
+    final override = AdminMainScreen.debugPendingCounts;
+    if (override != null) return override(collection);
+    return FirebaseFirestore.instance
+        .collection(collection)
+        .where('status', isEqualTo: 'pending')
+        .where('companyUID', isEqualTo: widget.delegate.companyUID)
+        .snapshots()
+        // TAS-534: doc_reupload requests are not counted for scoped staff.
+        .map((s) => s.docs.where((d) => shownToScopedStaff(d.data())).length);
+  }
+
+  void _listenSupervisorBadges() {
+    if (!usesSupervisorDrawer(widget.delegate) ||
+        widget.delegate.companyUID.isEmpty) {
+      return;
+    }
+    try {
+      _badgeSubs
+        ..add(_pendingCount('leave_requests').listen(
+          (n) {
+            if (mounted) setState(() => _pendingLeaves = n);
+          },
+          onError: (Object _) {},
+        ))
+        ..add(_pendingCount('device_unbind_requests').listen(
+          (n) {
+            if (mounted) setState(() => _pendingUnbinds = n);
+          },
+          onError: (Object _) {},
+        ));
+    } catch (_) {
+      // No Firebase (widget tests without an override): no counts.
+    }
+  }
+
+  /// TAS-657: the company supervisor's shell, the same header and modal
+  /// rail as the delegate (main_screen.dart): ☰ at the start (right in RTL),
+  /// the bell at the end, no photo, the name and «مشرف الشركة» on every tab.
+  Widget _buildCompanySupervisorShell(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    final delegate = widget.delegate;
+    final tabs = companySupervisorTabs(l10n, pendingLeaves: _pendingLeaves);
+    final entries = companySupervisorMenuEntries(
+      delegate: delegate,
+      l10n: l10n,
+      pendingUnbinds: _pendingUnbinds,
+    );
+    void selectTab(int index) => setState(() => _currentIndex = index);
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: UniversalAppHeader(
+        delegate: delegate,
+        showActiveOrganization: false,
+        useDrawer: true,
+        menuItems: const [],
+        onMenuSelected: _onMenuSelected,
+        extraActions: [HeaderNotificationsButton(delegate: delegate)],
+      ),
+      drawer: ModalNavigationRail(
+        primary: tabs,
+        secondary: [for (final e in entries) e.destination],
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (i) {
+          if (i < tabs.length) {
+            selectTab(i);
+          } else {
+            _onMenuSelected(entries[i - tabs.length].value);
+          }
+        },
+      ),
+      body: M3FadeThroughIndexedStack(
+        index: _currentIndex,
+        lazy: true,
+        children: _indexedScreens,
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: selectTab,
+        destinations: [
+          for (final t in tabs)
+            NavigationDestination(
+              icon: t.iconWidget(),
+              selectedIcon: t.iconWidget(selected: true),
+              label: t.label,
+            ),
+        ],
+      ),
+    );
   }
 
   List<Widget> get _indexedScreens {
@@ -611,6 +726,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    if (usesSupervisorDrawer(widget.delegate)) {
+      return _buildCompanySupervisorShell(context, l10n);
+    }
     final delegate = widget.delegate;
 
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';

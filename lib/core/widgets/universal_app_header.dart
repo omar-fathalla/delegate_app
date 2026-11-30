@@ -453,9 +453,6 @@ class UniversalAppHeader extends StatelessWidget
                       tooltip:
                           AppLocalizations.of(context)?.mainMenu ??
                           'القائمة الرئيسية',
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
                       onSelected: onMenuSelected,
                       itemBuilder: (_) => menuItems,
                     ),
