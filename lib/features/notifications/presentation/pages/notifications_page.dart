@@ -112,8 +112,14 @@ class NotificationsPage extends StatelessWidget {
                   return Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // TAS-621: an icon with a tooltip, not a text button:
+                      // the long label left the title «الإش…» on 360dp.
+                      // The tooltip keeps the same label for Maestro and
+                      // screen readers.
                       if (state.unreadCount > 0)
-                        TextButton.icon(
+                        IconButton(
+                          key: const Key('notifications_mark_all_read'),
+                          tooltip: AppLocalizations.of(context)!.markAllRead,
                           onPressed: () {
                             context.read<NotificationBloc>().add(
                               MarkAllAsRead(
@@ -124,7 +130,6 @@ class NotificationsPage extends StatelessWidget {
                             );
                           },
                           icon: const Icon(Icons.done_all_rounded),
-                          label: Text(AppLocalizations.of(context)!.markAllRead),
                         ),
                       IconButton(
                         tooltip: AppLocalizations.of(context)!.deleteAllNotifications,
