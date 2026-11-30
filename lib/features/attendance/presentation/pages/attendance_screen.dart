@@ -50,6 +50,7 @@ import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/branch_reports/presentation/report_branch_location_sheet.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -65,7 +66,6 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 
-import 'package:delegate_app/core/widgets/shell_fab.dart';
 /// What the attendance tab says after a sync (TAS-619).
 enum AttendanceSyncNotice { none, done, failed }
 
@@ -886,8 +886,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           final Widget? fab = widget.viewOnly
                 ? null
                 : Builder(
-                    builder: (context) {
-                      final cs = Theme.of(context).colorScheme;
+                    // TAS-619: inside the delegate shell this Builder is
+                    // drawn on the shell Scaffold, and it is replaced when
+                    // the delegate changes tab. So [fabContext] is only for
+                    // theme and text here; every action uses the screen's
+                    // own context ([this.context]), which stays mounted
+                    // while the tab is hidden (the QR flow awaits the
+                    // location after the scan).
+                    builder: (fabContext) {
+                      final cs = Theme.of(fabContext).colorScheme;
                       final secondary =
                           !isCheckedIn && _isGeofenceMode && !_isInsideGeofence;
                       final fabBg = secondary
@@ -899,7 +906,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       final label = _actionLock.isBusy
                           ? l10n.attLocatingShort
                           : _buildFabLabel(
-                              context,
+                              fabContext,
                               isCheckedIn: isCheckedIn,
                               activeAttendance: activeAttendance,
                               l10n: l10n,
@@ -924,7 +931,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                                   action: () {
                                     if (!WebRuntimePolicy.checkInEnabled) {
                                       AppSnackBar.showInfo(
-                                        context,
+                                        this.context,
                                         WebRuntimePolicy.checkInWebMessage,
                                       );
                                       return Future<void>.value();
@@ -935,7 +942,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                                             activeAttendance: activeAttendance,
                                           )
                                         : _showQRScanner(
-                                            context,
+                                            this.context,
                                             isCheckedIn,
                                             activeAttendance,
                                           );
@@ -993,16 +1000,16 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               fab: shellHosted ? fab : null,
               location: FloatingActionButtonLocation.centerFloat,
               child: SafeArea(
-              child: NotificationListener<UserScrollNotification>(
-                onNotification: _onFabScroll,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: TashilSpacing.page,
+                child: NotificationListener<UserScrollNotification>(
+                  onNotification: _onFabScroll,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: TashilSpacing.page,
+                    ),
+                    child: _buildBody(context, state),
                   ),
-                  child: _buildBody(context, state),
                 ),
               ),
-            ),
             ),
             floatingActionButton: shellHosted ? null : fab,
             floatingActionButtonLocation:

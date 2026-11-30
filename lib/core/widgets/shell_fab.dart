@@ -20,7 +20,8 @@ class ShellFabSpec {
 
   final Widget fab;
 
-  /// Null means the [Scaffold] default (end float).
+  /// Null means the [Scaffold] default (end float). The delegate shell
+  /// keeps a fixed location per tab; this is for shells that read it.
   final FloatingActionButtonLocation? location;
 }
 

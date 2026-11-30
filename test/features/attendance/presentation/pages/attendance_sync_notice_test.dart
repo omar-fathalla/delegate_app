@@ -15,7 +15,10 @@ void main() {
   );
 
   test('the quiet sync when the tab opens says nothing', () {
-    expect(n(SyncStatus.inProgress, SyncStatus.success), AttendanceSyncNotice.none);
+    expect(
+      n(SyncStatus.inProgress, SyncStatus.success),
+      AttendanceSyncNotice.none,
+    );
   });
 
   test('pull to refresh or network back: «تمت المزامنة» once', () {
@@ -31,12 +34,24 @@ void main() {
   });
 
   test('a failure is always said, once', () {
-    expect(n(SyncStatus.inProgress, SyncStatus.failure), AttendanceSyncNotice.failed);
-    expect(n(SyncStatus.failure, SyncStatus.failure), AttendanceSyncNotice.none);
+    expect(
+      n(SyncStatus.inProgress, SyncStatus.failure),
+      AttendanceSyncNotice.failed,
+    );
+    expect(
+      n(SyncStatus.failure, SyncStatus.failure),
+      AttendanceSyncNotice.none,
+    );
   });
 
   test('in progress and back to initial say nothing', () {
-    expect(n(SyncStatus.initial, SyncStatus.inProgress, announce: true), AttendanceSyncNotice.none);
-    expect(n(SyncStatus.success, SyncStatus.initial, announce: true), AttendanceSyncNotice.none);
+    expect(
+      n(SyncStatus.initial, SyncStatus.inProgress, announce: true),
+      AttendanceSyncNotice.none,
+    );
+    expect(
+      n(SyncStatus.success, SyncStatus.initial, announce: true),
+      AttendanceSyncNotice.none,
+    );
   });
 }
