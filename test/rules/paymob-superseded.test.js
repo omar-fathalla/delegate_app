@@ -1,6 +1,6 @@
 /**
  * Paymob superseded payment collections (read: SA/tech only).
- * Emulator: npx firebase emulators:exec --only firestore --project demo-paymob-super \
+ * Emulator: bash scripts/emulators_exec.sh --only firestore --project demo-paymob-super \
  *   "node --test test/rules/paymob-superseded.test.js"
  */
 const {describe, test, before, after, beforeEach} = require("node:test");

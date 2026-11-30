@@ -148,7 +148,7 @@ jobs:
       - run: npm ci
       - name: Emulator port slots + override bind (TA-39, TAS-107)
         working-directory: .
-        run: npm install --no-audit --no-fund && npm run test:scripts:emulator-slots && npm run test:scripts:emulator-ports
+        run: npm install --no-audit --no-fund && npm run test:scripts:emulator-slots && npm run test:scripts:emulator-ports && npm run test:scripts:emulator-cache
       - name: P0 scripts emulator test
         run: bash ../scripts/emulators_exec.sh --only auth,firestore --project demo-p0-scripts "node --test scripts/p0-scripts.emulator.test.js"
 
