@@ -8,6 +8,7 @@ import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
@@ -638,56 +639,14 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.all(24.0),
-                        child: Container(
-                          padding: const EdgeInsetsDirectional.all(24.0),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              CircleAvatar(
-                                radius: 36,
-                                backgroundColor: colorScheme.primaryContainer
-                                    .withValues(alpha: 0.35),
-                                child: Icon(
-                                  Icons.radar_rounded,
-                                  size: 40,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                allSessions.isEmpty
-                                    ? 'لا يوجد مناديب مسجلين حضور في الفروع اليوم'
-                                    : 'لا توجد نتائج مطابقة لخيارات الفلترة الحالية',
-                                style: textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onSurface,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                allSessions.isEmpty
-                                    ? 'عند تسجيل أي مندوب لحضوره في الفرع، سيظهر تلقائياً هنا لتتمكن من تفعيل التتبع المباشر.'
-                                    : 'جرّب البحث باسم آخر أو تغيير خيارات الفلترة المحددة.',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
+                      child: EmptyState(
+                        icon: Icons.radar_rounded,
+                        title: allSessions.isEmpty
+                            ? 'لا يوجد مناديب مسجلين حضور في الفروع اليوم'
+                            : 'لا توجد نتائج مطابقة لخيارات الفلترة الحالية',
+                        message: allSessions.isEmpty
+                            ? 'عند تسجيل أي مندوب لحضوره في الفرع، سيظهر تلقائياً هنا لتتمكن من تفعيل التتبع المباشر.'
+                            : 'جرّب البحث باسم آخر أو تغيير خيارات الفلترة المحددة.',
                       ),
                     ),
                   )
