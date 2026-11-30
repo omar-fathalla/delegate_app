@@ -416,7 +416,7 @@ class _AccountantBeneficiaryWalletsTabState
               ),
               // أزرار سريعة ومبسطة (أيقونات) لسجل الحركات وكشف الحساب
               if (accountantWallet != null && accountantWallet.userId.isNotEmpty) ...[
-                IconButton.filledTonal(
+                IconButton.filled(
                   icon: const Icon(Icons.receipt_long_rounded, size: 18),
                   tooltip: 'سجل الحركات والتدقيق',
                   visualDensity: VisualDensity.compact,
@@ -427,7 +427,7 @@ class _AccountantBeneficiaryWalletsTabState
                   ),
                 ),
                 const SizedBox(width: 4),
-                IconButton.filledTonal(
+                IconButton.filled(
                   icon: const Icon(Icons.download_rounded, size: 18),
                   tooltip: 'تصدير كشف الحساب',
                   visualDensity: VisualDensity.compact,

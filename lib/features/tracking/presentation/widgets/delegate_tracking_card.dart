@@ -635,32 +635,28 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
         if (session.delegatePhone.isNotEmpty) ...[
-          IconButton.filledTonal(
+          IconButton.filled(
             onPressed: () => _makeCall(context),
             icon: const Icon(Icons.call_rounded, size: 15),
             tooltip: 'اتصال هاتفي',
             style: IconButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: colorScheme.primary,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),
           ),
           const SizedBox(width: 4),
-          IconButton.filledTonal(
+          IconButton.filled(
             onPressed: () => _openWhatsApp(context),
             icon: const Icon(Icons.chat_rounded, size: 15),
             tooltip: 'واتساب',
             style: IconButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: colorScheme.primary,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),
           ),
           const SizedBox(width: 4),
         ],
-        IconButton.filledTonal(
+        IconButton.filled(
           onPressed: () {
             if (widget.onFocusOnMap != null) {
               widget.onFocusOnMap!();
@@ -678,21 +674,17 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
               ? 'توسيط المسار على الخريطة'
               : 'عرض على الخريطة',
           style: IconButton.styleFrom(
-            backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-            foregroundColor: colorScheme.primary,
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.all(6),
           ),
         ),
         if (widget.onRefreshPing != null) ...[
           const SizedBox(width: 4),
-          IconButton.filledTonal(
+          IconButton.filled(
             onPressed: widget.onRefreshPing,
             icon: const Icon(Icons.refresh_rounded, size: 15),
             tooltip: 'تحديث الإشارة',
             style: IconButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: colorScheme.primary,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),

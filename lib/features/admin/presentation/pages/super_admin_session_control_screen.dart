@@ -1139,15 +1139,7 @@ class _SuperAdminSessionControlScreenState
           const SizedBox(width: 8),
 
           // Action Button (M3 Icon-Only with Tooltip)
-          IconButton.filledTonal(
-            style: IconButton.styleFrom(
-              backgroundColor: isReLoginRequired
-                  ? colorScheme.surfaceContainerHighest
-                  : colorScheme.errorContainer.withValues(alpha: 0.6),
-              foregroundColor: isReLoginRequired
-                  ? colorScheme.onSurfaceVariant
-                  : colorScheme.onErrorContainer,
-            ),
+          IconButton.filled(
             tooltip: isReLoginRequired ? 'تجديد جلسة الدخول' : 'تسجيل خروج إجباري',
             onPressed: () => _confirmForceLogoutDelegate(delegate),
             icon: Icon(

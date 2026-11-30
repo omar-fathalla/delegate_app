@@ -1557,7 +1557,7 @@ class _SentNotificationCard extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton.filledTonal(
+                  IconButton.filled(
                     style: IconButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.all(8),
