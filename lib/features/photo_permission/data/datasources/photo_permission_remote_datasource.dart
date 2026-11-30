@@ -1096,9 +1096,11 @@ Future<void> awaitUploadWithCap({
 /// TAS-641: the longest the "already uploaded?" metadata read may take.
 const Duration kPhotoMetadataCap = Duration(seconds: 30);
 
-/// TAS-629/641: how long a queued row stays out of the background sync once
-/// an upload of it starts (the online try, or the foreground sync, which
-/// renews it): longer than the slowest try (metadata read + put + doc).
+/// TAS-629/641/645: how long a queued row stays held by the side uploading
+/// it (`fg`: the camera's online try or the open app's sync; `bg`: the
+/// Workmanager sync), written before the put by both. The other side leaves
+/// the row alone until then. Longer than the slowest try (metadata read +
+/// put + doc).
 final Duration kPhotoOnlineClaim = kPhotoPutMaxDuration + const Duration(minutes: 3);
 
 /// TAS-554 review: true when this photo's object is already in Storage and
