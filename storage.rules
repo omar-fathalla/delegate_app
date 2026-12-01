@@ -472,20 +472,25 @@ service firebase.storage {
       // Filename photo_{uid}_* is treated as owned by that uid so a
       // create-classified overwrite cannot steal a colleague's object.
       // TAS-674: a delegate token with no claims may add a new photo for a
-      // company it belongs to (no overwrite).
-      allow create, update: if (canAccessCompanyFiles(compId)
-        || (delegateTokenOwnsCompany(compId)
+      // company it belongs to (no overwrite). A delegate token never reads
+      // users/{uid} here: Storage rules allow 2 Firestore document reads per
+      // request, and a chain outside the claims already needs two
+      // (delegate_memberships + the delegate doc of callerDelegateMayWriteStorage).
+      allow create, update: if (isDelegateToken()
+        ? (delegateTokenOwnsCompany(compId)
           && callerDelegateMayWriteStorage()
           && !permissionPhotoNameOwnedByOther(photoId)
           && (resource == null || delegateOwnsPermissionPhoto(photoId)))
-        || (resource == null
-          && !permissionPhotoNameOwnedByOther(photoId)
-          && storageUnclaimedDelegateIn(orgId, compId)))
+        : (canAccessCompanyFiles(compId)
+          || (resource == null
+            && !permissionPhotoNameOwnedByOther(photoId)
+            && storageUnclaimedDelegateIn(orgId, compId))))
         && uploadOk(10, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream');
-      allow delete: if canAccessCompanyFiles(compId)
-        || (delegateTokenOwnsCompany(compId)
+      allow delete: if isDelegateToken()
+        ? (delegateTokenOwnsCompany(compId)
           && callerDelegateMayWriteStorage()
-          && delegateOwnsPermissionPhoto(photoId));
+          && delegateOwnsPermissionPhoto(photoId))
+        : canAccessCompanyFiles(compId);
     }
 
     // ==================== TASK IMAGES ====================
@@ -671,14 +676,18 @@ service firebase.storage {
         ? ((delegateTokenOwnsCompany(compId) && storageIsSelf(uid))
           || delegateTokenIsDelegate(uid))
         : (canAccessCompanyFiles(compId) || leaveOrgStaffRead(compId));
-      allow delete: if (canAccessWebIdDocs(compId)
-        || (delegateTokenOwnsCompany(compId)
+      // TAS-674: a delegate token never reads users/{uid} (2 Firestore
+      // reads per Storage request; see the permissions photos above).
+      allow delete: if isDelegateToken()
+        ? (delegateTokenOwnsCompany(compId)
           && storageIsSelf(uid)
-          && callerDelegateMayWriteStorage()));
-      allow create, update: if (canAccessWebIdDocs(compId)
-        || (delegateTokenOwnsCompany(compId)
+          && callerDelegateMayWriteStorage())
+        : canAccessWebIdDocs(compId);
+      allow create, update: if (isDelegateToken()
+        ? (delegateTokenOwnsCompany(compId)
           && storageIsSelf(uid)
-          && callerDelegateMayWriteStorage()))
+          && callerDelegateMayWriteStorage())
+        : canAccessWebIdDocs(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 

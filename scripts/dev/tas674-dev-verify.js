@@ -29,7 +29,8 @@ const co = (i) => `seed-fake-tas674-c${String(i).padStart(2, "0")}`;
 const MULTI_ID = {phone: "01500006741", nationalId: "29001010167401"};
 const NOCLM_ID = {phone: "01500006742", nationalId: "29001010167402"};
 
-admin.initializeApp({projectId: PROJECT});
+// createCustomToken signs with this SA (IAM signBlob) when ADC is a user.
+admin.initializeApp({projectId: PROJECT, serviceAccountId: "firebase-adminsdk-fbsvc@tashil-dev.iam.gserviceaccount.com"});
 const db = admin.firestore();
 
 function apiKey() {
@@ -160,6 +161,7 @@ async function check() {
   out.multiCheckIn20 = await writeCheckIn(multiToken, MULTI, 20, `seed-fake-tas674-in-m-${stamp}`);
   out.multiCheckOut20 = await writeCheckOut(multiToken, MULTI, 20, `seed-fake-tas674-in-m-${stamp}`);
   out.multiPhoto30 = await upload(multiToken, 30, `photo_${MULTI}_${stamp}.jpg`);
+  out.multiPhoto0 = await upload(multiToken, 0, `photo_${MULTI}_${stamp}.jpg`);
   // 2) No claims at all (the prod state of 897 users).
   await admin.auth().setCustomUserClaims(NOCLM, null);
   const noToken = await idTokenFor(key, await admin.auth().createCustomToken(NOCLM));
