@@ -178,7 +178,29 @@ async function check() {
   console.log(JSON.stringify(out, null, 1));
 }
 
+async function uploadPath(idToken, objectPath) {
+  const res = await fetch(`https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o?name=${encodeURIComponent(objectPath)}`, {
+    method: "POST", headers: {"Authorization": `Firebase ${idToken}`, "Content-Type": "image/jpeg"},
+    body: Buffer.from("tas674 fake image\n"),
+  });
+  return res.status;
+}
+
+// Storage-only probes for the compact-claims token (which rule part denies).
+async function probe() {
+  const key = apiKey();
+  const stamp = Date.now();
+  const login = await post("https://us-central1-tashil-dev.cloudfunctions.net/delegateLoginV2",
+    {data: {phone: MULTI_ID.phone, nationalId: MULTI_ID.nationalId, deviceId: "tas674-fake-device-0001"}});
+  const t = await idTokenFor(key, login.json.result.token);
+  const out = {};
+  out.leave30 = await uploadPath(t, `leave_attachments/${co(30)}/${MULTI}/leave_${stamp}.jpg`);
+  out.leave0 = await uploadPath(t, `leave_attachments/${co(0)}/${MULTI}/leave_${stamp}.jpg`);
+  out.perm30plain = await uploadPath(t, `organizations/${org(30)}/companies/${co(30)}/permissions/seed-fake-tas674-perm/photo_${stamp}.jpg`);
+  console.log(JSON.stringify(out));
+}
+
 const cmd = process.argv[2];
-({seed, check, strip}[cmd] || (async () => { console.error("usage: seed | check | strip"); process.exit(2); }))()
+({seed, check, strip, probe}[cmd] || (async () => { console.error("usage: seed | check | strip"); process.exit(2); }))()
   .then(() => process.exit(0))
   .catch((e) => { console.error("FAIL:", e && e.message); process.exit(1); });

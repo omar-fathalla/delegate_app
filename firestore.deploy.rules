@@ -2826,7 +2826,8 @@ match /billing_cycles/{runId} {
 allow read, write: if false;
 }
 match /delegate_memberships/{delegateId} {
-allow read, write: if false;
+allow get: if isDelegate() && delegateId == myDelegateId();
+allow list, write: if false;
 }
 match /{document=**} {
 allow read, write: if false;

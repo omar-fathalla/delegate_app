@@ -4347,9 +4347,13 @@ service cloud.firestore {
 
     // TAS-674: every chain / company / id of a delegate, written by
     // delegateLoginV2 and the claims backfill (Admin SDK). Rules read it with
-    // get() (membershipListHas); clients never read or write it.
+    // get() (membershipListHas). The delegate may get its own doc (its own
+    // chain list): storage.rules reads it with firestore.get(), and those
+    // cross-service reads go through these rules as the caller. No list, no
+    // write.
     match /delegate_memberships/{delegateId} {
-      allow read, write: if false;
+      allow get: if isDelegate() && delegateId == myDelegateId();
+      allow list, write: if false;
     }
 
     // ==================== DEFAULT DENY ====================

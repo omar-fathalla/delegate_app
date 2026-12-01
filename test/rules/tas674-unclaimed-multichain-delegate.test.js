@@ -220,9 +220,17 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
     test("STRANGER cannot read dA's log", () =>
       assertFails(getDoc(doc(fs("STRANGER"), "attendance_logs/seed-in"))));
 
-    test("delegate_memberships is server-only (no client read or write)", async () => {
-      for (const who of ["NOCLAIMS", "COMPACT", "STRANGER"]) {
+    test("delegate_memberships: the delegate gets its own doc only, nobody writes", async () => {
+      // storage.rules reads it with firestore.get() as the caller.
+      await assertSucceeds(getDoc(doc(fs("COMPACT"), "delegate_memberships/dA")));
+      await assertSucceeds(getDoc(doc(fs("COMPACT_DLG"), "delegate_memberships/dA")));
+      await assertFails(getDoc(doc(fs("COMPACT"), "delegate_memberships/dH")));
+      await assertFails(getDocs(collection(fs("COMPACT"), "delegate_memberships")));
+      await assertFails(getDoc(doc(fs("OTP_PENDING"), "delegate_memberships/dA")));
+      for (const who of ["NOCLAIMS", "STRANGER"]) {
         await assertFails(getDoc(doc(fs(who), "delegate_memberships/dA")));
+      }
+      for (const who of ["NOCLAIMS", "COMPACT", "STRANGER"]) {
         await assertFails(setDoc(doc(fs(who), "delegate_memberships/dA"), {orgIds: ["o-other"]}));
       }
     });
