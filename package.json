@@ -71,6 +71,7 @@
     "test:rules:tas309-310": "bash scripts/emulators_exec.sh --only firestore --project demo-tas309 \"node --test test/rules/tas309-310-requests-wallets.test.js\"",
     "test:rules:tas319": "bash scripts/emulators_exec.sh --only firestore --project demo-tas319 \"node --test test/rules/tas319-admin-web-writes.test.js\"",
     "test:rules:tas48": "bash scripts/emulators_exec.sh --only firestore --project demo-tas48 \"node --test test/rules/tas48-tracking-verified.test.js\"",
+    "test:rules:tas674": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas674 \"node --test test/rules/tas674-unclaimed-multichain-delegate.test.js\"",
     "test:rules:tas333": "bash scripts/emulators_exec.sh --only firestore --project demo-tas333 \"node --test test/rules/tas333-attendance-branch-chain.test.js\"",
     "test:rules:tas15-17": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas15-17 \"node --test test/rules/tas15-17-anon-signup-lockdown.test.js\"",
     "test:rules:tas87": "bash scripts/emulators_exec.sh --only firestore --project demo-tas87 \"node --test test/rules/tas87-delegate-stats.test.js\"",
@@ -103,7 +104,8 @@
     "test:rules:tas424-penalty": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas424 \"node --test functions/test/supervisor_penalty.emulator.test.js\"",
     "test:rules:tas365-penalty-rules": "bash scripts/emulators_exec.sh --only firestore --project demo-tas365-rules \"node --test test/rules/tas365-penalty-dispute.test.js\"",
     "test:rules:tas395-manual-attendance": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas395 \"node --test functions/test/hr_manual_attendance.emulator.test.js\"",
-    "test:rules:tas366-payroll": "bash scripts/emulators_exec.sh --only firestore --project demo-tas366-payroll \"node --test test/rules/tas366-payroll-config-read.test.js\""
+    "test:rules:tas366-payroll": "bash scripts/emulators_exec.sh --only firestore --project demo-tas366-payroll \"node --test test/rules/tas366-payroll-config-read.test.js\"",
+    "test:rules:tas680": "bash scripts/emulators_exec.sh --only firestore --project demo-tas680 \"node --test test/rules/tas680-org-admin-suspend.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

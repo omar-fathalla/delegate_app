@@ -99,6 +99,18 @@ export function isDelegateToken(token: Doc): boolean {
   return str((token || {}).role) === "delegate";
 }
 
+/**
+ * TAS-674: a delegate whose stored Auth user lost its claims (the set failed
+ * over Firebase's 1000-byte limit) gets ID tokens with no role at all. Such a
+ * token still acts as a delegate here, because every caller of this proves
+ * the delegate: the check-in needs the delegate doc under the chain and the
+ * check-out the record's owner. A token with any other role stays out.
+ */
+export function isDelegateOrUnclaimedToken(token: Doc): boolean {
+  const role = str((token || {}).role);
+  return role === "delegate" || role === "";
+}
+
 const ID_RE = /^[A-Za-z0-9_-]{6,128}$/;
 
 export interface CheckInInput {
@@ -298,6 +310,11 @@ export interface CheckInDecisionInput {
   token: Doc;
   /** organizations/{org}/companies/{co}/delegates/{delegateId}, or null. */
   membership: Doc;
+  /**
+   * TAS-674: delegate_memberships/{delegateId}.orgIds, the chains that no
+   * longer fit in the claims. Empty when the doc is missing.
+   */
+  chainOrgIds?: string[];
   /** The branch as stored (nested under its chain, then root), or null. */
   branch: Doc;
   /** The caller's latest attendance records (newest first). */
@@ -314,13 +331,20 @@ export interface CheckInAccepted {
 /** Every check a check-in must pass, in the order the app shows them. */
 export function decideCheckIn(x: CheckInDecisionInput): CheckInAccepted | Refusal {
   const {input} = x;
-  if (!isDelegateToken(x.token)) return refuse("not_delegate");
-  const orgs = tokenOrgIds(x.token);
-  if (!orgs.includes(input.organizationId) || !orgs.includes(input.branchOrganizationUID)) {
+  if (!isDelegateOrUnclaimedToken(x.token)) return refuse("not_delegate");
+  // TAS-674: the claims carry the primary chain (and the others only while
+  // they fit). The delegate doc under the requested chain proves that chain,
+  // and delegate_memberships lists the rest for the branch's chain.
+  const orgs = new Set(tokenOrgIds(x.token));
+  if (x.membership) orgs.add(input.organizationId);
+  for (const org of x.chainOrgIds || []) if (str(org)) orgs.add(str(org));
+  const status = str((x.membership || {}).status).toLowerCase();
+  if (!x.membership || ["deleted", "removed", "archived"].includes(status)) {
+    return tokenOrgIds(x.token).includes(input.organizationId) ? refuse("not_member") : refuse("branch_other_chain");
+  }
+  if (!orgs.has(input.organizationId) || !orgs.has(input.branchOrganizationUID)) {
     return refuse("branch_other_chain");
   }
-  const status = str((x.membership || {}).status).toLowerCase();
-  if (!x.membership || ["deleted", "removed", "archived"].includes(status)) return refuse("not_member");
 
   // One open session per delegate, whatever the day (a session older than
   // the auto-close window is a forgotten one: TAS-362 closes it).
@@ -415,7 +439,8 @@ export type CheckOutDecision =
 
 /** Ownership and state; the distance never refuses a check-out. */
 export function decideCheckOut(x: CheckOutDecisionInput): CheckOutDecision {
-  if (!isDelegateToken(x.token)) return refuse("not_delegate");
+  // TAS-674: ownership below proves the caller; a token with no claims is allowed.
+  if (!isDelegateOrUnclaimedToken(x.token)) return refuse("not_delegate");
   if (!x.record) return refuse("record_not_found");
   const r = x.record;
   if (str(r.type) && str(r.type) !== "check_in") return refuse("record_not_found");
