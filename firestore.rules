@@ -773,6 +773,27 @@ service cloud.firestore {
         && (n.size() < 8 || n[7].get('documentStatus', '').lower() != 'approved');
     }
 
+    // TAS-673: the live HR web marks the payment receipt 'approved' when the
+    // company pays (isDeductedFromCompany) and no file is uploaded. That one
+    // entry may be 'approved'; any other approved document is still refused.
+    function webCreateDocOk(x, ded) {
+      return x.get('documentStatus', '').lower() != 'approved'
+        || (ded && x.get('documentKey', '') == 'paymentReceipt'
+          && x.get('documentURL', '') == '');
+    }
+
+    function webCreateDocsNotApproved(n, ded) {
+      return n is list && n.size() <= 8
+        && (n.size() < 1 || webCreateDocOk(n[0], ded))
+        && (n.size() < 2 || webCreateDocOk(n[1], ded))
+        && (n.size() < 3 || webCreateDocOk(n[2], ded))
+        && (n.size() < 4 || webCreateDocOk(n[3], ded))
+        && (n.size() < 5 || webCreateDocOk(n[4], ded))
+        && (n.size() < 6 || webCreateDocOk(n[5], ded))
+        && (n.size() < 7 || webCreateDocOk(n[6], ded))
+        && (n.size() < 8 || webCreateDocOk(n[7], ded));
+    }
+
 
     // Single get() + scope gate for nested delegate placeholder creates.
     function nestedDelegateCreateOk(orgId, compId, delegateId) {
@@ -785,7 +806,8 @@ service cloud.firestore {
       let scopeOk = sa || r in techRoleList()
         || (r in orgAdminRoleList() && u.get('organizationUID', '') == orgId)
         || (r in companyPlaceholderCreateRoleList() && u.get('companyUID', '') == compId);
-      let pendingOk = stl == 'pending' && cheapCreateDocsNotApproved(n);
+      let pendingOk = stl == 'pending'
+        && webCreateDocsNotApproved(n, d.get('isDeductedFromCompany', false) == true);
       let pathDataOk = d.get('companyUID', '') == compId
         && d.get('organizationUID', '') == orgId;
       return pathDataOk && scopeOk && (
@@ -2284,6 +2306,12 @@ service cloud.firestore {
           // TAS-266: org-wide branches-marketing manager (no companyUID).
           || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
           || (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co)
+          // TAS-673 (temporary, user decision 2026-12-01): the live HR web
+          // checks a new delegate's national ID across the whole chain
+          // (collectionGroup delegates, organizationUID + nationalityID, no
+          // companyUID filter) before creating it. Company staff may read the
+          // chain's delegates (read only) until that check moves to a callable.
+          || (r in staffRoleListCompany() && org != '' && resource.data.organizationUID == org)
           || (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
       }
 
