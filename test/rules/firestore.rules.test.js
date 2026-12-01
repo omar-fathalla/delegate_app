@@ -237,13 +237,18 @@ describe("firestore tightened rules", () => {
     await assertFails(db.doc("organizations/o2").delete());
   });
 
-  test("company-admin can read own-chain delegates (TAS-673, temporary) and not another chain", async () => {
+  test("company-admin can read own-company delegates and not another company", async () => {
     const db = dbFor("comp");
     await assertSucceeds(db.doc("organizations/o1/companies/c1/delegates/del-1").get());
-    // TAS-673: the live HR web checks a national ID across the chain before
-    // creating a delegate, so company staff read the chain (read only).
-    await assertSucceeds(db.doc("organizations/o1/companies/c2/delegates/stranger").get());
+    // TAS-676: the temporary TAS-673 chain read is gone; the HR web checks
+    // national IDs with checkDelegateDuplicate on the server.
+    await assertFails(db.doc("organizations/o1/companies/c2/delegates/stranger").get());
     await assertFails(db.doc("organizations/o2/companies/c9/delegates/other").get());
+    // The old live-web query (chain + nationalityID, no companyUID) is refused.
+    await assertFails(db.collectionGroup("delegates")
+      .where("organizationUID", "==", "o1").where("nationalityID", "==", "29001010100022").get());
+    await assertSucceeds(db.collectionGroup("delegates")
+      .where("companyUID", "==", "c1").where("nationalityID", "==", "29001010100022").get());
   });
 
   test("staff token without a delegateId claim cannot read a delegate doc with no uid field", async () => {
@@ -265,14 +270,11 @@ describe("firestore tightened rules", () => {
       });
     });
     const companyAdmin = dbFor("comp"); // c1 admin, no delegateId claim
-    // TAS-673 (temporary): same chain is readable through the chain scope,
-    // never through ownsDelegateId.
-    await assertSucceeds(companyAdmin.doc("organizations/o1/companies/c2/delegates/no-uid").get());
+    await assertFails(companyAdmin.doc("organizations/o1/companies/c2/delegates/no-uid").get());
     // Own-company read still works via company scope, not ownsDelegateId.
     await assertSucceeds(companyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").get());
     const otherCompanyAdmin = dbFor("comp2");
-    await assertSucceeds(otherCompanyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").get());
-    // Read only: a sibling company admin still cannot write the doc.
+    await assertFails(otherCompanyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").get());
     await assertFails(otherCompanyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").update({status: "suspended"}));
   });
 

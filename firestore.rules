@@ -2280,12 +2280,9 @@ service cloud.firestore {
           // TAS-266: org-wide branches-marketing manager (no companyUID).
           || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
           || (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co)
-          // TAS-673 (temporary, user decision 2026-12-01): the live HR web
-          // checks a new delegate's national ID across the whole chain
-          // (collectionGroup delegates, organizationUID + nationalityID, no
-          // companyUID filter) before creating it. Company staff may read the
-          // chain's delegates (read only) until that check moves to a callable.
-          || (r in staffRoleListCompany() && org != '' && resource.data.organizationUID == org)
+          // TAS-676: no chain-wide read for company staff. The HR web checks a
+          // new delegate's national ID with checkDelegateDuplicate (server),
+          // which replaced the temporary TAS-673 chain read.
           || (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
       }
 
