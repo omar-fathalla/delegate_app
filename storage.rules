@@ -235,8 +235,26 @@ service firebase.storage {
         && (
           request.auth.token.get('companyId', '') == compId
           || compId in request.auth.token.get('companyIds', [])
-          || (storageDelegateOtpOk() && storageMembershipHas('companyIds', compId))
         );
+    }
+    // TAS-674: reads for a company the claims do not list (one Firestore read).
+    function delegateTokenReadsCompany(compId) {
+      return delegateTokenOwnsCompany(compId)
+        || (isDelegateToken() && compId != '' && storageDelegateOtpOk()
+          && storageMembershipHas('companyIds', compId));
+    }
+    // TAS-674: writes for a company the claims do not list. Storage rules
+    // allow two Firestore calls per request (exists() and get() count apart,
+    // also on the same doc; the emulator does not enforce it), so this is
+    // delegate_memberships + one get() of the primary delegate doc for the
+    // hold check (no exists(): login just used that doc; missing = denied).
+    function delegateTokenWritesCompanyViaMembership(compId) {
+      let orgId = request.auth.token.get('orgId', '');
+      let co = request.auth.token.get('companyId', '');
+      return isDelegateToken() && compId != '' && storageDelegateOtpOk()
+        && orgId != '' && co != ''
+        && storageMembershipHas('companyIds', compId)
+        && storageDelegateAccountWritable(orgId, co, storageMyDelegateId());
     }
     // Web ID-docs: registration-style company staff (admin / supervisor /
     // HR / org-admin) and global roles. Accountant and marketing stay out
@@ -466,7 +484,7 @@ service firebase.storage {
     match /organizations/{orgId}/companies/{compId}/permissions/{permissionId}/{photoId} {
       // TAS-332: delegate of the company first (no get), then company staff,
       // then anyone of the chain (captured_photos collection-group read).
-      allow read: if delegateTokenOwnsCompany(compId)
+      allow read: if delegateTokenReadsCompany(compId)
         || canAccessCompanyFiles(compId)
         || photoOrgMemberRead(orgId, compId);
       // Filename photo_{uid}_* is treated as owned by that uid so a
@@ -477,8 +495,8 @@ service firebase.storage {
       // request, and a chain outside the claims already needs two
       // (delegate_memberships + the delegate doc of callerDelegateMayWriteStorage).
       allow create, update: if (isDelegateToken()
-        ? (delegateTokenOwnsCompany(compId)
-          && callerDelegateMayWriteStorage()
+        ? (((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
+            || delegateTokenWritesCompanyViaMembership(compId))
           && !permissionPhotoNameOwnedByOther(photoId)
           && (resource == null || delegateOwnsPermissionPhoto(photoId)))
         : (canAccessCompanyFiles(compId)
@@ -487,8 +505,8 @@ service firebase.storage {
             && storageUnclaimedDelegateIn(orgId, compId))))
         && uploadOk(10, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream');
       allow delete: if isDelegateToken()
-        ? (delegateTokenOwnsCompany(compId)
-          && callerDelegateMayWriteStorage()
+        ? (((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
+            || delegateTokenWritesCompanyViaMembership(compId))
           && delegateOwnsPermissionPhoto(photoId))
         : canAccessCompanyFiles(compId);
     }
@@ -673,20 +691,20 @@ service firebase.storage {
       // claims), company staff incl. accountant / branches marketing
       // (canAccessCompanyFiles), and org admin / marketing of the chain.
       allow read: if isDelegateToken()
-        ? ((delegateTokenOwnsCompany(compId) && storageIsSelf(uid))
+        ? ((delegateTokenReadsCompany(compId) && storageIsSelf(uid))
           || delegateTokenIsDelegate(uid))
         : (canAccessCompanyFiles(compId) || leaveOrgStaffRead(compId));
       // TAS-674: a delegate token never reads users/{uid} (2 Firestore
       // reads per Storage request; see the permissions photos above).
       allow delete: if isDelegateToken()
-        ? (delegateTokenOwnsCompany(compId)
-          && storageIsSelf(uid)
-          && callerDelegateMayWriteStorage())
+        ? (storageIsSelf(uid)
+          && ((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
+            || delegateTokenWritesCompanyViaMembership(compId)))
         : canAccessWebIdDocs(compId);
       allow create, update: if (isDelegateToken()
-        ? (delegateTokenOwnsCompany(compId)
-          && storageIsSelf(uid)
-          && callerDelegateMayWriteStorage())
+        ? (storageIsSelf(uid)
+          && ((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
+            || delegateTokenWritesCompanyViaMembership(compId)))
         : canAccessWebIdDocs(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }

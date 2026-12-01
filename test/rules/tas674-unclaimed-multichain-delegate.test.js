@@ -51,6 +51,8 @@ const TOKENS = {
   STRANGER: {uid: "dZ", claims: {...CUSTOM}},
   OTHER: {uid: "dB", claims: {...CUSTOM}},
   OTP_PENDING: {uid: "dA", claims: {...COMPACT, otp_required: true, otp_verified: false}},
+  // Compact claims of a held delegate (primary doc suspended).
+  HELD: {uid: "dH", claims: {...COMPACT, delegateId: "dH", delegateIds: ["dH"]}},
 };
 
 // v1.14.2 checkIn payload (attendance_remote_data_source.dart:151-178).
@@ -97,6 +99,10 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
         });
       }
       await setDoc(doc(db, "delegate_memberships/dA"), {delegateIds: ["dA"], orgIds, companyIds});
+      await setDoc(doc(db, "delegate_memberships/dH"), {delegateIds: ["dH"], orgIds, companyIds});
+      await setDoc(doc(db, "organizations/o0/companies/c0/delegates/dH"), {
+        uid: "dH", role: "delegate", organizationUID: "o0", companyUID: "c0", status: "suspended",
+      });
       await setDoc(doc(db, "organizations/o1/companies/c1/delegates/dB"), {
         uid: "dB", role: "delegate", organizationUID: "o1", companyUID: "c1", status: "active",
       });
@@ -234,6 +240,13 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
 
     test("COMPACT: own leave attachment in a non-primary company (membership list)", () =>
       assertSucceeds(uploadBytes(ref(st("COMPACT"), `leave_attachments/${co(20)}/dA/leave.jpg`), png, IMG)));
+
+    test("HELD (compact claims, primary doc suspended): membership write denied", () =>
+      assertFails(uploadBytes(ref(st("HELD"),
+        `organizations/${org(12)}/companies/${co(12)}/permissions/perm-h/photo_dH_1.jpg`), png, IMG)));
+
+    test("HELD: leave attachment in a non-primary company denied", () =>
+      assertFails(uploadBytes(ref(st("HELD"), `leave_attachments/${co(20)}/dH/leave.jpg`), png, IMG)));
 
     test("STRANGER: permission photo denied", () =>
       assertFails(uploadBytes(ref(st("STRANGER"),
