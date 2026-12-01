@@ -16,6 +16,7 @@ const {doc, setDoc, updateDoc, writeBatch, increment, serverTimestamp} = require
 
 const ORG = "seed-fake-tas680-org";
 const OTHER = "seed-fake-tas680-org-b";
+const FREE = "seed-fake-tas680-free";
 const CO = "seed-fake-tas680-co";
 const STAFF = {firebase: {sign_in_provider: "password"}};
 
@@ -27,6 +28,7 @@ const users = {
   hr: {role: "hr", organizationUID: ORG, companyUID: CO},
   mk: {role: "marketing", organizationUID: ORG},
   sa: {role: "super-admin"},
+  oaFree: {role: "organization-admin", organizationUID: FREE},
 };
 
 const base = {
@@ -48,6 +50,9 @@ const docs = {
 let env;
 const as = (uid) => env.authenticatedContext(uid, STAFF).firestore();
 const path = (id) => `organizations/${ORG}/companies/${CO}/delegates/${id}`;
+const freePath = (id) => `organizations/${FREE}/companies/${CO}/delegates/${id}`;
+const activateFree = (db, id) => updateDoc(doc(db, freePath(id)), {status: "active", statusReason: "activate",
+  latestRequestId: null, pendingAction: null, updatedAt: serverTimestamp(), updatedBy: "x"});
 
 // The HR web's writes (tashil-web delegate-approval.service.ts).
 const activate = (db, id) => {
@@ -77,6 +82,13 @@ beforeEach(async () => {
     await setDoc(doc(db, `organizations/${ORG}`), {name: "org", fake: true});
     await setDoc(doc(db, `organizations/${ORG}/companies/${CO}`), {name: "co", organizationUID: ORG, fake: true});
     for (const [id, d] of Object.entries(docs)) await setDoc(doc(db, path(id)), d);
+    await setDoc(doc(db, "config/subscriptions"), {freeChainOrgUids: [FREE]});
+    await setDoc(doc(db, `organizations/${FREE}/companies/${CO}`), {name: "free co", organizationUID: FREE, fake: true});
+    const f = {...base, organizationUID: FREE};
+    await setDoc(doc(db, freePath("bcr")), {...f, status: "suspended", statusReason: "billing_cycle_reset"});
+    await setDoc(doc(db, freePath("bcrHold")), {...f, status: "suspended", statusReason: "billing_cycle_reset",
+      holds: {billing_cycle_reset: {at: 1}}});
+    await setDoc(doc(db, freePath("sub")), {...f, status: "suspended", statusReason: "subscription_expired"});
   });
 });
 
@@ -122,6 +134,22 @@ describe("chain admin (TAS-680)", () => {
   test("cannot act on another chain's delegate", async () => {
     await assertDeniedByRule(suspend(as("oaOther"), "act"));
     await assertDeniedByRule(updateDoc(doc(as("oaOther"), path("susp")), {status: "active"}));
+  });
+});
+
+describe("free base chain (fathalla market, user decision 2026-12-01)", () => {
+  test("its chain admin re-activates after a billing-cycle reset (free)", async () => {
+    await assertSucceeds(activateFree(as("oaFree"), "bcr"));
+    await assertSucceeds(activateFree(as("oaFree"), "bcrHold"));
+  });
+  test("but never a subscription_expired suspension", async () => {
+    await assertDeniedByRule(activateFree(as("oaFree"), "sub"));
+  });
+  test("a paid chain's admin still cannot lift billing_cycle_reset", async () => {
+    await assertDeniedByRule(activate(as("oa"), "bcr"));
+  });
+  test("another chain's admin cannot touch the free chain", async () => {
+    await assertDeniedByRule(activateFree(as("oa"), "bcr"));
   });
 });
 

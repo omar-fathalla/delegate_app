@@ -1352,8 +1352,21 @@ service cloud.firestore {
           'updatedAt', 'updatedBy'])
         && ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
           || (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
-            && (why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
-            && (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))));
+            && ((why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
+              && (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))
+              // User decision 2026-12-01: the free base chain (fathalla
+              // market, config/subscriptions.freeChainOrgUids) is never paid:
+              // its admin re-activates after the web's billing-cycle reset.
+              // Never a subscription_expired suspension, in any chain.
+              || (why0 == 'billing_cycle_reset'
+                && (!(holds is map) || holds.keys().hasOnly(['admin_suspend', 'billing_cycle_reset']))
+                && freeChainOrg(resource.data.get('organizationUID', ''))))));
+    }
+
+    function freeChainOrg(org) {
+      let cfg = /databases/$(database)/documents/config/subscriptions;
+      return org is string && org != '' && exists(cfg)
+        && org in get(cfg).data.get('freeChainOrgUids', []);
     }
 
 
