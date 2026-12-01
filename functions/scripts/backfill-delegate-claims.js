@@ -19,6 +19,7 @@
  *   npm run build   # loads lib/delegate_login_logic
  *   node scripts/backfill-delegate-claims.js --project tashil-dev                 # dry-run (default)
  *   node scripts/backfill-delegate-claims.js --project tashil-dev --apply
+ *   node scripts/backfill-delegate-claims.js --project tashil-dev --apply --uid <uid1,uid2>   # only these
  *   node scripts/backfill-delegate-claims.js --project tashil-dev --rollback <backup.json>
  *
  * --project is required: tashil-dev, demo-* (emulator) or production.
@@ -58,6 +59,8 @@ function parseArgs(argv) {
     force: argv.includes("--force"),
     out: get("--out") || path.join(os.homedir(), "tashil-delegate-claims-backfill"),
     quiet: argv.includes("--quiet"),
+    // Limit the run to these uids (comma list), e.g. one fake account on dev.
+    uids: (get("--uid") || "").split(",").map((v) => v.trim()).filter(Boolean),
   };
 }
 
@@ -132,7 +135,8 @@ async function run(argv, deps = {}) {
   const rows = delegateSnap.docs.map((d) => ({path: d.ref.path, id: d.id, data: d.data()}));
   const index = L.indexDelegateDocs(rows);
 
-  const users = await listAllUsers(admin);
+  let users = await listAllUsers(admin);
+  if (o.uids.length) users = users.filter((u) => o.uids.includes(u.uid));
   const candidates = users.filter((u) => index.byId.has(u.uid) || index.byDlgUid.has(u.uid));
   // users/{uid} role, for isStaffAccountRecord (same check as the login).
   const userDocRole = new Map();
