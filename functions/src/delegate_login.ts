@@ -5,8 +5,9 @@ import {moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
 import {
   DelegateCandidate,
   OTP_ENFORCEMENT_DOC,
-  applyOtpEnforcementClaims,
-  buildCustomClaimsForProfiles,
+  DELEGATE_MEMBERSHIPS_COLLECTION,
+  buildCompactDelegateClaims,
+  buildDelegateMembership,
   clearedRateLimit,
   createdAtMillis,
   decideDeviceBinding,
@@ -257,21 +258,55 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     );
   }
 
-  const baseClaims = buildCustomClaimsForProfiles(
+  const otpEnforcement = await readOtpEnforcementEnabled();
+  // TAS-674: compact claims that always fit Firebase's 1000-byte limit. The
+  // full chain list goes to delegate_memberships/{primaryId}, which rules
+  // read for a chain the claims do not list.
+  const fitted = buildCompactDelegateClaims(
     profiles,
     decision.primary,
     ids,
     deviceDecision.deviceId,
+    otpEnforcement,
   );
-  const otpEnforcement = await readOtpEnforcementEnabled();
-  const claims = applyOtpEnforcementClaims(baseClaims, otpEnforcement);
+  const claims = fitted.claims;
+  if (fitted.dropped.length > 0) {
+    console.warn("delegateLoginV2 claims trimmed", {
+      delegateId: decision.primary.id,
+      dropped: fitted.dropped,
+      bytes: fitted.bytes,
+      profiles: ids.length,
+    });
+  }
+  try {
+    await admin.firestore()
+      .collection(DELEGATE_MEMBERSHIPS_COLLECTION)
+      .doc(decision.primary.id)
+      .set({
+        ...buildDelegateMembership(profiles, ids),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        source: "delegateLoginV2",
+      });
+  } catch (error) {
+    console.error("delegateLoginV2 membership write failed", {
+      delegateId: decision.primary.id,
+      message: String((error as Error)?.message ?? error),
+    });
+  }
 
   try {
     // TAS-303: create the Auth user on the first login so the claims are
     // stored on it, not only in this session's custom token.
     await storeDelegateClaims(admin.auth(), uid, claims);
   } catch (error) {
-    console.error("delegateLoginV2 claims update failed", decision.primary.id);
+    // TAS-674: never silent. A failed set leaves the stored user without
+    // claims, and the next ID token refresh drops role/orgId/companyId.
+    console.error("delegateLoginV2 claims update failed", {
+      delegateId: decision.primary.id,
+      bytes: fitted.bytes,
+      code: String((error as {code?: unknown})?.code ?? ""),
+      message: String((error as Error)?.message ?? error),
+    });
   }
   // TAS-541: the OTP-linked phone follows the account this build uses, both
   // ways (dlg_ build after a legacy one, and an older build after dlg_).

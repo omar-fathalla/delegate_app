@@ -154,7 +154,27 @@ service firebase.storage {
       return isDelegateToken()
         && orgId != ''
         && (request.auth.token.get('orgId', '') == orgId
-          || (orgId in request.auth.token.get('orgIds', []) && storageDelegateOtpOk()));
+          || (orgId in request.auth.token.get('orgIds', []) && storageDelegateOtpOk())
+          || (storageDelegateOtpOk() && storageMembershipHas('orgIds', orgId)));
+    }
+    // TAS-674: claims cap at 1000 bytes, so a delegate in many chains has
+    // only its primary orgId/companyId there. delegateLoginV2 and the claims
+    // backfill write the full list to delegate_memberships/{delegateId}
+    // (firestore.rules membershipListHas). Read only after the claims said no.
+    function storageMembershipHas(key, value) {
+      return value != ''
+        && value in firestore.get(/databases/(default)/documents/delegate_memberships/$(storageMyDelegateId()))
+          .data.get(key, []);
+    }
+    // TAS-674: an ID token with no claims at all (the stored Auth user lost
+    // them when setCustomUserClaims failed). Its uid is the delegate doc id
+    // (legacy uid, v1.14.x); the delegate doc under the path's chain and
+    // company proves the membership. Any token with a role stays out.
+    function storageUnclaimedDelegateIn(orgId, compId) {
+      return isNonAnonymous()
+        && request.auth.token.get('role', '') == ''
+        && orgId != '' && compId != ''
+        && firestore.exists(storageDelegatePath(orgId, compId, request.auth.uid));
     }
     // captured_photos (collection group): orgScoped() / delegateInOrg() let
     // any staff or delegate of the chain read. The company must sit under
@@ -215,6 +235,7 @@ service firebase.storage {
         && (
           request.auth.token.get('companyId', '') == compId
           || compId in request.auth.token.get('companyIds', [])
+          || (storageDelegateOtpOk() && storageMembershipHas('companyIds', compId))
         );
     }
     // Web ID-docs: registration-style company staff (admin / supervisor /
@@ -450,11 +471,16 @@ service firebase.storage {
         || photoOrgMemberRead(orgId, compId);
       // Filename photo_{uid}_* is treated as owned by that uid so a
       // create-classified overwrite cannot steal a colleague's object.
+      // TAS-674: a delegate token with no claims may add a new photo for a
+      // company it belongs to (no overwrite).
       allow create, update: if (canAccessCompanyFiles(compId)
         || (delegateTokenOwnsCompany(compId)
           && callerDelegateMayWriteStorage()
           && !permissionPhotoNameOwnedByOther(photoId)
-          && (resource == null || delegateOwnsPermissionPhoto(photoId))))
+          && (resource == null || delegateOwnsPermissionPhoto(photoId)))
+        || (resource == null
+          && !permissionPhotoNameOwnedByOther(photoId)
+          && storageUnclaimedDelegateIn(orgId, compId)))
         && uploadOk(10, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream');
       allow delete: if canAccessCompanyFiles(compId)
         || (delegateTokenOwnsCompany(compId)

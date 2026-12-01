@@ -1027,3 +1027,76 @@ export function resolveUnbindRequests(input: {
   const write = pending ? "update" : fixed ? "create_random" : "create_fixed";
   return {approved, otherApprovedDeviceId: other ? other.requestedDeviceId.trim() : "", pending, write};
 }
+
+/**
+ * TAS-674: Firebase refuses custom claims whose JSON is over 1000 bytes. A
+ * delegate in many chains (39 on prod) overflowed it with orgIds/companyIds,
+ * setCustomUserClaims failed, and the stored user kept no claims at all (not
+ * even role), so every ID token after the first refresh had none. Keep a
+ * margin under the limit.
+ */
+export const DELEGATE_CLAIMS_MAX_BYTES = 900;
+
+/** Collection with the full chain list of a delegate (server-only). */
+export const DELEGATE_MEMBERSHIPS_COLLECTION = "delegate_memberships";
+
+/** Byte size Firebase checks: the JSON of the claims. */
+export function claimsByteSize(claims: Record<string, unknown>): number {
+  return Buffer.byteLength(JSON.stringify(claims), "utf8");
+}
+
+/**
+ * Drops the optional lists until the claims fit: orgIds, then companyIds,
+ * then delegateIds, then phones. role, delegateId, the primary orgId /
+ * companyId, deviceId and the otp_* flags always stay. Rules fall back to
+ * the delegate docs (organizations/{org}/companies/{co}/delegates/{id}) and
+ * to delegate_memberships/{delegateId} for a chain the claims do not list.
+ */
+export function fitDelegateClaims(
+  claims: Record<string, unknown>,
+  maxBytes: number = DELEGATE_CLAIMS_MAX_BYTES,
+): {claims: Record<string, unknown>; dropped: string[]; bytes: number} {
+  const next = {...claims};
+  const dropped: string[] = [];
+  for (const key of ["orgIds", "companyIds", "delegateIds", "phones"]) {
+    if (claimsByteSize(next) <= maxBytes) break;
+    if (Object.prototype.hasOwnProperty.call(next, key)) {
+      delete next[key];
+      dropped.push(key);
+    }
+  }
+  return {claims: next, dropped, bytes: claimsByteSize(next)};
+}
+
+/** delegate_memberships/{primaryId}: every chain / company / id of the login. */
+export function buildDelegateMembership(
+  profiles: DelegateCandidate[],
+  ids: string[],
+): {delegateIds: string[]; orgIds: string[]; companyIds: string[]} {
+  const uniq = (values: string[]) =>
+    Array.from(new Set(values.filter((value) => typeof value === "string" && value !== ""))).sort();
+  return {
+    delegateIds: uniq(ids),
+    orgIds: uniq(profiles.map((profile) => profile.orgId)),
+    companyIds: uniq(profiles.map((profile) => profile.companyId)),
+  };
+}
+
+/**
+ * The compact claims delegateLoginV2 stores and mints (and the backfill
+ * writes): the claims of every profile, OTP flags, then fitted under the
+ * limit.
+ */
+export function buildCompactDelegateClaims(
+  profiles: DelegateCandidate[],
+  primary: DelegateCandidate,
+  ids: string[],
+  deviceId: string | undefined,
+  otpEnforcement: boolean,
+): {claims: Record<string, unknown>; dropped: string[]; bytes: number} {
+  const full = applyOtpEnforcementClaims(
+    buildCustomClaimsForProfiles(profiles, primary, ids, deviceId),
+    otpEnforcement,
+  );
+  return fitDelegateClaims(full);
+}
