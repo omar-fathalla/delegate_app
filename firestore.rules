@@ -1328,7 +1328,24 @@ service cloud.firestore {
       // approval batches (techSignup skips this helper) or Admin SDK.
       let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
       return idClientLock
-        && ((!stCh && !actCh) || (globalStaff && (stCh || actCh)));
+        && ((!stCh && !actCh) || (globalStaff && (stCh || actCh))
+          || (!actCh && orgAdminStatusFlipOk(r)));
+    }
+
+    // TAS-680 (user decision 2026-12-01): the chain admin suspends and
+    // re-activates delegates of its own chain (scope: staffManagesDelegate,
+    // users.organizationUID in the path's orgId). Only active <-> suspended,
+    // never isActive, pending or deleted. A subscription suspension
+    // (statusReason or holds subscription_expired) is lifted by payment or
+    // global staff only (TAS-441).
+    function orgAdminStatusFlipOk(r) {
+      let st0 = delegateStatusLower(resource.data.get('status', ''));
+      let st1 = delegateStatusLower(request.resource.data.get('status', ''));
+      let holds = resource.data.get('holds', {});
+      return r in orgAdminRoleList()
+        && st0 in ['active', 'suspended'] && st1 in ['active', 'suspended']
+        && resource.data.get('statusReason', '') != 'subscription_expired'
+        && !(holds is map && holds.keys().hasAny(['subscription_expired']));
     }
 
 
