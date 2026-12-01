@@ -8,17 +8,13 @@ import {
   DELEGATE_MEMBERSHIPS_COLLECTION,
   buildCompactDelegateClaims,
   buildDelegateMembership,
+  candidateFromDelegateDoc,
   clearedRateLimit,
   createdAtMillis,
   decideDeviceBinding,
   evaluateCandidates,
-  extractNationalId,
-  extractPhone,
-  idsFromDelegatePath,
   lockStatus,
-  nationalIdsMatch,
   normalizeNationalId,
-  normalizePhone,
   DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
   optionalDeviceLabel,
   parseOtpEnforcementEnabled,
@@ -768,34 +764,14 @@ async function findCandidates(
   for (const doc of docs) {
     if (seen.has(doc.ref.path)) continue;
     seen.add(doc.ref.path);
-    const data = doc.data() as Record<string, unknown>;
-    const storedPhone = normalizePhone(extractPhone(data));
-    const nationalIdMatches = nationalIdsMatch(extractNationalId(data), nationalId);
-    if (!nationalIdMatches && storedPhone !== phone) continue;
-
-    const pathIds = idsFromDelegatePath(doc.ref.path);
-    const companyId = pathIds.companyId || readString(data, ["companyUID", "companyId", "company_id"]);
-    const orgId = pathIds.orgId || readString(data, ["organizationUID", "organizationId", "orgId", "organization_id"]);
-
-    candidates.push({
-      id: doc.id,
-      status: data.status,
-      statusReason: readString(data, ["statusReason", "status_reason"]),
-      holds: data.holds,
-      companyId,
-      orgId,
-      phone: storedPhone,
-      path: doc.ref.path,
-      boundDeviceId: readString(data, ["boundDeviceId"]),
-      boundDeviceModel: readString(data, ["boundDeviceModel"]),
-      fullName: readString(data, ["fullName", "name"]),
-      supervisorName: readString(data, ["supervisorName"]),
-      supervisorPhone: readString(data, ["supervisorPhone"]),
-      hasIdentity: hasDelegateIdentity(data),
-      createdAtMillis: createdAtMillis(data.createdAt ?? data.hiredAt ?? data.startDate),
-      nationalIdMatches,
-      phoneMatchesLogin: storedPhone === phone,
-    });
+    // TAS-674: shared with scripts/backfill-delegate-claims.js.
+    const candidate = candidateFromDelegateDoc(
+      doc.ref.path,
+      doc.id,
+      doc.data() as Record<string, unknown>,
+      {phone, nationalId},
+    );
+    if (candidate) candidates.push(candidate);
   }
 
   return candidates;

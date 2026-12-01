@@ -1,5 +1,5 @@
 import * as crypto from "crypto";
-import {isDeletedDelegateStatus} from "./delegate_identity";
+import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 import {
   canonicalStatus,
   inferHoldsFromStatusReason,
@@ -1099,4 +1099,150 @@ export function buildCompactDelegateClaims(
     otpEnforcement,
   );
   return fitDelegateClaims(full);
+}
+
+/**
+ * One delegate doc as a login candidate for {phone, nationalId}, or null when
+ * neither the national ID nor the phone matches. delegateLoginV2's lookup and
+ * the TAS-674 claims backfill both use this, so they decide the same way.
+ */
+export function candidateFromDelegateDoc(
+  path: string,
+  id: string,
+  data: Record<string, unknown>,
+  login: {phone: string; nationalId: string},
+): DelegateCandidate | null {
+  const storedPhone = normalizePhone(extractPhone(data));
+  const nationalIdMatches = nationalIdsMatch(extractNationalId(data), login.nationalId);
+  if (!nationalIdMatches && storedPhone !== login.phone) return null;
+  const pathIds = idsFromDelegatePath(path);
+  const companyId = pathIds.companyId || readString(data, ["companyUID", "companyId", "company_id"]);
+  const orgId = pathIds.orgId || readString(data, ["organizationUID", "organizationId", "orgId", "organization_id"]);
+  return {
+    id,
+    status: data.status,
+    statusReason: readString(data, ["statusReason", "status_reason"]),
+    holds: data.holds,
+    companyId,
+    orgId,
+    phone: storedPhone,
+    path,
+    boundDeviceId: readString(data, ["boundDeviceId"]),
+    boundDeviceModel: readString(data, ["boundDeviceModel"]),
+    fullName: readString(data, ["fullName", "name"]),
+    supervisorName: readString(data, ["supervisorName"]),
+    supervisorPhone: readString(data, ["supervisorPhone"]),
+    hasIdentity: hasDelegateIdentity(data),
+    createdAtMillis: createdAtMillis(data.createdAt ?? data.hiredAt ?? data.startDate),
+    nationalIdMatches,
+    phoneMatchesLogin: storedPhone === login.phone,
+  };
+}
+
+/** A nested delegate doc (organizations/{org}/companies/{co}/delegates/{id}). */
+export interface DelegateDocRow {
+  path: string;
+  id: string;
+  data: Record<string, unknown>;
+}
+
+/** In-memory index of every nested delegate doc, for the claims backfill. */
+export interface DelegateDocIndex {
+  byId: Map<string, DelegateDocRow[]>;
+  byPhone: Map<string, DelegateDocRow[]>;
+  byNationalId: Map<string, DelegateDocRow[]>;
+  /** dlg_<sha256(docId)> -> docId (TAS-541 uid scheme). */
+  byDlgUid: Map<string, string>;
+}
+
+function pushTo(map: Map<string, DelegateDocRow[]>, key: string, row: DelegateDocRow): void {
+  if (!key) return;
+  const list = map.get(key);
+  if (list) list.push(row); else map.set(key, [row]);
+}
+
+export function indexDelegateDocs(rows: DelegateDocRow[]): DelegateDocIndex {
+  const index: DelegateDocIndex = {byId: new Map(), byPhone: new Map(), byNationalId: new Map(), byDlgUid: new Map()};
+  for (const row of rows) {
+    if (row.path.split("/").length !== 6) continue;
+    pushTo(index.byId, row.id, row);
+    pushTo(index.byPhone, normalizePhone(extractPhone(row.data)), row);
+    pushTo(index.byNationalId, normalizeNationalId(extractNationalId(row.data)), row);
+    if (!index.byDlgUid.has(row.id)) {
+      index.byDlgUid.set(delegateAuthUid(row.id, DLG_UID_SCHEME), row.id);
+    }
+  }
+  return index;
+}
+
+export type BackfillPlan =
+  | {action: "set"; delegateId: string; claims: Record<string, unknown>; dropped: string[]; bytes: number;
+     membership: {delegateIds: string[]; orgIds: string[]; companyIds: string[]}}
+  | {action: "skip"; reason: string};
+
+/**
+ * TAS-674: the compact claims delegateLoginV2 would store for this Auth user,
+ * decided from the delegate docs alone (no login request). The person's
+ * phone and national ID come from the delegate doc the uid names; the
+ * candidates, decision, dropped ids and claims follow the login. Differences
+ * on purpose: no device binding (deviceId is left out; no rule reads it), no
+ * OTP flags (these sessions are already signed in; otp_required would lock
+ * them out until an OTP the app never asks for), and an account whose claims
+ * already carry a role is left alone.
+ */
+export function planDelegateClaimsBackfill(input: {
+  uid: string;
+  claims: Record<string, unknown> | null | undefined;
+  disabled?: boolean;
+  isStaff: boolean;
+  index: DelegateDocIndex;
+}): BackfillPlan {
+  const {uid, index} = input;
+  const existingRole = input.claims && typeof input.claims.role === "string" ? input.claims.role : "";
+  if (existingRole) return {action: "skip", reason: "has_role_claim"};
+  if (input.disabled) return {action: "skip", reason: "disabled"};
+  const docId = index.byId.has(uid) ? uid : (index.byDlgUid.get(uid) || "");
+  if (!docId) return {action: "skip", reason: "not_delegate"};
+  if (input.isStaff) return {action: "skip", reason: "staff_account"};
+  const own = index.byId.get(docId) || [];
+  const anchor = own.find((row) => !isDeletedDelegateStatus(row.data.status)) || own[0];
+  if (!anchor) return {action: "skip", reason: "not_delegate"};
+  const phone = normalizePhone(extractPhone(anchor.data));
+  const nationalId = normalizeNationalId(extractNationalId(anchor.data));
+  if (!phone && !nationalId) return {action: "skip", reason: "no_identity"};
+  const login = {phone, nationalId};
+
+  const rows = new Map<string, DelegateDocRow>();
+  for (const variant of phone ? phoneQueryVariants(phone) : []) {
+    for (const row of index.byPhone.get(normalizePhone(variant)) || []) rows.set(row.path, row);
+  }
+  for (const row of (nationalId ? index.byNationalId.get(nationalId) : undefined) || []) rows.set(row.path, row);
+  const candidates: DelegateCandidate[] = [];
+  for (const row of rows.values()) {
+    const candidate = candidateFromDelegateDoc(row.path, row.id, row.data, login);
+    if (candidate) candidates.push(candidate);
+  }
+  const decision = evaluateCandidates(candidates);
+  if (decision.outcome !== "ok") return {action: "skip", reason: `login_${decision.outcome}`};
+  // The login mints for the primary doc id; another id's Auth user is stale.
+  if (decision.primary.id !== docId) return {action: "skip", reason: "not_primary"};
+
+  const others: Array<{id: string; path: string; data: Record<string, unknown>}> = [];
+  for (const id of decision.ids) {
+    for (const row of index.byId.get(id) || []) others.push(row);
+  }
+  const ownPaths = new Set(candidates.map((c) => c.path).filter((p): p is string => !!p));
+  const colliding = collidingDelegateIds(decision.ids, others, ownPaths, login);
+  if (colliding.indexOf(decision.primary.id) !== -1) return {action: "skip", reason: "id_collision"};
+  const ids = decision.ids.filter((id) => colliding.indexOf(id) === -1);
+  const profiles = candidates.filter((candidate) => ids.indexOf(candidate.id) !== -1);
+  const fitted = buildCompactDelegateClaims(profiles, decision.primary, ids, undefined, false);
+  return {
+    action: "set",
+    delegateId: decision.primary.id,
+    claims: fitted.claims,
+    dropped: fitted.dropped,
+    bytes: fitted.bytes,
+    membership: buildDelegateMembership(profiles, ids),
+  };
 }

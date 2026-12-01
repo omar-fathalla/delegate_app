@@ -161,11 +161,24 @@ return signedIn() ? stringOr(userDataRaw().get('organizationUID', ''), rawClaim(
 function callerCompany() {
 return signedIn() ? stringOr(userDataRaw().get('companyUID', ''), rawClaim('companyId')) : '';
 }
+function membershipListHas(key, value) {
+return value is string && value != ''
+&& value in get(/databases/$(database)/documents/delegate_memberships/$(myDelegateId())).data.get(key, []);
+}
 function delegateInOrg(orgId) {
-return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId));
+return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
+|| membershipListHas('orgIds', orgId));
 }
 function delegateInCompany(compId) {
-return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId));
+return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
+|| membershipListHas('companyIds', compId));
+}
+function delegateDocIn(orgId, compId) {
+return orgId is string && orgId != '' && compId is string && compId != ''
+&& exists(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/delegates/$(myDelegateId()));
+}
+function unclaimedDelegateIn(orgId, compId) {
+return signedIn() && rawClaim('role') == '' && delegateOtpOk() && delegateDocIn(orgId, compId);
 }
 function staffToken() {
 return request.auth != null && request.auth.token.get('role', '') != 'delegate';
@@ -1717,14 +1730,19 @@ let d = request.resource.data;
 return signedIn() && !d.keys().hasAny(attendanceServerKeys()) && (attendanceOwns(d)
 ? attendanceOwnCreateOk()
 && (staffToken()
-? staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
-: delegateInOrg(attendanceOrgOf(d))
+? (unclaimedDelegateIn(attendanceOrgOf(d), attendanceCoOf(d))
+&& attendanceBranchOrgOk(d))
+|| staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
+: isDelegate()
+&& (delegateDocIn(attendanceOrgOf(d), attendanceCoOf(d)) || delegateInOrg(attendanceOrgOf(d)))
 && attendanceBranchOrgOk(d))
 : staffToken() && staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true));
 }
 function attendanceBranchOrgOk(d) {
 return !d.keys().hasAny(['branchOrganizationUID'])
-|| delegateInOrg(d.branchOrganizationUID);
+|| d.branchOrganizationUID == attendanceOrgOf(d)
+|| delegateInOrg(d.branchOrganizationUID)
+|| (rawClaim('role') == '' && membershipListHas('orgIds', d.branchOrganizationUID));
 }
 function canUpdateAttendance() {
 let d = request.resource.data;
@@ -2805,6 +2823,9 @@ allow create, update: if signedIn()
 allow delete: if false;
 }
 match /billing_cycles/{runId} {
+allow read, write: if false;
+}
+match /delegate_memberships/{delegateId} {
 allow read, write: if false;
 }
 match /{document=**} {
