@@ -227,9 +227,10 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
       await assertFails(getDoc(doc(fs("COMPACT"), "delegate_memberships/dH")));
       await assertFails(getDocs(collection(fs("COMPACT"), "delegate_memberships")));
       await assertFails(getDoc(doc(fs("OTP_PENDING"), "delegate_memberships/dA")));
-      for (const who of ["NOCLAIMS", "STRANGER"]) {
-        await assertFails(getDoc(doc(fs(who), "delegate_memberships/dA")));
-      }
+      // Legacy uid == doc id: its own list (no other doc).
+      await assertSucceeds(getDoc(doc(fs("NOCLAIMS"), "delegate_memberships/dA")));
+      await assertFails(getDoc(doc(fs("STRANGER"), "delegate_memberships/dA")));
+      await assertFails(getDoc(doc(fs("OTHER"), "delegate_memberships/dA")));
       for (const who of ["NOCLAIMS", "COMPACT", "STRANGER"]) {
         await assertFails(setDoc(doc(fs(who), "delegate_memberships/dA"), {orgIds: ["o-other"]}));
       }
@@ -249,9 +250,16 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
     test("COMPACT: own leave attachment in a non-primary company (membership list)", () =>
       assertSucceeds(uploadBytes(ref(st("COMPACT"), `leave_attachments/${co(20)}/dA/leave.jpg`), png, IMG)));
 
-    test("HELD (compact claims, primary doc suspended): membership write denied", () =>
-      assertFails(uploadBytes(ref(st("HELD"),
-        `organizations/${org(12)}/companies/${co(12)}/permissions/perm-h/photo_dH_1.jpg`), png, IMG)));
+    test("HELD (compact claims, primary doc suspended): leave write via membership denied", () =>
+      assertFails(uploadBytes(ref(st("HELD"), `leave_attachments/${co(12)}/dH/leave.jpg`), png, IMG)));
+
+    test("COMPACT: permission photo in o12/c12 is refused when that chain's copy is suspended", async () => {
+      await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(),
+        `organizations/${org(13)}/companies/${co(13)}/delegates/dA`),
+      {uid: "dA", role: "delegate", organizationUID: org(13), companyUID: co(13), status: "suspended"}));
+      await assertFails(uploadBytes(ref(st("COMPACT"),
+        `organizations/${org(13)}/companies/${co(13)}/permissions/perm-s13/photo_dA_1.jpg`), png, IMG));
+    });
 
     test("HELD: leave attachment in a non-primary company denied", () =>
       assertFails(uploadBytes(ref(st("HELD"), `leave_attachments/${co(20)}/dH/leave.jpg`), png, IMG)));

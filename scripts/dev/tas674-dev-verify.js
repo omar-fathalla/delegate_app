@@ -194,6 +194,9 @@ async function probe() {
     {data: {phone: MULTI_ID.phone, nationalId: MULTI_ID.nationalId, deviceId: "tas674-fake-device-0001"}});
   const t = await idTokenFor(key, login.json.result.token);
   const out = {};
+  const g = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/delegate_memberships/${MULTI}`,
+    {headers: {Authorization: `Bearer ${t}`}});
+  out.membershipGet = g.status;
   out.leave30 = await uploadPath(t, `leave_attachments/${co(30)}/${MULTI}/leave_${stamp}.jpg`);
   out.leave0 = await uploadPath(t, `leave_attachments/${co(0)}/${MULTI}/leave_${stamp}.jpg`);
   out.perm30plain = await uploadPath(t, `organizations/${org(30)}/companies/${co(30)}/permissions/seed-fake-tas674-perm/photo_${stamp}.jpg`);

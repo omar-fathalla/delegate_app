@@ -248,6 +248,14 @@ service firebase.storage {
     // also on the same doc; the emulator does not enforce it), so this is
     // delegate_memberships + one get() of the primary delegate doc for the
     // hold check (no exists(): login just used that doc; missing = denied).
+    // TAS-674: permission photos name the chain and company in the path, so a
+    // company outside the claims is proven by that chain's delegate doc (one
+    // get(): membership and the hold check of that copy). Proven on
+    // tashil-dev, where the delegate_memberships read from Storage was denied.
+    function delegateTokenWritesInChainDoc(orgId, compId) {
+      return isDelegateToken() && orgId != '' && compId != '' && storageDelegateOtpOk()
+        && storageDelegateAccountWritable(orgId, compId, storageMyDelegateId());
+    }
     function delegateTokenWritesCompanyViaMembership(compId) {
       let orgId = request.auth.token.get('orgId', '');
       let co = request.auth.token.get('companyId', '');
@@ -496,7 +504,7 @@ service firebase.storage {
       // (delegate_memberships + the delegate doc of callerDelegateMayWriteStorage).
       allow create, update: if (isDelegateToken()
         ? (((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
-            || delegateTokenWritesCompanyViaMembership(compId))
+            || delegateTokenWritesInChainDoc(orgId, compId))
           && !permissionPhotoNameOwnedByOther(photoId)
           && (resource == null || delegateOwnsPermissionPhoto(photoId)))
         : (canAccessCompanyFiles(compId)
@@ -506,7 +514,7 @@ service firebase.storage {
         && uploadOk(10, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream');
       allow delete: if isDelegateToken()
         ? (((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
-            || delegateTokenWritesCompanyViaMembership(compId))
+            || delegateTokenWritesInChainDoc(orgId, compId))
           && delegateOwnsPermissionPhoto(photoId))
         : canAccessCompanyFiles(compId);
     }
