@@ -40,6 +40,9 @@ const docs = {
   subHold: {...base, status: "suspended", statusReason: "suspend", holds: {subscription_expired: {at: 1}}},
   adminHold: {...base, status: "suspended", statusReason: "suspend", holds: {admin_suspend: {at: 1}}},
   pend: {...base, status: "pending"},
+  bcr: {...base, status: "suspended", statusReason: "billing_cycle_reset"},
+  subCase: {...base, status: "suspended", statusReason: "Subscription-Expired"},
+  bcrHold: {...base, status: "suspended", statusReason: "suspend", holds: {billing_cycle_reset: {at: 1}}},
 };
 
 let env;
@@ -95,6 +98,17 @@ describe("chain admin (TAS-680)", () => {
   test("cannot lift a subscription suspension (holds)", async () => {
     await assertDeniedByRule(activate(as("oa"), "subHold"));
   });
+  test("cannot lift billing_cycle_reset or another spelling of subscription_expired", async () => {
+    await assertDeniedByRule(activate(as("oa"), "bcr"));
+    await assertDeniedByRule(activate(as("oa"), "subCase"));
+    await assertDeniedByRule(activate(as("oa"), "bcrHold"));
+  });
+  test("only the web's keys and reasons", async () => {
+    await assertDeniedByRule(updateDoc(doc(as("oa"), path("susp")), {status: "active", statusReason: "activate", notes: "x"}));
+    await assertDeniedByRule(updateDoc(doc(as("oa"), path("susp")), {status: "active", statusReason: "other"}));
+    await assertDeniedByRule(updateDoc(doc(as("oa"), path("act")), {status: "suspended", statusReason: "subscription_expired"}));
+    await assertDeniedByRule(updateDoc(doc(as("oa"), path("susp")), {status: "active", statusReason: "activate", holds: {}}));
+  });
   test("cannot move a delegate to pending, or a pending one to active", async () => {
     await assertDeniedByRule(updateDoc(doc(as("oa"), path("act")), {status: "pending"}));
     await assertDeniedByRule(updateDoc(doc(as("oa"), path("pend")), {status: "active"}));
@@ -103,7 +117,7 @@ describe("chain admin (TAS-680)", () => {
     await assertDeniedByRule(updateDoc(doc(as("oa"), path("act")), {isActive: false}));
   });
   test("cannot touch the national ID while activating", async () => {
-    await assertDeniedByRule(updateDoc(doc(as("oa"), path("susp")), {status: "active", nationalityID: "1"}));
+    await assertDeniedByRule(updateDoc(doc(as("oa"), path("susp")), {status: "active", statusReason: "activate", nationalityID: "1"}));
   });
   test("cannot act on another chain's delegate", async () => {
     await assertDeniedByRule(suspend(as("oaOther"), "act"));

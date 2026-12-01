@@ -824,12 +824,17 @@ return idClientLock
 }
 function orgAdminStatusFlipOk(r) {
 let st0 = delegateStatusLower(resource.data.get('status', ''));
-let st1 = delegateStatusLower(request.resource.data.get('status', ''));
+let st1 = request.resource.data.get('status', '');
+let why1 = request.resource.data.get('statusReason', '');
+let why0 = resource.data.get('statusReason', '');
 let holds = resource.data.get('holds', {});
 return r in orgAdminRoleList()
-&& st0 in ['active', 'suspended'] && st1 in ['active', 'suspended']
-&& resource.data.get('statusReason', '') != 'subscription_expired'
-&& !(holds is map && holds.keys().hasAny(['subscription_expired']));
+&& changedKeys().hasOnly(['status', 'statusReason', 'latestRequestId', 'pendingAction',
+'updatedAt', 'updatedBy'])
+&& ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
+|| (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
+&& (why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
+&& (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))));
 }
 function orgOf(u) {
 let o = u.get('organizationUID', '');
