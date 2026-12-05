@@ -4,7 +4,7 @@ import {normalizePhone} from "./delegate_login_logic";
 import {
   Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail,
   normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
-  inviteScope,
+  inviteScope, isOrphanInviteAccount,
 } from "./staff_accounts_logic";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
 import {takeStaffRate as takeRate} from "./staff_rate";
@@ -284,7 +284,8 @@ export const claimInvite = functions.region("us-central1")
  * with the password and calls claimInvite as before. No sign-in needed;
  * App Check is enforced and each invite id is rate limited.
  * Returns {created: true} for a new account, {created: false} when the
- * email already has an account (the page then signs in with it).
+ * email already has an account (the page then signs in with it). An orphan
+ * account (no role, no profile) gets the typed password first (TAS-686).
  */
 export const registerInvitedAdmin = functions.region("us-central1")
   .runWith({...opts, enforceAppCheck: true})
@@ -323,7 +324,27 @@ export const registerInvitedAdmin = functions.region("us-central1")
       return {created: true};
     } catch (e) {
       const code = (e as {code?: string})?.code ?? "";
-      if (code === "auth/email-already-exists") return {created: false};
+      if (code === "auth/email-already-exists") {
+        // TAS-686: an account the old browser sign-up created whose claim then
+        // failed has no role and no profile. Give it the typed password so the
+        // page can sign in and claim; any other account is left as it is.
+        const existing = await admin.auth().getUserByEmail(email);
+        const profile = await admin.firestore().collection("users").doc(existing.uid).get();
+        if (isOrphanInviteAccount({
+          customClaims: existing.customClaims ?? null,
+          providerIds: existing.providerData.map((x) => x.providerId),
+          disabled: existing.disabled,
+          hasProfile: profile.exists,
+        })) {
+          await admin.auth().updateUser(existing.uid, {
+            password: p.password as string,
+            ...(displayName ? {displayName} : {}),
+          });
+          console.info("registerInvitedAdmin: orphan account reset for invite", {inviteId, uid: existing.uid});
+          return {created: false, reset: true};
+        }
+        return {created: false};
+      }
       if (code === "auth/invalid-password") fail("invalid-argument", "weak_password");
       throw e;
     }
