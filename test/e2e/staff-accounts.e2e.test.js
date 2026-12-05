@@ -135,17 +135,27 @@ test("registerInvitedAdmin (TAS-17): creates the invite's own account server-sid
   // No role, no claims, no users doc: claimInvite still does that part.
   assert.equal(u.customClaims, undefined);
   assert.equal((await db.doc(`users/${u.uid}`).get()).exists, false);
-  // Existing account: untouched (no password change), page signs in instead.
-  const before = (await admin.auth().getUser(u.uid)).tokensValidAfterTime;
-  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r1", password: "Other-pass-1"}, anon), {created: false});
-  assert.equal((await admin.auth().getUser(u.uid)).tokensValidAfterTime, before);
+  // TAS-686: an orphan account (password only, no claims, no users doc) is
+  // deleted and made again under a new uid, so no old session keeps working.
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r1", password: "Other-pass-1"}, anon),
+    {created: true, replaced: true});
+  await assert.rejects(admin.auth().getUser(u.uid));
+  const fresh = await admin.auth().getUserByEmail("reg.admin@e.com");
+  assert.notEqual(fresh.uid, u.uid);
+  // An account that already has claims (claimInvite ran): untouched, page signs in instead.
+  await admin.auth().setCustomUserClaims(fresh.uid, {role: "company-admin", orgId: "o1", companyId: "c1"});
+  const before = (await admin.auth().getUser(fresh.uid)).tokensValidAfterTime;
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r1", password: "Third-pass-1"}, anon), {created: false});
+  const after = await admin.auth().getUser(fresh.uid);
+  assert.equal(after.tokensValidAfterTime, before);
+  assert.equal(after.customClaims.role, "company-admin");
   // Invite state and input checks.
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "r2", password: "Passw0rd!x"}, anon)), "invite_already_claimed");
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "r3", password: "Passw0rd!x"}, anon)), "invite_expired");
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "nope", password: "Passw0rd!x"}, anon)), "invite_not_found");
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "r1", password: "short"}, anon)), "weak_password");
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "a/b", password: "Passw0rd!x"}, anon)), "invalid_input");
-  // Rate limit per invite id (5/hour; r1 has used 3: two calls + weak password).
+  // Rate limit per invite id (5/hour; r1 has used 4: three calls + weak password).
   const seen = [];
   for (let i = 0; i < 3; i++) seen.push(await code(fn.registerInvitedAdmin.run({inviteId: "r1", password: "Passw0rd!x"}, anon)));
   assert.equal(seen[seen.length - 1], "rate_limited");
