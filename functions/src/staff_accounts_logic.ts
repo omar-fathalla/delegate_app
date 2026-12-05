@@ -201,7 +201,7 @@ export const INVITE_PASSWORD_MAX = 128;
  * closed for browsers. Same invite checks as decideClaim, minus the email
  * match: the account is created for the invite's own email and nothing
  * else. An existing account is never touched, except an orphan left by a
- * failed claim (TAS-686, isOrphanInviteAccount).
+ * failed claim, which is replaced (TAS-686, isOrphanInviteAccount).
  */
 export function decideInviteRegistration(
   invite: InviteData | undefined,
@@ -229,9 +229,9 @@ export function decideInviteRegistration(
 /**
  * TAS-686: an Auth account left behind by a failed invite claim: it has
  * only a password sign-in (the old browser sign-up), no role claims and no users/{uid}
- * profile, and is not disabled. registerInvitedAdmin may set the typed
- * password on such an account for a valid pending invite of the same email,
- * so the invitee can finish instead of being stuck on "email already
+ * profile, and is not disabled. registerInvitedAdmin replaces such an
+ * account (delete, then create with a new uid) for a valid pending invite of
+ * the same email, so the invitee can finish instead of being stuck on "email already
  * registered". Any account with a role, a profile, another provider (phone,
  * Google) or disabled is never touched.
  */
