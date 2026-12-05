@@ -91,6 +91,8 @@ test("kill switch: disabled by default", async () => {
 
 test("claimInvite: the invite link proves the email (TAS-68); claims once", async () => {
   const exp = admin.firestore.Timestamp.fromMillis(Date.now() + 86400000);
+  // TAS-686: claimInvite checks the caller's account still exists.
+  for (const uid of ["u1", "u2", "u3"]) await admin.auth().createUser({uid});
   await db.doc("invites/i1").set({email: "inv@e.com", roleToAssign: "company-admin", organizationId: "o1",
     companyId: "c1", companyName: "C", status: "pending", expiresAt: exp, invitedByUid: "sa"});
   // TAS-68: finish-signup signs up with a password, so the email is not verified yet.
@@ -149,6 +151,17 @@ test("registerInvitedAdmin (TAS-17): creates the invite's own account server-sid
   const after = await admin.auth().getUser(fresh.uid);
   assert.equal(after.tokensValidAfterTime, before);
   assert.equal(after.customClaims.role, "company-admin");
+  // An account with a users doc is never replaced, even with no claims.
+  await db.doc("invites/r4").set({status: "pending", email: "r4@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp});
+  const r4 = await admin.auth().createUser({email: "r4@e.com", password: "First-pass-1"});
+  await db.doc(`users/${r4.uid}`).set({role: "hr", organizationUID: "o1", companyUID: "c1"});
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r4", password: "Other-pass-1"}, anon), {created: false});
+  assert.equal((await admin.auth().getUserByEmail("r4@e.com")).uid, r4.uid);
+  // TAS-686: claimInvite with the token of the replaced (deleted) uid is refused.
+  assert.equal(await code(fn.claimInvite.run({inviteId: "r1", displayName: "Reg"},
+    ctx(u.uid, {email: "reg.admin@e.com"}))), "account_gone");
+  assert.equal((await db.doc("invites/r1").get()).data().status, "pending");
   // Invite state and input checks.
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "r2", password: "Passw0rd!x"}, anon)), "invite_already_claimed");
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "r3", password: "Passw0rd!x"}, anon)), "invite_expired");

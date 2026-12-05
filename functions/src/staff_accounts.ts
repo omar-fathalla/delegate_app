@@ -197,6 +197,16 @@ export const claimInvite = functions.region("us-central1")
     if (!inviteId || !displayName) fail("invalid-argument", "invalid_input");
     const uid = ctx.auth.uid;
     await takeRate(`claim_${uid}`);
+    // TAS-686: the ID token of an account registerInvitedAdmin just replaced
+    // stays valid for up to an hour. Claiming for that deleted uid would close
+    // the invite on an account that no longer exists, so it is refused and the
+    // page signs in again.
+    try {
+      await admin.auth().getUser(uid);
+    } catch (e) {
+      if ((e as {code?: string})?.code === "auth/user-not-found") fail("unauthenticated", "account_gone");
+      throw e;
+    }
     const email = normalizeEmail(ctx.auth.token.email);
     const db = admin.firestore();
     const ts = admin.firestore.FieldValue.serverTimestamp();
@@ -338,11 +348,22 @@ export const registerInvitedAdmin = functions.region("us-central1")
           disabled: existing.disabled,
           hasProfile: profile.exists,
         })) {
-          await admin.auth().deleteUser(existing.uid);
-          await admin.auth().createUser({
-            email, password: p.password as string,
-            ...(displayName ? {displayName} : {}),
-          });
+          // Two calls at once: the second may find the account already gone,
+          // or already made again by the first. Neither is an error.
+          try {
+            await admin.auth().deleteUser(existing.uid);
+          } catch (d) {
+            if ((d as {code?: string})?.code !== "auth/user-not-found") throw d;
+          }
+          try {
+            await admin.auth().createUser({
+              email, password: p.password as string,
+              ...(displayName ? {displayName} : {}),
+            });
+          } catch (c) {
+            if ((c as {code?: string})?.code === "auth/email-already-exists") return {created: false};
+            throw c;
+          }
           console.info("registerInvitedAdmin: orphan account replaced", {inviteId, oldUid: existing.uid});
           return {created: true, replaced: true};
         }
