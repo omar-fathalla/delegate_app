@@ -200,7 +200,8 @@ export const INVITE_PASSWORD_MAX = 128;
  * the server, so Identity Platform sign-up (disabledUserSignup) can be
  * closed for browsers. Same invite checks as decideClaim, minus the email
  * match: the account is created for the invite's own email and nothing
- * else. An existing account is never touched (no password reset here).
+ * else. An existing account is never touched, except an orphan left by a
+ * failed claim, which is replaced (TAS-686, isOrphanInviteAccount).
  */
 export function decideInviteRegistration(
   invite: InviteData | undefined,
@@ -223,6 +224,37 @@ export function decideInviteRegistration(
   if (role !== "org-admin" && role !== "company-admin") return {ok: false, reason: "role_not_allowed"};
   if (!inviteScope(invite)) return {ok: false, reason: "invite_invalid"};
   return {ok: true};
+}
+
+/**
+ * TAS-686: an Auth account left behind by a failed invite claim: it has
+ * only a password sign-in (the old browser sign-up), no role claims and no users/{uid}
+ * profile, and is not disabled. registerInvitedAdmin replaces such an
+ * account (delete, then create with a new uid) for a valid pending invite of
+ * the same email, so the invitee can finish instead of being stuck on "email already
+ * registered". Any account with a role, a profile, another provider (phone,
+ * Google) or disabled is never touched.
+ * Prod (12-05) also has working admins from the old web flow with no claims
+ * and no users/{uid}: their invite was claimed and they have a members doc,
+ * or a users doc under another id carries their email. Any such sign of a
+ * real account (hasMembership, emailHasProfile) means it is not an orphan.
+ */
+export function isOrphanInviteAccount(account: {
+  customClaims?: Record<string, unknown> | null;
+  providerIds?: readonly string[];
+  disabled?: boolean;
+  hasProfile: boolean;
+  hasMembership: boolean;
+  emailHasProfile: boolean;
+}): boolean {
+  if (account.hasProfile || account.disabled) return false;
+  if (account.hasMembership || account.emailHasProfile) return false;
+  const claims = account.customClaims ?? {};
+  if (Object.keys(claims).length > 0) return false;
+  const providers = account.providerIds ?? [];
+  // Only a password sign-in: a delegate account (custom token, no provider)
+  // or a phone / Google account is never an orphan here.
+  return providers.length > 0 && providers.every((p) => p === "password");
 }
 
 export function escapeHtml(s: string): string {
