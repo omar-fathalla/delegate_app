@@ -234,14 +234,21 @@ export function decideInviteRegistration(
  * the same email, so the invitee can finish instead of being stuck on "email already
  * registered". Any account with a role, a profile, another provider (phone,
  * Google) or disabled is never touched.
+ * Prod (12-05) also has working admins from the old web flow with no claims
+ * and no users/{uid}: their invite was claimed and they have a members doc,
+ * or a users doc under another id carries their email. Any such sign of a
+ * real account (hasMembership, emailHasProfile) means it is not an orphan.
  */
 export function isOrphanInviteAccount(account: {
   customClaims?: Record<string, unknown> | null;
   providerIds?: readonly string[];
   disabled?: boolean;
   hasProfile: boolean;
+  hasMembership: boolean;
+  emailHasProfile: boolean;
 }): boolean {
   if (account.hasProfile || account.disabled) return false;
+  if (account.hasMembership || account.emailHasProfile) return false;
   const claims = account.customClaims ?? {};
   if (Object.keys(claims).length > 0) return false;
   const providers = account.providerIds ?? [];

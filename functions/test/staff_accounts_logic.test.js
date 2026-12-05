@@ -160,7 +160,8 @@ test("TAS-515: invite ids must be usable document ids (no '/', no surrounding sp
 });
 
 test("TAS-686: orphan invite account = password only, no claims, no profile, enabled", () => {
-  const base = {customClaims: null, providerIds: ["password"], disabled: false, hasProfile: false};
+  const base = {customClaims: null, providerIds: ["password"], disabled: false, hasProfile: false,
+    hasMembership: false, emailHasProfile: false};
   assert.equal(L.isOrphanInviteAccount(base), true);
   assert.equal(L.isOrphanInviteAccount({...base, customClaims: {}}), true);
   // Never touched: a profile, any claim, disabled, another or no provider.
@@ -171,4 +172,7 @@ test("TAS-686: orphan invite account = password only, no claims, no profile, ena
   assert.equal(L.isOrphanInviteAccount({...base, providerIds: []}), false);
   assert.equal(L.isOrphanInviteAccount({...base, providerIds: ["phone"]}), false);
   assert.equal(L.isOrphanInviteAccount({...base, providerIds: ["password", "google.com"]}), false);
+  // An old-flow admin: claimed invite / members doc, or a users doc with its email under another id.
+  assert.equal(L.isOrphanInviteAccount({...base, hasMembership: true}), false);
+  assert.equal(L.isOrphanInviteAccount({...base, emailHasProfile: true}), false);
 });

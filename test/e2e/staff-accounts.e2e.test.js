@@ -158,6 +158,28 @@ test("registerInvitedAdmin (TAS-17): creates the invite's own account server-sid
   await db.doc(`users/${r4.uid}`).set({role: "hr", organizationUID: "o1", companyUID: "c1"});
   assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r4", password: "Other-pass-1"}, anon), {created: false});
   assert.equal((await admin.auth().getUserByEmail("r4@e.com")).uid, r4.uid);
+  // TAS-686 (prod 12-05): an old-web admin with no claims and no users/{uid}
+  // is never replaced: its invite was claimed / it has a members doc ...
+  await db.doc("invites/r5old").set({status: "claimed", email: "r5@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp, claimedByUid: "someone"});
+  await db.doc("invites/r5").set({status: "pending", email: "r5@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp});
+  const r5 = await admin.auth().createUser({email: "r5@e.com", password: "First-pass-1"});
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r5", password: "Other-pass-1"}, anon), {created: false});
+  assert.equal((await admin.auth().getUserByEmail("r5@e.com")).uid, r5.uid);
+  await db.doc("invites/r6").set({status: "pending", email: "r6@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp});
+  const r6 = await admin.auth().createUser({email: "r6@e.com", password: "First-pass-1"});
+  await db.doc(`organizations/o1/companies/c1/members/${r6.uid}`).set({role: "company-admin", status: "active"});
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r6", password: "Other-pass-1"}, anon), {created: false});
+  assert.equal((await admin.auth().getUserByEmail("r6@e.com")).uid, r6.uid);
+  // ... or a users doc under another id carries its email.
+  await db.doc("invites/r7").set({status: "pending", email: "r7@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp});
+  const r7 = await admin.auth().createUser({email: "r7@e.com", password: "First-pass-1"});
+  await db.doc("users/r7-other-id").set({email: "r7@e.com", role: "company-admin"});
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r7", password: "Other-pass-1"}, anon), {created: false});
+  assert.equal((await admin.auth().getUserByEmail("r7@e.com")).uid, r7.uid);
   // TAS-686: claimInvite with the token of the replaced (deleted) uid is refused.
   assert.equal(await code(fn.claimInvite.run({inviteId: "r1", displayName: "Reg"},
     ctx(u.uid, {email: "reg.admin@e.com"}))), "account_gone");

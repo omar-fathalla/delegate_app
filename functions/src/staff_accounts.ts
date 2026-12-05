@@ -286,6 +286,45 @@ export const claimInvite = functions.region("us-central1")
   }));
 
 /**
+ * TAS-686: signs that an Auth account with no claims and no users/{uid} is
+ * still a real admin of the old web flow, so registerInvitedAdmin never
+ * replaces it: a claimed invite for its email or uid, a members doc for its
+ * uid in the scope of any invite of its email (and of this invite), or a
+ * users doc under another id with its email. Reads only.
+ */
+async function accountLinks(
+  uid: string, email: string, rawEmail: unknown,
+  scope: {organizationId: string; companyId: string | null},
+): Promise<{hasMembership: boolean; emailHasProfile: boolean}> {
+  const db = admin.firestore();
+  const emails = Array.from(new Set([email, typeof rawEmail === "string" ? rawEmail.trim() : ""]
+    .filter((x) => x.length > 0)));
+  const [byEmail, byUid, profiles] = await Promise.all([
+    db.collection("invites").where("email", "in", emails).limit(50).get(),
+    db.collection("invites").where("claimedByUid", "==", uid).limit(1).get(),
+    db.collection("users").where("email", "in", emails).limit(1).get(),
+  ]);
+  const claimed = (d: Record<string, unknown>) =>
+    d.status === "claimed" || Boolean(d.claimedByUid || d.claimedBy || d.claimedAt);
+  let hasMembership = !byUid.empty || byEmail.docs.some((x) => claimed(x.data()));
+  if (!hasMembership) {
+    const paths = new Set<string>();
+    const add = (o: unknown, c: unknown) => {
+      if (typeof o !== "string" || !o || o.includes("/")) return;
+      paths.add(`organizations/${o}/members/${uid}`);
+      if (typeof c === "string" && c && !c.includes("/")) {
+        paths.add(`organizations/${o}/companies/${c}/members/${uid}`);
+      }
+    };
+    add(scope.organizationId, scope.companyId);
+    byEmail.docs.forEach((x) => add(x.get("organizationId"), x.get("companyId")));
+    const snaps = await db.getAll(...Array.from(paths).map((x) => db.doc(x)));
+    hasMembership = snaps.some((x) => x.exists);
+  }
+  return {hasMembership, emailHasProfile: !profiles.empty};
+}
+
+/**
  * TAS-17: the invite page (finish-signup) used to create the admin's Auth
  * account in the browser (createUserWithEmailAndPassword), which keeps
  * Identity Platform sign-up open for anyone with the API key. This callable
@@ -342,11 +381,13 @@ export const registerInvitedAdmin = functions.region("us-central1")
         // admin claims claimInvite sets. Any other account is left as it is.
         const existing = await admin.auth().getUserByEmail(email);
         const profile = await admin.firestore().collection("users").doc(existing.uid).get();
+        const links = await accountLinks(existing.uid, email, inv.email, scope);
         if (isOrphanInviteAccount({
           customClaims: existing.customClaims ?? null,
           providerIds: existing.providerData.map((x) => x.providerId),
           disabled: existing.disabled,
           hasProfile: profile.exists,
+          ...links,
         })) {
           // Two calls at once: the second may find the account already gone,
           // or already made again by the first. Neither is an error.
