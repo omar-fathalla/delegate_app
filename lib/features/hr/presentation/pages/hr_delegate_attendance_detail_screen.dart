@@ -2474,10 +2474,18 @@ class _HRDelegateAttendanceDetailScreenState
                 children: [
                   Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.primary),
                   const SizedBox(width: 8),
-                  Text(dayStr, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,)),
-                  const SizedBox(width: 8),
-                  Text(dateStr, style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant)),
-                  const Spacer(),
+                  // TAS-678: on a 360 px phone with a wider font the date
+                  // moves under the weekday instead of overflowing the row.
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(dayStr, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,)),
+                        Text(dateStr, style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
                   TashilIconButton.filled(
                     icon: Icons.edit_calendar_rounded,
                     size: 32,
