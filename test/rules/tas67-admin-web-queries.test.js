@@ -250,8 +250,11 @@ describe("company-admin pages (own company)", () => {
 });
 
 describe("company-admin: another company is blocked", () => {
-  test("delegates of a sister company in the same organization", async () => {
-    await assertDeniedByRule(getDocs(cgDelegates("admin-a",
+  // TAS-673 (temporary, user decision 1 Dec 2026): company staff read the
+  // delegates of their whole chain (the live HR web checks national IDs
+  // chain-wide). Read only; remove with cgDelegateStaffReadOk's chain read.
+  test("delegates of a sister company in the same organization: read (TAS-673, temporary)", async () => {
+    await assertSucceeds(getDocs(cgDelegates("admin-a",
       where("companyUID", "==", CO_A2), where("organizationUID", "==", ORG_A))));
   });
   test("requests of a sister company", async () => {
@@ -265,8 +268,8 @@ describe("company-admin: another company is blocked", () => {
     await assertDeniedByRule(getDocs(query(
       collection(db("admin-a"), `organizations/${ORG_A}/companies/${CO_A2}/delegates`), limit(10))));
   });
-  test("organization-wide delegates (org-admin query shape)", async () => {
-    await assertDeniedByRule(getDocs(cgDelegates("admin-a", where("organizationUID", "==", ORG_A))));
+  test("organization-wide delegates (org-admin query shape): read (TAS-673, temporary)", async () => {
+    await assertSucceeds(getDocs(cgDelegates("admin-a", where("organizationUID", "==", ORG_A))));
   });
 });
 
