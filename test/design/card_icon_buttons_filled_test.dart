@@ -108,6 +108,26 @@ Iterable<String> _styleFromBodies(String src) sync* {
   }
 }
 
+/// Body of each `CircleAvatar(...)` call, up to its closing paren.
+Iterable<String> _circleAvatarBodies(String src) sync* {
+  const open = 'CircleAvatar(';
+  var from = 0;
+  while (true) {
+    final start = src.indexOf(open, from);
+    if (start < 0) return;
+    var depth = 1;
+    var i = start + open.length;
+    while (i < src.length && depth > 0) {
+      final c = src[i];
+      if (c == '(') depth++;
+      if (c == ')') depth--;
+      i++;
+    }
+    yield src.substring(start + open.length, i - 1);
+    from = i;
+  }
+}
+
 void main() {
   test('IconButton.filledTonal only where it is not on a card', () {
     final tonal = RegExp(r'IconButton\.filledTonal\(');
@@ -157,4 +177,64 @@ void main() {
           'override (TAS-384, TAS-624).',
     );
   });
+  // TAS-664: the anti-fraud cards had a red (errorContainer) delegate circle
+  // and a plain grey delete button. A circle on a card is primary / onPrimary,
+  // including the danger ones (TAS-384, user decision 30 Nov 2026).
+  test('no CircleAvatar with an errorContainer background', () {
+    final error = RegExp(r'backgroundColor\s*:[^,]*\berrorContainer\b');
+    // Left as they are, with the reason. Lower or drop when cleaned up.
+    const allowlist = <String, (int, String)>{
+      'lib/features/admin/presentation/pages/manage_marketing_screen.dart': (
+        1,
+        'suspended marketing account (a blocked state), outside TAS-664',
+      ),
+    };
+    final found = <String, int>{};
+    for (final (path, f) in _libFiles()) {
+      for (final body in _circleAvatarBodies(f.readAsStringSync())) {
+        if (error.hasMatch(body)) found[path] = (found[path] ?? 0) + 1;
+      }
+    }
+    final offenders = <String>[];
+    found.forEach((path, n) {
+      if (n > (allowlist[path]?.$1 ?? 0)) offenders.add('$path: $n');
+    });
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'A circle on a card is primary / onPrimary (TAS-384, TAS-664); '
+          'danger is not a reason for errorContainer there.',
+    );
+  });
+
+  test(
+    'anti-fraud cards: delete log is IconButton.filled, circles primary',
+    () {
+      final src = File(
+        'lib/features/admin/presentation/pages/anti_fraud_audit_screen.dart',
+      ).readAsStringSync();
+      // Each delete-log button: the IconButton call right before its tooltip.
+      final tooltip = RegExp(r"tooltip: isArabic \? 'حذف السجل'");
+      final matches = tooltip.allMatches(src).toList();
+      expect(matches, hasLength(2), reason: 'regular card + wide row');
+      for (final m in matches) {
+        final before = src.substring(0, m.start);
+        final call = before.lastIndexOf('IconButton');
+        final head = src.substring(call, m.start);
+        expect(head, startsWith('IconButton.filled('));
+        // An Icon colour would win over the filled variant's onPrimary.
+        expect(head, isNot(contains('color:')));
+      }
+      final containers = <String>[];
+      for (final body in _circleAvatarBodies(src)) {
+        if (RegExp(
+          r'backgroundColor\s*:[^,]*\b(errorContainer|primaryContainer)\b',
+        ).hasMatch(body)) {
+          containers.add(body.trim().split('\n').first);
+        }
+      }
+      expect(containers, isEmpty);
+    },
+  );
 }
