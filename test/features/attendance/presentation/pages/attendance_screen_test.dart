@@ -660,6 +660,8 @@ void main() {
     expect(find.byKey(const ValueKey('attendance_load_error')), findsOneWidget);
     expect(find.text('رفض الصلاحية'), findsOneWidget);
     expect(find.byType(SummaryCardSkeleton), findsNothing);
+    // Review 1: no month numbers (present / absent) next to the error.
+    expect(find.text('أيام الحضور من أيام الشغل'), findsNothing);
 
     mockAttendanceRepository.monthFailure = null;
     await tester.tap(find.widgetWithText(FilledButton, 'إعادة المحاولة'));

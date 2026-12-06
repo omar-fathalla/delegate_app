@@ -1,5 +1,7 @@
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
+import 'dart:io';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -117,6 +119,32 @@ void main() {
       expect(AttendanceViewerScope.global.isStaffViewer, isFalse);
       expect(const AttendanceViewerScope.company('c1').isStaffViewer, isTrue);
       expect(AttendanceViewerScope.denied.isStaffViewer, isTrue);
+    });
+  });
+
+  // TAS-689 review: the Dart role sets must stay a copy of firestore.rules.
+  group('role sets match firestore.rules', () {
+    final rules = File('firestore.rules').readAsStringSync();
+    Set<String> rulesList(String fn) {
+      final m = RegExp(
+        'function $fn\\(\\)\\s*\\{\\s*return\\s*\\[([^\\]]*)\\]',
+      ).firstMatch(rules);
+      expect(m, isNotNull, reason: 'function $fn() not found in firestore.rules');
+      return RegExp("'([^']+)'")
+          .allMatches(m!.group(1)!)
+          .map((x) => x.group(1)!)
+          .toSet();
+    }
+
+    test('every set equals its rules function', () {
+      for (final e in attendanceViewerRoleSetsByRulesFunction.entries) {
+        final expected = e.key
+            .split('+')
+            .map(rulesList)
+            .expand((s) => s)
+            .toSet();
+        expect(e.value, expected, reason: e.key);
+      }
     });
   });
 }

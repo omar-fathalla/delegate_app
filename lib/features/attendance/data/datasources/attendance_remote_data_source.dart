@@ -157,8 +157,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   AttendanceViewerScope? _viewerScopeCache;
 
   /// Which filter the history queries for [userId] need so the rules can
-  /// prove them (TAS-689). The delegate reading their own history, and any
-  /// account that is not a staff `users/{uid}` doc, keeps the old query.
+  /// prove them (TAS-689). The delegate reading their own history (own uid
+  /// or delegate claims) keeps the old query. Any other reader without a
+  /// staff `users/{uid}` doc with a role is [AttendanceViewerScope.denied]:
+  /// the rules would refuse its query anyway, and the screen must say so.
   Future<AttendanceViewerScope> _viewerScope(String userId) async {
     final user = auth?.currentUser;
     if (user == null || user.uid == userId) return AttendanceViewerScope.self;
@@ -181,7 +183,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     final data = doc.data();
     final role = (data?['role'] as String?)?.trim() ?? '';
     if (data == null || role.isEmpty || role == 'delegate') {
-      return AttendanceViewerScope.self;
+      return AttendanceViewerScope.denied;
     }
     String pick(String field, String claim) {
       final v = data[field];
@@ -685,8 +687,14 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     // TAS-689: a staff member viewing a delegate needs the company/chain
     // filter the rules check, and must see a failure, not an empty list.
     AttendanceViewerScope scope = AttendanceViewerScope.self;
+    // Someone other than the signed-in account's own uid; if the scope
+    // lookup itself fails (users read, network) the failure must surface too.
+    final user = auth?.currentUser;
+    final otherViewer = user != null && user.uid != userId;
+    var scopeResolved = false;
     try {
       scope = await _viewerScope(userId);
+      scopeResolved = true;
       final queryList = await _resolveHistoryIdentifiers(
         userId,
         nationalityID: nationalityID,
@@ -770,7 +778,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       debugPrint('Error in getHistoryPaginated: $e\n$stack');
       // TAS-689: a staff viewer gets the failure (error + retry on screen);
       // the delegate's own history keeps the old empty result.
-      if (scope.isStaffViewer) rethrow;
+      if (scope.isStaffViewer || (otherViewer && !scopeResolved)) rethrow;
       return PaginationResponse(items: [], lastDoc: null, hasReachedMax: true);
     }
   }

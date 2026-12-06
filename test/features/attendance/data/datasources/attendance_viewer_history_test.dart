@@ -113,4 +113,17 @@ void main() {
     await expectLater(monthIds(ds), throwsA(isA<ServerFailure>()));
     await expectLater(pageIds(ds), throwsA(isA<ServerFailure>()));
   });
+
+  test('another account with no users doc fails instead of an empty list '
+      '(review 2)', () async {
+    final ds = await viewer('no-doc');
+    await expectLater(monthIds(ds), throwsA(isA<ServerFailure>()));
+    await expectLater(pageIds(ds), throwsA(isA<ServerFailure>()));
+  });
+
+  test('another account whose users doc has no role fails too (review 2)',
+      () async {
+    final ds = await viewer('no-role', user: {'companyUID': 'co-alpha'});
+    await expectLater(pageIds(ds), throwsA(isA<ServerFailure>()));
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:delegate_app/core/error/failures.dart';
 
 /// Which `attendance_logs` filter makes a staff member's read of another
@@ -118,6 +119,17 @@ const Set<String> _branchesMarketingRoles = {
   'branches_marketing', 'branches-marketing', 'branches_marketing_manager',
   'branches-marketing-manager', 'branchesmarketingmanager',
   'branchesMarketingManager',
+};
+
+/// The role sets above keyed by the firestore.rules function they copy;
+/// `attendance_viewer_scope_test.dart` compares them with the rules file so a
+/// role added on one side only breaks CI (TAS-689 review).
+@visibleForTesting
+const Map<String, Set<String>> attendanceViewerRoleSetsByRulesFunction = {
+  'superAdminRoleList+techRoleList': _globalRoles,
+  'staffRoleListCompany': _companyRoles,
+  'staffRoleListOrg': _orgRoles,
+  'branchesMarketingRoles': _branchesMarketingRoles,
 };
 
 /// The filter for a staff member ([role], [companyUID], [organizationUID]
