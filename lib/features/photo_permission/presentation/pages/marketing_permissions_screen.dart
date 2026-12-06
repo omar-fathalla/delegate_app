@@ -51,6 +51,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   bool _isPinned = false; // هل الفلتر الحالي مثبت كافتراضي
   String _searchQuery = '';
   bool _focusApplied = false;
+  // TAS-595: the permission lists _applyFocus has looked in so far.
+  List<PhotoPermission>? _focusLastList;
+  int _focusListsSeen = 0;
 
   String? get _focusId {
     final id = widget.focusPermissionId?.trim();
@@ -60,9 +63,18 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   /// TAS-584: once the list arrives, move to the tab / status filter that
   /// holds the focused request. A request that is not in the list leaves
   /// the screen on its defaults, without a message.
+  ///
+  /// TAS-595: the bloc emits the cache first and the network after it, and a
+  /// request that was just created is only in the second list. So the focus
+  /// stays open until the request is found, until two different lists came
+  /// without it (cache + network), or until the person picks a tab or a
+  /// filter themselves ([_stopFocus]).
   void _applyFocus(List<PhotoPermission> permissions) {
     if (_focusApplied || _focusId == null) return;
-    _focusApplied = true;
+    if (!identical(permissions, _focusLastList)) {
+      _focusLastList = permissions;
+      _focusListsSeen++;
+    }
     PhotoPermission? target;
     for (final p in permissions) {
       if (p.uid == _focusId) {
@@ -70,7 +82,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         break;
       }
     }
-    if (target == null) return;
+    if (target == null) {
+      if (_focusListsSeen >= 2) _focusApplied = true;
+      return;
+    }
+    _focusApplied = true;
     final bucket = permissionStatusFilter(target, DateTime.now());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -131,6 +147,20 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
 
   bool _canEditDatesFor(PhotoPermission permission) =>
       _canEditDates && _isPermissionInScope(permission);
+
+  /// TAS-595: the person stopped waiting for the focused request.
+  void _stopFocus() => _focusApplied = true;
+
+  static bool _isPending(PhotoPermission permission) =>
+      permission.status.toLowerCase() == 'pending';
+
+  /// TAS-595: a request still waiting for review can have its dates changed
+  /// only by someone who reviews it (marketing-promotion, technical support,
+  /// super admin). Chain admin, marketing and branches marketing see it
+  /// read-only. The rules are unchanged (UI only).
+  bool _canEditDatesNow(PhotoPermission permission) =>
+      _canEditDatesFor(permission) &&
+      (!_isPending(permission) || _canReview(permission));
 
   bool _canReview(PhotoPermission permission) =>
       _canApproveOrReject && _isPermissionInScope(permission);
@@ -1344,6 +1374,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         bottom: _isPromotionUser
             ? TabBar(
                 controller: _tabController,
+                onTap: (_) => _stopFocus(),
                 indicatorColor: colorScheme.primary,
                 labelColor: colorScheme.primary,
                 unselectedLabelColor: colorScheme.onSurfaceVariant,
@@ -1941,7 +1972,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       label: Text('الكل (${permissions.length})'),
                       selected: _selectedStatusFilter == 'all',
                       onSelected: (val) {
-                        if (val) setState(() => _selectedStatusFilter = 'all');
+                        if (val) {
+                          setState(() {
+                            _stopFocus();
+                            _selectedStatusFilter = 'all';
+                          });
+                        }
                       },
                     ),
                     const SizedBox(width: 8),
@@ -1956,8 +1992,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         fontWeight: FontWeight.bold,
                       ),
                       onSelected: (val) {
-                        if (val)
-                          setState(() => _selectedStatusFilter = 'active');
+                        if (val) {
+                          setState(() {
+                            _stopFocus();
+                            _selectedStatusFilter = 'active';
+                          });
+                        }
                       },
                     ),
                     const SizedBox(width: 8),
@@ -1972,8 +2012,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         fontWeight: FontWeight.bold,
                       ),
                       onSelected: (val) {
-                        if (val)
-                          setState(() => _selectedStatusFilter = 'pending');
+                        if (val) {
+                          setState(() {
+                            _stopFocus();
+                            _selectedStatusFilter = 'pending';
+                          });
+                        }
                       },
                     ),
                     const SizedBox(width: 8),
@@ -1990,8 +2034,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         fontWeight: FontWeight.bold,
                       ),
                       onSelected: (val) {
-                        if (val)
-                          setState(() => _selectedStatusFilter = 'expired');
+                        if (val) {
+                          setState(() {
+                            _stopFocus();
+                            _selectedStatusFilter = 'expired';
+                          });
+                        }
                       },
                     ),
                   ],
@@ -2281,7 +2329,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     const Divider(height: 18),
                     // سطر التواريخ وتعديل المدة
                     InkWell(
-                      onTap: _canEditDatesFor(permission)
+                      onTap: _canEditDatesNow(permission)
                           ? () => _showEditDatesDialog(context, permission)
                           : null,
                       borderRadius: BorderRadius.circular(TashilRadius.small),
@@ -2308,7 +2356,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                             ),
-                            if (_canEditDatesFor(permission)) ...[
+                            if (_canEditDatesNow(permission)) ...[
                               const Spacer(),
                               Icon(
                                 Icons.edit_calendar_rounded,
@@ -2517,10 +2565,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     final orgUid = permission.organizationUID.isNotEmpty
         ? permission.organizationUID
         : widget.marketingDelegate.organizationUID;
-    final canEditDates = _canEditDatesFor(permission);
+    final canEditDates = _canEditDatesNow(permission);
     final canDelete = _canDeleteFor(permission);
-    final isPendingReview =
-        permission.status.toLowerCase() == 'pending' && _canReview(permission);
+    final isPendingReview = _isPending(permission) && _canReview(permission);
 
     Widget fact(IconData icon, Widget child) => Padding(
       padding: const EdgeInsetsDirectional.only(top: TashilSpacing.xs),
@@ -2719,7 +2766,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     },
                     child: const Text('موافقة'),
                   ),
-                ] else
+                ] else if (!_isPending(permission))
+                  // TAS-595: a pending request has no field photos yet.
                   tashilMaestroDevSemantics(
                     identifier: 'permission_photos_${permission.uid}',
                     label: 'الصور الميدانية',
