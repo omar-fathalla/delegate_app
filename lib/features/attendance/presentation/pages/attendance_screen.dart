@@ -3668,4 +3668,3 @@ class _GeofenceRadarWidget extends StatelessWidget {
     );
   }
 }
-

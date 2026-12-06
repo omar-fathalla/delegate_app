@@ -230,4 +230,37 @@ void main() {
       engine.stopTrackingSession();
     });
   });
+
+  test('TAS-710: a later start with the check-in time arms the guard '
+      'on a session the data source started without it', () async {
+    final checkIn = DateTime.utc(2026, 12, 6, 9);
+    final geo = _SlowPermissionGeolocator();
+    GeolocatorPlatform.instance = geo;
+    final db = FakeFirebaseFirestore();
+    final doc = db.collection('delegate_tracking').doc('d1');
+    await doc.set({
+      'currentStatus': 'inside',
+      'checkInTime': Timestamp.fromDate(checkIn),
+    });
+    final engine = DelegateTrackingEngine(
+      trackingService: DelegateTrackingService(firestore: db),
+      firestore: db,
+    );
+
+    unawaited(engine.startTrackingSession(delegateId: 'd1'));
+    geo.permission.complete(LocationPermission.whileInUse);
+    await pumpEventQueue();
+    await engine.startTrackingSession(
+      delegateId: 'd1',
+      shiftCheckInTime: checkIn,
+    );
+    expect(engine.isTracking, isTrue);
+
+    await doc.update({
+      'currentStatus': 'checked_out',
+      'checkOutTime': Timestamp.fromDate(checkIn.add(const Duration(hours: 8))),
+    });
+    await pumpEventQueue();
+    expect(engine.isTracking, isFalse);
+  });
 }

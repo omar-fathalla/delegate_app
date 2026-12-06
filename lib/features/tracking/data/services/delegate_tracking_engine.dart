@@ -93,7 +93,13 @@ class DelegateTrackingEngine {
     DateTime? shiftCheckInTime,
   }) async {
     if (!WebRuntimePolicy.liveTrackingEnabled) return;
-    if (_isTracking && _activeDelegateId == delegateId) return;
+    if (_isTracking && _activeDelegateId == delegateId) {
+      // TAS-710: the data source may have started this shift first without
+      // its check-in time; the screen's start then fills it in, so the
+      // server check-out guard still covers the shift.
+      _shiftCheckInTime ??= shiftCheckInTime;
+      return;
+    }
 
     _shiftCheckInTime = shiftCheckInTime;
     _activeDelegateId = delegateId;
