@@ -23,6 +23,7 @@ import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
+import 'package:delegate_app/features/attendance/presentation/tracking_resume.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 import 'package:delegate_app/features/attendance/data/datasources/offline_branch_cache.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
@@ -871,10 +872,14 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             isCheckedIn = activeAttendance != null;
           }
 
-          if (!widget.viewOnly &&
-              WebRuntimePolicy.liveTrackingEnabled &&
-              isCheckedIn &&
-              !DelegateTrackingEngine().isTracking) {
+          // TAS-672: only a freshly loaded history, never the cached one
+          // (it still shows the open shift right after check-out).
+          if (shouldResumeTracking(
+            state,
+            isTracking: () => DelegateTrackingEngine().isTracking,
+            liveTrackingEnabled: WebRuntimePolicy.liveTrackingEnabled,
+            viewOnly: widget.viewOnly,
+          )) {
             DelegateTrackingEngine().startTrackingSession(
               delegateId: widget.delegate.uid,
             );
