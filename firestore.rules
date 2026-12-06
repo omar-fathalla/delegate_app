@@ -3617,6 +3617,10 @@ service cloud.firestore {
           && incoming.get('paymentError', null) == before.get('paymentError', null)
           && incoming.get('needsReview', false) == before.get('needsReview', false)
           && incoming.get('quotedAt', null) == before.get('quotedAt', null)
+          // TAS-711: the payment method is chosen once, at create. A client
+          // cannot turn a Paymob request into «يخصم من الشركة» or back.
+          && (resource == null
+            || incoming.get('paymentMethod', '') == before.get('paymentMethod', ''))
           && (!wasPaid || !incoming.diff(before).affectedKeys().hasAny([
             'paymentStatus', 'paymob', 'paidAt', 'amountPaid', 'amountDue',
             'coveredDelegateUids', 'items', 'periodCode', 'requestType', 'applyState',
@@ -3660,6 +3664,8 @@ service cloud.firestore {
       // Staff may not approve a Paymob new_delegate or renewal whose
       // subscription is unpaid (F14). paid / waived / not_required are settled.
       // Legacy docs (no paymentMethod) stay approvable.
+      // TAS-711: «يخصم من الشركة» (company_deduction) too: only the
+      // approveCompanyDeductionRequest callable (Admin SDK) marks it paid.
       function newDelegateApprovalPaymentOk() {
         let incoming = request.resource.data;
         let before = resource == null ? {} : resource.data;
@@ -3669,7 +3675,7 @@ service cloud.firestore {
         let pay = incoming.get('paymentStatus', before.get('paymentStatus', ''));
         return st != 'approved'
           || (ty != 'new_delegate' && ty != 'renewal')
-          || method != 'paymob'
+          || !(method in ['paymob', 'company_deduction'])
           || pay == 'paid'
           || pay == 'waived'
           || pay == 'not_required';
@@ -4248,6 +4254,18 @@ service cloud.firestore {
     // applyVerifiedSubscriptionPayment. Clients cannot read or write them.
     match /subscription_coverage/{id} {
       allow read, write: if false;
+    }
+
+    // TAS-711: the company balance for «يخصم من الشركة», with its entries
+    // and «تم التحصيل» settlements. Super admin reads; written only by the
+    // Admin SDK (approveCompanyDeductionRequest / settleCompanyBalance).
+    match /company_billing/{companyId} {
+      allow read: if isSuperAdmin();
+      allow create, update, delete: if false;
+      match /{sub}/{docId} {
+        allow read: if isSuperAdmin();
+        allow create, update, delete: if false;
+      }
     }
 
     // Superseded Paymob captures (non-current checkout attempt). Admin SDK only.

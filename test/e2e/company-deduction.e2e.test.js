@@ -1,0 +1,235 @@
+/**
+ * TAS-711: «يخصم من الشركة» against the Firestore emulator (real admin SDK).
+ * npm run test:e2e:company-deduction. Fake data only.
+ *
+ * - the super admin's approval (new_delegate and renewal): request paid +
+ *   billedToCompany, coverage paid (method company_deduction), the delegate
+ *   active with a "paid" subscription map, one billing entry per delegate;
+ * - what is refused: a Paymob checkout on a company_deduction request,
+ *   approving a Paymob request here, a delegate already covered, the staff
+ *   approval path (technical support);
+ * - a pending company_deduction renewal does not expire at the checkout TTL,
+ *   only when its period can no longer be paid;
+ * - the period-end suspension: approved = covered, pending = suspended;
+ * - «تم التحصيل»: balance to zero, next cycle, refused when the balance changed.
+ */
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const admin = require("../../functions/node_modules/firebase-admin");
+
+let cd;
+let jobs;
+let tx;
+let db;
+const del = (org, co, uid) => `organizations/${org}/companies/${co}/delegates/${uid}`;
+// 10 Feb 2027, Cairo noon: period 2027_H1, 5 months left = 416.67 EGP.
+const AT = new Date("2027-02-10T10:00:00.000Z");
+const FEE = 416.67;
+const CENTS = 41667;
+const SUPER = {uid: "sa-fake", name: "Fake Super Admin"};
+
+let nidSeq = 0;
+const nids = {};
+const nidFor = (rid) => (nids[rid] ??= `290010101${String(++nidSeq).padStart(3, "0")}73`);
+
+function pendingDocs() {
+  return [
+    {documentKey: "personalPhoto", documentStatus: "pending", documentURL: "p0", uploadedAt: "2027-02-01"},
+    {documentKey: "nationalityId", documentStatus: "pending", documentURL: "f0", secondaryURL: "b0",
+      uploadedAt: "2027-02-01"},
+  ];
+}
+
+async function seedNewDelegate(rid, over = {}) {
+  await db.doc(`delegate_requests/${rid}`).set({
+    status: "pending", requestType: "new_delegate", paymentMethod: "company_deduction", paymentStatus: "pending",
+    supervisorUid: "sup", createdBy: "sup", companyUID: "c1", companyName: "Fake Co",
+    organizationUID: "o1", organizationName: "Chain One", organizationUIDs: ["o1"], organizationNames: ["Chain One"],
+    firstName: "Fake", secondName: "Deduct", thirdName: "Delegate", fullName: `Fake ${rid}`,
+    phoneNumber: "01500071101", nationalId: nidFor(rid), profileImageUrl: "p0", nationalIdFrontUrl: "f0",
+    nationalIdBackUrl: "b0", periodCode: "2027_H1", subscriptionCycle: "2027_H1", fee: FEE, amountDue: FEE,
+    orgCompanyCheck: "ok", createdAt: new Date("2027-02-10T08:00:00.000Z"), ...over,
+  });
+  await db.doc(del("o1", "c1", rid)).set({
+    uid: rid, status: "pending", companyUID: "c1", organizationUID: "o1", fullName: `Fake ${rid}`,
+    nationalId: nidFor(rid), documents: pendingDocs(),
+    subscription: {registrationRequestId: rid, periodCode: "2027_H1", amountDue: FEE, paymentStatus: "pending"},
+  });
+}
+
+/** An app-added delegate from the free period (approved, waived 2026_H2), active. */
+async function seedOldDelegate(uid) {
+  await db.doc(`delegate_requests/${uid}`).set({
+    status: "approved", requestType: "new_delegate", paymentMethod: "free_promotion", paymentStatus: "waived",
+    supervisorUid: "sup", companyUID: "c1", organizationUID: "o1", periodCode: "2026_H2", fullName: `Fake ${uid}`,
+  });
+  await db.doc(del("o1", "c1", uid)).set({
+    uid, status: "active", companyUID: "c1", organizationUID: "o1", fullName: `Fake ${uid}`,
+    subscription: {registrationRequestId: uid, periodCode: "2026_H2", paymentStatus: "waived"},
+  });
+}
+
+async function seedRenewal(rid, uids, over = {}) {
+  await db.doc(`delegate_requests/${rid}`).set({
+    status: "pending", requestType: "renewal", paymentMethod: "company_deduction", paymentStatus: "pending",
+    supervisorUid: "sup", createdBy: "sup", companyUID: "c1", companyName: "Fake Co",
+    organizationUID: "o1", organizationName: "Chain One", periodCode: "2027_H1",
+    coveredDelegateUids: uids, items: uids.map((u) => ({uid: u, fullName: `Fake ${u}`, fee: FEE})),
+    amountDue: FEE * uids.length, createdAt: new Date("2027-02-10T08:00:00.000Z"), ...over,
+  });
+}
+
+const billing = async () => (await db.doc("company_billing/c1").get()).data();
+
+test.before(async () => {
+  assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
+  cd = require("../../functions/lib/company_deduction.js");
+  jobs = require("../../functions/lib/subscription_jobs.js");
+  tx = require("../../functions/lib/delegate_approval_tx.js");
+  db = admin.firestore();
+  await db.doc("users/sup").set({role: "supervisor", organizationUID: "o1", organizationName: "Chain One",
+    companyUID: "c1", fullName: "Fake Sup"});
+  await db.doc("organizations/o1").set({name: "Org o1", code: "O1"});
+  await db.doc("organizations/o1/companies/c1").set({name: "Fake Co", companyCodeInOrg: "C1", status: "active"});
+});
+
+test("new_delegate: approved, paid + billed to the company, delegate active, one entry", async () => {
+  const rid = "tas711-new1";
+  await seedNewDelegate(rid);
+  const res = await cd.approveCompanyDeduction(db, rid, SUPER, AT);
+  assert.equal(res.alreadyApproved, false);
+  assert.equal(res.amountCents, CENTS);
+  const req = (await db.doc(`delegate_requests/${rid}`).get()).data();
+  assert.equal(req.status, "approved");
+  assert.equal(req.paymentStatus, "paid");
+  assert.equal(req.paymentMethod, "company_deduction");
+  assert.equal(req.billedToCompany, true);
+  assert.equal(req.billedAmountCents, CENTS);
+  assert.equal(req.reviewedBy, SUPER.name);
+  assert.equal(req.autoApprovedBy, "company_deduction");
+  assert.equal(req.autoApproveFollowUps, "done");
+  assert.equal(req.applyState, "applied");
+  const d = (await db.doc(del("o1", "c1", rid)).get()).data();
+  assert.equal(d.status, "active");
+  assert.equal(d.subscription.paymentStatus, "paid");
+  assert.equal(d.subscription.paymentMethod, "company_deduction");
+  assert.equal(d.subscription.periodCode, "2027_H1");
+  const cov = (await db.doc(`subscription_coverage/2027_H1_${rid}`).get()).data();
+  assert.equal(cov.status, "paid");
+  assert.equal(cov.method, "company_deduction");
+  assert.equal(cov.requestId, rid);
+  const b = await billing();
+  assert.equal(b.balanceCents, CENTS);
+  assert.equal(b.delegatesCount, 1);
+  assert.equal(b.cycle, 1);
+  const e = (await db.doc(`company_billing/c1/entries/${rid}_${rid}`).get()).data();
+  assert.equal(e.amountCents, CENTS);
+  assert.equal(e.month, "2027-02");
+  assert.equal(e.cycle, 1);
+  assert.equal(e.approvedByUid, SUPER.uid);
+  const user = (await db.doc(`users/${rid}`).get()).data();
+  assert.equal(user.status, "active");
+  const note = await db.doc(`notifications/company_deduction_approved_${rid}_sup`).get();
+  assert.ok(note.exists);
+  assert.match(note.get("body"), /بالخصم من حساب الشركة/);
+});
+
+test("a second approval bills nothing again", async () => {
+  const res = await cd.approveCompanyDeduction(db, "tas711-new1", SUPER, AT);
+  assert.equal(res.alreadyApproved, true);
+  assert.equal((await billing()).balanceCents, CENTS);
+});
+
+test("renewal: current-period hold lifted, one entry per delegate, balance grows", async () => {
+  await seedOldDelegate("tas711-old1");
+  await seedOldDelegate("tas711-old2");
+  // 10 Feb: after the grace, the expiry job suspends them (shadow: the hold).
+  await jobs.runSubscriptionSuspension(db, AT);
+  assert.ok((await db.doc(del("o1", "c1", "tas711-old1")).get()).get("holds.subscription_expired"));
+  await seedRenewal("tas711-ren1", ["tas711-old1", "tas711-old2"]);
+  const res = await cd.approveCompanyDeduction(db, "tas711-ren1", SUPER, AT);
+  assert.equal(res.delegates, 2);
+  assert.equal(res.amountCents, 2 * CENTS);
+  const req = (await db.doc("delegate_requests/tas711-ren1").get()).data();
+  assert.equal(req.status, "approved");
+  assert.equal(req.paymentStatus, "paid");
+  for (const u of ["tas711-old1", "tas711-old2"]) {
+    const d = (await db.doc(del("o1", "c1", u)).get()).data();
+    assert.equal(d.holds && d.holds.subscription_expired, undefined, u);
+    assert.equal(d.subscription.paymentMethod, "company_deduction", u);
+    assert.equal(d.subscription.renewalRequestId, "tas711-ren1", u);
+    assert.ok((await db.doc(`company_billing/c1/entries/tas711-ren1_${u}`).get()).exists, u);
+  }
+  const b = await billing();
+  assert.equal(b.balanceCents, 3 * CENTS);
+  assert.equal(b.delegatesCount, 3);
+  assert.ok((await db.doc("notifications/company_deduction_renewal_tas711-ren1").get()).exists);
+  // The next run of the expiry job leaves them alone (covered).
+  await jobs.runSubscriptionSuspension(db, AT);
+  assert.equal((await db.doc(del("o1", "c1", "tas711-old1")).get()).get("holds.subscription_expired"), undefined);
+});
+
+test("a pending company_deduction renewal: suspended at the period end, no Paymob checkout", async () => {
+  await seedOldDelegate("tas711-old3");
+  await seedRenewal("tas711-ren-pending", ["tas711-old3"]);
+  await jobs.runSubscriptionSuspension(db, AT);
+  assert.ok((await db.doc(del("o1", "c1", "tas711-old3")).get()).get("holds.subscription_expired"));
+  await assert.rejects(jobs.quoteSubscriptionRequest(db, "tas711-ren-pending", AT), {reason: "not_payable"});
+  const r = (await db.doc("delegate_requests/tas711-ren-pending").get()).data();
+  assert.equal(r.paymentStatus, "pending");
+  assert.equal((await db.doc("subscription_coverage/2027_H1_tas711-old3").get()).exists, false);
+});
+
+test("a pending company_deduction renewal outlives the checkout TTL, expires with its period", async () => {
+  await jobs.expireAbandonedRenewals(db, AT);
+  assert.equal((await db.doc("delegate_requests/tas711-ren-pending").get()).get("paymentStatus"), "pending");
+  await jobs.expireAbandonedRenewals(db, new Date("2027-07-10T10:00:00.000Z"));
+  assert.equal((await db.doc("delegate_requests/tas711-ren-pending").get()).get("paymentStatus"), "expired");
+});
+
+test("refused: a Paymob request, a delegate already covered, the staff path", async () => {
+  await seedNewDelegate("tas711-paymob", {paymentMethod: "paymob"});
+  await assert.rejects(cd.approveCompanyDeduction(db, "tas711-paymob", SUPER, AT),
+    {reason: "not_company_deduction"});
+  // tas711-old1 is covered by tas711-ren1 already.
+  await seedRenewal("tas711-ren-dup", ["tas711-old1"]);
+  await assert.rejects(cd.approveCompanyDeduction(db, "tas711-ren-dup", SUPER, AT), {reason: "already_covered"});
+  assert.equal((await db.doc("delegate_requests/tas711-ren-dup").get()).get("status"), "pending");
+  // Technical support (staff callable path) never approves a pending company_deduction.
+  await seedNewDelegate("tas711-tech");
+  await assert.rejects(db.runTransaction((t) => tx.approveRequestTx(db, t, {
+    requestId: "tas711-tech", organizationUIDs: ["o1"], reviewerName: "Fake Tech",
+    actor: {kind: "staff", role: "tech_support", uid: "tech-fake"},
+  })), {reason: "company_deduction_needs_decision"});
+  assert.equal((await db.doc(del("o1", "c1", "tas711-tech")).get()).get("status"), "pending");
+  assert.equal((await billing()).balanceCents, 3 * CENTS);
+});
+
+test("«تم التحصيل»: refused on a changed balance, then zero and the next cycle", async () => {
+  await assert.rejects(cd.settleCompanyBalanceTx(db, {companyUID: "c1", expectedBalanceCents: CENTS, note: ""},
+    SUPER), {reason: "balance_changed"});
+  const r = await cd.settleCompanyBalanceTx(db, {companyUID: "c1", expectedBalanceCents: 3 * CENTS,
+    note: "fake collection"}, SUPER);
+  assert.equal(r.amountCents, 3 * CENTS);
+  let b = await billing();
+  assert.equal(b.balanceCents, 0);
+  assert.equal(b.delegatesCount, 0);
+  assert.equal(b.cycle, 2);
+  assert.equal(b.totalSettledCents, 3 * CENTS);
+  assert.equal(b.totalBilledCents, 3 * CENTS);
+  const s = (await db.doc(`company_billing/c1/settlements/${r.settlementId}`).get()).data();
+  assert.equal(s.amountCents, 3 * CENTS);
+  assert.equal(s.cycle, 1);
+  assert.equal(s.delegatesCount, 3);
+  await assert.rejects(cd.settleCompanyBalanceTx(db, {companyUID: "c1", expectedBalanceCents: 1, note: ""},
+    SUPER), {reason: "nothing_to_settle"});
+  // A new approval counts again, in cycle 2.
+  await seedNewDelegate("tas711-new2");
+  await cd.approveCompanyDeduction(db, "tas711-new2", SUPER, AT);
+  b = await billing();
+  assert.equal(b.balanceCents, CENTS);
+  assert.equal(b.delegatesCount, 1);
+  assert.equal((await db.doc("company_billing/c1/entries/tas711-new2_tas711-new2").get()).get("cycle"), 2);
+  // Nothing was suspended by the collection.
+  assert.equal((await db.doc(del("o1", "c1", "tas711-new1")).get()).get("status"), "active");
+});

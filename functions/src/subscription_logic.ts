@@ -471,6 +471,32 @@ export function shouldSuspendStatus(status: unknown): boolean {
 
 export const SUSPEND_REASON = "subscription_expired";
 
+/**
+ * TAS-711 (user decision 6 Dec 2026): two ways to pay from 2027.
+ * - paymob: online, a paid new_delegate is approved at once (TAS-586).
+ * - company_deduction: a request the super admin approves or rejects; the
+ *   approval marks it paid and adds the amount to the company's balance
+ *   (company_billing), settled by hand.
+ */
+export const PAYMENT_METHOD_PAYMOB = "paymob";
+export const PAYMENT_METHOD_COMPANY_DEDUCTION = "company_deduction";
+
+/** Only a Paymob request (or a legacy one with no method) may take a Paymob checkout / payment. */
+export function isPaymobPayableMethod(method: unknown): boolean {
+  const m = str(method);
+  return m === "" || m === PAYMENT_METHOD_PAYMOB;
+}
+
+export function isCompanyDeduction(data: Record<string, unknown>): boolean {
+  return str(data.paymentMethod) === PAYMENT_METHOD_COMPANY_DEDUCTION;
+}
+
+/** "YYYY-MM" of an instant in Cairo: the month a company_deduction approval is billed in. */
+export function billingMonth(at: Date): string {
+  const d = cairoDate(at);
+  return `${d.year}-${String(d.month).padStart(2, "0")}`;
+}
+
 export interface QuoteItem {
   uid: string;
   fee: number;

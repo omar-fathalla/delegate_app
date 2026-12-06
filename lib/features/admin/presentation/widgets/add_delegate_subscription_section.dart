@@ -1,4 +1,6 @@
+import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
+import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -86,11 +88,24 @@ class AddDelegateCycleBanner extends StatelessWidget {
   }
 }
 
+/// The paid subscription card (from 2027). TAS-711: with [onMethodChanged]
+/// the supervisor picks Paymob (online, activated after payment) or
+/// «يخصم من الشركة» (the super admin approves, the company is billed).
 class AddDelegatePaymobCard extends StatelessWidget {
-  const AddDelegatePaymobCard({super.key, this.companyUID, this.colorScheme});
+  const AddDelegatePaymobCard({
+    super.key,
+    this.companyUID,
+    this.colorScheme,
+    this.method = SubscriptionPaymentMethod.paymob,
+    this.onMethodChanged,
+  });
 
   final String? companyUID;
   final ColorScheme? colorScheme;
+  final SubscriptionPaymentMethod method;
+  final ValueChanged<SubscriptionPaymentMethod>? onMethodChanged;
+
+  bool get _byCompany => method == SubscriptionPaymentMethod.companyDeduction;
 
   @override
   Widget build(BuildContext context) {
@@ -112,14 +127,45 @@ class AddDelegatePaymobCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (onMethodChanged != null) ...[
+              ButtonGroup<SubscriptionPaymentMethod>(
+                key: const Key('add_delegate_payment_method'),
+                variant: ButtonGroupVariant.connected,
+                expand: true,
+                selected: {method},
+                onSelectionChanged: (v) => onMethodChanged!(v.first),
+                items: const [
+                  ButtonGroupItem(
+                    key: Key('add_delegate_payment_paymob'),
+                    value: SubscriptionPaymentMethod.paymob,
+                    label: 'دفع إلكتروني',
+                    icon: Symbols.credit_card_rounded,
+                  ),
+                  ButtonGroupItem(
+                    key: Key('add_delegate_payment_company'),
+                    value: SubscriptionPaymentMethod.companyDeduction,
+                    label: 'يخصم من الشركة',
+                    icon: Symbols.domain_rounded,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
-                Icon(Symbols.credit_card_rounded, color: cs.primary),
+                Icon(
+                  _byCompany ? Symbols.domain_rounded : Symbols.credit_card_rounded,
+                  color: cs.primary,
+                ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'الدفع إلكترونيًا عبر Paymob',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    _byCompany
+                        ? 'يخصم من حساب الشركة'
+                        : 'الدفع إلكترونيًا عبر Paymob',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 Text(
@@ -134,7 +180,8 @@ class AddDelegatePaymobCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'اشتراك $months ${months == 1 ? 'شهر' : 'أشهر'} حتى نهاية ${SubscriptionCycleHelper.getCycleShortTitleArabic()}. '
-              'الاشتراك الواحد يغطي كل السلاسل. يتم تفعيل المندوب بعد تأكيد الدفع واعتماد المستندات.',
+              'الاشتراك الواحد يغطي كل السلاسل. '
+              '${_byCompany ? 'الطلب يروح للإدارة، ويتفعّل المندوب بعد موافقتها، والمبلغ يتضاف على حساب الشركة.' : 'يتم تفعيل المندوب بعد تأكيد الدفع واعتماد المستندات.'}',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:delegate_app/features/admin/presentation/pages/company_billing_page.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/feedback/data/models/feedback_model.dart';
@@ -641,6 +642,16 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                         adminDelegate: widget.delegate,
                       ),
                     ),
+                  );
+                },
+              ),
+              // TAS-711: «يخصم من الشركة» balances and «تم التحصيل».
+              _buildActionButton(
+                label: CompanyBillingPage.title,
+                icon: Icons.account_balance_wallet_rounded,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CompanyBillingPage()),
                   );
                 },
               ),
