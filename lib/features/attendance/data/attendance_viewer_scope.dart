@@ -89,6 +89,11 @@ class AttendanceViewerScope {
 const String kAttendanceViewerDeniedMessage =
     'حسابك مالوش صلاحية يشوف حضور المندوب ده.';
 
+/// Reading the viewer's token claims failed (network / token refresh): the
+/// screen offers a retry instead of a permission error (TAS-689 review).
+const String kAttendanceViewerClaimsFailedMessage =
+    'تعذّر التحقق من حسابك. اتأكد من الإنترنت وجرّب تاني.';
+
 // Same lists as firestore.rules (superAdminRoleList, techRoleList,
 // staffRoleListCompany, staffRoleListOrg, branchesMarketingRoles). Keep them
 // in step: a role missing here gets `denied`, a role missing there gets

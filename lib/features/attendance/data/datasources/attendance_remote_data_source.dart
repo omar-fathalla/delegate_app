@@ -165,10 +165,15 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     final user = auth?.currentUser;
     if (user == null || user.uid == userId) return AttendanceViewerScope.self;
 
-    Map<String, dynamic> claims = const {};
+    // TAS-689 review: a failed token read (offline, token refresh) is a
+    // network problem the person can retry, not «no permission».
+    final Map<String, dynamic> claims;
     try {
       claims = (await user.getIdTokenResult()).claims ?? const {};
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TAS-689 viewer claims read failed: $e');
+      throw const NetworkFailure(kAttendanceViewerClaimsFailedMessage);
+    }
     if (claims['role'] == 'delegate' ||
         claims['delegateId'] == userId ||
         (claims['delegateIds'] is List &&

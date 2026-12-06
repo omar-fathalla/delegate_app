@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -126,4 +128,37 @@ void main() {
     final ds = await viewer('no-role', user: {'companyUID': 'co-alpha'});
     await expectLater(pageIds(ds), throwsA(isA<ServerFailure>()));
   });
+
+  test('a failed claims read is a network failure, not «no permission» '
+      '(review 3)', () async {
+    await db.collection('users').doc('sup').set({
+      'role': 'supervisor',
+      'companyUID': 'co-alpha',
+    });
+    final ds = AttendanceRemoteDataSourceImpl(
+      firestore: db,
+      auth: MockFirebaseAuth(
+        signedIn: true,
+        mockUser: _ClaimsFailingUser(uid: 'sup'),
+      ),
+    );
+    final isNetwork = isA<NetworkFailure>().having(
+      (f) => f.message,
+      'message',
+      kAttendanceViewerClaimsFailedMessage,
+    );
+    await expectLater(monthIds(ds), throwsA(isNetwork));
+    await expectLater(pageIds(ds), throwsA(isNetwork));
+  });
+}
+
+/// A signed-in user whose token read fails (offline / refresh error).
+// MockUser itself has mutable fields; this subclass adds none.
+// ignore: must_be_immutable
+class _ClaimsFailingUser extends MockUser {
+  _ClaimsFailingUser({required super.uid});
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) =>
+      Future.error(FirebaseAuthException(code: 'network-request-failed'));
 }
