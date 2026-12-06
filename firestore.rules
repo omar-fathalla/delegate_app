@@ -3761,7 +3761,13 @@ service cloud.firestore {
           && d.get('supervisorUid', '') == request.auth.uid
           && co != ''
           && incomingCo == co;
+        // TAS-700: add_organization («ربط بسلسلة إضافية») is retired
+        // (TAS-254): chains are added to the company and autoLink links its
+        // delegates. No new one from any client or role; pending ones still
+        // approve / reject through allow update (not serverOnlyRequestTypes,
+        // which would lock those too).
         return signedIn() && (isSa || isOa || isCoStaff)
+          && d.get('requestType', '') != 'add_organization'
           && !(d.get('requestType', '') in serverOnlyRequestTypes())
           && !(d.get('actionType', '') in serverOnlyRequestTypes())
           && subscriptionPaymentCreateOk()
@@ -3852,6 +3858,9 @@ service cloud.firestore {
           && !(resource.data.get('actionType', '') in serverOnlyRequestTypes())
           && !(request.resource.data.get('requestType', '') in serverOnlyRequestTypes())
           && !(request.resource.data.get('actionType', '') in serverOnlyRequestTypes())
+          // TAS-700: no request can be turned into an add_organization one.
+          && (request.resource.data.get('requestType', '') != 'add_organization'
+            || resource.data.get('requestType', '') == 'add_organization')
           && orgCompanyCheckKeysLocked()
           && requestApprovalOrgCheckOk())
         ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])
