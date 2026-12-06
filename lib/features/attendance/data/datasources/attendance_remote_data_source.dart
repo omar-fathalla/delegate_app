@@ -22,6 +22,7 @@ import 'package:delegate_app/core/models/pagination_response.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/features/attendance/data/models/attendance_model.dart';
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
@@ -150,6 +151,54 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   CollectionReference<Map<String, dynamic>> _attendanceCollection(
     String organizationId,
   ) => firestore.collection(kAttendanceCollection);
+
+  /// The signed-in account's scope, cached per Auth uid (TAS-689).
+  String? _viewerScopeUid;
+  AttendanceViewerScope? _viewerScopeCache;
+
+  /// Which filter the history queries for [userId] need so the rules can
+  /// prove them (TAS-689). The delegate reading their own history, and any
+  /// account that is not a staff `users/{uid}` doc, keeps the old query.
+  Future<AttendanceViewerScope> _viewerScope(String userId) async {
+    final user = auth?.currentUser;
+    if (user == null || user.uid == userId) return AttendanceViewerScope.self;
+
+    Map<String, dynamic> claims = const {};
+    try {
+      claims = (await user.getIdTokenResult()).claims ?? const {};
+    } catch (_) {}
+    if (claims['role'] == 'delegate' ||
+        claims['delegateId'] == userId ||
+        (claims['delegateIds'] is List &&
+            (claims['delegateIds'] as List).contains(userId))) {
+      return AttendanceViewerScope.self;
+    }
+
+    if (_viewerScopeUid == user.uid && _viewerScopeCache != null) {
+      return _viewerScopeCache!;
+    }
+    final doc = await firestore.collection('users').doc(user.uid).get();
+    final data = doc.data();
+    final role = (data?['role'] as String?)?.trim() ?? '';
+    if (data == null || role.isEmpty || role == 'delegate') {
+      return AttendanceViewerScope.self;
+    }
+    String pick(String field, String claim) {
+      final v = data[field];
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+      final c = claims[claim];
+      return c is String ? c.trim() : '';
+    }
+
+    final scope = resolveAttendanceViewerScope(
+      role: role,
+      companyUID: pick('companyUID', 'companyId'),
+      organizationUID: pick('organizationUID', 'orgId'),
+    );
+    _viewerScopeUid = user.uid;
+    _viewerScopeCache = scope;
+    return scope;
+  }
 
   @override
   Future<AttendanceModel> checkIn(
@@ -633,7 +682,11 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   }) async {
     // TAS-362: start date of the «forgotten session = zero» rule.
     await MissingCheckOutRule.ensureLoaded(firestore);
+    // TAS-689: a staff member viewing a delegate needs the company/chain
+    // filter the rules check, and must see a failure, not an empty list.
+    AttendanceViewerScope scope = AttendanceViewerScope.self;
     try {
+      scope = await _viewerScope(userId);
       final queryList = await _resolveHistoryIdentifiers(
         userId,
         nationalityID: nationalityID,
@@ -641,7 +694,19 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       );
       final cleanOrgId = organizationId.trim();
 
-      Query<Map<String, dynamic>> query = _attendanceCollection(organizationId);
+      // The org filter below already scopes a chain viewer to its chain.
+      final sameOrg =
+          scope.kind == AttendanceViewerScopeKind.organization &&
+          cleanOrgId.isNotEmpty;
+      if (sameOrg && scope.value != cleanOrgId) {
+        return PaginationResponse(items: [], lastDoc: null, hasReachedMax: true);
+      }
+      Query<Map<String, dynamic>> scoped(Query<Map<String, dynamic>> q) =>
+          sameOrg ? q : scope.apply(q);
+
+      Query<Map<String, dynamic>> query = scoped(
+        _attendanceCollection(organizationId),
+      );
 
       if (cleanOrgId.isNotEmpty) {
         query = query.where('organizationId', isEqualTo: cleanOrgId);
@@ -666,8 +731,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         debugPrint(
           'Query with organizationId fallback to in-memory filter: $err',
         );
+        // TAS-689: the fallback keeps the viewer's scope (a chain viewer
+        // keeps its chain filter even when [organizationId] is dropped).
         Query<Map<String, dynamic>> fallbackQuery =
-            _attendanceCollection(organizationId)
+            scope.apply(_attendanceCollection(organizationId))
                 .where('delegateId', whereIn: queryList)
                 .orderBy('timestamp', descending: true)
                 .limit(limit * 2);
@@ -701,6 +768,9 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       );
     } catch (e, stack) {
       debugPrint('Error in getHistoryPaginated: $e\n$stack');
+      // TAS-689: a staff viewer gets the failure (error + retry on screen);
+      // the delegate's own history keeps the old empty result.
+      if (scope.isStaffViewer) rethrow;
       return PaginationResponse(items: [], lastDoc: null, hasReachedMax: true);
     }
   }
@@ -726,6 +796,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   }) async {
     // TAS-362: start date of the «forgotten session = zero» rule.
     await MissingCheckOutRule.ensureLoaded(firestore);
+    // TAS-689: company/chain filter for a staff viewer (rules-provable).
+    final scope = await _viewerScope(userId);
     final queryList = await _resolveHistoryIdentifiers(
       userId,
       nationalityID: nationalityID,
@@ -741,7 +813,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     DocumentSnapshot? cursor;
     const pageSize = 300;
     while (true) {
-      Query<Map<String, dynamic>> query = _attendanceCollection('')
+      Query<Map<String, dynamic>> query = scope
+          .apply(_attendanceCollection(''))
           .where('delegateId', whereIn: queryList)
           .where(
             'timestamp',
