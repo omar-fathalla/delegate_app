@@ -224,6 +224,57 @@ void main() {
     });
 
     test(
+      'a closed shift with tracking turned off keeps no crumb',
+      () async {
+        service.debugBeforeStatusTransaction = () => doc().update({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(checkOut),
+          'isTrackingEnabled': false,
+        });
+        await point();
+        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+        expect(await count('notifications'), 0);
+        expect(await crumbs(), 0);
+      },
+    );
+
+    group('the supervisor refresh (no shift of its own)', () {
+      Future<void> refresh() => service.updateLocationAndCheckGeofence(
+        delegateId: 'del_1',
+        currentLat: 30.0,
+        currentLng: 31.0,
+        requireOpenShift: true,
+      );
+
+      test('on a checked-out delegate writes, sends and keeps nothing', () async {
+        await doc().update({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(checkOut),
+        });
+        await refresh();
+        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+        expect(await count('notifications'), 0);
+        expect(await crumbs(), 0);
+      });
+
+      test('a check-out before its transaction still wins', () async {
+        service.debugBeforeStatusTransaction = () => doc().update({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(checkOut),
+        });
+        await refresh();
+        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+        expect(await count('notifications'), 0);
+        expect(await crumbs(), 0);
+      });
+
+      test('on an open shift still updates the status', () async {
+        await refresh();
+        expect((await doc().get()).data()!['currentStatus'], 'inside');
+      });
+    });
+
+    test(
       'an offline shift after an older check-out still writes its status',
       () async {
         // The doc still holds the earlier shift: an offline check-in does not

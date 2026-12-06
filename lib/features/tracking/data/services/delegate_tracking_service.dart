@@ -290,6 +290,7 @@ class DelegateTrackingService {
     bool? isMoving,
     bool isMocked = false,
     DateTime? shiftCheckInTime,
+    bool requireOpenShift = false,
   }) async {
     final ref = _trackingCollection.doc(delegateId);
 
@@ -302,6 +303,11 @@ class DelegateTrackingService {
       cached = DelegateTrackingSessionModel.fromFirestore(doc);
     } catch (e) {
       debugPrint('Error updating location and checking geofence: $e');
+      return;
+    }
+    // TAS-714: a request from outside the delegate's shift (the supervisor's
+    // refresh button) never writes over a checked-out session.
+    if (requireOpenShift && cached.currentStatus == TrackingStatus.checkedOut) {
       return;
     }
     final cachedDistance = Geolocator.distanceBetween(
@@ -318,16 +324,27 @@ class DelegateTrackingService {
     _PointStatusWrite? written;
     try {
       await debugBeforeStatusTransaction?.call();
+      // A short timeout: on a weak network the point's breadcrumb waits for
+      // this, and the next point comes about 25 seconds later.
       written = await _firestore.runTransaction((tx) async {
         final fresh = await tx.get(ref);
         final data = fresh.data();
         if (!fresh.exists || data == null) return null;
-        // TAS-714: this shift is already checked out on the server, so the
-        // point was taken before the check-out and arrived after it.
-        if (shiftClosedOnServer(data, shiftCheckInTime)) {
-          return _PointStatusWrite.shiftClosed();
-        }
         final session = DelegateTrackingSessionModel.fromFirestore(fresh);
+        // TAS-714: the supervisor's refresh has no shift of its own, and a
+        // checked-out session gets neither a status nor a breadcrumb.
+        if (requireOpenShift &&
+            session.currentStatus == TrackingStatus.checkedOut) {
+          return _PointStatusWrite.shiftClosed(trackingEnabled: false);
+        }
+        // TAS-714: this shift is already checked out on the server, so the
+        // point was taken before the check-out and arrived after it. It is
+        // still kept as a breadcrumb unless tracking is turned off.
+        if (shiftClosedOnServer(data, shiftCheckInTime)) {
+          return _PointStatusWrite.shiftClosed(
+            trackingEnabled: session.isTrackingEnabled,
+          );
+        }
         final write = _statusWriteFor(
           session: session,
           currentLat: currentLat,
@@ -339,7 +356,7 @@ class DelegateTrackingService {
         );
         tx.update(ref, write.fields);
         return write;
-      });
+      }, timeout: statusTransactionTimeout);
     } catch (e) {
       debugPrint('Tracking status not written (offline or contended): $e');
     }
@@ -378,6 +395,9 @@ class DelegateTrackingService {
   /// write a check-out in between, or to throw like an offline phone).
   @visibleForTesting
   Future<void> Function()? debugBeforeStatusTransaction;
+
+  /// TAS-714: how long a point waits for its status transaction.
+  static const statusTransactionTimeout = Duration(seconds: 10);
 
   /// The status fields for one point and the alerts they call for, from
   /// the session read inside the transaction. Writes nothing itself.
@@ -1162,10 +1182,9 @@ class _PointStatusWrite {
     this.timeStr = '',
   }) : shiftClosed = false;
 
-  _PointStatusWrite.shiftClosed()
+  _PointStatusWrite.shiftClosed({required this.trackingEnabled})
       : session = null,
         fields = const {},
-        trackingEnabled = true,
         mockAlert = false,
         distance = null,
         isInside = null,
