@@ -91,6 +91,8 @@ test("kill switch: disabled by default", async () => {
 
 test("claimInvite: the invite link proves the email (TAS-68); claims once", async () => {
   const exp = admin.firestore.Timestamp.fromMillis(Date.now() + 86400000);
+  // TAS-686: claimInvite checks the caller's account still exists.
+  for (const uid of ["u1", "u2", "u3"]) await admin.auth().createUser({uid});
   await db.doc("invites/i1").set({email: "inv@e.com", roleToAssign: "company-admin", organizationId: "o1",
     companyId: "c1", companyName: "C", status: "pending", expiresAt: exp, invitedByUid: "sa"});
   // TAS-68: finish-signup signs up with a password, so the email is not verified yet.
@@ -135,17 +137,60 @@ test("registerInvitedAdmin (TAS-17): creates the invite's own account server-sid
   // No role, no claims, no users doc: claimInvite still does that part.
   assert.equal(u.customClaims, undefined);
   assert.equal((await db.doc(`users/${u.uid}`).get()).exists, false);
-  // Existing account: untouched (no password change), page signs in instead.
-  const before = (await admin.auth().getUser(u.uid)).tokensValidAfterTime;
-  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r1", password: "Other-pass-1"}, anon), {created: false});
-  assert.equal((await admin.auth().getUser(u.uid)).tokensValidAfterTime, before);
+  // TAS-686: an orphan account (password only, no claims, no users doc) is
+  // deleted and made again under a new uid, so no old session keeps working.
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r1", password: "Other-pass-1"}, anon),
+    {created: true, replaced: true});
+  await assert.rejects(admin.auth().getUser(u.uid));
+  const fresh = await admin.auth().getUserByEmail("reg.admin@e.com");
+  assert.notEqual(fresh.uid, u.uid);
+  // An account that already has claims (claimInvite ran): untouched, page signs in instead.
+  await admin.auth().setCustomUserClaims(fresh.uid, {role: "company-admin", orgId: "o1", companyId: "c1"});
+  const before = (await admin.auth().getUser(fresh.uid)).tokensValidAfterTime;
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r1", password: "Third-pass-1"}, anon), {created: false});
+  const after = await admin.auth().getUser(fresh.uid);
+  assert.equal(after.tokensValidAfterTime, before);
+  assert.equal(after.customClaims.role, "company-admin");
+  // An account with a users doc is never replaced, even with no claims.
+  await db.doc("invites/r4").set({status: "pending", email: "r4@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp});
+  const r4 = await admin.auth().createUser({email: "r4@e.com", password: "First-pass-1"});
+  await db.doc(`users/${r4.uid}`).set({role: "hr", organizationUID: "o1", companyUID: "c1"});
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r4", password: "Other-pass-1"}, anon), {created: false});
+  assert.equal((await admin.auth().getUserByEmail("r4@e.com")).uid, r4.uid);
+  // TAS-686 (prod 12-05): an old-web admin with no claims and no users/{uid}
+  // is never replaced: its invite was claimed / it has a members doc ...
+  await db.doc("invites/r5old").set({status: "claimed", email: "r5@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp, claimedByUid: "someone"});
+  await db.doc("invites/r5").set({status: "pending", email: "r5@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp});
+  const r5 = await admin.auth().createUser({email: "r5@e.com", password: "First-pass-1"});
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r5", password: "Other-pass-1"}, anon), {created: false});
+  assert.equal((await admin.auth().getUserByEmail("r5@e.com")).uid, r5.uid);
+  await db.doc("invites/r6").set({status: "pending", email: "r6@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp});
+  const r6 = await admin.auth().createUser({email: "r6@e.com", password: "First-pass-1"});
+  await db.doc(`organizations/o1/companies/c1/members/${r6.uid}`).set({role: "company-admin", status: "active"});
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r6", password: "Other-pass-1"}, anon), {created: false});
+  assert.equal((await admin.auth().getUserByEmail("r6@e.com")).uid, r6.uid);
+  // ... or a users doc under another id carries its email.
+  await db.doc("invites/r7").set({status: "pending", email: "r7@e.com", roleToAssign: "company-admin",
+    organizationId: "o1", companyId: "c1", expiresAt: exp});
+  const r7 = await admin.auth().createUser({email: "r7@e.com", password: "First-pass-1"});
+  await db.doc("users/r7-other-id").set({email: "r7@e.com", role: "company-admin"});
+  assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r7", password: "Other-pass-1"}, anon), {created: false});
+  assert.equal((await admin.auth().getUserByEmail("r7@e.com")).uid, r7.uid);
+  // TAS-686: claimInvite with the token of the replaced (deleted) uid is refused.
+  assert.equal(await code(fn.claimInvite.run({inviteId: "r1", displayName: "Reg"},
+    ctx(u.uid, {email: "reg.admin@e.com"}))), "account_gone");
+  assert.equal((await db.doc("invites/r1").get()).data().status, "pending");
   // Invite state and input checks.
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "r2", password: "Passw0rd!x"}, anon)), "invite_already_claimed");
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "r3", password: "Passw0rd!x"}, anon)), "invite_expired");
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "nope", password: "Passw0rd!x"}, anon)), "invite_not_found");
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "r1", password: "short"}, anon)), "weak_password");
   assert.equal(await code(fn.registerInvitedAdmin.run({inviteId: "a/b", password: "Passw0rd!x"}, anon)), "invalid_input");
-  // Rate limit per invite id (5/hour; r1 has used 3: two calls + weak password).
+  // Rate limit per invite id (5/hour; r1 has used 4: three calls + weak password).
   const seen = [];
   for (let i = 0; i < 3; i++) seen.push(await code(fn.registerInvitedAdmin.run({inviteId: "r1", password: "Passw0rd!x"}, anon)));
   assert.equal(seen[seen.length - 1], "rate_limited");
