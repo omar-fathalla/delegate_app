@@ -31,6 +31,11 @@ class DelegateTrackingEngine {
   /// the periodic timer running.
   int _generation = 0;
 
+  /// TAS-710: check-in time of the shift this session tracks, when the
+  /// caller knows it. The server's check-out of that shift stops the
+  /// session even if the app started it from a stale history.
+  DateTime? _shiftCheckInTime;
+
   // نمط المفرد (Singleton) للوصول الموحد عبر التطبيق
   static final DelegateTrackingEngine _instance =
       DelegateTrackingEngine._internal();
@@ -80,11 +85,13 @@ class DelegateTrackingEngine {
   Future<void> startTrackingSession({
     required String delegateId,
     Duration interval = const Duration(minutes: 5),
+    DateTime? shiftCheckInTime,
   }) async {
     if (!WebRuntimePolicy.liveTrackingEnabled) return;
     if (_isTracking && _activeDelegateId == delegateId) return;
 
     final generation = ++_generation;
+    _shiftCheckInTime = shiftCheckInTime;
     _activeDelegateId = delegateId;
     _isTracking = true;
     _remoteTrackingEnabled = true;
@@ -123,6 +130,15 @@ class DelegateTrackingEngine {
         if (!snap.exists) return;
         final data = snap.data();
         if (data == null) return;
+
+        // TAS-710: the server already closed this shift (a check-out at or
+        // after its check-in), so the app started from a stale history.
+        if (shiftClosedOnServer(data, _shiftCheckInTime)) {
+          debugPrint(
+              '🛑 [DelegateTrackingEngine] Shift checked out on the server, stopping');
+          stopTrackingSession();
+          return;
+        }
 
         final bool isEnabled = data['isTrackingEnabled'] ?? true;
         if (isEnabled != _remoteTrackingEnabled) {
@@ -321,8 +337,30 @@ class DelegateTrackingEngine {
     _isTracking = false;
     _remoteTrackingEnabled = true;
     _activeDelegateId = null;
+    _shiftCheckInTime = null;
     _lastRecordedPosition = null;
     _lastPingTime = null;
+  }
+
+  /// TAS-710: true when the `delegate_tracking` doc says checked out at or
+  /// after [shiftCheckInTime]. An older check-out belongs to an earlier
+  /// shift; without a known check-in time nothing is decided.
+  @visibleForTesting
+  static bool shiftClosedOnServer(
+    Map<String, dynamic> data,
+    DateTime? shiftCheckInTime,
+  ) {
+    if (shiftCheckInTime == null) return false;
+    final status = data['currentStatus'];
+    if (status is! String || !status.contains('checked_out')) return false;
+    final raw = data['checkOutTime'];
+    final DateTime? checkOut = raw is Timestamp
+        ? raw.toDate()
+        : raw is DateTime
+            ? raw
+            : null;
+    if (checkOut == null) return false;
+    return !checkOut.isBefore(shiftCheckInTime);
   }
 }
 

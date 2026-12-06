@@ -73,8 +73,10 @@ class _HomeScreenState extends State<HomeScreen> {
             } else if (state is AttendanceCheckedIn) {
               AppSnackBar.showSuccess(context, l10n.checkedInSuccessfully);
               if (WebRuntimePolicy.liveTrackingEnabled) {
-                DelegateTrackingEngine()
-                    .startTrackingSession(delegateId: widget.delegate.uid);
+                DelegateTrackingEngine().startTrackingSession(
+                  delegateId: widget.delegate.uid,
+                  shiftCheckInTime: state.attendance.checkInTime,
+                );
               }
               context.read<AttendanceBloc>().add(
                 HistoryRequested(
@@ -104,8 +106,10 @@ class _HomeScreenState extends State<HomeScreen> {
               if (WebRuntimePolicy.liveTrackingEnabled &&
                   isCheckedIn &&
                   !DelegateTrackingEngine().isTracking) {
-                DelegateTrackingEngine()
-                    .startTrackingSession(delegateId: widget.delegate.uid);
+                DelegateTrackingEngine().startTrackingSession(
+                  delegateId: widget.delegate.uid,
+                  shiftCheckInTime: activeAttendance?.checkInTime,
+                );
               }
             }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart';
@@ -86,5 +87,60 @@ void main() {
     expect(engine.hasPositionStream, isTrue);
     engine.stopTrackingSession();
     expect(engine.hasPositionStream, isFalse);
+  });
+
+  group('TAS-710: shiftClosedOnServer', () {
+    final checkIn = DateTime.utc(2026, 12, 6, 9);
+
+    test('a check-out after this shift started closes it', () {
+      expect(
+        DelegateTrackingEngine.shiftClosedOnServer({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(
+            checkIn.add(const Duration(hours: 8)),
+          ),
+        }, checkIn),
+        isTrue,
+      );
+    });
+
+    test('a check-out from an earlier shift does not', () {
+      expect(
+        DelegateTrackingEngine.shiftClosedOnServer({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(
+            checkIn.subtract(const Duration(hours: 1)),
+          ),
+        }, checkIn),
+        isFalse,
+      );
+    });
+
+    test(
+      'an open session, no check-out time or no known check-in decide nothing',
+      () {
+        final late = Timestamp.fromDate(checkIn.add(const Duration(hours: 1)));
+        expect(
+          DelegateTrackingEngine.shiftClosedOnServer({
+            'currentStatus': 'inside',
+            'checkOutTime': late,
+          }, checkIn),
+          isFalse,
+        );
+        expect(
+          DelegateTrackingEngine.shiftClosedOnServer({
+            'currentStatus': 'checked_out',
+          }, checkIn),
+          isFalse,
+        );
+        expect(
+          DelegateTrackingEngine.shiftClosedOnServer({
+            'currentStatus': 'checked_out',
+            'checkOutTime': late,
+          }, null),
+          isFalse,
+        );
+      },
+    );
   });
 }

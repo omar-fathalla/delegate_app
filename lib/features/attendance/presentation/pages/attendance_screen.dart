@@ -727,6 +727,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             if (!widget.viewOnly && WebRuntimePolicy.liveTrackingEnabled) {
               DelegateTrackingEngine().startTrackingSession(
                 delegateId: widget.delegate.uid,
+                shiftCheckInTime: state.attendance.checkInTime,
               );
             }
             if (state.attendance.isSynced) {
@@ -883,6 +884,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             case AttendanceTrackingAction.start:
               DelegateTrackingEngine().startTrackingSession(
                 delegateId: widget.delegate.uid,
+                shiftCheckInTime: state is AttendanceHistoryLoaded
+                    ? state.activeAttendance?.checkInTime
+                    : null,
               );
             case AttendanceTrackingAction.stop:
               DelegateTrackingEngine().stopTrackingSession();
