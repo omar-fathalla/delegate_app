@@ -150,6 +150,23 @@ void main() {
     await expectLater(monthIds(ds), throwsA(isNetwork));
     await expectLater(pageIds(ds), throwsA(isNetwork));
   });
+  test('a delegate token (dlg_ uid, no users doc) whose claims read fails '
+      'is a network failure too, not «no permission» (review 4)', () async {
+    final ds = AttendanceRemoteDataSourceImpl(
+      firestore: db,
+      auth: MockFirebaseAuth(
+        signedIn: true,
+        mockUser: _ClaimsFailingUser(uid: 'dlg_hash'),
+      ),
+    );
+    final isNetwork = isA<NetworkFailure>().having(
+      (f) => f.message,
+      'message',
+      kAttendanceViewerClaimsFailedMessage,
+    );
+    await expectLater(monthIds(ds), throwsA(isNetwork));
+    await expectLater(pageIds(ds), throwsA(isNetwork));
+  });
 }
 
 /// A signed-in user whose token read fails (offline / refresh error).
