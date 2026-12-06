@@ -871,13 +871,23 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             isCheckedIn = activeAttendance != null;
           }
 
-          if (!widget.viewOnly &&
-              WebRuntimePolicy.liveTrackingEnabled &&
-              isCheckedIn &&
-              !DelegateTrackingEngine().isTracking) {
-            DelegateTrackingEngine().startTrackingSession(
-              delegateId: widget.delegate.uid,
-            );
+          // TAS-710: only a loaded history decides. The stale _rawHistory
+          // above still shows the shift open right after a check-out, and
+          // starting from it brought tracking back after every check-out.
+          switch (attendanceTrackingAction(
+            state: state,
+            viewOnly: widget.viewOnly,
+            liveTrackingEnabled: WebRuntimePolicy.liveTrackingEnabled,
+            engineIsTracking: () => DelegateTrackingEngine.sharedIsTracking,
+          )) {
+            case AttendanceTrackingAction.start:
+              DelegateTrackingEngine().startTrackingSession(
+                delegateId: widget.delegate.uid,
+              );
+            case AttendanceTrackingAction.stop:
+              DelegateTrackingEngine().stopTrackingSession();
+            case AttendanceTrackingAction.none:
+              break;
           }
 
           // TAS-352 (C-04): the extended FAB shrinks to an icon while the
@@ -3647,4 +3657,34 @@ class _GeofenceRadarWidget extends StatelessWidget {
       },
     );
   }
+}
+
+/// What the attendance tab does with live tracking after a state (TAS-710).
+enum AttendanceTrackingAction { none, start, stop }
+
+/// Tracking follows the loaded history only: it starts when the history has
+/// an open shift and the engine is idle, and stops when the history has no
+/// open shift and the engine still runs. Any other state (check-out in
+/// progress, checked out, loading, error) changes nothing, because the
+/// screen's last history is stale then.
+///
+/// The history includes check-ins still in the offline queue, so an offline
+/// shift keeps its tracking. `activeAttendance` uses `isActive`, which ends
+/// 11.5 hours after the check-in, so a longer shift stops tracking on
+/// purpose. [engineIsTracking] is read only when needed, so screens that
+/// never track do not create the engine.
+@visibleForTesting
+AttendanceTrackingAction attendanceTrackingAction({
+  required AttendanceState state,
+  required bool viewOnly,
+  required bool liveTrackingEnabled,
+  required bool Function() engineIsTracking,
+}) {
+  if (viewOnly || !liveTrackingEnabled) return AttendanceTrackingAction.none;
+  if (state is! AttendanceHistoryLoaded) return AttendanceTrackingAction.none;
+  final hasOpenShift = state.activeAttendance != null;
+  final tracking = engineIsTracking();
+  if (hasOpenShift && !tracking) return AttendanceTrackingAction.start;
+  if (!hasOpenShift && tracking) return AttendanceTrackingAction.stop;
+  return AttendanceTrackingAction.none;
 }

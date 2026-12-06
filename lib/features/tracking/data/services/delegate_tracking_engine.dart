@@ -25,6 +25,12 @@ class DelegateTrackingEngine {
   bool _isTracking = false;
   bool _remoteTrackingEnabled = true;
 
+  /// TAS-710: bumped by every stop. A start that awaits (permission, the
+  /// first ping) checks it afterwards, so a check-out in the middle of a
+  /// start does not leave a position stream, the shift notification or
+  /// the periodic timer running.
+  int _generation = 0;
+
   // نمط المفرد (Singleton) للوصول الموحد عبر التطبيق
   static final DelegateTrackingEngine _instance =
       DelegateTrackingEngine._internal();
@@ -43,7 +49,15 @@ class DelegateTrackingEngine {
 
   DelegateTrackingEngine._internal()
       : _trackingService = DelegateTrackingService(),
-        _battery = Battery();
+        _battery = Battery() {
+    _created = this;
+  }
+
+  static DelegateTrackingEngine? _created;
+
+  /// TAS-710: whether the app's engine runs, without creating it (creating
+  /// it needs Firebase). An engine never created is not tracking.
+  static bool get sharedIsTracking => _created?.isTracking ?? false;
 
   DelegateTrackingEngine._custom({
     DelegateTrackingService? trackingService,
@@ -56,6 +70,12 @@ class DelegateTrackingEngine {
   String? get activeDelegateId => _activeDelegateId;
   Position? get lastPosition => _lastRecordedPosition;
 
+  @visibleForTesting
+  bool get hasPositionStream => _positionStreamSubscription != null;
+
+  @visibleForTesting
+  bool get hasPeriodicTimer => _periodicTimer != null;
+
   /// 1. بدء جلسة التتبع الميداني في هاتف المندوب
   Future<void> startTrackingSession({
     required String delegateId,
@@ -64,6 +84,7 @@ class DelegateTrackingEngine {
     if (!WebRuntimePolicy.liveTrackingEnabled) return;
     if (_isTracking && _activeDelegateId == delegateId) return;
 
+    final generation = ++_generation;
     _activeDelegateId = delegateId;
     _isTracking = true;
     _remoteTrackingEnabled = true;
@@ -75,10 +96,12 @@ class DelegateTrackingEngine {
     _listenToRemoteConfig(delegateId);
 
     // ب. بدء خدمة البث المستمر في الخلفية عبر Geolocator مع الإشعار الدائم
-    await _startBackgroundPositionStream();
+    await _startBackgroundPositionStream(generation);
+    if (generation != _generation) return;
 
     // ج. إرسال أول نبضة قياس فوري
     await triggerTelemetryPing();
+    if (generation != _generation) return;
 
     // د. تشغيل المؤقت الدوري للحفاظ على تحديث حالة البطارية والاتصال أثناء التوقف
     _periodicTimer?.cancel();
@@ -129,7 +152,7 @@ class DelegateTrackingEngine {
   }
 
   /// إعداد وبدء تيار الموقع في الخلفية عبر Foreground Service
-  Future<void> _startBackgroundPositionStream() async {
+  Future<void> _startBackgroundPositionStream(int generation) async {
     try {
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -140,6 +163,8 @@ class DelegateTrackingEngine {
           return;
         }
       }
+      // TAS-710: stopped while waiting for the permission.
+      if (generation != _generation) return;
 
       LocationSettings locationSettings;
       if (defaultTargetPlatform == TargetPlatform.android) {
@@ -286,6 +311,7 @@ class DelegateTrackingEngine {
   /// 3. إيقاف جلسة التتبع عند تسجيل الانصراف (Check-Out)
   void stopTrackingSession() {
     debugPrint('🛑 [DelegateTrackingEngine] Stopping tracking session');
+    _generation++;
     _positionStreamSubscription?.cancel();
     _positionStreamSubscription = null;
     _remoteConfigSubscription?.cancel();
