@@ -117,6 +117,37 @@ jobs:
             CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="Tashil_Delegates"
 
+      # Crashlytics: upload dSYMs from the archive (missing-dSYM alerts for 1.11.0 (69), 1.15.0 (83)).
+      # Non-blocking: a symbols failure must never fail or delay a release.
+      # No Xcode Run Script on purpose: scripts/ios_dev_config_check.sh forbids
+      # upload-symbols in project.pbxproj because dev builds strip Crashlytics.
+      - name: 🧩 Upload dSYMs to Crashlytics
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          DSYMS=""
+          for CANDIDATE in ios/build/Runner.xcarchive/dSYMs build/ios/archive/Runner.xcarchive/dSYMs; do
+            if [ -d "$CANDIDATE" ]; then DSYMS="$CANDIDATE"; break; fi
+          done
+          GSP="ios/config/prod/GoogleService-Info.plist"
+          TOOL="ios/Pods/FirebaseCrashlytics/upload-symbols"
+          [ -n "$DSYMS" ] || { echo "::warning::no dSYMs folder in archive"; exit 0; }
+          [ -f "$GSP" ] || { echo "::warning::prod GoogleService-Info.plist not found"; exit 0; }
+          [ -x "$TOOL" ] || { echo "::warning::upload-symbols not found"; exit 0; }
+          echo "dSYM UUIDs:"; for d in "$DSYMS"/*.dSYM; do dwarfdump --uuid "$d"; done
+          "$TOOL" -gsp "$GSP" -p ios "$DSYMS"
+
+      - name: 🗂️ Keep dSYMs as artifact
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-dsyms
+          path: |
+            ios/build/Runner.xcarchive/dSYMs
+            build/ios/archive/Runner.xcarchive/dSYMs
+          retention-days: 90
+
       - name: 📦 Export IPA
         run: |
           cd ios
