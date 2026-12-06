@@ -24,12 +24,9 @@ class DelegateTrackingEngine {
   DateTime? _lastPingTime;
   bool _isTracking = false;
   bool _remoteTrackingEnabled = true;
-
-  /// TAS-710: bumped by every stop. A start that awaits (permission, the
-  /// first ping) checks it afterwards, so a check-out in the middle of a
-  /// start does not leave a position stream, the shift notification or
-  /// the periodic timer running.
-  int _generation = 0;
+  // TAS-672: bumped by every start and stop, so a start still awaiting the
+  // permission check does not open the position stream after a check-out.
+  int _session = 0;
 
   /// TAS-710: check-in time of the shift this session tracks, when the
   /// caller knows it. The server's check-out of that shift stops the
@@ -42,11 +39,13 @@ class DelegateTrackingEngine {
   factory DelegateTrackingEngine({
     DelegateTrackingService? trackingService,
     Battery? battery,
+    FirebaseFirestore? firestore,
   }) {
-    if (trackingService != null || battery != null) {
+    if (trackingService != null || battery != null || firestore != null) {
       return DelegateTrackingEngine._custom(
         trackingService: trackingService,
         battery: battery,
+        firestore: firestore,
       );
     }
     return _instance;
@@ -54,7 +53,8 @@ class DelegateTrackingEngine {
 
   DelegateTrackingEngine._internal()
       : _trackingService = DelegateTrackingService(),
-        _battery = Battery() {
+        _battery = Battery(),
+        _db = null {
     _created = this;
   }
 
@@ -67,8 +67,13 @@ class DelegateTrackingEngine {
   DelegateTrackingEngine._custom({
     DelegateTrackingService? trackingService,
     Battery? battery,
+    FirebaseFirestore? firestore,
   })  : _trackingService = trackingService ?? DelegateTrackingService(),
-        _battery = battery ?? Battery();
+        _battery = battery ?? Battery(),
+        _db = firestore;
+
+  /// Tests pass a fake; the app uses the default instance.
+  final FirebaseFirestore? _db;
 
   bool get isTracking => _isTracking;
   bool get remoteTrackingEnabled => _remoteTrackingEnabled;
@@ -90,11 +95,11 @@ class DelegateTrackingEngine {
     if (!WebRuntimePolicy.liveTrackingEnabled) return;
     if (_isTracking && _activeDelegateId == delegateId) return;
 
-    final generation = ++_generation;
     _shiftCheckInTime = shiftCheckInTime;
     _activeDelegateId = delegateId;
     _isTracking = true;
     _remoteTrackingEnabled = true;
+    final session = ++_session;
 
     debugPrint(
         '🚀 [DelegateTrackingEngine] Starting background tracking session for $delegateId');
@@ -103,12 +108,13 @@ class DelegateTrackingEngine {
     _listenToRemoteConfig(delegateId);
 
     // ب. بدء خدمة البث المستمر في الخلفية عبر Geolocator مع الإشعار الدائم
-    await _startBackgroundPositionStream(generation);
-    if (generation != _generation) return;
+    await _startBackgroundPositionStream(session);
+    if (session != _session) return;
 
     // ج. إرسال أول نبضة قياس فوري
     await triggerTelemetryPing();
-    if (generation != _generation) return;
+    // TAS-710: a stop during the first ping must not start the timer.
+    if (session != _session) return;
 
     // د. تشغيل المؤقت الدوري للحفاظ على تحديث حالة البطارية والاتصال أثناء التوقف
     _periodicTimer?.cancel();
@@ -122,7 +128,7 @@ class DelegateTrackingEngine {
   void _listenToRemoteConfig(String delegateId) {
     _remoteConfigSubscription?.cancel();
     try {
-      _remoteConfigSubscription = FirebaseFirestore.instance
+      _remoteConfigSubscription = (_db ?? FirebaseFirestore.instance)
           .collection('delegate_tracking')
           .doc(delegateId)
           .snapshots()
@@ -168,7 +174,7 @@ class DelegateTrackingEngine {
   }
 
   /// إعداد وبدء تيار الموقع في الخلفية عبر Foreground Service
-  Future<void> _startBackgroundPositionStream(int generation) async {
+  Future<void> _startBackgroundPositionStream(int session) async {
     try {
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -179,8 +185,6 @@ class DelegateTrackingEngine {
           return;
         }
       }
-      // TAS-710: stopped while waiting for the permission.
-      if (generation != _generation) return;
 
       LocationSettings locationSettings;
       if (defaultTargetPlatform == TargetPlatform.android) {
@@ -210,6 +214,10 @@ class DelegateTrackingEngine {
         );
       }
 
+      // TAS-672: stopped (check-out or logout) while the permission check
+      // ran; opening the stream now would leave the shift notification on.
+      if (session != _session) return;
+
       _positionStreamSubscription?.cancel();
       _positionStreamSubscription = Geolocator.getPositionStream(
         locationSettings: locationSettings,
@@ -231,6 +239,7 @@ class DelegateTrackingEngine {
   Future<void> _handleIncomingPosition(Position position) async {
     final delegateId = _activeDelegateId;
     if (delegateId == null || !_isTracking || !_remoteTrackingEnabled) return;
+    final session = _session;
 
     try {
       // قراءة نسبة البطارية
@@ -240,6 +249,9 @@ class DelegateTrackingEngine {
       } catch (err) {
         debugPrint('⚠️ [DelegateTrackingEngine] Battery read error: $err');
       }
+      // TAS-710: a check-out while the battery was read; writing this point
+      // would turn `currentStatus` back from checked_out.
+      if (session != _session) return;
 
       // احتساب السرعة وحالة الحركة
       double speedKmh = 0.0;
@@ -327,7 +339,7 @@ class DelegateTrackingEngine {
   /// 3. إيقاف جلسة التتبع عند تسجيل الانصراف (Check-Out)
   void stopTrackingSession() {
     debugPrint('🛑 [DelegateTrackingEngine] Stopping tracking session');
-    _generation++;
+    _session++;
     _positionStreamSubscription?.cancel();
     _positionStreamSubscription = null;
     _remoteConfigSubscription?.cancel();
@@ -342,9 +354,17 @@ class DelegateTrackingEngine {
     _lastPingTime = null;
   }
 
-  /// TAS-710: true when the `delegate_tracking` doc says checked out at or
-  /// after [shiftCheckInTime]. An older check-out belongs to an earlier
-  /// shift; without a known check-in time nothing is decided.
+  /// TAS-710: how far the doc's check-in may be from the shift's and still
+  /// be the same shift. Both come from the same trusted time at check-in;
+  /// two real shifts are much further apart.
+  static const sameShiftTolerance = Duration(minutes: 5);
+
+  /// TAS-710: true when the `delegate_tracking` doc is this shift's session
+  /// (its `checkInTime` matches [shiftCheckInTime]) and says checked out at
+  /// or after that time. A doc still holding an earlier shift (a later
+  /// offline check-in does not write it, and a pending check-out can land
+  /// with a later server time) decides nothing, and so does an unknown
+  /// check-in time or a check-out the server has not stamped yet.
   @visibleForTesting
   static bool shiftClosedOnServer(
     Map<String, dynamic> data,
@@ -353,15 +373,20 @@ class DelegateTrackingEngine {
     if (shiftCheckInTime == null) return false;
     final status = data['currentStatus'];
     if (status is! String || !status.contains('checked_out')) return false;
-    final raw = data['checkOutTime'];
-    final DateTime? checkOut = raw is Timestamp
-        ? raw.toDate()
-        : raw is DateTime
-            ? raw
-            : null;
-    if (checkOut == null) return false;
+    final checkOut = _asDate(data['checkOutTime']);
+    final docCheckIn = _asDate(data['checkInTime']);
+    if (checkOut == null || docCheckIn == null) return false;
+    if (docCheckIn.difference(shiftCheckInTime).abs() > sameShiftTolerance) {
+      return false;
+    }
     return !checkOut.isBefore(shiftCheckInTime);
   }
+
+  static DateTime? _asDate(Object? raw) => raw is Timestamp
+      ? raw.toDate()
+      : raw is DateTime
+          ? raw
+          : null;
 }
 
 /// TAS-364: the shift notification (message 4.1 in
@@ -373,4 +398,10 @@ ForegroundNotificationConfig trackingForegroundNotification() =>
       notificationText: 'موقعك بيتسجل لحد الانصراف',
       enableWakeLock: true,
       setOngoing: true,
+      // Release builds shrink resources and drop mipmap/ic_launcher (the
+      // geolocator default), so without an explicit icon Android replaced
+      // this notification with "<app> is running". launcher_icon is kept
+      // because the manifest and local notifications use it.
+      notificationIcon:
+          AndroidResource(name: 'launcher_icon', defType: 'mipmap'),
     );

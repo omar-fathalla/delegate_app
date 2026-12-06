@@ -26,6 +26,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/security_audit_service.dart';
 import 'package:delegate_app/features/tasks/data/models/task_model.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
+import 'package:delegate_app/features/attendance/presentation/tracking_resume.dart';
 
 class HomeScreen extends StatefulWidget {
   final Delegate delegate;
@@ -73,10 +74,8 @@ class _HomeScreenState extends State<HomeScreen> {
             } else if (state is AttendanceCheckedIn) {
               AppSnackBar.showSuccess(context, l10n.checkedInSuccessfully);
               if (WebRuntimePolicy.liveTrackingEnabled) {
-                DelegateTrackingEngine().startTrackingSession(
-                  delegateId: widget.delegate.uid,
-                  shiftCheckInTime: state.attendance.checkInTime,
-                );
+                DelegateTrackingEngine()
+                    .startTrackingSession(delegateId: widget.delegate.uid);
               }
               context.read<AttendanceBloc>().add(
                 HistoryRequested(
@@ -103,13 +102,13 @@ class _HomeScreenState extends State<HomeScreen> {
               isCheckedIn = state.activeAttendance != null;
               activeAttendance = state.activeAttendance;
 
-              if (WebRuntimePolicy.liveTrackingEnabled &&
-                  isCheckedIn &&
-                  !DelegateTrackingEngine().isTracking) {
-                DelegateTrackingEngine().startTrackingSession(
-                  delegateId: widget.delegate.uid,
-                  shiftCheckInTime: activeAttendance?.checkInTime,
-                );
+              if (shouldResumeTracking(
+                state,
+                isTracking: () => DelegateTrackingEngine().isTracking,
+                liveTrackingEnabled: WebRuntimePolicy.liveTrackingEnabled,
+              )) {
+                DelegateTrackingEngine()
+                    .startTrackingSession(delegateId: widget.delegate.uid);
               }
             }
 

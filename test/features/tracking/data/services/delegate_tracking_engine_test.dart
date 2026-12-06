@@ -91,56 +91,143 @@ void main() {
 
   group('TAS-710: shiftClosedOnServer', () {
     final checkIn = DateTime.utc(2026, 12, 6, 9);
+    Map<String, dynamic> doc({
+      String status = 'checked_out',
+      DateTime? docCheckIn,
+      DateTime? checkOut,
+    }) => {
+      'currentStatus': status,
+      'checkInTime': ?(docCheckIn == null
+          ? null
+          : Timestamp.fromDate(docCheckIn)),
+      'checkOutTime': ?(checkOut == null ? null : Timestamp.fromDate(checkOut)),
+    };
+    final later = checkIn.add(const Duration(hours: 8));
 
-    test('a check-out after this shift started closes it', () {
+    test('this shift checked out on the server closes it', () {
       expect(
-        DelegateTrackingEngine.shiftClosedOnServer({
-          'currentStatus': 'checked_out',
-          'checkOutTime': Timestamp.fromDate(
-            checkIn.add(const Duration(hours: 8)),
-          ),
-        }, checkIn),
+        DelegateTrackingEngine.shiftClosedOnServer(
+          doc(docCheckIn: checkIn, checkOut: later),
+          checkIn,
+        ),
         isTrue,
       );
     });
 
     test('a check-out from an earlier shift does not', () {
       expect(
-        DelegateTrackingEngine.shiftClosedOnServer({
-          'currentStatus': 'checked_out',
-          'checkOutTime': Timestamp.fromDate(
-            checkIn.subtract(const Duration(hours: 1)),
+        DelegateTrackingEngine.shiftClosedOnServer(
+          doc(
+            docCheckIn: checkIn.subtract(const Duration(hours: 9)),
+            checkOut: checkIn.subtract(const Duration(hours: 1)),
           ),
-        }, checkIn),
+          checkIn,
+        ),
+        isFalse,
+      );
+    });
+
+    test('a doc still on the earlier shift does not, even with a late '
+        'server stamp (pending check-out, then an offline check-in)', () {
+      expect(
+        DelegateTrackingEngine.shiftClosedOnServer(
+          doc(
+            docCheckIn: checkIn.subtract(const Duration(hours: 8)),
+            checkOut: checkIn.add(const Duration(minutes: 20)),
+          ),
+          checkIn,
+        ),
         isFalse,
       );
     });
 
     test(
-      'an open session, no check-out time or no known check-in decide nothing',
+      'an open session, no stamp yet or no known check-in decide nothing',
       () {
-        final late = Timestamp.fromDate(checkIn.add(const Duration(hours: 1)));
         expect(
-          DelegateTrackingEngine.shiftClosedOnServer({
-            'currentStatus': 'inside',
-            'checkOutTime': late,
-          }, checkIn),
+          DelegateTrackingEngine.shiftClosedOnServer(
+            doc(status: 'inside', docCheckIn: checkIn, checkOut: later),
+            checkIn,
+          ),
           isFalse,
         );
         expect(
-          DelegateTrackingEngine.shiftClosedOnServer({
-            'currentStatus': 'checked_out',
-          }, checkIn),
+          DelegateTrackingEngine.shiftClosedOnServer(
+            doc(docCheckIn: checkIn),
+            checkIn,
+          ),
           isFalse,
         );
         expect(
-          DelegateTrackingEngine.shiftClosedOnServer({
-            'currentStatus': 'checked_out',
-            'checkOutTime': late,
-          }, null),
+          DelegateTrackingEngine.shiftClosedOnServer(
+            doc(docCheckIn: checkIn, checkOut: later),
+            null,
+          ),
           isFalse,
         );
       },
     );
+  });
+
+  group('TAS-710: the server check-out stops a running session', () {
+    final checkIn = DateTime.utc(2026, 12, 6, 9);
+
+    Future<(DelegateTrackingEngine, _SlowPermissionGeolocator)> started(
+      Map<String, dynamic> trackingDoc,
+    ) async {
+      final geo = _SlowPermissionGeolocator();
+      GeolocatorPlatform.instance = geo;
+      final db = FakeFirebaseFirestore();
+      await db.collection('delegate_tracking').doc('d1').set(trackingDoc);
+      final engine = DelegateTrackingEngine(
+        trackingService: DelegateTrackingService(firestore: db),
+        firestore: db,
+      );
+      unawaited(
+        engine.startTrackingSession(
+          delegateId: 'd1',
+          shiftCheckInTime: checkIn,
+        ),
+      );
+      geo.permission.complete(LocationPermission.whileInUse);
+      await pumpEventQueue();
+      return (engine, geo);
+    }
+
+    test('stale history: this shift is checked out, tracking stops', () async {
+      final (engine, _) = await started({
+        'currentStatus': 'checked_out',
+        'checkInTime': Timestamp.fromDate(checkIn),
+        'checkOutTime': Timestamp.fromDate(
+          checkIn.add(const Duration(hours: 8)),
+        ),
+      });
+      expect(engine.isTracking, isFalse);
+      expect(engine.hasPositionStream, isFalse);
+      expect(engine.hasPeriodicTimer, isFalse);
+    });
+
+    test('a check-out not stamped yet keeps tracking', () async {
+      final (engine, _) = await started({
+        'currentStatus': 'checked_out',
+        'checkInTime': Timestamp.fromDate(checkIn),
+      });
+      expect(engine.isTracking, isTrue);
+      engine.stopTrackingSession();
+    });
+
+    test('offline shift after an earlier check-out keeps tracking', () async {
+      final (engine, _) = await started({
+        'currentStatus': 'checked_out',
+        'checkInTime': Timestamp.fromDate(
+          checkIn.subtract(const Duration(hours: 8)),
+        ),
+        'checkOutTime': Timestamp.fromDate(
+          checkIn.add(const Duration(minutes: 20)),
+        ),
+      });
+      expect(engine.isTracking, isTrue);
+      engine.stopTrackingSession();
+    });
   });
 }
