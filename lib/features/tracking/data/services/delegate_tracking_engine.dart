@@ -24,6 +24,9 @@ class DelegateTrackingEngine {
   DateTime? _lastPingTime;
   bool _isTracking = false;
   bool _remoteTrackingEnabled = true;
+  // TAS-672: bumped by every start and stop, so a start still awaiting the
+  // permission check does not open the position stream after a check-out.
+  int _session = 0;
 
   // نمط المفرد (Singleton) للوصول الموحد عبر التطبيق
   static final DelegateTrackingEngine _instance =
@@ -67,6 +70,7 @@ class DelegateTrackingEngine {
     _activeDelegateId = delegateId;
     _isTracking = true;
     _remoteTrackingEnabled = true;
+    final session = ++_session;
 
     debugPrint(
         '🚀 [DelegateTrackingEngine] Starting background tracking session for $delegateId');
@@ -75,7 +79,8 @@ class DelegateTrackingEngine {
     _listenToRemoteConfig(delegateId);
 
     // ب. بدء خدمة البث المستمر في الخلفية عبر Geolocator مع الإشعار الدائم
-    await _startBackgroundPositionStream();
+    await _startBackgroundPositionStream(session);
+    if (session != _session) return;
 
     // ج. إرسال أول نبضة قياس فوري
     await triggerTelemetryPing();
@@ -129,7 +134,7 @@ class DelegateTrackingEngine {
   }
 
   /// إعداد وبدء تيار الموقع في الخلفية عبر Foreground Service
-  Future<void> _startBackgroundPositionStream() async {
+  Future<void> _startBackgroundPositionStream(int session) async {
     try {
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -168,6 +173,10 @@ class DelegateTrackingEngine {
           distanceFilter: 15,
         );
       }
+
+      // TAS-672: stopped (check-out or logout) while the permission check
+      // ran; opening the stream now would leave the shift notification on.
+      if (session != _session) return;
 
       _positionStreamSubscription?.cancel();
       _positionStreamSubscription = Geolocator.getPositionStream(
@@ -286,6 +295,7 @@ class DelegateTrackingEngine {
   /// 3. إيقاف جلسة التتبع عند تسجيل الانصراف (Check-Out)
   void stopTrackingSession() {
     debugPrint('🛑 [DelegateTrackingEngine] Stopping tracking session');
+    _session++;
     _positionStreamSubscription?.cancel();
     _positionStreamSubscription = null;
     _remoteConfigSubscription?.cancel();
@@ -309,4 +319,10 @@ ForegroundNotificationConfig trackingForegroundNotification() =>
       notificationText: 'موقعك بيتسجل لحد الانصراف',
       enableWakeLock: true,
       setOngoing: true,
+      // Release builds shrink resources and drop mipmap/ic_launcher (the
+      // geolocator default), so without an explicit icon Android replaced
+      // this notification with "<app> is running". launcher_icon is kept
+      // because the manifest and local notifications use it.
+      notificationIcon:
+          AndroidResource(name: 'launcher_icon', defType: 'mipmap'),
     );
