@@ -56,6 +56,9 @@ class TrackingMapBranch {
 class TrackingLiveMapView extends StatefulWidget {
   final List<DelegateTrackingSession> sessions;
   final ValueChanged<DelegateTrackingSession> onToggleTracking;
+
+  /// TAS-529: clear the fake-GPS flag; null hides the action.
+  final ValueChanged<DelegateTrackingSession>? onClearMockFlag;
   final VoidCallback? onRefresh;
   final String? initialSelectedDelegateId;
 
@@ -78,6 +81,7 @@ class TrackingLiveMapView extends StatefulWidget {
     super.key,
     required this.sessions,
     required this.onToggleTracking,
+    this.onClearMockFlag,
     this.onRefresh,
     this.initialSelectedDelegateId,
     this.trackingService,
@@ -1041,6 +1045,9 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
               onToggleTracking: (val) {
                 widget.onToggleTracking(activeSession!);
               },
+              onClearMockFlag: widget.onClearMockFlag == null
+                  ? null
+                  : () => widget.onClearMockFlag!(activeSession!),
             ),
           ),
       ],

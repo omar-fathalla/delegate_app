@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 /// TAS-624 (rule TAS-384): the icon buttons on the tracking card are
 /// IconButton.filled, so their fill is colorScheme.primary (not the faded
 /// primaryContainer override they had) in light and dark.
-DelegateTrackingSession _session() {
+DelegateTrackingSession _session({bool mock = false}) {
   final now = DateTime.now();
   return DelegateTrackingSession(
     delegateId: 'seed-fake-del-alpha-1',
@@ -27,6 +27,8 @@ DelegateTrackingSession _session() {
     lastLongitude: 31,
     lastUpdated: now,
     checkInTime: now.subtract(const Duration(hours: 1)),
+    isMockLocationDetected: mock,
+    mockDetectedAt: mock ? now.subtract(const Duration(minutes: 5)) : null,
   );
 }
 
@@ -77,4 +79,48 @@ void main() {
       }
     });
   }
+
+  // TAS-529: the fake-GPS badge clears the flag after a confirm, and only
+  // when the screen passes the action (not for an organization admin).
+  Future<void> pumpCard(WidgetTester tester, {VoidCallback? onClear}) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: DelegateTrackingCard(
+                session: _session(mock: true),
+                onToggleTracking: (_) {},
+                onClearMockFlag: onClear,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('fake-GPS badge clears the flag after confirm', (tester) async {
+    var cleared = 0;
+    await pumpCard(tester, onClear: () => cleared++);
+    await tester.tap(find.byIcon(Icons.gpp_bad_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('تشيل علامة الموقع الوهمي؟'), findsOneWidget);
+    await tester.tap(find.text('شيل العلامة'));
+    await tester.pumpAndSettle();
+    expect(cleared, 1);
+  });
+
+  testWidgets('fake-GPS badge has no action without onClearMockFlag', (tester) async {
+    await pumpCard(tester);
+    await tester.tap(find.byIcon(Icons.gpp_bad_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('تشيل علامة الموقع الوهمي؟'), findsNothing);
+  });
 }

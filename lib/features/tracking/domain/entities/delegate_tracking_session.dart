@@ -34,6 +34,9 @@ class DelegateTrackingSession extends Equatable {
   final DateTime? checkOutTime;
   final bool isOnline;
   final bool isMockLocationDetected;
+
+  /// TAS-529: server time of the latest fake-GPS mark (null on old docs).
+  final DateTime? mockDetectedAt;
   final int offlineBreadcrumbsCount;
   final double? speed;
   final int? batteryLevel;
@@ -75,6 +78,7 @@ class DelegateTrackingSession extends Equatable {
     this.checkOutTime,
     this.isOnline = true,
     this.isMockLocationDetected = false,
+    this.mockDetectedAt,
     this.offlineBreadcrumbsCount = 0,
     this.speed,
     this.batteryLevel,
@@ -169,6 +173,7 @@ class DelegateTrackingSession extends Equatable {
     DateTime? checkOutTime,
     bool? isOnline,
     bool? isMockLocationDetected,
+    DateTime? mockDetectedAt,
     int? offlineBreadcrumbsCount,
     double? speed,
     int? batteryLevel,
@@ -204,6 +209,7 @@ class DelegateTrackingSession extends Equatable {
       isOnline: isOnline ?? this.isOnline,
       isMockLocationDetected:
           isMockLocationDetected ?? this.isMockLocationDetected,
+      mockDetectedAt: mockDetectedAt ?? this.mockDetectedAt,
       offlineBreadcrumbsCount:
           offlineBreadcrumbsCount ?? this.offlineBreadcrumbsCount,
       speed: speed ?? this.speed,
@@ -243,6 +249,7 @@ class DelegateTrackingSession extends Equatable {
         checkOutTime,
         isOnline,
         isMockLocationDetected,
+        mockDetectedAt,
         offlineBreadcrumbsCount,
         speed,
         batteryLevel,

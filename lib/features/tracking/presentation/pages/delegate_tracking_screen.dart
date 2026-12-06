@@ -218,6 +218,34 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     }
   }
 
+  /// TAS-529: super admin (no scope) and company staff manage tracking; an
+  /// organization admin only reads (the rules deny the write).
+  bool get _canManageTracking =>
+      widget.adminDelegate.companyUID.isNotEmpty ||
+      widget.adminDelegate.organizationUID.isEmpty;
+
+  Future<void> _handleClearMockFlag(DelegateTrackingSession session) async {
+    try {
+      await _trackingService.clearMockLocationFlag(
+        delegateId: session.delegateId,
+        supervisorId: widget.adminDelegate.uid,
+        supervisorName: widget.adminDelegate.fullName.isNotEmpty
+            ? widget.adminDelegate.fullName
+            : widget.adminDelegate.firstName,
+      );
+      if (mounted) {
+        AppSnackBar.showSuccess(
+          context,
+          'اتشالت علامة الموقع الوهمي من ${session.delegateName}',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'ماقدرناش نشيل العلامة. جرّب تاني.');
+      }
+    }
+  }
+
   Future<void> _handleBulkToggle(
     List<DelegateTrackingSession> sessions,
     bool enable,
@@ -491,6 +519,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               onToggleTracking: (session) {
                 _handleToggleTracking(session, !session.isTrackingEnabled);
               },
+              onClearMockFlag: _canManageTracking ? _handleClearMockFlag : null,
               onRefresh: _populateInitialData,
               showRefreshControls: !_hrWeb,
               branches: mapBranches,

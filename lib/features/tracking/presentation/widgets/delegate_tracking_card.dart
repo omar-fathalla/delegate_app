@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_avatar.dart';
 import '../../domain/entities/delegate_tracking_session.dart';
 import '../../domain/utils/tracking_geofence_status.dart';
 import 'tracking_mismatch_chip.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class DelegateTrackingCard extends StatefulWidget {
@@ -17,6 +18,10 @@ class DelegateTrackingCard extends StatefulWidget {
   final VoidCallback? onClose;
   final VoidCallback? onFocusOnMap;
 
+  /// TAS-529: clears the fake-GPS flag after review. Null hides the action
+  /// (an organization admin only reads; the rules deny the write).
+  final VoidCallback? onClearMockFlag;
+
   const DelegateTrackingCard({
     super.key,
     required this.session,
@@ -24,6 +29,7 @@ class DelegateTrackingCard extends StatefulWidget {
     this.onRefreshPing,
     this.onClose,
     this.onFocusOnMap,
+    this.onClearMockFlag,
   });
 
   @override
@@ -31,6 +37,40 @@ class DelegateTrackingCard extends StatefulWidget {
 }
 
 class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
+  /// TAS-529: when the fake GPS was seen, and how to clear the mark.
+  String _mockTooltip(DelegateTrackingSession session) {
+    final at = session.mockDetectedAt;
+    final when = at == null
+        ? ''
+        : ' (${DateFormat('d/M hh:mm a', 'ar').format(at.toLocal())})';
+    final action = widget.onClearMockFlag == null ? '' : '\nدوس عشان تشيل العلامة بعد المراجعة';
+    return 'تم رصد استخدام تطبيق موقع وهمي!$when$action';
+  }
+
+  Future<void> _confirmClearMock() async {
+    final ok = await showTashilDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('تشيل علامة الموقع الوهمي؟'),
+        content: Text(
+          'راجعت موقف ${widget.session.delegateName}؟ العلامة هتختفي، '
+          'وهترجع تاني لو التطبيق شاف موقع وهمي.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('شيل العلامة'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) widget.onClearMockFlag?.call();
+  }
+
   bool _isHovered = false;
 
   String _cleanPhoneNumber(String phone) {
@@ -429,17 +469,21 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
         if (session.isMockLocationDetected) ...[
           const SizedBox(width: 4),
           Tooltip(
-            message: 'تم رصد استخدام تطبيق موقع وهمي!',
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: colorScheme.errorContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.gpp_bad_rounded,
-                size: 14,
-                color: colorScheme.error,
+            message: _mockTooltip(session),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: widget.onClearMockFlag == null ? null : _confirmClearMock,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: colorScheme.errorContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.gpp_bad_rounded,
+                  size: 14,
+                  color: colorScheme.error,
+                ),
               ),
             ),
           ),
