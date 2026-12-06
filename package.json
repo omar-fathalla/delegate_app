@@ -72,6 +72,7 @@
     "test:rules:tas319": "bash scripts/emulators_exec.sh --only firestore --project demo-tas319 \"node --test test/rules/tas319-admin-web-writes.test.js\"",
     "test:rules:tas48": "bash scripts/emulators_exec.sh --only firestore --project demo-tas48 \"node --test test/rules/tas48-tracking-verified.test.js\"",
     "test:rules:tas333": "bash scripts/emulators_exec.sh --only firestore --project demo-tas333 \"node --test test/rules/tas333-attendance-branch-chain.test.js\"",
+    "test:rules:tas689": "bash scripts/emulators_exec.sh --only firestore --project demo-tas689 \"node --test test/rules/tas689-viewer-attendance-scope.test.js\"",
     "test:rules:tas15-17": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas15-17 \"node --test test/rules/tas15-17-anon-signup-lockdown.test.js\"",
     "test:rules:tas87": "bash scripts/emulators_exec.sh --only firestore --project demo-tas87 \"node --test test/rules/tas87-delegate-stats.test.js\"",
     "test:e2e:tas471-staff-admin-count": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only auth,firestore --project demo-tas471 \"node --test functions/test/staff_admin_counter.emulator.test.js\"",

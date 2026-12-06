@@ -1,6 +1,7 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance_pagination_result.dart';
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
@@ -71,6 +72,10 @@ class MockAttendanceRepository implements AttendanceRepository {
 
   List<Attendance> mockPaginatedItems = const [];
 
+  /// TAS-689: make the month / history load fail (e.g. permission-denied).
+  Failure? monthFailure;
+  Failure? historyFailure;
+
   /// When set, the paginated history returns only the newest [pageLimit]
   /// sessions (simulates the first page before any scroll).
   int? pageLimit;
@@ -82,6 +87,7 @@ class MockAttendanceRepository implements AttendanceRepository {
     String? nationalityID,
     String? phoneNumber,
   }) async {
+    if (monthFailure != null) return Left(monthFailure!);
     return Right(
       mockPaginatedItems
           .where(
@@ -117,6 +123,7 @@ class MockAttendanceRepository implements AttendanceRepository {
     String? phoneNumber,
     dynamic lastDoc,
   }) async {
+    if (historyFailure != null) return Left(historyFailure!);
     final filtered = organizationId.isEmpty
         ? mockPaginatedItems
         : mockPaginatedItems
@@ -620,4 +627,89 @@ void main() {
       expect(find.byKey(const ValueKey(20)), findsNothing);
     },
   );
+
+  // TAS-689: a staff viewer whose read is refused sees an error and a retry,
+  // not skeletons that never end.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pump(const Duration(seconds: 3));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> pumpViewer(WidgetTester tester) => tester.pumpWidget(
+    MaterialApp(
+      locale: const Locale('ar'),
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: AttendanceScreen(delegate: _viewedDelegate(), viewOnly: true),
+    ),
+  );
+
+  testWidgets('viewOnly: month load failure shows error + retry (TAS-689)', (
+    WidgetTester tester,
+  ) async {
+    mockAttendanceRepository.mockPaginatedItems = const [];
+    mockAttendanceRepository.monthFailure = const ServerFailure('رفض الصلاحية');
+    await pumpViewer(tester);
+    await settle(tester);
+
+    expect(find.byKey(const ValueKey('attendance_load_error')), findsOneWidget);
+    expect(find.text('رفض الصلاحية'), findsOneWidget);
+    expect(find.byType(SummaryCardSkeleton), findsNothing);
+
+    mockAttendanceRepository.monthFailure = null;
+    await tester.tap(find.widgetWithText(FilledButton, 'إعادة المحاولة'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('attendance_load_error')), findsNothing);
+  });
+
+  testWidgets('viewOnly: history load failure shows error + retry (TAS-689)', (
+    WidgetTester tester,
+  ) async {
+    mockAttendanceRepository.mockPaginatedItems = const [];
+    mockAttendanceRepository.historyFailure = const ServerFailure(
+      'فشل في تحميل سجل الحضور.',
+    );
+    await pumpViewer(tester);
+    await settle(tester);
+
+    expect(find.byKey(const ValueKey('attendance_load_error')), findsOneWidget);
+    mockAttendanceRepository.historyFailure = null;
+  });
 }
+
+Delegate _viewedDelegate() => Delegate(
+  uid: '1',
+  firstName: 'Test',
+  middleName: 'User',
+  lastName: 'Name',
+  fullName: 'Test User Name',
+  nationalityID: '1234567890',
+  motherName: 'Mother Name',
+  city: 'City',
+  phoneNumber: '1234567890',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  birthDate: DateTime(1990, 1, 1),
+  organizationUID: 'org1',
+  organizationName: 'Org Name',
+  companyUID: 'comp1',
+  companyName: 'Comp Name',
+  status: DelegateStatus.active,
+  delegatePublicId: 'DEL-123',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2020, 1, 1),
+  createdBy: 'admin',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+);
