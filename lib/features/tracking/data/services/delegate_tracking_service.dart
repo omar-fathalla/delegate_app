@@ -307,8 +307,10 @@ class DelegateTrackingService {
           'delegatePhone': delegatePhone,
           'avatarUrl': ?effectiveAvatar,
         };
+        // An existing doc is changed with update(), never a set: only the
+        // listed keys change, whatever the backend does with merge options.
         if (seed == TrackingSessionSeed.keep) {
-          tx.set(docRef, display, SetOptions(merge: true));
+          tx.update(docRef, display);
           return seed;
         }
 
@@ -354,7 +356,12 @@ class DelegateTrackingService {
             ..remove('isTrackingEnabled')
             ..remove('isMockLocationDetected');
         }
-        tx.set(docRef, fields, SetOptions(merge: true));
+        if (snap.exists) {
+          tx.update(docRef, fields);
+        } else {
+          fields.remove('checkOutTime');
+          tx.set(docRef, fields);
+        }
         return seed;
       });
       if (outcome == TrackingSessionSeed.keep) return;
