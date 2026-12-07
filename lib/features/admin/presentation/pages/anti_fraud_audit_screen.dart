@@ -575,8 +575,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       }
 
       if (cData != null) {
-        // TAS-524: 'phone' here is a legacy company-doc value; it is gone
-        // after the private-fields move (see delegate_home_screen.dart).
+        // TAS-524: 'phone' here is a legacy company-doc value. The move
+        // script clears it from the chain's company doc only; a root
+        // companies/{id} doc (read above) keeps it (see otherWithAny).
         final cPhone = (cData['supervisorPhone'] ??
             cData['phone'] ??
             cData['phoneNumber'] ??

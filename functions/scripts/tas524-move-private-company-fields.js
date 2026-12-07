@@ -24,7 +24,10 @@
  * project must print withAny = 0, conflicts = 0, retried = 0 and
  * failed = 0 before the rules go out. otherWithAny counts company docs
  * outside organizations/{org}/companies (the old root collection), which
- * this script does not move: decide about them before the rules deploy.
+ * this script does not move: otherWithAny > 0 blocks the rules deploy until
+ * a decision is written on TAS-524 (move them too, or close the root read).
+ * withAny counts every doc that still holds a value, conflicts included, so
+ * a doc left with conflicting fields only keeps withAny above 0.
  *
  * Per company doc:
  *   1. private/profile is written with merge (only fields it does not hold
@@ -90,6 +93,17 @@ function planMove(company, existing) {
     toRemove.push(f);
   }
   return {fields, toCopy, toRemove, conflicts};
+}
+
+/**
+ * What one company doc adds to the counts. withAny: the doc still holds a
+ * value in one of the five fields (a conflict included); conflict: one of
+ * them differs from private/profile and stays on the company doc.
+ * @param {{fields: string[], conflicts: string[]}} plan from planMove
+ * @return {{withAny: boolean, conflict: boolean}}
+ */
+function tallyPlan(plan) {
+  return {withAny: plan.fields.length > 0, conflict: plan.conflicts.length > 0};
 }
 
 /** FAILED_PRECONDITION: the doc changed since we read it. */
@@ -170,11 +184,13 @@ async function main() {
     const privRef = snap.ref.collection("private").doc("profile");
     const privSnap = await privRef.get();
     const plan = planMove(data, privSnap.exists ? privSnap.data() : undefined);
-    if (!plan.toRemove.length) continue;
-    counts.withAny++;
+    // Counted before any skip (Grok review): a doc whose only fields left
+    // are conflicts has nothing to remove, but it still holds private values.
+    const tally = tallyPlan(plan);
+    if (tally.withAny) counts.withAny++;
     for (const f of plan.fields) counts[f]++;
-    if (plan.conflicts.length) counts.conflicts++;
-    if (!args.apply) continue;
+    if (tally.conflict) counts.conflicts++;
+    if (!plan.toRemove.length || !args.apply) continue;
 
     saved.push({path: snap.ref.path, values: Object.fromEntries(
       plan.toRemove.map((f) => [f, data[f] ?? null]))});
@@ -212,7 +228,9 @@ async function main() {
   if (counts.failed > 0) process.exitCode = 1;
 }
 
-module.exports = {PRIVATE_FIELDS, planMove, classifyUpdateError, assertBackupOutsideRepo};
+module.exports = {
+  PRIVATE_FIELDS, planMove, tallyPlan, classifyUpdateError, assertBackupOutsideRepo,
+};
 
 if (require.main === module) {
   main().catch((e) => {

@@ -3,7 +3,7 @@
 "use strict";
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {PRIVATE_FIELDS, planMove, classifyUpdateError, assertBackupOutsideRepo} =
+const {PRIVATE_FIELDS, planMove, tallyPlan, classifyUpdateError, assertBackupOutsideRepo} =
   require("./tas524-move-private-company-fields");
 
 const old = {
@@ -69,4 +69,25 @@ test("the backup must be outside the repo (Grok review)", () => {
   assert.throws(() => assertBackupOutsideRepo("/repo/functions/b.json", "/repo"), /outside/);
   assert.doesNotThrow(() => assertBackupOutsideRepo("/home/me/tas524-backup.json", "/repo"));
   assert.doesNotThrow(() => assertBackupOutsideRepo("/repo-other/b.json", "/repo"));
+});
+
+test("a doc whose fields all conflict is still counted (Grok review, 7 Dec)", () => {
+  const other = {
+    documentUrls: {commercialRegister: "x1", taxCard: "x2"},
+    commercialRegisterNumber: "CR-9",
+    taxCardNumber: "TX-9",
+    phone: "01000000000",
+    email: "other@tashil-dev.test",
+  };
+  const p = planMove(old, other);
+  assert.deepEqual(p.toRemove, []);
+  assert.deepEqual(p.conflicts, PRIVATE_FIELDS);
+  assert.deepEqual(tallyPlan(p), {withAny: true, conflict: true});
+});
+
+test("a doc with nothing left is not counted", () => {
+  assert.deepEqual(tallyPlan(planMove({name: "Fake Co"}, {...old})),
+    {withAny: false, conflict: false});
+  assert.deepEqual(tallyPlan(planMove({name: "Fake Co", phone: ""}, undefined)),
+    {withAny: false, conflict: false});
 });
