@@ -66,8 +66,12 @@ describe("supervisor delegate profile edit rules", () => {
   test("supervisor can read own-company nested delegate", () =>
     assertSucceeds(getDoc(doc(as("sup"), NESTED))));
 
-  test("other-company supervisor cannot read the delegate", () =>
-    assertFails(getDoc(doc(as("sup2"), NESTED))));
+  // TAS-673 (temporary): company staff read the delegates of their whole
+  // chain (the live HR web checks national IDs chain-wide); no writes.
+  test("other-company supervisor of the same chain reads the delegate, cannot write (TAS-673)", async () => {
+    await assertSucceeds(getDoc(doc(as("sup2"), NESTED)));
+    await assertFails(updateDoc(doc(as("sup2"), NESTED), {updatedAt: "t"}));
+  });
 
   test("supervisor cannot update name, phone, or ID images directly (M-1)", () =>
     assertFails(updateDoc(doc(as("sup"), NESTED), {
