@@ -7,8 +7,6 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'subscription_renewal_test.dart' show supervisor;
-
 class _MockStorage extends Mock implements FirebaseStorage {}
 
 DelegateSubscriptionRequest req({
@@ -146,64 +144,7 @@ void main() {
     });
   });
 
-  test('adding a chain is never charged, whatever the caller passes', () async {
-    final db = FakeFirebaseFirestore();
-    final repo = DelegateSubscriptionRepositoryImpl(firestore: db, storage: _MockStorage());
-    await seedPaidAddOrgContext(db);
-    final r = await repo.submitAddOrganizationRequest(
-      supervisorUid: 'sup1',
-      supervisorName: 'S',
-      supervisorPhone: '',
-      companyUID: 'c1',
-      companyName: 'C',
-      targetOrganizationUID: 'o2',
-      targetOrganizationName: 'O2',
-      existingDelegate: supervisor(),
-      paymentMethod: SubscriptionPaymentMethod.instaPay,
-      fee: 500,
-      remainingMonths: 6,
-    );
-    final id = r.getOrElse(() => '');
-    final m = (await db.doc('delegate_requests/$id').get()).data()!;
-    expect(m['requestType'], kRequestTypeAddOrganization);
-    expect(m['fee'], 0.0);
-    expect(m['amountDue'], 0.0);
-    expect(m['paymentMethod'], 'not_required');
-    expect(m['paymentStatus'], 'not_required');
-  });
-
-  test('submit refuses a suspended delegate or a chain they are already on', () async {
-    final db = FakeFirebaseFirestore();
-    final repo = DelegateSubscriptionRepositoryImpl(firestore: db, storage: _MockStorage());
-    final suspended = await repo.submitAddOrganizationRequest(
-      supervisorUid: 'sup1',
-      supervisorName: 'S',
-      supervisorPhone: '',
-      companyUID: 'c1',
-      companyName: 'C',
-      targetOrganizationUID: 'o2',
-      targetOrganizationName: 'O2',
-      existingDelegate: supervisor(uid: 'd1', status: DelegateStatus.suspended),
-      paymentMethod: SubscriptionPaymentMethod.notRequired,
-    );
-    expect(suspended.isLeft(), isTrue);
-
-    final sameChain = await repo.submitAddOrganizationRequest(
-      supervisorUid: 'sup1',
-      supervisorName: 'S',
-      supervisorPhone: '',
-      companyUID: 'c1',
-      companyName: 'C',
-      targetOrganizationUID: 'o1',
-      targetOrganizationName: 'O1',
-      existingDelegate: supervisor(uid: 'd1'),
-      paymentMethod: SubscriptionPaymentMethod.paymob,
-      fee: 500,
-    );
-    expect(sameChain.isLeft(), isTrue);
-  });
-
-  test('paid add-to-another-chain copies the existing subscription and is not charged', () async {
+  test('an old pending add_organization request still approves and copies the subscription (TAS-700)', () async {
     final db = FakeFirebaseFirestore();
     final repo = DelegateSubscriptionRepositoryImpl(firestore: db, storage: _MockStorage());
     const uid = 'd1';
@@ -400,32 +341,32 @@ void main() {
     expect(existing.uid, uid);
     expect(existing.status, DelegateStatus.active);
 
-    final submitted = await repo.submitAddOrganizationRequest(
-      supervisorUid: 'sup1',
-      supervisorName: 'S',
-      supervisorPhone: '',
-      companyUID: 'c1',
-      companyName: 'C',
-      targetOrganizationUID: 'o2',
-      targetOrganizationName: 'O2',
-      organizationUIDs: const ['o2', 'o3'],
-      organizationNames: const ['O2', 'O3'],
-      existingDelegate: existing,
-      paymentMethod: SubscriptionPaymentMethod.paymob,
-      fee: 500,
-      remainingMonths: 5,
-    );
-    expect(submitted.isRight(), isTrue);
-    final requestId = submitted.getOrElse(() => '');
-    final written = (await db.doc('delegate_requests/$requestId').get()).data()!;
-    expect(written['requestType'], kRequestTypeAddOrganization);
-    expect(written['existingDelegateUid'], uid);
-    expect(written['fee'], 0.0);
-    expect(written['amountDue'], 0.0);
-    expect(written['paymentStatus'], 'not_required');
-    expect(written['organizationUIDs'], ['o2', 'o3']);
-    expect(written['id'] ?? requestId, isNot(uid));
-
+    // TAS-700: no client creates add_organization any more; an old pending
+    // one (written before the retirement) must still approve.
+    const requestId = 'add-org-old';
+    await db.doc('delegate_requests/$requestId').set({
+      'requestType': kRequestTypeAddOrganization,
+      'status': 'pending',
+      'existingDelegateUid': uid,
+      'supervisorUid': 'sup1',
+      'supervisorName': 'S',
+      'companyUID': 'c1',
+      'companyName': 'C',
+      'organizationUID': 'o2',
+      'organizationName': 'O2',
+      'organizationUIDs': const ['o2', 'o3'],
+      'organizationNames': const ['O2', 'O3'],
+      'currentOrganizationName': 'O1',
+      'fullName': 'Existing Delegate',
+      'firstName': 'Existing',
+      'nationalId': '20000000000099',
+      'phoneNumber': '01000000099',
+      'paymentMethod': 'not_required',
+      'paymentStatus': 'not_required',
+      'fee': 0.0,
+      'remainingMonths': 0,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
     await db.doc('delegate_requests/$requestId').update({'orgCompanyCheck': 'ok'});
     final stamped = (await db.doc('delegate_requests/$requestId').get()).data()!;
     final add = DelegateSubscriptionRequest.fromMap(stamped, requestId);
