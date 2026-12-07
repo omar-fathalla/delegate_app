@@ -193,18 +193,16 @@ jobs:
           ISSUER_ID="$(printf '%s' "$APP_STORE_CONNECT_API_ISSUER_ID" | tr -d '[:space:]')"
           KEY_FILE="$KEY_DIR/AuthKey_$KEY_ID.p8"
           trap 'rm -f "$KEY_FILE"' EXIT
-          # TAS-762: the secret may hold the .p8 itself or its base64 (with or
-          # without line breaks). altool answers a key that is not a PEM with
-          # error 259 "isn't in the correct format".
-          if printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | grep -q 'BEGIN PRIVATE KEY'; then
-            printf '%s\n' "$APP_STORE_CONNECT_API_KEY_BASE64" | tr -d '\r' > "$KEY_FILE"
-          else
-            printf '%s' "$APP_STORE_CONNECT_API_KEY_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEY_FILE"
-          fi
-          if ! grep -q 'BEGIN PRIVATE KEY' "$KEY_FILE"; then
-            echo "::error::APP_STORE_CONNECT_API_KEY_BASE64 is neither an App Store Connect .p8 key nor its base64 (TAS-762). Make a new API key in App Store Connect and save the .p8 or its base64 in the secret."
+          # TAS-762: the secret may hold the .p8 itself, its base64 (with or
+          # without line breaks), a one-line PEM, a PEM with literal "\n", or
+          # the base64 of the DER key. Rebuild a clean PEM and check it with
+          # openssl: altool answers anything else with error 259.
+          python3 "$GITHUB_WORKSPACE/scripts/ci/normalize_asc_key.py" "$KEY_FILE"
+          if ! openssl pkey -in "$KEY_FILE" -noout 2>/dev/null; then
+            echo "::error::The App Store Connect key does not parse as a private key (TAS-762). Make a new API key in App Store Connect and save the .p8 in the secret."
             exit 1
           fi
+          echo "API key file: $(wc -l < "$KEY_FILE" | tr -d ' ') lines, parses as a private key"
           unzip -tq "$IPA_PATH" >/dev/null || { echo "::error::$IPA_PATH is not a valid ipa (TAS-762)"; exit 1; }
           xcrun altool --upload-app \
             --type ios \
