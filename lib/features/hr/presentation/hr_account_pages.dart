@@ -9,6 +9,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/presentation/pages/user_profile_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Account pages of the HR shell: settings, profile and send feedback
 /// (TAS-157).
@@ -18,6 +19,7 @@ import 'package:delegate_app/injection_container.dart' as di;
 /// stay. Everywhere else (mobile, narrow web, other shells) they open
 /// exactly as before.
 abstract final class HrAccountPages {
+  /// Arabic fallbacks; the pages show the app-language titles (TAS-731).
   static const String settingsTitle = 'الإعدادات';
   static const String profileTitle = 'الملف الشخصي';
   static const String feedbackTitle = 'إرسال ملاحظات';
@@ -46,7 +48,7 @@ abstract final class HrAccountPages {
     }
     return pushHrInnerPage<void>(
       context,
-      title: settingsTitle,
+      title: AppLocalizations.of(context)?.settings ?? settingsTitle,
       builder: (_, inShell) =>
           SettingsScreen(delegate: delegate, showAppBar: !inShell),
     );
@@ -58,7 +60,7 @@ abstract final class HrAccountPages {
     }
     return pushHrInnerPage<void>(
       context,
-      title: profileTitle,
+      title: AppLocalizations.of(context)?.profile ?? profileTitle,
       builder: (_, inShell) =>
           debugProfileBuilder?.call(delegate, inShell) ??
           UserProfileScreen(delegate: delegate, showAppBar: !inShell),
@@ -74,7 +76,7 @@ abstract final class HrAccountPages {
     }
     return pushHrInnerPage<void>(
       context,
-      title: feedbackTitle,
+      title: AppLocalizations.of(context)?.sendFeedback ?? feedbackTitle,
       builder: (_, inShell) =>
           debugFeedbackBuilder?.call(delegate, inShell) ??
           BlocProvider(

@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_adjustments_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
@@ -72,7 +74,7 @@ void main() {
       );
 
       expect(record.durationDiffMinutes, equals(510));
-      expect(record.formattedDurationDiff, equals('+8 س و 30 د'));
+      expect(record.formattedDurationDiff(lookupAppLocalizations(const Locale('ar'))), equals('+8 س و30 د'));
       expect(record.wasCheckInModified, isFalse);
       expect(record.wasCheckOutModified, isTrue);
       expect(record.isNewCheckOutCreated, isTrue);
@@ -107,7 +109,7 @@ void main() {
       );
 
       expect(record.durationDiffMinutes, equals(-45));
-      expect(record.formattedDurationDiff, equals('-45 دقيقة'));
+      expect(record.formattedDurationDiff(lookupAppLocalizations(const Locale('ar'))), equals('-45 دقيقة'));
       expect(record.wasCheckInModified, isTrue);
       expect(record.wasCheckOutModified, isFalse);
     });
@@ -141,7 +143,7 @@ void main() {
       );
 
       expect(record.durationDiffMinutes, equals(0));
-      expect(record.formattedDurationDiff, equals('بدون تغيير'));
+      expect(record.formattedDurationDiff(lookupAppLocalizations(const Locale('ar'))), equals('بدون تغيير'));
     });
   });
 

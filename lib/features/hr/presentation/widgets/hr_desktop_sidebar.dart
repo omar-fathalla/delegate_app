@@ -73,8 +73,8 @@ class HRDesktopSidebar extends StatelessWidget {
     final isArabic = localeProvider.isArabic;
 
     final sections = WebRuntimePolicy.isWeb
-        ? _webSections()
-        : _mobileSections();
+        ? _webSections(l10n)
+        : _mobileSections(l10n);
 
     final sidebarWidth = isExpanded ? 260.0 : 76.0;
 
@@ -183,7 +183,9 @@ class HRDesktopSidebar extends StatelessWidget {
       // original rail divider when collapsed). Web adds the divider above
       // and still shows the group title only while the labels fit. The
       // «الرئيسية» header is omitted because it repeats the first item.
-      if (!(WebRuntimePolicy.isWeb && sections[i].sectionTitle == 'الرئيسية') &&
+      if (!(WebRuntimePolicy.isWeb &&
+              sections[i].sectionTitle ==
+                  AppLocalizations.of(context)!.home) &&
           (showLabels || !WebRuntimePolicy.isWeb))
         HrSidebarEntry(
           child: showLabels
@@ -236,42 +238,42 @@ class HRDesktopSidebar extends StatelessWidget {
   }
 
   /// Mobile HR sidebar. Titles and order are the ones the phone already ships.
-  List<HRSidebarSectionData> _mobileSections() => [
+  List<HRSidebarSectionData> _mobileSections(AppLocalizations l10n) => [
     HRSidebarSectionData(
-      sectionTitle: 'العمليات والميدان',
+      sectionTitle: l10n.hrShellSideSectionOperations,
       items: [
         HRSidebarItemData(
           index: 0,
-          title: 'الحضور والانصراف',
+          title: l10n.hrShellAttendanceWebTitle,
           icon: Icons.how_to_reg_outlined,
           selectedIcon: Icons.how_to_reg_rounded,
         ),
         HRSidebarItemData(
           index: 1,
-          title: 'الخريطة الحية',
+          title: l10n.hrShellLiveMap,
           icon: Icons.radar_outlined,
           selectedIcon: Icons.radar_rounded,
         ),
         HRSidebarItemData(
           index: 6,
-          title: 'الصور والميداني',
+          title: l10n.hrShellSidePhotos,
           icon: Icons.photo_library_outlined,
           selectedIcon: Icons.photo_library_rounded,
         ),
       ],
     ),
     HRSidebarSectionData(
-      sectionTitle: 'إدارة الكوادر',
+      sectionTitle: l10n.hrShellSideSectionStaff,
       items: [
         HRSidebarItemData(
           index: 7,
-          title: 'مناديب الشركة',
+          title: l10n.hrShellDelegatesTitle,
           icon: Icons.badge_outlined,
           selectedIcon: Icons.badge_rounded,
         ),
         HRSidebarItemData(
           index: 2,
-          title: 'طلبات فك الأجهزة',
+          title: l10n.hrShellSideDevices,
           icon: Icons.phonelink_lock_outlined,
           selectedIcon: Icons.phonelink_lock_rounded,
           badgeCollection: 'device_unbind_requests',
@@ -279,11 +281,11 @@ class HRDesktopSidebar extends StatelessWidget {
       ],
     ),
     HRSidebarSectionData(
-      sectionTitle: 'الماليات والطلبات',
+      sectionTitle: l10n.hrShellSideSectionFinance,
       items: [
         HRSidebarItemData(
           index: 3,
-          title: 'الإجازات والأعذار',
+          title: l10n.hrShellSideLeaves,
           icon: Icons.event_note_outlined,
           selectedIcon: Icons.event_note_rounded,
           badgeCollection: 'leave_requests',
@@ -291,24 +293,24 @@ class HRDesktopSidebar extends StatelessWidget {
         ),
         HRSidebarItemData(
           index: 4,
-          title: 'مسيرات الرواتب',
+          title: l10n.hrShellSidePayroll,
           icon: Icons.account_balance_wallet_outlined,
           selectedIcon: Icons.account_balance_wallet_rounded,
         ),
       ],
     ),
     HRSidebarSectionData(
-      sectionTitle: 'الرقابة والامتثال',
+      sectionTitle: l10n.hrShellSideSectionCompliance,
       items: [
         HRSidebarItemData(
           index: 5,
-          title: 'سجل الاحتيال',
+          title: l10n.hrShellSideFraud,
           icon: Icons.security_outlined,
           selectedIcon: Icons.security_rounded,
         ),
         HRSidebarItemData(
           index: 8,
-          title: 'تعديلات الحضور',
+          title: l10n.hrShellAdjustmentsWebTitle,
           icon: Icons.history_edu_outlined,
           selectedIcon: Icons.history_edu_rounded,
         ),
@@ -318,7 +320,7 @@ class HRDesktopSidebar extends StatelessWidget {
 
   /// Web sidebar: every supervisor-menu tool, grouped, without profile (the
   /// header account button opens it) or a second copy of الإعدادات (footer).
-  List<HRSidebarSectionData> _webSections() {
+  List<HRSidebarSectionData> _webSections(AppLocalizations l10n) {
     final items = hrShellItems(
       delegate: delegate,
       isWeb: true,
@@ -330,13 +332,15 @@ class HRDesktopSidebar extends StatelessWidget {
       // «نظام الغرامات» keeps the same colors as every other row.
       final row = HRSidebarItemData(
         index: item.tabIndex ?? -1,
-        title: item.menuLabel(isWeb: true),
+        title: item.localizedMenuLabel(l10n, isWeb: true),
         icon: item.icon,
         selectedIcon: item.selectedIcon,
         badgeCollection: item.badgeCollection,
       );
-      final bucket = grouped.putIfAbsent(item.section, () {
-        order.add(item.section);
+      // Group by the Arabic catalog section; show it in the app language.
+      final section = item.localizedSection(l10n);
+      final bucket = grouped.putIfAbsent(section, () {
+        order.add(section);
         return [];
       });
       bucket.add(row);
@@ -409,9 +413,9 @@ class HRDesktopSidebar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
-                          'تسهيل',
-                          style: TextStyle(
+                        Text(
+                          AppLocalizations.of(context)!.appTitle,
+                          style: const TextStyle(
                             fontSize: HrFont.titleMedium,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.5,
@@ -422,7 +426,7 @@ class HRDesktopSidebar extends StatelessWidget {
                         Text(
                           delegate.companyName.isNotEmpty
                               ? delegate.companyName
-                              : 'بوابة الموارد البشرية',
+                              : AppLocalizations.of(context)!.hrShellPortalTitle,
                           style: TextStyle(
                             fontSize: HrFont.labelSmall,
                             fontWeight: FontWeight.w600,
@@ -438,7 +442,7 @@ class HRDesktopSidebar extends StatelessWidget {
               ),
             ),
             _railIconButton(
-              tooltip: isArabic ? 'طي القائمة' : 'Collapse Sidebar',
+              tooltip: AppLocalizations.of(context)!.hrShellCollapseSidebar,
               icon: Icon(
                 Icons.menu_open_rounded,
                 color: colorScheme.onSurfaceVariant,
@@ -453,7 +457,7 @@ class HRDesktopSidebar extends StatelessWidget {
             ),
           ] else ...[
             _railIconButton(
-              tooltip: isArabic ? 'توسيع القائمة' : 'Expand Sidebar',
+              tooltip: AppLocalizations.of(context)!.hrShellExpandSidebar,
               icon: Icon(
                 Icons.menu_rounded,
                 color: colorScheme.onSurfaceVariant,
@@ -764,7 +768,7 @@ class HRDesktopSidebar extends StatelessWidget {
                             Text(
                               delegate.fullName.isNotEmpty
                                   ? delegate.fullName
-                                  : 'مسؤول الموارد البشرية',
+                                  : l10n.hrShellHrOfficer,
                               style: const TextStyle(
                                 fontSize: HrFont.body,
                                 fontWeight: FontWeight.w700,
@@ -784,8 +788,8 @@ class HRDesktopSidebar extends StatelessWidget {
                               ),
                               child: Text(
                                 delegate.role == UserRole.admin
-                                    ? 'مشرف الشركة'
-                                    : 'موارد بشرية (HR)',
+                                    ? l10n.companySupervisor
+                                    : l10n.roleHr,
                                 style: TextStyle(
                                   fontSize: HrFont.labelSmall,
                                   fontWeight: FontWeight.w600,

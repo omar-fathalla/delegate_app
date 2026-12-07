@@ -2,6 +2,8 @@
 // user's company (the rules reject an unscoped delegateId/userId query for
 // company staff), and a failed load shows a clear Arabic message, never the
 // raw Firebase text. Fake data only.
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
@@ -128,7 +130,7 @@ void main() {
     HRDelegateAttendanceDetailScreen.debugFirestore = () => _DeniedFirestore();
 
     await t.pumpWidget(
-      MaterialApp(
+      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         theme: ThemeData(fontFamily: 'Cairo'),
         home: Directionality(
           textDirection: TextDirection.rtl,
@@ -179,7 +181,7 @@ void main() {
     HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
     await t.pumpWidget(
-      MaterialApp(
+      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         theme: ThemeData(fontFamily: 'Cairo'),
         home: Directionality(
           textDirection: TextDirection.rtl,

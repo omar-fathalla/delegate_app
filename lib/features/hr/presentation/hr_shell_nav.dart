@@ -4,6 +4,7 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
 import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Indexed-stack slots of the HR shell. 0–8 are the original mobile tabs.
 const int kHrTabAttendance = 0;
@@ -93,7 +94,83 @@ class HrShellItem {
   /// Menu label. Web uses [webTitle] when one is set; mobile keeps [title].
   String menuLabel({required bool isWeb}) =>
       isWeb ? (webTitle ?? title) : title;
+
+  /// [title] in the app language (TAS-731). The Arabic fields stay the data
+  /// (grouping keys, tests); only what is shown goes through l10n.
+  String localizedTitle(AppLocalizations l10n) => hrShellText(l10n, title);
+
+  /// [subtitle] in the app language.
+  String localizedSubtitle(AppLocalizations l10n) =>
+      hrShellText(l10n, subtitle);
+
+  /// [section] in the app language. Group by [section], show this.
+  String localizedSection(AppLocalizations l10n) => hrShellText(l10n, section);
+
+  /// [menuLabel] in the app language.
+  String localizedMenuLabel(AppLocalizations l10n, {required bool isWeb}) =>
+      hrShellText(l10n, menuLabel(isWeb: isWeb));
 }
+
+/// The app-language text of one Arabic label of the shell catalog
+/// (titles, web titles, subtitles, sections). Unknown text is returned as is.
+String hrShellText(AppLocalizations l10n, String text) => switch (text) {
+  'الرئيسية' => l10n.home,
+  'حضور اليوم والسلاسل' => l10n.hrShellOverviewSubtitle,
+  'الملف الشخصي' => l10n.profile,
+  'بيانات الحساب' => l10n.hrShellProfileSubtitle,
+  'الحساب' => l10n.account,
+  'طلبات اشتراك واعتماد المناديب' => l10n.hrShellSubscriptionsTitle,
+  'طلبات الاشتراك' => l10n.subscriptionRequests,
+  'اعتماد طلبات تسجيل المناديب واشتراكاتهم' =>
+    l10n.hrShellSubscriptionsSubtitle,
+  'الكوادر والاشتراكات' => l10n.hrShellSectionStaff,
+  'تجديد المناديب' => l10n.hrShellRenewalTitle,
+  'تجديد اشتراك مناديب الشركة' => l10n.hrShellRenewalSubtitle,
+  'سجل الحضور والانصراف' => l10n.hrShellAttendanceTitle,
+  'الحضور والانصراف' => l10n.hrShellAttendanceWebTitle,
+  'متابعة حضور وانصراف مناديب الشركة' => l10n.hrShellAttendanceSubtitle,
+  'الحضور والميدان' => l10n.hrShellSectionField,
+  'مناديب الشركة' => l10n.hrShellDelegatesTitle,
+  'دليل مناديب الشركة' => l10n.hrShellDelegatesSubtitle,
+  'التتبع المباشر' => l10n.liveTrackingTitle,
+  'الخريطة الحية' => l10n.hrShellLiveMap,
+  'المواقع الميدانية اللحظية' => l10n.hrShellTrackingSubtitle,
+  'الصور والزيارات الميدانية' => l10n.hrShellPhotosTitle,
+  'الصور' => l10n.captureStepPhotos,
+  'صور الزيارات وأذونات التصوير' => l10n.hrShellPhotosSubtitle,
+  'سجل تعديلات الحضور والانصراف' => l10n.hrShellAdjustmentsTitle,
+  'تعديلات الحضور' => l10n.hrShellAdjustmentsWebTitle,
+  'التعديلات اليدوية على البصمات' => l10n.hrShellAdjustmentsSubtitle,
+  'طلبات الإجازات والأعذار' => l10n.hrShellLeavesTitle,
+  'طلبات الإجازات' => l10n.hrShellLeavesWebTitle,
+  'اعتماد الإجازات والأعذار' => l10n.hrShellLeavesSubtitle,
+  'الطلبات والماليات' => l10n.hrShellSectionRequests,
+  'مسير الرواتب والعمولات' => l10n.hrShellPayrollTitle,
+  'الرواتب' => l10n.hrShellPayrollWebTitle,
+  'كشوف الرواتب والبدلات' => l10n.hrShellPayrollSubtitle,
+  'تدقيق الأمان ومكافحة الاحتيال' => l10n.hrShellFraudTitle,
+  'تدقيق الأمان' => l10n.hrShellFraudWebTitle,
+  'محاولات التلاعب بالموقع والجهاز' => l10n.hrShellFraudSubtitle,
+  'الرقابة والأدوات' => l10n.hrShellSectionControl,
+  'طلبات فك وربط الأجهزة' => l10n.hrShellDevicesTitle,
+  'فك الأجهزة' => l10n.hrShellDevicesWebTitle,
+  'طلبات تغيير هاتف المندوب' => l10n.hrShellDevicesSubtitle,
+  'بلاغات أماكن الفروع' => l10n.hrShellBranchReportsTitle,
+  'أماكن الفروع' => l10n.hrShellBranchReportsWebTitle,
+  'بلاغات المناديب إن مكان الفرع غلط' => l10n.hrShellBranchReportsSubtitle,
+  'المهام' => l10n.tasks,
+  'مهام المناديب ومتابعتها' => l10n.hrShellTasksSubtitle,
+  'لائحة الغرامات والجزاءات' => l10n.hrShellPenaltyCatalogTitle,
+  'لائحة الغرامات' => l10n.hrShellPenaltyCatalogWebTitle,
+  'اللائحة المعتمدة للجزاءات' => l10n.hrShellPenaltyCatalogSubtitle,
+  'نظام الغرامات والمخالفات' => l10n.hrShellPenaltiesTitle,
+  'نظام الغرامات' => l10n.hrShellPenaltiesWebTitle,
+  'إصدار ومتابعة الغرامات' => l10n.hrShellPenaltiesSubtitle,
+  'الإعدادات' => l10n.settings,
+  'إعدادات الحساب' => l10n.hrShellSettingsSubtitle,
+  'بوابة الموارد البشرية' => l10n.hrShellPortalTitle,
+  _ => text,
+};
 
 const List<HrShellItem> kHrShellCatalog = [
   HrShellItem(
@@ -363,22 +440,34 @@ List<HrShellItem> hrShellItems({
   return visible;
 }
 
-String hrShellHeaderTitle(int index) {
+/// Header title of [index]. With [l10n] it is in the app language;
+/// without it the Arabic catalog text (kept for data and tests).
+String hrShellHeaderTitle(int index, [AppLocalizations? l10n]) {
   index = hrShellResolveTab(index);
   for (final item in kHrShellCatalog) {
-    if (item.tabIndex == index) return item.title;
+    if (item.tabIndex == index) {
+      return l10n == null ? item.title : item.localizedTitle(l10n);
+    }
   }
-  return 'بوابة الموارد البشرية';
+  return l10n?.hrShellPortalTitle ?? 'بوابة الموارد البشرية';
 }
 
 /// Short page name of a shell tab: the sidebar label on web, the full title
 /// on mobile. Used as the first breadcrumb item of inner pages.
-String hrShellPageLabel(int index, {required bool isWeb}) {
+String hrShellPageLabel(
+  int index, {
+  required bool isWeb,
+  AppLocalizations? l10n,
+}) {
   index = hrShellResolveTab(index);
   for (final item in kHrShellCatalog) {
-    if (item.tabIndex == index) return item.menuLabel(isWeb: isWeb);
+    if (item.tabIndex == index) {
+      return l10n == null
+          ? item.menuLabel(isWeb: isWeb)
+          : item.localizedMenuLabel(l10n, isWeb: isWeb);
+    }
   }
-  return 'الرئيسية';
+  return l10n?.home ?? 'الرئيسية';
 }
 
 IconData hrShellHeaderIcon(int index) {

@@ -5,6 +5,7 @@
 // and the status badge does not overflow. TAS-186: the adjustments log
 // shows an Arabic error state with retry. TAS-187: the detail log's status
 // filter wraps at 360 px. Fake data only.
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -21,6 +22,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/web/hr_system/hr_shell_link.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -156,7 +158,7 @@ class _MockQuery extends Mock implements Query<Map<String, dynamic>> {}
 /// The wide web shell's content area: a nested navigator with a host.
 Widget _shellHost({required String parentTitle, required Widget tab}) {
   final key = GlobalKey<NavigatorState>();
-  return MaterialApp(
+  return MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
     home: Directionality(
       textDirection: TextDirection.rtl,
       child: Row(
@@ -234,6 +236,8 @@ void _expectWholeText(WidgetTester t, String text) {
   expect(p.size.width, lessThanOrEqualTo(p.constraints.maxWidth));
 }
 
+final _ar = lookupAppLocalizations(const Locale('ar'));
+
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ar');
@@ -300,7 +304,7 @@ void main() {
       HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
       await t.pumpWidget(
-        MaterialApp(
+        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: Scaffold(body: _opener()),
@@ -378,7 +382,7 @@ void main() {
       final fs = await _adjustmentsStore();
       HRAttendanceAdjustmentsScreen.debugFirestore = () => fs;
 
-      Widget build(HrAdjustmentsDelegateFilter? filter) => MaterialApp(
+      Widget build(HrAdjustmentsDelegateFilter? filter) => MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: HRAttendanceAdjustmentsScreen(
@@ -430,7 +434,7 @@ void main() {
       HRAttendanceAdjustmentsScreen.debugFirestore = () => fs;
 
       await t.pumpWidget(
-        MaterialApp(
+        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRAttendanceAdjustmentsScreen(
@@ -519,7 +523,7 @@ void main() {
           await t.tap(find.text('open'));
         } else {
           await t.pumpWidget(
-            MaterialApp(
+            MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
               home: Directionality(
                 textDirection: TextDirection.rtl,
                 child: HRDelegateAttendanceDetailScreen(
@@ -553,7 +557,7 @@ void main() {
         HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
         await t.pumpWidget(
-          MaterialApp(
+          MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
             home: Directionality(
               textDirection: TextDirection.rtl,
               child: HRDelegateAttendanceDetailScreen(
@@ -614,7 +618,7 @@ void main() {
 
     Future<BuildContext> pump(WidgetTester t, DateTime month) async {
       await t.pumpWidget(
-        MaterialApp(
+        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRDelegateAttendanceDetailScreen(
@@ -718,7 +722,7 @@ void main() {
       HRAttendanceAdjustmentsScreen.debugFirestore = () => fake.db;
 
       await t.pumpWidget(
-        MaterialApp(
+        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRAttendanceAdjustmentsScreen(
@@ -753,13 +757,14 @@ void main() {
         code: 'internal',
         message: 'raw English text',
       );
-      expect(hrAdjustmentsLoadErrorMessage(raw), isNot(contains('raw')));
+      expect(hrAdjustmentsLoadErrorMessage(_ar, raw), isNot(contains('raw')));
       expect(
-        hrAdjustmentsLoadErrorMessage(Exception('boom')),
+        hrAdjustmentsLoadErrorMessage(_ar, Exception('boom')),
         'حدث خطأ أثناء تحميل سجل التعديلات. يرجى المحاولة مرة أخرى.',
       );
       expect(
         hrAdjustmentsLoadErrorMessage(
+          _ar,
           FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
         ),
         'تعذر الاتصال بالخادم. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.',
@@ -775,7 +780,7 @@ void main() {
       final fs = await _warningsStore();
       HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
       await t.pumpWidget(
-        MaterialApp(
+        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRDelegateAttendanceDetailScreen(
@@ -795,7 +800,7 @@ void main() {
       final fs = await _adjustmentsStore();
       HRAttendanceAdjustmentsScreen.debugFirestore = () => fs;
       await t.pumpWidget(
-        MaterialApp(
+        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRAttendanceAdjustmentsScreen(
@@ -823,7 +828,7 @@ void main() {
       HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
       await t.pumpWidget(
-        MaterialApp(
+        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRDelegateAttendanceDetailScreen(

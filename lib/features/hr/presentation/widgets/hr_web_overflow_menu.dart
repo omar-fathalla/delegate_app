@@ -189,7 +189,10 @@ class HrWebOverflowMenu extends StatelessWidget {
       trailingIcon: trailingFor?.call(item),
       onPressed: () => onSelected(item.id),
       child: Text(
-        item.menuLabel(isWeb: true),
+        switch (AppLocalizations.of(context)) {
+          final l10n? => item.localizedMenuLabel(l10n, isWeb: true),
+          null => item.menuLabel(isWeb: true),
+        },
         style: TextStyle(
           fontSize: HrFont.body,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,

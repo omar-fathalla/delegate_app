@@ -9,12 +9,16 @@ import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// TAS-395: HR adds a full session for a delegate who could not record one
 /// (e.g. a new phone waiting for approval), so payroll does not count the
 /// day absent. The server callable `hrAddManualAttendance` checks the role,
 /// the company, the time and the day, and writes the session + audit.
 
+/// The Arabic texts. They stay the values [validateManualAttendance] returns
+/// (tests compare them); the screen shows them through
+/// [hrManualAttendanceText] in the app language (TAS-731).
 abstract final class HrManualAttendanceTexts {
   static const String button = 'إضافة حضور يدوي';
   static const String title = 'إضافة حضور يدوي';
@@ -41,13 +45,49 @@ abstract final class HrManualAttendanceTexts {
   static const String label = 'يدوي';
 }
 
-/// Ready reasons; the first one is the case the feature is for.
+/// Ready reasons; the first one is the case the feature is for. The Arabic
+/// text is the value saved on the session; the menu shows it through
+/// [hrManualAttendanceText].
 const List<String> kManualAttendanceReasons = [
   'جهاز جديد بانتظار الموافقة',
   'مشكلة في التطبيق أو الهاتف',
   'عمل خارج الفرع بتكليف',
   'سبب آخر',
 ];
+
+/// TAS-731: [arabic] (one of [HrManualAttendanceTexts] or
+/// [kManualAttendanceReasons]) in the language of [l10n]. Any other text
+/// (a server message, a reason typed elsewhere) and a null [l10n] stay as
+/// they are.
+String hrManualAttendanceText(AppLocalizations? l10n, String arabic) {
+  if (l10n == null) return arabic;
+  return switch (arabic) {
+    HrManualAttendanceTexts.title => l10n.hrAttManualTitle,
+    HrManualAttendanceTexts.save => l10n.hrAttManualSave,
+    HrManualAttendanceTexts.date => l10n.hrAttManualDay,
+    HrManualAttendanceTexts.checkIn => l10n.hrAttManualCheckIn,
+    HrManualAttendanceTexts.checkOut => l10n.hrAttManualCheckOut,
+    HrManualAttendanceTexts.branch => l10n.branchField,
+    HrManualAttendanceTexts.noBranch => l10n.hrAttManualNoBranch,
+    HrManualAttendanceTexts.reason => l10n.reasonField,
+    HrManualAttendanceTexts.notes => l10n.hrAttManualNotes,
+    HrManualAttendanceTexts.pickTime => l10n.hrAttManualPickTime,
+    HrManualAttendanceTexts.hint => l10n.hrAttManualHint,
+    HrManualAttendanceTexts.needDate => l10n.hrAttManualNeedDate,
+    HrManualAttendanceTexts.needTimes => l10n.hrAttManualNeedTimes,
+    HrManualAttendanceTexts.outBeforeIn => l10n.hrAttManualOutBeforeIn,
+    HrManualAttendanceTexts.future => l10n.hrAttManualFuture,
+    HrManualAttendanceTexts.needReason => l10n.hrAttManualNeedReason,
+    HrManualAttendanceTexts.added => l10n.hrAttManualAdded,
+    HrManualAttendanceTexts.failed => l10n.hrAttManualFailed,
+    HrManualAttendanceTexts.label => l10n.hrAttManualLabel,
+    'جهاز جديد بانتظار الموافقة' => l10n.hrAttManualReasonNewDevice,
+    'مشكلة في التطبيق أو الهاتف' => l10n.hrAttManualReasonAppProblem,
+    'عمل خارج الفرع بتكليف' => l10n.hrAttManualReasonOffsite,
+    'سبب آخر' => l10n.hrAttManualReasonOther,
+    _ => arabic,
+  };
+}
 
 /// Who sees the button: HR, the company supervisor (= company admin) and the
 /// super admin. The server checks again (and the company).
@@ -278,13 +318,14 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
   }
 
   Widget _timeButton(String label, TimeOfDay? value, bool checkIn) {
+    final l10n = AppLocalizations.of(context);
     return OutlinedButton.icon(
       key: Key(checkIn ? 'manual_att_in' : 'manual_att_out'),
       onPressed: _saving ? null : () => _pickTime(checkIn),
       icon: const Icon(Icons.schedule_rounded),
       label: Text(
         value == null
-            ? '$label: ${HrManualAttendanceTexts.pickTime}'
+            ? '$label: ${hrManualAttendanceText(l10n, HrManualAttendanceTexts.pickTime)}'
             : '$label: ${value.format(context)}',
       ),
     );
@@ -295,9 +336,12 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final today = cairoToday(widget.now());
+    // Nullable: without the app delegates (tests) the texts stay Arabic.
+    final l10n = AppLocalizations.of(context);
+    String t(String arabic) => hrManualAttendanceText(l10n, arabic);
     return FormDialog(
-      title: HrManualAttendanceTexts.title,
-      saveLabel: HrManualAttendanceTexts.save,
+      title: t(HrManualAttendanceTexts.title),
+      saveLabel: t(HrManualAttendanceTexts.save),
       dirty: _dirty,
       saving: _saving,
       onSave: _save,
@@ -308,34 +352,34 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
           Text(widget.delegate.fullName, style: text.titleSmall),
           const SizedBox(height: TashilSpacing.sm),
           Text(
-            HrManualAttendanceTexts.hint,
+            t(HrManualAttendanceTexts.hint),
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: TashilSpacing.lg),
           DateField(
             key: const Key('manual_att_day'),
-            label: HrManualAttendanceTexts.date,
+            label: t(HrManualAttendanceTexts.date),
             value: _day,
             firstDate: DateTime(today.year, today.month - 3, 1),
             lastDate: DateTime(today.year, today.month, today.day),
             onChanged: (d) => _set(() => _day = d),
           ),
           const SizedBox(height: TashilSpacing.md),
-          _timeButton(HrManualAttendanceTexts.checkIn, _in, true),
+          _timeButton(t(HrManualAttendanceTexts.checkIn), _in, true),
           const SizedBox(height: TashilSpacing.sm),
-          _timeButton(HrManualAttendanceTexts.checkOut, _out, false),
+          _timeButton(t(HrManualAttendanceTexts.checkOut), _out, false),
           const SizedBox(height: TashilSpacing.md),
           if (widget.branches.isNotEmpty) ...[
             DropdownMenu<Branch?>(
               key: const Key('manual_att_branch'),
               expandedInsets: EdgeInsets.zero,
-              label: const Text(HrManualAttendanceTexts.branch),
+              label: Text(t(HrManualAttendanceTexts.branch)),
               initialSelection: _branch,
               onSelected: (b) => _set(() => _branch = b),
               dropdownMenuEntries: [
-                const DropdownMenuEntry<Branch?>(
+                DropdownMenuEntry<Branch?>(
                   value: null,
-                  label: HrManualAttendanceTexts.noBranch,
+                  label: t(HrManualAttendanceTexts.noBranch),
                 ),
                 for (final b in widget.branches)
                   DropdownMenuEntry<Branch?>(value: b, label: b.branchName),
@@ -346,12 +390,12 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
           DropdownMenu<String>(
             key: const Key('manual_att_reason'),
             expandedInsets: EdgeInsets.zero,
-            label: const Text(HrManualAttendanceTexts.reason),
+            label: Text(t(HrManualAttendanceTexts.reason)),
             initialSelection: _reason,
             onSelected: (r) => _set(() => _reason = r),
             dropdownMenuEntries: [
               for (final r in kManualAttendanceReasons)
-                DropdownMenuEntry<String>(value: r, label: r),
+                DropdownMenuEntry<String>(value: r, label: t(r)),
             ],
           ),
           const SizedBox(height: TashilSpacing.md),
@@ -361,14 +405,14 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
             maxLength: 500,
             maxLines: 2,
             onChanged: (_) => _dirty = true,
-            decoration: const InputDecoration(
-              labelText: HrManualAttendanceTexts.notes,
+            decoration: InputDecoration(
+              labelText: t(HrManualAttendanceTexts.notes),
             ),
           ),
           if (_error != null) ...[
             const SizedBox(height: TashilSpacing.sm),
             Text(
-              _error!,
+              t(_error!),
               key: const Key('manual_att_error'),
               style: text.bodyMedium?.copyWith(color: scheme.error),
             ),
@@ -389,10 +433,14 @@ class AttendanceManualLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final r = reason?.trim() ?? '';
+    // Nullable: without the app delegates (tests) the texts stay Arabic.
+    final l10n = AppLocalizations.of(context);
+    final shown = hrManualAttendanceText(l10n, r);
     return Tooltip(
       message: r.isEmpty
-          ? 'حضور أضافه قسم الموارد البشرية يدويًا'
-          : 'حضور أضافه قسم الموارد البشرية: $r',
+          ? (l10n?.hrAttManualAddedByHr ?? 'حضور أضافه قسم الموارد البشرية يدويًا')
+          : (l10n?.hrAttManualAddedByHrReason(shown) ??
+                'حضور أضافه قسم الموارد البشرية: $r'),
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(
           horizontal: TashilSpacing.sm,
@@ -413,7 +461,7 @@ class AttendanceManualLabel extends StatelessWidget {
             const SizedBox(width: TashilSpacing.xs),
             Flexible(
               child: Text(
-                HrManualAttendanceTexts.label,
+                hrManualAttendanceText(l10n, HrManualAttendanceTexts.label),
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: scheme.onSecondaryContainer,
                 ),

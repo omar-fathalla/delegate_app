@@ -266,9 +266,7 @@ class _HrLoginScreenState extends State<HrLoginScreen>
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        isArabic
-                            ? 'بوابة الموارد البشرية (HR Portal)'
-                            : 'HR Portal',
+                        l10n.hrShellLoginPortalBadge,
                         style: const TextStyle(
                           fontSize: HrFont.labelMedium,
                           fontWeight: FontWeight.w700,
@@ -296,9 +294,7 @@ class _HrLoginScreenState extends State<HrLoginScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      isArabic
-                          ? 'تطبيق المندوب وإدارة العمليات'
-                          : 'Delegate & Operations App',
+                      l10n.hrShellLoginAppSubtitle,
                       style: const TextStyle(
                         fontSize: HrFont.body,
                         color: Color(0xFF94A3B8),
@@ -565,7 +561,7 @@ class _HrLoginScreenState extends State<HrLoginScreen>
     bool rememberMe,
   ) {
     final colorScheme = Theme.of(blocContext).colorScheme;
-    final isArabic = localeProvider.isArabic;
+    final l10n = AppLocalizations.of(blocContext)!;
 
     showModalBottomSheet(
       context: blocContext,
@@ -590,7 +586,7 @@ class _HrLoginScreenState extends State<HrLoginScreen>
           ),
           header: [
             Text(
-              isArabic ? 'اختر المنظمة' : 'Select Organization',
+              l10n.hrShellSelectOrganization,
               style: TextStyle(
                 fontSize: HrFont.titleLarge,
                 fontWeight: FontWeight.bold,
@@ -599,9 +595,7 @@ class _HrLoginScreenState extends State<HrLoginScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              isArabic
-                  ? 'أنت مسجل في أكثر من منظمة. اختر للمتابعة.'
-                  : 'You are registered in multiple organizations.',
+              l10n.hrShellMultipleOrganizations,
               style: TextStyle(
                 fontSize: HrFont.body,
                 color: colorScheme.onSurfaceVariant,

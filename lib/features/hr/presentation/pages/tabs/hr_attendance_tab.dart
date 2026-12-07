@@ -31,6 +31,8 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+
 /// Model representing a delegate's attendance record on a specific date for HR
 
 /// TAS-576: same calendar day.
@@ -39,9 +41,16 @@ bool hrSameDay(DateTime a, DateTime b) =>
 
 /// TAS-576: check-in time on the HR card / table. A session carried over
 /// from the day before says so, so "8:00 م" under today is not misread.
-String hrCheckInLabel(DateTime checkIn, DateTime selectedDay) {
-  final time = DateFormat('hh:mm a', 'ar').format(checkIn);
-  return hrSameDay(checkIn, selectedDay) ? time : 'من الأمس $time';
+///
+/// [l10n] gives the language (TAS-731); without it the label stays Arabic.
+String hrCheckInLabel(
+  DateTime checkIn,
+  DateTime selectedDay, [
+  AppLocalizations? l10n,
+]) {
+  final time = DateFormat('hh:mm a', l10n?.localeName ?? 'ar').format(checkIn);
+  if (hrSameDay(checkIn, selectedDay)) return time;
+  return l10n?.hrAttFromYesterday(time) ?? 'من الأمس $time';
 }
 
 /// TAS-576: the logs of one delegate that belong to [day] in the HR
@@ -125,7 +134,8 @@ class HRAttendanceRecord {
   final bool hasSecurityViolation;
   final String? violationReason;
   final int trustScore; // 0 to 100
-  final String integrityStatus; // 'trusted' (🟢), 'warning' (🟡), 'violation' (🔴), 'none'
+  final String
+  integrityStatus; // 'trusted' (🟢), 'warning' (🟡), 'violation' (🔴), 'none'
   final String? ipAddress;
   final String? ipIsp;
   final bool isOnApprovedLeave;
@@ -165,13 +175,37 @@ class HRAttendanceRecord {
   });
 
   bool get isPresent =>
-      checkInTime != null && checkOutTime == null && !isAutoCheckOut && !isMissingCheckOut;
+      checkInTime != null &&
+      checkOutTime == null &&
+      !isAutoCheckOut &&
+      !isMissingCheckOut;
   bool get isDeparted =>
-      checkInTime != null && (checkOutTime != null || isAutoCheckOut || isMissingCheckOut);
+      checkInTime != null &&
+      (checkOutTime != null || isAutoCheckOut || isMissingCheckOut);
   bool get isAbsent => checkInTime == null;
   bool get isOnLeave => isAbsent && isOnApprovedLeave;
 
-  String get formattedLeaveType {
+  String get formattedLeaveType => formattedLeaveTypeIn();
+
+  /// The leave type label; [l10n] gives the language (TAS-731), Arabic
+  /// without it.
+  String formattedLeaveTypeIn([AppLocalizations? l10n]) {
+    if (l10n != null) {
+      switch (leaveType) {
+        case 'annual':
+          return l10n.leaveAnnual;
+        case 'sick':
+          return l10n.leaveSick;
+        case 'emergency':
+          return l10n.leaveEmergency;
+        case 'delay':
+          return l10n.excuseLate;
+        case 'absence':
+          return l10n.hrAttExcuseAbsence;
+        default:
+          return l10n.hrAttLeaveApproved;
+      }
+    }
     switch (leaveType) {
       case 'annual':
         return 'إجازة اعتيادية';
@@ -203,7 +237,11 @@ class HRAttendanceRecord {
     }
     // إذا كان المندوب على رأس العمل ولم ينصرف بعد (TAS-530: حتى بعد نص الليل
     // من تاريخ القاعدة)
-    if (MissingCheckOutRule.isRunning(checkIn: checkInTime!, now: now, ruleFrom: ruleFrom)) {
+    if (MissingCheckOutRule.isRunning(
+      checkIn: checkInTime!,
+      now: now,
+      ruleFrom: ruleFrom,
+    )) {
       return now.difference(checkInTime!);
     }
     return null;
@@ -212,10 +250,20 @@ class HRAttendanceRecord {
   /// صياغة نصية مفهومة لصافي ساعات العمل
   String get formattedDuration => formattedDurationAt(DateTime.now());
 
+  /// [formattedDuration] in the language of [l10n] (TAS-731).
+  String formattedDurationIn(AppLocalizations l10n) =>
+      formattedDurationAt(DateTime.now(), l10n: l10n);
+
   @visibleForTesting
-  String formattedDurationAt(DateTime now, {DateTime? ruleFrom}) {
+  String formattedDurationAt(
+    DateTime now, {
+    DateTime? ruleFrom,
+    AppLocalizations? l10n,
+  }) {
     if (checkInTime == null) return '-';
-    if (isMissingCheckOut) return 'انصراف غير مسجل';
+    if (isMissingCheckOut) {
+      return l10n?.hrAttCheckOutNotRecorded ?? 'انصراف غير مسجل';
+    }
     if (checkOutTime == null && !isAutoCheckOut) {
       final isRunning = MissingCheckOutRule.isRunning(
         checkIn: checkInTime!,
@@ -227,25 +275,27 @@ class HRAttendanceRecord {
         final hours = d.inHours;
         final minutes = d.inMinutes.remainder(60);
         if (hours > 0 && minutes > 0) {
-          return '$hours س و $minutes د';
+          return l10n?.hrAttDurationHm(hours, minutes) ??
+              '$hours س و $minutes د';
         } else if (hours > 0) {
-          return '$hours س';
+          return l10n?.hrAttDurationH(hours) ?? '$hours س';
         } else {
-          return '$minutes د';
+          return l10n?.hrAttDurationM(minutes) ?? '$minutes د';
         }
       }
-      return 'لم يسجل انصراف';
+      return l10n?.hrAttNoCheckOut ?? 'لم يسجل انصراف';
     }
-    final effectiveOut = checkOutTime ?? checkInTime!.add(kAttendanceAutoCloseAfter);
+    final effectiveOut =
+        checkOutTime ?? checkInTime!.add(kAttendanceAutoCloseAfter);
     final d = effectiveOut.difference(checkInTime!);
     final hours = d.inHours;
     final minutes = d.inMinutes.remainder(60);
     if (hours > 0 && minutes > 0) {
-      return '$hours س و $minutes د';
+      return l10n?.hrAttDurationHm(hours, minutes) ?? '$hours س و $minutes د';
     } else if (hours > 0) {
-      return '$hours ساعة';
+      return l10n?.hrAttDurationHours(hours) ?? '$hours ساعة';
     } else {
-      return '$minutes دقيقة';
+      return l10n?.hrAttDurationMinutes(minutes) ?? '$minutes دقيقة';
     }
   }
 
@@ -254,10 +304,12 @@ class HRAttendanceRecord {
   String get safetyLevel {
     if (checkInTime == null) return 'unknown';
     if (isMockLocation || hasSecurityViolation) return 'violation';
-    if (isInsideGeofence == true && (distanceMeters == null || distanceMeters! <= 50)) {
+    if (isInsideGeofence == true &&
+        (distanceMeters == null || distanceMeters! <= 50)) {
       return 'safe';
     }
-    if (isInsideGeofence == false || (distanceMeters != null && distanceMeters! > 50)) {
+    if (isInsideGeofence == false ||
+        (distanceMeters != null && distanceMeters! > 50)) {
       return 'warning';
     }
     return 'safe';
@@ -270,7 +322,8 @@ class HRAttendanceViewData {
   final String? errorMessage;
   final DateTime selectedDate;
   final bool isToday;
-  final String statusFilter; // 'all','present','departed','absent','violation','leave'
+  final String
+  statusFilter; // 'all','present','departed','absent','violation','leave'
   final String selectedChain; // 'all' or chain
   final String selectedBranch; // 'all' or branch
   final Set<String> chains;
@@ -339,9 +392,10 @@ const int kHrAttendanceCardsMaxColumns = 4;
 /// grid padding): as many columns of at least [kHrAttendanceCardMinWidth]
 /// as fit, between 1 and [kHrAttendanceCardsMaxColumns].
 int hrAttendanceCardColumns(double contentWidth) {
-  final fit = ((contentWidth + kHrAttendanceCardsGridSpacing) /
-          (kHrAttendanceCardMinWidth + kHrAttendanceCardsGridSpacing))
-      .floor();
+  final fit =
+      ((contentWidth + kHrAttendanceCardsGridSpacing) /
+              (kHrAttendanceCardMinWidth + kHrAttendanceCardsGridSpacing))
+          .floor();
   return fit.clamp(1, kHrAttendanceCardsMaxColumns);
 }
 
@@ -352,7 +406,7 @@ class HRAttendanceTab extends StatefulWidget {
   /// Optional read-only view hook (web-only desktop table). When null
   /// (mobile), the tab renders exactly as before.
   final Widget Function(BuildContext context, HRAttendanceViewData data)?
-      viewBuilder;
+  viewBuilder;
 
   const HRAttendanceTab({
     super.key,
@@ -366,6 +420,17 @@ class HRAttendanceTab extends StatefulWidget {
 }
 
 class _HRAttendanceTabState extends State<HRAttendanceTab> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
+  /// «الأحد، 7 ديسمبر» in Arabic, "Sunday, 7 December" in English.
+  String _dayLabel(DateTime day) {
+    final lang = _l10n.localeName;
+    return DateFormat(
+      lang == 'ar' ? 'EEEE، d MMMM' : 'EEEE, d MMMM',
+      lang,
+    ).format(day);
+  }
+
   DateTime _selectedDate = DateTime.now();
   final TextEditingController _searchController = TextEditingController();
   ScrollController? _horizontalTableScrollController;
@@ -377,13 +442,22 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   ScrollController get _vScrollCtrl =>
       _verticalTableScrollController ??= ScrollController();
 
-  String _statusFilter = 'all'; // 'all', 'present', 'departed', 'absent', 'violation', 'leave'
+  String _statusFilter =
+      'all'; // 'all', 'present', 'departed', 'absent', 'violation', 'leave'
   String _selectedChain = 'all';
   String _selectedBranch = 'all';
-  bool _isTableView = true; // Table view is the primary default per user specification
+  bool _isTableView =
+      true; // Table view is the primary default per user specification
 
   bool _isLoading = true;
   String? _errorMessage;
+
+  /// A load failure kept raw, so its text is localized at build time (the
+  /// first load can fail synchronously inside initState).
+  Object? _loadError;
+  String? get _errorText =>
+      _errorMessage ??
+      (_loadError == null ? null : _l10n.hrAttLoadError('$_loadError'));
 
   List<Delegate> _companyDelegates = [];
   Map<String, Branch> _branchesByName = {};
@@ -404,10 +478,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           continue;
         }
       }
-      final hasRecordInChain = _records.any((r) =>
-          r.branchName == bName &&
-          (r.delegate.organizationName == _selectedChain ||
-              r.delegate.allOrganizationNames.contains(_selectedChain)));
+      final hasRecordInChain = _records.any(
+        (r) =>
+            r.branchName == bName &&
+            (r.delegate.organizationName == _selectedChain ||
+                r.delegate.allOrganizationNames.contains(_selectedChain)),
+      );
       if (hasRecordInChain) {
         matchingBranches.add(bName);
       }
@@ -471,6 +547,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _loadError = null;
     });
 
     try {
@@ -478,8 +555,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       // TAS-259: the full list is needed (name/substring/nearest-500m
       // matching), but it is read once per session and shared with the
       // display cache and the detail screen instead of on every open.
-      final branchDocs =
-          await BranchesSessionCache.load(FirebaseFirestore.instance);
+      final branchDocs = await BranchesSessionCache.load(
+        FirebaseFirestore.instance,
+      );
       BranchDisplayCache.instance.registerDocs(branchDocs);
       final Map<String, Branch> branchesMap = {};
       for (final doc in branchDocs) {
@@ -513,7 +591,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'حدث خطأ أثناء تحميل البيانات: $e';
+          _loadError = e; // built in build(): may run before initState ends
           _isLoading = false;
         });
       }
@@ -523,6 +601,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   Future<void> _fetchAttendanceForSelectedDate() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
+    final l10n = _l10n;
 
     try {
       // TAS-362: start date of the «forgotten session = zero» rule.
@@ -575,7 +654,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           }
 
           if (auditDate != null) {
-            if (auditDate.isAfter(startOfDay.subtract(const Duration(seconds: 1))) &&
+            if (auditDate.isAfter(
+                  startOfDay.subtract(const Duration(seconds: 1)),
+                ) &&
                 auditDate.isBefore(endOfDay.add(const Duration(seconds: 1)))) {
               auditLogsByDelegate.putIfAbsent(delegateUid, () => []).add(data);
             }
@@ -598,7 +679,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         final leaveSnapshot = await leaveQuery.get();
 
         // Map active approved leaves for the selected date by delegate UID
-        final selectedCal = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
+        final selectedCal = DateTime(
+          _selectedDate.year,
+          _selectedDate.month,
+          _selectedDate.day,
+        );
         for (final doc in leaveSnapshot.docs) {
           final data = doc.data();
           final startTs = data['startDate'];
@@ -608,8 +693,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
             final end = endTs is Timestamp ? endTs.toDate() : start;
             final startCal = DateTime(start.year, start.month, start.day);
             final endCal = DateTime(end.year, end.month, end.day, 23, 59, 59);
-            if (!selectedCal.isBefore(startCal) && !selectedCal.isAfter(endCal)) {
-              final delId = (data['delegateUid'] ?? data['delegateUID'] ?? '').toString();
+            if (!selectedCal.isBefore(startCal) &&
+                !selectedCal.isAfter(endCal)) {
+              final delId = (data['delegateUid'] ?? data['delegateUID'] ?? '')
+                  .toString();
               if (delId.isNotEmpty) {
                 activeLeavesByDelegate[delId] = data;
               }
@@ -630,12 +717,13 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final Map<String, List<Map<String, dynamic>>> allLogsByDelegate = {};
       for (final doc in snapshot.docs) {
         final data = doc.data();
-        final delegateId =
-            (data['delegateId'] ?? data['userId'] ?? '').toString();
+        final delegateId = (data['delegateId'] ?? data['userId'] ?? '')
+            .toString();
         if (delegateId.isNotEmpty) {
-          allLogsByDelegate
-              .putIfAbsent(delegateId, () => [])
-              .add({...data, kAttendanceDocIdKey: doc.id}); // TAS-574
+          allLogsByDelegate.putIfAbsent(delegateId, () => []).add({
+            ...data,
+            kAttendanceDocIdKey: doc.id,
+          }); // TAS-574
         }
       }
       final nowForDay = DateTime.now();
@@ -658,7 +746,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         final leaveData = activeLeavesByDelegate[d.uid];
         final isOnLeave = leaveData != null;
         final leaveReason = leaveData?['reason']?.toString();
-        final leaveType = leaveData?['type']?.toString() ?? leaveData?['leaveType']?.toString();
+        final leaveType =
+            leaveData?['type']?.toString() ??
+            leaveData?['leaveType']?.toString();
         DateTime? checkIn;
         DateTime? checkOut;
         String? branch;
@@ -685,7 +775,8 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               checkIn = logTime;
               branch = log['branchName']?.toString();
               device = log['deviceInfo']?.toString();
-              deviceUuid = log['deviceUuid']?.toString() ??
+              deviceUuid =
+                  log['deviceUuid']?.toString() ??
                   log['uuid']?.toString() ??
                   log['deviceId']?.toString();
               ipAddress = log['ipAddress']?.toString() ?? log['ip']?.toString();
@@ -707,19 +798,23 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 lat = loc.latitude;
                 lng = loc.longitude;
               } else if (loc is Map) {
-                lat = (loc['latitude'] as num?)?.toDouble() ??
+                lat =
+                    (loc['latitude'] as num?)?.toDouble() ??
                     (loc['lat'] as num?)?.toDouble() ??
                     double.tryParse(loc['latitude']?.toString() ?? '') ??
                     double.tryParse(loc['lat']?.toString() ?? '');
-                lng = (loc['longitude'] as num?)?.toDouble() ??
+                lng =
+                    (loc['longitude'] as num?)?.toDouble() ??
                     (loc['lng'] as num?)?.toDouble() ??
                     double.tryParse(loc['longitude']?.toString() ?? '') ??
                     double.tryParse(loc['lng']?.toString() ?? '');
               }
-              lat ??= (log['latitude'] as num?)?.toDouble() ??
+              lat ??=
+                  (log['latitude'] as num?)?.toDouble() ??
                   (log['lat'] as num?)?.toDouble() ??
                   double.tryParse(log['latitude']?.toString() ?? '');
-              lng ??= (log['longitude'] as num?)?.toDouble() ??
+              lng ??=
+                  (log['longitude'] as num?)?.toDouble() ??
                   (log['lng'] as num?)?.toDouble() ??
                   double.tryParse(log['longitude']?.toString() ?? '');
             }
@@ -739,9 +834,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         // HR sets the check-out.
         // TAS-574: per session, so a day where HR fixed one session and
         // another is still forgotten keeps showing «انصراف غير مسجل».
-        final bool isMissingCheckOut = checkIn != null &&
-            pairAttendanceSessions(logs)
-                .any((session) => session.isUnpaid(DateTime.now()));
+        final bool isMissingCheckOut =
+            checkIn != null &&
+            pairAttendanceSessions(
+              logs,
+            ).any((session) => session.isUnpaid(DateTime.now()));
         if (isMissingCheckOut) {
           checkOut = null;
           isAutoCheckOut = false;
@@ -753,10 +850,16 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         if (checkIn != null &&
             checkOut == null &&
             !isMissingCheckOut &&
-            !MissingCheckOutRule.isRunning(checkIn: checkIn, now: DateTime.now())) {
+            !MissingCheckOutRule.isRunning(
+              checkIn: checkIn,
+              now: DateTime.now(),
+            )) {
           final now = DateTime.now();
-          final isPastDate = _selectedDate.isBefore(DateTime(now.year, now.month, now.day));
-          final isElapsedAutoClose = now.difference(checkIn) >= kAttendanceAutoCloseAfter;
+          final isPastDate = _selectedDate.isBefore(
+            DateTime(now.year, now.month, now.day),
+          );
+          final isElapsedAutoClose =
+              now.difference(checkIn) >= kAttendanceAutoCloseAfter;
 
           if (isPastDate || isElapsedAutoClose) {
             checkOut = checkIn.add(kAttendanceAutoCloseAfter);
@@ -773,17 +876,21 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               lat ??= loc.latitude;
               lng ??= loc.longitude;
             } else if (loc is Map) {
-              lat ??= (loc['latitude'] as num?)?.toDouble() ??
+              lat ??=
+                  (loc['latitude'] as num?)?.toDouble() ??
                   (loc['lat'] as num?)?.toDouble() ??
                   double.tryParse(loc['latitude']?.toString() ?? '');
-              lng ??= (loc['longitude'] as num?)?.toDouble() ??
+              lng ??=
+                  (loc['longitude'] as num?)?.toDouble() ??
                   (loc['lng'] as num?)?.toDouble() ??
                   double.tryParse(loc['longitude']?.toString() ?? '');
             }
-            lat ??= (log['latitude'] as num?)?.toDouble() ??
+            lat ??=
+                (log['latitude'] as num?)?.toDouble() ??
                 (log['lat'] as num?)?.toDouble() ??
                 double.tryParse(log['latitude']?.toString() ?? '');
-            lng ??= (log['longitude'] as num?)?.toDouble() ??
+            lng ??=
+                (log['longitude'] as num?)?.toDouble() ??
                 (log['lng'] as num?)?.toDouble() ??
                 double.tryParse(log['longitude']?.toString() ?? '');
             if (lat != null && lng != null) break;
@@ -830,7 +937,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
             Branch? closest;
             for (final b in _branchesByName.values) {
               if (b.latitude != 0.0 && b.longitude != 0.0) {
-                final dMeters = Geolocator.distanceBetween(lat, lng, b.latitude, b.longitude);
+                final dMeters = Geolocator.distanceBetween(
+                  lat,
+                  lng,
+                  b.latitude,
+                  b.longitude,
+                );
                 if (dMeters < minDistance) {
                   minDistance = dMeters;
                   closest = b;
@@ -860,9 +972,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         String? violationReason;
         if (auditLogs.isNotEmpty) {
           final firstAudit = auditLogs.first;
-          violationReason = firstAudit['violationTitle']?.toString() ??
+          violationReason =
+              firstAudit['violationTitle']?.toString() ??
               firstAudit['actionType']?.toString() ??
-              'استخدام تطبيق تزييف الموقع (Fake GPS)';
+              l10n.hrAttReasonFakeGpsApp;
           device ??= firstAudit['deviceModel']?.toString();
           ipAddress ??= firstAudit['ipAddress']?.toString();
           ipIsp ??= firstAudit['ipIsp']?.toString();
@@ -877,35 +990,42 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         } else if (hasSecurityViolation) {
           integrityStatus = 'violation';
           trustScore = 15;
-          violationReason ??= 'رصد تزييف موقع (Mock Location / Fake GPS)';
+          violationReason ??= l10n.hrAttReasonMockLocation;
         } else if (isVpnUsed) {
           integrityStatus = 'warning';
           trustScore = 55;
-          violationReason = 'رصد اتصال مشبوه عبر VPN/Proxy';
-        } else if (isInside == false || (distance != null && matchedBranch != null && distance > matchedBranch.geofenceRadius)) {
+          violationReason = l10n.hrAttReasonVpn;
+        } else if (isInside == false ||
+            (distance != null &&
+                matchedBranch != null &&
+                distance > matchedBranch.geofenceRadius)) {
           integrityStatus = 'warning';
           final radius = matchedBranch?.geofenceRadius ?? 100.0;
           if (distance != null && distance > 500.0) {
             trustScore = 60;
-            violationReason =
-                'تسجيل من مسافة بعيدة جداً عن الفرع (${distance.toStringAsFixed(0)}م)';
+            violationReason = l10n.hrAttReasonFarAway(
+              distance.toStringAsFixed(0),
+            );
           } else if (distance != null && distance > radius) {
             trustScore = 75;
-            violationReason =
-                'تسجيل خارج نطاق الفرع (${distance.toStringAsFixed(0)}م - الحد المسموح: ${radius.toInt()}م)';
+            violationReason = l10n.hrAttReasonOutsideRadius(
+              distance.toStringAsFixed(0),
+              radius.toInt(),
+            );
           } else {
             trustScore = 80;
-            violationReason = 'تسجيل خارج النطاق الجغرافي للفرع';
+            violationReason = l10n.hrAttReasonOutsideGeofence;
           }
         } else if (isInside == true) {
           integrityStatus = 'trusted';
           trustScore = 100;
-          violationReason =
-              'مطابق للنطاق الجغرافي للفرع (${distance?.toStringAsFixed(0) ?? '—'}م) وبدون تنبيهات احتيال';
+          violationReason = l10n.hrAttReasonInsideClean(
+            distance?.toStringAsFixed(0) ?? '—',
+          );
         } else {
           integrityStatus = 'trusted';
           trustScore = 100;
-          violationReason = 'سليم وبدون تنبيهات احتيال';
+          violationReason = l10n.hrAttReasonClean;
         }
 
         list.add(
@@ -960,7 +1080,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'فشل تحديث بيانات الحضور: $e';
+          _errorMessage = l10n.hrAttRefreshError('$e');
           _isLoading = false;
         });
       }
@@ -970,48 +1090,49 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   /// Same state/filters as the mobile UI; setters mirror its existing
   /// handlers exactly (date changes refetch; chain resets an invalid branch).
   HRAttendanceViewData _viewData() => HRAttendanceViewData(
-        isLoading: _isLoading,
-        errorMessage: _errorMessage,
-        selectedDate: _selectedDate,
-        isToday: _isSameDay(_selectedDate, DateTime.now()),
-        statusFilter: _statusFilter,
-        selectedChain: _selectedChain,
-        selectedBranch: _selectedBranch,
-        chains: _availableChains,
-        branches: _cascadingAvailableBranches,
-        records: _filteredRecords,
-        searchController: _searchController,
-        onSearchChanged: () => setState(() {}),
-        onDateChanged: (d) {
-          setState(() => _selectedDate = d);
-          _fetchAttendanceForSelectedDate();
-        },
-        onStatusChanged: (v) => setState(() => _statusFilter = v),
-        onChainChanged: (val) {
-          setState(() {
-            _selectedChain = val;
-            if (_selectedBranch != 'all') {
-              final validBranches = _cascadingAvailableBranches;
-              if (!validBranches.contains(_selectedBranch)) {
-                _selectedBranch = 'all';
-              }
-            }
-          });
-        },
-        onBranchChanged: (val) => setState(() => _selectedBranch = val),
-        onRefresh: _fetchAttendanceForSelectedDate,
-        allRecords: _records,
-        branchesByName: _branchesByName,
-        onReload: _loadInitialData,
-      );
+    isLoading: _isLoading,
+    errorMessage: _errorText,
+    selectedDate: _selectedDate,
+    isToday: _isSameDay(_selectedDate, DateTime.now()),
+    statusFilter: _statusFilter,
+    selectedChain: _selectedChain,
+    selectedBranch: _selectedBranch,
+    chains: _availableChains,
+    branches: _cascadingAvailableBranches,
+    records: _filteredRecords,
+    searchController: _searchController,
+    onSearchChanged: () => setState(() {}),
+    onDateChanged: (d) {
+      setState(() => _selectedDate = d);
+      _fetchAttendanceForSelectedDate();
+    },
+    onStatusChanged: (v) => setState(() => _statusFilter = v),
+    onChainChanged: (val) {
+      setState(() {
+        _selectedChain = val;
+        if (_selectedBranch != 'all') {
+          final validBranches = _cascadingAvailableBranches;
+          if (!validBranches.contains(_selectedBranch)) {
+            _selectedBranch = 'all';
+          }
+        }
+      });
+    },
+    onBranchChanged: (val) => setState(() => _selectedBranch = val),
+    onRefresh: _fetchAttendanceForSelectedDate,
+    allRecords: _records,
+    branchesByName: _branchesByName,
+    onReload: _loadInitialData,
+  );
 
   List<HRAttendanceRecord> get _filteredRecords {
     final query = _searchController.text.trim().toLowerCase();
     return _records.where((record) {
       // 1. Search Query
       if (query.isNotEmpty) {
-        final matchesName =
-            record.delegate.fullName.toLowerCase().contains(query);
+        final matchesName = record.delegate.fullName.toLowerCase().contains(
+          query,
+        );
         final matchesPhone = record.delegate.phoneNumber.contains(query);
         final matchesBranch =
             record.branchName?.toLowerCase().contains(query) ?? false;
@@ -1022,8 +1143,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       if (_statusFilter == 'present' && !record.isPresent) return false;
       if (_statusFilter == 'departed' && !record.isDeparted) return false;
       if (_statusFilter == 'leave' && !record.isOnLeave) return false;
-      if (_statusFilter == 'absent' && (!record.isAbsent || record.isOnLeave)) return false;
-      if (_statusFilter == 'violation' && record.integrityStatus != 'violation') {
+      if (_statusFilter == 'absent' && (!record.isAbsent || record.isOnLeave))
+        return false;
+      if (_statusFilter == 'violation' &&
+          record.integrityStatus != 'violation') {
         return false;
       }
       if (_statusFilter == 'warning' && record.integrityStatus != 'warning') {
@@ -1032,9 +1155,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
       // 3. Chain Filter (السلسلة)
       if (_selectedChain != 'all') {
-        final matchesOrg = record.delegate.organizationName == _selectedChain ||
+        final matchesOrg =
+            record.delegate.organizationName == _selectedChain ||
             record.delegate.allOrganizationNames.contains(_selectedChain);
-        final branchObj = _branchesByName[(record.branchName ?? '').trim().toLowerCase()];
+        final branchObj =
+            _branchesByName[(record.branchName ?? '').trim().toLowerCase()];
         final matchesBranchOrg = branchObj?.organizationName == _selectedChain;
         if (!matchesOrg && !matchesBranchOrg) return false;
       }
@@ -1052,71 +1177,80 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   Future<void> _exportDailyToExcel() async {
     final filtered = _filteredRecords;
     if (filtered.isEmpty) {
-      showTashilSnackBar(context, 'لا توجد سجلات لتصديرها.');
+      showTashilSnackBar(context, _l10n.hrAttNoRecordsToExport);
       return;
     }
 
+    final l10n = _l10n;
     try {
       final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      final csvHeader =
-          '\uFEFFاسم المندوب,رقم الهاتف,التاريخ,وقت الحضور,وقت الانصراف,صافي ساعات العمل,الفرع,مؤشر النزاهة (%),حالة النزاهة الرقمية,فحص Fake GPS,فحص الـ VPN,حالة النطاق الجغرافي,المسافة المقدرة بالمتر,حالة الحضور,بيانات الجهاز,معرف الجهاز UUID\n';
+      final csvHeader = '\uFEFF${l10n.hrAttDailyCsvHeader}\n';
 
-      final csvRows = filtered.map((r) {
-        final name = r.delegate.fullName.replaceAll(',', ' ');
-        final phone = r.delegate.phoneNumber;
-        // TAS-576: a session carried over from the day before shows its date.
-        final checkIn = r.checkInTime != null
-            ? DateFormat(hrSameDay(r.checkInTime!, _selectedDate)
-                    ? 'HH:mm:ss'
-                    : 'yyyy-MM-dd HH:mm:ss')
-                .format(r.checkInTime!)
-            : 'لم يسجل';
-        final checkOut = r.checkOutTime != null
-            ? DateFormat('HH:mm:ss').format(r.checkOutTime!)
-            : 'لم ينصرف';
-        final duration = r.formattedDuration.replaceAll(',', ' ');
-        final branch = (r.branchName ?? 'غير محدد').replaceAll(',', ' ');
+      final csvRows = filtered
+          .map((r) {
+            final name = r.delegate.fullName.replaceAll(',', ' ');
+            final phone = r.delegate.phoneNumber;
+            // TAS-576: a session carried over from the day before shows its date.
+            final checkIn = r.checkInTime != null
+                ? DateFormat(
+                    hrSameDay(r.checkInTime!, _selectedDate)
+                        ? 'HH:mm:ss'
+                        : 'yyyy-MM-dd HH:mm:ss',
+                  ).format(r.checkInTime!)
+                : l10n.hrAttNotRecorded;
+            final checkOut = r.checkOutTime != null
+                ? DateFormat('HH:mm:ss').format(r.checkOutTime!)
+                : l10n.hrAttNotCheckedOut;
+            final duration = r.formattedDurationIn(l10n).replaceAll(',', ' ');
+            final branch = (r.branchName ?? l10n.unspecifiedBranch).replaceAll(
+              ',',
+              ' ',
+            );
 
-        final trustScoreStr = '${r.trustScore}%';
-        String integrityStatusStr = 'لم يسجل';
-        if (r.integrityStatus == 'trusted') {
-          integrityStatusStr = 'موثوق بالكامل';
-        } else if (r.integrityStatus == 'warning') {
-          integrityStatusStr = 'تنبيه أمني مشبوه';
-        } else if (r.integrityStatus == 'violation') {
-          integrityStatusStr = 'مخالفة أمنية خطيرة';
-        }
+            final trustScoreStr = '${r.trustScore}%';
+            String integrityStatusStr = l10n.hrAttNotRecorded;
+            if (r.integrityStatus == 'trusted') {
+              integrityStatusStr = l10n.hrAttIntegrityTrusted;
+            } else if (r.integrityStatus == 'warning') {
+              integrityStatusStr = l10n.hrAttIntegrityWarning;
+            } else if (r.integrityStatus == 'violation') {
+              integrityStatusStr = l10n.hrAttIntegrityViolation;
+            }
 
-        final fakeGpsStr = (r.isMockLocation || r.hasSecurityViolation)
-            ? 'تم رصد Fake GPS'
-            : 'سليم';
-        final vpnStr = r.isVpnUsed ? 'تم رصد VPN' : 'سليم';
+            final fakeGpsStr = (r.isMockLocation || r.hasSecurityViolation)
+                ? l10n.hrAttFakeGpsDetected
+                : l10n.hrAttClean;
+            final vpnStr = r.isVpnUsed
+                ? l10n.hrAttVpnDetected
+                : l10n.hrAttClean;
 
-        String geofence = 'غير متوفر';
-        if (r.isInsideGeofence == true) {
-          geofence = 'داخل النطاق';
-        } else if (r.isInsideGeofence == false) {
-          geofence = 'خارج النطاق';
-        }
+            String geofence = l10n.hrAttNotAvailable;
+            if (r.isInsideGeofence == true) {
+              geofence = l10n.hrAttInsideZone;
+            } else if (r.isInsideGeofence == false) {
+              geofence = l10n.hrAttOutsideZone;
+            }
 
-        final distance = r.distanceMeters != null
-            ? '${r.distanceMeters!.toStringAsFixed(1)}م'
-            : '-';
+            final distance = r.distanceMeters != null
+                ? l10n.hrAttMetersShort(r.distanceMeters!.toStringAsFixed(1))
+                : '-';
 
-        String status = 'غائب';
-        if (r.isPresent) {
-          status = 'حاضر الآن';
-        } else if (r.isDeparted) {
-          status = 'انصرف';
-        } else if (r.isOnLeave) {
-          status = 'إجازة (${r.formattedLeaveType})';
-        }
+            String status = l10n.hrAttAbsent;
+            if (r.isPresent) {
+              status = l10n.hrAttPresentNow;
+            } else if (r.isDeparted) {
+              status = l10n.hrAttDeparted;
+            } else if (r.isOnLeave) {
+              status = l10n.hrAttOnLeaveType(r.formattedLeaveTypeIn(l10n));
+            }
 
-        final device = (r.deviceInfo ?? '-').replaceAll(',', ' ');
-        final uuid = (r.deviceUuid ?? r.delegate.boundDeviceId ?? '-').replaceAll(',', ' ');
+            final device = (r.deviceInfo ?? '-').replaceAll(',', ' ');
+            final uuid = (r.deviceUuid ?? r.delegate.boundDeviceId ?? '-')
+                .replaceAll(',', ' ');
 
-        return '$name,$phone,$dateStr,$checkIn,$checkOut,$duration,$branch,$trustScoreStr,$integrityStatusStr,$fakeGpsStr,$vpnStr,$geofence,$distance,$status,$device,$uuid';
-      }).join('\n');
+            return '$name,$phone,$dateStr,$checkIn,$checkOut,$duration,$branch,$trustScoreStr,$integrityStatusStr,$fakeGpsStr,$vpnStr,$geofence,$distance,$status,$device,$uuid';
+          })
+          .join('\n');
 
       final csvContent = '$csvHeader$csvRows';
       final nowStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
@@ -1126,31 +1260,41 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         content: csvContent,
         fileName: fileName,
         mimeType: 'text/csv;charset=utf-8',
-        shareText: 'تقرير حضور وانصراف شركة ${widget.hrDelegate.companyName} ($dateStr)',
+        shareText: l10n.hrAttDailyShareText(
+          widget.hrDelegate.companyName,
+          dateStr,
+        ),
       );
 
       if (mounted) {
-        showTashilSnackBar(context, 'تم تصدير كشف الحضور اليومي بنجاح');
+        showTashilSnackBar(context, l10n.hrAttDailyExported);
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'فشل في تصدير التقرير اليومي: $e');
+        showTashilSnackBar(context, l10n.hrAttDailyExportFailed('$e'));
       }
     }
   }
 
   // ── 2. تصدير التقرير الشهري التجميعي للشركة إلى Excel ──
   Future<void> _exportMonthlyConsolidatedToExcel() async {
+    final l10n = _l10n;
     try {
-      showTashilSnackBar(
-        context,
-        'جاري تجميع وإعداد التقرير الشهري للشركة...',
-      );
+      showTashilSnackBar(context, l10n.hrAttMonthlyPreparing);
 
-      final monthStart =
-          DateTime(_selectedDate.year, _selectedDate.month, 1, 0, 0, 0);
-      final nextMonth =
-          DateTime(_selectedDate.year, _selectedDate.month + 1, 1);
+      final monthStart = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        1,
+        0,
+        0,
+        0,
+      );
+      final nextMonth = DateTime(
+        _selectedDate.year,
+        _selectedDate.month + 1,
+        1,
+      );
       final monthEnd = nextMonth.subtract(const Duration(seconds: 1));
 
       // جلب جميع سجلات الحضور الخاصة بشركة الـ HR خلال الشهر
@@ -1174,7 +1318,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       }
 
       final Map<String, Map<String, List<Map<String, dynamic>>>>
-          logsByDelegateAndDate = {};
+      logsByDelegateAndDate = {};
 
       for (final doc in query.docs) {
         final data = doc.data();
@@ -1184,8 +1328,8 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           if (date.isBefore(monthStart) || date.isAfter(monthEnd)) {
             continue;
           }
-          final delegateId =
-              (data['delegateId'] ?? data['userId'] ?? '').toString();
+          final delegateId = (data['delegateId'] ?? data['userId'] ?? '')
+              .toString();
           if (delegateId.isEmpty || !delegateStats.containsKey(delegateId)) {
             continue;
           }
@@ -1279,35 +1423,43 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           : nextMonth.subtract(const Duration(days: 1)).day;
 
       final monthStr = DateFormat('yyyy-MM').format(_selectedDate);
-      final csvHeader =
-          '\uFEFFاسم المندوب,رقم الهاتف,المسمى الوظيفي,الشهر,أيام الحضور الفعلي,أيام الغياب التقريبية,إجمالي ساعات العمل,متوسط الساعات اليومي,مرات الحضور المعتمد داخل النطاق,مخالفات خارج النطاق,مرات عدم تسجيل الانصراف\n';
+      final csvHeader = '\uFEFF${l10n.hrAttMonthlyCsvHeader}\n';
 
-      final csvRows = delegateStats.values.map((s) {
-        final d = s['delegate'] as Delegate;
-        final name = d.fullName.replaceAll(',', ' ');
-        final phone = d.phoneNumber;
-        final pos = 'مندوب / مروج';
-        final attendedCount = (s['attendedDates'] as Set<String>).length;
-        final departedCount = (s['departedDates'] as Set<String>).length;
-        final absentCount =
-            (activeDaysInMonth - attendedCount).clamp(0, activeDaysInMonth);
-        final missedCheckouts =
-            (attendedCount - departedCount).clamp(0, attendedCount);
+      final csvRows = delegateStats.values
+          .map((s) {
+            final d = s['delegate'] as Delegate;
+            final name = d.fullName.replaceAll(',', ' ');
+            final phone = d.phoneNumber;
+            final pos = l10n.hrAttDelegatePromoter;
+            final attendedCount = (s['attendedDates'] as Set<String>).length;
+            final departedCount = (s['departedDates'] as Set<String>).length;
+            final absentCount = (activeDaysInMonth - attendedCount).clamp(
+              0,
+              activeDaysInMonth,
+            );
+            final missedCheckouts = (attendedCount - departedCount).clamp(
+              0,
+              attendedCount,
+            );
 
-        final totalMinutes = s['totalMinutes'] as int;
-        final totalHours = totalMinutes ~/ 60;
-        final remMinutes = totalMinutes % 60;
-        final totalDurationStr = '$totalHours س و $remMinutes د';
+            final totalMinutes = s['totalMinutes'] as int;
+            final totalHours = totalMinutes ~/ 60;
+            final remMinutes = totalMinutes % 60;
+            final totalDurationStr = l10n.hrAttDurationHm(
+              totalHours,
+              remMinutes,
+            );
 
-        final avgHoursPerDay = attendedCount > 0
-            ? (totalMinutes / (attendedCount * 60)).toStringAsFixed(1)
-            : '0.0';
+            final avgHoursPerDay = attendedCount > 0
+                ? (totalMinutes / (attendedCount * 60)).toStringAsFixed(1)
+                : '0.0';
 
-        final insideCount = s['insideGeofenceCount'] as int;
-        final violations = s['geofenceViolations'] as int;
+            final insideCount = s['insideGeofenceCount'] as int;
+            final violations = s['geofenceViolations'] as int;
 
-        return '$name,$phone,$pos,$monthStr,$attendedCount,$absentCount,$totalDurationStr,$avgHoursPerDay,$insideCount,$violations,$missedCheckouts';
-      }).join('\n');
+            return '$name,$phone,$pos,$monthStr,$attendedCount,$absentCount,$totalDurationStr,$avgHoursPerDay,$insideCount,$violations,$missedCheckouts';
+          })
+          .join('\n');
 
       final csvContent = '$csvHeader$csvRows';
       final nowStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
@@ -1317,22 +1469,27 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         content: csvContent,
         fileName: fileName,
         mimeType: 'text/csv;charset=utf-8',
-        shareText:
-            'التقرير التجميعي الشهري لشركة ${widget.hrDelegate.companyName} ($monthStr)',
+        shareText: l10n.hrAttMonthlyShareText(
+          widget.hrDelegate.companyName,
+          monthStr,
+        ),
       );
 
       if (mounted) {
-        showTashilSnackBar(context, 'تم تصدير التقرير الشهري التجميعي بنجاح');
+        showTashilSnackBar(context, l10n.hrAttMonthlyExported);
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'فشل في تصدير التقرير الشهري: $e');
+        showTashilSnackBar(context, l10n.hrAttMonthlyExportFailed('$e'));
       }
     }
   }
 
   /// شارة مؤشر النزاهة الرقمية ومكافحة الاحتيال بجانب اسم المندوب
-  Widget _buildSecurityBadge(HRAttendanceRecord record, ColorScheme colorScheme) {
+  Widget _buildSecurityBadge(
+    HRAttendanceRecord record,
+    ColorScheme colorScheme,
+  ) {
     if (record.checkInTime == null) return const SizedBox.shrink();
 
     final status = record.integrityStatus;
@@ -1344,21 +1501,24 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     if (status == 'violation') {
       color = HrStatusColors.of(context).danger;
       icon = Icons.gpp_bad_rounded;
-      label = '${record.trustScore}% مخالفة';
-      tooltipMsg =
-          'مخالفة أمنية خطيرة (${record.trustScore}%): ${record.violationReason ?? 'Fake GPS'} - اضغط لعرض تفاصيل الفحص الأمني';
+      label = _l10n.hrAttBadgeViolation(record.trustScore);
+      tooltipMsg = _l10n.hrAttBadgeViolationTooltip(
+        record.trustScore,
+        record.violationReason ?? 'Fake GPS',
+      );
     } else if (status == 'warning') {
       color = HrStatusColors.of(context).warning;
       icon = Icons.warning_amber_rounded;
-      label = '${record.trustScore}% تنبيه';
-      tooltipMsg =
-          'تنبيه أمني مشبوه (${record.trustScore}%): ${record.violationReason ?? 'خارج النطاق الآمن'} - اضغط لعرض تفاصيل الفحص الأمني';
+      label = _l10n.hrAttBadgeWarning(record.trustScore);
+      tooltipMsg = _l10n.hrAttBadgeWarningTooltip(
+        record.trustScore,
+        record.violationReason ?? _l10n.hrAttOutsideSafeZone,
+      );
     } else {
       color = HrStatusColors.of(context).success;
       icon = Icons.verified_user_rounded;
-      label = '100% موثوق';
-      tooltipMsg =
-          'موثوق بالكامل (100%): لا توجد أي تنبيهات احتيال ومسافة التسجيل أقل من 50م - اضغط لعرض تفاصيل الفحص الأمني';
+      label = _l10n.hrAttBadgeTrusted;
+      tooltipMsg = _l10n.hrAttBadgeTrustedTooltip;
     }
 
     return Tooltip(
@@ -1382,10 +1542,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 const SizedBox(width: 3.5),
                 Text(
                   label,
-                  style: HrFont.labelSmallOf(context)?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
+                  style: HrFont.labelSmallOf(
+                    context,
+                  )?.copyWith(fontWeight: FontWeight.bold, color: color),
                 ),
               ],
             ),
@@ -1396,10 +1555,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   }
 
   /// نافذة منبثقة تفاعلية لعرض تفاصيل الفحص الأمني ومؤشر النزاهة الرقمية
-  void _showTrustScoreDialog(
-    BuildContext context,
-    HRAttendanceRecord record,
-  ) {
+  void _showTrustScoreDialog(BuildContext context, HRAttendanceRecord record) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -1411,18 +1567,18 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
     if (record.integrityStatus == 'violation') {
       statusColor = HrStatusColors.of(context).danger;
-      statusTitle = 'مخالفة أمنية خطيرة (Fake GPS)';
-      statusSubtitle = 'تم رصد محاولة تلاعب أو تزييف بالموقع الجغرافي';
+      statusTitle = _l10n.hrAttTrustViolationTitle;
+      statusSubtitle = _l10n.hrAttTrustViolationSubtitle;
       statusIcon = Icons.gpp_bad_rounded;
     } else if (record.integrityStatus == 'warning') {
       statusColor = HrStatusColors.of(context).warning;
-      statusTitle = 'تنبيه أمني (سجل مشبوه)';
-      statusSubtitle = 'تم رصد مؤشرات اشتباه أو تسجيل خارج النطاق الآمن';
+      statusTitle = _l10n.hrAttTrustWarningTitle;
+      statusSubtitle = _l10n.hrAttTrustWarningSubtitle;
       statusIcon = Icons.warning_amber_rounded;
     } else {
       statusColor = HrStatusColors.of(context).success;
-      statusTitle = 'موثوق بنسبة 100%';
-      statusSubtitle = 'سجل حضور سليم ومطابق تماماً للنطاق الجغرافي المعتمد';
+      statusTitle = _l10n.hrAttTrustTrustedTitle;
+      statusSubtitle = _l10n.hrAttTrustTrustedSubtitle;
       statusIcon = Icons.verified_user_rounded;
     }
 
@@ -1451,14 +1607,14 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'مؤشر النزاهة الرقمية ومكافحة الاحتيال',
+                      _l10n.hrAttTrustDialogTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'المندوب: ${record.delegate.fullName}',
+                      _l10n.hrAttDelegateName(record.delegate.fullName),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -1508,10 +1664,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                           child: Center(
                             child: Text(
                               '${record.trustScore}%',
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w900,
-                                color: statusColor,
-                              ),
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                    color: statusColor,
+                                  ),
                             ),
                           ),
                         ),
@@ -1522,10 +1679,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                             children: [
                               Text(
                                 statusTitle,
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: statusColor,
-                                ),
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: statusColor,
+                                    ),
                               ),
                               const SizedBox(height: 4),
                               Text(
@@ -1544,7 +1702,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
                   const SizedBox(height: 16),
                   Text(
-                    'تفاصيل الفحص الأمني لحظة التسجيل',
+                    _l10n.hrAttSecurityCheckDetails,
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurfaceVariant,
@@ -1557,13 +1715,15 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     icon: (record.isMockLocation || record.hasSecurityViolation)
                         ? Icons.location_off_rounded
                         : Icons.verified_user_rounded,
-                    iconColor: (record.isMockLocation || record.hasSecurityViolation)
+                    iconColor:
+                        (record.isMockLocation || record.hasSecurityViolation)
                         ? HrStatusColors.of(context).danger
                         : HrStatusColors.of(context).success,
-                    title: 'تطبيقات تزييف الموقع (Fake GPS)',
-                    value: (record.isMockLocation || record.hasSecurityViolation)
-                        ? 'تم رصد Fake GPS / Mock Location ⚠️'
-                        : 'سليم - لم يُرصد أي تزييف للموقع ✅',
+                    title: _l10n.hrAttFakeGpsAppsTitle,
+                    value:
+                        (record.isMockLocation || record.hasSecurityViolation)
+                        ? _l10n.hrAttFakeGpsDetectedWarn
+                        : _l10n.hrAttFakeGpsClean,
                     theme: theme,
                     colorScheme: colorScheme,
                   ),
@@ -1576,10 +1736,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     iconColor: record.isVpnUsed
                         ? HrStatusColors.of(context).warning
                         : HrStatusColors.of(context).success,
-                    title: 'برامج إخفاء الهوية والبروكسي (VPN)',
+                    title: _l10n.hrAttVpnTitle,
                     value: record.isVpnUsed
-                        ? 'تم رصد استخدام VPN / Proxy ⚠️'
-                        : 'سليم - اتصال محلي مباشر بدون VPN ✅',
+                        ? _l10n.hrAttVpnDetectedWarn
+                        : _l10n.hrAttVpnClean,
                     theme: theme,
                     colorScheme: colorScheme,
                   ),
@@ -1587,14 +1747,26 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
                   _buildAuditMetricRow(
                     icon: Icons.store_rounded,
-                    iconColor: (record.distanceMeters != null && record.distanceMeters! <= 50)
+                    iconColor:
+                        (record.distanceMeters != null &&
+                            record.distanceMeters! <= 50)
                         ? HrStatusColors.of(context).success
                         : HrStatusColors.of(context).warning,
-                    title: 'المسافة عن الصيدلية / الفرع',
+                    title: _l10n.hrAttDistanceTitle,
                     value: record.distanceMeters != null
-                        ? '${record.distanceMeters!.toStringAsFixed(1)} متر (${record.distanceMeters! <= 50 ? 'نطاق دقيق < 50م' : 'خارج النطاق الدقيق'})'
-                        : 'غير متوفرة',
-                    subtitle: 'الفرع المستهدف: ${BranchDisplayCache.instance.displayName(record.branchName, fallback: 'غير محدد')}',
+                        ? _l10n.hrAttDistanceMetersWithZone(
+                            record.distanceMeters!.toStringAsFixed(1),
+                            record.distanceMeters! <= 50
+                                ? _l10n.hrAttPreciseZone
+                                : _l10n.hrAttOutsidePreciseZone,
+                          )
+                        : _l10n.hrAttNotAvailableF,
+                    subtitle: _l10n.hrAttTargetBranchSubtitle(
+                      BranchDisplayCache.instance.displayName(
+                        record.branchName,
+                        fallback: _l10n.unspecifiedBranch,
+                      ),
+                    ),
                     theme: theme,
                     colorScheme: colorScheme,
                   ),
@@ -1603,9 +1775,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   _buildAuditMetricRow(
                     icon: Icons.phone_android_rounded,
                     iconColor: colorScheme.primary,
-                    title: 'معلومات الجهاز ومعرف الـ UUID',
-                    value: record.deviceInfo ?? 'غير معروف',
-                    subtitle: 'UUID: ${record.deviceUuid ?? record.delegate.boundDeviceId ?? 'غير مسجل'}',
+                    title: _l10n.hrAttDeviceUuidTitle,
+                    value: record.deviceInfo ?? _l10n.hrAttUnknown,
+                    subtitle:
+                        'UUID: ${record.deviceUuid ?? record.delegate.boundDeviceId ?? _l10n.hrAttNotRegistered}',
                     theme: theme,
                     colorScheme: colorScheme,
                   ),
@@ -1614,12 +1787,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   _buildAuditMetricRow(
                     icon: Icons.network_check_rounded,
                     iconColor: colorScheme.secondary,
-                    title: 'بيانات الشبكة وعنوان IP',
+                    title: _l10n.hrAttNetworkTitle,
                     value: record.ipAddress?.isNotEmpty == true
                         ? record.ipAddress!
-                        : 'اتصال محلي معتمد',
+                        : _l10n.hrAttLocalConnection,
                     subtitle: record.ipIsp?.isNotEmpty == true
-                        ? 'مزود الخدمة: ${record.ipIsp}'
+                        ? _l10n.hrAttIsp(record.ipIsp!)
                         : null,
                     theme: theme,
                     colorScheme: colorScheme,
@@ -1629,10 +1802,13 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   _buildAuditMetricRow(
                     icon: Icons.access_time_rounded,
                     iconColor: colorScheme.outline,
-                    title: 'توقيت التسجيل الدقيق',
+                    title: _l10n.hrAttExactCheckInTime,
                     value: record.checkInTime != null
-                        ? DateFormat('yyyy-MM-dd | hh:mm:ss a', 'ar').format(record.checkInTime!)
-                        : 'لم يسجل حضور',
+                        ? DateFormat(
+                            'yyyy-MM-dd | hh:mm:ss a',
+                            _l10n.localeName,
+                          ).format(record.checkInTime!)
+                        : _l10n.hrAttNoCheckIn,
                     theme: theme,
                     colorScheme: colorScheme,
                   ),
@@ -1644,7 +1820,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text('إغلاق'),
+              child: Text(_l10n.closeAction),
             ),
             FilledButton.icon(
               style: FilledButton.styleFrom(
@@ -1653,7 +1829,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 ),
               ),
               icon: const Icon(Icons.security_rounded, size: 18),
-              label: const Text('مركز مكافحة الاحتيال'),
+              label: Text(_l10n.hrAttAntiFraudCenter),
               onPressed: () {
                 Navigator.pop(dialogCtx);
                 if (widget.onNavigateToTab != null) {
@@ -1743,7 +1919,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   }
 
   void _openGoogleMaps(double lat, double lng) async {
-    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+    );
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
@@ -1769,14 +1947,24 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     }
   }
 
-  void _openGoogleMapsDirections(double lat1, double lng1, double lat2, double lng2) async {
-    final uri = Uri.parse('https://www.google.com/maps/dir/?api=1&origin=$lat1,$lng1&destination=$lat2,$lng2');
+  void _openGoogleMapsDirections(
+    double lat1,
+    double lng1,
+    double lat2,
+    double lng2,
+  ) async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&origin=$lat1,$lng1&destination=$lat2,$lng2',
+    );
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
-  void _showGeofenceInspectionDialog(BuildContext context, HRAttendanceRecord record) {
+  void _showGeofenceInspectionDialog(
+    BuildContext context,
+    HRAttendanceRecord record,
+  ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -1796,12 +1984,20 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       }
     }
 
-    if (matchedBranch == null && record.latitude != null && record.longitude != null && _branchesByName.isNotEmpty) {
+    if (matchedBranch == null &&
+        record.latitude != null &&
+        record.longitude != null &&
+        _branchesByName.isNotEmpty) {
       double minD = double.infinity;
       Branch? closest;
       for (final b in _branchesByName.values) {
         if (b.latitude != 0.0 && b.longitude != 0.0) {
-          final d = Geolocator.distanceBetween(record.latitude!, record.longitude!, b.latitude, b.longitude);
+          final d = Geolocator.distanceBetween(
+            record.latitude!,
+            record.longitude!,
+            b.latitude,
+            b.longitude,
+          );
           if (d < minD) {
             minD = d;
             closest = b;
@@ -1821,28 +2017,31 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     if (record.isInsideGeofence == true) {
       statusColor = HrStatusColors.of(context).success;
       statusIcon = Icons.verified_user_rounded;
-      statusTitle = 'داخل النطاق الجغرافي المعتمد ✅';
-      statusSubtitle =
-          'المندوب سجل حضوره على مسافة ${record.distanceMeters?.toStringAsFixed(1) ?? '—'} متراً من نقطة الفرع، ضمن النطاق المسموح (${matchedBranch?.geofenceRadius.toInt() ?? 100} متر).';
+      statusTitle = _l10n.hrAttGeoInsideTitle;
+      statusSubtitle = _l10n.hrAttGeoInsideBody(
+        record.distanceMeters?.toStringAsFixed(1) ?? '—',
+        matchedBranch?.geofenceRadius.toInt() ?? 100,
+      );
     } else if (record.isInsideGeofence == false) {
       statusColor = HrStatusColors.of(context).danger;
       statusIcon = Icons.warning_amber_rounded;
-      statusTitle = 'خارج النطاق الجغرافي المحدد ⚠️';
-      statusSubtitle =
-          'المندوب سجل حضوره على مسافة ${record.distanceMeters?.toStringAsFixed(1) ?? '—'} متراً من الفرع، متجاوزاً النطاق المحدد (${matchedBranch?.geofenceRadius.toInt() ?? 100} متر).';
+      statusTitle = _l10n.hrAttGeoOutsideTitle;
+      statusSubtitle = _l10n.hrAttGeoOutsideBody(
+        record.distanceMeters?.toStringAsFixed(1) ?? '—',
+        matchedBranch?.geofenceRadius.toInt() ?? 100,
+      );
     } else if (record.latitude != null && record.longitude != null) {
       statusColor = colorScheme.primary;
       statusIcon = Icons.location_on_rounded;
-      statusTitle = 'إحداثيات الموقع مسجلة 📍';
-      statusSubtitle =
-          'تم تسجيل إحداثيات GPS بدقة، ولم يتم العثور على إحداثيات مطابقة للفرع لمقارنة المسافة.';
+      statusTitle = _l10n.hrAttGeoCoordsTitle;
+      statusSubtitle = _l10n.hrAttGeoCoordsBody;
     } else {
       statusColor = colorScheme.outline;
       statusIcon = Icons.location_off_outlined;
-      statusTitle = 'لم يتم تسجيل إحداثيات الموقع';
+      statusTitle = _l10n.hrAttGeoNoCoordsTitle;
       statusSubtitle = record.checkInTime != null
-          ? 'سجل المندوب الحضور ولكن لم تتوفر إحداثيات GPS لحظة التسجيل.'
-          : 'لم يقم المندوب بتسجيل الحضور اليوم حتى الآن.';
+          ? _l10n.hrAttGeoNoCoordsCheckedIn
+          : _l10n.hrAttGeoNotCheckedIn;
     }
 
     showDialog(
@@ -1870,14 +2069,14 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'فحص النطاق الجغرافي والموقع',
+                      _l10n.hrAttGeoDialogTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'المندوب: ${record.delegate.fullName}',
+                      _l10n.hrAttDelegateName(record.delegate.fullName),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -1918,10 +2117,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                       children: [
                         Text(
                           statusTitle,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: statusColor,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: statusColor,
+                              ),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -1937,7 +2137,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
                   const SizedBox(height: 16),
                   Text(
-                    'تفاصيل الموقع والنطاق الجغرافي',
+                    _l10n.hrAttGeoDetails,
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurfaceVariant,
@@ -1949,11 +2149,19 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   _buildAuditMetricRow(
                     icon: Icons.store_rounded,
                     iconColor: colorScheme.primary,
-                    title: 'الفرع المستهدف',
-                    value: BranchDisplayCache.instance.displayName(branchName, fallback: 'غير محدد'),
-                    subtitle: (matchedBranch != null && matchedBranch.latitude != 0.0)
-                        ? 'إحداثيات الفرع: ${matchedBranch.latitude.toStringAsFixed(6)}, ${matchedBranch.longitude.toStringAsFixed(6)}\nنصف القطر المعتمد: ${matchedBranch.geofenceRadius.toInt()} متر'
-                        : 'لم يتم العثور على إحداثيات مسجلة للفرع',
+                    title: _l10n.hrAttTargetBranch,
+                    value: BranchDisplayCache.instance.displayName(
+                      branchName,
+                      fallback: _l10n.unspecifiedBranch,
+                    ),
+                    subtitle:
+                        (matchedBranch != null && matchedBranch.latitude != 0.0)
+                        ? _l10n.hrAttBranchCoords(
+                            matchedBranch.latitude.toStringAsFixed(6),
+                            matchedBranch.longitude.toStringAsFixed(6),
+                            matchedBranch.geofenceRadius.toInt(),
+                          )
+                        : _l10n.hrAttNoBranchCoords,
                     theme: theme,
                     colorScheme: colorScheme,
                   ),
@@ -1962,13 +2170,17 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   // Delegate Location Info
                   _buildAuditMetricRow(
                     icon: Icons.my_location_rounded,
-                    iconColor: record.latitude != null ? colorScheme.secondary : colorScheme.outline,
-                    title: 'موقع المندوب لحظة الحضور',
+                    iconColor: record.latitude != null
+                        ? colorScheme.secondary
+                        : colorScheme.outline,
+                    title: _l10n.hrAttDelegateLocationTitle,
                     value: (record.latitude != null && record.longitude != null)
                         ? '${record.latitude!.toStringAsFixed(6)}, ${record.longitude!.toStringAsFixed(6)}'
-                        : 'غير متوفر',
+                        : _l10n.hrAttNotAvailable,
                     subtitle: record.distanceMeters != null
-                        ? 'المسافة المحسوبة عن الفرع: ${record.distanceMeters!.toStringAsFixed(1)} متر'
+                        ? _l10n.hrAttDistanceFromBranch(
+                            record.distanceMeters!.toStringAsFixed(1),
+                          )
                         : null,
                     theme: theme,
                     colorScheme: colorScheme,
@@ -1979,10 +2191,13 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   _buildAuditMetricRow(
                     icon: Icons.access_time_rounded,
                     iconColor: colorScheme.outline,
-                    title: 'وقت تسجيل الحضور',
+                    title: _l10n.hrAttCheckInTimeTitle,
                     value: record.checkInTime != null
-                        ? DateFormat('yyyy-MM-dd | hh:mm:ss a', 'ar').format(record.checkInTime!)
-                        : 'لم يسجل حضور',
+                        ? DateFormat(
+                            'yyyy-MM-dd | hh:mm:ss a',
+                            _l10n.localeName,
+                          ).format(record.checkInTime!)
+                        : _l10n.hrAttNoCheckIn,
                     theme: theme,
                     colorScheme: colorScheme,
                   ),
@@ -1992,9 +2207,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   _buildAuditMetricRow(
                     icon: Icons.phone_android_rounded,
                     iconColor: colorScheme.onSurfaceVariant,
-                    title: 'معلومات الجهاز',
-                    value: record.deviceInfo ?? 'غير معروف',
-                    subtitle: record.deviceUuid != null ? 'معرف الجهاز: ${record.deviceUuid}' : null,
+                    title: _l10n.hrAttDeviceInfo,
+                    value: record.deviceInfo ?? _l10n.hrAttUnknown,
+                    subtitle: record.deviceUuid != null
+                        ? _l10n.hrAttDeviceId(record.deviceUuid!)
+                        : null,
                     theme: theme,
                     colorScheme: colorScheme,
                   ),
@@ -2006,12 +2223,15 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text('إغلاق'),
+              child: Text(_l10n.closeAction),
             ),
-            if (record.latitude != null && record.longitude != null && matchedBranch != null && matchedBranch.latitude != 0.0)
+            if (record.latitude != null &&
+                record.longitude != null &&
+                matchedBranch != null &&
+                matchedBranch.latitude != 0.0)
               OutlinedButton.icon(
                 icon: const Icon(Icons.directions_rounded, size: 18),
-                label: const Text('مسار السير للفرع'),
+                label: Text(_l10n.hrAttWalkingRoute),
                 onPressed: () {
                   _openGoogleMapsDirections(
                     record.latitude!,
@@ -2029,7 +2249,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   ),
                 ),
                 icon: const Icon(Icons.map_rounded, size: 18),
-                label: const Text('عرض على Google Maps'),
+                label: Text(_l10n.hrAttViewOnGoogleMaps),
                 onPressed: () {
                   _openGoogleMaps(record.latitude!, record.longitude!);
                 },
@@ -2053,9 +2273,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     // Base records scoped to selected Chain and Branch for the KPI counts
     final baseRecords = _records.where((record) {
       if (_selectedChain != 'all') {
-        final matchesOrg = record.delegate.organizationName == _selectedChain ||
+        final matchesOrg =
+            record.delegate.organizationName == _selectedChain ||
             record.delegate.allOrganizationNames.contains(_selectedChain);
-        final branchObj = _branchesByName[(record.branchName ?? '').trim().toLowerCase()];
+        final branchObj =
+            _branchesByName[(record.branchName ?? '').trim().toLowerCase()];
         final matchesBranchOrg = branchObj?.organizationName == _selectedChain;
         if (!matchesOrg && !matchesBranchOrg) return false;
       }
@@ -2068,10 +2290,13 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     final totalCount = baseRecords.length;
     final presentCount = baseRecords.where((r) => r.isPresent).length;
     final departedCount = baseRecords.where((r) => r.isDeparted).length;
-    final absentCount = baseRecords.where((r) => r.isAbsent && !r.isOnLeave).length;
+    final absentCount = baseRecords
+        .where((r) => r.isAbsent && !r.isOnLeave)
+        .length;
     final onLeaveCount = baseRecords.where((r) => r.isOnLeave).length;
-    final violationCount =
-        baseRecords.where((r) => r.integrityStatus == 'violation').length;
+    final violationCount = baseRecords
+        .where((r) => r.integrityStatus == 'violation')
+        .length;
 
     final isToday = _isSameDay(_selectedDate, DateTime.now());
     final filtered = _filteredRecords;
@@ -2089,7 +2314,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _buildKpiCard(
-                      title: 'إجمالي',
+                      title: _l10n.hrAttTotal,
                       count: totalCount,
                       icon: Icons.people_alt_rounded,
                       color: colorScheme.primary,
@@ -2101,7 +2326,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     ),
                     const SizedBox(width: 8),
                     _buildKpiCard(
-                      title: 'حاضر الآن',
+                      title: _l10n.hrAttPresentNow,
                       count: presentCount,
                       icon: Icons.check_circle_rounded,
                       color: HrStatusColors.of(context).success,
@@ -2113,7 +2338,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     ),
                     const SizedBox(width: 8),
                     _buildKpiCard(
-                      title: 'انصرف',
+                      title: _l10n.hrAttDeparted,
                       count: departedCount,
                       icon: Icons.timelapse_rounded,
                       color: HrStatusColors.of(context).info,
@@ -2126,7 +2351,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     if (onLeaveCount > 0) ...[
                       const SizedBox(width: 8),
                       _buildKpiCard(
-                        title: 'إجازة معتمدة',
+                        title: _l10n.hrAttLeaveApproved,
                         count: onLeaveCount,
                         icon: Icons.event_available_rounded,
                         color: HrStatusColors.of(context).info,
@@ -2139,7 +2364,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     ],
                     const SizedBox(width: 8),
                     _buildKpiCard(
-                      title: 'لم يحضر',
+                      title: _l10n.hrAttNotAttended,
                       count: absentCount,
                       icon: Icons.cancel_outlined,
                       color: colorScheme.outline,
@@ -2152,13 +2377,14 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     if (violationCount > 0) ...[
                       const SizedBox(width: 8),
                       _buildKpiCard(
-                        title: 'مخالفات أمنية',
+                        title: _l10n.hrAttSecurityViolations,
                         count: violationCount,
                         icon: Icons.gpp_bad_rounded,
                         color: HrStatusColors.of(context).danger,
                         theme: theme,
                         isSelected: _statusFilter == 'violation',
-                        onTap: () => setState(() => _statusFilter = 'violation'),
+                        onTap: () =>
+                            setState(() => _statusFilter = 'violation'),
                         isWide: true,
                         flex: 2,
                       ),
@@ -2188,7 +2414,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               child: Row(
                 children: [
                   _buildKpiCard(
-                    title: 'إجمالي',
+                    title: _l10n.hrAttTotal,
                     count: totalCount,
                     icon: Icons.people_alt_rounded,
                     color: colorScheme.primary,
@@ -2199,7 +2425,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   ),
                   const SizedBox(width: 6),
                   _buildKpiCard(
-                    title: 'حاضر الآن',
+                    title: _l10n.hrAttPresentNow,
                     count: presentCount,
                     icon: Icons.check_circle_rounded,
                     color: HrStatusColors.of(context).success,
@@ -2210,7 +2436,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   ),
                   const SizedBox(width: 6),
                   _buildKpiCard(
-                    title: 'انصرف',
+                    title: _l10n.hrAttDeparted,
                     count: departedCount,
                     icon: Icons.timelapse_rounded,
                     color: HrStatusColors.of(context).info,
@@ -2222,7 +2448,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   if (onLeaveCount > 0) ...[
                     const SizedBox(width: 6),
                     _buildKpiCard(
-                      title: 'إجازات',
+                      title: _l10n.hrAttLeaves,
                       count: onLeaveCount,
                       icon: Icons.event_available_rounded,
                       color: HrStatusColors.of(context).info,
@@ -2234,7 +2460,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   ],
                   const SizedBox(width: 6),
                   _buildKpiCard(
-                    title: 'لم يحضر',
+                    title: _l10n.hrAttNotAttended,
                     count: absentCount,
                     icon: Icons.cancel_outlined,
                     color: colorScheme.outline,
@@ -2246,7 +2472,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   if (violationCount > 0) ...[
                     const SizedBox(width: 6),
                     _buildKpiCard(
-                      title: 'مخالفات',
+                      title: _l10n.hrAttViolations,
                       count: violationCount,
                       icon: Icons.gpp_bad_rounded,
                       color: HrStatusColors.of(context).danger,
@@ -2267,10 +2493,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 260,
-                    child: _buildSearchBar(colorScheme),
-                  ),
+                  SizedBox(width: 260, child: _buildSearchBar(colorScheme)),
                   if (_availableChains.isNotEmpty) ...[
                     const SizedBox(width: 10),
                     _buildChainSelector(theme, colorScheme),
@@ -2291,18 +2514,30 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
             // Row 1: Chain & Branch Selectors (side by side, 50% width each)
             if (_availableChains.isNotEmpty || _availableBranches.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 child: Row(
                   children: [
                     if (_availableChains.isNotEmpty)
                       Expanded(
-                        child: _buildChainSelector(theme, colorScheme, isFullWidth: true),
+                        child: _buildChainSelector(
+                          theme,
+                          colorScheme,
+                          isFullWidth: true,
+                        ),
                       ),
-                    if (_availableChains.isNotEmpty && _availableBranches.isNotEmpty)
+                    if (_availableChains.isNotEmpty &&
+                        _availableBranches.isNotEmpty)
                       const SizedBox(width: 8),
                     if (_availableBranches.isNotEmpty)
                       Expanded(
-                        child: _buildBranchSelector(theme, colorScheme, isFullWidth: true),
+                        child: _buildBranchSelector(
+                          theme,
+                          colorScheme,
+                          isFullWidth: true,
+                        ),
                       ),
                   ],
                 ),
@@ -2313,9 +2548,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Row(
                 children: [
-                  Expanded(
-                    child: _buildSearchBar(colorScheme),
-                  ),
+                  Expanded(child: _buildSearchBar(colorScheme)),
                   const SizedBox(width: 8),
                   _buildViewModeToggle(colorScheme),
                   const SizedBox(width: 8),
@@ -2331,100 +2564,106 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : _errorMessage != null
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.error_outline_rounded,
-                                size: 48, color: colorScheme.error),
-                            const SizedBox(height: 12),
-                            Text(_errorMessage!,
-                                style: TextStyle(color: colorScheme.error)),
-                            const SizedBox(height: 16),
-                            FilledButton.tonal(
-                              onPressed: _loadInitialData,
-                              child: const Text('إعادة المحاولة'),
-                            ),
-                          ],
+                : _errorText != null
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.error_outline_rounded,
+                          size: 48,
+                          color: colorScheme.error,
                         ),
-                      )
-                    : filtered.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.event_busy_rounded,
-                                    size: 56,
-                                    color: colorScheme.onSurfaceVariant
-                                        .withValues(alpha: 0.5)),
-                                const SizedBox(height: 12),
-                                Text(
-                                  'لا توجد سجلات حضور تطابق البحث في هذا اليوم',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : _isTableView
-                            ? _buildTableView(filtered, theme, colorScheme)
-                            : LayoutBuilder(
-                                builder: (context, constraints) {
-                                  if (constraints.maxWidth >
-                                      kHrAttendanceCardsGridMinWidth) {
-                                    // Fixed column count from the width so
-                                    // every cell has the same width and the
-                                    // rows line up (TAS-147).
-                                    final columns = hrAttendanceCardColumns(
-                                      constraints.maxWidth -
-                                          2 * kHrAttendanceCardsGridPadding,
-                                    );
-                                    return GridView.builder(
-                                      key: const Key('hr_attendance_cards_grid'),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: kHrAttendanceCardsGridPadding,
-                                        vertical: 12,
-                                      ),
-                                      gridDelegate:
-                                          SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: columns,
-                                        mainAxisExtent: kHrAttendanceCardHeight,
-                                        crossAxisSpacing:
-                                            kHrAttendanceCardsGridSpacing,
-                                        mainAxisSpacing:
-                                            kHrAttendanceCardsGridSpacing,
-                                      ),
-                                      itemCount: filtered.length,
-                                      itemBuilder: (context, index) {
-                                        return _buildAttendanceCard(
-                                          filtered[index],
-                                          theme,
-                                          colorScheme,
-                                        );
-                                      },
-                                    );
-                                  }
-
-                                  return ListView.separated(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 12,
-                                    ),
-                                    itemCount: filtered.length,
-                                    separatorBuilder: (context, index) =>
-                                        const SizedBox(height: 10),
-                                    itemBuilder: (context, index) {
-                                      return _buildAttendanceCard(
-                                        filtered[index],
-                                        theme,
-                                        colorScheme,
-                                      );
-                                    },
-                                  );
-                                },
+                        const SizedBox(height: 12),
+                        Text(
+                          _errorText!,
+                          style: TextStyle(color: colorScheme.error),
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.tonal(
+                          onPressed: _loadInitialData,
+                          child: Text(_l10n.retry),
+                        ),
+                      ],
+                    ),
+                  )
+                : filtered.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.event_busy_rounded,
+                          size: 56,
+                          color: colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _l10n.hrAttNoMatchingRecords,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : _isTableView
+                ? _buildTableView(filtered, theme, colorScheme)
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth >
+                          kHrAttendanceCardsGridMinWidth) {
+                        // Fixed column count from the width so
+                        // every cell has the same width and the
+                        // rows line up (TAS-147).
+                        final columns = hrAttendanceCardColumns(
+                          constraints.maxWidth -
+                              2 * kHrAttendanceCardsGridPadding,
+                        );
+                        return GridView.builder(
+                          key: const Key('hr_attendance_cards_grid'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: kHrAttendanceCardsGridPadding,
+                            vertical: 12,
+                          ),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                mainAxisExtent: kHrAttendanceCardHeight,
+                                crossAxisSpacing: kHrAttendanceCardsGridSpacing,
+                                mainAxisSpacing: kHrAttendanceCardsGridSpacing,
                               ),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, index) {
+                            return _buildAttendanceCard(
+                              filtered[index],
+                              theme,
+                              colorScheme,
+                            );
+                          },
+                        );
+                      }
+
+                      return ListView.separated(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        itemCount: filtered.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          return _buildAttendanceCard(
+                            filtered[index],
+                            theme,
+                            colorScheme,
+                          );
+                        },
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -2446,8 +2685,8 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         horizontalController: _hScrollCtrl,
         builder: (context, width) => Column(
           children: [
-            const HrTableHeader(
-              columns: hrAttendanceTableColumns,
+            HrTableHeader(
+              columns: hrAttendanceTableColumnsOf(_l10n),
               keyPrefix: 'hr_attendance_header_',
             ),
             Expanded(
@@ -2527,12 +2766,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               horizontal: isWide ? 8 : 4,
             ),
             decoration: BoxDecoration(
-              color: isSelected
-                  ? selectedBg
-                  : colorScheme.surfaceContainerHigh,
+              color: isSelected ? selectedBg : colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(HrRadius.card),
               border: Border.all(
-                color: isSelected ? selectedAccent : colorScheme.surfaceContainerHigh,
+                color: isSelected
+                    ? selectedAccent
+                    : colorScheme.surfaceContainerHigh,
                 width: isSelected ? 2.0 : 1.0,
               ),
             ),
@@ -2549,7 +2788,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                         color: colorScheme.primary,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(icon, size: isWide ? 13 : 11, color: colorScheme.onPrimary),
+                      child: Icon(
+                        icon,
+                        size: isWide ? 13 : 11,
+                        color: colorScheme.onPrimary,
+                      ),
                     ),
                     const SizedBox(width: 5),
                     Flexible(
@@ -2558,8 +2801,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: _kpiLabelStyle(theme, isWide)?.copyWith(
-                          color: isSelected ? selectedFg : colorScheme.onSurfaceVariant,
-                          fontWeight: isSelected ? FontWeight.w900 : FontWeight.bold,
+                          color: isSelected
+                              ? selectedFg
+                              : colorScheme.onSurfaceVariant,
+                          fontWeight: isSelected
+                              ? FontWeight.w900
+                              : FontWeight.bold,
                         ),
                       ),
                     ),
@@ -2570,13 +2817,14 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   textDirection: TextDirection.ltr,
                   child: Text(
                     '$count',
-                    style: (isWide
-                            ? theme.textTheme.titleLarge
-                            : theme.textTheme.titleMedium)
-                        ?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: valueColor,
-                    ),
+                    style:
+                        (isWide
+                                ? theme.textTheme.titleLarge
+                                : theme.textTheme.titleMedium)
+                            ?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              color: valueColor,
+                            ),
                   ),
                 ),
               ],
@@ -2592,7 +2840,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     ColorScheme colorScheme,
     bool isToday,
   ) {
-    final dateStr = DateFormat('EEEE، d MMMM', 'ar').format(_selectedDate);
+    final dateStr = _dayLabel(_selectedDate);
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 4),
@@ -2688,7 +2936,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  'اليوم',
+                  _l10n.today,
                   style: HrFont.labelSmallOf(context)?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.primary,
@@ -2706,7 +2954,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 ? null
                 : () {
                     setState(() {
-                      _selectedDate = _selectedDate.add(const Duration(days: 1));
+                      _selectedDate = _selectedDate.add(
+                        const Duration(days: 1),
+                      );
                     });
                     _fetchAttendanceForSelectedDate();
                   },
@@ -2732,8 +2982,8 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   /// 12 on the web; mobile keeps M3 labelSmall on narrow screens.
   static TextStyle? _kpiLabelStyle(ThemeData theme, bool isWide) =>
       isWide || WebRuntimePolicy.isWeb
-          ? theme.textTheme.labelMedium
-          : theme.textTheme.labelSmall;
+      ? theme.textTheme.labelMedium
+      : theme.textTheme.labelSmall;
 
   Widget _buildDateCard(
     ThemeData theme,
@@ -2743,7 +2993,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     int flex = 3,
     bool isFullWidth = false,
   }) {
-    final dateStr = DateFormat('EEEE، d MMMM', 'ar').format(_selectedDate);
+    final dateStr = _dayLabel(_selectedDate);
 
     final cardContent = Container(
       height: isWide ? 74 : 64,
@@ -2781,7 +3031,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               ),
               const SizedBox(width: 5),
               Text(
-                'التاريخ',
+                _l10n.dateField,
                 style: _kpiLabelStyle(theme, isWide)?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.bold,
@@ -2796,13 +3046,16 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   },
                   borderRadius: BorderRadius.circular(HrRadius.chip),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(HrRadius.chip),
                     ),
                     child: Text(
-                      'اليوم',
+                      _l10n.today,
                       style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
@@ -2824,7 +3077,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               InkWell(
                 onTap: () {
                   setState(() {
-                    _selectedDate = _selectedDate.subtract(const Duration(days: 1));
+                    _selectedDate = _selectedDate.subtract(
+                      const Duration(days: 1),
+                    );
                   });
                   _fetchAttendanceForSelectedDate();
                 },
@@ -2846,19 +3101,23 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 onTap: _pickDate,
                 borderRadius: BorderRadius.circular(HrRadius.chip),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 1,
+                  ),
                   child: Tooltip(
-                    message: 'اضغط لاختيار تاريخ آخر',
+                    message: _l10n.hrAttPickAnotherDate,
                     child: Text(
                       dateStr,
                       // Was 14 / 12 (TAS-602 review): titleSmall / labelMedium.
-                      style: (isWide
-                              ? theme.textTheme.titleSmall
-                              : theme.textTheme.labelMedium)
-                          ?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: colorScheme.primary,
-                      ),
+                      style:
+                          (isWide
+                                  ? theme.textTheme.titleSmall
+                                  : theme.textTheme.labelMedium)
+                              ?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                color: colorScheme.primary,
+                              ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2873,7 +3132,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     ? null
                     : () {
                         setState(() {
-                          _selectedDate = _selectedDate.add(const Duration(days: 1));
+                          _selectedDate = _selectedDate.add(
+                            const Duration(days: 1),
+                          );
                         });
                         _fetchAttendanceForSelectedDate();
                       },
@@ -2912,10 +3173,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     if (isFullWidth) {
       return tappable;
     }
-    return Expanded(
-      flex: flex,
-      child: tappable,
-    );
+    return Expanded(flex: flex, child: tappable);
   }
 
   Future<void> _pickDate() async {
@@ -2938,7 +3196,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       child: SearchBar(
         controller: _searchController,
         constraints: const BoxConstraints(minHeight: 44, maxHeight: 44),
-        hintText: 'بحث باسم المندوب أو الهاتف أو الفرع...',
+        hintText: _l10n.hrAttSearchHint,
         hintStyle: WidgetStateProperty.all(
           Theme.of(context).textTheme.labelMedium?.copyWith(
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
@@ -2946,9 +3204,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           ),
         ),
         textStyle: WidgetStateProperty.all(
-          Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: colorScheme.onSurface,
-          ),
+          Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: colorScheme.onSurface),
         ),
         elevation: WidgetStateProperty.all(0),
         backgroundColor: WidgetStateProperty.all(
@@ -2993,10 +3251,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     bool isFullWidth = false,
   }) {
     final isSelectedAll = _selectedChain == 'all';
-    final displayText = isSelectedAll ? 'جميع السلاسل' : _selectedChain;
+    final displayText = isSelectedAll ? _l10n.hrAttAllChains : _selectedChain;
 
     return PopupMenuButton<String>(
-      tooltip: 'تصفية حسب السلسلة',
+      tooltip: _l10n.hrAttFilterByChain,
       borderRadius: BorderRadius.circular(HrRadius.pill),
       offset: const Offset(0, 48),
       shape: RoundedRectangleBorder(
@@ -3035,10 +3293,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  'جميع السلاسل',
+                  _l10n.hrAttAllChains,
                   style: TextStyle(
-                    fontWeight:
-                        isSelectedAll ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: isSelectedAll
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                     color: isSelectedAll
                         ? colorScheme.primary
                         : colorScheme.onSurface,
@@ -3047,43 +3306,41 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               ],
             ),
           ),
-          ..._availableChains.map(
-            (chain) {
-              final isSelected = _selectedChain == chain;
-              return PopupMenuItem<String>(
-                value: chain,
-                child: Row(
-                  children: [
-                    Icon(
-                      isSelected
-                          ? Icons.check_circle_rounded
-                          : Icons.apartment_rounded,
-                      size: 18,
-                      color: isSelected
-                          ? colorScheme.primary
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        chain,
-                        style: TextStyle(
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+          ..._availableChains.map((chain) {
+            final isSelected = _selectedChain == chain;
+            return PopupMenuItem<String>(
+              value: chain,
+              child: Row(
+                children: [
+                  Icon(
+                    isSelected
+                        ? Icons.check_circle_rounded
+                        : Icons.apartment_rounded,
+                    size: 18,
+                    color: isSelected
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      chain,
+                      style: TextStyle(
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: isSelected
+                            ? colorScheme.primary
+                            : colorScheme.onSurface,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
-              );
-            },
-          ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ];
       },
       child: Container(
@@ -3113,8 +3370,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 ),
                 const SizedBox(width: 8),
                 ConstrainedBox(
-                  constraints:
-                      BoxConstraints(maxWidth: isFullWidth ? 95 : 140),
+                  constraints: BoxConstraints(maxWidth: isFullWidth ? 95 : 140),
                   child: Text(
                     displayText,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -3145,10 +3401,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     bool isFullWidth = false,
   }) {
     final isSelectedAll = _selectedBranch == 'all';
-    final displayText = isSelectedAll ? 'جميع الفروع' : BranchDisplayCache.instance.displayName(_selectedBranch);
+    final displayText = isSelectedAll
+        ? _l10n.hrAttAllBranches
+        : BranchDisplayCache.instance.displayName(_selectedBranch);
 
     return PopupMenuButton<String>(
-      tooltip: 'تصفية حسب الفرع',
+      tooltip: _l10n.filterByBranch,
       borderRadius: BorderRadius.circular(HrRadius.pill),
       offset: const Offset(0, 48),
       shape: RoundedRectangleBorder(
@@ -3180,10 +3438,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  'جميع الفروع',
+                  _l10n.hrAttAllBranches,
                   style: TextStyle(
-                    fontWeight:
-                        isSelectedAll ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: isSelectedAll
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                     color: isSelectedAll
                         ? colorScheme.primary
                         : colorScheme.onSurface,
@@ -3192,43 +3451,41 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
               ],
             ),
           ),
-          ...branchesToShow.map(
-            (b) {
-              final isSelected = _selectedBranch == b;
-              return PopupMenuItem<String>(
-                value: b,
-                child: Row(
-                  children: [
-                    Icon(
-                      isSelected
-                          ? Icons.check_circle_rounded
-                          : Icons.storefront_rounded,
-                      size: 18,
-                      color: isSelected
-                          ? colorScheme.primary
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        BranchDisplayCache.instance.displayName(b),
-                        style: TextStyle(
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+          ...branchesToShow.map((b) {
+            final isSelected = _selectedBranch == b;
+            return PopupMenuItem<String>(
+              value: b,
+              child: Row(
+                children: [
+                  Icon(
+                    isSelected
+                        ? Icons.check_circle_rounded
+                        : Icons.storefront_rounded,
+                    size: 18,
+                    color: isSelected
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      BranchDisplayCache.instance.displayName(b),
+                      style: TextStyle(
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: isSelected
+                            ? colorScheme.primary
+                            : colorScheme.onSurface,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
-              );
-            },
-          ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ];
       },
       child: Container(
@@ -3258,8 +3515,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 ),
                 const SizedBox(width: 8),
                 ConstrainedBox(
-                  constraints:
-                      BoxConstraints(maxWidth: isFullWidth ? 95 : 140),
+                  constraints: BoxConstraints(maxWidth: isFullWidth ? 95 : 140),
                   child: Text(
                     displayText,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -3284,8 +3540,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     );
   }
 
-
-  Widget _buildExportMenuButton(ColorScheme colorScheme, {bool isWide = false}) {
+  Widget _buildExportMenuButton(
+    ColorScheme colorScheme, {
+    bool isWide = false,
+  }) {
     return _ExportMenuButton(
       colorScheme: colorScheme,
       isWide: isWide,
@@ -3302,15 +3560,15 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       onSelected: (val) {
         setState(() => _isTableView = val);
       },
-      items: const [
+      items: [
         TashilConnectedButtonItem<bool>(
           value: true,
-          label: 'جدول',
+          label: _l10n.hrAttViewTable,
           icon: Icons.table_chart_rounded,
         ),
         TashilConnectedButtonItem<bool>(
           value: false,
-          label: 'بطاقات',
+          label: _l10n.hrAttViewCards,
           icon: Icons.grid_view_rounded,
         ),
       ],
@@ -3331,31 +3589,31 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
     if (isPresent) {
       statusColor = HrStatusColors.of(context).success;
-      statusText = 'حاضر الآن';
+      statusText = _l10n.hrAttPresentNow;
       statusIcon = Icons.check_circle_rounded;
     } else if (isDeparted) {
       if (record.isAutoCheckOut) {
         statusColor = HrStatusColors.of(context).warning;
-        statusText = 'انصرف (تلقائي)';
+        statusText = _l10n.hrAttCheckedOutAuto;
         statusIcon = Icons.auto_mode_rounded;
       } else {
         // Approved 21 Nov 2026: a normal check-out is calm (info), not a
         // warning. Auto check-out stays a warning.
         statusColor = HrStatusColors.of(context).info;
-        statusText = 'انصرف اليوم';
+        statusText = _l10n.hrAttCheckedOutToday;
         statusIcon = Icons.timelapse_rounded;
       }
     } else if (record.isOnLeave) {
       statusColor = HrStatusColors.of(context).info;
-      statusText = record.formattedLeaveType;
+      statusText = record.formattedLeaveTypeIn(_l10n);
       statusIcon = Icons.event_available_rounded;
     } else {
       statusColor = colorScheme.outline;
-      statusText = 'لم يسجل';
+      statusText = _l10n.hrAttStatusNoCheckIn;
       statusIcon = Icons.schedule_rounded;
     }
 
-    final posName = 'مندوب / مروج';
+    final posName = _l10n.hrAttDelegatePromoter;
 
     // TAS-602: one card style for every delegate; the status lives in the
     // pill only, never in the card's border or fill (m3-kit).
@@ -3450,8 +3708,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 children: [
                   // Branch
                   if (record.branchName != null) ...[
-                    Icon(Icons.storefront_rounded,
-                        size: 16, color: colorScheme.primary),
+                    Icon(
+                      Icons.storefront_rounded,
+                      size: 16,
+                      color: colorScheme.primary,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: BranchNameLabel(
@@ -3465,13 +3726,20 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
                   // Check-in Time
                   if (record.checkInTime != null) ...[
-                    Icon(Icons.login_rounded,
-                        size: 15, color: HrStatusColors.of(context).success),
+                    Icon(
+                      Icons.login_rounded,
+                      size: 15,
+                      color: HrStatusColors.of(context).success,
+                    ),
                     const SizedBox(width: 4),
                     Directionality(
                       textDirection: TextDirection.ltr,
                       child: Text(
-                        hrCheckInLabel(record.checkInTime!, _selectedDate),
+                        hrCheckInLabel(
+                          record.checkInTime!,
+                          _selectedDate,
+                          _l10n,
+                        ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: HrStatusColors.of(context).success,
@@ -3484,7 +3752,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   if (record.checkOutTime != null) ...[
                     const SizedBox(width: 12),
                     Icon(
-                      record.isAutoCheckOut ? Icons.auto_mode_rounded : Icons.logout_rounded,
+                      record.isAutoCheckOut
+                          ? Icons.auto_mode_rounded
+                          : Icons.logout_rounded,
                       size: 15,
                       color: HrStatusColors.of(context).warning,
                     ),
@@ -3492,7 +3762,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     Directionality(
                       textDirection: TextDirection.ltr,
                       child: Text(
-                        DateFormat('hh:mm a', 'ar').format(record.checkOutTime!),
+                        DateFormat(
+                          'hh:mm a',
+                          _l10n.localeName,
+                        ).format(record.checkOutTime!),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: HrStatusColors.of(context).warning,
@@ -3502,22 +3775,35 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     if (record.isAutoCheckOut) ...[
                       const SizedBox(width: 6),
                       Tooltip(
-                        message: 'تم إغلاق الانصراف تلقائياً بعد مرور 11.5 ساعة على بداية الوردية لعدم تسجيل الانصراف يدوياً',
+                        message: _l10n.hrAttAutoClosedTooltip,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: HrStatusColors.of(context).warningContainer,
-                            borderRadius: BorderRadius.circular(TashilRadius.small),
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.small,
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.auto_mode_rounded, size: 12, color: HrStatusColors.of(context).onWarningContainer),
+                              Icon(
+                                Icons.auto_mode_rounded,
+                                size: 12,
+                                color: HrStatusColors.of(
+                                  context,
+                                ).onWarningContainer,
+                              ),
                               const SizedBox(width: 3),
                               Text(
-                                'إغلاق تلقائي (11.5 س)',
+                                _l10n.hrAttAutoCloseBadge,
                                 style: HrFont.labelSmallOf(context)?.copyWith(
-                                  color: HrStatusColors.of(context).onWarningContainer,
+                                  color: HrStatusColors.of(
+                                    context,
+                                  ).onWarningContainer,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -3544,13 +3830,13 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'صافي الساعات: ',
+                      _l10n.hrAttNetHoursLabel,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                     Text(
-                      record.formattedDuration,
+                      record.formattedDurationIn(_l10n),
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: record.isDeparted
@@ -3572,13 +3858,22 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   onTap: () => _showGeofenceInspectionDialog(context, record),
                   borderRadius: BorderRadius.circular(HrRadius.chip),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: (record.isInsideGeofence == true)
-                          ? HrStatusColors.of(context).success.withValues(alpha: 0.08)
+                          ? HrStatusColors.of(
+                              context,
+                            ).success.withValues(alpha: 0.08)
                           : (record.isInsideGeofence == false)
-                              ? HrStatusColors.of(context).danger.withValues(alpha: 0.08)
-                              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                          ? HrStatusColors.of(
+                              context,
+                            ).danger.withValues(alpha: 0.08)
+                          : colorScheme.surfaceContainerHighest.withValues(
+                              alpha: 0.5,
+                            ),
                       borderRadius: BorderRadius.circular(HrRadius.chip),
                     ),
                     child: Row(
@@ -3587,37 +3882,42 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                           record.isInsideGeofence == true
                               ? Icons.verified_user_rounded
                               : record.isInsideGeofence == false
-                                  ? Icons.warning_amber_rounded
-                                  : Icons.location_on_outlined,
+                              ? Icons.warning_amber_rounded
+                              : Icons.location_on_outlined,
                           size: 16,
                           color: record.isInsideGeofence == true
                               ? HrStatusColors.of(context).success
                               : record.isInsideGeofence == false
-                                  ? HrStatusColors.of(context).danger
-                                  : colorScheme.primary,
+                              ? HrStatusColors.of(context).danger
+                              : colorScheme.primary,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             record.isInsideGeofence == true
-                                ? 'نطاق جغرافي سليم (داخل حدود الفرع: ${record.distanceMeters!.toStringAsFixed(0)}م)'
+                                ? _l10n.hrAttCardGeoInside(
+                                    record.distanceMeters!.toStringAsFixed(0),
+                                  )
                                 : record.isInsideGeofence == false
-                                    ? 'تنبيه: خارج حدود الفرع بمسافة ${record.distanceMeters!.toStringAsFixed(0)}م'
-                                    : 'إحداثيات الحضور مسجلة',
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: record.isInsideGeofence == true
-                                  ? HrStatusColors.of(context).success
-                                  : record.isInsideGeofence == false
+                                ? _l10n.hrAttCardGeoOutside(
+                                    record.distanceMeters!.toStringAsFixed(0),
+                                  )
+                                : _l10n.hrAttCheckInCoordsRecorded,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: record.isInsideGeofence == true
+                                      ? HrStatusColors.of(context).success
+                                      : record.isInsideGeofence == false
                                       ? HrStatusColors.of(context).danger
                                       : colorScheme.onSurfaceVariant,
-                            ),
+                                ),
                           ),
                         ),
                         // Map Icon Button
                         TashilIconButton.standard(
                           icon: Icons.map_outlined,
-                          tooltip: 'عرض الإحداثيات على الخريطة',
+                          tooltip: _l10n.hrAttShowCoordsOnMap,
                           size: 28,
                           iconSize: 16,
                           onPressed: () => _openGoogleMaps(
@@ -3636,9 +3936,13 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
             // ── Device Info & Actions Row ──
             Row(
               children: [
-                if (record.deviceInfo != null && record.deviceInfo!.trim().isNotEmpty) ...[
-                  Icon(Icons.smartphone_rounded,
-                      size: 14, color: colorScheme.onSurfaceVariant),
+                if (record.deviceInfo != null &&
+                    record.deviceInfo!.trim().isNotEmpty) ...[
+                  Icon(
+                    Icons.smartphone_rounded,
+                    size: 14,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
@@ -3657,7 +3961,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 if (record.delegate.phoneNumber.isNotEmpty) ...[
                   TashilIconButton.filled(
                     icon: Icons.call_outlined,
-                    tooltip: 'اتصال بالمندوب',
+                    tooltip: _l10n.hrAttCallDelegate,
                     size: 34,
                     iconSize: 17,
                     onPressed: () => _callPhone(record.delegate.phoneNumber),
@@ -3665,7 +3969,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   const SizedBox(width: 6),
                   TashilIconButton.filled(
                     icon: Icons.chat_outlined,
-                    tooltip: 'مراسلة عبر واتساب',
+                    tooltip: _l10n.hrAttWhatsAppMessage,
                     size: 34,
                     iconSize: 17,
                     onPressed: () => _openWhatsApp(record.delegate.phoneNumber),
@@ -3683,7 +3987,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     ),
                   ),
                   icon: const Icon(Icons.history_rounded, size: 16),
-                  label: const Text('السجل الشهري والتفصيلي'),
+                  label: Text(_l10n.hrAttMonthlyLog),
                   onPressed: () {
                     openHrDelegateAttendanceDetail(
                       context,
@@ -3707,6 +4011,8 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 const double kHrAttendanceTableMinWidth = 1260;
 
 /// Attendance table columns (TAS-115). Header and rows share them.
+/// Arabic titles double as the header keys in tests; the table shows
+/// [hrAttendanceTableColumnsOf] (TAS-731).
 const List<HrTableColumn> hrAttendanceTableColumns = [
   HrTableColumn('المندوب', 19),
   HrTableColumn('الحالة', 10, center: true),
@@ -3716,13 +4022,26 @@ const List<HrTableColumn> hrAttendanceTableColumns = [
   HrTableColumn('الإجراءات', 12, center: true),
 ];
 
+/// [hrAttendanceTableColumns] with titles in the language of [l10n].
+List<HrTableColumn> hrAttendanceTableColumnsOf(AppLocalizations l10n) => [
+  HrTableColumn(l10n.delegateField, 19),
+  HrTableColumn(l10n.hrAttColStatus, 10, center: true),
+  HrTableColumn(l10n.branchField, 14),
+  HrTableColumn(l10n.hrAttColTimes, 29, center: true),
+  HrTableColumn(l10n.hrAttColGeofence, 16),
+  HrTableColumn(l10n.hrAttColActions, 12, center: true),
+];
+
 /// Status chip label, tone and icon for an attendance record.
+///
+/// [l10n] gives the language (TAS-731); without it the label stays Arabic.
 ({String label, HrStatusTone tone, IconData icon}) hrAttendanceStatus(
-  HRAttendanceRecord record,
-) {
+  HRAttendanceRecord record, [
+  AppLocalizations? l10n,
+]) {
   if (record.isPresent) {
     return (
-      label: 'حاضر الآن',
+      label: l10n?.hrAttPresentNow ?? 'حاضر الآن',
       tone: HrStatusTone.success,
       icon: Icons.check_circle_rounded,
     );
@@ -3730,25 +4049,25 @@ const List<HrTableColumn> hrAttendanceTableColumns = [
   if (record.isDeparted) {
     return record.isAutoCheckOut
         ? (
-            label: 'انصرف (تلقائي)',
+            label: l10n?.hrAttCheckedOutAuto ?? 'انصرف (تلقائي)',
             tone: HrStatusTone.warning,
             icon: Icons.auto_mode_rounded,
           )
         : (
-            label: 'انصرف اليوم',
+            label: l10n?.hrAttCheckedOutToday ?? 'انصرف اليوم',
             tone: HrStatusTone.info,
             icon: Icons.timelapse_rounded,
           );
   }
   if (record.isOnLeave) {
     return (
-      label: record.formattedLeaveType,
+      label: record.formattedLeaveTypeIn(l10n),
       tone: HrStatusTone.info,
       icon: Icons.event_available_rounded,
     );
   }
   return (
-    label: 'لم يسجل',
+    label: l10n?.hrAttStatusNoCheckIn ?? 'لم يسجل',
     tone: HrStatusTone.neutral,
     icon: Icons.schedule_rounded,
   );
@@ -3785,26 +4104,30 @@ class _HRAttendanceTableRowItem extends StatefulWidget {
   });
 
   @override
-  State<_HRAttendanceTableRowItem> createState() => _HRAttendanceTableRowItemState();
+  State<_HRAttendanceTableRowItem> createState() =>
+      _HRAttendanceTableRowItemState();
 }
 
 class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   @override
   Widget build(BuildContext context) {
+    final l10n = _l10n;
     final record = widget.record;
     final theme = widget.theme;
     final colorScheme = widget.colorScheme;
     final statusColors = HrStatusColors.of(context);
     final isPresent = record.isPresent;
-    final status = hrAttendanceStatus(record);
+    final status = hrAttendanceStatus(record, l10n);
     final hasLocation = record.latitude != null && record.longitude != null;
 
     final checkInStr = record.checkInTime != null
-        ? hrCheckInLabel(record.checkInTime!, widget.selectedDate)
+        ? hrCheckInLabel(record.checkInTime!, widget.selectedDate, l10n)
         : '—';
 
     final checkOutStr = record.checkOutTime != null
-        ? DateFormat('hh:mm a', 'ar').format(record.checkOutTime!)
+        ? DateFormat('hh:mm a', l10n.localeName).format(record.checkOutTime!)
         : '—';
 
     // 1. Delegate: avatar + name, security badge under it.
@@ -3870,7 +4193,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
 
     // 3. Branch.
     final branchCell = Tooltip(
-      message: record.branchName ?? 'غير محدد',
+      message: record.branchName ?? l10n.unspecifiedBranch,
       child: BranchNameLabel(
         branchName: record.branchName,
         style: theme.textTheme.bodyMedium?.copyWith(
@@ -3892,10 +4215,10 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
     final geoColor = record.isInsideGeofence == true
         ? statusColors.success
         : record.isInsideGeofence == false
-            ? statusColors.danger
-            : hasLocation
-                ? colorScheme.primary
-                : colorScheme.onSurfaceVariant;
+        ? statusColors.danger
+        : hasLocation
+        ? colorScheme.primary
+        : colorScheme.onSurfaceVariant;
     final geofenceCell = Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -3909,27 +4232,31 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
                 record.isInsideGeofence == true
                     ? Icons.verified_user_rounded
                     : record.isInsideGeofence == false
-                        ? Icons.warning_amber_rounded
-                        : hasLocation
-                            ? Icons.location_on_outlined
-                            : Icons.location_off_outlined,
+                    ? Icons.warning_amber_rounded
+                    : hasLocation
+                    ? Icons.location_on_outlined
+                    : Icons.location_off_outlined,
                 size: 18,
                 color: geoColor,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Tooltip(
-                  message: 'انقر للاطلاع على تفاصيل النطاق الجغرافي والخريطة',
+                  message: l10n.hrAttGeoDetailsTooltip,
                   child: Text(
                     record.isInsideGeofence == true
-                        ? 'داخل النطاق (${record.distanceMeters!.toStringAsFixed(0)}م)'
+                        ? l10n.hrAttInsideZoneDist(
+                            record.distanceMeters!.toStringAsFixed(0),
+                          )
                         : record.isInsideGeofence == false
-                            ? 'خارج النطاق (${record.distanceMeters!.toStringAsFixed(0)}م)'
-                            : hasLocation
-                                ? 'موقع مسجل 📍'
-                                : (record.checkInTime != null
-                                    ? 'غير محدد'
-                                    : 'لم يسجل'),
+                        ? l10n.hrAttOutsideZoneDist(
+                            record.distanceMeters!.toStringAsFixed(0),
+                          )
+                        : hasLocation
+                        ? l10n.hrAttLocationRecorded
+                        : (record.checkInTime != null
+                              ? l10n.unspecifiedBranch
+                              : l10n.hrAttNotRecorded),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w500,
                       color: geoColor,
@@ -3943,7 +4270,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
               if (hasLocation)
                 TashilIconButton.standard(
                   icon: Icons.map_outlined,
-                  tooltip: 'عرض الإحداثيات على الخريطة',
+                  tooltip: _l10n.hrAttShowCoordsOnMap,
                   size: 32,
                   iconSize: 18,
                   onPressed: () => widget.onOpenGoogleMaps(
@@ -3963,16 +4290,15 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
       required String tooltip,
       required Color color,
       required VoidCallback onPressed,
-    }) =>
-        IconButton(
-          icon: Icon(icon),
-          iconSize: 18,
-          color: color,
-          tooltip: tooltip,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-          onPressed: onPressed,
-        );
+    }) => IconButton(
+      icon: Icon(icon),
+      iconSize: 18,
+      color: color,
+      tooltip: tooltip,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+      onPressed: onPressed,
+    );
     final actionsCell = FittedBox(
       fit: BoxFit.scaleDown,
       child: Row(
@@ -3981,13 +4307,13 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
           if (record.delegate.phoneNumber.isNotEmpty) ...[
             action(
               icon: Icons.call_outlined,
-              tooltip: 'اتصال هاتفي',
+              tooltip: l10n.hrAttPhoneCall,
               color: colorScheme.onSurfaceVariant,
               onPressed: () => widget.onCallPhone(record.delegate.phoneNumber),
             ),
             action(
               icon: Icons.chat_outlined,
-              tooltip: 'محادثة واتساب',
+              tooltip: l10n.hrAttWhatsAppChat,
               color: colorScheme.onSurfaceVariant,
               onPressed: () =>
                   widget.onOpenWhatsApp(record.delegate.phoneNumber),
@@ -3995,7 +4321,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
           ],
           action(
             icon: Icons.history_rounded,
-            tooltip: 'السجل الشهري والتفصيلي',
+            tooltip: l10n.hrAttMonthlyLog,
             color: colorScheme.onSurfaceVariant,
             onPressed: widget.onTap,
           ),
@@ -4005,7 +4331,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
 
     return HrTableRow(
       key: Key('hr_attendance_row_${record.delegate.uid}'),
-      columns: hrAttendanceTableColumns,
+      columns: hrAttendanceTableColumnsOf(l10n),
       cells: [
         delegateCell,
         statusCell,
@@ -4043,7 +4369,9 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
     final status = HrStatusColors.of(context);
     final durationColor = isPresent
         ? HrStatusColors.of(context).success
-        : (isDeparted ? HrStatusColors.of(context).warning : colorScheme.onSurfaceVariant);
+        : (isDeparted
+              ? HrStatusColors.of(context).warning
+              : colorScheme.onSurfaceVariant);
 
     return Center(
       child: Container(
@@ -4065,7 +4393,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
             children: [
               // 1. الحضور (Check-in)
               Tooltip(
-                message: 'وقت الحضور: $checkInStr',
+                message: _l10n.hrAttCheckInTimeTooltip(checkInStr),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -4100,21 +4428,23 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
               // 2. الانصراف (Check-out)
               Tooltip(
                 message: record.isAutoCheckOut
-                    ? 'تم إغلاق الانصراف تلقائياً بعد مرور 11.5 ساعة على بداية الوردية لعدم تسجيل الانصراف يدوياً ($checkOutStr)'
+                    ? _l10n.hrAttAutoClosedTooltipWithTime(checkOutStr)
                     : (record.checkOutTime != null
-                        ? 'وقت الانصراف: $checkOutStr'
-                        : 'لم يسجل انصراف بعد'),
+                          ? _l10n.hrAttCheckOutTimeTooltip(checkOutStr)
+                          : _l10n.hrAttNoCheckOutYet),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      record.isAutoCheckOut ? Icons.auto_mode_rounded : Icons.logout_rounded,
+                      record.isAutoCheckOut
+                          ? Icons.auto_mode_rounded
+                          : Icons.logout_rounded,
                       size: 13,
                       color: record.isAutoCheckOut
                           ? status.warning
                           : (record.checkOutTime != null
-                              ? HrStatusColors.of(context).warning
-                              : colorScheme.outlineVariant),
+                                ? HrStatusColors.of(context).warning
+                                : colorScheme.outlineVariant),
                     ),
                     const SizedBox(width: 4),
                     Directionality(
@@ -4126,22 +4456,27 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
                           color: record.isAutoCheckOut
                               ? status.warning
                               : (record.checkOutTime != null
-                                  ? HrStatusColors.of(context).warning
-                                  : colorScheme.outlineVariant),
+                                    ? HrStatusColors.of(context).warning
+                                    : colorScheme.outlineVariant),
                         ),
                       ),
                     ),
                     if (record.isAutoCheckOut) ...[
                       const SizedBox(width: 4),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
                         decoration: BoxDecoration(
                           color: status.warningContainer,
                           borderRadius: BorderRadius.circular(HrRadius.chip),
-                          border: Border.all(color: status.warning.withValues(alpha: 0.5)),
+                          border: Border.all(
+                            color: status.warning.withValues(alpha: 0.5),
+                          ),
                         ),
                         child: Text(
-                          'تلقائي (11.5 س)',
+                          _l10n.hrAttAutoBadge,
                           style: HrFont.labelSmallOf(context)?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: status.onWarningContainer,
@@ -4164,10 +4499,17 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
               // 3. صافي الساعات (Working Hours)
               Tooltip(
                 message: isPresent
-                    ? 'صافي ساعات العمل: ${record.formattedDuration}'
-                    : 'إجمالي ساعات العمل: ${record.formattedDuration}',
+                    ? _l10n.hrAttNetWorkingHours(
+                        record.formattedDurationIn(_l10n),
+                      )
+                    : _l10n.hrAttTotalWorkingHours(
+                        record.formattedDurationIn(_l10n),
+                      ),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: durationColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(HrRadius.chip),
@@ -4184,7 +4526,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
                       ),
                       const SizedBox(width: 3),
                       Text(
-                        record.formattedDuration,
+                        record.formattedDurationIn(_l10n),
                         style: HrFont.labelSmallOf(context)?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: durationColor,
@@ -4201,7 +4543,6 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
     );
   }
 }
-
 
 class _ExportMenuButton extends StatefulWidget {
   final ColorScheme colorScheme;
@@ -4225,6 +4566,8 @@ class _ExportMenuButton extends StatefulWidget {
 class _ExportMenuButtonState extends State<_ExportMenuButton> {
   bool _isHovered = false;
 
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = widget.colorScheme;
@@ -4235,9 +4578,11 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: PopupMenuButton<String>(
-        tooltip: 'خيارات تصدير Excel',
+        tooltip: _l10n.hrAttExportOptions,
         borderRadius: BorderRadius.circular(HrRadius.pill),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HrRadius.card),
+        ),
         constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
         elevation: 4,
         onSelected: (val) {
@@ -4252,8 +4597,7 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
             value: 'daily',
             child: Row(
               children: [
-                Icon(Icons.today_rounded,
-                    color: colorScheme.primary, size: 22),
+                Icon(Icons.today_rounded, color: colorScheme.primary, size: 22),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -4261,7 +4605,7 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'كشف يومي',
+                        _l10n.hrAttDailySheet,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -4269,9 +4613,9 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
                       ),
                       Text(
                         DateFormat('yyyy-MM-dd').format(widget.selectedDate),
-                        style: HrFont.labelSmallOf(context)?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: HrFont.labelSmallOf(
+                          context,
+                        )?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -4284,8 +4628,11 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
             value: 'monthly',
             child: Row(
               children: [
-                Icon(Icons.calendar_month_rounded,
-                    color: HrStatusColors.of(context).success, size: 22),
+                Icon(
+                  Icons.calendar_month_rounded,
+                  color: HrStatusColors.of(context).success,
+                  size: 22,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -4293,17 +4640,20 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'تقرير شهري',
+                        _l10n.hrAttMonthlyReport,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
                         ),
                       ),
                       Text(
-                        DateFormat('MMMM yyyy', 'ar').format(widget.selectedDate),
-                        style: HrFont.labelSmallOf(context)?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        DateFormat(
+                          'MMMM yyyy',
+                          _l10n.localeName,
+                        ).format(widget.selectedDate),
+                        style: HrFont.labelSmallOf(
+                          context,
+                        )?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),

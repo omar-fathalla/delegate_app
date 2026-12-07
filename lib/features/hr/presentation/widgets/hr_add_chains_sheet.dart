@@ -6,6 +6,7 @@ import 'package:delegate_app/features/admin/data/company_chains.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Kept for the delegates table: suspended delegates never get chains
 /// (Mohamed, 17 Nov 2026). Chains now come from the company (see
@@ -78,7 +79,7 @@ class HrAddChainsSheet extends StatefulWidget {
     return showGeneralDialog<List<String>>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'إغلاق',
+      barrierLabel: AppLocalizations.of(context)!.closeAction,
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32),
       transitionDuration: const Duration(milliseconds: 250),
       pageBuilder: (_, _, _) => HrAddChainsSheet(
@@ -117,6 +118,8 @@ class HrAddChainsSheet extends StatefulWidget {
 }
 
 class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   final TextEditingController _search = TextEditingController();
 
   bool _loading = true;
@@ -176,7 +179,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
       setState(() {
         _loading = false;
         _checkingPending = false;
-        _loadError = 'تعذر تحميل السلاسل الآن. تحقق من الاتصال وحاول مرة أخرى.';
+        _loadError = _l10n.hrTabsChainsLoadError;
       });
       return;
     }
@@ -238,7 +241,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _submitError = 'تعذر إرسال الطلب الآن، حاول مرة أخرى.';
+        _submitError = _l10n.hrTabsChainsSubmitError;
       });
     }
   }
@@ -319,19 +322,19 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'إضافة سلاسل للشركة',
+                  _l10n.hrTabsAddCompanyChains,
                   key: HrAddChainsSheet.titleKey,
                   style: TextStyle(fontSize: HrFont.titleLarge, fontWeight: FontWeight.w700, color: cs.onSurface),
                 ),
                 Text(
-                  'طلب ضم سلسلة',
+                  _l10n.hrTabsChainJoinRequest,
                   style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant),
                 ),
               ],
             ),
           ),
           IconButton(
-            tooltip: 'إغلاق',
+            tooltip: _l10n.closeAction,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: const Icon(Symbols.close_rounded),
             onPressed: _submitting ? null : () => Navigator.of(context).pop(),
@@ -359,14 +362,14 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.companyName.trim().isEmpty ? 'الشركة' : widget.companyName.trim(),
+                  widget.companyName.trim().isEmpty ? _l10n.companyLabel : widget.companyName.trim(),
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: HrFont.titleMedium),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  joined == null ? 'جاري تحميل السلاسل…' : 'مسجلة في $joined سلسلة',
+                  joined == null ? _l10n.hrTabsLoadingChains : _l10n.hrTabsRegisteredInChains(joined),
                   style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant),
                 ),
               ],
@@ -381,7 +384,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
     return SearchBar(
       key: HrAddChainsSheet.searchKey,
       controller: _search,
-      hintText: 'ابحث باسم السلسلة',
+      hintText: _l10n.hrTabsSearchChainName,
       elevation: const WidgetStatePropertyAll(0),
       constraints: const BoxConstraints(minHeight: 48, maxHeight: 48),
       backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
@@ -536,13 +539,13 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
       _sectionHeader(
         cs,
         key: HrAddChainsSheet.joinedSectionKey,
-        title: 'سلاسل الشركة',
+        title: _l10n.hrTabsCompanyChains,
         count: _joined.length,
-        subtitle: 'الشركة مسجلة فيها بالفعل.',
+        subtitle: _l10n.hrTabsCompanyAlreadyJoined,
       ),
       if (joined.isEmpty)
         Text(
-          _joined.isEmpty ? 'لا توجد سلاسل مسجلة بعد.' : 'لا توجد نتائج.',
+          _joined.isEmpty ? _l10n.hrTabsNoJoinedChains : _l10n.hrTabsNoResultsDot,
           style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant),
         )
       else
@@ -554,16 +557,16 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
               selected: false,
               enabled: false,
               stateIcon: Symbols.check_circle_rounded,
-              stateLabel: 'مسجلة',
+              stateLabel: _l10n.hrTabsJoined,
             ),
         ]),
       const SizedBox(height: 24),
       _sectionHeader(
         cs,
         key: HrAddChainsSheet.otherSectionKey,
-        title: 'سلاسل أخرى (تحتاج موافقة)',
+        title: _l10n.hrTabsOtherChains,
         count: _others.length,
-        subtitle: 'تُسجَّل الشركة فيها بعد موافقة مسؤول السلسلة.',
+        subtitle: _l10n.hrTabsOtherChainsSubtitle,
         trailing: Container(
           key: HrAddChainsSheet.counterKey,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -572,7 +575,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
             borderRadius: BorderRadius.circular(HrRadius.chip),
           ),
           child: Text(
-            '$count مختارة',
+            _l10n.hrTabsSelectedCount(count),
             style: TextStyle(fontSize: HrFont.labelMedium, fontWeight: FontWeight.w700, color: cs.onSecondaryContainer),
           ),
         ),
@@ -597,14 +600,14 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
               allVisibleSelected ? Symbols.deselect_rounded : Symbols.select_all_rounded,
               size: 18,
             ),
-            label: Text(allVisibleSelected ? 'إلغاء الكل' : 'اختيار الكل'),
+            label: Text(allVisibleSelected ? _l10n.hrTabsDeselectAll : _l10n.chainPickerSelectAll),
           ),
         ),
       const SizedBox(height: 4),
       if (_others.isEmpty)
-        Text('الشركة مسجلة في كل السلاسل المتاحة.', style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant))
+        Text(_l10n.hrTabsAllChainsJoined, style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant))
       else if (others.isEmpty)
-        Text('لا توجد سلاسل مطابقة للبحث', style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant))
+        Text(_l10n.hrTabsNoChainsMatchSearch, style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant))
       else
         _grid([
           for (final c in others)
@@ -615,7 +618,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
                 selected: false,
                 enabled: false,
                 stateIcon: Symbols.schedule_rounded,
-                stateLabel: 'طلب قيد المراجعة',
+                stateLabel: _l10n.hrTabsRequestUnderReview,
               )
             else
               _tile(
@@ -628,7 +631,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
       if (_pendingUnavailable) ...[
         const SizedBox(height: 12),
         _note(cs, Symbols.info_rounded,
-            'تعذر التحقق من الطلبات السابقة الآن. يمكنك الإرسال، وسيراجع المسؤول أي طلب مكرر.'),
+            _l10n.hrTabsPendingCheckFailed),
       ],
       if (_submitError != null) ...[
         const SizedBox(height: 12),
@@ -692,7 +695,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
           child: TextButton.icon(
             onPressed: () => _load(force: true),
             icon: const Icon(Symbols.refresh_rounded, size: 18),
-            label: const Text('إعادة المحاولة'),
+            label: Text(_l10n.retry),
           ),
         ),
       ],
@@ -719,8 +722,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'بعد الموافقة تظهر فروع السلسلة تلقائياً لكل مناديب الشركة النشطين '
-                  'والمدفوع اشتراكهم. لا رسوم إضافية لكل سلسلة.',
+                  _l10n.hrTabsChainApprovalNote,
                   style: TextStyle(fontSize: HrFont.labelMedium, height: 1.5, color: cs.onSurfaceVariant),
                 ),
               ),
@@ -738,7 +740,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Symbols.send_rounded, size: 20),
                   label: Text(
-                    _submitting ? 'جاري إرسال الطلب...' : 'إرسال طلب الضم ($count)',
+                    _submitting ? _l10n.hrTabsSendingRequest : _l10n.hrTabsSendJoinRequest(count),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -747,7 +749,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size(88, 48)),
                 onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-                child: const Text('إلغاء'),
+                child: Text(_l10n.cancel),
               ),
             ],
           ),

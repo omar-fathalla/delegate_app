@@ -37,58 +37,60 @@ class HRDesktopTopBar extends StatelessWidget {
     this.webAccount,
   });
 
-  String _getTitle(int index) {
+  String _getTitle(int index, AppLocalizations l10n) {
     // Web: one name per page, the same as the sidebar (TAS-138).
-    if (WebRuntimePolicy.isWeb) return hrShellPageLabel(index, isWeb: true);
+    if (WebRuntimePolicy.isWeb) {
+      return hrShellPageLabel(index, isWeb: true, l10n: l10n);
+    }
     switch (index) {
       case 0:
-        return 'لوحة الحضور والانصراف';
+        return l10n.hrShellTopAttendanceTitle;
       case 1:
-        return 'الخريطة الحية والتتبع';
+        return l10n.hrShellTopTrackingTitle;
       case 2:
-        return 'طلبات فك ربط الأجهزة';
+        return l10n.hrShellTopDevicesTitle;
       case 3:
-        return 'الإجازات والاستئذانات';
+        return l10n.hrShellTopLeavesTitle;
       case 4:
-        return 'مسيرات الرواتب الشهرية';
+        return l10n.hrShellTopPayrollTitle;
       case 5:
-        return 'الرقابة ومكافحة الاحتيال';
+        return l10n.hrShellTopFraudTitle;
       case 6:
-        return 'الصور والتغطية الميدانية';
+        return l10n.hrShellTopPhotosTitle;
       case 7:
-        return 'دليل كوادر ومناديب الشركة';
+        return l10n.hrShellTopDelegatesTitle;
       case 8:
-        return 'سجل تعديلات الحضور والانصراف';
+        return l10n.hrShellAdjustmentsTitle;
       default:
-        return hrShellHeaderTitle(index);
+        return hrShellHeaderTitle(index, l10n);
     }
   }
 
-  String _getSubtitle(int index) {
+  String _getSubtitle(int index, AppLocalizations l10n) {
     final company = delegate.companyName.isNotEmpty
         ? delegate.companyName
-        : 'الشركة';
+        : l10n.companyLabel;
     switch (index) {
       case 0:
-        return 'متابعة مباشرة ومؤتمتة لحضور وانصراف مناديب $company';
+        return l10n.hrShellTopAttendanceSubtitle(company);
       case 1:
-        return 'عرض المواقع الميدانية اللحظية ومسارات الزيارات';
+        return l10n.hrShellTopTrackingSubtitle;
       case 2:
-        return 'مراجعة طلبات فك وربط الأجهزة الذكية لضمان الأمان';
+        return l10n.hrShellTopDevicesSubtitle;
       case 3:
-        return 'إدارة وقبول الأعذار والإجازات والغياب الميداني';
+        return l10n.hrShellTopLeavesSubtitle;
       case 4:
-        return 'احتساب ومراجعة الساعات والرواتب الشهرية';
+        return l10n.hrShellTopPayrollSubtitle;
       case 5:
-        return 'التدقيق في البصمات الجغرافية واستخدام VPN أو Mock GPS';
+        return l10n.hrShellTopFraudSubtitle;
       case 6:
-        return 'أرشيف وتدقيق صور الزيارات والأرفف وأذونات التصوير';
+        return l10n.hrShellTopPhotosSubtitle;
       case 7:
-        return 'قائمة مناديب ومروجي $company المسجلين بالنظام';
+        return l10n.hrShellTopDelegatesSubtitle(company);
       case 8:
-        return 'أرشيف وتدقيق كافة التعديلات الإدارية على أوقات الحضور وساعات العمل';
+        return l10n.hrShellTopAdjustmentsSubtitle;
       default:
-        return hrShellHeaderTitle(index);
+        return hrShellHeaderTitle(index, l10n);
     }
   }
 
@@ -124,7 +126,11 @@ class HRDesktopTopBar extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
 
     final now = DateTime.now();
-    final formatted = DateFormat('EEEE، d MMMM y', 'ar').format(now);
+    final lang = Localizations.localeOf(context).languageCode;
+    final formatted = DateFormat(
+      lang == 'ar' ? 'EEEE، d MMMM y' : 'EEEE, d MMMM y',
+      lang,
+    ).format(now);
     // Web matches the rest of the shell (16 نوفمبر 2026). Mobile keeps the
     // Arabic-Indic digits the wide layout already shipped.
     final arabicDate = WebRuntimePolicy.isWeb
@@ -191,7 +197,7 @@ class HRDesktopTopBar extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        _getTitle(activeIndex),
+                        _getTitle(activeIndex, l10n),
                         key: const ValueKey('hr_top_bar_title'),
                         // Web: M3 titleLarge now that page names are short
                         // (TAS-114). Mobile keeps its 16.
@@ -236,7 +242,7 @@ class HRDesktopTopBar extends StatelessWidget {
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            'مباشر',
+                            l10n.hrShellLive,
                             style: TextStyle(
                               fontSize: HrFont.labelSmall,
                               fontWeight: FontWeight.w700,
@@ -252,7 +258,7 @@ class HRDesktopTopBar extends StatelessWidget {
                 if (showSubtitle) ...[
                   const SizedBox(height: 2),
                   Text(
-                    _getSubtitle(activeIndex),
+                    _getSubtitle(activeIndex, l10n),
                     style: TextStyle(
                       fontSize: HrFont.labelSmall,
                       color: colorScheme.onSurfaceVariant,
@@ -309,7 +315,7 @@ class HRDesktopTopBar extends StatelessWidget {
           // ── Refresh Button ──
           IconButton(
             key: const ValueKey('hr_web_header_refresh'),
-            tooltip: 'تحديث البيانات',
+            tooltip: l10n.hrShellRefreshData,
             icon: const Icon(Icons.refresh_rounded, size: 20),
             onPressed: onRefresh,
             style: IconButton.styleFrom(
@@ -335,7 +341,7 @@ class HRDesktopTopBar extends StatelessWidget {
                       MediaQuery.of(context).platformBrightness ==
                           Brightness.dark);
               return IconButton(
-                tooltip: isDark ? 'الوضع النهاري' : 'الوضع الليلي',
+                tooltip: isDark ? l10n.hrShellLightMode : l10n.hrShellDarkMode,
                 icon: Icon(
                   isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                   size: 20,

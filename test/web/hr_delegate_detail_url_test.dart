@@ -2,6 +2,8 @@
 // `/hr/<tab>/delegate/<id>`. Opening that address loads the delegate by id,
 // only from the signed-in HR user's company; a missing id or another
 // company's delegate shows an empty state. Fake data only.
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
@@ -150,7 +152,7 @@ void main() {
       addTearDown(t.view.resetDevicePixelRatio);
       final key = GlobalKey<NavigatorState>();
       await t.pumpWidget(
-        MaterialApp(
+        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
           home: HrInnerPageHost(
             navigatorKey: key,
             parentTitle: 'الحضور والانصراف',

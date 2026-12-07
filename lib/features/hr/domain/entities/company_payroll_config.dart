@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:equatable/equatable.dart';
 
 /// أنماط احتساب الرواتب ومسيرات العمل
@@ -19,21 +20,21 @@ extension PayrollCalculationModeExt on PayrollCalculationMode {
     }
   }
 
-  String get label {
+  String label(AppLocalizations l10n) {
     switch (this) {
       case PayrollCalculationMode.hourlyRate:
-        return 'احتساب ديناميكي بالساعات المنجزة (ساعات العمل × أجر الساعة)';
+        return l10n.hrPayModeHourlyLabel;
       case PayrollCalculationMode.monthlyWithDeductions:
-        return 'راتب شهري أساسي مع استقطاع الغياب ونقص الساعات';
+        return l10n.hrPayModeMonthlyLabel;
     }
   }
 
-  String get shortLabel {
+  String shortLabel(AppLocalizations l10n) {
     switch (this) {
       case PayrollCalculationMode.hourlyRate:
-        return 'بالساعات المنجزة';
+        return l10n.hrPayModeHourlyShort;
       case PayrollCalculationMode.monthlyWithDeductions:
-        return 'شهري مع استقطاع';
+        return l10n.hrPayModeMonthlyShort;
     }
   }
 
