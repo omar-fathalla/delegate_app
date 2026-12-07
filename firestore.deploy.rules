@@ -1436,7 +1436,6 @@ return r in staffRoleListGlobal()
 && org != '' && resource.data.organizationUID == org)
 || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
 || (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co)
-|| (r in staffRoleListCompany() && org != '' && resource.data.organizationUID == org)
 || (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
 }
 function cgDelegateDeleteOk() {
