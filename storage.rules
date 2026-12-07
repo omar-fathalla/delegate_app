@@ -768,9 +768,27 @@ service firebase.storage {
     // Web also writes staging/requests/{id}/... Keep the path, but
     // tenant-scope it like delegate_documents (intent or folder owner).
     // Other staging prefixes are staff-only.
+    // TAS-685 (2026-12-02): the live HR web (67adc54) uploads a new request's
+    // files here before the request exists and never calls
+    // ensureStorageUploadIntent, so company staff were denied. A folder with
+    // no intent is open to company staff (as before the 30 Nov release); a
+    // folder whose intent names another company stays closed. Staging only:
+    // delegate document folders keep the intent check.
+    function stagingStaffAccess(folderId) {
+      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      let role = u.get('role', '');
+      let co = u.get('companyUID', '');
+      let intentPath = /databases/(default)/documents/storage_upload_intents/$(folderId);
+      return isNonAnonymous() && (
+        storageIsSelf(folderId)
+        || isStorageGlobalRole(role)
+        || (isStorageCompanyStaffRole(role)
+          && (!firestore.exists(intentPath)
+            || (co != '' && firestore.get(intentPath).data.get('companyUID', '') == co))));
+    }
     match /staging/requests/{requestId}/{allPaths=**} {
-      allow read, delete: if (canAccessDelegateDocuments(requestId));
-      allow create, update: if (canAccessDelegateDocuments(requestId))
+      allow read, delete: if (stagingStaffAccess(requestId));
+      allow create, update: if (stagingStaffAccess(requestId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
     // Storage ORs overlapping matches, so this residual must not

@@ -1659,7 +1659,19 @@ allow delete: if isSuperAdmin();
 match /mail/{mailId} {
 allow read, update: if false;
 allow delete: if isSuperAdmin();
-allow create: if isSuperAdmin();
+allow create: if isSuperAdmin() || (staffToken() && inviteMailOk());
+}
+function inviteMailOk() {
+let d = request.resource.data;
+let r = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '');
+let m = d.get('message', {});
+return (r in orgAdminRoleList() || r in companyAdminRoles())
+&& d.keys().hasOnly(['to', 'message'])
+&& d.to is list && d.to.size() == 1 && d.to[0] is string && d.to[0].size() <= 254
+&& m is map && m.keys().hasOnly(['subject', 'html'])
+&& m.get('subject', '') == 'You Are Invited to Tashil SW-Point!'
+&& m.get('html', null) is string && m.html.size() <= 20000
+&& m.html.matches('(?s).*https://tashil[.]sw-point[.]com/finish-signup[?]inviteId=[A-Za-z0-9]{20}.*');
 }
 match /guide_videos/{videoId} {
 allow read: if knownIdentity();

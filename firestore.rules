@@ -2613,10 +2613,25 @@ service cloud.firestore {
     match /mail/{mailId} {
       allow read, update: if false;
       allow delete: if isSuperAdmin();
-      // TAS-58: no client sends mail (the web invite sender is unused); emails
-      // go from functions with fixed templates. Super admin only, kept for
-      // manual ops.
-      allow create: if isSuperAdmin();
+      // TAS-58: emails go from functions with fixed templates; super admin
+      // kept for manual ops. TAS-684 (user decision 2026-12-02): the live HR
+      // web's invite sender (invite.service.ts sendInvitationEmail) still
+      // writes here for org / company admins, so that one email is allowed:
+      // one recipient, the fixed subject, and the finish-signup invite link.
+      allow create: if isSuperAdmin() || (staffToken() && inviteMailOk());
+    }
+
+    function inviteMailOk() {
+      let d = request.resource.data;
+      let r = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '');
+      let m = d.get('message', {});
+      return (r in orgAdminRoleList() || r in companyAdminRoles())
+        && d.keys().hasOnly(['to', 'message'])
+        && d.to is list && d.to.size() == 1 && d.to[0] is string && d.to[0].size() <= 254
+        && m is map && m.keys().hasOnly(['subject', 'html'])
+        && m.get('subject', '') == 'You Are Invited to Tashil SW-Point!'
+        && m.get('html', null) is string && m.html.size() <= 20000
+        && m.html.matches('(?s).*https://tashil[.]sw-point[.]com/finish-signup[?]inviteId=[A-Za-z0-9]{20}.*');
     }
 
     match /guide_videos/{videoId} {
