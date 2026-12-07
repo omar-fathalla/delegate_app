@@ -181,7 +181,8 @@ async function closeDeletedDelegateRequests(
 /**
  * Other link docs for this id that still look like a real, non-deleted
  * delegate. Found by the `uid` field (collection-group index) and, when the
- * deleted doc had a phone, by phone too, in case an older copy has no `uid`.
+ * deleted doc had a phone, by phone too, in case an older copy has no `uid`,
+ * and by national ID (TAS-750) for a copy with no `uid` and another phone.
  */
 async function countRemainingLiveLinks(
   db: admin.firestore.Firestore,
@@ -201,6 +202,14 @@ async function countRemainingLiveLinks(
   if (phone) {
     const byPhone = await db.collectionGroup("delegates").where("phoneNumber", "==", phone).limit(50).get();
     byPhone.docs.forEach(consider);
+  }
+  // TAS-750: an older copy may have no uid and another phone; its national
+  // ID still names the same person.
+  for (const field of ["nationalityID", "nationalId"]) {
+    const nid = typeof deletedData[field] === "string" ? (deletedData[field] as string).trim() : "";
+    if (!nid) continue;
+    const byNid = await db.collectionGroup("delegates").where(field, "==", nid).limit(50).get();
+    byNid.docs.forEach(consider);
   }
   return live.size;
 }

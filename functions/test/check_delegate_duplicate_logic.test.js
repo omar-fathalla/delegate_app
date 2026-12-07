@@ -155,6 +155,9 @@ test("planRequestOnDelegateDeleted: cancel unpaid open, mark paid open and appro
   assert.strictEqual(P({status: "pending", requestType: "new_delegate", paymentStatus: "paid"}), "mark");
   assert.strictEqual(P({status: "approved", requestType: "new_delegate", paymentStatus: "paid"}), "mark");
   assert.strictEqual(P({status: "approved", requestType: "delete_delegate"}), "skip");
+  // TAS-750: a pending delete request of a deleted delegate is closed, never left open.
+  assert.strictEqual(P({status: "pending", requestType: "delete_delegate"}), "cancel");
+  assert.strictEqual(P({status: "action_required", requestType: "delete_delegate", paymentStatus: "paid"}), "cancel");
   assert.strictEqual(P({status: "rejected", requestType: "new_delegate"}), "skip");
   assert.strictEqual(P({status: "pending", requestType: "new_delegate", delegateDeletedAt: {seconds: 1}}), "skip");
 });
