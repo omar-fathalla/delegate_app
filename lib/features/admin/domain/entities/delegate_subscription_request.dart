@@ -573,6 +573,14 @@ class DelegateSubscriptionRequest extends Equatable {
       ? 'مستندات'
       : docKeys.map(docReuploadDocLabel).join(' و');
 
+  /// TAS-744: payment state as shown on the card. A request waived because the
+  /// company belongs to the free (base) chain says so, not «سجل 2026».
+  String get paymentStatusLabel =>
+      paymentStatus == SubscriptionPaymentStatus.waived &&
+              paymentMethod == SubscriptionPaymentMethod.freeChain
+          ? SubscriptionPaymentMethod.freeChain.displayName
+          : paymentStatus.arabicLabel;
+
   /// Staff may activate a new delegate only when the subscription is settled.
   bool get isPaymentSettled =>
       paymentStatus == SubscriptionPaymentStatus.paid ||
