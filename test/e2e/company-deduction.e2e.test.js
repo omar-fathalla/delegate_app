@@ -266,3 +266,34 @@ test("«تم التحصيل»: refused on a changed balance, then zero and the n
   // Nothing was suspended by the collection.
   assert.equal((await db.doc(del("o1", "c1", "tas711-new1")).get()).get("status"), "active");
 });
+
+test("Grok point 2: the renewal's delegates are compared inside the transaction", () => {
+  assert.equal(cd.sameDelegates({coveredDelegateUids: ["a", "b"]}, ["b", "a"]), true);
+  assert.equal(cd.sameDelegates({coveredDelegateUids: ["a", "b", "c"]}, ["a", "b"]), false);
+  assert.equal(cd.sameDelegates({items: [{uid: "a"}]}, ["a"]), true);
+  assert.equal(cd.sameDelegates({items: [{uid: "a"}, {uid: "x"}]}, ["a"]), false);
+  assert.equal(cd.sameDelegates({}, ["a"]), false);
+});
+
+test("Grok point 1: an approved renewal whose apply crashed is finished by the 15-minute job", async () => {
+  await seedOldDelegate("tas711-old5");
+  await jobs.runSubscriptionSuspension(db, AT);
+  await seedRenewal("tas711-ren5", ["tas711-old5"]);
+  await cd.approveCompanyDeduction(db, "tas711-ren5", SUPER, AT);
+  // As if applyPaidRequest had crashed after the transaction: hold back, apply pending, no notice.
+  await db.doc(del("o1", "c1", "tas711-old5")).update({"holds.subscription_expired": {at: AT.toISOString()}});
+  await db.doc("delegate_requests/tas711-ren5").update({applyState: "pending"});
+  await db.doc("notifications/company_deduction_renewal_tas711-ren5").delete();
+  const before = (await billing()).balanceCents;
+  // Too fresh: left to the callable that may still be running.
+  assert.equal(await cd.finishUnfinishedCompanyDeductions(db, new Date(AT.getTime() + 60 * 1000)), 0);
+  const later = new Date(AT.getTime() + 10 * 60 * 1000);
+  assert.equal(await cd.finishUnfinishedCompanyDeductions(db, later), 1);
+  const d = (await db.doc(del("o1", "c1", "tas711-old5")).get()).data();
+  assert.equal(d.holds && d.holds.subscription_expired, undefined);
+  assert.equal((await db.doc("delegate_requests/tas711-ren5").get()).get("applyState"), "applied");
+  assert.ok((await db.doc("notifications/company_deduction_renewal_tas711-ren5").get()).exists);
+  // Nothing is billed twice, and a second run finds nothing.
+  assert.equal((await billing()).balanceCents, before);
+  assert.equal(await cd.finishUnfinishedCompanyDeductions(db, later), 0);
+});

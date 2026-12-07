@@ -220,6 +220,8 @@ export async function approveCompanyDeduction(
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(reqRef);
       const req = snap.data() || {};
+      // Grok point 2: the delegates priced by computeQuote must still be the request's.
+      if (!sameDelegates(req, quote.items.map((i) => i.uid))) throw new DeductionError("delegates_changed");
       const x = await extras(tx, req);
       x.write();
       tx.update(reqRef, {
@@ -254,6 +256,51 @@ export async function approveCompanyDeduction(
     companyUID: billing.companyUID, amountCents: quote.amountCents, delegates: quote.items.length}));
   return {ok: true, alreadyApproved: false, requestType: type, amountCents: quote.amountCents,
     delegates: quote.items.length};
+}
+
+/** The renewal's delegates (coveredDelegateUids, else items) are exactly `uids`. */
+export function sameDelegates(req: Data, uids: string[]): boolean {
+  const list = Array.isArray(req.coveredDelegateUids) && req.coveredDelegateUids.length ?
+    (req.coveredDelegateUids as unknown[]).map(str) :
+    Array.isArray(req.items) ? (req.items as Data[]).map((i) => str(i.uid)) : [];
+  const a = [...new Set(list)].sort();
+  const b = [...new Set(uids)].sort();
+  return a.length === b.length && a.every((u, i) => u === b[i]);
+}
+
+/** Approvals older than this whose apply did not finish are picked up by the 15-minute job. */
+export const UNFINISHED_APPLY_AFTER_MS = 5 * 60 * 1000;
+
+/**
+ * Grok point 1: an approval whose transaction ran but whose apply crashed
+ * (approved + paid, applyState pending) is finished here: the delegates'
+ * hold is lifted, the follow-ups run and the renewal notice is sent. All
+ * three are idempotent. Runs from reconcileSubscriptionPaymentsScheduled.
+ */
+export async function finishUnfinishedCompanyDeductions(db: Db, now = new Date()): Promise<number> {
+  const snap = await db.collection("delegate_requests")
+    .where("paymentMethod", "==", PAYMENT_METHOD_COMPANY_DEDUCTION)
+    .where("applyState", "==", "pending").limit(100).get();
+  let finished = 0;
+  for (const d of snap.docs) {
+    const data = d.data();
+    if (str(data.status) !== "approved" || str(data.paymentStatus) !== "paid") continue;
+    const billedAt = data.billedAt && typeof data.billedAt.toDate === "function" ? data.billedAt.toDate() as Date : null;
+    if (billedAt && now.getTime() - billedAt.getTime() < UNFINISHED_APPLY_AFTER_MS) continue;
+    try {
+      await applyPaidRequest(db, d.id, now);
+      if (str(data.autoApproveFollowUps) === "pending") await runAutoApproveFollowUps(db, d.id, now);
+      if (str(data.requestType) === REQUEST_TYPE_RENEWAL) {
+        const items = Array.isArray(data.items) ? data.items as Data[] : [];
+        await notifyRenewalApproved(db, d.id, data, {items} as unknown as Quote);
+      }
+      finished++;
+    } catch (e) {
+      console.error(JSON.stringify({event: "company_deduction_finish_error", requestId: d.id,
+        error: e instanceof Error ? e.message : String(e)}));
+    }
+  }
+  return finished;
 }
 
 async function notifyRenewalApproved(db: Db, requestId: string, data: Data, quote: Quote): Promise<void> {
