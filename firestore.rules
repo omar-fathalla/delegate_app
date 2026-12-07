@@ -2003,14 +2003,15 @@ service cloud.firestore {
               .hasAny(['imagePath', 'imagePaths'])
             || incomingTaskImageOk();
         }
-        // TAS-52: the task must also be in one of the delegate's companies,
-        // not just the chain.
+        // TAS-497: a delegate moves only a task assigned to it (uid or
+        // delegateId claim) or one it sent. A shared task («الكل» and the
+        // marketing lists) is never a target: each recipient writes its own
+        // completions/{uid} (TAS-368), so one delegate cannot close it for
+        // everyone. Needs the TAS-368 app in the stores and min_app_version
+        // raised first (v1.14.2 writes the shared doc).
         function taskDelegateTarget() {
           return delegateInOrg(orgId) && (
             ownsDelegateId(resource.data.assignedTo)
-            || ((resource.data.get('companyId', '') == claimString('companyId')
-                || claimListHas('companyIds', resource.data.get('companyId', '')))
-              && resource.data.assignedTo in ['all', 'all_marketing_promotion', 'all_branch_marketing'])
             || ownsDelegateId(resource.data.createdBy)
           );
         }
