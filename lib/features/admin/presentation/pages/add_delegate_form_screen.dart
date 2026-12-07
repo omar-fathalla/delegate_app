@@ -98,6 +98,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   /// From the server (getCompanySubscriptionTerms); false until it answers.
   bool _freeChainOnly = false;
 
+  /// Sending waits for the answer, so a free company never lands on Paymob
+  /// because the supervisor pressed send first (Grok review 2 point 2).
+  bool _termsLoaded = false;
+
   // Receipt code validation state
   bool? _isReceiptCodeValid;
 
@@ -121,6 +125,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     if (!mounted) return;
     setState(() {
       _freeChainOnly = freeChainOnly;
+      _termsLoaded = true;
       _syncPaymentMethod();
     });
   }
@@ -227,7 +232,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   }
 
   Future<void> _submit() async {
-    if (_isSubmitting || _submitSucceeded) return;
+    if (_isSubmitting || _submitSucceeded || !_termsLoaded) return;
     if (!_formKey.currentState!.validate()) {
       AppSnackBar.showError(
         context,
@@ -664,7 +669,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                       AddDelegateSubmitButton(
                         isFree: _isFree,
                         isBusy: _isSubmitting || _submitSucceeded,
-                        onSubmit: _submit,
+                        onSubmit: _termsLoaded ? _submit : null,
                       ),
                       const SizedBox(height: 48),
                     ],
@@ -1417,7 +1422,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                     child: AddDelegateSubmitButton(
                       isFree: _isFree,
                       isBusy: _isSubmitting || _submitSucceeded,
-                      onSubmit: _submit,
+                      onSubmit: _termsLoaded ? _submit : null,
                     ),
                   ),
                 ],
@@ -1515,7 +1520,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                 AddDelegateSubmitButton(
                   isFree: _isFree,
                   isBusy: _isSubmitting || _submitSucceeded,
-                  onSubmit: _submit,
+                  onSubmit: _termsLoaded ? _submit : null,
                 ),
                 const SizedBox(height: 8),
                 TextButton(

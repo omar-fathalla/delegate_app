@@ -3,6 +3,7 @@
 //
 // Review screenshots: flutter test test/web/add_delegate_form_web_test.dart \
 //   --dart-define=ADD_DELEGATE_SHOTS=/absolute/output/dir
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -231,6 +232,41 @@ void main() {
       expect(find.byType(AddDelegatePaymobCard), findsNothing);
       expect(find.text('الاشتراك (مجاني: السلسلة الأساسية)'), findsOneWidget);
       expect(find.text('إرسال طلب التسجيل (مجاناً)'), findsOneWidget);
+    });
+
+    testWidgets('send waits for the terms answer (Grok review 2 point 2)', (
+      t,
+    ) async {
+      WebRuntimePolicy.debugIsWebOverride = false;
+      final answer = Completer<bool>();
+      t.view.physicalSize = const Size(1440, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AddDelegateFormScreen(
+            supervisor: _supervisor(),
+            debugOrganizationsLoader: _loader,
+            debugFreeChainOnlyLoader: () => answer.future,
+          ),
+        ),
+      );
+      await t.pump();
+      FilledButton send() => t.widget<FilledButton>(
+        find.descendant(
+          of: find.byType(AddDelegateSubmitButton),
+          matching: find.byWidgetPredicate((w) => w is FilledButton),
+        ),
+      );
+      expect(send().onPressed, isNull);
+      answer.complete(true);
+      await t.pumpAndSettle();
+      expect(send().onPressed, isNotNull);
+      expect(find.byType(AddDelegateFreeChainCard), findsOneWidget);
     });
 
     testWidgets('mobile: a company in a paid chain still pays', (t) async {

@@ -3681,6 +3681,12 @@ service cloud.firestore {
           && d.get('needsReview', false) == false
           && d.get('quotedAt', null) == null
           && waivedWriteOk()
+          // TAS-727 (Grok review 2 point 1): a client creates a request unpaid
+          // ('' / pending) or waived during the free period only (waivedWriteOk).
+          // Never not_required / failed / anything else, and a free_chain request
+          // starts pending so verifyFreeChainRequest decides it.
+          && d.get('paymentStatus', '') in ['', 'pending', 'waived']
+          && (d.get('paymentMethod', '') != 'free_chain' || d.get('paymentStatus', '') == 'pending')
           // TAS-727 (Grok point 3): known payment methods only (the last three
           // are what the old 1.14 app writes; approving them still needs paid/waived).
           && d.get('paymentMethod', '') in ['', 'paymob', 'company_deduction', 'free_chain',

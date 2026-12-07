@@ -2374,6 +2374,8 @@ return d.get('paymentStatus', '') != 'paid'
 && d.get('needsReview', false) == false
 && d.get('quotedAt', null) == null
 && waivedWriteOk()
+&& d.get('paymentStatus', '') in ['', 'pending', 'waived']
+&& (d.get('paymentMethod', '') != 'free_chain' || d.get('paymentStatus', '') == 'pending')
 && d.get('paymentMethod', '') in ['', 'paymob', 'company_deduction', 'free_chain',
 'free_promotion', 'branch_receipt', 'instapay', 'insta_pay']
 && d.get('amountPaid', 0) == 0
