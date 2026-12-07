@@ -3335,6 +3335,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceLockSendUnbindButton => 'Send an unbind request';
 
   @override
+  String get deviceLockRetryButton => 'Try again';
+
+  @override
+  String get deviceLockRetryHint =>
+      'Once your supervisor approves the request, tap «Try again» to sign in on this device.';
+
+  @override
   String get deviceLockSubmitting => 'Sending request...';
 
   @override

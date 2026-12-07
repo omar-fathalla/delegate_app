@@ -5892,6 +5892,18 @@ abstract class AppLocalizations {
   /// **'Send an unbind request'**
   String get deviceLockSendUnbindButton;
 
+  /// TAS-736: closes the device dialog and sends the same login again
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get deviceLockRetryButton;
+
+  /// TAS-736: tells the delegate how to sign in once the unbind request is approved
+  ///
+  /// In en, this message translates to:
+  /// **'Once your supervisor approves the request, tap «Try again» to sign in on this device.'**
+  String get deviceLockRetryHint;
+
   /// Busy label while the unbind request is being sent
   ///
   /// In en, this message translates to:
