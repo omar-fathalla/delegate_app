@@ -230,6 +230,11 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         if (compDoc.exists) {
           final compData = compDoc.data();
           if (compData != null) {
+            // TAS-524: phone / email are legacy values on the company doc.
+            // The move script takes them to private/profile, so after it
+            // runs these reads find nothing and the supervisor values stay.
+            // Whether the delegate keeps a company contact is the user's
+            // decision (TAS-524, Grok review point 1).
             companyPhone =
                 (compData['phone'] as String?)?.trim() ??
                 (compData['phoneNumber'] as String?)?.trim() ??

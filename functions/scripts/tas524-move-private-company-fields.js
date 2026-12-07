@@ -13,11 +13,18 @@
  *
  *   node scripts/tas524-move-private-company-fields.js --project tashil-dev
  *   node scripts/tas524-move-private-company-fields.js --project tashil-dev \
- *     --apply --backup ./tas524-backup-tashil-dev.json
+ *     --apply --backup ~/tas524-backup-tashil-dev.json
  *
  * Prod needs --allow-prod-project=practice-firebase-72df1, and only after the
  * user approved the dry-run counts in chat. --apply always needs --backup
- * (a local JSON file with the original values, kept out of git).
+ * (a local JSON file with the original values). The backup holds the real
+ * values, so the script refuses a path inside the git repo (Grok review).
+ *
+ * Deploy order (Grok review): run --apply, then a dry-run on the same
+ * project must print withAny = 0, conflicts = 0, retried = 0 and
+ * failed = 0 before the rules go out. otherWithAny counts company docs
+ * outside organizations/{org}/companies (the old root collection), which
+ * this script does not move: decide about them before the rules deploy.
  *
  * Per company doc:
  *   1. private/profile is written with merge (only fields it does not hold
@@ -85,6 +92,38 @@ function planMove(company, existing) {
   return {fields, toCopy, toRemove, conflicts};
 }
 
+/** FAILED_PRECONDITION: the doc changed since we read it. */
+const FAILED_PRECONDITION = 9;
+
+/**
+ * How one failed company-doc update is counted. Only a precondition miss is
+ * a retry (the next run picks it up); anything else is a real failure.
+ * @param {unknown} e the error from update()
+ * @return {{kind: "retried"}|{kind: "failed", code: string}}
+ */
+function classifyUpdateError(e) {
+  const code = e && typeof e === "object" ? e.code : undefined;
+  if (code === FAILED_PRECONDITION || code === "failed-precondition") {
+    return {kind: "retried"};
+  }
+  return {kind: "failed", code: code === undefined ? "unknown" : String(code)};
+}
+
+/**
+ * Throws when the backup file would land inside the git repo (it holds the
+ * real register / tax numbers, phones and download URLs with a token).
+ * @param {string} backup the --backup path
+ * @param {string} repoRoot absolute path of the repo root
+ */
+function assertBackupOutsideRepo(backup, repoRoot) {
+  const path = require("path");
+  const abs = path.resolve(backup);
+  const root = path.resolve(repoRoot);
+  if (abs === root || abs.startsWith(root + path.sep)) {
+    throw new Error("--backup must be outside the git repo: " + abs);
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   let backup = "";
@@ -99,6 +138,7 @@ async function main() {
   }
   const project = assertTarget(args);
   if (args.apply && !backup) throw new Error("--apply needs --backup <file>.");
+  if (backup) assertBackupOutsideRepo(backup, require("path").resolve(__dirname, "../.."));
   if (args.apply && backup && fs.existsSync(backup)) {
     throw new Error(`Backup file exists, refusing to overwrite: ${backup}`);
   }
@@ -109,13 +149,22 @@ async function main() {
   const {FieldValue} = admin.firestore;
 
   const companies = await db.collectionGroup("companies").get();
-  const counts = {companies: 0, withAny: 0, conflicts: 0, moved: 0, retried: 0};
+  const counts = {
+    companies: 0, withAny: 0, conflicts: 0, moved: 0, retried: 0, failed: 0,
+    other: 0, otherWithAny: 0,
+  };
+  const failedCodes = {};
   for (const f of PRIVATE_FIELDS) counts[f] = 0;
   const saved = [];
 
   for (const snap of companies.docs) {
     // Only organizations/{org}/companies/{co}.
-    if (snap.ref.parent.parent?.parent?.id !== "organizations") continue;
+    if (snap.ref.parent.parent?.parent?.id !== "organizations") {
+      // Not moved here; counted (no path, no values) so the dry-run shows it.
+      counts.other++;
+      if (PRIVATE_FIELDS.some((f) => isPresent(snap.get(f)))) counts.otherWithAny++;
+      continue;
+    }
     counts.companies++;
     const data = snap.data();
     const privRef = snap.ref.collection("private").doc("profile");
@@ -143,7 +192,13 @@ async function main() {
       counts.moved++;
     } catch (e) {
       // Changed since we read it: the copy is kept; the next run retries.
-      counts.retried++;
+      // Any other error is a failure, counted by its code only.
+      const r = classifyUpdateError(e);
+      if (r.kind === "retried") counts.retried++;
+      else {
+        counts.failed++;
+        failedCodes[r.code] = (failedCodes[r.code] || 0) + 1;
+      }
     }
   }
 
@@ -152,10 +207,12 @@ async function main() {
     prod: PROD_PROJECTS.has(project),
     mode: args.apply ? "apply" : "dry-run",
     ...counts,
+    failedCodes,
   }));
+  if (counts.failed > 0) process.exitCode = 1;
 }
 
-module.exports = {PRIVATE_FIELDS, planMove};
+module.exports = {PRIVATE_FIELDS, planMove, classifyUpdateError, assertBackupOutsideRepo};
 
 if (require.main === module) {
   main().catch((e) => {

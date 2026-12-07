@@ -3,7 +3,8 @@
 "use strict";
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {PRIVATE_FIELDS, planMove} = require("./tas524-move-private-company-fields");
+const {PRIVATE_FIELDS, planMove, classifyUpdateError, assertBackupOutsideRepo} =
+  require("./tas524-move-private-company-fields");
 
 const old = {
   name: "Fake Co",
@@ -53,4 +54,19 @@ test("empty values are removed but not copied", () => {
   assert.deepEqual(p.toRemove, ["documentUrls", "phone", "email"]);
   assert.deepEqual(p.toCopy, {});
   assert.deepEqual(p.fields, []);
+});
+
+test("only FAILED_PRECONDITION is a retry; other errors are failures (Grok review)", () => {
+  assert.deepEqual(classifyUpdateError({code: 9}), {kind: "retried"});
+  assert.deepEqual(classifyUpdateError({code: "failed-precondition"}), {kind: "retried"});
+  assert.deepEqual(classifyUpdateError({code: 5}), {kind: "failed", code: "5"});
+  assert.deepEqual(classifyUpdateError({code: 7}), {kind: "failed", code: "7"});
+  assert.deepEqual(classifyUpdateError(new Error("x")), {kind: "failed", code: "unknown"});
+});
+
+test("the backup must be outside the repo (Grok review)", () => {
+  assert.throws(() => assertBackupOutsideRepo("/repo/tas524-backup.json", "/repo"), /outside/);
+  assert.throws(() => assertBackupOutsideRepo("/repo/functions/b.json", "/repo"), /outside/);
+  assert.doesNotThrow(() => assertBackupOutsideRepo("/home/me/tas524-backup.json", "/repo"));
+  assert.doesNotThrow(() => assertBackupOutsideRepo("/repo-other/b.json", "/repo"));
 });
