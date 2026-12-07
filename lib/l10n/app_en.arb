@@ -48,7 +48,7 @@
   "@enterPassword": {
     "description": "Password validation error"
   },
-  "nationalIdNumber": "National ID number",
+  "nationalIdNumber": "National ID / Emirates ID",
   "@nationalIdNumber": {
     "description": "Delegate login national ID field label"
   },
@@ -56,7 +56,7 @@
   "@enterNationalId": {
     "description": "Empty national ID validation error"
   },
-  "invalidNationalId": "National ID must be 14 digits",
+  "invalidNationalId": "Enter a 14-digit national ID or a 15-digit Emirates ID starting with 784",
   "@invalidNationalId": {
     "description": "National ID format validation error"
   },
@@ -2201,7 +2201,7 @@
   "staffLabel": "Staff",
   "forgotPasswordQ": "Forgot password?",
   "phoneHelper": "The phone number registered with your company",
-  "nationalIdHelper": "14 digits",
+  "nationalIdHelper": "National ID (14 digits) or Emirates ID (15 digits)",
   "showAction": "Show",
   "hideAction": "Hide",
   "enterPassword2": "Enter your password",

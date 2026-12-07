@@ -774,9 +774,21 @@ class _LoginScreenState extends State<LoginScreen>
           keyboardType: TextInputType.number,
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩۰-۹]')),
-            LengthLimitingTextInputFormatter(14),
+            LengthLimitingTextInputFormatter(delegateIdMaxDigits),
           ],
-          maxLength: 14,
+          maxLength: delegateIdMaxDigits,
+          // Egyptian IDs are 14 digits; only an Emirates ID (784…) is 15,
+          // so the counter shows /14 unless the typed ID starts with 784.
+          buildCounter: (
+            context, {
+            required currentLength,
+            required isFocused,
+            required maxLength,
+          }) =>
+              Text(
+                '$currentLength/${delegateIdDisplayLength(_passwordController.text)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
           textInputAction: TextInputAction.done,
           autocorrect: false,
           enableSuggestions: false,

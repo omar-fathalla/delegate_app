@@ -30,6 +30,7 @@ import 'package:delegate_app/features/admin/domain/repositories/delegate_subscri
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
 
 class AddDelegateFormScreen extends StatefulWidget {
   final Delegate supervisor;
@@ -824,14 +825,14 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       keyboardType: TextInputType.number,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(14),
+        LengthLimitingTextInputFormatter(delegateIdMaxDigits),
       ],
       style: Theme.of(context).textTheme.bodyLarge,
       decoration: _buildM3InputDecoration(
         context: context,
-        labelText: 'الرقم القومي (14 رقم) للباسورد *',
+        labelText: 'الرقم القومي (14) أو الهوية الإماراتية (15) للباسورد *',
         helperText:
-            'يُعتمد الرقم القومي ككلمة مرور افتراضية لتسجيل دخول المندوب',
+            'يُعتمد رقم الهوية ككلمة مرور افتراضية لتسجيل دخول المندوب',
         desktop: desktop,
         prefixIcon: Icon(
           Symbols.credit_card_rounded,
@@ -841,8 +842,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       ),
       validator: (v) {
         if (v == null || v.trim().isEmpty) return 'يرجى إدخال الرقم القومي';
-        if (v.trim().length != 14)
-          return 'الرقم القومي يجب أن يتكون من 14 رقماً';
+        if (!isValidDelegateId(v)) {
+          return 'الرقم القومي 14 رقماً، أو الهوية الإماراتية 15 رقماً تبدأ بـ 784';
+        }
         return null;
       },
     );
