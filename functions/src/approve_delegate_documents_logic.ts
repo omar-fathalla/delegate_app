@@ -125,6 +125,9 @@ export function checkRequestState(requestId: string, req: Record<string, unknown
   if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
   if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
+  // TAS-749: the delegate's last copy was deleted (onDelegateLinkDeleted);
+  // approving would bring a deleted delegate back.
+  if (req.delegateDeletedAt != null) return {ok: false, reason: "delegate_deleted"};
   const method = str(req.paymentMethod);
   const pay = str(req.paymentStatus);
   if (ty === "new_delegate" && method === "paymob"
@@ -520,6 +523,7 @@ export function reasonMessage(reason: string): string {
       return "اشتراك المندوب في إحدى السلاسل مسجّل على طلب آخر. يعتمده السوبر أدمن.";
     case "delegate_active_other_request": return "المندوب نشط بالفعل في إحدى السلاسل من طلب آخر.";
     case "delegate_marked_for_delete": return "سجل المندوب عليه طلب حذف.";
+    case "delegate_deleted": return "المندوب اتحذف قبل اعتماد الطلب، فمايتعتمدش. لو كان دافع، الطلب محتاج قرار استرداد.";
     case "delegate_out_of_scope": return "سجل المندوب لا يخص شركة أو سلسلة هذا الطلب.";
     case "too_many_documents": return "عدد مستندات المندوب أكبر من المسموح.";
     case "document_url_mismatch": return "أحد المستندات قيد المراجعة لا يطابق ملفات الطلب.";

@@ -48,6 +48,7 @@ export const AUTO_APPROVE_REASONS: Record<string, string> = {
   no_company: "الطلب بدون شركة.",
   company_not_in_chain: "الشركة غير مسجلة في إحدى السلاسل.",
   setup_failed: "تعذر تجهيز سجلات المندوب في السلاسل.",
+  delegate_deleted: "المندوب اتحذف قبل الاعتماد، والطلب محتاج قرار استرداد.",
 };
 
 export function autoApproveReasonText(reason: string): string {
