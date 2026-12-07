@@ -1266,7 +1266,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'طلب تجديد (${request.items.length} مندوب) • ${request.paymentStatusLabel} • يُعتمد تلقائياً بعد الدفع',
+                                request.renewalCardHeadline,
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       fontWeight: FontWeight.bold,
