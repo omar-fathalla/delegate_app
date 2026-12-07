@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:delegate_app/features/auth/presentation/go_role_home.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/data/models/task_model.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/task_details_screen.dart';
@@ -143,7 +144,8 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
     }
     // TAS-527: opened from a push (`appRouter.go`) the stack holds only this
     // page, so there is no back arrow and Android back closes the app. Offer
-    // «back to home» and send system back to `/` instead.
+    // «back to home» and send system back home instead. TAS-564: the role
+    // home, not `/`, so a session without «remember me» stays signed in.
     final isRoot =
         !(GoRouter.maybeOf(context)?.canPop() ??
             Navigator.of(context).canPop());
@@ -153,7 +155,7 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
             padding: const EdgeInsets.only(top: 8),
             child: TextButton.icon(
               key: const Key('task_loader_home'),
-              onPressed: () => context.go('/'),
+              onPressed: () => goRoleHome(context),
               icon: const Icon(Symbols.home_rounded),
               label: Text(l10n.backToHome),
             ),
@@ -203,7 +205,7 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) context.go('/');
+        if (!didPop) goRoleHome(context);
       },
       child: scaffold,
     );

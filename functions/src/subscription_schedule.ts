@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
 import {sweepPaymobAutoApprovals} from "./paymob_auto_approve";
+import {finishUnfinishedCompanyDeductions} from "./company_deduction";
 import * as functions from "firebase-functions/v1";
 import {
   runSubscriptionSuspension,
@@ -113,6 +114,9 @@ export const reconcileSubscriptionPaymentsScheduled = functions
     const res = await expireAbandonedRenewals(admin.firestore(), new Date());
     // TAS-586: finish Paymob auto-approvals a crash or a late orgCompanyCheck left behind.
     const auto = await sweepPaymobAutoApprovals(admin.firestore(), new Date());
-    console.log(JSON.stringify({event: "reconcile_subscription_payments", ...res, autoApprove: auto}));
+    // TAS-711 (Grok point 1): finish company_deduction approvals whose apply crashed.
+    const companyDeduction = await finishUnfinishedCompanyDeductions(admin.firestore(), new Date());
+    console.log(JSON.stringify({event: "reconcile_subscription_payments", ...res, autoApprove: auto,
+      companyDeductionFinished: companyDeduction}));
     return null;
   });

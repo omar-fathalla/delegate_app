@@ -14,6 +14,7 @@ import '../../domain/entities/delegate_tracking_session.dart';
 import '../../domain/entities/tracking_breadcrumb.dart';
 import '../models/tracking_breadcrumb_model.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
+import '../../domain/utils/shift_closed_on_server.dart';
 
 /// TAS-82: breadcrumbs are fetched newest-first (so `limit` keeps the most
 /// recent points) and drawn oldest-first; this flips a newest-first page.
@@ -288,44 +289,141 @@ class DelegateTrackingService {
     int? batteryLevel,
     bool? isMoving,
     bool isMocked = false,
+    DateTime? shiftCheckInTime,
+    bool requireOpenShift = false,
   }) async {
+    final ref = _trackingCollection.doc(delegateId);
+
+    // First read: from the cache when offline. Gives the distance for the
+    // breadcrumb, which is saved whatever happens to the status write.
+    final DelegateTrackingSessionModel cached;
     try {
-      final doc = await _trackingCollection.doc(delegateId).get();
+      final doc = await ref.get();
       if (!doc.exists) return;
+      cached = DelegateTrackingSessionModel.fromFirestore(doc);
+    } catch (e) {
+      debugPrint('Error updating location and checking geofence: $e');
+      return;
+    }
+    // TAS-714: a request from outside the delegate's shift (the supervisor's
+    // refresh button) never writes over a checked-out session.
+    if (requireOpenShift && cached.currentStatus == TrackingStatus.checkedOut) {
+      return;
+    }
+    final cachedDistance = Geolocator.distanceBetween(
+      currentLat,
+      currentLng,
+      cached.branchLat,
+      cached.branchLng,
+    );
 
-      final session = DelegateTrackingSessionModel.fromFirestore(doc);
-
-      // رصد مكافحة برامج الـ Fake GPS والمواقع الوهمية
-      if (isMocked && !session.isMockLocationDetected) {
-        await _trackingCollection.doc(delegateId).update({
-          'isMockLocationDetected': true,
-          'mockDetectedAt': FieldValue.serverTimestamp(),
-        });
-
-        await _sendGeofenceNotification(
-          title: '🚨 تحذير أمني: رصد موقع وهمي (Mock Location)',
-          body:
-              'تم رصد استخدام برنامج تزييف موقع (Fake GPS) بواسطة المندوب ${session.delegateName} في فرع (${BranchDisplayCache.instance.displayName(session.branchName)}).',
-          type: 'mock_location_alert',
+    // TAS-714: the status is read again and written in one transaction, so
+    // a check-out that lands between the two reads is never overwritten.
+    // A transaction needs the server: offline it fails, the status waits
+    // for the first online point, and no alert is sent.
+    _PointStatusWrite? written;
+    try {
+      await debugBeforeStatusTransaction?.call();
+      // A short timeout: on a weak network the point's breadcrumb waits for
+      // this, and the next point comes about 25 seconds later.
+      written = await _firestore.runTransaction((tx) async {
+        final fresh = await tx.get(ref);
+        final data = fresh.data();
+        if (!fresh.exists || data == null) return null;
+        final session = DelegateTrackingSessionModel.fromFirestore(fresh);
+        // TAS-714: the supervisor's refresh has no shift of its own, and a
+        // checked-out session gets neither a status nor a breadcrumb.
+        if (requireOpenShift &&
+            session.currentStatus == TrackingStatus.checkedOut) {
+          return _PointStatusWrite.shiftClosed(trackingEnabled: false);
+        }
+        // TAS-714: this shift is already checked out on the server, so the
+        // point was taken before the check-out and arrived after it. It is
+        // still kept as a breadcrumb unless tracking is turned off.
+        if (shiftClosedOnServer(data, shiftCheckInTime)) {
+          return _PointStatusWrite.shiftClosed(
+            trackingEnabled: session.isTrackingEnabled,
+          );
+        }
+        final write = _statusWriteFor(
           session: session,
-          breachDistance: 0,
+          currentLat: currentLat,
+          currentLng: currentLng,
+          speed: speed,
+          batteryLevel: batteryLevel,
+          isMoving: isMoving,
+          isMocked: isMocked,
         );
+        tx.update(ref, write.fields);
+        return write;
+      }, timeout: statusTransactionTimeout);
+    } catch (e) {
+      debugPrint('Tracking status not written (offline or contended): $e');
+    }
 
-        await _addAuditLog(session, {
-          'action': 'mock_location_detected_during_tracking',
-          'type': 'security_violation',
-          'delegateName': session.delegateName,
-          'delegatePhone': session.delegatePhone,
-          'branchName': session.branchName,
-          'latitude': currentLat,
-          'longitude': currentLng,
-          'timestamp': FieldValue.serverTimestamp(),
-          'createdAt': DateTime.now().toIso8601String(),
-        });
-      }
+    // Alerts and audit logs only after the transaction committed: its
+    // handler can run up to five times.
+    if (written != null && !written.shiftClosed) {
+      await _sendAlertsFor(written, currentLat, currentLng);
+    }
 
-      if (!session.isTrackingEnabled) {
-        await _trackingCollection.doc(delegateId).update({
+    // The status-only path (tracking turned off) never kept breadcrumbs.
+    final trackingEnabled = written?.trackingEnabled ?? cached.isTrackingEnabled;
+    if (!trackingEnabled) return;
+
+    // تسجيل نقطة مسار في سجل التحركات (Breadcrumb trail)
+    // TAS-714: its own try, and `add` is kept offline and sent later.
+    try {
+      await ref.collection('breadcrumbs').add({
+        'latitude': currentLat,
+        'longitude': currentLng,
+        'timestamp': FieldValue.serverTimestamp(),
+        'speed': speed ?? 0.0,
+        'batteryLevel': ?batteryLevel,
+        'distanceMeters': written?.distance ?? cachedDistance,
+        'isInside': written?.isInside ??
+            cachedDistance <= cached.geofenceRadius + 50.0,
+        // TAS-364: the phone's own flag on every point (real detection: TAS-372).
+        if (isMocked) 'isMocked': true,
+      });
+    } catch (err) {
+      debugPrint('Error recording breadcrumb: $err');
+    }
+  }
+
+  /// TAS-714: test hook, runs right before the status transaction (to
+  /// write a check-out in between, or to throw like an offline phone).
+  @visibleForTesting
+  Future<void> Function()? debugBeforeStatusTransaction;
+
+  /// TAS-714: how long a point waits for its status transaction.
+  static const statusTransactionTimeout = Duration(seconds: 10);
+
+  /// The status fields for one point and the alerts they call for, from
+  /// the session read inside the transaction. Writes nothing itself.
+  _PointStatusWrite _statusWriteFor({
+    required DelegateTrackingSessionModel session,
+    required double currentLat,
+    required double currentLng,
+    double? speed,
+    int? batteryLevel,
+    bool? isMoving,
+    required bool isMocked,
+  }) {
+    // رصد مكافحة برامج الـ Fake GPS والمواقع الوهمية
+    final mockAlert = isMocked && !session.isMockLocationDetected;
+    final Map<String, dynamic> mockFields = {
+      if (mockAlert) 'isMockLocationDetected': true,
+      if (mockAlert) 'mockDetectedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (!session.isTrackingEnabled) {
+      return _PointStatusWrite(
+        session: session,
+        trackingEnabled: false,
+        mockAlert: mockAlert,
+        fields: {
+          ...mockFields,
           'lastLatitude': currentLat,
           'lastLongitude': currentLng,
           'speed': ?speed,
@@ -333,39 +431,49 @@ class DelegateTrackingService {
           'isMoving': ?isMoving,
           'lastUpdated': FieldValue.serverTimestamp(),
           'isOnline': true,
-        });
-        return;
-      }
-
-      final distance = Geolocator.distanceBetween(
-        currentLat,
-        currentLng,
-        session.branchLat,
-        session.branchLng,
+        },
       );
+    }
 
-      final allowedThreshold = session.geofenceRadius + 50.0;
-      final bool isNowInside = distance <= allowedThreshold;
+    final distance = Geolocator.distanceBetween(
+      currentLat,
+      currentLng,
+      session.branchLat,
+      session.branchLng,
+    );
 
-      final bool wasOutside = session.currentStatus == TrackingStatus.outsideZone;
+    final allowedThreshold = session.geofenceRadius + 50.0;
+    final bool isNowInside = distance <= allowedThreshold;
 
-      final now = DateTime.now();
-      final timeStr = DateFormat('hh:mm a', 'ar').format(now);
+    final bool wasOutside = session.currentStatus == TrackingStatus.outsideZone;
 
-      // سيناريو 1: خارج النطاق مع فترة سماح ذكية 3 دقائق لمنع الإنذارات المزعجة
-      if (!isNowInside) {
-        DateTime firstExit = session.firstExitedAt ?? now;
-        final bool isFirstRecordedExit = session.firstExitedAt == null;
-        final elapsedSeconds = now.difference(firstExit).inSeconds;
+    final now = DateTime.now();
+    final timeStr = DateFormat('hh:mm a', 'ar').format(now);
 
-        final bool gracePeriodExceeded = elapsedSeconds >= 180; // 3 دقائق
-        final bool shouldNotifyBreach = gracePeriodExceeded &&
-            (session.lastBreachAt == null ||
-                now.difference(session.lastBreachAt!).inMinutes >= 15);
+    // سيناريو 1: خارج النطاق مع فترة سماح ذكية 3 دقائق لمنع الإنذارات المزعجة
+    if (!isNowInside) {
+      DateTime firstExit = session.firstExitedAt ?? now;
+      final bool isFirstRecordedExit = session.firstExitedAt == null;
+      final elapsedSeconds = now.difference(firstExit).inSeconds;
 
-        final breachMeters = (distance - session.geofenceRadius).toInt();
+      final bool gracePeriodExceeded = elapsedSeconds >= 180; // 3 دقائق
+      final bool shouldNotifyBreach = gracePeriodExceeded &&
+          (session.lastBreachAt == null ||
+              now.difference(session.lastBreachAt!).inMinutes >= 15);
 
-        await _trackingCollection.doc(delegateId).update({
+      final breachMeters = (distance - session.geofenceRadius).toInt();
+
+      return _PointStatusWrite(
+        session: session,
+        mockAlert: mockAlert,
+        distance: distance,
+        isInside: false,
+        breach: shouldNotifyBreach,
+        breachMeters: breachMeters,
+        elapsedSeconds: elapsedSeconds,
+        timeStr: timeStr,
+        fields: {
+          ...mockFields,
           'currentStatus': 'outside',
           'currentDistanceMeters': distance,
           'lastLatitude': currentLat,
@@ -377,41 +485,21 @@ class DelegateTrackingService {
           if (isFirstRecordedExit) 'firstExitedAt': FieldValue.serverTimestamp(),
           if (shouldNotifyBreach) 'lastBreachAt': FieldValue.serverTimestamp(),
           'isOnline': true,
-        });
-
-        // إرسال الإشعار فقط إذا استمر الخروج وتجاوز فترة السماح (3 دقائق)
-        if (shouldNotifyBreach) {
-          await _sendGeofenceNotification(
-            title: '⚠️ تنبيه خروج مؤكد عن نطاق الفرع',
-            body:
-                'المندوب ${session.delegateName} تجاوز نطاق فرع (${BranchDisplayCache.instance.displayName(session.branchName)}) بـ $breachMeters متر ومستمر خارج النطاق منذ $timeStr.',
-            type: 'geofence_breach',
-            session: session,
-            breachDistance: breachMeters,
-          );
-
-          await _addAuditLog(session, {
-            'action': 'confirmed_geofence_breach_after_grace',
-            'type': 'geofence_violation',
-            'delegateName': session.delegateName,
-            'delegatePhone': session.delegatePhone,
-            'branchName': session.branchName,
-            'geofenceRadius': session.geofenceRadius,
-            'breachDistanceMeters': breachMeters,
-            'totalDistanceMeters': distance,
-            'latitude': currentLat,
-            'longitude': currentLng,
-            'gracePeriodSeconds': elapsedSeconds,
-            'timestamp': FieldValue.serverTimestamp(),
-            'timeString': timeStr,
-          });
-        }
-      }
-      // سيناريو 2: عودة المندوب لنطاق الفرع (إلغاء فترة السماح والإنذار)
-      else if (isNowInside && (wasOutside || session.firstExitedAt != null)) {
-        final bool hadConfirmedBreach = session.lastBreachAt != null && wasOutside;
-
-        await _trackingCollection.doc(delegateId).update({
+        },
+      );
+    }
+    // سيناريو 2: عودة المندوب لنطاق الفرع (إلغاء فترة السماح والإنذار)
+    if (wasOutside || session.firstExitedAt != null) {
+      final bool hadConfirmedBreach = session.lastBreachAt != null && wasOutside;
+      return _PointStatusWrite(
+        session: session,
+        mockAlert: mockAlert,
+        distance: distance,
+        isInside: true,
+        returned: hadConfirmedBreach,
+        timeStr: timeStr,
+        fields: {
+          ...mockFields,
           'currentStatus': 'inside',
           'currentDistanceMeters': distance,
           'lastLatitude': currentLat,
@@ -422,55 +510,96 @@ class DelegateTrackingService {
           'lastUpdated': FieldValue.serverTimestamp(),
           'firstExitedAt': FieldValue.delete(),
           'isOnline': true,
-        });
+        },
+      );
+    }
+    // سيناريو 3: التحديث العادي وهو داخل النطاق
+    return _PointStatusWrite(
+      session: session,
+      mockAlert: mockAlert,
+      distance: distance,
+      isInside: true,
+      fields: {
+        ...mockFields,
+        'currentDistanceMeters': distance,
+        'lastLatitude': currentLat,
+        'lastLongitude': currentLng,
+        'speed': ?speed,
+        'batteryLevel': ?batteryLevel,
+        'isMoving': ?isMoving,
+        'lastUpdated': FieldValue.serverTimestamp(),
+        'isOnline': true,
+        'currentStatus': 'inside',
+      },
+    );
+  }
 
-        if (hadConfirmedBreach) {
-          await _sendGeofenceNotification(
-            title: '🟢 عودة المندوب لنطاق الفرع',
-            body:
-                'عاد المندوب ${session.delegateName} إلى داخل نطاق فرع (${BranchDisplayCache.instance.displayName(session.branchName)}) في تمام الساعة $timeStr.',
-            type: 'geofence_return',
-            session: session,
-            breachDistance: 0,
-          );
-        }
-      }
-      // سيناريو 3: التحديث العادي وهو داخل النطاق
-      else {
-        await _trackingCollection.doc(delegateId).update({
-          'currentDistanceMeters': distance,
-          'lastLatitude': currentLat,
-          'lastLongitude': currentLng,
-          'speed': ?speed,
-          'batteryLevel': ?batteryLevel,
-          'isMoving': ?isMoving,
-          'lastUpdated': FieldValue.serverTimestamp(),
-          'isOnline': true,
-          'currentStatus': 'inside',
-        });
-      }
+  Future<void> _sendAlertsFor(
+    _PointStatusWrite w,
+    double currentLat,
+    double currentLng,
+  ) async {
+    final session = w.session!;
+    if (w.mockAlert) {
+      await _sendGeofenceNotification(
+        title: '🚨 تحذير أمني: رصد موقع وهمي (Mock Location)',
+        body:
+            'تم رصد استخدام برنامج تزييف موقع (Fake GPS) بواسطة المندوب ${session.delegateName} في فرع (${BranchDisplayCache.instance.displayName(session.branchName)}).',
+        type: 'mock_location_alert',
+        session: session,
+        breachDistance: 0,
+      );
 
-      // تسجيل نقطة مسار في سجل التحركات (Breadcrumb trail)
-      try {
-        await _trackingCollection
-            .doc(delegateId)
-            .collection('breadcrumbs')
-            .add({
-          'latitude': currentLat,
-          'longitude': currentLng,
-          'timestamp': FieldValue.serverTimestamp(),
-          'speed': speed ?? 0.0,
-          'batteryLevel': ?batteryLevel,
-          'distanceMeters': distance,
-          'isInside': isNowInside,
-          // TAS-364: the phone's own flag on every point (real detection: TAS-372).
-          if (isMocked) 'isMocked': true,
-        });
-      } catch (err) {
-        debugPrint('Error recording breadcrumb: $err');
-      }
-    } catch (e) {
-      debugPrint('Error updating location and checking geofence: $e');
+      await _addAuditLog(session, {
+        'action': 'mock_location_detected_during_tracking',
+        'type': 'security_violation',
+        'delegateName': session.delegateName,
+        'delegatePhone': session.delegatePhone,
+        'branchName': session.branchName,
+        'latitude': currentLat,
+        'longitude': currentLng,
+        'timestamp': FieldValue.serverTimestamp(),
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    }
+
+    // إرسال الإشعار فقط إذا استمر الخروج وتجاوز فترة السماح (3 دقائق)
+    if (w.breach) {
+      await _sendGeofenceNotification(
+        title: '⚠️ تنبيه خروج مؤكد عن نطاق الفرع',
+        body:
+            'المندوب ${session.delegateName} تجاوز نطاق فرع (${BranchDisplayCache.instance.displayName(session.branchName)}) بـ ${w.breachMeters} متر ومستمر خارج النطاق منذ ${w.timeStr}.',
+        type: 'geofence_breach',
+        session: session,
+        breachDistance: w.breachMeters,
+      );
+
+      await _addAuditLog(session, {
+        'action': 'confirmed_geofence_breach_after_grace',
+        'type': 'geofence_violation',
+        'delegateName': session.delegateName,
+        'delegatePhone': session.delegatePhone,
+        'branchName': session.branchName,
+        'geofenceRadius': session.geofenceRadius,
+        'breachDistanceMeters': w.breachMeters,
+        'totalDistanceMeters': w.distance,
+        'latitude': currentLat,
+        'longitude': currentLng,
+        'gracePeriodSeconds': w.elapsedSeconds,
+        'timestamp': FieldValue.serverTimestamp(),
+        'timeString': w.timeStr,
+      });
+    }
+
+    if (w.returned) {
+      await _sendGeofenceNotification(
+        title: '🟢 عودة المندوب لنطاق الفرع',
+        body:
+            'عاد المندوب ${session.delegateName} إلى داخل نطاق فرع (${BranchDisplayCache.instance.displayName(session.branchName)}) في تمام الساعة ${w.timeStr}.',
+        type: 'geofence_return',
+        session: session,
+        breachDistance: 0,
+      );
     }
   }
 
@@ -1034,4 +1163,48 @@ String storedPhotoPath(Map<String, dynamic> data) {
     }
   }
   return '';
+}
+
+/// TAS-714: what one point's status transaction wrote, and the alerts it
+/// calls for once it has committed.
+class _PointStatusWrite {
+  _PointStatusWrite({
+    required DelegateTrackingSessionModel this.session,
+    required this.fields,
+    this.trackingEnabled = true,
+    this.mockAlert = false,
+    this.distance,
+    this.isInside,
+    this.breach = false,
+    this.breachMeters = 0,
+    this.elapsedSeconds = 0,
+    this.returned = false,
+    this.timeStr = '',
+  }) : shiftClosed = false;
+
+  _PointStatusWrite.shiftClosed({required this.trackingEnabled})
+      : session = null,
+        fields = const {},
+        mockAlert = false,
+        distance = null,
+        isInside = null,
+        breach = false,
+        breachMeters = 0,
+        elapsedSeconds = 0,
+        returned = false,
+        timeStr = '',
+        shiftClosed = true;
+
+  final DelegateTrackingSessionModel? session;
+  final Map<String, dynamic> fields;
+  final bool shiftClosed;
+  final bool trackingEnabled;
+  final bool mockAlert;
+  final double? distance;
+  final bool? isInside;
+  final bool breach;
+  final int breachMeters;
+  final int elapsedSeconds;
+  final bool returned;
+  final String timeStr;
 }

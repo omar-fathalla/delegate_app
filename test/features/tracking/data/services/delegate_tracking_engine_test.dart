@@ -169,6 +169,26 @@ void main() {
     );
   });
 
+  test('TAS-714: a doc without a usable checkInTime decides nothing', () {
+    final checkIn = DateTime.utc(2026, 12, 6, 9);
+    final out = Timestamp.fromDate(checkIn.add(const Duration(hours: 8)));
+    expect(
+      DelegateTrackingEngine.shiftClosedOnServer(
+        {'currentStatus': 'checked_out', 'checkOutTime': out},
+        checkIn,
+      ),
+      isFalse,
+    );
+    expect(
+      DelegateTrackingEngine.shiftClosedOnServer({
+        'currentStatus': 'checked_out',
+        'checkOutTime': out,
+        'checkInTime': '2026-12-06T09:00:00Z',
+      }, checkIn),
+      isFalse,
+    );
+  });
+
   group('TAS-710: the server check-out stops a running session', () {
     final checkIn = DateTime.utc(2026, 12, 6, 9);
 

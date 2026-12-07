@@ -1223,7 +1223,8 @@ service cloud.firestore {
       // the Admin SDK (approveDelegateDocuments, callables).
       let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
       return idClientLock
-        && ((!stCh && !actCh) || (globalStaff && (stCh || actCh)))
+        && ((!stCh && !actCh) || (globalStaff && (stCh || actCh))
+          || (!actCh && orgAdminStatusFlipOk(r)))
         && (!stCh || !(r in techRoleList()) || techStatusMoveOk(
           delegateStatusLower(resource.data.get('status', '')),
           delegateStatusLower(request.resource.data.get('status', ''))));
@@ -1240,6 +1241,43 @@ service cloud.firestore {
       return s0 == s1 ? true : s0 in ['pending', ''] ? s1 == 'rejected'
         : (s0 == 'rejected' ? false
           : (s1 != 'active' || s0 in ['suspended', 'inactive']));
+    }
+
+    // TAS-680 (user decision 2026-12-01): the chain admin suspends and
+    // re-activates delegates of its own chain (scope: staffManagesDelegate,
+    // users.organizationUID in the path's orgId), with exactly the HR web's
+    // writes (suspendDelegateDirectly$ / activateDelegateDirectly$).
+    // active -> suspended ('suspend'), suspended -> active ('activate') only.
+    // Grok review: an allow-list of admin suspension reasons, so any money
+    // suspension (subscription_expired, billing_cycle_reset, any spelling)
+    // stays with payment / global staff (TAS-441); holds other than
+    // admin_suspend block too.
+    function orgAdminStatusFlipOk(r) {
+      let st0 = delegateStatusLower(resource.data.get('status', ''));
+      let st1 = request.resource.data.get('status', '');
+      let why1 = request.resource.data.get('statusReason', '');
+      let why0 = resource.data.get('statusReason', '');
+      let holds = resource.data.get('holds', {});
+      return r in orgAdminRoleList()
+        && changedKeys().hasOnly(['status', 'statusReason', 'latestRequestId', 'pendingAction',
+          'updatedAt', 'updatedBy'])
+        && ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
+          || (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
+            && ((why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
+              && (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))
+              // User decision 2026-12-01: the free base chain (fathalla
+              // market, config/subscriptions.freeChainOrgUids) is never paid:
+              // its admin re-activates after the web's billing-cycle reset.
+              // Never a subscription_expired suspension, in any chain.
+              || (why0 == 'billing_cycle_reset'
+                && (!(holds is map) || holds.keys().hasOnly(['admin_suspend', 'billing_cycle_reset']))
+                && freeChainOrg(resource.data.get('organizationUID', ''))))));
+    }
+
+    function freeChainOrg(org) {
+      let cfg = /databases/$(database)/documents/config/subscriptions;
+      return org is string && org != '' && exists(cfg)
+        && org in get(cfg).data.get('freeChainOrgUids', []);
     }
 
 
@@ -1402,8 +1440,17 @@ service cloud.firestore {
         allow create, update, delete: if staffToken() && companyDocWriteOk(orgId, compId);
 
         match /admins/{adminId} {
+          // TAS-523: the supervisor's name and phone stay inside the company.
+          // Not every user of the chain: only global staff, this chain's
+          // admin, this company's staff, a delegate of this company (claims
+          // cover a delegate in several companies / chains) and the admin.
+          // Chain-wide marketing is denied (nothing reads admins for it).
           allow read: if signedIn() && (
-            isGlobalStaff() || callerOrg() == orgId || request.auth.uid == adminId
+            request.auth.uid == adminId
+            || (delegateInCompany(compId) && delegateInOrg(orgId))
+            || isGlobalStaff()
+            || (callerOrg() == orgId && (isOrgAdmin()
+              || (isCompanyScopedStaff() && callerCompany() == compId)))
           );
           allow create, update, delete: if isSuperAdmin()
             || (isOrgAdmin() && callerOrg() == orgId)
@@ -1866,14 +1913,15 @@ service cloud.firestore {
               .hasAny(['imagePath', 'imagePaths'])
             || incomingTaskImageOk();
         }
-        // TAS-52: the task must also be in one of the delegate's companies,
-        // not just the chain.
+        // TAS-497: a delegate moves only a task assigned to it (uid or
+        // delegateId claim) or one it sent. A shared task («الكل» and the
+        // marketing lists) is never a target: each recipient writes its own
+        // completions/{uid} (TAS-368), so one delegate cannot close it for
+        // everyone. Needs the TAS-368 app in the stores and min_app_version
+        // raised first (v1.14.2 writes the shared doc).
         function taskDelegateTarget() {
           return delegateInOrg(orgId) && (
             ownsDelegateId(resource.data.assignedTo)
-            || ((resource.data.get('companyId', '') == claimString('companyId')
-                || claimListHas('companyIds', resource.data.get('companyId', '')))
-              && resource.data.assignedTo in ['all', 'all_marketing_promotion', 'all_branch_marketing'])
             || ownsDelegateId(resource.data.createdBy)
           );
         }
@@ -3575,6 +3623,10 @@ service cloud.firestore {
           && incoming.get('paymentError', null) == before.get('paymentError', null)
           && incoming.get('needsReview', false) == before.get('needsReview', false)
           && incoming.get('quotedAt', null) == before.get('quotedAt', null)
+          // TAS-711: the payment method is chosen once, at create. A client
+          // cannot turn a Paymob request into «يخصم من الشركة» or back.
+          && (resource == null
+            || incoming.get('paymentMethod', '') == before.get('paymentMethod', ''))
           && (!wasPaid || !incoming.diff(before).affectedKeys().hasAny([
             'paymentStatus', 'paymob', 'paidAt', 'amountPaid', 'amountDue',
             'coveredDelegateUids', 'items', 'periodCode', 'requestType', 'applyState',
@@ -3618,6 +3670,8 @@ service cloud.firestore {
       // Staff may not approve a Paymob new_delegate or renewal whose
       // subscription is unpaid (F14). paid / waived / not_required are settled.
       // Legacy docs (no paymentMethod) stay approvable.
+      // TAS-711: «يخصم من الشركة» (company_deduction) too: only the
+      // approveCompanyDeductionRequest callable (Admin SDK) marks it paid.
       function newDelegateApprovalPaymentOk() {
         let incoming = request.resource.data;
         let before = resource == null ? {} : resource.data;
@@ -3627,7 +3681,7 @@ service cloud.firestore {
         let pay = incoming.get('paymentStatus', before.get('paymentStatus', ''));
         return st != 'approved'
           || (ty != 'new_delegate' && ty != 'renewal')
-          || method != 'paymob'
+          || !(method in ['paymob', 'company_deduction'])
           || pay == 'paid'
           || pay == 'waived'
           || pay == 'not_required';
@@ -4206,6 +4260,18 @@ service cloud.firestore {
     // applyVerifiedSubscriptionPayment. Clients cannot read or write them.
     match /subscription_coverage/{id} {
       allow read, write: if false;
+    }
+
+    // TAS-711: the company balance for «يخصم من الشركة», with its entries
+    // and «تم التحصيل» settlements. Super admin reads; written only by the
+    // Admin SDK (approveCompanyDeductionRequest / settleCompanyBalance).
+    match /company_billing/{companyId} {
+      allow read: if isSuperAdmin();
+      allow create, update, delete: if false;
+      match /{sub}/{docId} {
+        allow read: if isSuperAdmin();
+        allow create, update, delete: if false;
+      }
     }
 
     // Superseded Paymob captures (non-current checkout attempt). Admin SDK only.
