@@ -1328,7 +1328,45 @@ service cloud.firestore {
       // approval batches (techSignup skips this helper) or Admin SDK.
       let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
       return idClientLock
-        && ((!stCh && !actCh) || (globalStaff && (stCh || actCh)));
+        && ((!stCh && !actCh) || (globalStaff && (stCh || actCh))
+          || (!actCh && orgAdminStatusFlipOk(r)));
+    }
+
+    // TAS-680 (user decision 2026-12-01): the chain admin suspends and
+    // re-activates delegates of its own chain (scope: staffManagesDelegate,
+    // users.organizationUID in the path's orgId), with exactly the HR web's
+    // writes (suspendDelegateDirectly$ / activateDelegateDirectly$).
+    // active -> suspended ('suspend'), suspended -> active ('activate') only.
+    // Grok review: an allow-list of admin suspension reasons, so any money
+    // suspension (subscription_expired, billing_cycle_reset, any spelling)
+    // stays with payment / global staff (TAS-441); holds other than
+    // admin_suspend block too.
+    function orgAdminStatusFlipOk(r) {
+      let st0 = delegateStatusLower(resource.data.get('status', ''));
+      let st1 = request.resource.data.get('status', '');
+      let why1 = request.resource.data.get('statusReason', '');
+      let why0 = resource.data.get('statusReason', '');
+      let holds = resource.data.get('holds', {});
+      return r in orgAdminRoleList()
+        && changedKeys().hasOnly(['status', 'statusReason', 'latestRequestId', 'pendingAction',
+          'updatedAt', 'updatedBy'])
+        && ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
+          || (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
+            && ((why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
+              && (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))
+              // User decision 2026-12-01: the free base chain (fathalla
+              // market, config/subscriptions.freeChainOrgUids) is never paid:
+              // its admin re-activates after the web's billing-cycle reset.
+              // Never a subscription_expired suspension, in any chain.
+              || (why0 == 'billing_cycle_reset'
+                && (!(holds is map) || holds.keys().hasOnly(['admin_suspend', 'billing_cycle_reset']))
+                && freeChainOrg(resource.data.get('organizationUID', ''))))));
+    }
+
+    function freeChainOrg(org) {
+      let cfg = /databases/$(database)/documents/config/subscriptions;
+      return org is string && org != '' && exists(cfg)
+        && org in get(cfg).data.get('freeChainOrgUids', []);
     }
 
 
