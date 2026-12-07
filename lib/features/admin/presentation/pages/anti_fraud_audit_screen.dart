@@ -21,6 +21,20 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.d
 import 'package:delegate_app/features/penalties/presentation/pages/admin_create_penalty_page.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+/// TAS-732: types written to `security_audit_logs` by a supervisor's own
+/// action (pausing / resuming tracking, clearing the fake-GPS flag). They
+/// are a trail of staff actions, not fraud attempts.
+const staffActionAuditTypes = {
+  'geofence_tracking_toggle',
+  'geofence_tracking_bulk_toggle',
+  'mock_location_review',
+};
+
+/// TAS-732: true for an audit entry that records a staff action, which the
+/// fraud log neither lists nor counts.
+bool isStaffActionAuditLog(Map<String, dynamic> log) =>
+    staffActionAuditTypes.contains((log['type'] ?? '').toString());
+
 class _CompanyContact {
   final String name;
   final String phone;
@@ -1384,6 +1398,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             return orgId.isNotEmpty && orgId != widget.delegate.organizationUID;
           });
         }
+        // TAS-732: staff actions share the collection; they are not fraud
+        // attempts, so they are neither listed nor counted here.
+        allLogs.removeWhere(isStaffActionAuditLog);
 
         // 2. Sort by timestamp descending in memory (0ms)
         allLogs.sort((a, b) {

@@ -239,6 +239,31 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('TAS-732: tracking toggles are not listed as fraud', (t) async {
+      _desktop(t);
+      final db = await _auditDb();
+      final now = Timestamp.fromDate(DateTime(2026, 11, 20, 10));
+      for (final type in [
+        'geofence_tracking_toggle',
+        'geofence_tracking_bulk_toggle',
+        'mock_location_review',
+      ]) {
+        await db.collection('security_audit_logs').add({
+          'type': type,
+          'companyUID': _company,
+          'delegateId': 'd9',
+          'delegateName': 'إجراء مشرف $type',
+          'supervisorId': 'seed-fake-hr',
+          'timestamp': now,
+        });
+      }
+      await _pumpAudit(t, db, hrWebLayout: true);
+
+      expect(find.textContaining('أحمد سالم'), findsWidgets);
+      expect(find.textContaining('محمود فؤاد'), findsWidgets);
+      expect(find.textContaining('إجراء مشرف'), findsNothing);
+    });
+
     testWidgets('admin layout keeps the section switcher', (t) async {
       _desktop(t);
       await _pumpAudit(t, await _auditDb(), hrWebLayout: false);

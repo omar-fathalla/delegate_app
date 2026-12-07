@@ -204,7 +204,8 @@ class DelegateTrackingService {
         'action': enabled ? 'enable_delegate_tracking' : 'disable_delegate_tracking',
         'type': 'geofence_tracking_toggle',
         'delegateId': delegateId,
-        'supervisorId': supervisorId,
+        // TAS-732: the rules require the signed-in user here.
+        'supervisorId': _signedInUid() ?? supervisorId,
         'supervisorName': supervisorName,
         'enabled': enabled,
         ...trackingAuditScope(scopeCompanyUID, scopeOrganizationUID),
@@ -298,7 +299,8 @@ class DelegateTrackingService {
         'action': enabled ? 'bulk_enable_delegate_tracking' : 'bulk_disable_delegate_tracking',
         'type': 'geofence_tracking_bulk_toggle',
         'delegateCount': delegateIds.length,
-        'supervisorId': supervisorId,
+        // TAS-732: the rules require the signed-in user here.
+        'supervisorId': _signedInUid() ?? supervisorId,
         'supervisorName': supervisorName,
         'enabled': enabled,
         ...trackingAuditScope(scopeCompanyUID, scopeOrganizationUID),

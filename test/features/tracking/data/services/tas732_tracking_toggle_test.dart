@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/admin/presentation/pages/anti_fraud_audit_screen.dart';
 import 'package:delegate_app/features/tracking/data/models/delegate_tracking_session_model.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -79,6 +80,75 @@ void main() {
       expect(d.containsKey('currentStatus'), isFalse);
       expect(d['lastLatitude'], 30.0001);
       expect((await doc().collection('breadcrumbs').get()).docs, isEmpty);
+    });
+  });
+
+  // Grok review 2: the rules require supervisorId == the signed-in user, so
+  // the audit entry takes it from auth, like trackingUpdatedBy.
+  group('toggle audit supervisorId', () {
+    late FakeFirebaseFirestore db;
+    late DelegateTrackingService service;
+
+    setUp(() {
+      db = FakeFirebaseFirestore();
+      service = DelegateTrackingService(
+        firestore: db,
+        auth: MockFirebaseAuth(
+            signedIn: true, mockUser: MockUser(uid: 'seed-fake-tas732-auth')),
+      );
+    });
+
+    Future<Map<String, dynamic>> onlyLog() async =>
+        (await db.collection('security_audit_logs').get()).docs.single.data();
+
+    test('single toggle logs the signed-in user', () async {
+      await service.toggleTracking(
+        delegateId: 'seed-fake-tas732-d1',
+        enabled: false,
+        supervisorId: 'seed-fake-tas732-screen',
+        supervisorName: 'fake',
+        scopeOrganizationUID: 'org-1',
+      );
+      final log = await onlyLog();
+      expect(log['supervisorId'], 'seed-fake-tas732-auth');
+      expect(log['type'], 'geofence_tracking_toggle');
+    });
+
+    test('bulk toggle logs the signed-in user', () async {
+      await service.bulkToggleTracking(
+        delegateIds: ['seed-fake-tas732-d1', 'seed-fake-tas732-d2'],
+        enabled: true,
+        supervisorId: 'seed-fake-tas732-screen',
+        supervisorName: 'fake',
+        scopeOrganizationUID: 'org-1',
+      );
+      final log = await onlyLog();
+      expect(log['supervisorId'], 'seed-fake-tas732-auth');
+      expect(log['type'], 'geofence_tracking_bulk_toggle');
+    });
+  });
+
+  // Grok review 1: staff actions are not fraud attempts.
+  group('isStaffActionAuditLog', () {
+    test('toggles and the flag review are staff actions', () {
+      for (final type in [
+        'geofence_tracking_toggle',
+        'geofence_tracking_bulk_toggle',
+        'mock_location_review',
+      ]) {
+        expect(isStaffActionAuditLog({'type': type}), isTrue, reason: type);
+      }
+    });
+
+    test('fraud entries and untyped entries stay', () {
+      for (final log in [
+        {'type': 'security_violation'},
+        {'type': 'geofence_violation'},
+        {'type': 'mock_location'},
+        <String, dynamic>{},
+      ]) {
+        expect(isStaffActionAuditLog(log), isFalse, reason: '$log');
+      }
     });
   });
 
