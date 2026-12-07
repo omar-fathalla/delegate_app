@@ -17,6 +17,7 @@ class GetCompanyDelegates
     return await repository.getCompanyDelegates(
       params.organizationUID,
       params.companyUID,
+      preferOrganizationUID: params.preferOrganizationUID,
     );
   }
 }
@@ -25,11 +26,16 @@ class GetCompanyDelegatesParams extends Equatable {
   final String organizationUID;
   final String companyUID;
 
+  /// TAS-642: see [AdminRemoteDataSource.getCompanyDelegates].
+  final String preferOrganizationUID;
+
   const GetCompanyDelegatesParams({
     required this.organizationUID,
     required this.companyUID,
+    this.preferOrganizationUID = '',
   });
 
   @override
-  List<Object> get props => [organizationUID, companyUID];
+  List<Object> get props =>
+      [organizationUID, companyUID, preferOrganizationUID];
 }

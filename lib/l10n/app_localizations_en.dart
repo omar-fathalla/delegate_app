@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2264,6 +2265,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationDeleted => 'Notification deleted';
 
   @override
+  String get notificationDeleteFailed =>
+      'Couldn\'t delete the notification. Try again.';
+
+  @override
+  String get allNotificationsDeleteFailed =>
+      'Couldn\'t delete the notifications. Try again.';
+
+  @override
   String get systemAdministration => 'System administration';
 
   @override
@@ -2276,6 +2285,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get viewTask => 'View task';
+
+  @override
+  String get viewPhotoRequest => 'View request';
+
+  @override
+  String get photoRequestNotLoaded =>
+      'Could not load the request now. Pick it from the list.';
+
+  @override
+  String get photoRequestNotOpen =>
+      'This request cannot be opened for photos now.';
 
   @override
   String get updateAppNow => 'Update now';
@@ -3780,6 +3800,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String delegateMsgBranchLocationMissingBody(String branch) {
     return 'We do not have the location of $branch, so we cannot save your attendance. Ask your supervisor to record it';
   }
+
+  @override
+  String get delegateMsgOfflineBranchUnknownTitle =>
+      'Branch location not on this phone';
+
+  @override
+  String get delegateMsgOfflineBranchUnknownBody =>
+      'There is no network, and this branch’s location is not saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you';
+
+  @override
+  String get delegateMsgOfflineOpenSessionTitle => 'A saved check-in is open';
+
+  @override
+  String get delegateMsgOfflineOpenSessionBody =>
+      'A check-in saved on the phone is still open. Check out first; both will be sent when the network is back';
 
   @override
   String get delegateMsgAttendanceFailedTitle => 'Attendance was not saved';

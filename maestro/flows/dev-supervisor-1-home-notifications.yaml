@@ -18,7 +18,10 @@ appId: com.tashil.delegate.dev
     timeout: 60000
 - assertVisible: "[\\s\\S]*Fake Company Alpha[\\s\\S]*"
 
-- tapOn: "الإشعارات"
+# TAS-657: the shared bell (HeaderNotificationsButton); with unread items
+# its text is the count, so tap it by id.
+- tapOn:
+    id: "tashil_notifications_button"
 - extendedWaitUntil:
     visible: "[\\s\\S]*الإشعارات[\\s\\S]*"
     timeout: 30000
@@ -26,24 +29,39 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
 
-# The whole menu; settings is the last item (AGENTS.md menu order).
+# The whole menu: since TAS-657 the modal navigation rail of the delegate
+# (items read "<label>" plus a position line). The attendance log and the
+# leave requests are the «الحضور» / «الطلبات» tabs, not menu items.
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- assertVisible: "الملف الشخصي"
-- assertVisible: "طلبات اشتراك واعتماد المناديب"
-- assertVisible: "تجديد المناديب"
-- assertVisible: "سجل الحضور والانصراف"
-- assertVisible: "[\\s\\S]*طلبات الإجازات والأعذار"
-- assertVisible: "مسير الرواتب والعمولات"
-- assertVisible: "[\\s\\S]*طلبات فك وربط الأجهزة"
-- assertVisible: "تدقيق الأمان ومكافحة الاحتيال"
-- assertVisible: "الصور والزيارات الميدانية"
-- assertVisible: "سجل تعديلات الحضور والانصراف"
-- assertVisible: "المهام"
-- assertVisible: "أذونات التصوير"
-- assertVisible: "لائحة الغرامات والجزاءات"
-- assertVisible: "نظام الغرامات والمخالفات"
-- assertVisible: "الإعدادات"
+- assertVisible: "الملف الشخصي(\\n.*)?"
+- assertVisible: "طلبات اشتراك واعتماد المناديب(\\n.*)?"
+- assertVisible: "تجديد المناديب(\\n.*)?"
+- assertVisible: "الحضور(\\n.*)?"
+# The «الطلبات» item starts with its pending count when there is one.
+- assertVisible: "([0-9]+\\n)?الطلبات(\\n.*)?"
+- assertVisible: "مسير الرواتب والعمولات(\\n.*)?"
+- assertVisible: "[\\s\\S]*طلبات فك وربط الأجهزة(\\n.*)?"
+# TAS-549 / TAS-397: branch location reports, for the company supervisor too.
+- assertVisible: "بلاغات أماكن الفروع(\\n.*)?"
+- assertVisible: "تدقيق الأمان ومكافحة الاحتيال(\\n.*)?"
+- assertVisible: "الصور والزيارات الميدانية(\\n.*)?"
+- assertVisible: "سجل تعديلات الحضور والانصراف(\\n.*)?"
+- assertVisible: "المهام(\\n.*)?"
+- assertVisible: "أذونات التصوير(\\n.*)?"
+- assertVisible: "لائحة الغرامات والجزاءات(\\n.*)?"
+- assertVisible: "نظام الغرامات والمخالفات(\\n.*)?"
+# TAS-549: settings is the last item and can be below the fold.
+- runFlow:
+    when:
+      notVisible: "الإعدادات(\\n.*)?"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "الإعدادات(\\n.*)?"
+          direction: DOWN
+          timeout: 10000
+- assertVisible: "الإعدادات(\\n.*)?"
 - pressKey: back
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml

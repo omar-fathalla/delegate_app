@@ -1,5 +1,5 @@
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {cardsFrom, companySupervisorDocs, isDenial, parseScope} from "./supervisor_cards_logic";
 import {COMPANY_SUPERVISOR_ROLES} from "./branch_location_report_notify_logic";
 import {callerDelegateId} from "./caller_delegate_id";

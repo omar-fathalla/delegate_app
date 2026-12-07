@@ -14,7 +14,7 @@
  *   functions:tashil-mobile-notifications:markForgottenAttendance
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {isForgotten, markFields, notificationFor, window} from "./attendance_forgotten_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();

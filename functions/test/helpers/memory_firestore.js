@@ -22,6 +22,11 @@ function isDelete(v) {
   }
 }
 
+function isArrayUnion(v) {
+  return !!(v && typeof v === "object" && v.constructor && v.constructor.name === "ArrayUnionTransform" &&
+    Array.isArray(v.elements));
+}
+
 function clone(v) {
   if (v == null) return v;
   if (v instanceof Timestamp || v instanceof Date) return v;
@@ -48,6 +53,23 @@ function applySentinels(data, now) {
     } else {
       out[k] = v;
     }
+  }
+  return out;
+}
+
+function isPlainObject(v) {
+  return v && typeof v === "object" && !Array.isArray(v) &&
+    !(v instanceof Timestamp) && !(v instanceof Date) && typeof v.isEqual !== "function";
+}
+
+/** set(..., {merge: true}): nested maps merge, FieldValue.delete() removes a key. */
+function mergeDeep(cur, patch, now) {
+  const out = isPlainObject(cur) ? cur : {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (isDelete(v)) delete out[k];
+    else if (isServerTs(v)) out[k] = Timestamp.fromDate(now);
+    else if (isPlainObject(v)) out[k] = mergeDeep(isPlainObject(out[k]) ? out[k] : {}, v, now);
+    else out[k] = applySentinels(v, now);
   }
   return out;
 }
@@ -86,7 +108,11 @@ class MemRef {
   async get() {
     return new MemSnap(this, this._db._store.get(this.path));
   }
-  async set(data, _options) {
+  async set(data, options) {
+    if (options && options.merge && this._db._store.has(this.path)) {
+      this._db._store.set(this.path, mergeDeep(clone(this._db._store.get(this.path)), data, this._db.now()));
+      return;
+    }
     this._db._store.set(this.path, applySentinels(data, this._db.now()));
   }
   async delete() {
@@ -111,7 +137,14 @@ class MemRef {
     // Re-apply deletes from the original patch (applySentinels already dropped them).
     for (const [k, v] of Object.entries(data)) {
       if (isDelete(v)) delete cur[k];
-      else if (patch[k] !== undefined) {
+      else if (isArrayUnion(v)) {
+        // TAS-609: FieldValue.arrayUnion (adds elements not already present).
+        const list = Array.isArray(cur[k]) ? cur[k] : [];
+        for (const e of v.elements) {
+          if (!list.some((x) => JSON.stringify(x) === JSON.stringify(e))) list.push(clone(e));
+        }
+        cur[k] = list;
+      } else if (patch[k] !== undefined) {
         if (patch[k] && typeof patch[k] === "object" && !Array.isArray(patch[k]) &&
             !(patch[k] instanceof Timestamp) && !(patch[k] instanceof Date) &&
             cur[k] && typeof cur[k] === "object") {

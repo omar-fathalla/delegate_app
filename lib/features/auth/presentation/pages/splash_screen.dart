@@ -15,6 +15,7 @@ import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/config/routes/app_router.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/tashil_m3.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -130,13 +131,7 @@ class _SplashScreenState extends State<SplashScreen>
               message != AuthBloc.freshSignInMessage) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message!),
-                    duration: const Duration(seconds: 5),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message!);
               }
             });
           }

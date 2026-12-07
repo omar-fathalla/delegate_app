@@ -36,17 +36,20 @@ appId: com.tashil.delegate.dev
             visible: "ابدأ المهمة"
           commands:
             - tapOn: "ابدأ المهمة"
-            - extendedWaitUntil:
-                visible: ".*بدأت العمل على المهمة.*"
-                timeout: 15000
+            # TAS-611: the snackbar stays (TAS-593) over «خلّصت المهمة».
+            - runFlow:
+                file: ../subflows/dismiss-snackbar.yaml
+                env:
+                  MESSAGE: ".*بدأت العمل على المهمة.*"
       - runFlow:
           when:
             visible: "خلّصت المهمة"
           commands:
             - tapOn: "خلّصت المهمة"
-            - extendedWaitUntil:
-                visible: ".*تم تأكيد إنجاز المهمة.*"
-                timeout: 15000
+            - runFlow:
+                file: ../subflows/dismiss-snackbar.yaml
+                env:
+                  MESSAGE: ".*تم تأكيد إنجاز المهمة.*"
 - tapOn: "المنجزة.*"
 - extendedWaitUntil:
     visible: ".*متابعة حضور مناديب Fake Company Alpha.*"
@@ -86,6 +89,24 @@ appId: com.tashil.delegate.dev
 - tapOn: "Fake Branch Alpha"
 - tapOn: "اختر المخالفة حسب اللائحة.*"
 - tapOn: "5. عدم حيازة \\(id\\)"
+# TAS-553: since TAS-404 the rule's action no longer fills «تفاصيل الواقعة»;
+# the person writes it, and the form refuses it empty. Tap the field by its
+# hint (it has no label) and type ASCII (no IME needed on Android).
+- scrollUntilVisible:
+    element: "اكتب اللي حصل.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "اكتب اللي حصل.*"
+- inputText: "Maestro TAS-553 incident"
+- assertVisible: "Maestro TAS-553 incident"
+# The field is multiline: the iOS keyboard has no dismiss key and
+# hideKeyboard fails there. The page resizes above the keyboard, so on iOS
+# the scroll below brings the submit button into view with it open.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - scrollUntilVisible:
     element: "تسجيل وإصدار الغرامة"
     direction: DOWN
@@ -123,6 +144,12 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "سجل المخالفات والغرامات"
     timeout: 60000
+# TAS-611: the «issued» snackbar stays (TAS-593) and later covers
+# «تسجيل الخروج» at the bottom of the settings; close it here.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تسجيل الغرامة والمخالفة بنجاح.*"
 - tapOn: "رجوع|Back"
 
 # ── Profile, settings, logout ────────────────────────────────────────
@@ -140,7 +167,10 @@ appId: com.tashil.delegate.dev
     file: ../subflows/wait-for-main-menu-button.yaml
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "الإعدادات"
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "الإعدادات"
 - extendedWaitUntil:
     visible: ".*المظهر.*"
     timeout: 30000

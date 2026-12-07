@@ -7,6 +7,8 @@
  * password, a national ID, or documents whose role is not staff.
  */
 
+import {isIP} from "net";
+
 const STAFF_WEIGHTS: Record<string, number> = {
   super_admin: 100,
   superadmin: 100,
@@ -129,6 +131,22 @@ export function callerOwnsProfile(profile: PublicStaffProfile, caller: LookupCal
 }
 
 /**
+ * TAS-572: does this call count against the per-IP window? Only the owner of
+ * the account (signed in with its password, uid or email match) is free: the
+ * second lookup after sign-in and every main screen refresh. A signed-out or
+ * anonymous caller, any other signed-in account (anyone can self-register an
+ * email/password account, every delegate has a custom-token session), and a
+ * phone with no staff account all count, so one account is no unmetered
+ * phone-to-email oracle.
+ */
+export function countsAgainstIpWindow(
+  profile: PublicStaffProfile | null,
+  caller: LookupCaller | null,
+): boolean {
+  return !(profile && callerOwnsProfile(profile, caller));
+}
+
+/**
  * TAS-314: the response body. The owner (after password sign-in) gets the
  * full profile; everyone else gets the email only.
  */
@@ -174,10 +192,45 @@ export function ipWindowNext(
   return {count, windowStartMs, allowed, retryAfterSeconds};
 }
 
-/** Best-effort caller IP from the callable request (first X-Forwarded-For hop). */
-export function callerIp(headers: Record<string, unknown> | undefined, ip: unknown): string {
-  const fwd = headers ? headers["x-forwarded-for"] : undefined;
-  const first = typeof fwd === "string" ? fwd.split(",")[0].trim() : "";
-  if (first) return first;
-  return typeof ip === "string" ? ip : "";
+/**
+ * TAS-571: the caller IP for the per-IP windows. Google's front end appends
+ * the real client IP at the END of X-Forwarded-For; anything before it is
+ * whatever the client sent, so the first hop (and the socket IP, which Express
+ * takes from the first hop under `trust proxy`) can be spoofed. Take the hop
+ * TRUSTED_PROXY_HOPS from the end. A missing or malformed value is "unknown",
+ * never "" (an empty IP skips the window), so those calls share one bucket.
+ */
+export const TRUSTED_PROXY_HOPS = 0;
+
+export function callerIp(headers: Record<string, unknown> | undefined): string {
+  const raw = headers ? headers["x-forwarded-for"] : undefined;
+  const fwd = Array.isArray(raw) ? raw.join(",") : raw;
+  if (typeof fwd !== "string") return "unknown";
+  const hops = fwd.split(",").map((h) => h.trim()).filter((h) => h.length > 0);
+  const hop = hops[hops.length - 1 - TRUSTED_PROXY_HOPS];
+  return hop && isIP(hop) ? hop : "unknown";
+}
+
+/**
+ * TAS-507: query users by phoneNumber and by phone together and merge them
+ * (a phoneNumber hit that is not staff no longer hides a staff doc stored
+ * under phone). A failed query rejects, never returns a partial list.
+ */
+export async function findStaffDocs<T extends { id: string }>(
+  variants: string[],
+  queryField: (field: string, variants: string[]) => Promise<T[]>,
+): Promise<T[]> {
+  if (variants.length === 0) return [];
+  const [byPhoneNumber, byPhone] = await Promise.all([
+    queryField("phoneNumber", variants),
+    queryField("phone", variants),
+  ]);
+  const seen = new Set<string>();
+  const docs: T[] = [];
+  for (const doc of [...byPhoneNumber, ...byPhone]) {
+    if (seen.has(doc.id)) continue;
+    seen.add(doc.id);
+    docs.push(doc);
+  }
+  return docs;
 }

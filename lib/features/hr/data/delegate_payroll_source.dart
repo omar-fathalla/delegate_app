@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/data/models/company_payroll_config_model.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
@@ -56,7 +57,7 @@ class DelegatePayrollSource {
     final wallet = results[1] as Map<String, dynamic>;
     final attendance = [
       for (final d in (results[2] as QuerySnapshot<Map<String, dynamic>>).docs)
-        if (d.data()['companyId'] == company) d.data(),
+        if (d.data()['companyId'] == company) {...d.data(), kAttendanceDocIdKey: d.id}, // TAS-574
     ];
     final leaves = [
       for (final d in (results[3] as QuerySnapshot<Map<String, dynamic>>).docs) d.data(),

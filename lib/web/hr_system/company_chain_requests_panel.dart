@@ -224,7 +224,7 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
                     onPressed: _busy.contains(r.id) ? null : () => _decide([r], approve: false),
                     icon: Icon(Symbols.close_rounded, color: cs.error),
                   ),
-                  IconButton.filledTonal(
+                  IconButton.filled(
                     key: CompanyChainRequestsPanel.approveKey(r.id),
                     tooltip: 'موافقة',
                     onPressed: _busy.contains(r.id) ? null : () => _decide([r], approve: true),

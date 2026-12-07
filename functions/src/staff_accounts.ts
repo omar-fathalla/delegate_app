@@ -1,10 +1,10 @@
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {normalizePhone} from "./delegate_login_logic";
 import {
   Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail,
   normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
-  inviteScope,
+  inviteScope, isOrphanInviteAccount,
 } from "./staff_accounts_logic";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
 import {takeStaffRate as takeRate} from "./staff_rate";
@@ -197,6 +197,16 @@ export const claimInvite = functions.region("us-central1")
     if (!inviteId || !displayName) fail("invalid-argument", "invalid_input");
     const uid = ctx.auth.uid;
     await takeRate(`claim_${uid}`);
+    // TAS-686: the ID token of an account registerInvitedAdmin just replaced
+    // stays valid for up to an hour. Claiming for that deleted uid would close
+    // the invite on an account that no longer exists, so it is refused and the
+    // page signs in again.
+    try {
+      await admin.auth().getUser(uid);
+    } catch (e) {
+      if ((e as {code?: string})?.code === "auth/user-not-found") fail("unauthenticated", "account_gone");
+      throw e;
+    }
     const email = normalizeEmail(ctx.auth.token.email);
     const db = admin.firestore();
     const ts = admin.firestore.FieldValue.serverTimestamp();
@@ -276,6 +286,45 @@ export const claimInvite = functions.region("us-central1")
   }));
 
 /**
+ * TAS-686: signs that an Auth account with no claims and no users/{uid} is
+ * still a real admin of the old web flow, so registerInvitedAdmin never
+ * replaces it: a claimed invite for its email or uid, a members doc for its
+ * uid in the scope of any invite of its email (and of this invite), or a
+ * users doc under another id with its email. Reads only.
+ */
+async function accountLinks(
+  uid: string, email: string, rawEmail: unknown,
+  scope: {organizationId: string; companyId: string | null},
+): Promise<{hasMembership: boolean; emailHasProfile: boolean}> {
+  const db = admin.firestore();
+  const emails = Array.from(new Set([email, typeof rawEmail === "string" ? rawEmail.trim() : ""]
+    .filter((x) => x.length > 0)));
+  const [byEmail, byUid, profiles] = await Promise.all([
+    db.collection("invites").where("email", "in", emails).limit(50).get(),
+    db.collection("invites").where("claimedByUid", "==", uid).limit(1).get(),
+    db.collection("users").where("email", "in", emails).limit(1).get(),
+  ]);
+  const claimed = (d: Record<string, unknown>) =>
+    d.status === "claimed" || Boolean(d.claimedByUid || d.claimedBy || d.claimedAt);
+  let hasMembership = !byUid.empty || byEmail.docs.some((x) => claimed(x.data()));
+  if (!hasMembership) {
+    const paths = new Set<string>();
+    const add = (o: unknown, c: unknown) => {
+      if (typeof o !== "string" || !o || o.includes("/")) return;
+      paths.add(`organizations/${o}/members/${uid}`);
+      if (typeof c === "string" && c && !c.includes("/")) {
+        paths.add(`organizations/${o}/companies/${c}/members/${uid}`);
+      }
+    };
+    add(scope.organizationId, scope.companyId);
+    byEmail.docs.forEach((x) => add(x.get("organizationId"), x.get("companyId")));
+    const snaps = await db.getAll(...Array.from(paths).map((x) => db.doc(x)));
+    hasMembership = snaps.some((x) => x.exists);
+  }
+  return {hasMembership, emailHasProfile: !profiles.empty};
+}
+
+/**
  * TAS-17: the invite page (finish-signup) used to create the admin's Auth
  * account in the browser (createUserWithEmailAndPassword), which keeps
  * Identity Platform sign-up open for anyone with the API key. This callable
@@ -284,7 +333,8 @@ export const claimInvite = functions.region("us-central1")
  * with the password and calls claimInvite as before. No sign-in needed;
  * App Check is enforced and each invite id is rate limited.
  * Returns {created: true} for a new account, {created: false} when the
- * email already has an account (the page then signs in with it).
+ * email already has an account (the page then signs in with it). An orphan
+ * account (no role, no profile) is replaced by a new one (TAS-686).
  */
 export const registerInvitedAdmin = functions.region("us-central1")
   .runWith({...opts, enforceAppCheck: true})
@@ -323,7 +373,43 @@ export const registerInvitedAdmin = functions.region("us-central1")
       return {created: true};
     } catch (e) {
       const code = (e as {code?: string})?.code ?? "";
-      if (code === "auth/email-already-exists") return {created: false};
+      if (code === "auth/email-already-exists") {
+        // TAS-686: an account the old browser sign-up created whose claim then
+        // failed has no role and no profile. It is deleted and created again
+        // with the typed password: a new uid, so a session someone opened on
+        // the old account (sign-up is still open on prod) never gets the
+        // admin claims claimInvite sets. Any other account is left as it is.
+        const existing = await admin.auth().getUserByEmail(email);
+        const profile = await admin.firestore().collection("users").doc(existing.uid).get();
+        const links = await accountLinks(existing.uid, email, inv.email, scope);
+        if (isOrphanInviteAccount({
+          customClaims: existing.customClaims ?? null,
+          providerIds: existing.providerData.map((x) => x.providerId),
+          disabled: existing.disabled,
+          hasProfile: profile.exists,
+          ...links,
+        })) {
+          // Two calls at once: the second may find the account already gone,
+          // or already made again by the first. Neither is an error.
+          try {
+            await admin.auth().deleteUser(existing.uid);
+          } catch (d) {
+            if ((d as {code?: string})?.code !== "auth/user-not-found") throw d;
+          }
+          try {
+            await admin.auth().createUser({
+              email, password: p.password as string,
+              ...(displayName ? {displayName} : {}),
+            });
+          } catch (c) {
+            if ((c as {code?: string})?.code === "auth/email-already-exists") return {created: false};
+            throw c;
+          }
+          console.info("registerInvitedAdmin: orphan account replaced", {inviteId, oldUid: existing.uid});
+          return {created: true, replaced: true};
+        }
+        return {created: false};
+      }
       if (code === "auth/invalid-password") fail("invalid-argument", "weak_password");
       throw e;
     }

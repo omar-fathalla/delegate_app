@@ -8,7 +8,7 @@
  *   functions:tashil-mobile-notifications:onUnbindRequestDecided
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {decisionNotification, RequestKind} from "./request_decision_notify_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();

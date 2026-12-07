@@ -22,6 +22,7 @@ import 'package:delegate_app/features/photo_permission/presentation/pages/superv
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// شاشة موحدة وشاملة للسوبر أدمن تدمج:
 /// 1. أذونات التصوير والاعتمادات المباشرة (الموافقة والرفض)
 /// 2. الصور والزيارات الميدانية الملتقطة
@@ -226,17 +227,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
       }
     } catch (e, st) {
       if (mounted) {
-        final colorScheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              // TAS-451: no raw error text (10.2).
-              unexpectedProblemText(e, st, 'exportPhotosReport'),
-              style: TextStyle(color: colorScheme.onError),
-            ),
-            backgroundColor: colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, // TAS-451: no raw error text (10.2).
+              unexpectedProblemText(e, st, 'exportPhotosReport'));
       }
     }
   }
@@ -258,31 +250,13 @@ class _SuperAdminPhotosAndPermissionsScreenState
             bloc: _permissionsBloc,
             listener: (context, state) {
               if (state is PermissionActionSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: colorScheme.primary,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message);
                 _loadPermissionsData();
               } else if (state is PhotoPermissionActionSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: colorScheme.primary,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message);
                 _loadPermissionsData();
               } else if (state is PhotoPermissionError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: colorScheme.error,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message);
               }
             },
           ),
@@ -290,22 +264,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
             bloc: _photosBloc,
             listener: (context, state) {
               if (state is PhotoDeleteSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: const Text('تم حذف الصورة الميدانية بنجاح.'),
-                    backgroundColor: colorScheme.primary,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, 'تم حذف الصورة الميدانية بنجاح.');
                 _loadPhotosData();
               } else if (state is PhotoPermissionError) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: colorScheme.error,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, state.message);
               }
             },
           ),
@@ -3442,10 +3404,6 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           Navigator.pop(dialogContext);
                           _confirmDeletePhoto(photo);
                         },
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.red.withValues(alpha: 0.2),
-                          foregroundColor: Colors.redAccent,
-                        ),
                         icon: const Icon(Icons.delete_forever_rounded, size: 20),
                         tooltip: 'حذف الصورة نهائياً',
                       ),

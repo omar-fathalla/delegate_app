@@ -57,6 +57,16 @@ test("grace keeps last period's coverage", () => {
   assert.equal(L.isCovered("u1", [], cov({inGrace: true, previousCovered: new Set(["u1"])})), true);
 });
 
+test("grace on 15 Jan keeps last period's coverage; 16 Jan does not (TAS-558)", () => {
+  const SL = require("../lib/subscription_logic");
+  const prevOnly = (d) => cov({
+    inGrace: SL.isWithinSubscriptionGrace(SL.cairoMidnight(2027, 1, d)),
+    previousCovered: new Set(["u1"]),
+  });
+  assert.equal(L.isCovered("u1", [], prevOnly(15)), true);
+  assert.equal(L.isCovered("u1", [], prevOnly(16)), false);
+});
+
 test("suspended login or no active copy: nothing", () => {
   assert.deepEqual(L.planDelegate("u1", [copy("A", {status: "active"})], {status: "suspended"}, chains,
     cov({free: true})).create, []);

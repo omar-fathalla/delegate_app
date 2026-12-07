@@ -468,6 +468,50 @@ void main() {
     );
   });
 
+  blocTest<AttendanceBloc, AttendanceState>(
+    'TAS-710: check-in fails after the check-out, the old shift shows closed',
+    build: () {
+      final closed = Attendance(
+        id: 'att-old',
+        userId: 'user-1',
+        organizationId: 'org-1',
+        checkInTime: DateTime(2026, 12, 6, 15, 50),
+        checkOutTime: DateTime(2026, 12, 6, 17, 51),
+      );
+      when(() => mockCheckOut(any())).thenAnswer((_) async => Right(closed));
+      when(
+        () => mockCheckIn(any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('refused')));
+      return bloc;
+    },
+    seed: () {
+      final open = Attendance(
+        id: 'att-old',
+        userId: 'user-1',
+        organizationId: 'org-1',
+        checkInTime: DateTime(2026, 12, 6, 15, 50),
+      );
+      return AttendanceHistoryLoaded(history: [open], activeAttendance: open);
+    },
+    act: (bloc) => bloc.add(
+      const CheckOutAndCheckInRequested(
+        oldAttendanceId: 'att-old',
+        userId: 'user-1',
+        companyId: 'co-1',
+        organizationId: 'org-1',
+        deviceInfo: 'test',
+        lat: 30.0,
+        long: 31.0,
+        branchName: 'New Branch',
+      ),
+    ),
+    verify: (bloc) {
+      final last = bloc.state as AttendanceHistoryLoaded;
+      expect(last.activeAttendance, isNull);
+      expect(last.history.single.checkOutTime, isNotNull);
+    },
+  );
+
   group('historyWithCheckedOut (TAS-337)', () {
     test('replaces the old session and keeps the others', () {
       final other = tAttendanceWithCheckOut;

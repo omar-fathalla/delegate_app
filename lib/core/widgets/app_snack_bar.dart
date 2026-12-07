@@ -4,7 +4,7 @@ import '../design/widgets/snackbars.dart';
 
 /// App-wide short messages. Since TAS-352 every call goes through the
 /// design system's [showTashilSnackBar] (m3-kit C-30): text only, no icon,
-/// no error / primary fill, one at a time, gone after 4 seconds. The three
+/// no error / primary fill, one at a time, stays until closed with × (TAS-593). The three
 /// names stay so the 150+ call sites keep working; they no longer look
 /// different, because M3 snackbars carry no status colour (an error that
 /// needs attention belongs in the screen or a dialog, not a red snackbar).

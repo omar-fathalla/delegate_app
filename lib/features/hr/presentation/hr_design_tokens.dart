@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 
 /// Material 3 design tokens for the HR screens (web and mobile) — TAS-113.
 ///
@@ -13,6 +14,15 @@ import 'package:material_ui/material_ui.dart';
 abstract final class HrFont {
   /// M3 labelSmall. Captions, table sub-lines, badges.
   static const double labelSmall = kIsWeb ? 12 : 11;
+
+  /// Theme style for [labelSmall] (TAS-602): `labelMedium` (12) on the web,
+  /// so HR web text never goes below 12 (TAS-141/163), and M3 `labelSmall`
+  /// (11) on the app. Use it instead of `textTheme.labelSmall` in screens
+  /// that HR web also shows.
+  static TextStyle? labelSmallOf(BuildContext context) =>
+      WebRuntimePolicy.isWeb
+          ? Theme.of(context).textTheme.labelMedium
+          : Theme.of(context).textTheme.labelSmall;
 
   /// M3 labelMedium / bodySmall. Chips, secondary text.
   static const double labelMedium = 12;

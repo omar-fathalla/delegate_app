@@ -115,7 +115,7 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
     // TAS-349 (C-30): text only, styled by the theme like showTashilSnackBar
     // (the dialog context is gone after pop, so the messenger is used).
     scaffoldMessenger.removeCurrentSnackBar();
-    scaffoldMessenger.showSnackBar(SnackBar(content: Text(message)));
+    showTashilSnackBarOn(scaffoldMessenger, message);
   }
 
   Future<void> _handleSendUnbindRequest() async {
@@ -128,9 +128,7 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
         _closeWithSubmittedMessage();
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_l10n.deviceLockCannotIdentifyDelegate)),
-      );
+      showTashilSnackBar(context, _l10n.deviceLockCannotIdentifyDelegate);
       return;
     }
 

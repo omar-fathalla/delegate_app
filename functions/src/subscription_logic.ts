@@ -118,7 +118,7 @@ export const DEFAULT_ADVANCE_RENEWAL_DAYS = 30;
 export const DEV_ADVANCE_RENEWAL_DAYS = 60;
 /** Default supervisor reminder: Cairo calendar days before each period end day. */
 export const DEFAULT_SUBSCRIPTION_REMINDER_DAYS = 14;
-/** Grace after period end (30 Jun / 31 Dec Cairo) before unpaid app-added delegates suspend. */
+/** Grace days after period end (30 Jun / 31 Dec Cairo): 1–15 Jan/Jul; suspension from the 16th. */
 export const SUBSCRIPTION_GRACE_DAYS = 15;
 
 export interface AdvanceRenewalConfig {
@@ -155,14 +155,57 @@ export function formatCairoDayArabic(dayIso: string): string {
 }
 
 /**
- * True on 1–14 January (H1 grace) and 1–14 July (H2 grace) in Cairo time:
- * unpaid app-added delegates are not suspended until the 15th.
+ * True on 1–15 January (H1 grace) and 1–15 July (H2 grace) in Cairo time:
+ * unpaid app-added delegates are not suspended until the 16th (TAS-558).
  */
 export function isWithinSubscriptionGrace(now: Date): boolean {
   const d = cairoDate(now);
-  if (d.month === 1 && d.day < SUBSCRIPTION_GRACE_DAYS) return true;
-  if (d.month === 7 && d.day < SUBSCRIPTION_GRACE_DAYS) return true;
+  if (d.month === 1 && d.day <= SUBSCRIPTION_GRACE_DAYS) return true;
+  if (d.month === 7 && d.day <= SUBSCRIPTION_GRACE_DAYS) return true;
   return false;
+}
+
+/** The period before [period] (H1 → H2 of the previous year, H2 → H1 of the same year). */
+export function previousPeriod(period: Period): Period {
+  return period.half === 1 ? periodFor(period.year - 1, 2) : periodFor(period.year, 1);
+}
+
+/** Last Cairo grace day of [period]: `YYYY-01-15` for H1, `YYYY-07-15` for H2. */
+export function lastGraceDay(period: Period): string {
+  return isoDay({year: period.year, month: period.half === 1 ? 1 : 7, day: SUBSCRIPTION_GRACE_DAYS});
+}
+
+/** First Cairo day the 00:05 job suspends unpaid app-added delegates of [period] (the 16th). */
+export function suspensionStartDay(period: Period): string {
+  return isoDay({year: period.year, month: period.half === 1 ? 1 : 7, day: SUBSCRIPTION_GRACE_DAYS + 1});
+}
+
+/**
+ * Default grace reminders (TAS-560): Cairo days before [suspensionStartDay],
+ * so 10 and 15 Jan / Jul. Every value is <= SUBSCRIPTION_GRACE_DAYS, so each
+ * reminder falls inside grace, before the first suspension run.
+ */
+export const DEFAULT_GRACE_REMINDER_DAYS: readonly number[] = [6, 1];
+
+/** `config/subscriptions.graceReminderDays` (1..15, distinct), else [DEFAULT_GRACE_REMINDER_DAYS]. */
+export function parseGraceReminderDays(raw?: Record<string, unknown> | null): number[] {
+  const v = raw?.graceReminderDays;
+  const list = Array.isArray(v) ?
+    [...new Set(v.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= SUBSCRIPTION_GRACE_DAYS))] :
+    [];
+  return (list.length ? list : [...DEFAULT_GRACE_REMINDER_DAYS]).sort((a, b) => b - a);
+}
+
+/** Cairo `YYYY-MM-DD` N days before [suspensionStartDay] of [period]. */
+export function graceReminderCairoDay(period: Period, daysBeforeSuspension: number): string {
+  const n = Math.max(1, Math.min(SUBSCRIPTION_GRACE_DAYS, Math.trunc(daysBeforeSuspension) || 1));
+  return isoDay({year: period.year, month: period.half === 1 ? 1 : 7, day: SUBSCRIPTION_GRACE_DAYS + 1 - n});
+}
+
+export function isGraceReminderDay(now: Date, days: readonly number[]): boolean {
+  const today = isoDay(cairoDate(now));
+  const period = periodOf(now);
+  return days.some((n) => graceReminderCairoDay(period, n) === today);
 }
 
 /** Cairo `YYYY-MM-DD` N days before [period.endDay] (N=14 → 16 Jun for H1). */
@@ -251,7 +294,11 @@ export function isRenewalCoverageExpired(quotedAt: Date, now: Date, periodCode?:
   return now.getTime() >= renewalCoverageExpiryAt(quotedAt, periodCode).getTime();
 }
 
-/** Default time a pending checkout / quote may wait for a Paymob webhook. */
+/**
+ * Default time a pending checkout / quote may wait for a Paymob webhook.
+ * TAS-616: the app waits the same 60 minutes before it offers a new checkout
+ * (`DelegateSubscriptionRequest.paymobCheckoutTtl`): change both together.
+ */
 export const DEFAULT_CHECKOUT_TTL_MINUTES = 60;
 export const CHECKOUT_IN_PROGRESS_SECONDS = 20;
 
@@ -294,6 +341,14 @@ export function isAwaitingPaymentExpired(
 ): boolean {
   const payment = typeof data.paymentStatus === "string" ? data.paymentStatus : "";
   if (payment === "paid" || payment === "waived" || payment === "not_required") return false;
+  // TAS-588 (Grok point 1): a checkout already started lives its TTL even
+  // across midnight / the month end: its webhook is applied at the
+  // checkout's quote (applyVerifiedSubscriptionPayment), not today's.
+  const checkout = (data.paymobCheckout && typeof data.paymobCheckout === "object")
+    ? data.paymobCheckout as Record<string, unknown>
+    : {};
+  const checkoutAt = asDate(checkout.createdAt);
+  if (checkoutAt) return now.getTime() >= checkoutAt.getTime() + checkoutTtlMs(ttlMinutes);
   const started = awaitingStartedAt(data);
   if (started && now.getTime() >= started.getTime() + checkoutTtlMs(ttlMinutes)) return true;
   const quoted = asDate(data.quotedAt);

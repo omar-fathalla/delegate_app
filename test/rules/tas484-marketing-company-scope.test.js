@@ -110,10 +110,12 @@ describe("chain-wide staff keep the whole chain (TAS-484)", () => {
       await assertSucceeds(getDoc(doc(db, stats(CO_B))));
     });
   }
-  test("company HR is unchanged: own company yes, sister no", async () => {
+  test("company HR: own company yes, sister company read only (TAS-673, temporary)", async () => {
     const db = as("hrA");
     await assertSucceeds(cgCo(db, CO_A));
-    await assertDeniedByRule(getDoc(doc(db, nested(CO_B, "del-b1"))));
+    // TAS-673: the live HR web checks national IDs across the chain.
+    await assertSucceeds(getDoc(doc(db, nested(CO_B, "del-b1"))));
+    await assertDeniedByRule(deleteDoc(doc(db, nested(CO_B, "del-b1"))));
   });
 });
 

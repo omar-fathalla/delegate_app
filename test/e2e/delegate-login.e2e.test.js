@@ -60,7 +60,7 @@ after(async () => {
 
 async function callLogin(payload) {
   try {
-    const result = await fnExports.delegateLoginV2.run(payload, {rawRequest: {ip: "127.0.0.1", headers: {}}});
+    const result = await fnExports.delegateLoginV2.run(payload, {rawRequest: {headers: {"x-forwarded-for": "127.0.0.1"}}});
     return {status: 200, body: {result}};
   } catch (e) {
     return {status: 400, body: {error: {
@@ -330,4 +330,162 @@ test("TAS-486: a failed national ID lookup refuses login (fail closed), no attem
     phone: loginPhone, nationalId: sharedNid, deviceId: "e2e-device-486", deviceModel: "E2E",
   });
   assert.equal(normal.body.error && normal.body.error.reason, "account_inactive");
+});
+
+// TAS-507: one pending unbind request per (uid, device), written in the
+// binding transaction; open requests are found past old closed ones.
+const {loginUnbindRequestId, stableDelegateAuthUid} = require("../../functions/lib/delegate_login_logic");
+
+async function seed507(id, phone, nid, org) {
+  const fs = admin.firestore();
+  await fs.doc(`organizations/${org}/companies/c1/delegates/${id}`).set({
+    phoneNumber: phone, nationalityID: nid, organizationUID: org, companyUID: "c1",
+    status: "active", fullName: `Delegate ${id}`,
+  });
+  const first = await callLogin({phone, nationalId: nid, deviceId: `${id}-A`, deviceModel: "E2E"});
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+}
+
+async function openRequests(delegateUid) {
+  const snap = await admin.firestore().collection("device_unbind_requests")
+    .where("delegateUid", "==", delegateUid).get();
+  return snap.docs.filter((d) => ["pending", "approved"].includes(d.data().status));
+}
+
+test("TAS-507: an approved request behind 25 closed ones is found and consumed", async () => {
+  const fs = admin.firestore();
+  await seed507("e2e-507a", "01050700001", "29005070000011", "o507a");
+  const batch = fs.batch();
+  for (let i = 0; i < 25; i++) {
+    batch.set(fs.collection("device_unbind_requests").doc(), {delegateUid: "e2e-507a", status: "completed", createdAt: i});
+  }
+  const approvedRef = fs.collection("device_unbind_requests").doc();
+  // TAS-520: approved for the device that logs in.
+  batch.set(approvedRef, {delegateUid: "e2e-507a", status: "approved", requestedDeviceId: "e2e-507a-B", createdAt: 99});
+  await batch.commit();
+  const r = await callLogin({phone: "01050700001", nationalId: "29005070000011", deviceId: "e2e-507a-B", deviceModel: "E2E"});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await approvedRef.get()).data().status, "completed");
+});
+
+test("TAS-507: two logins at once from a new phone make one pending request (fixed id)", async () => {
+  await seed507("e2e-507b", "01050700002", "29005070000022", "o507b");
+  const payload = {phone: "01050700002", nationalId: "29005070000022", deviceId: "e2e-507b-B", deviceModel: "E2E"};
+  const [one, two] = await Promise.all([callLogin(payload), callLogin(payload)]);
+  assert.equal(one.body.error && one.body.error.reason, "device_mismatch");
+  assert.equal(two.body.error && two.body.error.reason, "device_mismatch");
+  const open = await openRequests("e2e-507b");
+  assert.equal(open.length, 1);
+  assert.equal(open[0].id, loginUnbindRequestId(stableDelegateAuthUid("e2e-507b"), "e2e-507b-B"));
+  assert.equal(open[0].data().status, "pending");
+  assert.equal(open[0].data().id, open[0].id);
+});
+
+test("TAS-507: an old random-id pending request for the same phone is found and updated, no new one", async () => {
+  const fs = admin.firestore();
+  await seed507("e2e-507c", "01050700003", "29005070000033", "o507c");
+  const legacy = fs.collection("device_unbind_requests").doc();
+  await legacy.set({id: legacy.id, delegateUid: "e2e-507c", status: "pending", requestedDeviceId: "e2e-507c-B",
+    requestedDeviceModel: "old", createdAt: 1});
+  const r = await callLogin({phone: "01050700003", nationalId: "29005070000033", deviceId: "e2e-507c-B", deviceModel: "E2E"});
+  assert.equal(r.body.error && r.body.error.reason, "device_mismatch");
+  const open = await openRequests("e2e-507c");
+  assert.deepEqual(open.map((d) => d.id), [legacy.id]);
+  assert.equal(open[0].data().requestedDeviceId, "e2e-507c-B");
+  assert.equal(open[0].data().requestedDeviceModel, "E2E");
+});
+
+test("TAS-507: the request query fails: login still answers, no duplicate, an approved fixed doc still binds", async () => {
+  const fs = admin.firestore();
+  await seed507("e2e-507d", "01050700004", "29005070000044", "o507d");
+  const payload = {phone: "01050700004", nationalId: "29005070000044", deviceId: "e2e-507d-B", deviceModel: "E2E"};
+  const first = await withFailingLookup("delegateUid", () => callLogin(payload));
+  const second = await withFailingLookup("delegateUid", () => callLogin(payload));
+  assert.equal(first.body.error && first.body.error.reason, "device_mismatch");
+  assert.equal(second.body.error && second.body.error.reason, "device_mismatch");
+  assert.equal((await openRequests("e2e-507d")).length, 1);
+  const fixedRef = fs.collection("device_unbind_requests")
+    .doc(loginUnbindRequestId(stableDelegateAuthUid("e2e-507d"), "e2e-507d-B"));
+  await fixedRef.update({status: "approved"});
+  const bound = await withFailingLookup("delegateUid", () => callLogin(payload));
+  assert.equal(bound.status, 200, JSON.stringify(bound.body));
+  assert.equal((await fixedRef.get()).data().status, "completed");
+});
+
+test("TAS-507: a closed fixed doc keeps its history; the next request is a new doc", async () => {
+  const fs = admin.firestore();
+  await seed507("e2e-507e", "01050700005", "29005070000055", "o507e");
+  const payload = {phone: "01050700005", nationalId: "29005070000055", deviceId: "e2e-507e-B", deviceModel: "E2E"};
+  await callLogin(payload);
+  const fixedRef = fs.collection("device_unbind_requests")
+    .doc(loginUnbindRequestId(stableDelegateAuthUid("e2e-507e"), "e2e-507e-B"));
+  await fixedRef.update({status: "rejected"});
+  const again = await callLogin(payload);
+  assert.equal(again.body.error && again.body.error.reason, "device_mismatch");
+  assert.equal((await fixedRef.get()).data().status, "rejected");
+  const open = await openRequests("e2e-507e");
+  assert.equal(open.length, 1);
+  assert.notEqual(open[0].id, fixedRef.id);
+  assert.equal(open[0].data().id, open[0].id);
+});
+
+// TAS-520: an approved request is consumed only by the device it is for (or
+// by any device after an admin reset); another device's pending request is
+// never rewritten.
+async function seed520(id, phone, nid, org) {
+  await seed507(id, phone, nid, org);
+  return stableDelegateAuthUid(id);
+}
+
+test("TAS-520: a login from B leaves A's pending request alone and gets its own", async () => {
+  const fs = admin.firestore();
+  const uid = await seed520("e2e-520a", "01052000001", "29005200000011", "o520a");
+  const base = {phone: "01052000001", nationalId: "29005200000011", deviceModel: "E2E"};
+  await callLogin({...base, deviceId: "e2e-520a-C", deviceModel: "Phone C"});
+  const rB = await callLogin({...base, deviceId: "e2e-520a-B", deviceModel: "Phone B"});
+  assert.equal(rB.body.error && rB.body.error.reason, "device_mismatch");
+  const cDoc = (await fs.collection("device_unbind_requests").doc(loginUnbindRequestId(uid, "e2e-520a-C")).get()).data();
+  assert.equal(cDoc.requestedDeviceId, "e2e-520a-C");
+  assert.equal(cDoc.requestedDeviceModel, "Phone C");
+  const open = await openRequests("e2e-520a");
+  assert.deepEqual(open.map((d) => d.data().requestedDeviceId).sort(), ["e2e-520a-B", "e2e-520a-C"]);
+});
+
+test("TAS-520: no deviceBindings after an approval: B is refused, the approved device binds", async () => {
+  const fs = admin.firestore();
+  const uid = await seed520("e2e-520b", "01052000002", "29005200000022", "o520b");
+  const delegateRef = fs.doc("organizations/o520b/companies/c1/delegates/e2e-520b");
+  // What approveUnbindRequest leaves for an old delegate: no binding doc, no mirror.
+  await fs.collection("deviceBindings").doc(uid).delete();
+  await delegateRef.update({boundDeviceId: admin.firestore.FieldValue.delete()});
+  const approved = fs.collection("device_unbind_requests").doc();
+  await approved.set({id: approved.id, delegateUid: "e2e-520b", status: "approved",
+    requestedDeviceId: "e2e-520b-A2", reason: "طلب تغيير الجهاز من تسجيل الدخول", createdAt: 1});
+  const base = {phone: "01052000002", nationalId: "29005200000022", deviceModel: "E2E"};
+  const fromB = await callLogin({...base, deviceId: "e2e-520b-B"});
+  assert.equal(fromB.body.error && fromB.body.error.reason, "device_mismatch");
+  assert.equal((await approved.get()).data().status, "approved");
+  assert.equal((await fs.collection("deviceBindings").doc(uid).get()).exists, false);
+  const fromA2 = await callLogin({...base, deviceId: "e2e-520b-A2"});
+  assert.equal(fromA2.status, 200, JSON.stringify(fromA2.body));
+  assert.equal((await approved.get()).data().status, "completed");
+  assert.equal((await fs.collection("deviceBindings").doc(uid).get()).data().deviceId, "e2e-520b-A2");
+});
+
+test("TAS-520: an admin reset lets any device bind; a plain approved request with no device does not", async () => {
+  const fs = admin.firestore();
+  await seed520("e2e-520c", "01052000003", "29005200000033", "o520c");
+  const base = {phone: "01052000003", nationalId: "29005200000033", deviceModel: "E2E"};
+  const empty = fs.collection("device_unbind_requests").doc();
+  await empty.set({id: empty.id, delegateUid: "e2e-520c", status: "approved", requestedDeviceId: "",
+    reason: "سبب تاني", createdAt: 1});
+  const refused = await callLogin({...base, deviceId: "e2e-520c-B"});
+  assert.equal(refused.body.error && refused.body.error.reason, "device_mismatch");
+  assert.equal((await empty.get()).data().status, "approved");
+  const reset = fs.collection("device_unbind_requests").doc();
+  await reset.set({id: reset.id, delegateUid: "e2e-520c", status: "approved", requestedDeviceId: "",
+    reason: "فك الربط من الإدارة", createdAt: 2});
+  const bound = await callLogin({...base, deviceId: "e2e-520c-B"});
+  assert.equal(bound.status, 200, JSON.stringify(bound.body));
+  assert.equal((await reset.get()).data().status, "completed");
 });

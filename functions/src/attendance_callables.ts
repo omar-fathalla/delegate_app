@@ -29,9 +29,10 @@
  *   functions:tashil-mobile-notifications:delegateCheckOut
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {defineSecret} from "firebase-functions/params";
 import {callerDelegateId, callerSelfIds} from "./caller_delegate_id";
+import {DELEGATE_MEMBERSHIPS_COLLECTION} from "./delegate_login_logic";
 import {
   CheckInInput,
   Doc,
@@ -154,7 +155,7 @@ export const delegateCheckIn = functions
     const selfIds = callerSelfIds(context.auth?.uid, token);
     const db = admin.firestore();
 
-    const [branch, membershipSnap, chainSnap] = await Promise.all([
+    const [branch, membershipSnap, chainSnap, chainsSnap] = await Promise.all([
       loadBranch(db, input),
       db.collection("organizations").doc(input.organizationId)
         .collection("companies").doc(input.companyId)
@@ -162,8 +163,13 @@ export const delegateCheckIn = functions
       // TAS-458: the branch's chain decides whether the QR is required.
       input.branchOrganizationUID ?
         db.collection("organizations").doc(input.branchOrganizationUID).get() : Promise.resolve(null),
+      // TAS-674: chains that do not fit in the claims.
+      db.collection(DELEGATE_MEMBERSHIPS_COLLECTION).doc(delegateId).get(),
     ]);
     const membership = membershipSnap.exists ? (membershipSnap.data() || {}) : null;
+    const chainsData = chainsSnap.exists ? (chainsSnap.data() || {}) : {};
+    const chainOrgIds = Array.isArray(chainsData.orgIds) ?
+      chainsData.orgIds.filter((v: unknown): v is string => typeof v === "string") : [];
     const ref = db.collection("attendance_logs").doc(input.requestId);
 
     const qrProof = parseQrProof(input.qr);
@@ -206,7 +212,7 @@ export const delegateCheckIn = functions
         offline: offline ? {trustedAtMs: offline.trusted ? offline.atMs : null} : null,
       });
       if (isRefusal(qr)) return qr;
-      const decision = decideCheckIn({input, token, membership, branch, recent, nowMs: offline ? offline.atMs : nowMs});
+      const decision = decideCheckIn({input, token, membership, chainOrgIds, branch, recent, nowMs: offline ? offline.atMs : nowMs});
       if (!decision.ok) return decision;
       const serverNow = admin.firestore.FieldValue.serverTimestamp();
       tx.create(ref, {

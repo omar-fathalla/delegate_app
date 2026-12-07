@@ -46,7 +46,16 @@ mv "${_cfg_base}" "${CFG}"
 trap 'rm -f "$CFG"' EXIT
 node "$ROOT/scripts/generate_emulator_firebase_config.js" "$CFG"
 
-FB_TOOLS="${FIREBASE_TOOLS_BIN:-npx --yes firebase-tools@14.15.1}"
+# TAS-615: the one firebase-tools pin (.cursor/cloud-agent-install.sh reads
+# this line), and an emulator jar folder of its own. Every firebase-tools
+# version keeps its jars in ~/.cache/firebase/emulators and, after a download,
+# deletes the other versions' Firestore jar there (removeOldFiles), so the
+# global `firebase` (brew) or another npx version could pull our jar away just
+# as a suite starts. firebase-tools reads only FIREBASE_EMULATORS_PATH for this.
+FIREBASE_TOOLS_PIN="14.15.1"
+export FIREBASE_EMULATORS_PATH="${FIREBASE_EMULATORS_PATH:-$HOME/.cache/firebase/emulators-${FIREBASE_TOOLS_PIN}}"
+mkdir -p "$FIREBASE_EMULATORS_PATH"
+FB_TOOLS="${FIREBASE_TOOLS_BIN:-npx --yes firebase-tools@${FIREBASE_TOOLS_PIN}}"
 status=0
 # shellcheck disable=SC2086
 $FB_TOOLS emulators:exec --config "$CFG" "$@" || status=$?

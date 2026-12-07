@@ -18,7 +18,13 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide Bidi, TextDirection;
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/delegate_camera_capture_screen.dart';
@@ -27,9 +33,7 @@ import 'package:delegate_app/features/penalties/presentation/pages/company_penal
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
-import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/admin/presentation/pages/add_delegate_form_screen.dart';
-import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_delegates_screen.dart';
@@ -330,30 +334,39 @@ class _AdminHomeBodyState extends State<_AdminHomeBody>
       );
     }
 
-    return RefreshIndicator(
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    // TAS-600: same page skeleton as the delegate and marketing homes: one
+    // hero, section titles, kit cards, kit refresh.
+    return PullToRefresh(
       onRefresh: _refresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          TashilSpacing.lg,
+          TashilSpacing.md,
+          TashilSpacing.lg,
+          TashilSpacing.xxl,
+        ),
         children: [
-          // 1. الكارت الترحيبي والتعريفي الرئيسي بمسؤوليات مشرف الشركة / المدير
           AdminHomeHeroCard(
             adminDelegate: adminDelegate,
             organizations: _supervisorOrganizations,
           ),
-
-          // 2. كارت ميزة إضافة مناديب السلاسل والمنظمات الأخرى لمشرفي الشركات
+          const SizedBox(height: TashilSpacing.lg),
+          AdminHomeTodayOverview(adminDelegate: adminDelegate),
+          AdminHomeQuickActions(adminDelegate: adminDelegate),
           if (_isCompanySupervisor) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: TashilSpacing.lg),
+            AdminHomeSectionTitle(
+              isArabic ? 'مناديبك في كل السلاسل' : 'Your delegates in every chain',
+            ),
             AdminHomePromoCard(adminDelegate: adminDelegate),
           ],
-
-          const SizedBox(height: 20),
-
-          // 3. نظرة عامة اليوم
-          AdminHomeTodayOverview(adminDelegate: adminDelegate),
-
-          // 4. إجراءات سريعة
-          AdminHomeQuickActions(adminDelegate: adminDelegate),
+          const SizedBox(height: TashilSpacing.lg),
+          AdminHomeDutiesGuide(
+            adminDelegate: adminDelegate,
+            foreground: Theme.of(context).colorScheme.onSurface,
+          ),
         ],
       ),
     );
@@ -362,107 +375,19 @@ class _AdminHomeBodyState extends State<_AdminHomeBody>
 
 
 /// Shared, side-effect-free helpers used by the home section widgets.
+///
+/// TAS-600 (TAS-599): the home follows the kit like the delegate and the
+/// marketing homes (TAS-387, TAS-392): one `primary` hero, section titles,
+/// `Card.filled` cards with `primary` / `onPrimary` icons (TAS-384), read-only
+/// values as icon + text labels, no hand-picked colours or sizes.
 mixin _AdminHomeHelpers {
   Delegate get adminDelegate;
 
-  Color _getOrgAccentColor(String orgName) {
-    switch (chainKeyOf(orgName)) {
-      case ChainKey.fathalla:
-        return const Color(0xFFEF4444); // Crimson red
-      case ChainKey.beitElGomla:
-        return const Color(0xFF8B5CF6); // Purple
-      case ChainKey.gomla:
-        return const Color(0xFFF59E0B); // Warm amber/gold
-      case ChainKey.zahran:
-        return const Color(0xFF10B981); // Emerald green
-      case ChainKey.carrefour:
-        return const Color(0xFF0EA5E9); // Sky blue
-      case ChainKey.other:
-        break;
-    }
-    return const Color(0xFF14B8A6); // Teal fallback
-  }
-
-  Widget _buildOrgBadgeChip(String orgName, bool isArabic, Color fg) {
-    final accentColor = _getOrgAccentColor(orgName);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 6,
-        vertical: 5,
-      ),
-      decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.7),
-          width: 1,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.storefront_rounded,
-            size: 13,
-            color: accentColor.withValues(alpha: 0.95),
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              orgName,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.bold,
-                color: fg,
-                letterSpacing: 0.1,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSupervisorOrganizationsGrid(
-    List<String> organizations,
-    bool isArabic,
-    Color fg,
-  ) {
-    if (organizations.isEmpty) return const SizedBox.shrink();
-
-    // تقسيم السلاسل إلى مجموعات ثلاثية (3 عناصر في كل صف)
-    final chunks = <List<String>>[];
-    for (var i = 0; i < organizations.length; i += 3) {
-      final end = (i + 3 < organizations.length) ? i + 3 : organizations.length;
-      chunks.add(organizations.sublist(i, end));
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (int r = 0; r < chunks.length; r++) ...[
-          if (r > 0) const SizedBox(height: 6),
-          Row(
-            children: [
-              for (int c = 0; c < chunks[r].length; c++) ...[
-                if (c > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: _buildOrgBadgeChip(chunks[r][c], isArabic, fg),
-                ),
-              ],
-              for (int empty = 0; empty < (3 - chunks[r].length); empty++) ...[
-                const SizedBox(width: 6),
-                const Expanded(child: SizedBox.shrink()),
-              ],
-            ],
-          ),
-        ],
-      ],
-    );
+  bool get _isCompanySupervisor {
+    final isOrgAdmin = adminDelegate.role == UserRole.organizationAdmin;
+    final isSuperAdmin = adminDelegate.role == UserRole.superAdmin;
+    final isMarketing = adminDelegate.role == UserRole.marketing;
+    return !isOrgAdmin && !isSuperAdmin && !isMarketing;
   }
 
   void _showAttendanceDetailsSheet(BuildContext context, String initialFilter) {
@@ -479,230 +404,6 @@ mixin _AdminHomeHelpers {
     );
   }
 
-  Widget _buildDutyBullet({
-    required IconData icon,
-    required String title,
-    required String desc,
-    Color fg = Colors.white,
-    Color? tileColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: tileColor ?? Colors.black.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            color: fg,
-            size: 18,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: fg,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  desc,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: fg.withValues(alpha: 0.9),
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  bool get _isCompanySupervisor {
-    final isOrgAdmin = adminDelegate.role == UserRole.organizationAdmin;
-    final isSuperAdmin = adminDelegate.role == UserRole.superAdmin;
-    final isMarketing = adminDelegate.role == UserRole.marketing;
-    return !isOrgAdmin && !isSuperAdmin && !isMarketing;
-  }
-
-  /// كارت ميزة إضافة مناديب السلاسل والمنظمات التجارية الأخرى للشركات
-  Widget _buildMultiOrgDelegatesBanner(
-    BuildContext context,
-    ColorScheme colorScheme,
-    bool isArabic,
-  ) {
-    return M3StaggeredItem(
-      index: 1,
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: colorScheme.primary.withValues(alpha: 0.2),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CompanyExclusiveCardIntro(
-              isArabic: isArabic,
-              isFreePromotion: SubscriptionCycleHelper.isFreePromotionActive(
-                null,
-                adminDelegate.companyUID,
-              ),
-            ),
-
-            // عنوان فرعي للسلاسل المدعومة بأيقونة جوجل ماتيريال
-            Row(
-              children: [
-                Icon(
-                  Icons.storefront_rounded,
-                  size: 16,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  isArabic ? 'السلاسل والمنظمات المتاحة للربط:' : 'Supported Chains & Organizations:',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.primary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // قائمة الـ Chips للسلاسل المدعومة بأيقونات جوجل فقط (بدون أي إيموجي)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildM3ChainChip(
-                  context,
-                  colorScheme,
-                  label: 'زهران ماركت',
-                  icon: Icons.storefront_rounded,
-                ),
-                _buildM3ChainChip(
-                  context,
-                  colorScheme,
-                  label: 'جملة ماركت',
-                  icon: Icons.storefront_rounded,
-                ),
-                _buildM3ChainChip(
-                  context,
-                  colorScheme,
-                  label: 'كارفور',
-                  icon: Icons.storefront_rounded,
-                ),
-                _buildM3ChainChip(
-                  context,
-                  colorScheme,
-                  label: 'بيت الجملة',
-                  icon: Icons.storefront_rounded,
-                ),
-                _buildM3ChainChip(
-                  context,
-                  colorScheme,
-                  label: isArabic ? 'سلاسل أخرى قريباً' : 'More chains soon',
-                  icon: Icons.schedule_rounded,
-                  isMuted: true,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // أزرار الإجراء السريع (CTA) بمواصفات Material 3
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AddDelegateFormScreen(
-                            supervisor: adminDelegate,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                    label: Text(
-                      isArabic ? 'إضافة مندوب' : 'Add Delegate',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    style: FilledButton.styleFrom(
-                      shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                OutlinedButton.icon(
-                  onPressed: () => _showHowItWorksDialog(context, colorScheme, isArabic),
-                  icon: const Icon(Icons.info_outline_rounded, size: 18),
-                  label: Text(
-                    isArabic ? 'كيفية الربط' : 'Guide',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    shape: const StadiumBorder(),
-                    side: BorderSide(
-                      color: colorScheme.outline.withValues(alpha: 0.5),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            // TAS-254: chains are added to the company, same sheet as the HR web.
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.tonalIcon(
-                key: const ValueKey('admin_home_add_company_chains'),
-                onPressed: () => _addCompanyChains(context),
-                icon: const Icon(Icons.add_business_rounded, size: 18),
-                label: Text(
-                  isArabic ? 'إضافة سلاسل للشركة' : 'Add chains to the company',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                style: FilledButton.styleFrom(
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// TAS-254: company-level «طلب ضم سلسلة», like the HR web home.
   Future<void> _addCompanyChains(BuildContext context) async {
     final names = await HrAddChainsSheet.show(context, supervisor: adminDelegate);
@@ -713,73 +414,41 @@ mixin _AdminHomeHelpers {
     );
   }
 
-  /// رقاقة عرض السلسلة التجارية وفق معايير Material 3 وبأيقونات جوجل
-  Widget _buildM3ChainChip(
-    BuildContext context,
-    ColorScheme colorScheme, {
-    required String label,
-    required IconData icon,
-    bool isMuted = false,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: isMuted
-            ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.4)
-            : colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isMuted
-              ? colorScheme.outlineVariant.withValues(alpha: 0.3)
-              : colorScheme.outlineVariant.withValues(alpha: 0.6),
-          width: 1,
-        ),
+  void _showHowItWorksDialog(BuildContext context, bool isArabic) {
+    final theme = Theme.of(context);
+    final steps = <(String, String)>[
+      (
+        isArabic ? 'إضافة سلاسل للشركة' : 'Add chains to the company',
+        isArabic
+            ? 'اطلب ضم السلاسل اللي شركتك شغالة فيها (مثل: زهران، جملة ماركت، كارفور). بعد الموافقة تظهر فروعها لكل مناديب الشركة.'
+            : 'Request the chains your company works in (e.g. Zahran, Gomla, Carrefour). Once approved, every delegate of the company sees their branches.',
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 14,
-            color: isMuted
-                ? colorScheme.onSurfaceVariant.withValues(alpha: 0.7)
-                : colorScheme.primary,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: isMuted ? FontWeight.normal : FontWeight.w600,
-              color: isMuted
-                  ? colorScheme.onSurfaceVariant.withValues(alpha: 0.75)
-                  : colorScheme.onSurface,
-            ),
-          ),
-        ],
+      (
+        isArabic ? 'الضغط على زر إضافة مندوب' : 'Tap Add Delegate',
+        isArabic
+            ? 'أدخل بيانات المندوب وصوره فقط، من غير اختيار سلاسل.'
+            : 'Enter the delegate details and photos only; no chain to pick.',
       ),
-    );
-  }
-
-  void _showHowItWorksDialog(
-    BuildContext context,
-    ColorScheme colorScheme,
-    bool isArabic,
-  ) {
-    showM3Dialog(
+      (
+        isArabic ? 'اعتماد الإدارة والربط التلقائي' : 'Approval and automatic linking',
+        isArabic
+            ? 'بعد اعتماد الإدارة يتربط المندوب تلقائياً بكل سلاسل الشركة.'
+            : 'Once approved, the delegate is linked to every chain of the company automatically.',
+      ),
+      (
+        isArabic ? 'متابعة لحظية وموحدة' : 'Instant Real-time Tracking',
+        isArabic
+            ? 'بمجرد تسجيل حضور المندوب في الفرع، ستظهر بياناته وسجل حضوره وانصرافه فوراً في تقاريرك.'
+            : 'Once the delegate checks in at the store, their attendance appears directly on your dashboard.',
+      ),
+    ];
+    showTashilDialog<void>(
       context: context,
       builder: (dialogCtx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: Row(
-            children: [
-              Icon(Icons.hub_rounded, color: colorScheme.primary),
-              const SizedBox(width: 10),
-              Text(
-                isArabic ? 'كيفية ربط مناديبك بالسلاسل' : 'How Multi-Org Linking Works',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-              ),
-            ],
+          icon: const Icon(Icons.hub_rounded),
+          title: Text(
+            isArabic ? 'كيفية ربط مناديبك بالسلاسل' : 'How Multi-Org Linking Works',
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -790,117 +459,49 @@ mixin _AdminHomeHelpers {
                   isArabic
                       ? 'خطوات بسيطة لمتابعة مناديبك في أي سلسلة تجارية:'
                       : 'Follow these steps to connect your delegates in other chains:',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: TashilSpacing.md),
+                for (final (i, (title, desc)) in steps.indexed)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      radius: 14,
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: theme.colorScheme.onPrimary,
+                      child: Text(
+                        Bidi.ltr('${i + 1}'),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onPrimary,
+                        ),
+                      ),
+                    ),
+                    title: Text(title, style: theme.textTheme.titleSmall),
+                    subtitle: Text(
+                      desc,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                _buildStepItem(
-                  colorScheme,
-                  '1',
-                  isArabic ? 'إضافة سلاسل للشركة' : 'Add chains to the company',
-                  isArabic
-                      ? 'اطلب ضم السلاسل اللي شركتك شغالة فيها (مثل: زهران، جملة ماركت، كارفور). بعد الموافقة تظهر فروعها لكل مناديب الشركة.'
-                      : 'Request the chains your company works in (e.g. Zahran, Gomla, Carrefour). Once approved, every delegate of the company sees their branches.',
-                ),
-                const SizedBox(height: 10),
-                _buildStepItem(
-                  colorScheme,
-                  '2',
-                  isArabic ? 'الضغط على زر إضافة مندوب' : 'Tap Add Delegate',
-                  isArabic
-                      ? 'أدخل بيانات المندوب وصوره فقط، من غير اختيار سلاسل.'
-                      : 'Enter the delegate details and photos only; no chain to pick.',
-                ),
-                const SizedBox(height: 10),
-                _buildStepItem(
-                  colorScheme,
-                  '3',
-                  isArabic ? 'اعتماد الإدارة والربط التلقائي' : 'Approval and automatic linking',
-                  isArabic
-                      ? 'بعد اعتماد الإدارة يتربط المندوب تلقائياً بكل سلاسل الشركة.'
-                      : 'Once approved, the delegate is linked to every chain of the company automatically.',
-                ),
-                const SizedBox(height: 10),
-                _buildStepItem(
-                  colorScheme,
-                  '4',
-                  isArabic ? 'متابعة لحظية وموحدة' : 'Instant Real-time Tracking',
-                  isArabic
-                      ? 'بمجرد تسجيل حضور المندوب في الفرع، ستظهر بياناته وسجل حضوره وانصرافه فوراً في تقاريرك.'
-                      : 'Once the delegate checks in at the store, their attendance appears directly on your dashboard.',
-                ),
               ],
             ),
           ),
           actions: [
-            FilledButton(
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(isArabic ? 'إغلاق' : 'Close'),
+            ),
+            TextButton(
               onPressed: () {
                 Navigator.pop(dialogCtx);
                 openAdminHomeAddDelegate(context, adminDelegate);
               },
               child: Text(isArabic ? 'ابدأ الإضافة الآن' : 'Start Adding Now'),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              child: Text(isArabic ? 'إغلاق' : 'Close'),
-            ),
           ],
         );
       },
-    );
-  }
-
-  Widget _buildStepItem(
-    ColorScheme colorScheme,
-    String number,
-    String title,
-    String desc,
-  ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CircleAvatar(
-          radius: 12,
-          backgroundColor: colorScheme.primaryContainer,
-          child: Text(
-            number,
-            style: TextStyle(
-              // 12 on the web, 11 on mobile as before (TAS-141).
-              fontSize: HrFont.labelSmall,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onPrimaryContainer,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                desc,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.onSurfaceVariant,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -909,67 +510,125 @@ mixin _AdminHomeHelpers {
     final locale = Localizations.localeOf(context).languageCode;
     final months = locale == 'ar'
         ? [
-            'يناير',
-            'فبراير',
-            'مارس',
-            'أبريل',
-            'مايو',
-            'يونيو',
-            'يوليو',
-            'أغسطس',
-            'سبتمبر',
-            'أكتوبر',
-            'نوفمبر',
-            'ديسمبر',
+            'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+            'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
           ]
         : [
-            'January',
-            'February',
-            'March',
-            'April',
-            'May',
-            'June',
-            'July',
-            'August',
-            'September',
-            'October',
-            'November',
-            'December',
+            'January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December',
           ];
     final days = locale == 'ar'
-        ? [
-            'الأحد',
-            'الإثنين',
-            'الثلاثاء',
-            'الأربعاء',
-            'الخميس',
-            'الجمعة',
-            'السبت',
-          ]
-        : [
-            'Sunday',
-            'Monday',
-            'Tuesday',
-            'Wednesday',
-            'Thursday',
-            'Friday',
-            'Saturday',
-          ];
+        ? ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+        : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
     final dayName = days[now.weekday % 7];
-    return '$dayName, ${now.day} ${months[now.month - 1]} ${now.year}';
+    return '$dayName، ${Bidi.ltr('${now.day}')} ${months[now.month - 1]} ${Bidi.ltr('${now.year}')}';
   }
 }
 
+/// Section title on the home (`titleMedium`, bold), like the delegate and the
+/// marketing homes.
+class AdminHomeSectionTitle extends StatelessWidget {
+  const AdminHomeSectionTitle(this.title, {super.key, this.subtitle});
 
-/// Hero / welcome card (name, company, role badge, avatar). On mobile it also
-/// embeds the chain chips and the duties guide, exactly as before.
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: TashilSpacing.xs,
+        bottom: TashilSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          if (subtitle != null)
+            Text(
+              subtitle!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Icon in a rounded square on a surface card: `primary` + `onPrimary`
+/// (TAS-384), the same on every card of the home.
+class AdminHomePrimaryIcon extends StatelessWidget {
+  const AdminHomePrimaryIcon(this.icon, {super.key});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: colorScheme.primary,
+        borderRadius: BorderRadius.circular(TashilRadius.medium),
+      ),
+      child: Icon(icon, size: 22, color: colorScheme.onPrimary),
+    );
+  }
+}
+
+/// A read-only value as an icon + text label (not a chip, TAS-384).
+class AdminHomeInfoLabel extends StatelessWidget {
+  const AdminHomeInfoLabel({
+    super.key,
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: TashilSpacing.xs),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Hero / welcome card: `primary` in light, `primaryContainer` in dark, the
+/// greeting on one line, then the role, the company and (on mobile) the
+/// chains of the supervisor's delegates as icon + text labels.
 class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
   @override
   final Delegate adminDelegate;
   final List<String> organizations;
 
-  /// When false (desktop grid), chips and duties are rendered as separate cards.
+  /// When false (desktop grid), the chains are a separate card.
   final bool embedSections;
 
   const AdminHomeHeroCard({
@@ -979,36 +638,36 @@ class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
     this.embedSections = true,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    return _buildRoleWelcomeBanner(context, Theme.of(context).colorScheme, isArabic);
+  /// Text and icon colour on the hero (its own `on` role).
+  static Color foregroundOf(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.dark
+        ? theme.colorScheme.onPrimaryContainer
+        : theme.colorScheme.onPrimary;
   }
 
-  /// الكارت الترحيبي والتعريفي الرئيسي بمسؤوليات الدور
-  Widget _buildRoleWelcomeBanner(
-    BuildContext context,
-    ColorScheme colorScheme,
-    bool isArabic,
-  ) {
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final isDark = theme.brightness == Brightness.dark;
+    final on = foregroundOf(context);
+
     final displayName = adminDelegate.fullName.isNotEmpty
         ? adminDelegate.fullName
         : 'مشرف الشركة';
     final companyName = adminDelegate.companyName.isNotEmpty
         ? adminDelegate.companyName
-        : (adminDelegate.organizationName.isNotEmpty ? adminDelegate.organizationName : '');
-    // The primaryContainer restyle is web-only. Mobile keeps the gradient in
-    // both themes.
-    final restyleForWebDark = WebRuntimePolicy.isWeb &&
-        Theme.of(context).brightness == Brightness.dark;
-    final fg = restyleForWebDark ? colorScheme.onPrimaryContainer : Colors.white;
+        : (adminDelegate.organizationName.isNotEmpty
+            ? adminDelegate.organizationName
+            : '');
     final isOrgAdmin = adminDelegate.role == UserRole.organizationAdmin;
     final isSuperAdmin = adminDelegate.role == UserRole.superAdmin;
     final isMarketing = adminDelegate.role == UserRole.marketing;
 
     String roleBadge = isArabic ? 'مشرف الشركة' : 'Company Supervisor';
     IconData roleIcon = Icons.supervised_user_circle_rounded;
-
     if (isOrgAdmin) {
       roleBadge = isArabic ? 'المدير العام للمؤسسة' : 'General Manager';
       roleIcon = Icons.admin_panel_settings_rounded;
@@ -1020,175 +679,90 @@ class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
       roleIcon = Icons.campaign_rounded;
     }
 
+    String? photoUrl = adminDelegate.personalPhotoUrl ??
+        (adminDelegate.documents
+            .where((d) =>
+                d.documentKey == DocumentKey.personalPhoto &&
+                d.displayUrl.isNotEmpty)
+            .firstOrNull
+            ?.displayUrl);
+    if (photoUrl == null) {
+      try {
+        photoUrl = FirebaseAuth.instance.currentUser?.photoURL;
+      } catch (_) {}
+    }
+
+    final showChains =
+        embedSections && _isCompanySupervisor && organizations.isNotEmpty;
+
     return Container(
+      key: const Key('admin_home_hero'),
       width: double.infinity,
+      padding: const EdgeInsets.all(TashilSpacing.xl),
       decoration: BoxDecoration(
-        // Web dark mode: primaryContainer surface. Mobile and light mode keep
-        // the gradient.
-        color: restyleForWebDark ? colorScheme.primaryContainer : null,
-        gradient: restyleForWebDark ? null : LinearGradient(
-          colors: [
-            colorScheme.primary,
-            colorScheme.primary.withValues(alpha: 0.85),
-            colorScheme.secondary.withValues(alpha: 0.9),
-          ],
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.primary.withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: isDark ? colorScheme.primaryContainer : colorScheme.primary,
+        borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
       ),
-      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // رأس الكارت: الترحيب والاسم وشارة الشركة والوظيفة
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              AppAvatar(
+                imageUrl: photoUrl,
+                fallbackText: adminDelegate.firstName,
+                radius: 26,
+                backgroundColor:
+                    isDark ? colorScheme.primary : colorScheme.primaryContainer,
+                foregroundColor: isDark
+                    ? colorScheme.onPrimary
+                    : colorScheme.onPrimaryContainer,
+                fallbackIcon: isOrgAdmin || isSuperAdmin
+                    ? Icons.shield_rounded
+                    : Icons.person_pin_rounded,
+              ),
+              const SizedBox(width: TashilSpacing.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       isArabic ? 'أهلاً بك، $displayName' : 'Welcome, $displayName',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: fg,
-                        letterSpacing: 0.3,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: on,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    // شارة الشركة / المنظمة
-                    if (companyName.isNotEmpty) ...[
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.business_rounded,
-                            size: 14,
-                            color: fg.withValues(alpha: 0.85),
+                    const SizedBox(height: TashilSpacing.sm),
+                    Wrap(
+                      spacing: TashilSpacing.lg,
+                      runSpacing: TashilSpacing.xs,
+                      children: [
+                        AdminHomeInfoLabel(icon: roleIcon, text: roleBadge, color: on),
+                        if (companyName.isNotEmpty)
+                          AdminHomeInfoLabel(
+                            icon: Icons.business_rounded,
+                            text: companyName,
+                            color: on,
                           ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              companyName,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: fg.withValues(alpha: 0.95),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    // شارة المسمى الوظيفي (على صف بمفرده)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: fg.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: fg.withValues(alpha: 0.3),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            roleIcon,
-                            size: 14,
-                            color: fg,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            roleBadge,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: fg,
-                            ),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              // صورة البروفايل بالأفاتار الدائري
-              Builder(
-                builder: (context) {
-                  final photoUrl = adminDelegate.personalPhotoUrl ??
-                      (adminDelegate.documents
-                          .where((d) =>
-                              d.documentKey == DocumentKey.personalPhoto &&
-                              d.displayUrl.isNotEmpty)
-                          .firstOrNull
-                          ?.displayUrl) ??
-                      FirebaseAuth.instance.currentUser?.photoURL;
-
-                  return Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: fg.withValues(alpha: 0.4),
-                        width: 2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: AppAvatar(
-                      imageUrl: photoUrl,
-                      fallbackText: adminDelegate.firstName,
-                      radius: 26,
-                      backgroundColor: fg.withValues(alpha: 0.22),
-                      foregroundColor: fg,
-                      fallbackIcon: isOrgAdmin || isSuperAdmin
-                          ? Icons.shield_rounded
-                          : Icons.person_pin_rounded,
-                    ),
-                  );
-                },
-              ),
             ],
           ),
-
-
-          if (embedSections) ...[
-            // رُقاقات سلاسل المنظمات التابع لها مناديب المشرف (صف يأخذ 3 عناصر دائماً)
-            if (_isCompanySupervisor && organizations.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              AdminHomeChainChips(
-                organizations: organizations,
-                foreground: fg,
-                adminDelegate: adminDelegate,
-              ),
-            ],
-
-            const SizedBox(height: 16),
-            Divider(color: fg.withValues(alpha: 0.25), height: 1),
-            const SizedBox(height: 14),
-
-            AdminHomeDutiesGuide(adminDelegate: adminDelegate, foreground: fg),
+          if (showChains) ...[
+            const SizedBox(height: TashilSpacing.md),
+            Divider(color: on.withValues(alpha: 0.24), height: 1),
+            const SizedBox(height: TashilSpacing.md),
+            AdminHomeChainChips(
+              organizations: organizations,
+              foreground: on,
+              adminDelegate: adminDelegate,
+            ),
           ],
         ],
       ),
@@ -1196,12 +770,13 @@ class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
   }
 }
 
-/// Chain (organisation) chips the supervisor's delegates belong to.
+/// The chains the supervisor's delegates belong to, as icon + text labels
+/// (read-only values are not chips, TAS-384).
 class AdminHomeChainChips extends StatelessWidget with _AdminHomeHelpers {
   final List<String> organizations;
   final Color foreground;
 
-  /// false: fixed 3-per-row grid (mobile). true: free-flowing Wrap (desktop).
+  /// Kept for the desktop grid; both layouts flow in a [Wrap].
   final bool wrap;
 
   @override
@@ -1217,16 +792,17 @@ class AdminHomeChainChips extends StatelessWidget with _AdminHomeHelpers {
 
   @override
   Widget build(BuildContext context) {
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    if (!wrap) {
-      return _buildSupervisorOrganizationsGrid(organizations, isArabic, foreground);
-    }
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      key: const Key('admin_home_chains'),
+      spacing: TashilSpacing.lg,
+      runSpacing: TashilSpacing.sm,
       children: [
         for (final org in organizations)
-          _buildOrgBadgeChip(org, isArabic, foreground),
+          AdminHomeInfoLabel(
+            icon: Icons.storefront_rounded,
+            text: org,
+            color: foreground,
+          ),
       ],
     );
   }
@@ -1267,34 +843,40 @@ List<AdminHomeDuty> adminHomeDuties(Delegate delegate, {required bool isArabic})
     ];
   }
   return [
-      AdminHomeDuty(
-        icon: Icons.groups_rounded,
-        title: isArabic ? '1. متابعة حضور وانضباط مناديب الشركة:' : '1. Delegate Attendance & Compliance Tracking:',
-        desc: isArabic ? 'الإشراف اليومي على تسجيل حضور وغياب مناديب شركتكم بالفرع ومتابعة نسب التواجد والالتزام بمواعيد العمل.' : 'Daily oversight of vendor delegates check-ins, attendance rates, and adherence to working hours.',
-      ),
-      AdminHomeDuty(
-        icon: Icons.camera_enhance_rounded,
-        title: isArabic ? '2. إدارة وتفعيل أذونات التصوير:' : '2. Manage & Activate Photo Permissions:',
-        desc: isArabic ? 'تقديم طلبات إذن التصوير، وتفعيل أو تعطيل الأذونات لمناديب الشركة، ومتابعة رفع التقارير الشهرية المصورة.' : 'Request, activate, or disable photo permits for delegates, and inspect monthly uploaded photo reports.',
-      ),
-      AdminHomeDuty(
-        icon: Icons.gavel_rounded,
-        title: isArabic ? '3. متابعة وضبط المخالفات والغرامات:' : '3. Track Penalties & Rule Enforcement:',
-        desc: isArabic ? 'مراجعة المخالفات والغرامات المسجلة على مناديب الشركة، والتحقق من تفاصيلها لتلافي الخصومات وضمان الالتزام.' : 'Review penalties recorded on vendor delegates, verify incident details, and prevent fine deductions.',
-      ),
-      AdminHomeDuty(
-        icon: Icons.assignment_turned_in_rounded,
-        title: isArabic ? '4. توجيه وتكليف مهام العمل:' : '4. Assign & Supervise Field Tasks:',
-        desc: isArabic ? 'توزيع المهام الميدانية والتعليمات الترويجية على المناديب ومتابعة نسب الإنجاز عبر تبويب المهام.' : 'Distribute field assignments to company delegates and monitor task completion status in real time.',
-      ),
+    AdminHomeDuty(
+      icon: Icons.groups_rounded,
+      title: isArabic ? '1. متابعة حضور وانضباط مناديب الشركة:' : '1. Delegate Attendance & Compliance Tracking:',
+      desc: isArabic ? 'الإشراف اليومي على تسجيل حضور وغياب مناديب شركتكم بالفرع ومتابعة نسب التواجد والالتزام بمواعيد العمل.' : 'Daily oversight of vendor delegates check-ins, attendance rates, and adherence to working hours.',
+    ),
+    AdminHomeDuty(
+      icon: Icons.camera_enhance_rounded,
+      title: isArabic ? '2. إدارة وتفعيل أذونات التصوير:' : '2. Manage & Activate Photo Permissions:',
+      desc: isArabic ? 'تقديم طلبات إذن التصوير، وتفعيل أو تعطيل الأذونات لمناديب الشركة، ومتابعة رفع التقارير الشهرية المصورة.' : 'Request, activate, or disable photo permits for delegates, and inspect monthly uploaded photo reports.',
+    ),
+    AdminHomeDuty(
+      icon: Icons.gavel_rounded,
+      title: isArabic ? '3. متابعة وضبط المخالفات والغرامات:' : '3. Track Penalties & Rule Enforcement:',
+      desc: isArabic ? 'مراجعة المخالفات والغرامات المسجلة على مناديب الشركة، والتحقق من تفاصيلها لتلافي الخصومات وضمان الالتزام.' : 'Review penalties recorded on vendor delegates, verify incident details, and prevent fine deductions.',
+    ),
+    AdminHomeDuty(
+      icon: Icons.assignment_turned_in_rounded,
+      title: isArabic ? '4. توجيه وتكليف مهام العمل:' : '4. Assign & Supervise Field Tasks:',
+      desc: isArabic ? 'توزيع المهام الميدانية والتعليمات الترويجية على المناديب ومتابعة نسب الإنجاز عبر تبويب المهام.' : 'Distribute field assignments to company delegates and monitor task completion status in real time.',
+    ),
   ];
 }
 
-/// «دليل المهام والمسؤوليات» list.
+/// «دليل المهام والمسؤوليات». On mobile ([columns] 1) a `Card.filled`
+/// expansion tile, collapsed by default so the day's numbers come first
+/// (TAS-392). On the desktop grid (2 columns) the duties are listed open.
 class AdminHomeDutiesGuide extends StatelessWidget with _AdminHomeHelpers {
   @override
   final Delegate adminDelegate;
+
+  /// Title colour on the desktop card.
   final Color foreground;
+
+  /// Background of each duty tile on the desktop card.
   final Color? tileColor;
 
   /// 1 (mobile) or 2 (desktop) columns of duty tiles.
@@ -1308,72 +890,106 @@ class AdminHomeDutiesGuide extends StatelessWidget with _AdminHomeHelpers {
     this.columns = 1,
   });
 
-  Widget _buildDuty({
-    required IconData icon,
-    required String title,
-    required String desc,
-  }) =>
-      _buildDutyBullet(
-        icon: icon,
-        title: title,
-        desc: desc,
-        fg: foreground,
-        tileColor: tileColor,
-      );
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final isOrgAdmin = adminDelegate.role == UserRole.organizationAdmin;
-    final fg = foreground;
     final duties = adminHomeDuties(adminDelegate, isArabic: isArabic);
-    final bullets = <Widget>[
-      for (var i = 0; i < duties.length; i++) ...[
-        if (i > 0) const SizedBox(height: 8),
-        _buildDuty(
-          icon: duties[i].icon,
-          title: duties[i].title,
-          desc: duties[i].desc,
-        ),
-      ],
-    ];
-    final title = <Widget>[
-          // دليل المهام والمسؤوليات
-          Text(
-            // TAS-433: no emoji in labels; text from l10n.
-            isOrgAdmin
-                ? AppLocalizations.of(context)!.dutiesGuideOrgAdmin
-                : AppLocalizations.of(context)!.dutiesGuideCompanySupervisor,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: fg,
+    // TAS-433: no emoji in labels; text from l10n.
+    final title = isOrgAdmin
+        ? l10n.dutiesGuideOrgAdmin
+        : l10n.dutiesGuideCompanySupervisor;
+
+    Widget tile(AdminHomeDuty d) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(d.icon, color: colorScheme.primary),
+          title: Text(
+            d.title,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 10),
+          subtitle: Text(
+            d.desc,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        );
 
-    ];
     if (columns <= 1) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [...title, ...bullets],
+      return Card.filled(
+        key: const Key('admin_home_duties'),
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          leading: const AdminHomePrimaryIcon(Icons.checklist_rounded),
+          title: Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          subtitle: Text(
+            isArabic
+                ? '${Bidi.ltr('${duties.length}')} مهام أساسية'
+                : '${duties.length} main duties',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          childrenPadding: const EdgeInsetsDirectional.fromSTEB(
+            TashilSpacing.lg,
+            0,
+            TashilSpacing.lg,
+            TashilSpacing.md,
+          ),
+          children: [for (final d in duties) tile(d)],
+        ),
       );
     }
-    final tiles = bullets.where((w) => w is! SizedBox).toList();
+
     return Column(
+      key: const Key('admin_home_duties'),
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ...title,
+        Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: foreground,
+          ),
+        ),
+        const SizedBox(height: TashilSpacing.sm),
         LayoutBuilder(
           builder: (context, c) {
-            const gap = 12.0;
+            const gap = TashilSpacing.md;
             final w = (c.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
               spacing: gap,
-              runSpacing: 8,
-              children: [for (final t in tiles) SizedBox(width: w, child: t)],
+              runSpacing: TashilSpacing.sm,
+              children: [
+                for (final d in duties)
+                  SizedBox(
+                    width: w,
+                    child: Container(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: TashilSpacing.md,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tileColor,
+                        borderRadius: BorderRadius.circular(TashilRadius.medium),
+                      ),
+                      child: tile(d),
+                    ),
+                  ),
+              ],
             );
           },
         ),
@@ -1391,11 +1007,88 @@ class AdminHomePromoCard extends StatelessWidget with _AdminHomeHelpers {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    return _buildMultiOrgDelegatesBanner(
-      context,
-      Theme.of(context).colorScheme,
-      isArabic,
+    final supported = <String>['زهران ماركت', 'جملة ماركت', 'كارفور', 'بيت الجملة'];
+
+    return Card.filled(
+      key: const Key('admin_home_promo'),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(TashilSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CompanyExclusiveCardIntro(
+              isArabic: isArabic,
+              isFreePromotion: SubscriptionCycleHelper.isFreePromotionActive(
+                null,
+                adminDelegate.companyUID,
+              ),
+            ),
+            Text(
+              isArabic
+                  ? 'السلاسل والمنظمات المتاحة للربط'
+                  : 'Supported Chains & Organizations',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: TashilSpacing.sm),
+            Wrap(
+              spacing: TashilSpacing.lg,
+              runSpacing: TashilSpacing.sm,
+              children: [
+                for (final name in supported)
+                  AdminHomeInfoLabel(
+                    icon: Icons.storefront_rounded,
+                    text: name,
+                    color: colorScheme.onSurface,
+                  ),
+                AdminHomeInfoLabel(
+                  icon: Icons.schedule_rounded,
+                  text: isArabic ? 'سلاسل أخرى قريباً' : 'More chains soon',
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+            const SizedBox(height: TashilSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const Key('admin_home_add_delegate'),
+                    onPressed: () => openAdminHomeAddDelegate(context, adminDelegate),
+                    icon: const Icon(Icons.person_add_alt_1_rounded),
+                    label: Text(isArabic ? 'إضافة مندوب' : 'Add Delegate'),
+                  ),
+                ),
+                const SizedBox(width: TashilSpacing.sm),
+                OutlinedButton.icon(
+                  onPressed: () => _showHowItWorksDialog(context, isArabic),
+                  icon: const Icon(Icons.info_outline_rounded),
+                  label: Text(isArabic ? 'كيفية الربط' : 'Guide'),
+                ),
+              ],
+            ),
+            const SizedBox(height: TashilSpacing.sm),
+            // TAS-254: chains are added to the company, same sheet as the HR web.
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                key: const ValueKey('admin_home_add_company_chains'),
+                onPressed: () => _addCompanyChains(context),
+                icon: const Icon(Icons.add_business_rounded),
+                label: Text(
+                  isArabic ? 'إضافة سلاسل للشركة' : 'Add chains to the company',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1428,11 +1121,7 @@ void openAdminHomeAddDelegate(
 /// The promo card's «كيفية الربط» dialog.
 void showAdminHomeLinkingGuide(BuildContext context, Delegate supervisor) {
   final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-  _AdminHomeActions(supervisor)._showHowItWorksDialog(
-    context,
-    Theme.of(context).colorScheme,
-    isArabic,
-  );
+  _AdminHomeActions(supervisor)._showHowItWorksDialog(context, isArabic);
 }
 
 class _AdminHomeActions with _AdminHomeHelpers {
@@ -1442,7 +1131,10 @@ class _AdminHomeActions with _AdminHomeHelpers {
   final Delegate adminDelegate;
 }
 
-/// «نظرة عامة اليوم»: title, date and the summary cards (AdminDashboardBloc).
+/// «ملخص اليوم»: today's attendance of the company's delegates in one
+/// `Card.filled` (like the marketing «المرور اليومي» card): a header with the
+/// share present, a progress bar and the label-over-value facts. Each fact
+/// opens the attendance sheet on its filter.
 class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
   @override
   final Delegate adminDelegate;
@@ -1453,194 +1145,191 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+
+    Widget fact({
+      required Key key,
+      required String label,
+      required String value,
+      required bool muted,
+      VoidCallback? onTap,
+    }) =>
+        Expanded(
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(TashilRadius.medium),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: TashilSpacing.xs),
+              child: Column(
+                children: [
+                  Text(
+                    Bidi.ltr(value),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: muted ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
     return Column(
+      key: const Key('admin_home_today'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-          // Section title: نظرة عامة اليوم
-          Row(
-            children: [
-              Icon(
-                Icons.insights_rounded,
-                color: theme.colorScheme.primary,
-                size: 24,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                l10n.todayOverview,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onSurface,
+        AdminHomeSectionTitle(l10n.todayOverview, subtitle: _formatDate(context)),
+        BlocBuilder<AdminDashboardBloc, AdminDashboardState>(
+          builder: (context, state) {
+            if (state is AdminDashboardError) {
+              return Card.filled(
+                margin: EdgeInsets.zero,
+                child: EmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: isArabic ? 'ماقدرناش نحمّل ملخص اليوم' : 'Could not load today',
+                  message: state.message,
+                  action: FilledButton.tonalIcon(
+                    onPressed: () {
+                      AdminDashboardBloc.clearCache();
+                      context.read<AdminDashboardBloc>().add(
+                            LoadDashboard(
+                              organizationUID: _dashboardOrganizationUID(adminDelegate),
+                              companyUID: adminDelegate.companyUID,
+                            ),
+                          );
+                    },
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(l10n.retry),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _formatDate(context),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 16),
+              );
+            }
 
-          // Summary Cards
-          BlocBuilder<AdminDashboardBloc, AdminDashboardState>(
-            builder: (context, state) {
-              if (state is AdminDashboardLoading) {
-                return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.only(top: 60),
-                    child: CircularProgressIndicator(),
-                  ),
-                );
-              }
-
-              if (state is AdminDashboardError) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 40),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.error_outline_rounded,
-                          size: 48,
-                          color: theme.colorScheme.error,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          state.message,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          onPressed: () {
-                            AdminDashboardBloc.clearCache();
-                            context.read<AdminDashboardBloc>().add(
-                              LoadDashboard(
-                                organizationUID: _dashboardOrganizationUID(adminDelegate),
-                                companyUID: adminDelegate.companyUID,
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: Text(l10n.retry),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-
-              if (state is AdminDashboardLoaded) {
-                final summary = state.summary;
-                final canSeeCompaniesCount =
-                    adminDelegate.role == UserRole.superAdmin ||
+            final loaded = state is AdminDashboardLoaded ? state : null;
+            final summary = loaded?.summary;
+            final total = summary?.totalDelegates ?? 0;
+            final present = summary?.checkedInToday ?? 0;
+            final absent = summary?.absentToday ?? 0;
+            final percent = total > 0 ? (present / total).clamp(0.0, 1.0) : 0.0;
+            final percentInt = (percent * 100).round();
+            final canSeeCompaniesCount =
+                adminDelegate.role == UserRole.superAdmin ||
                     adminDelegate.role == UserRole.marketing;
-                return Column(
-                  children: [
-                    // بطاقة "عدد الشركات" تظهر فقط للمدير العام والتسويق
-                    if (canSeeCompaniesCount) ...[
+
+            return Card.filled(
+              key: const Key('admin_home_today_card'),
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(TashilSpacing.lg),
+                child: SkeletonSwitcher(
+                  loading: loaded == null,
+                  skeleton: const Column(
+                    children: [
+                      Skeleton(height: 40),
+                      SizedBox(height: TashilSpacing.md),
                       Row(
                         children: [
+                          Expanded(child: Skeleton(height: 36)),
+                          SizedBox(width: TashilSpacing.md),
+                          Expanded(child: Skeleton(height: 36)),
+                          SizedBox(width: TashilSpacing.md),
+                          Expanded(child: Skeleton(height: 36)),
+                        ],
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const AdminHomePrimaryIcon(Icons.groups_rounded),
+                          const SizedBox(width: TashilSpacing.md),
                           Expanded(
-                            child: _CompactSummaryCard(
-                              icon: Icons.business_rounded,
-                              title: 'عدد الشركات',
-                              value: '${summary.totalCompanies}',
-                              color: theme.colorScheme.tertiary,
-                              backgroundColor: theme
-                                  .colorScheme
-                                  .tertiaryContainer
-                                  .withValues(alpha: 0.5),
+                            child: Text(
+                              isArabic ? 'حضور المناديب النهارده' : 'Delegates today',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: _CompactSummaryCard(
-                              icon: Icons.groups_rounded,
-                              title: l10n.totalDelegates,
-                              value: '${summary.totalDelegates}',
-                              color: theme.colorScheme.primary,
-                              backgroundColor: theme.colorScheme.primaryContainer
-                                  .withValues(alpha: 0.5),
-                              onTap: () =>
-                                  _showAttendanceDetailsSheet(context, 'all'),
+                          Text(
+                            Bidi.ltr('$percentInt%'),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: percentInt == 0
+                                  ? colorScheme.onSurfaceVariant
+                                  : colorScheme.primary,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
-                    ] else ...[
-                      // مشرفين: 3 بطاقات في صف واحد بشكل مضغوط
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: _CompactSummaryCard(
-                                icon: Icons.groups_rounded,
-                                title: l10n.totalDelegates,
-                                value: '${summary.totalDelegates}',
-                                color: theme.colorScheme.primary,
-                                backgroundColor: theme.colorScheme.primaryContainer
-                                    .withValues(alpha: 0.5),
-                                onTap: () =>
-                                    _showAttendanceDetailsSheet(context, 'all'),
-                                isDense: true,
-                              ),
+                      const SizedBox(height: TashilSpacing.md),
+                      LinearProgressIndicator(value: percent),
+                      const SizedBox(height: TashilSpacing.md),
+                      Row(
+                        children: [
+                          if (canSeeCompaniesCount)
+                            fact(
+                              key: const Key('admin_home_fact_companies'),
+                              label: 'عدد الشركات',
+                              value: '${summary?.totalCompanies ?? 0}',
+                              muted: (summary?.totalCompanies ?? 0) == 0,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CompactSummaryCard(
-                                icon: Icons.check_circle_rounded,
-                                title: l10n.checkedInToday,
-                                value: '${summary.checkedInToday}',
-                                color: theme.colorScheme.secondary,
-                                backgroundColor: theme
-                                    .colorScheme
-                                    .secondaryContainer
-                                    .withValues(alpha: 0.5),
-                                onTap: () => _showAttendanceDetailsSheet(
-                                    context, 'checked_in'),
-                                isDense: true,
-                              ),
+                          fact(
+                            key: const Key('admin_home_fact_total'),
+                            label: l10n.totalDelegates,
+                            value: '$total',
+                            muted: total == 0,
+                            onTap: () => _showAttendanceDetailsSheet(context, 'all'),
+                          ),
+                          if (!canSeeCompaniesCount) ...[
+                            fact(
+                              key: const Key('admin_home_fact_present'),
+                              label: l10n.checkedInToday,
+                              value: '$present',
+                              muted: present == 0,
+                              onTap: () =>
+                                  _showAttendanceDetailsSheet(context, 'checked_in'),
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CompactSummaryCard(
-                                icon: Icons.cancel_rounded,
-                                title: l10n.absentToday,
-                                value: '${summary.absentToday}',
-                                color: theme.colorScheme.onSurfaceVariant,
-                                backgroundColor: theme
-                                    .colorScheme
-                                    .surfaceContainerHighest
-                                    .withValues(alpha: 0.7),
-                                onTap: () =>
-                                    _showAttendanceDetailsSheet(context, 'absent'),
-                                isDense: true,
-                              ),
+                            fact(
+                              key: const Key('admin_home_fact_absent'),
+                              label: l10n.absentToday,
+                              value: '$absent',
+                              // Absence is a value, not an error (TAS-387).
+                              muted: absent == 0,
+                              onTap: () =>
+                                  _showAttendanceDetailsSheet(context, 'absent'),
                             ),
                           ],
-                        ),
+                        ],
                       ),
                     ],
-                  ],
-                );
-              }
-
-              return const SizedBox.shrink();
-            },
-          ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
       ],
     );
   }
 }
 
-/// Quick actions (subscription requests, camera, permissions, reports, penalties).
+/// «الوصول السريع»: one card style and one icon colour for every
+/// destination (no per-card gold / tinted cards), two per row on phones.
 class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
   @override
   final Delegate adminDelegate;
@@ -1649,7 +1338,7 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     // Scope of the pending subscription requests badge (unchanged).
     final String? pendingCompanyUID = (adminDelegate.role == UserRole.superAdmin ||
             adminDelegate.role == UserRole.technicalSupport ||
@@ -1659,434 +1348,213 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
     final String? pendingOrganizationUID = adminDelegate.role == UserRole.organizationAdmin
         ? (adminDelegate.organizationUID.isNotEmpty ? adminDelegate.organizationUID : null)
         : null;
+    final isStaff = adminDelegate.role == UserRole.admin ||
+        adminDelegate.role == UserRole.organizationAdmin;
+    final isOrgAdmin = adminDelegate.role == UserRole.organizationAdmin;
+
+    if (!isStaff) {
+      if (adminDelegate.role != UserRole.marketing &&
+          adminDelegate.role != UserRole.superAdmin) {
+        return const SizedBox.shrink();
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: TashilSpacing.lg),
+          AdminHomeSectionTitle(isArabic ? 'الوصول السريع' : 'Quick access'),
+          // TAS-600 review: the «إدارة الشركات» button had no action
+          // (`onPressed: () {}`), so it is gone; company search stays.
+          FilledButton.tonalIcon(
+            onPressed: () {
+              Navigator.pushNamed(context, '/admin/company-search');
+            },
+            icon: const Icon(Icons.search_rounded),
+            label: const Text('البحث عن الشركات'),
+          ),
+        ],
+      );
+    }
+
+    void push(Widget page) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+    final requestsBadge = KeyedStreamBuilder<List<DelegateSubscriptionRequest>>(
+      // Subscribed once per scope, not on every build (TAS-90).
+      streamKey: ('pending_subscription_requests', pendingCompanyUID, pendingOrganizationUID),
+      create: () => sl<DelegateSubscriptionRepository>().getSubscriptionRequestsStream(
+        statusFilter: SubscriptionRequestStatus.pending,
+        companyUID: pendingCompanyUID,
+        organizationUID: pendingOrganizationUID,
+        // TAS-260: the badge only counts, so read at most this many pending
+        // documents.
+        limit: pendingRequestsBadgeCap,
+      ),
+      builder: (context, snapshot) {
+        final count = snapshot.data?.length ?? 0;
+        return Badge(
+          key: const Key('admin_home_requests_badge'),
+          isLabelVisible: count > 0,
+          label: Text(Bidi.ltr(pendingRequestsBadgeLabel(count))),
+          child: const AdminHomePrimaryIcon(Icons.how_to_reg_rounded),
+        );
+      },
+    );
+
+    final items = <(Key, Widget, String, String, VoidCallback)>[
+      (
+        const Key('admin_quick_requests'),
+        requestsBadge,
+        isArabic ? 'طلبات المناديب' : 'Delegate requests',
+        adminDelegate.role == UserRole.admin
+            ? (isArabic ? 'متابعة الاعتماد' : 'Approval status')
+            : (isArabic ? 'مراجعة واعتماد' : 'Review & approve'),
+        () => push(DelegateSubscriptionRequestsPage(currentAdmin: adminDelegate)),
+      ),
+      if (!isOrgAdmin)
+        (
+          const Key('admin_quick_camera'),
+          const AdminHomePrimaryIcon(Icons.photo_camera_rounded),
+          isArabic ? 'الكاميرا' : 'Field camera',
+          isArabic ? 'صور العروض' : 'Display photos',
+          () => push(
+                BlocProvider(
+                  create: (_) => sl<PhotoPermissionBloc>(),
+                  child: DelegateCameraCaptureScreen(delegate: adminDelegate),
+                ),
+              ),
+        ),
+      (
+        const Key('admin_quick_permissions'),
+        const AdminHomePrimaryIcon(Icons.camera_alt_rounded),
+        isArabic ? 'أذونات التصوير' : 'Photo permissions',
+        isOrgAdmin
+            ? (isArabic ? 'للعلم فقط' : 'View only')
+            : (isArabic ? 'طلب وتفعيل' : 'Request & activate'),
+        () => context.push('/photo-permissions/supervisor', extra: adminDelegate),
+      ),
+      (
+        const Key('admin_quick_photo_reports'),
+        const AdminHomePrimaryIcon(Icons.photo_library_rounded),
+        isArabic ? 'تقارير الصور' : 'Photo reports',
+        isArabic ? 'التقارير الشهرية' : 'Monthly reports',
+        () => push(
+              BlocProvider(
+                create: (context) => sl<PhotoPermissionBloc>(),
+                child: MonthlyPhotoReportScreen(
+                  delegate: adminDelegate,
+                  showAppBar: true,
+                ),
+              ),
+            ),
+      ),
+      (
+        const Key('admin_quick_penalties'),
+        const AdminHomePrimaryIcon(Icons.gavel_rounded),
+        isArabic ? 'المخالفات' : 'Penalties',
+        isArabic ? 'سجل مناديب الشركة' : 'Company record',
+        () => push(
+              BlocProvider(
+                create: (_) => sl<PenaltyBloc>(),
+                child: CompanyPenaltiesSettingsPage(
+                  delegate: adminDelegate,
+                  showAppBar: true,
+                ),
+              ),
+            ),
+      ),
+    ];
+
     return Column(
+      key: const Key('admin_home_quick'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-          // ── Quick Actions for Company Admin / Supervisor ──
-          if (adminDelegate.role == UserRole.admin || adminDelegate.role == UserRole.organizationAdmin) ...[
-            const SizedBox(height: 22),
-            Row(
+        const SizedBox(height: TashilSpacing.lg),
+        AdminHomeSectionTitle(isArabic ? 'الوصول السريع' : 'Quick access'),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 600 ? 3 : 2;
+            final width =
+                (constraints.maxWidth - TashilSpacing.sm * (columns - 1)) / columns;
+            return Wrap(
+              spacing: TashilSpacing.sm,
+              runSpacing: TashilSpacing.sm,
               children: [
-                Icon(
-                  Icons.bolt_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 24,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'إجراءات سريعة',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onSurface,
+                for (final (i, (key, icon, title, subtitle, onTap)) in items.indexed)
+                  SizedBox(
+                    // An odd last card takes the whole row on phones.
+                    width: columns == 2 && items.length.isOdd && i == items.length - 1
+                        ? constraints.maxWidth
+                        : width,
+                    child: _AdminHomeActionCard(
+                      key: key,
+                      icon: icon,
+                      title: title,
+                      subtitle: subtitle,
+                      onTap: onTap,
+                    ),
                   ),
-                ),
               ],
-            ),
-            const SizedBox(height: 12),
-            // ── 1. Delegate Subscription & Approval Requests (شاشة الاعتمادات وطلبات المناديب) ──
-            Card(
-              elevation: 0,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
-                  width: 1.2,
-                ),
-              ),
-              color: theme.brightness == Brightness.dark
-                  ? const Color(0xFF2B2108)
-                  : const Color(0xFFFFFDF5),
-              child: InkWell(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => DelegateSubscriptionRequestsPage(
-                        currentAdmin: adminDelegate,
-                      ),
-                    ),
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFB8860B), Color(0xFF8B6508)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFB8860B).withValues(alpha: 0.3),
-                              blurRadius: 6,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.how_to_reg_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    'شاشة الاعتمادات وطلبات المناديب',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14.5,
-                                      color: theme.colorScheme.onSurface,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                KeyedStreamBuilder<List<DelegateSubscriptionRequest>>(
-                                  // Subscribed once per scope, not on every
-                                  // build (TAS-90).
-                                  streamKey: ('pending_subscription_requests', pendingCompanyUID, pendingOrganizationUID),
-                                  create: () => sl<DelegateSubscriptionRepository>().getSubscriptionRequestsStream(
-                                    statusFilter: SubscriptionRequestStatus.pending,
-                                    companyUID: pendingCompanyUID,
-                                    organizationUID: pendingOrganizationUID,
-                                    // TAS-260: the badge only counts, so read at
-                                    // most this many pending documents.
-                                    limit: pendingRequestsBadgeCap,
-                                  ),
-                                  builder: (context, snapshot) {
-                                    final count = snapshot.data?.length ?? 0;
-                                    if (count == 0) return const SizedBox.shrink();
-                                    return Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFD97706),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        '${pendingRequestsBadgeLabel(count)} معلقة',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              adminDelegate.role == UserRole.admin
-                                  ? 'متابعة حالة طلبات المناديب: تم الاعتماد، قيد الانتظار، والمرفوضة'
-                                  : 'مراجعة واعتماد طلبات تسجيل واشتراكات المناديب الجديدة',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                                height: 1.25,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 16,
-                        color: theme.colorScheme.outline,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // ── 2. Camera Field Capture ──
-            if (adminDelegate.role != UserRole.organizationAdmin) ...[
-              Card(
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: theme.colorScheme.primary.withValues(alpha: 0.3)),
-                ),
-                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.2),
-                child: ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.photo_camera_rounded,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ),
-                  title: const Text(
-                    'تصوير العروض الميدانية بالكاميرا',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: const Text('التقاط وتوثيق صور العروض الميدانية والمنتجات مباشرة لشركتكم'),
-                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => BlocProvider(
-                          create: (_) => sl<PhotoPermissionBloc>(),
-                          child: DelegateCameraCaptureScreen(delegate: adminDelegate),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
-            const SizedBox(height: 10),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: ListTile(
-                leading: Icon(
-                  Icons.camera_alt_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 28,
-                ),
-                title: const Text(
-                  'إدارة أذونات التصوير',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: Text(
-                  adminDelegate.role == UserRole.organizationAdmin
-                      ? 'استعراض أذونات التصوير ومتابعة تقارير المناديب (للعلم فقط)'
-                      : 'طلب إذن تصوير جديد، تفعيل/تعطيل الأذونات، ومتابعة تقارير المناديب',
-                ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                onTap: () {
-                  context.push('/photo-permissions/supervisor', extra: adminDelegate);
-                },
-              ),
-            ),
-            const SizedBox(height: 10),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: ListTile(
-                leading: Icon(
-                  Icons.photo_library_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 28,
-                ),
-                title: const Text(
-                  'تقارير الصور',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: const Text('استعراض تقارير الصور الشهرية المرفوعة بواسطة مناديب الشركة'),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => BlocProvider(
-                        create: (context) => sl<PhotoPermissionBloc>(),
-                        child: MonthlyPhotoReportScreen(
-                          delegate: adminDelegate,
-                          showAppBar: true,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 10),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: ListTile(
-                leading: Icon(
-                  Icons.gavel_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 28,
-                ),
-                title: const Text(
-                  'سجل المخالفات والغرامات',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: const Text('متابعة الغرامات والإشعارات الصادرة بحق مناديب الشركة وتفاصيلها'),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => BlocProvider(
-                        create: (_) => sl<PenaltyBloc>(),
-                        child: CompanyPenaltiesSettingsPage(
-                          delegate: adminDelegate,
-                          showAppBar: true,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-
-          // ── Quick Actions for Marketing / Super Admin ──
-          if (adminDelegate.role == UserRole.marketing || adminDelegate.role == UserRole.superAdmin) ...[
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Icon(
-                  Icons.dashboard_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 28,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'الإجراءات السريعة',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Quick Action Buttons
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/admin/company-search');
-                    },
-                    icon: const Icon(Icons.search_rounded),
-                    label: const Text('البحث عن الشركات'),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      // يمكن إضافة إجراءات أخرى هنا
-                    },
-                    icon: const Icon(Icons.business_rounded),
-                    label: const Text('إدارة الشركات'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+            );
+          },
+        ),
       ],
     );
   }
 }
 
-
-
-
-/// Compact vertical card for the two side-by-side summary cards
-class _CompactSummaryCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String value;
-  final Color color;
-  final Color backgroundColor;
-  final VoidCallback? onTap;
-  final bool isDense;
-
-  const _CompactSummaryCard({
+class _AdminHomeActionCard extends StatelessWidget {
+  const _AdminHomeActionCard({
+    super.key,
     required this.icon,
     required this.title,
-    required this.value,
-    required this.color,
-    required this.backgroundColor,
-    this.onTap,
-    this.isDense = false,
+    required this.subtitle,
+    required this.onTap,
   });
+
+  final Widget icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Card(
-      elevation: 0,
-      color: backgroundColor,
+    return Card.filled(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: color.withValues(alpha: 0.15)),
-      ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.all(isDense ? 10 : 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisAlignment: MainAxisAlignment.center,
+          padding: const EdgeInsets.all(TashilSpacing.md),
+          child: Row(
             children: [
-              Container(
-                width: isDense ? 36 : 44,
-                height: isDense ? 36 : 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: isDense ? 20 : 24),
-              ),
-              SizedBox(height: isDense ? 8 : 12),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: color.withValues(alpha: 0.8),
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                    fontSize: isDense ? 11 : null,
-                  ),
-                ),
-              ),
-              SizedBox(height: isDense ? 4 : 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  value,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.bold,
-                    fontSize: isDense ? 22 : null,
-                  ),
+              icon,
+              const SizedBox(width: TashilSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Two lines so a title never gets cut at 360dp or
+                    // with a large system font (TAS-600 review).
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -2096,6 +1564,7 @@ class _CompactSummaryCard extends StatelessWidget {
     );
   }
 }
+
 
 class _AttendanceDetailsBottomSheet extends StatefulWidget {
   final Delegate adminDelegate;
@@ -2671,17 +2140,17 @@ class _AttendanceDetailsBottomSheetState
                             value: 'checked_in',
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.check_circle_rounded,
                                   size: 16,
-                                  color: Color(0xFF16A34A),
+                                  color: TashilSemanticColors.of(context).success,
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     'الحاضرون اليوم ($checkedInCount)',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      
                                       fontWeight: _filter == 'checked_in'
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -2702,14 +2171,14 @@ class _AttendanceDetailsBottomSheetState
                                 Icon(
                                   Icons.cancel_rounded,
                                   size: 16,
-                                  color: colorScheme.error,
+                                  color: colorScheme.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     'الغائبون اليوم ($absentCount)',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      
                                       fontWeight: _filter == 'absent'
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -2736,8 +2205,8 @@ class _AttendanceDetailsBottomSheetState
                                 Expanded(
                                   child: Text(
                                     'إجمالي المناديب (${_allData.length})',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      
                                       fontWeight: _filter == 'all'
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -2816,8 +2285,8 @@ class _AttendanceDetailsBottomSheetState
                                 Expanded(
                                   child: Text(
                                     '${entry.value} ($count)',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      
                                       fontWeight: entry.key == _selectedOrgId
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -2969,8 +2438,8 @@ class _AttendanceDetailsBottomSheetState
                                                           ),
                                                           child: Text(
                                                             _formatChainName(item.organizationName!),
-                                                            style: TextStyle(
-                                                              fontSize: 10,
+                                                            style: theme.textTheme.labelSmall?.copyWith(
+                                                              
                                                               fontWeight: FontWeight.w600,
                                                               color: colorScheme.onSecondaryContainer,
                                                             ),
@@ -2989,14 +2458,14 @@ class _AttendanceDetailsBottomSheetState
                                             decoration: BoxDecoration(
                                               color: isCheckedIn
                                                   ? colorScheme.primaryContainer
-                                                  : colorScheme.errorContainer,
+                                                  // Absence is a value, not an error (TAS-387).
+                                                  : colorScheme.surfaceContainerHighest,
                                               borderRadius: BorderRadius.circular(8),
                                             ),
                                             child: Text(
                                               isCheckedIn ? 'حاضر' : 'غائب',
-                                              style: TextStyle(
-                                                color: isCheckedIn ? colorScheme.onPrimaryContainer : colorScheme.onErrorContainer,
-                                                fontSize: 12,
+                                              style: theme.textTheme.labelMedium?.copyWith(
+                                                color: isCheckedIn ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
                                                 fontWeight: FontWeight.bold,
                                               ),
                                             ),
@@ -3017,9 +2486,8 @@ class _AttendanceDetailsBottomSheetState
                                             const SizedBox(width: 6),
                                             Text(
                                               'الحضور: ${timeFormat.format(item.checkInTime!)}',
-                                              style: const TextStyle(
+                                              style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: FontWeight.bold,
-                                                fontSize: 13,
                                               ),
                                             ),
                                             const SizedBox(width: 16),
@@ -3033,9 +2501,8 @@ class _AttendanceDetailsBottomSheetState
                                               item.checkOutTime != null
                                                   ? 'الانصراف: ${timeFormat.format(item.checkOutTime!)}'
                                                   : 'لم يسجل انصراف بعد',
-                                              style: TextStyle(
+                                              style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: item.checkOutTime != null ? FontWeight.bold : FontWeight.normal,
-                                                fontSize: 13,
                                                 color: item.checkOutTime != null ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
                                               ),
                                             ),
@@ -3073,8 +2540,8 @@ class _AttendanceDetailsBottomSheetState
                                                                 const SizedBox(width: 4),
                                                                 Text(
                                                                   displayChain,
-                                                                  style: TextStyle(
-                                                                    fontSize: 11,
+                                                                  style: theme.textTheme.labelSmall?.copyWith(
+                                                                    
                                                                     fontWeight: FontWeight.bold,
                                                                     color: fg,
                                                                   ),
@@ -3131,8 +2598,8 @@ class _AttendanceDetailsBottomSheetState
                                                           const SizedBox(width: 4),
                                                           Text(
                                                             displayChain,
-                                                            style: TextStyle(
-                                                              fontSize: 11,
+                                                            style: theme.textTheme.labelSmall?.copyWith(
+                                                              
                                                               fontWeight: FontWeight.bold,
                                                               color: fg,
                                                             ),
@@ -3178,8 +2645,8 @@ class _AttendanceDetailsBottomSheetState
                                               ),
                                               child: Text(
                                                 displayChain,
-                                                style: TextStyle(
-                                                  fontSize: 10,
+                                                style: theme.textTheme.labelSmall?.copyWith(
+                                                  
                                                   fontWeight: FontWeight.bold,
                                                   color: fg,
                                                 ),
