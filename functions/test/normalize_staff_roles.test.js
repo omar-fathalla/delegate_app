@@ -65,11 +65,24 @@ test("TAS-318: project guard", () => {
 const fs = require("fs");
 const path = require("path");
 
-/** Every ['...'] list in firestore.rules, and the app's parseRole map. */
+/**
+ * Lists in firestore.rules compared with something other than a users role
+ * (Grok review, 29 Nov): an invitation's roleToAssign, a notification's
+ * delegateUid / target, and the role broadcast target list. Changing
+ * users.role never changes what those match.
+ */
+const NOT_USER_ROLE_LISTS = [
+  /rta in\s*$/, /\bdu in\s*$/, /delegateUid in\s*$/, /!\(t in\s*$/,
+  /function roleBroadcastTargets\(\) \{\s*return\s*$/,
+];
+
+/** Every ['...'] list of users roles in firestore.rules, and the app's parseRole map. */
 function rulesAndApp() {
   const root = path.join(__dirname, "..", "..");
   const rules = fs.readFileSync(path.join(root, "firestore.rules"), "utf8");
-  const lists = [...rules.matchAll(/\[([^[\]]*)\]/g)]
+  const all = [...rules.matchAll(/\[([^[\]]*)\]/g)];
+  const skipped = all.filter((m) => NOT_USER_ROLE_LISTS.some((re) => re.test(rules.slice(Math.max(0, m.index - 120), m.index))));
+  const lists = all.filter((m) => !skipped.includes(m))
     .map((m) => [...m[1].matchAll(/'([^']*)'/g)].map((x) => x[1])).filter((l) => l.length);
   const dart = fs.readFileSync(path.join(root, "lib/features/profile/data/models/delegate_model.dart"), "utf8");
   const body = dart.slice(dart.indexOf("UserRole parseRole"));
@@ -82,7 +95,9 @@ function rulesAndApp() {
     if (r) { for (const k of cases) map[k] = r[1]; cases = []; }
   }
   const app = (s) => map[s.trim().toLowerCase()] || "UserRole.delegate";
-  return {lists, app};
+  const perPattern = NOT_USER_ROLE_LISTS.map((re) =>
+    all.filter((m) => re.test(rules.slice(Math.max(0, m.index - 120), m.index))).length);
+  return {lists, app, perPattern};
 }
 
 test("TAS-318: RULES_EQUAL spellings get no rule or app access their target lacks", () => {
@@ -96,18 +111,51 @@ test("TAS-318: RULES_EQUAL spellings get no rule or app access their target lack
   }
 });
 
+test("TAS-318: only notification / invitation lists are left out of the check", () => {
+  // Each pattern must still match: a renamed helper must not drop a users list silently.
+  const {perPattern} = rulesAndApp();
+  perPattern.forEach((n, i) => assert.ok(n > 0, `${NOT_USER_ROLE_LISTS[i]} matches no list`));
+  const rules = fs.readFileSync(path.join(__dirname, "..", "..", "firestore.rules"), "utf8");
+  for (const fn of ["companyAdminRoles", "hrRoles", "staffRoleListCompany", "superAdminRoleList", "techRoleList"]) {
+    assert.ok(rules.includes(`function ${fn}()`), fn);
+  }
+});
+
+test("TAS-318: the common legacy company spellings change without a claim (RULES_EQUAL)", () => {
+  for (const raw of ["company_admin", "companyadmin", "admin", "company_supervisor", "human_resources",
+    "branches_marketing_manager"]) {
+    assert.ok(S.RULES_EQUAL.has(raw), raw);
+    assert.equal(S.changeVerified(raw, S.roleChange(raw), undefined, undefined), true, raw);
+  }
+});
+
 test("TAS-318: a spelling that could widen access needs the matching Auth claim", () => {
   for (const [raw, to] of [["Tech Support", "technical_support"], ["Super Admin", "super-admin"],
-    ["Organization Admin", "organization-admin"], ["org-admin", "organization-admin"],
-    ["companyadmin", "company-admin"], ["company_supervisor", "supervisor"]]) {
+    ["Organization Admin", "organization-admin"], ["org-admin", "organization-admin"]]) {
     assert.equal(S.roleChange(raw), to, raw);
+    assert.equal(S.needsMemberRole(to), false, to);
     assert.equal(S.changeVerified(raw, to, undefined), false, `${raw} without claim`);
-    assert.equal(S.changeVerified(raw, to, "company-admin" === to ? "supervisor" : "hr"), false,
-      `${raw} other claim`);
+    assert.equal(S.changeVerified(raw, to, "hr"), false, `${raw} other claim`);
     assert.equal(S.changeVerified(raw, to, to), true, `${raw} with claim ${to}`);
   }
   for (const raw of ["technical-support", "super_admin", "company_hr", "organization_admin"]) {
     assert.equal(S.changeVerified(raw, S.roleChange(raw), undefined), true, raw);
   }
   assert.equal(S.changeVerified("Delegate", "delegate", undefined), true, "field roles only narrow");
+});
+
+test("TAS-318: a company role needs the claim AND a members doc with that role (Grok review)", () => {
+  for (const [raw, to] of [["Company Admin", "company-admin"], ["Company-Supervisor", "supervisor"],
+    ["Company HR", "hr"], ["Branches Marketing", "branches_marketing"]]) {
+    assert.equal(S.roleChange(raw), to, raw);
+    assert.ok(!S.RULES_EQUAL.has(raw), raw);
+    assert.equal(S.needsMemberRole(to), true, to);
+    assert.equal(S.changeVerified(raw, to, undefined, to), false, `${raw} member only`);
+    assert.equal(S.changeVerified(raw, to, to, undefined), false, `${raw} claim, no members doc`);
+    assert.equal(S.changeVerified(raw, to, to, to === "hr" ? "company_admin" : "hr"), false,
+      `${raw} claim + members doc of another role`);
+    assert.equal(S.changeVerified(raw, to, to, to), true, `${raw} claim + members doc ${to}`);
+  }
+  // The members doc may use a legacy spelling of the same role.
+  assert.equal(S.changeVerified("Company Admin", "company-admin", "company-admin", "company_admin"), true);
 });

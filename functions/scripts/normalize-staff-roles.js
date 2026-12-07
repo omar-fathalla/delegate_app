@@ -21,13 +21,22 @@
  *   unknown anything else (and non-strings): never touched, only counted.
  *
  * A staff spelling is changed only when that cannot widen access:
- *   - RULES_EQUAL: the old spelling sits in every firestore.rules role list
- *     that holds the new one, and the app's parseRole reads both the same
- *     (test/normalize_staff_roles.test.js checks this against the files), or
+ *   - RULES_EQUAL: the old spelling sits in every firestore.rules list of
+ *     users roles that holds the new one, and the app's parseRole reads both
+ *     the same (test/normalize_staff_roles.test.js checks this against the
+ *     files; notification target and invitation lists are not users roles), or
  *   - the account's Auth custom claim "role" already is the new spelling
- *     (the backend granted it after checking a members record).
- * Anything else ("Tech Support", "org-admin", "companyadmin" without the claim,
- * ...) is counted "escalation-unverified" and left for a manual check.
+ *     (the backend granted it after checking a members record), and, for a
+ *     company-scope target (company-admin, supervisor, hr, marketing,
+ *     marketing_promotion, branches_marketing), the members doc the claims
+ *     sync reads (organizations/{org}/companies/{co}/members/{uid}, else
+ *     organizations/{org}/members/{uid}) says that same role. The sync gives
+ *     company roles a claim from users.role with any active members doc, so
+ *     the claim alone proves nothing there (Grok review, 29 Nov). Global
+ *     roles never get a claim from a users doc, and organization-admin's
+ *     members role is checked by the sync, so the claim is enough for them.
+ * Anything else ("Tech Support", "org-admin", "Company Admin" without the claim
+ * or with a members doc of another role, ...) is counted "escalation-unverified" and left for a manual check.
  *
  * Each users doc is written on its own with a lastUpdateTime precondition from
  * the read, so a role changed after the read is counted "skipped-changed" and
@@ -57,15 +66,26 @@ const RULES_EQUAL = new Set([
   "super_admin", "superAdmin",
   "technical-support", "technicalSupport",
   "organization_admin", "organizationAdmin",
-  "company-hr", "company_hr",
+  "company-hr", "company_hr", "human_resources",
+  "company_admin", "companyadmin", "admin",
+  "company_supervisor",
   "marketingPromotion",
-  "branches-marketing",
+  "branches-marketing", "branches_marketing_manager",
 ]);
 
-let canon = null;
+let logic = null;
+function sync() {
+  if (!logic) logic = require("../lib/staff_claims_sync_logic");
+  return logic;
+}
 function canonicalStaffRole(raw) {
-  if (!canon) canon = require("../lib/staff_claims_sync_logic").canonicalStaffRole;
-  return canon(raw);
+  return sync().canonicalStaffRole(raw);
+}
+
+/** True when the claim alone cannot prove a change to this role (see the header). */
+function needsMemberRole(to) {
+  const scope = sync().roleScope(to);
+  return scope === "company" || scope === "org-or-company";
 }
 
 /**
@@ -132,18 +152,40 @@ async function authClaimRoles(admin, uids) {
   return out;
 }
 
+/**
+ * Role of the members doc the claims sync would read for this users doc
+ * (company members first, then organization members), or undefined.
+ * An inactive members doc counts as none.
+ */
+async function memberRole(db, uid, doc, to) {
+  const want = sync().claimsForRole(to, doc.organizationUID || doc.organizationId,
+    doc.companyUID || doc.companyId).claims;
+  if (!want) return undefined;
+  for (const p of sync().membershipPaths(uid, want)) {
+    const s = await db.doc(p).get();
+    if (!s.exists) continue;
+    const status = String(s.get("status") || "").trim().toLowerCase();
+    if (status && status !== "active") continue;
+    return s.get("role");
+  }
+  return undefined;
+}
+
 /** True when changing raw -> to cannot widen access (see the header). */
-function changeVerified(raw, to, claimRole) {
+function changeVerified(raw, to, claimRole, member) {
   if (targetRole(raw).kind !== "staff") return true;
-  return RULES_EQUAL.has(raw) || claimRole === to;
+  if (RULES_EQUAL.has(raw)) return true;
+  if (claimRole !== to) return false;
+  return !needsMemberRole(to) || canonicalStaffRole(member) === to;
 }
 
 /**
  * Read users and plan the changes. Counts only in the summary.
  * claimRoles(uids) -> Map(uid -> claim role); defaults to Auth.
  */
-async function plan(db, claimRoles) {
-  const snap = await db.collection("users").select("role").get();
+async function plan(db, claimRoles, memberRoleOf = memberRole) {
+  const snap = await db.collection("users")
+    .select("role", "organizationUID", "organizationId", "companyUID", "companyId").get();
   const rows = [];
   const changes = {};
   const unknown = {};
@@ -165,7 +207,10 @@ async function plan(db, claimRoles) {
     .map((x) => x.d.id);
   const claims = need.length ? await claimRoles(need) : new Map();
   for (const {d, raw, to} of pending) {
-    if (changeVerified(raw, to, claims.get(d.id))) {
+    const claim = claims.get(d.id);
+    const member = !RULES_EQUAL.has(raw) && claim === to && needsMemberRole(to) ?
+      await memberRoleOf(db, d.id, d.data(), to) : undefined;
+    if (changeVerified(raw, to, claim, member)) {
       rows.push({path: d.ref.path, role: raw, to, updateTime: d.updateTime});
       bump(changes, `${label(raw)} -> ${to}`);
     } else {
@@ -297,7 +342,7 @@ async function run(argv, deps = {}) {
   return {...summary, updated: res.updated, skippedChanged: res.skippedChanged, left, backup};
 }
 
-module.exports = {targetRole, roleChange, changeVerified, RULES_EQUAL, parseArgs, checkProject, plan,
+module.exports = {targetRole, roleChange, changeVerified, needsMemberRole, memberRole, RULES_EQUAL, parseArgs, checkProject, plan,
   applyRows, revertRows, run, PROD};
 
 if (require.main === module) {
