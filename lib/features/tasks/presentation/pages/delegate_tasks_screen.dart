@@ -34,6 +34,22 @@ class DelegateTasksScreen extends StatefulWidget {
 /// The list filter (C-06 connected ButtonGroup): open, done or all.
 enum _TaskFilter { open, done, all }
 
+/// TAS-498: pull-to-refresh ends with the refresh itself: the first list
+/// or load error after the refresh starts loading. A page load or a save
+/// that lands first, and a failed save (`fromSave`), do not end it.
+@visibleForTesting
+Future<DelegateTasksState> waitForTasksRefresh(
+  Stream<DelegateTasksState> states,
+) {
+  return states
+      .skipWhile((s) => s is! DelegateTasksLoading)
+      .firstWhere(
+        (s) =>
+            s is DelegateTasksLoaded ||
+            (s is DelegateTasksError && !s.fromSave),
+      );
+}
+
 class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
   final ScrollController _scrollController = ScrollController();
   _TaskFilter _filter = _TaskFilter.open;
@@ -85,9 +101,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
 
   Future<void> _refresh() async {
     final bloc = context.read<DelegateTasksBloc>();
-    final done = bloc.stream.firstWhere(
-      (s) => s is DelegateTasksLoaded || s is DelegateTasksError,
-    );
+    final done = waitForTasksRefresh(bloc.stream);
     _loadTasks();
     try {
       await done.timeout(const Duration(seconds: 8));
@@ -109,7 +123,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
             // A failed save is followed by the list again (bloc); the
             // counter ignores the error in between.
             buildWhen: (previous, current) =>
-                !(current is DelegateTasksError && current.problem != null),
+                !(current is DelegateTasksError && current.fromSave),
             builder: (context, state) {
               final tasks = state is DelegateTasksLoaded
                   ? state.tasks
@@ -155,7 +169,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
         // TAS-467 review: a failed save shows its dialog (listener) and
         // keeps the list on screen; it must not replace it with an error.
         buildWhen: (previous, current) =>
-            !(current is DelegateTasksError && current.problem != null),
+            !(current is DelegateTasksError && current.fromSave),
         listener: (context, state) {
           if (state is TaskStatusUpdateSuccess) {
             showTashilSnackBar(

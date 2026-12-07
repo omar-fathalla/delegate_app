@@ -121,6 +121,29 @@ describe("delegate_requests: payment is server-only", () => {
     }));
   });
 
+  // TAS-586 (Grok review 2, point 1): the Paymob auto-approval marks are server-only.
+  test("no client can create or change the Paymob auto-approval marks", async () => {
+    const base = {
+      requestType: "renewal", status: "pending", paymentStatus: "pending", paymentMethod: "paymob",
+      supervisorUid: "hr1", coveredDelegateUids: ["a"], items: [{uid: "a", fee: 416.67}],
+      amountDue: 416.67, periodCode: "2027_H1", companyUID: "c1",
+    };
+    const marks = [
+      {autoApprovedBy: "paymob"}, {autoApproveFollowUps: "pending"}, {autoApproveBlocked: "x"},
+      {autoApproveBlockedText: "سبب مزور"}, {autoApproveQueue: "pending"}, {refundSuspension: {suspended: 0}},
+      // TAS-636 (Grok point 2): a forged partial-refund sum would turn a small refund into a full one.
+      {partialReversals: {"999": {kind: "refund", reversalCents: 41000, cumulative: false, ofTransaction: "3005"}}},
+    ];
+    let i = 0;
+    for (const m of marks) {
+      await assertFails(as("hr1").doc(`delegate_requests/forged-${i++}`).set({...base, ...m}));
+      for (const uid of ["sup", "sa", "tech"]) {
+        await assertFails(as(uid).doc("delegate_requests/pending").update(m));
+      }
+    }
+    await assertSucceeds(as("hr1").doc("delegate_requests/clean").set(base));
+  });
+
   test("client cannot create a renewal that is already marked paid via amountPaid", async () => {
     await assertFails(as("hr1").doc("delegate_requests/paid-amt").set({
       requestType: "renewal", status: "pending", paymentStatus: "pending", paymentMethod: "paymob",
@@ -314,8 +337,9 @@ describe("delegate_requests: payment is server-only", () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc("organizations/o-new").set({name: "سلسلة جديدة"});
     });
-    // c1 is not registered under o-new: allowed now (approval registers it).
-    await assertSucceeds(as("hr1").doc("delegate_requests/any-chain-hr").set({
+    // TAS-700: the per-delegate add_organization request is retired, even
+    // for a chain the company is not in (the company requests the chain).
+    await assertFails(as("hr1").doc("delegate_requests/any-chain-hr").set({
       requestType: "add_organization", status: "pending", supervisorUid: "hr1",
       companyUID: "c1", organizationUID: "o-new", organizationUIDs: ["o-new", "o2"],
       existingDelegateUid: "d1",
@@ -334,6 +358,37 @@ describe("delegate_requests: payment is server-only", () => {
       requestType: "add_organization", status: "pending", supervisorUid: "hr1",
       companyUID: "c1", organizationUID: "no-such-org", organizationUIDs: ["no-such-org"],
     }));
+  });
+
+  describe("TAS-700: add_organization («ربط بسلسلة إضافية») is retired", () => {
+    const AREQ = {
+      requestType: "add_organization", status: "pending", orgCompanyCheck: "ok",
+      existingDelegateUid: "d1", organizationUID: "o1", organizationUIDs: ["o1"],
+      companyUID: "c1", paymentStatus: "notRequired", paymentMethod: "notRequired",
+    };
+    test("DENY create by company staff, chain admin and super admin", async () => {
+      await assertFails(as("hr1").doc("delegate_requests/t700-hr").set({...AREQ, supervisorUid: "hr1"}));
+      await assertFails(as("sup").doc("delegate_requests/t700-sup").set({...AREQ, supervisorUid: "sup"}));
+      await assertFails(as("oa1").doc("delegate_requests/t700-oa").set({...AREQ, supervisorUid: "oa1"}));
+      await assertFails(as("sa").doc("delegate_requests/t700-sa").set({...AREQ, supervisorUid: "sa"}));
+    });
+    test("ALLOW the same staff to create a new_delegate request", async () => {
+      await assertSucceeds(as("hr1").doc("delegate_requests/t700-new").set({
+        requestType: "new_delegate", status: "pending", supervisorUid: "hr1",
+        companyUID: "c1", organizationUID: "o1", organizationUIDs: ["o1"],
+      }));
+    });
+    test("DENY turning an existing request into add_organization", async () => {
+      await assertFails(as("sa").doc("delegate_requests/scoped").update({requestType: "add_organization"}));
+    });
+    test("ALLOW super admin to reject an old pending add_organization request", async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc("delegate_requests/t700-old").set({...AREQ, supervisorUid: "sup"});
+      });
+      await assertSucceeds(as("sa").doc("delegate_requests/t700-old").update({
+        status: "rejected", rejectionReason: "طلب مكرر", reviewedBy: "sa", reviewedAt: "t",
+      }));
+    });
   });
 
   test("company staff cannot reassign supervisorUid or change requestType (TA-8)", async () => {

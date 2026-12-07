@@ -12,7 +12,7 @@
  * Never deploy suspendExpiredSubscriptions with this function.
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {callerDelegateId} from "./caller_delegate_id";
 import {
   canReadTaskProof,

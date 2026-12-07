@@ -85,8 +85,10 @@ const folders = {
 };
 for (const [folder, allowed] of Object.entries(folders)) {
   for (const uid of Object.keys(users)) {
-    const exp = allowed.includes(uid) ? "ALLOW" : "DENY";
     for (const method of ["get", "list", "delete", "create"]) {
+      // TAS-522: company documents are read-only for every client now.
+      const readOnly = folder.endsWith("/documents") && ["delete", "create"].includes(method);
+      const exp = allowed.includes(uid) && !readOnly ? "ALLOW" : "DENY";
       const p = method === "list" ? folder : `${folder}/x.png`;
       add(`${method} ${uid} ${p}`, exp, uid, p, method, method === "create" ? res : null);
     }

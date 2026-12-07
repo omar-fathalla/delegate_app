@@ -31,10 +31,9 @@ appId: com.tashil.delegate.dev
     timeout: 15000
 - assertNotVisible: ".*Fake Delegate alpha 1.*"
 - tapOn: "مسح البحث"
-# TAS-403: one hideKeyboard after the search only. Clearing / tapping
-# outside drops the focus, so no dialog below may bring the keyboard back
-# (the old hideKeyboard before every tap hid that bug).
-- hideKeyboard
+# TAS-403: «مسح البحث» drops the focus, so the keyboard is already closed and
+# no dialog below may bring it back. No hideKeyboard: on Android it presses
+# back when no keyboard is open, and the M31 left the app (TAS-551 run).
 
 # Floor status sheet (long press): mark missing, then reset.
 - longPressOn: "فحص"
@@ -52,42 +51,10 @@ appId: com.tashil.delegate.dev
 - tapOn: "إعادة تعيين.*"
 - assertNotVisible: "غير متواجد"
 
-# Call the delegate's supervisor: the sheet, copy the number, close.
-- tapOn: "اتصال بمشرف المندوب"
-- extendedWaitUntil:
-    visible: "الاتصال بمشرف المندوب|لا يوجد رقم هاتف مسجل لمشرف هذا المندوب"
-    timeout: 30000
-# TAS-431: the sheet with a phone has no «إغلاق» button (only the no-phone
-# sheet does, branch_home_screen.dart). Close it with its own step, not with
-# hideKeyboard's back: on the API 36 emulator that back closed the sheet,
-# Flutter gave focus back to the search field and the keyboard opened again,
-# so hideKeyboard failed. Android: back (what the M31 run always did);
-# iOS has no back, so tap the scrim above the sheet.
-- runFlow:
-    when:
-      visible: "نسخ الرقم"
-    commands:
-      - tapOn: "نسخ الرقم"
-      - runFlow:
-          when:
-            platform: Android
-          commands:
-            - back
-      - runFlow:
-          when:
-            platform: iOS
-          commands:
-            - tapOn:
-                point: "50%,6%"
-      - extendedWaitUntil:
-          notVisible: "نسخ الرقم"
-          timeout: 10000
-- runFlow:
-    when:
-      visible: "إغلاق"
-    commands:
-      - tapOn: "إغلاق"
-- waitForAnimationToEnd
+# TAS-612: «اتصال بمشرف المندوب» was removed from the marketing branch
+# screen (user decision, 30 Nov 2026); marketing no longer reads the
+# supervisor's phone (companies/{co}/admins stays closed, TAS-523).
+- assertNotVisible: "اتصال بمشرف المندوب"
 
 # Delegate row opens the read-only attendance history. TAS-410: a seeded
 # delegate (seed-marketing-journey-data.js checks in alpha-1, alpha-2 and

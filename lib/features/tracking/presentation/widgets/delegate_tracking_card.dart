@@ -9,6 +9,7 @@ import '../../domain/entities/delegate_tracking_session.dart';
 import '../../domain/utils/tracking_geofence_status.dart';
 import 'tracking_mismatch_chip.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class DelegateTrackingCard extends StatefulWidget {
   final DelegateTrackingSession session;
   final ValueChanged<bool> onToggleTracking;
@@ -65,9 +66,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر بدء المكالمة الهاتفية.')),
-      );
+      showTashilSnackBar(context, 'تعذر بدء المكالمة الهاتفية.');
     }
   }
 
@@ -77,9 +76,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر فتح تطبيق واتساب.')),
-      );
+      showTashilSnackBar(context, 'تعذر فتح تطبيق واتساب.');
     }
   }
 
@@ -92,9 +89,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(googleMapsUrl)) {
       await launchUrl(googleMapsUrl, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر فتح تطبيق الخرائط.')),
-      );
+      showTashilSnackBar(context, 'تعذر فتح تطبيق الخرائط.');
     }
   }
 
@@ -640,32 +635,28 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
         mainAxisSize: MainAxisSize.min,
         children: [
         if (session.delegatePhone.isNotEmpty) ...[
-          IconButton.filledTonal(
+          IconButton.filled(
             onPressed: () => _makeCall(context),
             icon: const Icon(Icons.call_rounded, size: 15),
             tooltip: 'اتصال هاتفي',
             style: IconButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: colorScheme.primary,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),
           ),
           const SizedBox(width: 4),
-          IconButton.filledTonal(
+          IconButton.filled(
             onPressed: () => _openWhatsApp(context),
             icon: const Icon(Icons.chat_rounded, size: 15),
             tooltip: 'واتساب',
             style: IconButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: colorScheme.primary,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),
           ),
           const SizedBox(width: 4),
         ],
-        IconButton.filledTonal(
+        IconButton.filled(
           onPressed: () {
             if (widget.onFocusOnMap != null) {
               widget.onFocusOnMap!();
@@ -683,21 +674,17 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
               ? 'توسيط المسار على الخريطة'
               : 'عرض على الخريطة',
           style: IconButton.styleFrom(
-            backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-            foregroundColor: colorScheme.primary,
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.all(6),
           ),
         ),
         if (widget.onRefreshPing != null) ...[
           const SizedBox(width: 4),
-          IconButton.filledTonal(
+          IconButton.filled(
             onPressed: widget.onRefreshPing,
             icon: const Icon(Icons.refresh_rounded, size: 15),
             tooltip: 'تحديث الإشارة',
             style: IconButton.styleFrom(
-              backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: colorScheme.primary,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),

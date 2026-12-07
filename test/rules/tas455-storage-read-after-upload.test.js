@@ -113,7 +113,25 @@ describe("TAS-455 storage read after upload", () => {
     });
   }
 
-  for (const folder of ["organizations/o1/companies/coA/documents", "companies/coA"]) {
+  // TAS-522: company documents/ is read-only for clients now (no commercial
+  // register / tax card any more; the old files are kept): a seeded file
+  // still reads for the company admin and super admin, nobody writes or deletes.
+  test("organizations/o1/companies/coA/documents: read-only (TAS-522); other company denied", async () => {
+    const folder = "organizations/o1/companies/coA/documents";
+    await seed(`${folder}/kept.png`);
+    for (const store of [caA(), sa()]) {
+      await assertSucceeds(getMetadata(ref(store, `${folder}/kept.png`)));
+      await assertSucceeds(getBytes(ref(store, `${folder}/kept.png`)));
+      await assertSucceeds(listAll(ref(store, folder)));
+      await assertFails(uploadBytes(ref(store, `${folder}/x.png`), png, meta));
+      await assertFails(deleteObject(ref(store, `${folder}/kept.png`)));
+    }
+    await assertFails(getMetadata(ref(caB(), `${folder}/kept.png`)));
+    await assertFails(listAll(ref(caB(), folder)));
+    await assertFails(deleteObject(ref(caB(), `${folder}/kept.png`)));
+  });
+
+  for (const folder of ["companies/coA"]) {
     test(`${folder}: company admin and super admin round trip; other company denied`, async () => {
       await roundTrip(caA(), folder);
       await roundTrip(sa(), folder);

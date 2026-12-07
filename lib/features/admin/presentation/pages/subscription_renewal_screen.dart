@@ -10,9 +10,12 @@ import 'package:delegate_app/features/admin/domain/entities/subscription_renewal
 import 'package:delegate_app/features/admin/domain/services/subscription_payment_gateway.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/features/admin/presentation/pages/company_payment_history_page.dart';
 import 'package:delegate_app/features/admin/presentation/pages/subscription_renewal_receipt_page.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -172,9 +175,11 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'ملخص التجديد قبل الدفع',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text('الفترة: $periodTitle'),
@@ -183,9 +188,9 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                   key: const Key('renewal_confirm_summary'),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'دفعة واحدة عبر Paymob (بيئة الاختبار). المبلغ يحسبه الخادم، ولن يُجدَّد أي مندوب إن فشل الدفع.',
-                  style: TextStyle(fontSize: 12.5, height: 1.4),
+                Text(
+                  'دفعة واحدة عبر Paymob. المبلغ يحسبه الخادم، ولن يُجدَّد أي مندوب إن فشل الدفع.',
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -272,7 +277,7 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
   }
 
   Future<void> _cancelPending(String requestId) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
@@ -338,6 +343,19 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
     });
   }
 
+  /// TAS-591: the company's payment history (all supervisors see the same).
+  void _openPaymentHistory() {
+    final s = widget.supervisor;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CompanyPaymentHistoryPage(
+          companyUID: s.companyUID,
+          companyName: s.companyName,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openPaidReceipts() async {
     final s = widget.supervisor;
     final result = await _repo.loadPaidRenewals(
@@ -362,11 +380,13 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
               key: const Key('renewal_receipts_sheet'),
               shrinkWrap: true,
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
                     'إيصالات التجديد',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 for (final r in list)
@@ -452,6 +472,12 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                 title: const Text(SubscriptionRenewalScreen.title),
                 actions: [
                   IconButton(
+                    tooltip: CompanyPaymentHistoryPage.title,
+                    key: const Key('payment_history_button'),
+                    icon: const Icon(Icons.history_rounded),
+                    onPressed: _openPaymentHistory,
+                  ),
+                  IconButton(
                     tooltip: 'إيصالات التجديد',
                     key: const Key('renewal_receipts_button'),
                     icon: const Icon(Icons.receipt_long_rounded),
@@ -473,6 +499,13 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    OutlinedButton.icon(
+                      key: const Key('payment_history_button'),
+                      icon: const Icon(Icons.history_rounded, size: 18),
+                      label: const Text(CompanyPaymentHistoryPage.title),
+                      onPressed: _openPaymentHistory,
+                    ),
+                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       key: const Key('renewal_receipts_button'),
                       icon: const Icon(Icons.receipt_long_rounded, size: 18),
@@ -740,7 +773,9 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                 ),
                 child: Text(
                   'موقوف لانتهاء الاشتراك',
-                  style: TextStyle(color: cs.onTertiaryContainer, fontSize: 11),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: cs.onTertiaryContainer,
+                  ),
                 ),
               ),
             ),
@@ -790,14 +825,15 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                   Text(
                     'المحدد: ${_selection.count} • ${SubscriptionCycleHelper.formatEgp(fee)} ج.م للمندوب',
                     key: const Key('renewal_selected_count'),
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   Text(
                     'الإجمالي: ${SubscriptionCycleHelper.formatEgp(total)} ج.م',
                     key: const Key('renewal_total'),
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      fontSize: 16,
                       color: cs.primary,
                     ),
                   ),
@@ -905,7 +941,7 @@ class _PeriodBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: cs.outlineVariant),
       ),
-      child: Text(text, style: const TextStyle(fontSize: 12.5, height: 1.5)),
+      child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
     );
   }
 }
@@ -929,9 +965,15 @@ class _PaymentStatusBanner extends StatelessWidget {
         cs.error,
         'فشل الدفع (رفض البطاقة أو 3D Secure أو إلغاء العملية)، ولم يتم تفعيل أي مندوب.',
       ),
+      // TAS-586: Paymob returned the money; the delegates are suspended.
+      SubscriptionPaymentStatus.refunded || SubscriptionPaymentStatus.voided => (
+        Icons.undo_rounded,
+        cs.error,
+        '${status.arabicLabel}، فتم إيقاف المناديب. لتفعيلهم ادفع تجديداً جديداً.',
+      ),
       SubscriptionPaymentStatus.expired => (
         Icons.timer_off_rounded,
-        Colors.orange.shade800,
+        TashilSemanticColors.of(context).warning,
         'انتهت مهلة الدفع (60 دقيقة) وتم إطلاق المناديب. يمكنك إعادة المحاولة على نفس الطلب أو إنشاء طلب جديد.',
       ),
       _ => (
@@ -954,7 +996,9 @@ class _PaymentStatusBanner extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 18),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5))),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+          ),
           if (onRetry != null)
             TextButton(
               key: const Key('renewal_retry_payment'),

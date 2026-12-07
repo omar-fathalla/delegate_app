@@ -118,9 +118,11 @@ describe("TAS-44: collection-group companies write is gone", () => {
       name: "Renamed", updatedAt: serverTimestamp(),
     }));
   });
-  test("company admin still updates its own company documents (web updateCompanyDocuments$)", async () => {
+  // TAS-478: documents go on a company request now (TAS-312); the company admin
+  // still renames its own company (web updateCompanyName$).
+  test("company admin still renames its own company", async () => {
     await assertSucceeds(updateDoc(doc(as("admin-a"), `organizations/${ORG_A}/companies/${CO_A}`), {
-      commercialRegisterNumber: "123", updatedAt: serverTimestamp(),
+      name: "Renamed A", updatedAt: serverTimestamp(),
     }));
   });
 });

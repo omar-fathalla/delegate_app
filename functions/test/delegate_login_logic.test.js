@@ -460,3 +460,98 @@ test("describeQueryError keeps the code and never the message (TAS-466)", () => 
   assert.equal(logic.describeQueryError("boom").code, "none");
   assert.equal(logic.describeQueryError(undefined).code, "none");
 });
+
+// TAS-541: dlg_ uid scheme and delegate id collisions.
+{
+  const L = require("../lib/delegate_login_logic");
+  const t = require("node:test");
+  const a = require("node:assert/strict");
+  t.test("TAS-541: uidScheme only 'dlg' (any case) switches; anything else is legacy", () => {
+    a.equal(L.requestedUidScheme("dlg"), "dlg");
+    a.equal(L.requestedUidScheme(" DLG "), "dlg");
+    for (const v of [undefined, null, "", "v2", 1, {}]) a.equal(L.requestedUidScheme(v), "");
+  });
+  t.test("TAS-541: dlg_ uid is 68 chars, stable, never the doc id; legacy unchanged", () => {
+    const u = L.delegateAuthUid("abc", "dlg");
+    a.match(u, /^dlg_[0-9a-f]{64}$/);
+    a.equal(u, L.delegateAuthUid("abc", "dlg"));
+    a.notEqual(u, L.delegateAuthUid("abd", "dlg"));
+    a.equal(L.delegateAuthUid("abc", ""), "abc");
+    a.deepEqual(L.delegateAuthUids("abc"), ["abc", u]);
+  });
+  t.test("TAS-541: same person = same national ID, or same phone when the doc has none", () => {
+    const login = {phone: L.normalizePhone("01011112222"), nationalId: "29001011234567"};
+    a.equal(L.isSamePersonDoc({nationalityID: "٢٩٠٠١٠١١٢٣٤٥٦٧"}, login), true);
+    a.equal(L.isSamePersonDoc({nationalityID: "29009999999999", phoneNumber: "01011112222"}, login), false);
+    a.equal(L.isSamePersonDoc({mobile: "+201011112222"}, login), true);
+    a.equal(L.isSamePersonDoc({}, login), false);
+  });
+  t.test("TAS-541: colliding ids: other path, other person, not deleted", () => {
+    const login = {phone: L.normalizePhone("01011112222"), nationalId: "29001011234567"};
+    const others = [
+      {id: "x", path: "a/x", data: {nationalityID: "29001011234567"}},
+      {id: "x", path: "b/x", data: {nationalityID: "29009999999999"}},
+      {id: "y", path: "b/y", data: {nationalityID: "29009999999999", status: "deleted"}},
+      {id: "z", path: "own/z", data: {nationalityID: "29009999999999"}},
+      {id: "q", path: "b/q", data: {nationalityID: "29009999999999"}},
+    ];
+    a.deepEqual(L.collidingDelegateIds(["x", "y", "z"], others, new Set(["own/z"]), login), ["x"]);
+  });
+}
+
+// TAS-674: claims always fit Firebase's 1000-byte limit.
+function chainProfiles(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push({id: "AbCdEfGhIjKlMnOpQrSt", status: "active", companyId: `Company${String(i).padStart(14, "0")}`,
+      orgId: `Organization${String(i).padStart(9, "0")}`, createdAtMillis: i, nationalIdMatches: true,
+      phone: "01234567890"});
+  }
+  return out;
+}
+
+test("TAS-674: a 39-chain delegate gets compact claims under the limit", () => {
+  const profiles = chainProfiles(39);
+  const primary = profiles[0];
+  const full = logic.buildCustomClaimsForProfiles(profiles, primary, [primary.id], "install-device-1");
+  assert.ok(logic.claimsByteSize(full) > 1000, "the old claims overflowed");
+  const fitted = logic.buildCompactDelegateClaims(profiles, primary, [primary.id], "install-device-1", true);
+  assert.ok(fitted.bytes <= logic.DELEGATE_CLAIMS_MAX_BYTES);
+  assert.deepEqual(fitted.dropped, ["orgIds", "companyIds"]);
+  const c = fitted.claims;
+  assert.equal(c.role, "delegate");
+  assert.equal(c.delegateId, primary.id);
+  assert.equal(c.orgId, primary.orgId);
+  assert.equal(c.companyId, primary.companyId);
+  assert.equal(c.deviceId, "install-device-1");
+  assert.equal(c.otp_required, true);
+  assert.equal(c.otp_verified, false);
+  assert.deepEqual(c.delegateIds, [primary.id]);
+  assert.ok(Array.isArray(c.phones) && c.phones.length > 0);
+});
+
+test("TAS-674: a few chains keep the lists", () => {
+  const profiles = chainProfiles(3);
+  const fitted = logic.buildCompactDelegateClaims(profiles, profiles[0], [profiles[0].id], undefined, false);
+  assert.deepEqual(fitted.dropped, []);
+  assert.equal(fitted.claims.orgIds.length, 3);
+  assert.equal(fitted.claims.companyIds.length, 3);
+  assert.equal(Object.prototype.hasOwnProperty.call(fitted.claims, "otp_required"), false);
+});
+
+test("TAS-674: fitDelegateClaims drops delegateIds and phones only when still too big", () => {
+  const ids = Array.from({length: 60}, (_, i) => `delegate-${String(i).padStart(12, "0")}`);
+  const fitted = logic.fitDelegateClaims({role: "delegate", delegateId: ids[0], orgId: "o", companyId: "c",
+    delegateIds: ids, phones: ["01234567890"]});
+  assert.deepEqual(fitted.dropped, ["delegateIds"]);
+  assert.equal(fitted.claims.role, "delegate");
+  assert.deepEqual(fitted.claims.phones, ["01234567890"]);
+});
+
+test("TAS-674: the membership doc lists every chain, company and id", () => {
+  const profiles = chainProfiles(39);
+  const m = logic.buildDelegateMembership(profiles, [profiles[0].id, profiles[0].id, ""]);
+  assert.equal(m.orgIds.length, 39);
+  assert.equal(m.companyIds.length, 39);
+  assert.deepEqual(m.delegateIds, [profiles[0].id]);
+});

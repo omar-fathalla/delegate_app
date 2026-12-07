@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Camera helper tuned for shelf photos (compressed, back camera).
 abstract final class PrivateLabelCamera {
   static final ImagePicker _picker = ImagePicker();
@@ -147,9 +148,13 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
       _selectProduct(match);
     } else {
       setState(() => _barcode = code);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('الباركود $code غير مسجل في الكتالوج، اختار المنتج من القائمة.')),
-      );
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger != null) {
+        showTashilSnackBarOn(
+          messenger,
+          'الباركود $code غير مسجل في الكتالوج، اختار المنتج من القائمة.',
+        );
+      }
     }
   }
 

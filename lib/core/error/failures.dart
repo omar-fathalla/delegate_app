@@ -13,6 +13,18 @@ class ServerFailure extends Failure {
   const ServerFailure([super.message]);
 }
 
+/// TAS-554: a [ServerFailure] from a [FirebaseException] that keeps its
+/// `code` (e.g. `permission-denied`), so callers such as the photo queue can
+/// tell a refusal a retry will not fix from a network error. Same message
+/// as before. It is still `is ServerFailure`, but not `==` to a plain
+/// [ServerFailure] (Equatable compares the runtime type): compare failures
+/// with `is`, not `==`.
+class CodedServerFailure extends ServerFailure {
+  const CodedServerFailure(super.message, this.code);
+
+  final String code;
+}
+
 /// Attendance refused because the delegate stands outside the branch's
 /// geofence (TAS-397), from the app's own check or from the server
 /// (`reason: outside_branch`). Still a [ServerFailure], so every existing
@@ -63,6 +75,31 @@ class AuthFailure extends Failure {
 
   @override
   List<Object> get props => <Object>[message, code ?? ''];
+}
+
+/// TAS-457: the account is bound to another phone. [supervisorName],
+/// [supervisorPhone] and [requestCreatedAtMs] come from delegateLoginV2 so
+/// the lock dialog can say who to call and since when (the delegate is not
+/// signed in and cannot read Firestore).
+class DeviceMismatchFailure extends AuthFailure {
+  const DeviceMismatchFailure(
+    String message, {
+    this.supervisorName = '',
+    this.supervisorPhone = '',
+    this.requestCreatedAtMs,
+  }) : super(message, 'device_mismatch');
+
+  final String supervisorName;
+  final String supervisorPhone;
+  final int? requestCreatedAtMs;
+
+  @override
+  List<Object> get props => <Object>[
+    message,
+    supervisorName,
+    supervisorPhone,
+    requestCreatedAtMs ?? 0,
+  ];
 }
 
 /// Phone and national ID did not match a delegate. Staff login may continue.

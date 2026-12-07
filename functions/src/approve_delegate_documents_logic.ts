@@ -94,12 +94,37 @@ export function checkRequest(
   if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
   if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
+  const caller = checkStaffCaller(role, callerUid, requestId, req);
+  if (!caller.ok) return caller;
+  return checkRequestState(requestId, req);
+}
+
+/**
+ * TAS-586: the staff-only part of checkRequest (who may approve this
+ * request). The Paymob auto-approval has no caller and skips it, never
+ * the request state below.
+ */
+export function checkStaffCaller(
+  role: ApproverRole,
+  callerUid: string,
+  requestId: string,
+  req: Record<string, unknown>,
+): Decision {
   if (role === "tech_support"
     && (str(req.supervisorUid) === callerUid || str(req.createdBy) === callerUid)) {
     return {ok: false, reason: "own_request"};
   }
   // A delegate never approves itself (staffDocsApproveOk: auth.uid != delegateId).
   if (boundDelegateId(requestId, req) === callerUid) return {ok: false, reason: "own_request"};
+  return {ok: true};
+}
+
+/** TAS-586: request checks that hold for every approver, staff or Paymob. */
+export function checkRequestState(requestId: string, req: Record<string, unknown>): Decision {
+  const ty = str(req.requestType) || "new_delegate";
+  if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
+  if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
+  if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
   const method = str(req.paymentMethod);
   const pay = str(req.paymentStatus);
   if (ty === "new_delegate" && method === "paymob"
@@ -274,6 +299,8 @@ export type ActivationResult =
   | {ok: true; update: Activation; flipped: number}
   /** TAS-446: already active from this request (an interrupted batch). */
   | {ok: true; skip: true}
+  /** TAS-446: active by the server's autoLink; only the binding is stamped. */
+  | {ok: true; stamp: {approvedRequestId: string; reviewedBy: string; reviewedAt: string}}
   | {ok: false; reason: string; documentKey?: string};
 
 /**
@@ -297,13 +324,25 @@ export function planActivation(
   urls: Record<string, string>,
   reviewerName: string,
   reviewedAtIso: string,
+  opts: {addOrganization?: boolean} = {},
 ): ActivationResult {
   if (doc.statusReason === "delete") return {ok: false, reason: "delegate_marked_for_delete"};
   const st = typeof doc.status === "string" ? doc.status.toLowerCase() : "";
   if (st === "active") {
-    if (doc.approvedRequestId === requestId
-      && doc.companyUID === companyUID && doc.organizationUID === orgId) {
+    const inScope = doc.companyUID === companyUID && doc.organizationUID === orgId;
+    if (doc.approvedRequestId === requestId && inScope) {
       return {ok: true, skip: true};
+    }
+    // TAS-491: the server's autoLink (autoLinkOnDelegateWrite /
+    // autoLinkOnCompanyJoin) copies an active delegate into every chain of
+    // its company, so an add_organization target is often already active.
+    // Its approvedRequestId (if any) is copied from the source chain
+    // (AUTO_LINK_COPY_FIELDS) and means nothing here. Nothing to activate
+    // or flip: only the request binding is stamped, so a retry is
+    // idempotent. add_organization only: a new_delegate target must be
+    // created and checked (subscription) by this request.
+    if (opts.addOrganization === true && doc.autoLinked === true && inScope) {
+      return {ok: true, stamp: {approvedRequestId: requestId, reviewedBy: reviewerName, reviewedAt: reviewedAtIso}};
     }
     return {ok: false, reason: "delegate_active_other_request"};
   }
@@ -397,6 +436,71 @@ export function alreadyApplied(
     && typeof d.status === "string" && d.status.toLowerCase() === "active");
 }
 
+/**
+ * TAS-492: the chains of the request itself (never the client's list, never
+ * the supervisor-copy chain): organizationUID, plus organizationUIDs for
+ * new_delegate (orgAllowed accepts nothing else for add_organization).
+ */
+export function requestChains(req: Record<string, unknown>): string[] {
+  const ty = str(req.requestType) || "new_delegate";
+  const out: string[] = [];
+  const add = (v: unknown) => {
+    const id = str(v);
+    if (id && !id.includes("/") && !out.includes(id)) out.push(id);
+  };
+  add(req.organizationUID);
+  if (ty === "new_delegate" && Array.isArray(req.organizationUIDs)) {
+    for (const v of req.organizationUIDs) add(v);
+  }
+  return out;
+}
+
+/** The chain's name as the app writes it (Request.nameForOrganization). */
+export function requestChainName(req: Record<string, unknown>, orgId: string): string {
+  const ids = Array.isArray(req.organizationUIDs) ? req.organizationUIDs.map(str) : [];
+  const names = Array.isArray(req.organizationNames) ? req.organizationNames : [];
+  const i = ids.indexOf(orgId);
+  if (i >= 0 && i < names.length && str(names[i])) return str(names[i]);
+  if (orgId === str(req.organizationUID) && str(req.organizationName)) return str(req.organizationName);
+  return orgId;
+}
+
+/**
+ * TAS-492 (review point 3): the server writes admins/{supUid} only for the
+ * request's own supervisor, a users doc of the same company. Returns the
+ * reason to skip ("" = write it). A skip never blocks the approval.
+ */
+export function supervisorAdminSkip(
+  supUid: string,
+  supDoc: Record<string, unknown> | null,
+  companyUID: string,
+): string {
+  if (!supUid) return "no_supervisor";
+  if (!supDoc) return "supervisor_not_found";
+  const co = str(supDoc.companyUID) || str(supDoc.companyId);
+  if (!co || co !== companyUID) return "supervisor_not_in_company";
+  return "";
+}
+
+/** The admins/{supUid} record (same fields ensureCompanyInChains wrote from the app). */
+export function supervisorAdminRecord(
+  req: Record<string, unknown>,
+  orgId: string,
+  supUid: string,
+  companyUID: string,
+): Record<string, string> {
+  return {
+    uid: supUid,
+    name: str(req.supervisorName),
+    phone: str(req.supervisorPhone),
+    role: "company-admin",
+    companyUID,
+    companyName: str(req.companyName),
+    organizationUID: orgId,
+    organizationName: requestChainName(req, orgId),
+  };
+}
+
 /** Arabic message per reason (shown in the app). */
 export function reasonMessage(reason: string): string {
   switch (reason) {
@@ -419,6 +523,8 @@ export function reasonMessage(reason: string): string {
     case "delegate_out_of_scope": return "سجل المندوب لا يخص شركة أو سلسلة هذا الطلب.";
     case "too_many_documents": return "عدد مستندات المندوب أكبر من المسموح.";
     case "document_url_mismatch": return "أحد المستندات قيد المراجعة لا يطابق ملفات الطلب.";
+    case "company_not_in_chain":
+      return "الشركة غير مسجّلة في إحدى سلاسل الطلب. أعد المحاولة، وإن تكرر تواصل مع السوبر أدمن.";
     default: return "تعذر اعتماد الطلب.";
   }
 }

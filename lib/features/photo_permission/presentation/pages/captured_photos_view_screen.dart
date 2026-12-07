@@ -12,6 +12,7 @@ import '../../domain/entities/photo_permission.dart';
 import '../../domain/entities/captured_photo.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class CapturedPhotosViewScreen extends StatelessWidget {
   final PhotoPermission photoPermission;
 
@@ -244,22 +245,10 @@ class _CapturedPhotosViewContentState
       body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
         listener: (context, state) {
           if (state is PhotoPermissionActionSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.green,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
             _loadPhotos();
           } else if (state is PhotoPermissionError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.red,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
           }
         },
         builder: (context, state) {

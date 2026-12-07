@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/services/push_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/routes/route_not_found_screen.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
@@ -423,7 +424,11 @@ final appRouter = GoRouter(
               BlocProvider(create: (_) => di.sl<PhotoPermissionBloc>()),
               BlocProvider(create: (_) => di.sl<BranchBloc>()),
             ],
-            child: SupervisorPermissionsScreen(supervisorDelegate: delegate),
+            child: SupervisorPermissionsScreen(
+              supervisorDelegate: delegate,
+              // TAS-584: opened from a push on one request.
+              focusPermissionId: state.uri.queryParameters['permissionId'],
+            ),
           ),
         );
       },
@@ -436,7 +441,11 @@ final appRouter = GoRouter(
           state: state,
           child: BlocProvider(
             create: (_) => di.sl<PhotoPermissionBloc>(),
-            child: MarketingPermissionsScreen(marketingDelegate: delegate),
+            child: MarketingPermissionsScreen(
+              marketingDelegate: delegate,
+              // TAS-584: opened from a push on one request.
+              focusPermissionId: state.uri.queryParameters['permissionId'],
+            ),
           ),
         );
       },
@@ -444,12 +453,20 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/photo-permissions/delegate',
       pageBuilder: (context, state) {
-        final delegate = state.extra as Delegate;
+        // TAS-584: a push on an approved permission passes the permission
+        // too, so the capture screen opens on it.
+        final extra = state.extra;
+        final args = extra is DelegateCameraArgs
+            ? extra
+            : DelegateCameraArgs(extra as Delegate);
         return AppMotionPage.sharedAxis(
           state: state,
           child: BlocProvider(
             create: (_) => di.sl<PhotoPermissionBloc>(),
-            child: DelegateCameraCaptureScreen(delegate: delegate),
+            child: DelegateCameraCaptureScreen(
+              delegate: args.delegate,
+              initialPermission: args.initialPermission,
+            ),
           ),
         );
       },

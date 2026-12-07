@@ -10,7 +10,7 @@ const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertFails, assertSucceeds} = require("./_rules_testing");
 const {doc, setDoc} = require("firebase/firestore");
-const {ref, uploadBytes, getBytes, listAll, deleteObject} = require("firebase/storage");
+const {ref, uploadBytes, getBytes, getMetadata, listAll, deleteObject} = require("firebase/storage");
 
 function splitHost(envName, fallback) {
   const raw = process.env[envName] || fallback;
@@ -284,6 +284,25 @@ describe("storage.rules", () => {
     await assertSucceeds(getBytes(path(hrA, "feedback_screenshots/feedback_dlgA_conflict.png")));
   });
 
+  test("TAS-522: company documents stay readable, but no client uploads, overwrites or deletes them", async () => {
+    const caA = storage("supA");
+    const hrA = storage("hrA");
+    const old = "organizations/o1/companies/coA/documents/taxCard/old.png";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await uploadBytes(ref(ctx.storage(), old), bytes);
+    });
+    await assertSucceeds(getBytes(path(caA, old)));
+    await assertSucceeds(getBytes(path(hrA, old)));
+    await assertFails(uploadBytes(path(caA, "organizations/o1/companies/coA/documents/taxCard/new.png"), bytes));
+    await assertFails(uploadBytes(path(caA, "organizations/o1/companies/coA/documents/commercialRegister/new.png"), bytes));
+    await assertFails(uploadBytes(path(caA, old), bytes));
+    await assertFails(deleteObject(path(caA, old)));
+    await assertFails(deleteObject(path(hrA, old)));
+    // Other company folders keep working as before.
+    await assertSucceeds(uploadBytes(path(caA, "organizations/o1/companies/coA/other/tas522.txt"), bytes));
+    await assertSucceeds(deleteObject(path(caA, "organizations/o1/companies/coA/other/tas522.txt")));
+  });
+
   test("penalty evidence is company-scoped for new uploads; legacy stays readable", async () => {
     const hrA = storage("hrA");
     const hrB = storage("hrB");
@@ -321,6 +340,25 @@ describe("storage.rules", () => {
     await assertSucceeds(uploadBytes(path(hrA, "organizations/o1/companies/coA/permissions/p1/photo_dlgA_2.jpg"), bytes, meta));
     await assertSucceeds(deleteObject(path(hrA, "organizations/o1/companies/coA/permissions/p1/photo_dlgA_2.jpg")));
     await assertFails(uploadBytes(path(hrB, owned), bytes));
+  });
+
+  // TAS-554: the app names each photo photo_<uid>_<uuid v4>.jpg and keeps the
+  // name on every retry. The uuid has no `_`, so the name is the owner's.
+  test("TAS-554 fixed uuid name: owner uploads and overwrites, colleague refused", async () => {
+    const dlg = delegateTok("dlgA", "coA");
+    const dlgB = delegateTok("dlgB", "coA");
+    const name = "organizations/o1/companies/coA/permissions/p1/photo_dlgA_0b9f3c2e-6a1d-4e7b-9c3f-2a5d8e1f4b60.jpg";
+    const meta = {contentType: "image/jpeg", customMetadata: {userId: "dlgA", delegateUid: "dlgA"}};
+    await assertSucceeds(uploadBytes(path(dlg, name), bytes, meta));
+    // A retry first reads the object's metadata, and skips the upload when
+    // its own earlier try already put it there (TAS-554 review).
+    await assertSucceeds(getMetadata(path(dlg, name)));
+    await assertSucceeds(uploadBytes(path(dlg, name), bytes, meta)); // the retry
+    await assertFails(uploadBytes(path(dlgB, name), bytes, {contentType: "image/jpeg"}));
+    // The shape the review warned about: an extra `_` makes it "someone else's".
+    const underscored = "organizations/o1/companies/coA/permissions/p1/photo_dlgA_1764450000000_0.jpg";
+    await assertFails(uploadBytes(path(dlg, underscored), bytes, meta));
+    await assertSucceeds(deleteObject(path(dlg, name)));
   });
 
   test("N1-r permission photo uid is exact, not a prefix", async () => {

@@ -102,7 +102,13 @@ contrast button in the app bar cycles the three levels).
   `secondaryContainer` there: on a `Card.filled` they are almost the same
   lightness as the card and the circle fades. The only inverse case is a
   card that is itself `primary` (the home welcome card): its icon circle is
-  the light container.
+  the light container. Danger actions on a card (delete, penalty, force
+  logout) are `IconButton.filled` too, no red `errorContainer` (user
+  decision 2026-11-30, TAS-624). A toggle (pin) is `IconButton.filled` +
+  `isSelected` when on and `IconButton.outlined` when off. Icon buttons that
+  are not on a card (AppBar, toolbar, over a photo or map, overlay close)
+  keep their variant; `test/design/card_icon_buttons_filled_test.dart` lists
+  them and fails on a new tonal one.
 - **Error colour (TAS-387, user decision 2026-11-27):** `error` /
   `errorContainer` mark real errors and a state that blocks the person's
   next action (outside the attendance zone blocks check-in). Values that
@@ -418,7 +424,7 @@ spacing, density) and styles/spacing.
 | Details that should be a side sheet on wide screens | `showAdaptiveSheet` | Bottom sheet below 840dp, side sheet from 840dp |
 | Filters or settings over the screen | `showSideSheet` (modal side sheet) | End edge (left in Arabic), max 400dp, close button, actions at the bottom after a divider |
 | Details next to a list on tablet | `StandardSideSheetLayout` | The body shrinks to make room; both stay usable |
-| Short update about something the app did, maybe with undo | `showTashilSnackBar` (official `SnackBar`, floating) | Text only, one text action; replaces the current one; not for errors that need a decision |
+| Short update about something the app did, maybe with undo | `showTashilSnackBar` (official `SnackBar`, floating) | Text only, one text action; stays until closed with ×; replaces the current one; not for errors that need a decision |
 | Persistent state (offline, shift closed) | `MaterialBanner` | |
 | Reports | `DataTable` in a horizontal scroll | Not an official M3 component; reports only |
 | Amount / quantity entry | `NumericKeypad` | Always 7-8-9 on top, even in RTL |
@@ -570,8 +576,15 @@ official `SnackBar` and `ScaffoldMessenger`). Live: playground tab
 - At most one action, a text button ("تراجع"), never a filled button and
   never "إلغاء" (closing is the close button's job). A long action label
   moves to its own line (Flutter does this).
-- Without an action it disappears after 4 seconds. With an action it
-  stays until used or closed, so it always gets a close button.
+- Never on a timer (user decision 30 Nov 2026, TAS-593): every snackbar
+  stays until the user closes it with its × button (always shown), uses
+  its action, or a newer snackbar replaces it. It also stays when the
+  user moves to another screen; it is not closed on navigation, so the
+  "اتحفظ, then back" message is still there to read.
+- Every snackbar in `lib/` goes through `showTashilSnackBar(context, …)`
+  or `showTashilSnackBarOn(messenger, …)` (or `AppSnackBar`, which calls
+  it). Building a `SnackBar` or calling `showSnackBar` anywhere else fails
+  `test/design/no_direct_snackbar_test.dart`.
 - One at a time. Newer information replaces the current snackbar
   straight away (sync progress, then the result); they never stack.
 - Floating from the theme: above the FAB and the navigation bar, never

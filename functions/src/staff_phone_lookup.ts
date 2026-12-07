@@ -1,8 +1,10 @@
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import {logAppCheck} from "./app_check_log";
+import * as functions from "firebase-functions/v1";
 import {
   clearedRateLimit,
   createdAtMillis,
+  describeQueryError,
   lockStatus,
   normalizePhone,
   phoneQueryVariants,
@@ -14,6 +16,8 @@ import {
   MinimalStaffLookup,
   PublicStaffProfile,
   callerIp,
+  countsAgainstIpWindow,
+  findStaffDocs,
   ipWindowNext,
   lookupCallerOf,
   pickStaffProfile,
@@ -44,10 +48,11 @@ export const staffPhoneLookup = functions
   .region("us-central1")
   .runWith({ timeoutSeconds: 30, memory: "256MB" })
   .https.onCall(async (data: unknown, context) => {
+    logAppCheck("staffPhoneLookup", context);
     try {
       const req = context.rawRequest;
-      await enforceIpWindow(callerIp(req?.headers as Record<string, unknown> | undefined, req?.ip));
-      return await handleStaffPhoneLookup(data, lookupCallerOf(context.auth));
+      const ip = callerIp(req?.headers as Record<string, unknown> | undefined);
+      return await handleStaffPhoneLookup(data, lookupCallerOf(context.auth), ip);
     } catch (error) {
       if (error instanceof functions.https.HttpsError) throw error;
       console.error("staffPhoneLookup failed");
@@ -62,7 +67,11 @@ export const staffPhoneLookup = functions
 async function handleStaffPhoneLookup(
   data: unknown,
   caller: LookupCaller | null,
+  ip: string,
 ): Promise<PublicStaffProfile | MinimalStaffLookup> {
+  // TAS-572: signed out / anonymous counts before anything else, as before.
+  const signedIn = caller !== null && !caller.anonymous;
+  if (!signedIn) await enforceIpWindow(ip);
   const payload = data && typeof data === "object" ? data as Record<string, unknown> : {};
   const phoneRaw = payload.phone ?? payload.phoneNumber;
   const phone = normalizePhone(typeof phoneRaw === "string" ? phoneRaw : "");
@@ -72,6 +81,19 @@ async function handleStaffPhoneLookup(
       "Phone is required.",
       { reason: "invalid_phone" },
     );
+  }
+
+  // TAS-572: a signed-in caller looks up first; only the account's own
+  // owner skips the window. Anyone else counts before any answer, lock read
+  // or failure write.
+  let profile: PublicStaffProfile | null = null;
+  if (signedIn) {
+    profile = await findStaff(phone);
+    if (!countsAgainstIpWindow(profile, caller)) {
+      console.log("staffPhoneLookup owner", {uid: (profile as PublicStaffProfile).uid});
+      return profile as PublicStaffProfile;
+    }
+    await enforceIpWindow(ip);
   }
 
   const phoneKey = rateLimitDocId(phone);
@@ -84,7 +106,7 @@ async function handleStaffPhoneLookup(
     );
   }
 
-  const profile = await findStaff(phone);
+  if (!signedIn) profile = await findStaff(phone);
   if (!profile) {
     await writeFailure(phoneKey);
     throw new functions.https.HttpsError(
@@ -101,9 +123,7 @@ async function handleStaffPhoneLookup(
 }
 
 async function findStaff(phone: string): Promise<PublicStaffProfile | null> {
-  const variants = phoneQueryVariants(phone);
-  const byPhoneNumber = await queryUsers("phoneNumber", variants);
-  const docs = byPhoneNumber.length > 0 ? byPhoneNumber : await queryUsers("phone", variants);
+  const docs = await findStaffDocs(phoneQueryVariants(phone), queryUsers);
   const profiles: PublicStaffProfile[] = [];
   for (const doc of docs) {
     const data = doc.data() as Record<string, unknown>;
@@ -113,17 +133,19 @@ async function findStaff(phone: string): Promise<PublicStaffProfile | null> {
   return pickStaffProfile(profiles);
 }
 
+// TAS-507: a failed query throws. The callable's catch turns it into
+// internal + reason "unavailable" before writeFailure runs, so an index or
+// timeout problem never counts as a failed attempt or reads as "not found".
 async function queryUsers(
   field: string,
   variants: string[],
 ): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  if (variants.length === 0) return [];
   try {
     const snap = await admin.firestore().collection("users").where(field, "in", variants).limit(10).get();
     return snap.docs;
-  } catch {
-    console.error("staffPhoneLookup query failed", field);
-    return [];
+  } catch (error) {
+    console.error("staffPhoneLookup query failed", field, describeQueryError(error));
+    throw error;
   }
 }
 

@@ -235,3 +235,60 @@ test("TAS-446: subscriptionAmountFix writes the request fee when it changed (cen
   assert.equal(L.subscriptionAmountFix(req({fee: 150}), {}), null);
   assert.equal(L.subscriptionAmountFix(req({requestType: "add_organization", fee: 150}), sub(1)), null);
 });
+
+test("TAS-491: add_organization target active by autoLink is stamped, not refused", () => {
+  const urls = L.requestUrlMap(req());
+  const add = {addOrganization: true};
+  const auto = doc([pend("personalPhoto", "p0")], {status: "active", autoLinked: true});
+  const stamp = {ok: true, stamp: {approvedRequestId: "r1", reviewedBy: "TS", reviewedAt: "t"}};
+  assert.deepEqual(L.planActivation("o1", "c1", "r1", auto, urls, "TS", "t", add), stamp);
+  // approvedRequestId copied from the source chain by autoLink: stamped too.
+  assert.deepEqual(L.planActivation("o1", "c1", "r1", {...auto, approvedRequestId: "old-registration"}, urls, "TS", "t", add), stamp);
+  // Not autoLinked from another request, another chain, a string flag: refused.
+  assert.equal(L.planActivation("o1", "c1", "r1", doc([], {status: "active", approvedRequestId: "r9"}), urls, "", "t", add).reason,
+    "delegate_active_other_request");
+  assert.equal(L.planActivation("o2", "c1", "r1", auto, urls, "", "t", add).reason, "delegate_active_other_request");
+  assert.equal(L.planActivation("o1", "c1", "r1", {...auto, autoLinked: "true"}, urls, "", "t", add).reason,
+    "delegate_active_other_request");
+  // new_delegate (the default): an autoLinked active doc is refused.
+  assert.equal(L.planActivation("o1", "c1", "r1", auto, urls, "", "t").reason, "delegate_active_other_request");
+});
+
+test("TAS-491: the stamp does not start an autoLink reconcile", () => {
+  const AL = require("../lib/company_chain_autolink_logic");
+  const before = {status: "active", companyUID: "c1", autoLinked: true, subscription: {periodCode: "2026-11"}};
+  const after = {...before, approvedRequestId: "r1", reviewedBy: "TS", reviewedAt: "t"};
+  assert.equal(AL.delegateWriteNeedsReconcile(before, after), false);
+});
+
+test("TAS-492: requestChains comes from the request, add_organization = organizationUID only", () => {
+  assert.deepEqual(L.requestChains(req({organizationUIDs: ["o1", "o2", " ", "o2", "a/b"]})), ["o1", "o2"]);
+  assert.deepEqual(L.requestChains(req({organizationUID: "", organizationUIDs: ["o2"]})), ["o2"]);
+  assert.deepEqual(L.requestChains(req({requestType: "add_organization", organizationUIDs: ["o1", "o9"]})), ["o1"]);
+  assert.deepEqual(L.requestChains({}), []);
+});
+
+test("TAS-492: requestChainName by index, then organizationName, then the id", () => {
+  const r = req({organizationName: "اسم 1", organizationNames: ["", "اسم 2"]});
+  assert.equal(L.requestChainName(r, "o2"), "اسم 2");
+  assert.equal(L.requestChainName(r, "o1"), "اسم 1");
+  assert.equal(L.requestChainName(r, "o9"), "o9");
+});
+
+test("TAS-492: supervisorAdminSkip: same company only", () => {
+  assert.equal(L.supervisorAdminSkip("", {companyUID: "c1"}, "c1"), "no_supervisor");
+  assert.equal(L.supervisorAdminSkip("sup", null, "c1"), "supervisor_not_found");
+  assert.equal(L.supervisorAdminSkip("sup", {companyUID: "c2"}, "c1"), "supervisor_not_in_company");
+  assert.equal(L.supervisorAdminSkip("sup", {}, "c1"), "supervisor_not_in_company");
+  assert.equal(L.supervisorAdminSkip("sup", {companyId: "c1"}, "c1"), "");
+  assert.equal(L.supervisorAdminSkip("sup", {companyUID: "c1"}, "c1"), "");
+});
+
+test("TAS-492: supervisorAdminRecord has the app's fields", () => {
+  const r = req({supervisorName: " م ", supervisorPhone: "015", companyName: "ش", organizationNames: ["س1", "س2"]});
+  assert.deepEqual(L.supervisorAdminRecord(r, "o2", "sup", "c1"), {
+    uid: "sup", name: "م", phone: "015", role: "company-admin", companyUID: "c1",
+    companyName: "ش", organizationUID: "o2", organizationName: "س2",
+  });
+  assert.ok(L.reasonMessage("company_not_in_chain").includes("غير مسجّلة"));
+});

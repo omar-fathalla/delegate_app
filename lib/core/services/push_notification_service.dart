@@ -1,8 +1,10 @@
+import 'package:delegate_app/core/services/push_navigation.dart';
 import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/services/fcm_device_token_store.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -75,7 +77,7 @@ class PushNotificationService {
         onMessage: FirebaseMessaging.onMessage,
         onMessageOpenedApp: FirebaseMessaging.onMessageOpenedApp,
         onForeground: _handleForegroundMessage,
-        onTap: _handleNotificationTap,
+        onTap: (m) => _handleNotificationTap(m, 'opened'),
       );
     } catch (e) {
       debugPrint('FCM: Message listener setup error: $e');
@@ -85,12 +87,17 @@ class PushNotificationService {
     try {
       final initialMessage = await _messaging
           .getInitialMessage()
-          .timeout(const Duration(seconds: 3));
+          // TAS-597: the first seconds of a cold start are the busiest; a
+          // short timeout here dropped the tap silently.
+          .timeout(const Duration(seconds: 10));
       if (initialMessage != null) {
-        _handleNotificationTap(initialMessage);
+        _handleNotificationTap(initialMessage, 'initial');
       }
     } catch (e) {
-      debugPrint('FCM: getInitialMessage error: $e');
+      debugPrint('FCM: getInitialMessage error: ${e.runtimeType}');
+      CrashlyticsService.log(
+        'push_initial_message_error ${e.runtimeType}',
+      ).ignore();
     }
 
     // 4. Request permission (firebase_messaging 16.7+: read settings first).
@@ -197,15 +204,12 @@ class PushNotificationService {
       settings: initSettings,
       onDidReceiveNotificationResponse: (response) {
         // Handle tap on local notification
-        if (response.payload != null) {
-          final parts = response.payload!.split('|');
-          if (parts.length >= 3) {
-            onNotificationTap?.call({
-              'type': parts[0],
-              'taskId': parts[1],
-              'organizationId': parts[2],
-            });
-          }
+        // TAS-584: JSON payload (with permissionId), or the old
+        // `type|taskId|organizationId` text.
+        final data = decodePushPayload(response.payload);
+        if (data != null) {
+          _logTap('local', data['type']?.toString(), null);
+          onNotificationTap?.call(data);
         }
       },
     );
@@ -245,13 +249,23 @@ class PushNotificationService {
           presentSound: true,
         ),
       ),
-      payload: '${data['type']}|${data['taskId']}|${data['organizationId']}',
+      payload: encodePushPayload(data),
     );
   }
 
-  void _handleNotificationTap(RemoteMessage message) {
-    debugPrint('FCM notification tapped: ${message.data}');
+  void _handleNotificationTap(RemoteMessage message, String source) {
+    _logTap(source, message.data['type']?.toString(), message.messageId);
     onNotificationTap?.call(message.data);
+  }
+
+  /// TAS-597: where a tap came from (`initial` / `opened` / `local`), its
+  /// type and FCM message id only (no uid, no data: TAS-83). A Crashlytics
+  /// breadcrumb, so it is kept in release builds too.
+  static void _logTap(String source, String? type, String? messageId) {
+    final line = 'push_tap source=$source type=${type ?? '-'} '
+        'id=${messageId ?? '-'}';
+    debugPrint(line);
+    CrashlyticsService.log(line).ignore();
   }
 }
 

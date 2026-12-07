@@ -93,17 +93,22 @@ const FIELDS = {
 // from before the read lists (closed by scripts/backfill_storage_folder_readers.js).
 // The delegate-token supervisor read is gone (TAS-434).
 const KNOWN_GAP = new Set([
-  // Codex review (company isolation): marketing bound to another company
-  // reads only where the delegate also has a copy in its company. Firestore
-  // still lets it read the chain (canReadNestedDelegate); separate ticket.
-  "reader-only intent: delegates.profileImagePath|mkA2",
+  // TAS-484 closed marketing bound to another company in Firestore too
+  // (nestedDelegateStaffReadOk), so mkA2 now matches storage and is gone.
   "legacy intent without lists: delegates.profileImagePath|orgAdm",
   "legacy intent without lists: delegates.profileImagePath|mkA",
-  "legacy intent without lists: delegates.profileImagePath|mkA2",
   // TAS-447: accountant / branches marketing read through readCompanyUIDs
   // only (the intent's companyUID also names a request's company).
   "legacy intent without lists: delegates.profileImagePath|accA",
   "legacy intent without lists: delegates.profileImagePath|bmA",
+  // TAS-673 (temporary, user decision 1 Dec 2026): company staff read the
+  // delegates of every company in their chain in Firestore (the live HR web
+  // checks national IDs chain-wide); Storage keeps the company scope. Remove
+  // with cgDelegateStaffReadOk's chain read.
+  "reader-only intent: delegates.profileImagePath|hrA2",
+  "reader-only intent: delegates.profileImagePath|accA2",
+  "legacy intent without lists: delegates.profileImagePath|hrA2",
+  "legacy intent without lists: delegates.profileImagePath|accA2",
 ]);
 
 // Storage WIDER than Firestore: none left. TAS-447 closed the accountant /

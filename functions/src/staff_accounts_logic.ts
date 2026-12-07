@@ -42,6 +42,59 @@ function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+/**
+ * TAS-515: an id usable as one Firestore document id: a non-empty string,
+ * exactly as stored (no surrounding spaces), without "/". Invite ids that fail
+ * this would point claimInvite at another path (or crash it).
+ */
+function docId(v: unknown): string {
+  return typeof v === "string" && v !== "" && v === v.trim() && !v.includes("/") ? v : "";
+}
+
+/** TAS-515: the organization / company an invite grants, or null when they are not usable ids. */
+export function inviteScope(invite: {roleToAssign?: unknown; organizationId?: unknown; companyId?: unknown} | undefined):
+    {organizationId: string; companyId: string | null} | null {
+  if (!invite) return null;
+  const org = docId(invite.organizationId);
+  if (!org) return null;
+  if (invite.roleToAssign !== "company-admin") return {organizationId: org, companyId: null};
+  const co = docId(invite.companyId);
+  return co ? {organizationId: org, companyId: co} : null;
+}
+
+/**
+ * TAS-471: the document whose `admins` counter a new staff account adds to:
+ * organizations/{o} for an organization admin, organizations/{o}/companies/{c}
+ * for a company admin, null for any other role. Same role lists the web's
+ * cleanupUserData decrements with (tashil-web functions/src/admin-counter-logic.ts).
+ */
+export function adminCounterPath(target: StaffTarget): string | null {
+  const t = normalizeRoleKey(target.role);
+  const org = str(target.organizationUID);
+  if (!org || org.includes("/")) return null;
+  if (ORG_ADMIN.has(t)) return `organizations/${org}`;
+  const co = str(target.companyUID);
+  if (COMPANY_ADMIN.has(t) && co && !co.includes("/")) return `organizations/${org}/companies/${co}`;
+  return null;
+}
+
+/**
+ * TAS-511: why an organization / company may not get a new staff account, or
+ * null when it may. Pass the organization first, then the company (if any).
+ * A missing document is scope_not_found; one being deleted (status
+ * "deleting", written by deleteOrganization / deleteCompany before any data
+ * is removed) is scope_deleting.
+ */
+export function scopeBlockReason(
+  snaps: ReadonlyArray<{exists: boolean; status?: unknown}>,
+): "scope_not_found" | "scope_deleting" | null {
+  for (const s of snaps) {
+    if (!s.exists) return "scope_not_found";
+    if (s.status === "deleting") return "scope_deleting";
+  }
+  return null;
+}
+
 /** Who may create (or resend a setup link for) which staff role. */
 export function decideStaffCreate(caller: Caller | null, target: StaffTarget): Decision {
   if (!caller) return {ok: false, reason: "caller_not_staff"};
@@ -135,8 +188,7 @@ export function decideClaim(
   }
   const role = invite.roleToAssign;
   if (role !== "org-admin" && role !== "company-admin") return {ok: false, reason: "role_not_allowed"};
-  if (!str(invite.organizationId)) return {ok: false, reason: "invite_invalid"};
-  if (role === "company-admin" && !str(invite.companyId)) return {ok: false, reason: "invite_invalid"};
+  if (!inviteScope(invite)) return {ok: false, reason: "invite_invalid"};
   return {ok: true};
 }
 
@@ -148,7 +200,8 @@ export const INVITE_PASSWORD_MAX = 128;
  * the server, so Identity Platform sign-up (disabledUserSignup) can be
  * closed for browsers. Same invite checks as decideClaim, minus the email
  * match: the account is created for the invite's own email and nothing
- * else. An existing account is never touched (no password reset here).
+ * else. An existing account is never touched, except an orphan left by a
+ * failed claim, which is replaced (TAS-686, isOrphanInviteAccount).
  */
 export function decideInviteRegistration(
   invite: InviteData | undefined,
@@ -169,9 +222,39 @@ export function decideInviteRegistration(
   if (!isValidEmail(normalizeEmail(invite.email))) return {ok: false, reason: "invite_invalid"};
   const role = invite.roleToAssign;
   if (role !== "org-admin" && role !== "company-admin") return {ok: false, reason: "role_not_allowed"};
-  if (!str(invite.organizationId)) return {ok: false, reason: "invite_invalid"};
-  if (role === "company-admin" && !str(invite.companyId)) return {ok: false, reason: "invite_invalid"};
+  if (!inviteScope(invite)) return {ok: false, reason: "invite_invalid"};
   return {ok: true};
+}
+
+/**
+ * TAS-686: an Auth account left behind by a failed invite claim: it has
+ * only a password sign-in (the old browser sign-up), no role claims and no users/{uid}
+ * profile, and is not disabled. registerInvitedAdmin replaces such an
+ * account (delete, then create with a new uid) for a valid pending invite of
+ * the same email, so the invitee can finish instead of being stuck on "email already
+ * registered". Any account with a role, a profile, another provider (phone,
+ * Google) or disabled is never touched.
+ * Prod (12-05) also has working admins from the old web flow with no claims
+ * and no users/{uid}: their invite was claimed and they have a members doc,
+ * or a users doc under another id carries their email. Any such sign of a
+ * real account (hasMembership, emailHasProfile) means it is not an orphan.
+ */
+export function isOrphanInviteAccount(account: {
+  customClaims?: Record<string, unknown> | null;
+  providerIds?: readonly string[];
+  disabled?: boolean;
+  hasProfile: boolean;
+  hasMembership: boolean;
+  emailHasProfile: boolean;
+}): boolean {
+  if (account.hasProfile || account.disabled) return false;
+  if (account.hasMembership || account.emailHasProfile) return false;
+  const claims = account.customClaims ?? {};
+  if (Object.keys(claims).length > 0) return false;
+  const providers = account.providerIds ?? [];
+  // Only a password sign-in: a delegate account (custom token, no provider)
+  // or a phone / Google account is never an orphan here.
+  return providers.length > 0 && providers.every((p) => p === "password");
 }
 
 export function escapeHtml(s: string): string {

@@ -118,6 +118,17 @@ return r in staffRoleListGlobal()
 || (allowOrgScoped && org is string && org != '' && org == tOrg && r in staffRoleListOrg())
 || (co is string && co != '' && co == tCo && r in staffRoleListCompany());
 }
+function staffTargetDelegateOk(tOrg, tCo) {
+let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+let r = u.get('role', '');
+let org = u.get('organizationUID', '');
+let co = u.get('companyUID', '');
+let coSet = co is string && co != '';
+return r in staffRoleListGlobal()
+|| (org is string && org != '' && org == tOrg && r in staffRoleListOrg()
+&& (!(r in marketingRoles()) || !coSet || co == tCo))
+|| (coSet && co == tCo && r in staffRoleListCompany());
+}
 function claimString(key) {
 return signedIn() ? rawClaim(key) : '';
 }
@@ -150,11 +161,24 @@ return signedIn() ? stringOr(userDataRaw().get('organizationUID', ''), rawClaim(
 function callerCompany() {
 return signedIn() ? stringOr(userDataRaw().get('companyUID', ''), rawClaim('companyId')) : '';
 }
+function membershipListHas(key, value) {
+return value is string && value != ''
+&& value in get(/databases/$(database)/documents/delegate_memberships/$(myDelegateId())).data.get(key, []);
+}
 function delegateInOrg(orgId) {
-return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId));
+return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
+|| membershipListHas('orgIds', orgId));
 }
 function delegateInCompany(compId) {
-return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId));
+return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
+|| membershipListHas('companyIds', compId));
+}
+function delegateDocIn(orgId, compId) {
+return orgId is string && orgId != '' && compId is string && compId != ''
+&& exists(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/delegates/$(myDelegateId()));
+}
+function unclaimedDelegateIn(orgId, compId) {
+return signedIn() && rawClaim('role') == '' && delegateOtpOk() && delegateDocIn(orgId, compId);
 }
 function staffToken() {
 return request.auth != null && request.auth.token.get('role', '') != 'delegate';
@@ -437,6 +461,22 @@ return n is list && n.size() <= 8
 && (n.size() < 7 || n[6].get('documentStatus', '').lower() != 'approved')
 && (n.size() < 8 || n[7].get('documentStatus', '').lower() != 'approved');
 }
+function webCreateDocOk(x, ded) {
+return x.get('documentStatus', '').lower() != 'approved'
+|| (ded && x.get('documentKey', '') == 'paymentReceipt'
+&& x.get('documentURL', '') == '');
+}
+function webCreateDocsNotApproved(n, ded) {
+return n is list && n.size() <= 8
+&& (n.size() < 1 || webCreateDocOk(n[0], ded))
+&& (n.size() < 2 || webCreateDocOk(n[1], ded))
+&& (n.size() < 3 || webCreateDocOk(n[2], ded))
+&& (n.size() < 4 || webCreateDocOk(n[3], ded))
+&& (n.size() < 5 || webCreateDocOk(n[4], ded))
+&& (n.size() < 6 || webCreateDocOk(n[5], ded))
+&& (n.size() < 7 || webCreateDocOk(n[6], ded))
+&& (n.size() < 8 || webCreateDocOk(n[7], ded));
+}
 function nestedDelegateCreateOk(orgId, compId, delegateId) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
 let r = u.get('role', '');
@@ -447,7 +487,8 @@ let sa = r in superAdminRoleList();
 let scopeOk = sa || r in techRoleList()
 || (r in orgAdminRoleList() && u.get('organizationUID', '') == orgId)
 || (r in companyPlaceholderCreateRoleList() && u.get('companyUID', '') == compId);
-let pendingOk = stl == 'pending' && cheapCreateDocsNotApproved(n);
+let pendingOk = stl == 'pending'
+&& webCreateDocsNotApproved(n, d.get('isDeductedFromCompany', false) == true);
 let pathDataOk = d.get('companyUID', '') == compId
 && d.get('organizationUID', '') == orgId;
 return pathDataOk && scopeOk && (
@@ -497,6 +538,7 @@ let o = u.get('organizationUID', '');
 let c = u.get('companyUID', '');
 return (r in staffRoleListGlobal())
 || (o != '' && o in orgId && r in staffRoleListOrg()
+&& (!(r in marketingRoles()) || !(c is string) || c == '' || c in compId)
 && staffProfileFieldsOk(r))
 || (c != '' && c in compId && (!companyNeedsOrg || o in orgId) && r in [
 'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
@@ -789,11 +831,8 @@ let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
 let r = u.get('role', '');
 let inOrg = orgOf(u) == orgId;
 return r in superAdminRoleList()
-|| (inOrg && r in orgAdminRoleList())
-|| (inOrg && (r in staffRoleListGlobal() || r in staffRoleListOrg()
-|| r in staffRoleListCompany() || r == 'org-admin')
-&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['admins', 'updatedAt'])
-&& request.resource.data.admins == resource.data.admins + 1);
+|| (inOrg && r in orgAdminRoleList()
+&& !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'companies']));
 }
 allow read: if knownIdentity();
 allow create: if isSuperAdmin();
@@ -830,16 +869,17 @@ let ch = request.resource.data.diff(resource.data).affectedKeys();
 return !ch.hasAny(['deferredPayment', 'hasDeferredPayment', 'totalApprovedDelegates',
 'delegates', 'delegatesCount', 'admins', 'organizationUID', 'organizationName',
 'organizationCode', 'companyCodeInOrg', 'companyCodeInOrgPending', 'registeredVia',
-'uid', 'id', 'delegatesForceLogoutAt', 'forceLogoutReason', 'forceLogoutBy'])
-&& (!ch.hasAny(['status'])
-|| request.resource.data.get('status', '') in ['Pending', 'Action Required']);
+'uid', 'id', 'delegatesForceLogoutAt', 'forceLogoutReason', 'forceLogoutBy',
+'documentUrls', 'commercialRegisterNumber', 'taxCardNumber', 'status']);
 }
 function companyDocWriteOk(orgId, compId) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
 let r = u.get('role', '');
 let org = u.get('organizationUID', '');
 return r in staffRoleListGlobal()
-|| (org == orgId && r in orgAdminRoleList())
+|| (org == orgId && r in orgAdminRoleList()
+&& (request.method != 'create' || request.resource.data.get('status', '')
+in ['Active', 'active', 'ACTIVE', 'Approved', 'approved', 'APPROVED']))
 || (request.method == 'update'
 && org == orgId && u.get('companyUID', '') == compId
 && r in companyAdminRoles()
@@ -880,8 +920,23 @@ let r = u.get('role', '');
 let org = u.get('organizationUID', '');
 let co = u.get('companyUID', '');
 return r in staffRoleListGlobal()
-|| (org is string && org != '' && org == orgId && r in staffRoleListOrg())
+|| (org is string && org != '' && org == orgId && r in staffRoleListOrg()
+&& (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId))
 || (co is string && co != '' && co == compId && r in companyAdminHrRoles());
+}
+function nestedDelegateStaffReadOk(orgId, compId) {
+let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+let r = u.get('role', '');
+let uOrg = u.get('organizationUID', '');
+let uCo = u.get('companyUID', '');
+let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', '');
+let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
+let mCo = uCo is string ? uCo : '';
+return r in staffRoleListGlobal()
+|| (co != '' && co == compId && r in staffRoleListCompany())
+|| (mCo != '' && mCo == compId && r in marketingRoles())
+|| (org != '' && org == orgId
+&& (r in orgAdminRoleList() || (r in marketingRoles() && mCo == '')));
 }
 function canReadNestedDelegate(orgId, compId, delegateId) {
 return signedIn() && (
@@ -889,24 +944,7 @@ delegateId == request.auth.uid
 || (request.auth.token.keys().hasAll(['delegateIds'])
 && request.auth.token.delegateIds is list
 && delegateId in request.auth.token.delegateIds)
-|| (staffToken() && (
-staffRole() in [
-'super-admin', 'super_admin', 'superadmin', 'superAdmin',
-'technical_support', 'technical-support', 'technicalSupport',
-'technicalsupport', 'tech_support', 'techsupport'
-]
-|| (callerCompany() != '' && callerCompany() == compId && staffRole() in [
-'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor', 'company_supervisor',
-'hr', 'company-hr', 'company_hr', 'human_resources',
-'accountant', 'accounting', 'account_admin', 'branches_marketing',
-'branches_marketing_manager', 'branchesMarketingManager',
-'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager'
-])
-|| (callerOrg() == orgId && staffRole() in [
-'organization-admin', 'organization_admin', 'organizationAdmin', 'organizationadmin', 'org-admin',
-'marketing', 'marketing_promotion', 'marketingPromotion', 'marketingpromotion'
-])
-))
+|| (staffToken() && nestedDelegateStaffReadOk(orgId, compId))
 );
 }
 allow read: if signedIn() && canReadNestedDelegate(orgId, compId, delegateId);
@@ -923,7 +961,7 @@ allow update: if delegateOwns(delegateId)
 allow delete: if staffToken() ? nestedDelegateDeleteOk(orgId, compId) : false;
 }
 match /stats/{statId} {
-allow read: if staffToken() && staffTargetOk(orgId, compId, true);
+allow read: if staffToken() && staffTargetDelegateOk(orgId, compId);
 allow write: if false;
 }
 match /requests/{requestId} {
@@ -1054,9 +1092,10 @@ match /captured_photos/{photoId} {
 function capturedPhotoTimeOk() {
 let end = get(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/photo_permissions/$(permissionId)).data.get('endDate', null);
 let shot = request.resource.data.get('deviceCapturedAt', null);
-return !(end is timestamp)
+return (shot == null || shot is timestamp)
+&& (!(end is timestamp)
 || (request.time <= end + duration.value(72, 'h')
-&& (!(shot is timestamp) || shot <= end + duration.value(24, 'h')));
+&& (shot == null || shot <= end + duration.value(24, 'h'))));
 }
 allow create: if signedIn() && (staffToken()
 ? staffTargetOk(orgId, compId, true)
@@ -1070,20 +1109,8 @@ allow delete: if canManageNestedDelegate(orgId, compId)
 }
 }
 match /companyRequests/{requestId} {
-allow read: if signedIn() && (isGlobalStaff() || callerOrg() == orgId);
-allow create: if isSuperAdmin()
-|| (isOrgAdmin() && callerOrg() == orgId)
-|| (isCompanyAdmin() && callerOrg() == orgId && callerCompany() != ''
-&& request.resource.data.get('targetCompanyId', '') == callerCompany());
-allow update: if isSuperAdmin()
-|| (isOrgAdmin() && callerOrg() == orgId)
-|| (isCompanyAdmin() && callerOrg() == orgId && callerCompany() != ''
-&& resource.data.get('targetCompanyId', '') == callerCompany()
-&& request.resource.data.get('targetCompanyId', '') == callerCompany());
-allow delete: if isSuperAdmin()
-|| (isOrgAdmin() && callerOrg() == orgId)
-|| (isCompanyAdmin() && callerOrg() == orgId && callerCompany() != ''
-&& resource.data.get('targetCompanyId', '') == callerCompany());
+allow read: if signedIn() && (isGlobalStaff() || (isOrgAdmin() && callerOrg() == orgId));
+allow create, update, delete: if false;
 }
 match /tasks/{taskId} {
 function taskStaffLevel(role) {
@@ -1448,11 +1475,14 @@ let org = uOrg is string && uOrg != '' ? uOrg : request.auth.token.get('orgId', 
 let co = uCo is string && uCo != '' ? uCo : request.auth.token.get('companyId', '');
 let bm = ['branches_marketing', 'branches_marketing_manager', 'branchesMarketingManager',
 'branches-marketing', 'branches-marketing-manager', 'branchesmarketingmanager'];
+let mCo = uCo is string ? uCo : '';
 return r in staffRoleListGlobal()
-|| ((r in staffRoleListOrg() || r == 'org-admin')
+|| ((r in orgAdminRoleList() || (r in marketingRoles() && mCo == ''))
 && org != '' && resource.data.organizationUID == org)
 || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
-|| (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co);
+|| (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co)
+|| (r in staffRoleListCompany() && org != '' && resource.data.organizationUID == org)
+|| (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
 }
 function cgDelegateDeleteOk() {
 return onNestedDelegate() ? false : canManageDelegate();
@@ -1697,14 +1727,19 @@ let d = request.resource.data;
 return signedIn() && !d.keys().hasAny(attendanceServerKeys()) && (attendanceOwns(d)
 ? attendanceOwnCreateOk()
 && (staffToken()
-? staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
-: delegateInOrg(attendanceOrgOf(d))
+? (unclaimedDelegateIn(attendanceOrgOf(d), attendanceCoOf(d))
+&& attendanceBranchOrgOk(d))
+|| staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
+: isDelegate()
+&& (delegateDocIn(attendanceOrgOf(d), attendanceCoOf(d)) || delegateInOrg(attendanceOrgOf(d)))
 && attendanceBranchOrgOk(d))
 : staffToken() && staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true));
 }
 function attendanceBranchOrgOk(d) {
 return !d.keys().hasAny(['branchOrganizationUID'])
-|| delegateInOrg(d.branchOrganizationUID);
+|| d.branchOrganizationUID == attendanceOrgOf(d)
+|| delegateInOrg(d.branchOrganizationUID)
+|| (rawClaim('role') == '' && membershipListHas('orgIds', d.branchOrganizationUID));
 }
 function canUpdateAttendance() {
 let d = request.resource.data;
@@ -1849,7 +1884,8 @@ function isPrivilegedStaffAlert() {
 return resource.data.get('type', '') in [
 'delegate_profile_edit',
 'delegate_national_id_request',
-'paymob_superseded_payment'
+'paymob_superseded_payment',
+'delegate_doc_reupload_request'
 ];
 }
 function canReadOwnNotification() {
@@ -2325,7 +2361,11 @@ return (reviewKeysOnly || addOrgLiveIdHeal)
 }
 function orgCompanyCheckKeys() {
 return ['orgCompanyCheck', 'orgCompanyCheckReason',
-'orgCompanyCheckMissing', 'orgCompanyCheckAt'];
+'orgCompanyCheckMissing', 'orgCompanyCheckAt',
+'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
+'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
+'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
+'refusedAfterReversal', 'duplicatePayments', 'partialReversals'];
 }
 function orgCompanyCheckKeysLocked() {
 return request.method == 'create'
@@ -2431,6 +2471,9 @@ return !d.keys().hasAll(['organizationUIDs'])
 || org == ''
 || exists(/databases/$(database)/documents/organizations/$(org));
 }
+function serverOnlyRequestTypes() {
+return ['update_national_id', 'doc_reupload'];
+}
 function createDelegateRequestOk() {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
 let r = u.get('role', '');
@@ -2452,8 +2495,9 @@ let isCoStaff = r in companyAdminHrRoles()
 && co != ''
 && incomingCo == co;
 return signedIn() && (isSa || isOa || isCoStaff)
-&& d.get('requestType', '') != 'update_national_id'
-&& d.get('actionType', '') != 'update_national_id'
+&& d.get('requestType', '') != 'add_organization'
+&& !(d.get('requestType', '') in serverOnlyRequestTypes())
+&& !(d.get('actionType', '') in serverOnlyRequestTypes())
 && subscriptionPaymentCreateOk()
 && requestOrganizationUIDsOk()
 && requestPrimaryOrgExists();
@@ -2487,12 +2531,12 @@ allow create: if createDelegateRequestOk()
 allow update: if (signedIn()
 && (!changedKeys().hasAny(['status']) || newDelegateApprovalPaymentOk())
 && !changedKeys().hasAny(['proposedNationalId'])
-&& (resource.data.get('requestType', '') == 'update_national_id'
-|| request.resource.data.get('requestType', '') != 'update_national_id')
-&& (resource.data.get('actionType', '') == 'update_national_id'
-|| request.resource.data.get('actionType', '') != 'update_national_id')
-&& resource.data.get('requestType', '') != 'update_national_id'
-&& resource.data.get('actionType', '') != 'update_national_id'
+&& !(resource.data.get('requestType', '') in serverOnlyRequestTypes())
+&& !(resource.data.get('actionType', '') in serverOnlyRequestTypes())
+&& !(request.resource.data.get('requestType', '') in serverOnlyRequestTypes())
+&& !(request.resource.data.get('actionType', '') in serverOnlyRequestTypes())
+&& (request.resource.data.get('requestType', '') != 'add_organization'
+|| resource.data.get('requestType', '') == 'add_organization')
 && orgCompanyCheckKeysLocked()
 && requestApprovalOrgCheckOk())
 ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])
@@ -2761,6 +2805,15 @@ match /admin_alerts/{alertId} {
 allow read: if isSuperAdmin() || isTechnicalSupport();
 allow create, update, delete: if false;
 }
+match /company_payment_history/{entryId} {
+allow read: if signedIn() && (
+rawClaim('role') in superAdminRoleList()
+|| rawClaim('role') in techRoleList()
+|| ((rawClaim('role') in companyAdminRoles() || rawClaim('role') in hrRoles())
+&& rawClaim('companyId') != ''
+&& rawClaim('companyId') == resource.data.companyUID));
+allow create, update, delete: if false;
+}
 match /_system_metadata/{docId} {
 allow get: if signedIn() && docId == 'time_probe';
 allow create, update: if signedIn()
@@ -2771,6 +2824,11 @@ allow delete: if false;
 }
 match /billing_cycles/{runId} {
 allow read, write: if false;
+}
+match /delegate_memberships/{delegateId} {
+allow get: if signedIn() && delegateOtpOk()
+&& (delegateId == myDelegateId() || delegateId == request.auth.uid);
+allow list, write: if false;
 }
 match /{document=**} {
 allow read, write: if false;

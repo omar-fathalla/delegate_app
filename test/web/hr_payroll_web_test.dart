@@ -235,7 +235,7 @@ void main() {
         contains(const FontFeature.tabularFigures()),
       );
 
-      // Deductions value is red (there is a penalty).
+      // TAS-605: a deduction is a value (minus sign, neutral), not an error.
       final deductions = t
           .widgetList<Text>(
             find.descendant(
@@ -244,8 +244,8 @@ void main() {
             ),
           )
           .last;
-      expect(deductions.data, startsWith('-'));
-      expect(deductions.style!.color, scheme.error);
+      expect(deductions.data, contains('\u2212'));
+      expect(deductions.style!.color, isNot(scheme.error));
 
       // Net card sits on the success container.
       final netCard = find.descendant(
@@ -306,7 +306,7 @@ void main() {
       expect(label.data, endsWith('ج.م'));
     });
 
-    testWidgets('deductions are red only when greater than 0', (t) async {
+    testWidgets('deductions: minus sign and neutral when greater than 0', (t) async {
       await _pump(t);
       final ctx = t.element(find.byKey(const Key('payroll_web_body')));
       final scheme = Theme.of(ctx).colorScheme;
@@ -314,8 +314,8 @@ void main() {
       final withPenalty = t.widget<Text>(
         find.byKey(const Key('payroll_deductions_fake-d1')),
       );
-      expect(withPenalty.data, startsWith('-'));
-      expect(withPenalty.style!.color, scheme.error);
+      expect(withPenalty.data, startsWith('\u2066\u2212'));
+      expect(withPenalty.style!.color, scheme.onSurface);
 
       final none = t.widget<Text>(
         find.byKey(const Key('payroll_deductions_fake-d2')),
@@ -367,7 +367,7 @@ void main() {
       await t.pumpAndSettle();
       expect(
         t.widget<Text>(find.byKey(const Key('payroll_deductions_fake-d2'))).data,
-        '-150 ج.م',
+        '\u2066\u2212150\u2069 ج.م',
       );
 
       // Leaving the page releases the hook.

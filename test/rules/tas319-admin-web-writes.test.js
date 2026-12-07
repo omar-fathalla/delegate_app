@@ -210,19 +210,31 @@ describe("organization-admin pages", () => {
   });
 
   const newCompany = (o) => ({
-    companyCodeInOrg: "NEW", name: "New Co", type: "Retail", commercialRegisterNumber: "", taxCardNumber: "",
+    companyCodeInOrg: "NEW", name: "New Co", type: "Retail",
     admins: 0, delegates: 0, deferredPayment: 0, hasDeferredPayment: false, organizationUID: o,
-    organizationCode: o, organizationName: o, status: "Pending",
-    documentUrls: {commercialRegister: "", taxCard: ""},
+    organizationCode: o, organizationName: o, status: "Active",
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
 
-  test("company.service.ts:153+157 batch: create company + increment org companies (create-company-dialog)", async () => {
+  // TAS-514: the web no longer bumps organizations/{o}.companies (it counts
+  // the company documents), and the rules deny that client write.
+  test("company.service.ts batch: create company only (create-company-dialog, TAS-514)", async () => {
     const u = db("orgadmin-a");
     const b = writeBatch(u);
     b.set(doc(u, coPath(ORG_A, id("newco"))), newCompany(ORG_A));
-    b.update(doc(u, `organizations/${ORG_A}`), {companies: increment(1), updatedAt: serverTimestamp()});
     await assertSucceeds(b.commit());
+  });
+
+  test("BLOCK (TAS-514): the old batch that also did companies +1 on the organization", async () => {
+    const u = db("orgadmin-a");
+    const b = writeBatch(u);
+    b.set(doc(u, coPath(ORG_A, id("oldco"))), newCompany(ORG_A));
+    b.update(doc(u, `organizations/${ORG_A}`), {companies: increment(1), updatedAt: serverTimestamp()});
+    await assertDeniedByRule(b.commit());
+  });
+
+  test("BLOCK [TAS-522]: create a company Pending (there is no approval step any more)", async () => {
+    await assertDeniedByRule(setDoc(doc(db("orgadmin-a"), coPath(ORG_A, id("pendco"))), {...newCompany(ORG_A), status: "Pending"}));
   });
 
   test("BLOCK: company.service.ts:153 create a company in another organization", async () => {
@@ -444,11 +456,11 @@ describe("organization-admin pages", () => {
     requestedAt: since, createdAt: since, updatedAt: since, ...extra,
   });
 
-  test("company-approval.service.ts:139+140 reject company request + company status Rejected", async () => {
+  test("BLOCK [TAS-522]: company-approval.service.ts:139+140 reject company request + company status Rejected", async () => {
     const r = id("creq");
     await seed(`organizations/${ORG_A}/companyRequests/${r}`, companyReq(ORG_A, CO_A2));
     const u = db("orgadmin-a");
-    await assertSucceeds(updateDoc(doc(u, `organizations/${ORG_A}/companyRequests/${r}`), {
+    await assertDeniedByRule(updateDoc(doc(u, `organizations/${ORG_A}/companyRequests/${r}`), {
       status: "rejected", rejectionReason: "fake", ...reviewedBy("orgadmin-a"),
       review: {documents: [{documentKey: "taxCard", documentStatus: "rejected"}],
         summary: {total: 1, pending: 0, approved: 0, rejected: 1}},
@@ -456,7 +468,7 @@ describe("organization-admin pages", () => {
     await assertSucceeds(updateDoc(doc(u, coPath(ORG_A, CO_A2)), {status: "Rejected", updatedAt: serverTimestamp()}));
   });
 
-  test("company-approval.service.ts:254+255 batch: request changes on company request + company Action Required", async () => {
+  test("BLOCK [TAS-522]: company-approval.service.ts:254+255 batch: request changes on company request + company Action Required", async () => {
     const r = id("creq");
     await seed(`organizations/${ORG_A}/companyRequests/${r}`, companyReq(ORG_A, CO_A2));
     const u = db("orgadmin-a");
@@ -468,7 +480,7 @@ describe("organization-admin pages", () => {
       ...reviewedBy("orgadmin-a"),
     });
     b.update(doc(u, coPath(ORG_A, CO_A2)), {status: "Action Required", updatedAt: serverTimestamp()});
-    await assertSucceeds(b.commit());
+    await assertDeniedByRule(b.commit());
   });
 
   test("BLOCK: company-approval.service.ts:139 reject a company request of another organization", async () => {
@@ -648,7 +660,7 @@ for (const ca of COMPANY_ADMINS) {
       requestedAt: serverTimestamp(), createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra,
     });
 
-    test("company-request.service.ts:444+445 batch: new company request + company status (com-profile documents)", async () => {
+    test("BLOCK [TAS-522]: company-request.service.ts:444+445 batch: new company request + company status (com-profile documents)", async () => {
       await seed(coPath(ORG_A, CO_A), companyData(ORG_A, CO_A));
       const u = db(ca);
       const ref = doc(collection(u, `organizations/${ORG_A}/companyRequests`));
@@ -660,10 +672,10 @@ for (const ca of COMPANY_ADMINS) {
           summary: {total: 1, pending: 1, approved: 0, rejected: 0}},
       })});
       b.update(doc(u, coPath(ORG_A, CO_A)), {status: "Action Required", updatedAt: serverTimestamp()});
-      await assertSucceeds(b.commit());
+      await assertDeniedByRule(b.commit());
     });
 
-    test("company-request.service.ts:430+431 batch: update existing company request + company Action Required", async () => {
+    test("BLOCK [TAS-522]: company-request.service.ts:430+431 batch: update existing company request + company Action Required", async () => {
       await seed(coPath(ORG_A, CO_A), companyData(ORG_A, CO_A));
       const r = id("creq");
       await seed(`organizations/${ORG_A}/companyRequests/${r}`, {...companyReq(CO_A, {
@@ -684,17 +696,17 @@ for (const ca of COMPANY_ADMINS) {
         changesRequestedReason: deleteField(), updatedAt: serverTimestamp(),
       });
       b.update(doc(u, coPath(ORG_A, CO_A)), {status: "Action Required", updatedAt: serverTimestamp()});
-      await assertSucceeds(b.commit());
+      await assertDeniedByRule(b.commit());
     });
 
-    test("company-request.service.ts:509+510 batch: initial company request + company Pending (finish-signup)", async () => {
+    test("BLOCK [TAS-522]: company-request.service.ts:509+510 batch: initial company request + company Pending (finish-signup)", async () => {
       await seed(coPath(ORG_A, CO_A), companyData(ORG_A, CO_A, {status: "Pending"}));
       const u = db(ca);
       const ref = doc(collection(u, `organizations/${ORG_A}/companyRequests`));
       const b = writeBatch(u);
       b.set(ref, {...companyReq(CO_A), uid: ref.id});
       b.update(doc(u, coPath(ORG_A, CO_A)), {status: "Pending", updatedAt: serverTimestamp()});
-      await assertSucceeds(b.commit());
+      await assertDeniedByRule(b.commit());
     });
 
     test("BLOCK: company-request.service.ts:444 company request for another company", async () => {

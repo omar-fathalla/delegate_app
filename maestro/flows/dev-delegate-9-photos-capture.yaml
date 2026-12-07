@@ -51,7 +51,9 @@ appId: com.tashil.delegate.dev
     direction: DOWN
     timeout: 20000
 - tapOn: ".*ابدأ التصوير.*|.*تصوير العروض.*"
+# TAS-561: the permission picker shows only with more than one permission;
+# with exactly one the screen opens on it («إذن التصوير: …»).
 - extendedWaitUntil:
-    visible: ".*اختر إذن التصوير.*|.*لا توجد أذونات تصوير حاليًا.*"
+    visible: ".*اختر إذن التصوير.*|.*إذن التصوير: .*|.*لا توجد أذونات تصوير حاليًا.*"
     timeout: 30000
 - tapOn: "رجوع|Back|إغلاق"

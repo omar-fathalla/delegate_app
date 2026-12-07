@@ -12,6 +12,7 @@
  */
 
 import {COMPANY_SUPERVISOR_ROLES} from "./branch_location_report_notify_logic";
+import {isActiveStaff} from "./staff_status";
 
 /** Staff docs of the company that are its supervisors (role only). */
 export function companySupervisorDocs(
@@ -23,7 +24,7 @@ export function companySupervisorDocs(
     if (seen.has(d.id)) continue;
     seen.add(d.id);
     if (!COMPANY_SUPERVISOR_ROLES.includes(str(d.data.role))) continue;
-    if (d.data.isActive === false) continue;
+    if (!isActiveStaff(d.data)) continue;
     out.push(d);
   }
   return out;
@@ -118,9 +119,6 @@ export function toCard(uid: string, d: Record<string, unknown>): SupervisorCard 
   };
 }
 
-/** Same stopped states as supervisor_broadcast_push (TAS-490). */
-const INACTIVE_STAFF = new Set(["suspended", "rejected", "deleted", "inactive", "disabled"]);
-
 /** Active supervisors only, own uid excluded, de-duplicated by phone. */
 export function cardsFrom(
   callerUid: string,
@@ -130,9 +128,9 @@ export function cardsFrom(
   const out: SupervisorCard[] = [];
   for (const {id, data} of docs) {
     if (id === callerUid) continue;
-    // TAS-490: the cards are staff accounts (users), whose live status is
-    // "approved" (or "active"); only an explicitly stopped account is dropped.
-    if (INACTIVE_STAFF.has(str(data.status).toLowerCase()) || data.isActive === false) continue;
+    // TAS-490 / TAS-485: staff accounts (users); only an explicitly stopped
+    // account is dropped, same rule as the supervisor push (staff_status.ts).
+    if (!isActiveStaff(data)) continue;
     const card = toCard(id, data);
     const key = card.phoneNumber || id;
     if (seen.has(key)) continue;

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 /// Chains hidden from every picker (Fathalla has its own website signup).
 bool isHiddenChain({required String uid, required String name}) {
@@ -9,6 +10,25 @@ bool isHiddenChain({required String uid, required String name}) {
       n.contains('فتح_الله') ||
       u.contains('fathalla') ||
       u.contains('فتح_الله');
+}
+
+/// Organization id of the Fathalla chain, checked on its own because the id
+/// does not contain the name. It came with the delete-request workflow in
+/// d8096ea7; which Firebase project it belongs to is not recorded there.
+const fathallaChainUid = 'piiobfgxahaeurdjldgj';
+
+/// True when [delegate] belongs to the Fathalla chain directly or through
+/// a linked chain (`allOrganizationNames`, TAS-254). Its delete requests go
+/// through another path, so neither the card nor the profile offers
+/// «طلب حذف» (TAS-634, TAS-659). The one definition for both screens.
+bool isFathallaDelegate(Delegate delegate) {
+  final orgUid = delegate.organizationUID.toLowerCase().trim();
+  return isHiddenChain(uid: orgUid, name: delegate.organizationName) ||
+      orgUid.contains('فتح الله') ||
+      orgUid == fathallaChainUid ||
+      delegate.allOrganizationNames.any(
+        (name) => isHiddenChain(uid: '', name: name),
+      );
 }
 
 /// Fields that belong to one chain's record and are never copied from the
@@ -101,6 +121,11 @@ String chainRecordStatus(Map<String, dynamic>? template) {
 /// (orgId -> chain name) and that the supervisor is an admin there, like
 /// mobile 1.14.3 approvals did. Idempotent: existing records are never
 /// overwritten. Returns the chains where a record was created.
+///
+/// TAS-492: [addSupervisorAdmin] false writes the company records only.
+/// Technical support passes false: the rules let only the super-admin / the
+/// chain's admin write `admins`, so approveDelegateDocuments adds the
+/// supervisor as admin on the server, in the approval transaction.
 Future<List<String>> ensureCompanyInChains({
   required FirebaseFirestore firestore,
   required String companyUID,
@@ -111,6 +136,7 @@ Future<List<String>> ensureCompanyInChains({
   required String supervisorPhone,
   Iterable<String> preferredTemplateOrgs = const [],
   String? requestId,
+  bool addSupervisorAdmin = true,
 }) async {
   final co = companyUID.trim();
   if (co.isEmpty || chains.isEmpty) return const [];
@@ -191,7 +217,7 @@ Future<List<String>> ensureCompanyInChains({
     }
 
     final sup = supervisorUid.trim();
-    if (sup.isEmpty) continue;
+    if (!addSupervisorAdmin || sup.isEmpty) continue;
     final adminRef = ref.collection('admins').doc(sup);
     final adminSnap = await adminRef.get();
     if (!adminSnap.exists) {
@@ -262,29 +288,64 @@ Future<String?> firstInvalidRequestChain({
   required FirebaseFirestore firestore,
   required String companyUID,
   required List<String> orgIds,
+}) async =>
+    (await checkRequestChains(
+      firestore: firestore,
+      companyUID: companyUID,
+      orgIds: orgIds,
+    ))
+        .bad;
+
+/// [firstInvalidRequestChain] plus, from the same reads, the chains the
+/// company is already registered in ([companyIn]).
+///
+/// TAS-487: a supervisor may only create the pending delegate placeholder
+/// under a company record that exists in that chain (the nested delegates
+/// create rule checks it, and auditDelegateCreateOrgs deletes the doc
+/// otherwise). Chains the company is not in yet get no placeholder; approval
+/// registers the company there and creates the delegate doc. A company read
+/// that fails counts as "not in" (no placeholder, approval fills it).
+Future<({String? bad, Set<String> companyIn})> checkRequestChains({
+  required FirebaseFirestore firestore,
+  required String companyUID,
+  required List<String> orgIds,
 }) async {
   // Every chain in parallel; the first bad one in request order wins.
   final ids = [
     for (final raw in orgIds)
       if (raw.trim().isNotEmpty) raw.trim(),
   ];
+  final co = companyUID.trim();
   final freeChains = await loadFreeChainIds(firestore);
-  final bad = await Future.wait(ids.map((orgId) async {
+  final results = await Future.wait(ids.map((orgId) async {
     final org = await firestore.collection('organizations').doc(orgId).get();
-    if (!org.exists) return true;
-    if (freeChains.contains(orgId)) return false;
+    if (!org.exists) return (bad: true, inChain: false);
+    var inChain = false;
+    if (co.isNotEmpty) {
+      try {
+        inChain = (await org.reference.collection('companies').doc(co).get()).exists;
+      } catch (_) {
+        inChain = false;
+      }
+    }
+    if (freeChains.contains(orgId)) return (bad: false, inChain: inChain);
     final data = org.data() ?? const <String, dynamic>{};
     final name = (data['name'] ?? data['title'] ?? orgId).toString();
-    if (isHiddenChain(uid: orgId, name: name)) {
-      final co = await org.reference.collection('companies').doc(companyUID.trim()).get();
-      if (!co.exists) return true;
+    if (isHiddenChain(uid: orgId, name: name) && !inChain) {
+      return (bad: true, inChain: false);
     }
-    return false;
+    return (bad: false, inChain: inChain);
   }));
+  String? bad;
+  final companyIn = <String>{};
   for (var i = 0; i < ids.length; i++) {
-    if (bad[i]) return ids[i];
+    if (results[i].bad) {
+      bad ??= ids[i];
+    } else if (results[i].inChain) {
+      companyIn.add(ids[i]);
+    }
   }
-  return null;
+  return (bad: bad, companyIn: companyIn);
 }
 
 const String kRequestChainUnavailableMessage =

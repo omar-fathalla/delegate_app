@@ -2,7 +2,7 @@
  * UT non-blocking fixes: org-admin badges, supervisor global notify user list,
  * org-admin today attendance sheet index query shape (rules only here).
  *
- * npx firebase-tools emulators:exec --only firestore --project demo-ut-nb \
+ * bash scripts/emulators_exec.sh --only firestore --project demo-ut-nb \
  *   "node --test test/rules/ut-nonblocking-fixes.test.js"
  */
 const {describe, test, before, after, beforeEach} = require("node:test");

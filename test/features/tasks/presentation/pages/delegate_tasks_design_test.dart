@@ -32,7 +32,10 @@ void main() {
     expect(src, contains('PullToRefresh('));
     expect(src, contains('SummaryCardSkeleton()'));
     expect(src, contains("Key('tasks_empty')"));
-    expect(src, isNot(contains('Symbols.refresh_rounded),\n            // TAS-356')));
+    expect(
+      src,
+      isNot(contains('Symbols.refresh_rounded),\n            // TAS-356')),
+    );
   });
 
   // TAS-467 review: the card sends the task itself (shared or not never
@@ -41,7 +44,7 @@ void main() {
   test('failed save keeps the list and the counter', () {
     expect(src, contains('task: task,'));
     expect(
-      'current is DelegateTasksError && current.problem != null'
+      'current is DelegateTasksError && current.fromSave'
           .allMatches(src)
           .length,
       2,

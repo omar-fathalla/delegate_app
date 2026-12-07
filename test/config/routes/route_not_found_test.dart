@@ -1,8 +1,6 @@
 // TAS-359: unknown locations show an Arabic page with «back to home» (to `/`)
 // instead of GoRouter's English default; a deleted task says so, with no
 // retry, while a failed load keeps «retry».
-import 'dart:io';
-
 import 'package:delegate_app/config/routes/route_not_found_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/task_details_loader_screen.dart';
@@ -97,17 +95,8 @@ void main() {
     expect(find.text('splash'), findsOneWidget);
   });
 
-  test('appRouter wires the Arabic errorBuilder after the update redirect', () {
-    final src = File('lib/config/routes/app_router.dart').readAsStringSync();
-    final redirect = src.indexOf('redirect: (context, state)');
-    final error = src.indexOf(
-      'errorBuilder: (context, state) => const RouteNotFoundScreen()',
-    );
-    expect(redirect, greaterThan(0));
-    expect(error, greaterThan(0));
-    // GoRouter runs the top-level redirect before resolving the error page,
-    // so the forced-update gate (TAS-66) still wins over the error page.
-  });
+  // TAS-527: the redirect-before-errorBuilder check is a real router test in
+  // test/features/tasks/presentation/pages/task_details_loader_screen_test.dart.
 
   testWidgets('deleted task: «not found», no retry button', (tester) async {
     final db = FakeFirebaseFirestore();
