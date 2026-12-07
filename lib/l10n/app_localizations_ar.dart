@@ -1296,6 +1296,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callAction => 'اتصال';
 
   @override
+  String get supervisorNoPhone => 'لا يوجد رقم';
+
+  @override
   String get offerPhotosTitle => 'تصوير العروض';
 
   @override

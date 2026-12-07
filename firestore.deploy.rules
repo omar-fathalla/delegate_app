@@ -836,8 +836,20 @@ in ['Active', 'active', 'ACTIVE', 'Approved', 'approved', 'APPROVED']))
 && r in companyAdminRoles()
 && companyAdminEditOk());
 }
+function companyPrivateFieldsUntouched() {
+let priv = ['documentUrls', 'commercialRegisterNumber', 'taxCardNumber', 'phone', 'email'];
+return request.method == 'delete'
+|| (request.method == 'create' && !request.resource.data.keys().hasAny(priv))
+|| (request.method == 'update'
+&& !request.resource.data.diff(resource.data).affectedKeys().hasAny(priv));
+}
 allow read: if knownIdentity();
-allow create, update, delete: if staffToken() && companyDocWriteOk(orgId, compId);
+allow create, update, delete: if staffToken() && companyPrivateFieldsUntouched()
+&& companyDocWriteOk(orgId, compId);
+match /private/{docId} {
+allow read: if isSuperAdmin() || isTechnicalSupport();
+allow write: if false;
+}
 match /admins/{adminId} {
 allow read: if signedIn() && (
 request.auth.uid == adminId

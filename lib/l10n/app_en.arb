@@ -1444,6 +1444,10 @@
   },
   "assignedCompanySupervisor": "Assigned company supervisor",
   "callAction": "Call",
+  "supervisorNoPhone": "No phone number",
+  "@supervisorNoPhone": {
+    "description": "Shown on the supervisor card on the delegate home when the supervisor has no phone number (TAS-524)."
+  },
   "offerPhotosTitle": "Offer photos",
   "offerPhotosSubtitle": "Photograph offers inside the hypermarket",
   "homeAttendanceSummary": "Attendance – {monthName}",

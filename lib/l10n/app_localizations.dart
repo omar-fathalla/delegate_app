@@ -2474,6 +2474,12 @@ abstract class AppLocalizations {
   /// **'Call'**
   String get callAction;
 
+  /// Shown on the supervisor card on the delegate home when the supervisor has no phone number (TAS-524).
+  ///
+  /// In en, this message translates to:
+  /// **'No phone number'**
+  String get supervisorNoPhone;
+
   /// No description provided for @offerPhotosTitle.
   ///
   /// In en, this message translates to:

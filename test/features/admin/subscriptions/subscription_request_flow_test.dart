@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
+import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_subscription_repository_impl.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -428,6 +429,7 @@ void main() {
       'hasDeferredPayment': true, 'deferredPayment': 900, 'status': 'Approved',
       'delegatesCount': 12, 'totalApprovedDelegates': 12,
       'documentUrls': {'commercialRegister': 'u1', 'taxCard': 'u2'},
+      'phone': '01000000099', 'email': 'fake-co@tashil-dev.test',
     });
     // o3 already has another company with code 1048 -> code left pending.
     await db.doc('organizations/o3/companies/other').set({'name': 'X', 'companyCodeInOrg': '1048'});
@@ -455,8 +457,10 @@ void main() {
     expect(o2['organizationName'], 'chain o2');
     expect(o2['organizationCode'], 'O2');
     expect(o2['companyCodeInOrg'], '1048');
-    expect(o2['commercialRegisterNumber'], 'CR-1');
-    expect(o2['taxCardNumber'], 'TX-1');
+    // TAS-524: the private fields are never copied to the new chain.
+    for (final f in kPrivateCompanyFields) {
+      expect(o2.containsKey(f), isFalse, reason: f);
+    }
     expect(o2['type'], 'distributor');
     expect(o2['hasDeferredPayment'], isTrue);
     expect(o2['deferredPayment'], 0);
