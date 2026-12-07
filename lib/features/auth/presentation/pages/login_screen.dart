@@ -747,18 +747,22 @@ class _LoginScreenState extends State<LoginScreen>
         enableSuggestions: false,
         autofillHints: const [AutofillHints.telephoneNumber],
         textDirection: TextDirection.ltr,
-        textAlign: TextAlign.right,
+        // TAS-742: digits start right after the country code, on the left.
+        textAlign: TextAlign.left,
         style: fieldStyle,
         decoration: _inputDecoration(
           label: l10n.mobileNumber,
           helper: AppLocalizations.of(context)!.phoneHelper,
           colorScheme: colorScheme,
-          // TAS-112: the country code is picked, not typed (left side in RTL).
-          suffixIcon: PhoneCountryPicker(
+          // TAS-112: the country code is picked, not typed. TAS-742: it sits
+          // on the left in Arabic and English (suffix in RTL, prefix in LTR).
+          leftIcon: PhoneCountryPicker(
             value: _phoneCountry,
             enabled: !loading,
+            onLeft: true,
             onChanged: (c) => setState(() => _phoneCountry = c),
           ),
+          isRtl: Directionality.of(context) == TextDirection.rtl,
         ),
         validator: (value) => validateLoginPhone(
           composePhone(_phoneCountry, value ?? ''),
@@ -795,7 +799,8 @@ class _LoginScreenState extends State<LoginScreen>
           obscureText: _obscureNationalId,
           onFieldSubmitted: (_) => _submitLogin(context),
           textDirection: TextDirection.ltr,
-          textAlign: TextAlign.right,
+          // TAS-742: digits read left to right, like the phone field.
+          textAlign: TextAlign.left,
           style: fieldStyle,
           decoration: _inputDecoration(
             label: l10n.nationalIdNumber,
@@ -1243,7 +1248,12 @@ class _LoginScreenState extends State<LoginScreen>
     String? helper,
     required ColorScheme colorScheme,
     Widget? suffixIcon,
+    Widget? leftIcon,
+    bool isRtl = false,
   }) {
+    // [leftIcon] is drawn on the physical left in both directions.
+    final Widget? prefix = isRtl ? null : leftIcon;
+    final Widget? suffix = isRtl && leftIcon != null ? leftIcon : suffixIcon;
     return InputDecoration(
       labelText: label,
       helperText: helper,
@@ -1262,7 +1272,8 @@ class _LoginScreenState extends State<LoginScreen>
       focusedErrorBorder: OutlineInputBorder(
         borderSide: BorderSide(color: colorScheme.error, width: 2),
       ),
-      suffixIcon: suffixIcon,
+      prefixIcon: prefix,
+      suffixIcon: suffix,
     );
   }
 

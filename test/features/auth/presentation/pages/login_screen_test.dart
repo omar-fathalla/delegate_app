@@ -357,4 +357,39 @@ void main() {
     await tester.pump();
     expect(find.text('15/15'), findsOneWidget);
   });
+
+  // TAS-742: the country code sits on the left of the phone field in Arabic
+  // and English, and the digits start right after it.
+  for (final code in ['ar', 'en']) {
+    testWidgets('phone country code is on the left ($code)', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale(code),
+        home: BlocProvider<AuthBloc>.value(
+          value: mockAuthBloc,
+          child: const LoginScreen(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('login_phone'));
+      final dial = find.descendant(
+        of: field,
+        matching: find.byKey(const ValueKey('phone_country_dial_code')),
+      );
+      expect(dial, findsOneWidget);
+      final fieldRect = tester.getRect(field);
+      expect(tester.getCenter(dial).dx, lessThan(fieldRect.left + fieldRect.width / 3));
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(editable.textAlign, TextAlign.left);
+      expect(editable.textDirection, TextDirection.ltr);
+      final idEditable = tester.widget<EditableText>(find.descendant(
+        of: find.byKey(const ValueKey('login_national_id')),
+        matching: find.byType(EditableText),
+      ));
+      expect(idEditable.textAlign, TextAlign.left);
+    });
+  }
 }
