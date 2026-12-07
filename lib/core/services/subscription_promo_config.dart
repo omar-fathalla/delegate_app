@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +11,15 @@ class SubscriptionPromoConfig {
   SubscriptionPromoConfig({FirebaseFirestore? firestore}) : _firestore = firestore;
 
   final FirebaseFirestore? _firestore;
+
+  /// TAS-745: `config/subscriptions` is readable only by a signed-in user, so
+  /// the read at app start fails before login and the compiled date is used.
+  /// Re-read it every time a user signs in.
+  StreamSubscription<Object?> refreshOnSignIn(Stream<Object?> authUsers) {
+    return authUsers.listen((user) {
+      if (user != null) unawaited(refresh());
+    });
+  }
 
   Future<void> refresh() async {
     try {

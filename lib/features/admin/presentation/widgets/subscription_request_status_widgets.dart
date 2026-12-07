@@ -150,7 +150,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ${request.remainingMonths == 1 ? 'شهر' : 'أشهر'}) • ${request.paymentStatus.arabicLabel}',
+              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ${request.remainingMonths == 1 ? 'شهر' : 'أشهر'}) • ${request.paymentStatusLabel}',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -210,7 +210,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ش) • ${request.paymentStatus.arabicLabel}',
+              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ش) • ${request.paymentStatusLabel}',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -284,7 +284,7 @@ class SubscriptionRequestStatusBadge extends StatelessWidget {
       // or needs a new renewal (approved).
       bg = colorScheme.errorContainer;
       fg = colorScheme.onErrorContainer;
-      label = request.paymentStatus.arabicLabel;
+      label = request.paymentStatusLabel;
       icon = Symbols.undo_rounded;
     } else if (request.paymentMethod == SubscriptionPaymentMethod.paymob &&
         request.paymentStatus == SubscriptionPaymentStatus.failed) {
