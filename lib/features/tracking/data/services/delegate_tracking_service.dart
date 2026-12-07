@@ -173,21 +173,9 @@ class DelegateTrackingService {
         'pingRequestedBy': _signedInUid() ?? requestedBy,
       }).timeout(timeout);
       return PingRequestResult.sent;
-    } on TimeoutException {
-      return PingRequestResult.notConfirmed;
-    } on FirebaseException catch (e) {
-      debugPrint('ping request failed: ${e.code}');
-      // A missing doc is refused by the rules (resource == null) before
-      // not-found for every staff role but the global ones, so a refusal
-      // reads «no tracking or not yours», not «try again» (review 2, 1).
-      return switch (e.code) {
-        'not-found' => PingRequestResult.noTrackingDoc,
-        'permission-denied' => PingRequestResult.notAllowed,
-        _ => PingRequestResult.failed,
-      };
     } catch (e) {
       debugPrint('ping request failed: $e');
-      return PingRequestResult.failed;
+      return pingRequestResultForError(e);
     }
   }
 
@@ -1291,6 +1279,22 @@ enum PingRequestResult {
   /// network is slow). The write stays queued and is sent later.
   notConfirmed,
 
-  /// Any other failure (for example the rules refused it).
+  /// Any other failure (network, unavailable, …).
   failed,
+}
+
+/// TAS-716: how a failed ping request reads in the app. A missing doc is
+/// refused by the rules (resource == null) before not-found for every staff
+/// role but the global ones, so a refusal reads «no tracking or not yours»,
+/// not «try again».
+PingRequestResult pingRequestResultForError(Object error) {
+  if (error is TimeoutException) return PingRequestResult.notConfirmed;
+  if (error is FirebaseException) {
+    return switch (error.code) {
+      'not-found' => PingRequestResult.noTrackingDoc,
+      'permission-denied' => PingRequestResult.notAllowed,
+      _ => PingRequestResult.failed,
+    };
+  }
+  return PingRequestResult.failed;
 }

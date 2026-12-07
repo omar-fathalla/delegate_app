@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/tracking/data/models/delegate_tracking_session_model.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart';
@@ -281,6 +283,31 @@ void main() {
           (await db.collection('delegate_tracking').doc('del_none').get())
               .exists,
           isFalse,
+        );
+      });
+
+      test('each failure reads as its own result', () {
+        FirebaseException code(String c) =>
+            FirebaseException(plugin: 'cloud_firestore', code: c);
+        expect(
+          pingRequestResultForError(code('permission-denied')),
+          PingRequestResult.notAllowed,
+        );
+        expect(
+          pingRequestResultForError(code('not-found')),
+          PingRequestResult.noTrackingDoc,
+        );
+        expect(
+          pingRequestResultForError(code('unavailable')),
+          PingRequestResult.failed,
+        );
+        expect(
+          pingRequestResultForError(TimeoutException('no ack')),
+          PingRequestResult.notConfirmed,
+        );
+        expect(
+          pingRequestResultForError(StateError('x')),
+          PingRequestResult.failed,
         );
       });
 
