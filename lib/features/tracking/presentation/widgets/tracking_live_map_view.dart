@@ -57,6 +57,10 @@ class TrackingLiveMapView extends StatefulWidget {
   final List<DelegateTrackingSession> sessions;
   final ValueChanged<DelegateTrackingSession> onToggleTracking;
   final VoidCallback? onRefresh;
+
+  /// TAS-716: the card's «request location» button. Without it the button
+  /// only reloads the screen's data.
+  final Future<void> Function(DelegateTrackingSession session)? onRequestPing;
   final String? initialSelectedDelegateId;
 
   /// Test seam; defaults to the real service.
@@ -79,6 +83,7 @@ class TrackingLiveMapView extends StatefulWidget {
     required this.sessions,
     required this.onToggleTracking,
     this.onRefresh,
+    this.onRequestPing,
     this.initialSelectedDelegateId,
     this.trackingService,
     this.showRefreshControls = true,
@@ -1037,7 +1042,14 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                   _focusOnDelegate(activeSession!);
                 }
               },
-              onRefreshPing: () => _refreshTrackingData(activeSession!),
+              onRefreshPing: () {
+                final requestPing = widget.onRequestPing;
+                if (requestPing != null) {
+                  requestPing(activeSession!);
+                } else {
+                  _refreshTrackingData(activeSession!);
+                }
+              },
               onToggleTracking: (val) {
                 widget.onToggleTracking(activeSession!);
               },

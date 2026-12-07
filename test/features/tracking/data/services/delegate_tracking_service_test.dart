@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/tracking/data/models/delegate_tracking_session_model.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart';
@@ -238,39 +240,130 @@ void main() {
       },
     );
 
-    group('the supervisor refresh (no shift of its own)', () {
-      Future<void> refresh() => service.updateLocationAndCheckGeofence(
-        delegateId: 'del_1',
-        currentLat: 30.0,
-        currentLng: 31.0,
-        requireOpenShift: true,
-      );
+    // TAS-716: the supervisor's button asks the phone; it writes nothing
+    // for the delegate.
+    group('TAS-716: the supervisor ping request', () {
+      const delegateFields = [
+        'currentStatus',
+        'lastUpdated',
+        'isOnline',
+        'lastLatitude',
+        'lastLongitude',
+        'currentDistanceMeters',
+        'firstExitedAt',
+        'lastBreachAt',
+      ];
 
-      test('on a checked-out delegate writes, sends and keeps nothing', () async {
+      test('writes the request only: no point, crumb or alert', () async {
+        final before = (await doc().get()).data()!;
+        final result = await service.requestDelegatePing(
+          delegateId: 'del_1',
+          requestedBy: 'sup_1',
+        );
+        expect(result, PingRequestResult.sent);
+        final after = (await doc().get()).data()!;
+        expect(after['pingRequestedAt'], isA<Timestamp>());
+        // The signed-in user, which the rules check, not the passed id.
+        expect(after['pingRequestedBy'], 'auth_del_1');
+        for (final field in delegateFields) {
+          expect(after[field], before[field], reason: field);
+        }
+        expect(await crumbs(), 0);
+        expect(await count('notifications'), 0);
+      });
+
+      test('a delegate without a tracking doc: noTrackingDoc, nothing created',
+          () async {
+        final result = await service.requestDelegatePing(
+          delegateId: 'del_none',
+          requestedBy: 'sup_1',
+        );
+        expect(result, PingRequestResult.noTrackingDoc);
+        expect(
+          (await db.collection('delegate_tracking').doc('del_none').get())
+              .exists,
+          isFalse,
+        );
+      });
+
+      test('each failure reads as its own result', () {
+        FirebaseException code(String c) =>
+            FirebaseException(plugin: 'cloud_firestore', code: c);
+        expect(
+          pingRequestResultForError(code('permission-denied')),
+          PingRequestResult.notAllowed,
+        );
+        expect(
+          pingRequestResultForError(code('not-found')),
+          PingRequestResult.noTrackingDoc,
+        );
+        expect(
+          pingRequestResultForError(code('unavailable')),
+          PingRequestResult.failed,
+        );
+        expect(
+          pingRequestResultForError(TimeoutException('no ack')),
+          PingRequestResult.notConfirmed,
+        );
+        expect(
+          pingRequestResultForError(StateError('x')),
+          PingRequestResult.failed,
+        );
+      });
+
+      test('a point after the request is the answer', () async {
+        await service.requestDelegatePing(
+          delegateId: 'del_1',
+          requestedBy: 'sup_1',
+        );
+        final requested =
+            (await doc().get()).data()!['pingRequestedAt'] as Timestamp;
+        final answer = service.waitForPingAnswer(
+          delegateId: 'del_1',
+          timeout: const Duration(seconds: 5),
+        );
         await doc().update({
-          'currentStatus': 'checked_out',
-          'checkOutTime': Timestamp.fromDate(checkOut),
+          'lastUpdated': Timestamp.fromDate(
+            requested.toDate().add(const Duration(seconds: 3)),
+          ),
         });
-        await refresh();
-        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
-        expect(await count('notifications'), 0);
-        expect(await crumbs(), 0);
+        expect(await answer, isTrue);
       });
 
-      test('a check-out before its transaction still wins', () async {
-        service.debugBeforeStatusTransaction = () => doc().update({
-          'currentStatus': 'checked_out',
-          'checkOutTime': Timestamp.fromDate(checkOut),
+      test('a lastUpdated from before the request is not an answer',
+          () async {
+        await service.requestDelegatePing(
+          delegateId: 'del_1',
+          requestedBy: 'sup_1',
+        );
+        final requested =
+            (await doc().get()).data()!['pingRequestedAt'] as Timestamp;
+        await doc().update({
+          'lastUpdated': Timestamp.fromDate(
+            requested.toDate().subtract(const Duration(seconds: 3)),
+          ),
         });
-        await refresh();
-        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
-        expect(await count('notifications'), 0);
-        expect(await crumbs(), 0);
+        expect(
+          await service.waitForPingAnswer(
+            delegateId: 'del_1',
+            timeout: const Duration(milliseconds: 300),
+          ),
+          isFalse,
+        );
       });
 
-      test('on an open shift still updates the status', () async {
-        await refresh();
-        expect((await doc().get()).data()!['currentStatus'], 'inside');
+      test('no answer within the timeout reports false', () async {
+        await service.requestDelegatePing(
+          delegateId: 'del_1',
+          requestedBy: 'sup_1',
+        );
+        expect(
+          await service.waitForPingAnswer(
+            delegateId: 'del_1',
+            timeout: const Duration(milliseconds: 200),
+          ),
+          isFalse,
+        );
       });
     });
 

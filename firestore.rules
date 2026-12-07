@@ -4164,6 +4164,17 @@ service cloud.firestore {
         delegateOwns(delegateId) || isGlobalStaff() || (isHR() && incomingCompanyScoped()) || (isCompanyAdmin() && incomingCompanyScoped())
       ) : false);
       allow delete: if isGlobalStaff();
+      // TAS-716: an organization (chain) admin may only ask the delegate's
+      // phone for its location: the request time (the server's) and who
+      // asked, on a delegate of its organization. Nothing else on the doc.
+      // Ternary like the rule above (TAS-105), so a denied write by anyone
+      // else stops at the role check.
+      allow update: if signedIn() && (roleIs(orgAdminRoleList()) ? (
+        orgScoped()
+        && changedKeys().hasOnly(['pingRequestedAt', 'pingRequestedBy'])
+        && request.resource.data.pingRequestedAt == request.time
+        && request.resource.data.pingRequestedBy == request.auth.uid
+      ) : false);
 
       match /breadcrumbs/{breadcrumbId} {
         // TAS-73: breadcrumbs for staff in one pass (users doc and the parent
