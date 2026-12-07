@@ -4102,6 +4102,9 @@ service cloud.firestore {
           && (delegateInOrg(request.resource.data.organizationUID) || incomingOrgScoped() || isDelegate())
         )
         || (isCompanyScopedStaff() && incomingCompanyScoped())
+        // TAS-732: an organization admin logs its own tracking toggles,
+        // scoped to its organization.
+        || (roleIs(orgAdminRoleList()) && incomingOrgScoped())
         || isGlobalStaff()
       );
       // TAS-57: fraud evidence is append-only for company and org staff;
@@ -4200,12 +4203,29 @@ service cloud.firestore {
       // asked, on a delegate of its organization. Nothing else on the doc.
       // Ternary like the rule above (TAS-105), so a denied write by anyone
       // else stops at the role check.
+      // TAS-732 (user decision 2026-12-07): it may also pause and resume
+      // live tracking (the supervisor's switch, single and bulk) on a
+      // delegate of its organization: isTrackingEnabled and who / when,
+      // the time being the server's. The fake-GPS flag stays staff-only.
       allow update: if signedIn() && (roleIs(orgAdminRoleList()) ? (
-        orgScoped()
-        && changedKeys().hasOnly(['pingRequestedAt', 'pingRequestedBy'])
-        && request.resource.data.pingRequestedAt == request.time
-        && request.resource.data.pingRequestedBy == request.auth.uid
+        orgScoped() && (orgAdminPingOk(request.resource.data)
+          || orgAdminTrackingToggleOk(request.resource.data))
       ) : false);
+
+      function orgAdminPingOk(d) {
+        return changedKeys().hasOnly(['pingRequestedAt', 'pingRequestedBy'])
+          && d.pingRequestedAt == request.time
+          && d.pingRequestedBy == request.auth.uid;
+      }
+
+      function orgAdminTrackingToggleOk(d) {
+        return changedKeys().hasOnly(['isTrackingEnabled', 'trackingUpdatedBy',
+            'trackingUpdatedByName', 'trackingUpdatedAt'])
+          && d.get('isTrackingEnabled', null) is bool
+          && d.get('trackingUpdatedBy', null) == request.auth.uid
+          && d.get('trackingUpdatedAt', null) == request.time
+          && d.get('trackingUpdatedByName', '') is string;
+      }
 
       match /breadcrumbs/{breadcrumbId} {
         // TAS-73: breadcrumbs for staff in one pass (users doc and the parent

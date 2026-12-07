@@ -179,30 +179,35 @@ class DelegateTrackingService {
   }
 
   /// 2. تفعيل / إلغاء تتبع المندوب بواسطة المشرف
+  ///
+  /// TAS-732: [scopeCompanyUID] / [scopeOrganizationUID] are the caller's own
+  /// scope (HR / company admin: company; organization admin: organization),
+  /// written on the audit log so the rules let company and chain staff log.
   Future<void> toggleTracking({
     required String delegateId,
     required bool enabled,
     required String supervisorId,
     required String supervisorName,
+    String scopeCompanyUID = '',
+    String scopeOrganizationUID = '',
   }) async {
     try {
       await _trackingCollection.doc(delegateId).set({
         'isTrackingEnabled': enabled,
-        'trackingUpdatedBy': supervisorId,
+        'trackingUpdatedBy': _signedInUid() ?? supervisorId,
         'trackingUpdatedByName': supervisorName,
         'trackingUpdatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
       // توثيق العملية في سجل الأمان
-      await _auditLogsCollection.add({
+      await _logTrackingToggle({
         'action': enabled ? 'enable_delegate_tracking' : 'disable_delegate_tracking',
         'type': 'geofence_tracking_toggle',
         'delegateId': delegateId,
         'supervisorId': supervisorId,
         'supervisorName': supervisorName,
         'enabled': enabled,
-        'timestamp': FieldValue.serverTimestamp(),
-        'createdAt': DateTime.now().toIso8601String(),
+        ...trackingAuditScope(scopeCompanyUID, scopeOrganizationUID),
       });
     } catch (e) {
       debugPrint('Error toggling tracking: $e');
@@ -272,6 +277,8 @@ class DelegateTrackingService {
     required bool enabled,
     required String supervisorId,
     required String supervisorName,
+    String scopeCompanyUID = '',
+    String scopeOrganizationUID = '',
   }) async {
     if (delegateIds.isEmpty) return;
     try {
@@ -280,26 +287,41 @@ class DelegateTrackingService {
         final docRef = _trackingCollection.doc(id);
         batch.set(docRef, {
           'isTrackingEnabled': enabled,
-          'trackingUpdatedBy': supervisorId,
+          'trackingUpdatedBy': _signedInUid() ?? supervisorId,
           'trackingUpdatedByName': supervisorName,
           'trackingUpdatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       }
       await batch.commit();
 
-      await _auditLogsCollection.add({
+      await _logTrackingToggle({
         'action': enabled ? 'bulk_enable_delegate_tracking' : 'bulk_disable_delegate_tracking',
         'type': 'geofence_tracking_bulk_toggle',
         'delegateCount': delegateIds.length,
         'supervisorId': supervisorId,
         'supervisorName': supervisorName,
         'enabled': enabled,
-        'timestamp': FieldValue.serverTimestamp(),
-        'createdAt': DateTime.now().toIso8601String(),
+        ...trackingAuditScope(scopeCompanyUID, scopeOrganizationUID),
       });
     } catch (e) {
       debugPrint('Error in bulkToggleTracking: $e');
       rethrow;
+    }
+  }
+
+  /// TAS-732: the toggle is done once the tracking write succeeded. The
+  /// audit log follows; if the rules refuse it (an older scope, a role the
+  /// log rule does not know) it is logged here, never reported as a failed
+  /// toggle.
+  Future<void> _logTrackingToggle(Map<String, dynamic> entry) async {
+    try {
+      await _auditLogsCollection.add({
+        ...entry,
+        'timestamp': FieldValue.serverTimestamp(),
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      debugPrint('tracking toggle audit log failed: $e');
     }
   }
 
@@ -1426,3 +1448,16 @@ PingRequestResult pingRequestResultForError(Object error) {
   }
   return PingRequestResult.failed;
 }
+
+/// TAS-732: the caller's scope on a tracking-toggle audit log: the company
+/// for company staff, the organization for everyone scoped to one. Empty
+/// values are left out (a super admin logs without a scope).
+Map<String, String> trackingAuditScope(String companyUID, String organizationUID) => {
+      if (companyUID.trim().isNotEmpty) 'companyUID': companyUID.trim(),
+      if (organizationUID.trim().isNotEmpty) 'organizationUID': organizationUID.trim(),
+    };
+
+/// TAS-732: true when the rules refused the write (shown as «not allowed»
+/// instead of the generic retry message).
+bool isTrackingPermissionDenied(Object error) =>
+    error is FirebaseException && error.code == 'permission-denied';
