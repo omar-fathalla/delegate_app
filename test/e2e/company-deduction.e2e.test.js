@@ -297,3 +297,59 @@ test("Grok point 1: an approved renewal whose apply crashed is finished by the 1
   assert.equal((await billing()).balanceCents, before);
   assert.equal(await cd.finishUnfinishedCompanyDeductions(db, later), 0);
 });
+
+test("TAS-725: a supervisor on another chain, request on the base chain: approved, and Paymob quotes it", async () => {
+  // Since TAS-254 every new delegate is requested on the base chain, whatever
+  // the supervisor's own chain. Company staff are scoped by company only,
+  // like createDelegateRequestOk (isCoStaff).
+  await db.doc("users/sup9").set({role: "supervisor", organizationUID: "o9", companyUID: "c9", fullName: "Fake Sup 9"});
+  await db.doc("organizations/base").set({name: "Base Chain", code: "BASE"});
+  await db.doc("organizations/base/companies/c9").set({name: "Fake Co 9", companyCodeInOrg: "C9", status: "active"});
+  const onBase = {supervisorUid: "sup9", createdBy: "sup9", companyUID: "c9", companyName: "Fake Co 9",
+    organizationUID: "base", organizationName: "Base Chain", organizationUIDs: ["base"], organizationNames: ["Base Chain"]};
+  for (const rid of ["tas725-cd", "tas725-pm"]) {
+    await seedNewDelegate(rid, {...onBase, ...(rid === "tas725-pm" ? {paymentMethod: "paymob"} : {})});
+    await db.doc(del("o1", "c1", rid)).delete();
+    await db.doc(del("base", "c9", rid)).set({
+      uid: rid, status: "pending", companyUID: "c9", organizationUID: "base", fullName: `Fake ${rid}`,
+      nationalId: nidFor(rid), documents: pendingDocs(),
+      subscription: {registrationRequestId: rid, periodCode: "2027_H1", amountDue: FEE, paymentStatus: "pending"},
+    });
+  }
+  const res = await cd.approveCompanyDeduction(db, "tas725-cd", SUPER, AT);
+  assert.equal(res.amountCents, CENTS);
+  const req = (await db.doc("delegate_requests/tas725-cd").get()).data();
+  assert.equal(req.status, "approved");
+  assert.equal(req.paymentStatus, "paid");
+  assert.equal((await db.doc(del("base", "c9", "tas725-cd")).get()).get("status"), "active");
+  assert.equal((await db.doc("company_billing/c9").get()).get("balanceCents"), CENTS);
+  const q = await jobs.quoteSubscriptionRequest(db, "tas725-pm", AT);
+  assert.equal(q.amountCents, CENTS);
+});
+
+test("TAS-725: assertCreatorScope by role", async () => {
+  const reqOn = (org, co, creator) => ({supervisorUid: creator, organizationUID: org, companyUID: co});
+  const users = {
+    "sc-sup": {role: "supervisor", organizationUID: "o9", companyUID: "c9"},
+    "sc-coadmin": {role: "company-admin", organizationUID: "o9", companyUID: "c9"},
+    "sc-hr": {role: "hr", organizationUID: "o9", companyUID: "c9"},
+    "sc-oa": {role: "organization-admin", organizationUID: "o9", companyUID: "c9"},
+    "sc-other": {role: "accountant", organizationUID: "o9", companyUID: "c9"},
+    "sc-sa": {role: "super-admin"},
+  };
+  for (const [uid, u] of Object.entries(users)) await db.doc(`users/${uid}`).set(u);
+  // Company staff: any chain, own company only.
+  for (const uid of ["sc-sup", "sc-coadmin", "sc-hr"]) {
+    await jobs.assertCreatorScope(db, reqOn("base", "c9", uid));
+    await jobs.assertCreatorScope(db, reqOn("o9", "c9", uid));
+    await assert.rejects(jobs.assertCreatorScope(db, reqOn("base", "c1", uid)), /creator_wrong_company/);
+  }
+  // Org admin and any other role: own chain and own company, as before.
+  for (const uid of ["sc-oa", "sc-other"]) {
+    await jobs.assertCreatorScope(db, reqOn("o9", "c9", uid));
+    await assert.rejects(jobs.assertCreatorScope(db, reqOn("base", "c9", uid)), /creator_wrong_org/);
+    await assert.rejects(jobs.assertCreatorScope(db, reqOn("o9", "c1", uid)), /creator_wrong_company/);
+  }
+  await jobs.assertCreatorScope(db, reqOn("base", "c1", "sc-sa"));
+  await assert.rejects(jobs.assertCreatorScope(db, reqOn("base", "c9", "nobody")), /creator_missing/);
+});

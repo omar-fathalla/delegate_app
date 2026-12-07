@@ -819,11 +819,19 @@ export async function loadCompanySupervisorCandidates(
   };
 }
 
+// Same list as firestore.rules companyAdminHrRoles().
+const COMPANY_ADMIN_HR_ROLES = new Set(["company-admin", "company_admin", "companyadmin", "admin",
+  "supervisor", "company_supervisor", "hr", "company-hr", "company_hr", "human_resources"]);
+
 /**
  * The request creator (users/{supervisorUid}) must belong to the request's
- * organization and company. Missing or empty companyUID is a denial.
- * Super-admin is exempt. This is the server-side counterpart of the
- * org-admin create rule (incomingOrgScoped + incomingCompanyScoped).
+ * company; missing or empty companyUID is a denial. Super-admin is exempt.
+ * Server-side counterpart of createDelegateRequestOk:
+ * - org-admin (isOa): own organization and own company;
+ * - company staff (isCoStaff: supervisor, company admin, HR): own company,
+ *   on any chain (decision 2026-11-17; since TAS-254 every new delegate is
+ *   requested on the base chain, TAS-725);
+ * - any other role: organization and company, as before.
  */
 export async function assertCreatorScope(db: Db, request: Data): Promise<void> {
   const creatorUid = str(request.supervisorUid);
@@ -836,7 +844,9 @@ export async function assertCreatorScope(db: Db, request: Data): Promise<void> {
   const creatorCompany = str(snap.get("companyUID") || snap.get("companyId"));
   const requestOrg = str(request.organizationUID || request.organizationId);
   const requestCompany = str(request.companyUID || request.companyId);
-  if (!creatorOrg || creatorOrg !== requestOrg) throw new QuoteError("creator_wrong_org");
+  if (!COMPANY_ADMIN_HR_ROLES.has(role) && (!creatorOrg || creatorOrg !== requestOrg)) {
+    throw new QuoteError("creator_wrong_org");
+  }
   if (!creatorCompany || creatorCompany !== requestCompany) throw new QuoteError("creator_wrong_company");
 }
 
