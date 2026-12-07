@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
@@ -355,11 +356,11 @@ class HRMoreBottomSheet extends StatelessWidget {
       // If Firebase isn't ready the error leaves the count at zero.
       icon = KeyedStreamBuilder<QuerySnapshot>(
         streamKey: (badgeCollection, companyUID),
-        create: () => FirebaseFirestore.instance
-            .collection(badgeCollection)
-            .where('companyUID', isEqualTo: companyUID)
-            .where('status', isEqualTo: 'pending')
-            .snapshots(),
+        create: () => companyPendingBadgeQuery(
+          FirebaseFirestore.instance,
+          badgeCollection,
+          companyUID,
+        ).snapshots(),
         builder: (context, snapshot) {
           final count = snapshot.data?.docs.length ?? 0;
           return Badge(

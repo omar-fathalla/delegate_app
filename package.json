@@ -114,6 +114,7 @@
     "test:rules:tas366-payroll": "bash scripts/emulators_exec.sh --only firestore --project demo-tas366-payroll \"node --test test/rules/tas366-payroll-config-read.test.js\"",
     "test:rules:tas680": "bash scripts/emulators_exec.sh --only firestore --project demo-tas680 \"node --test test/rules/tas680-org-admin-suspend.test.js\"",
     "test:rules:tas684": "bash scripts/emulators_exec.sh --only firestore --project demo-tas684 \"node --test test/rules/tas684-invite-mail.test.js\"",
+    "test:rules:tas738": "bash scripts/emulators_exec.sh --only firestore --project demo-tas738 \"node --test test/rules/tas738-unbind-scope-keys.test.js\"",
     "test:rules:tas685": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas685 \"node --test test/rules/tas685-staging-web-upload.test.js\""
   },
   "devDependencies": {
