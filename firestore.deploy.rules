@@ -2640,7 +2640,10 @@ allow create: if signedIn() && (
 && (delegateInOrg(request.resource.data.organizationUID) || incomingOrgScoped() || isDelegate())
 )
 || (isCompanyScopedStaff() && incomingCompanyScoped())
-|| (roleIs(orgAdminRoleList()) && incomingOrgScoped())
+|| (roleIs(orgAdminRoleList()) && incomingOrgScoped()
+&& request.resource.data.type in ['geofence_tracking_toggle', 'geofence_tracking_bulk_toggle']
+&& request.resource.data.supervisorId == request.auth.uid
+&& !request.resource.data.keys().hasAny(['companyUID', 'companyId', 'delegateUid']))
 || isGlobalStaff()
 );
 allow update, delete: if isGlobalStaff();

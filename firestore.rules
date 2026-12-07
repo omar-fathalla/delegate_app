@@ -4116,8 +4116,12 @@ service cloud.firestore {
         )
         || (isCompanyScopedStaff() && incomingCompanyScoped())
         // TAS-732: an organization admin logs its own tracking toggles,
-        // scoped to its organization.
-        || (roleIs(orgAdminRoleList()) && incomingOrgScoped())
+        // scoped to its organization: only the two toggle types, as itself,
+        // and never a company or delegate key (HR reads those by company).
+        || (roleIs(orgAdminRoleList()) && incomingOrgScoped()
+            && request.resource.data.type in ['geofence_tracking_toggle', 'geofence_tracking_bulk_toggle']
+            && request.resource.data.supervisorId == request.auth.uid
+            && !request.resource.data.keys().hasAny(['companyUID', 'companyId', 'delegateUid']))
         || isGlobalStaff()
       );
       // TAS-57: fraud evidence is append-only for company and org staff;

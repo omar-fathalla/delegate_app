@@ -140,6 +140,25 @@ describe("security_audit_logs for the toggle", () => {
     }
   });
 
+  // Grok review: the organization admin branch writes only its own toggle
+  // entries, never a company-scoped or delegate-owned log HR would read.
+  test("organization admin cannot write another kind of audit entry", async () => {
+    await assertSucceeds(audit("orgadmin-a", {organizationUID: ORG_A, type: "geofence_tracking_bulk_toggle"}));
+    await assertFails(audit("orgadmin-a", {organizationUID: ORG_A, type: "fake_gps_detected"}));
+    await assertFails(audit("orgadmin-a", {organizationUID: ORG_A, type: null}));
+  });
+
+  test("organization admin cannot add a company or delegate key", async () => {
+    await assertFails(audit("orgadmin-a", {organizationUID: ORG_A, companyUID: CO_A1}));
+    await assertFails(audit("orgadmin-a", {organizationUID: ORG_A, companyUID: CO_B1}));
+    await assertFails(audit("orgadmin-a", {organizationUID: ORG_A, companyId: CO_A1}));
+    await assertFails(audit("orgadmin-a", {organizationUID: ORG_A, delegateUid: `del-${CO_A1}`}));
+  });
+
+  test("organization admin logs only as itself", async () => {
+    await assertFails(audit("orgadmin-a", {organizationUID: ORG_A, supervisorId: "hr-a1"}));
+  });
+
   test("org-level marketing cannot log", async () => {
     await assertFails(audit("mkt-a", {organizationUID: ORG_A}));
   });
