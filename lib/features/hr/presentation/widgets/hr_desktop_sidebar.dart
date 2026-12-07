@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
@@ -516,12 +517,11 @@ class HRDesktopSidebar extends StatelessWidget {
     Widget pendingCount(AsyncWidgetBuilder<int> builder) =>
         KeyedStreamBuilder<int>(
           streamKey: (badgeCollection, companyUID),
-          create: () => FirebaseFirestore.instance
-              .collection(badgeCollection!)
-              .where('companyUID', isEqualTo: companyUID)
-              .where('status', isEqualTo: 'pending')
-              .snapshots()
-              .map((s) => s.docs.length),
+          create: () => companyPendingBadgeQuery(
+            FirebaseFirestore.instance,
+            badgeCollection!,
+            companyUID,
+          ).snapshots().map((s) => s.docs.length),
           builder: builder,
         );
 

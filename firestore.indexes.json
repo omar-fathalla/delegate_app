@@ -3347,6 +3347,21 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "scopeKeys",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "device_unbind_requests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
           "fieldPath": "organizationUID",
           "order": "ASCENDING"
         },

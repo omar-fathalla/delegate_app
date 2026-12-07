@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/services/browser_history_stub.dart'
     if (dart.library.js_interop) 'package:delegate_app/core/services/browser_history_web.dart';
@@ -577,11 +578,11 @@ class _HRMainScreenState extends State<HRMainScreen> {
     final companyUID = widget.delegate.companyUID;
     return KeyedStreamBuilder<QuerySnapshot>(
       streamKey: ('device_unbind_requests', companyUID),
-      create: () => FirebaseFirestore.instance
-          .collection('device_unbind_requests')
-          .where('companyUID', isEqualTo: companyUID)
-          .where('status', isEqualTo: 'pending')
-          .snapshots(),
+      create: () => companyPendingBadgeQuery(
+        FirebaseFirestore.instance,
+        deviceUnbindRequestsCollection,
+        companyUID,
+      ).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) return icon;
         final count = snapshot.data?.docs.length ?? 0;

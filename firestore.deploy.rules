@@ -1659,6 +1659,14 @@ return request.auth != null
 && docOrg == org
 && (co == '' || docCo == co);
 }
+function unbindScopeKeyOk() {
+let keys = resource.data.get('scopeKeys', []);
+let org = callerOrg();
+let co = callerCompany();
+return signedIn() && (
+(isOrgScopedStaff() && org != '' && (co == '' ? 'org:' + org : 'co:' + co) in keys)
+|| (isCompanyScopedStaff() && co != '' && ('co:' + co) in keys));
+}
 function attendanceOwnTimeOk(d) {
 return d.get('timestamp', null) == request.time
 || (d.get('isAutoCheckOut', false) == true
@@ -2638,6 +2646,7 @@ allow update, delete: if isGlobalStaff();
 }
 match /device_unbind_requests/{requestId} {
 allow read: if canReadOrgAdminRequestInOwnOrg();
+allow read: if unbindScopeKeyOk();
 allow read: if signedIn() && (
 isGlobalStaff()
 || (isCompanyScopedStaff() && companyScoped())
@@ -2645,7 +2654,7 @@ isGlobalStaff()
 || resource.data.delegateUid == request.auth.uid
 || delegateOwns(resource.data.delegateUid)
 );
-allow create: if signedIn() && (
+allow create: if signedIn() && !('scopeKeys' in request.resource.data) && (
 (
 request.resource.data.status == 'pending'
 && (request.resource.data.delegateUid == request.auth.uid || delegateOwns(request.resource.data.delegateUid))
@@ -2660,9 +2669,10 @@ isGlobalStaff()
 )
 )
 );
-allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()))
+allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped())
+|| unbindScopeKeyOk())
 && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-'delegateUid', 'organizationUID', 'companyUID', 'id'
+'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys'
 ]);
 allow delete: if false;
 }

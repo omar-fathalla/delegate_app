@@ -132,6 +132,7 @@ Future<FakeFirebaseFirestore> _unbindDb() async {
   final db = FakeFirebaseFirestore();
   await db.collection('device_unbind_requests').add({
     'companyUID': _company,
+    'scopeKeys': ['co:$_company'],
     'status': 'pending',
     'delegateUid': 'd1',
     'delegateName': 'أحمد سالم',
@@ -142,6 +143,7 @@ Future<FakeFirebaseFirestore> _unbindDb() async {
   });
   await db.collection('device_unbind_requests').add({
     'companyUID': _company,
+    'scopeKeys': ['co:$_company'],
     'status': 'pending',
     'delegateUid': 'd2',
     'delegateName': 'محمود فؤاد',
@@ -523,14 +525,26 @@ void main() {
 
   // TAS-735: the organization admin (no company) used to query
   // `companyUID == ''` and got permission-denied; it lists its organization.
+  // TAS-738: including a delegate whose primary chain is another one.
   testWidgets('organization admin without a company sees its organization requests', (
     t,
   ) async {
+    // Tall enough for every request card to be built.
+    t.view.physicalSize = const Size(1440, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     final db = FakeFirebaseFirestore();
     final col = db.collection('device_unbind_requests');
-    Future<void> add(String org, String co, String name) => col.add({
+    Future<void> add(
+      String org,
+      String co,
+      String name, {
+      List<String> moreKeys = const [],
+    }) => col.add({
       'organizationUID': org,
       'companyUID': co,
+      // TAS-738: written by the server (login / onCreate trigger).
+      'scopeKeys': ['org:$org', 'co:$co', ...moreKeys],
       'status': 'pending',
       'delegateUid': name,
       'delegateName': name,
@@ -540,6 +554,14 @@ void main() {
     await add('seed-fake-hr-org', 'co-a', 'مندوب الشركة الأولى');
     await add('seed-fake-hr-org', 'co-b', 'مندوب الشركة الثانية');
     await add('other-org', 'co-c', 'مندوب منظمة أخرى');
+    // TAS-738: a delegate whose primary chain is another one, but who is
+    // also in this organization.
+    await add(
+      'other-org',
+      'co-d',
+      'مندوب في سلسلتين',
+      moreKeys: ['org:seed-fake-hr-org'],
+    );
 
     await _pumpUnbind(
       t,
@@ -554,6 +576,7 @@ void main() {
     expect(find.textContaining('مندوب الشركة الأولى'), findsWidgets);
     expect(find.textContaining('مندوب الشركة الثانية'), findsWidgets);
     expect(find.textContaining('مندوب منظمة أخرى'), findsNothing);
+    expect(find.textContaining('مندوب في سلسلتين'), findsWidgets);
     expect(find.textContaining('حدث خطأ'), findsNothing);
   });
 }
