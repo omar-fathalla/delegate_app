@@ -819,7 +819,30 @@ let globalStaff = r in superAdminRoleList() || r in techRoleList();
 let fromSuspended = delegateStatusLower(resource.data.get('status', '')) == 'suspended';
 let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
 return idClientLock
-&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh)));
+&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh))
+|| (!actCh && orgAdminStatusFlipOk(r)));
+}
+function orgAdminStatusFlipOk(r) {
+let st0 = delegateStatusLower(resource.data.get('status', ''));
+let st1 = request.resource.data.get('status', '');
+let why1 = request.resource.data.get('statusReason', '');
+let why0 = resource.data.get('statusReason', '');
+let holds = resource.data.get('holds', {});
+return r in orgAdminRoleList()
+&& changedKeys().hasOnly(['status', 'statusReason', 'latestRequestId', 'pendingAction',
+'updatedAt', 'updatedBy'])
+&& ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
+|| (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
+&& ((why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
+&& (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))
+|| (why0 == 'billing_cycle_reset'
+&& (!(holds is map) || holds.keys().hasOnly(['admin_suspend', 'billing_cycle_reset']))
+&& freeChainOrg(resource.data.get('organizationUID', ''))))));
+}
+function freeChainOrg(org) {
+let cfg = /databases/$(database)/documents/config/subscriptions;
+return org is string && org != '' && exists(cfg)
+&& org in get(cfg).data.get('freeChainOrgUids', []);
 }
 function orgOf(u) {
 let o = u.get('organizationUID', '');
@@ -1484,7 +1507,6 @@ return r in staffRoleListGlobal()
 && org != '' && resource.data.organizationUID == org)
 || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
 || (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co)
-|| (r in staffRoleListCompany() && org != '' && resource.data.organizationUID == org)
 || (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
 }
 function cgDelegateDeleteOk() {
@@ -1635,7 +1657,19 @@ allow delete: if isSuperAdmin();
 match /mail/{mailId} {
 allow read, update: if false;
 allow delete: if isSuperAdmin();
-allow create: if isSuperAdmin();
+allow create: if isSuperAdmin() || (staffToken() && inviteMailOk());
+}
+function inviteMailOk() {
+let d = request.resource.data;
+let r = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '');
+let m = d.get('message', {});
+return (r in orgAdminRoleList() || r in companyAdminRoles())
+&& d.keys().hasOnly(['to', 'message'])
+&& d.to is list && d.to.size() == 1 && d.to[0] is string && d.to[0].size() <= 254
+&& m is map && m.keys().hasOnly(['subject', 'html'])
+&& m.get('subject', '') == 'You Are Invited to Tashil SW-Point!'
+&& m.get('html', null) is string && m.html.size() <= 20000
+&& m.html.matches('(?s).*https://tashil[.]sw-point[.]com/finish-signup[?]inviteId=[A-Za-z0-9]{20}.*');
 }
 match /guide_videos/{videoId} {
 allow read: if knownIdentity();
@@ -1683,6 +1717,14 @@ return request.auth != null
 && org != ''
 && docOrg == org
 && (co == '' || docCo == co);
+}
+function unbindScopeKeyOk() {
+let keys = resource.data.get('scopeKeys', []);
+let org = callerOrg();
+let co = callerCompany();
+return signedIn() && (
+(isOrgScopedStaff() && org != '' && (co == '' ? 'org:' + org : 'co:' + co) in keys)
+|| (isCompanyScopedStaff() && co != '' && ('co:' + co) in keys));
 }
 function attendanceOwnTimeOk(d) {
 return d.get('timestamp', null) == request.time
@@ -2498,6 +2540,7 @@ let isCoStaff = r in companyAdminHrRoles()
 && co != ''
 && incomingCo == co;
 return signedIn() && (isSa || isOa || isCoStaff)
+&& d.get('requestType', '') != 'add_organization'
 && !(d.get('requestType', '') in serverOnlyRequestTypes())
 && !(d.get('actionType', '') in serverOnlyRequestTypes())
 && subscriptionPaymentCreateOk()
@@ -2537,6 +2580,8 @@ allow update: if (signedIn()
 && !(resource.data.get('actionType', '') in serverOnlyRequestTypes())
 && !(request.resource.data.get('requestType', '') in serverOnlyRequestTypes())
 && !(request.resource.data.get('actionType', '') in serverOnlyRequestTypes())
+&& (request.resource.data.get('requestType', '') != 'add_organization'
+|| resource.data.get('requestType', '') == 'add_organization')
 && orgCompanyCheckKeysLocked()
 && requestApprovalOrgCheckOk())
 ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])
@@ -2666,6 +2711,7 @@ allow update, delete: if isGlobalStaff();
 }
 match /device_unbind_requests/{requestId} {
 allow read: if canReadOrgAdminRequestInOwnOrg();
+allow read: if unbindScopeKeyOk();
 allow read: if signedIn() && (
 isGlobalStaff()
 || (isCompanyScopedStaff() && companyScoped())
@@ -2673,7 +2719,7 @@ isGlobalStaff()
 || resource.data.delegateUid == request.auth.uid
 || delegateOwns(resource.data.delegateUid)
 );
-allow create: if signedIn() && (
+allow create: if signedIn() && !('scopeKeys' in request.resource.data) && (
 (
 request.resource.data.status == 'pending'
 && (request.resource.data.delegateUid == request.auth.uid || delegateOwns(request.resource.data.delegateUid))
@@ -2688,9 +2734,10 @@ isGlobalStaff()
 )
 )
 );
-allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()))
+allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped())
+|| unbindScopeKeyOk())
 && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-'delegateUid', 'organizationUID', 'companyUID', 'id'
+'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys'
 ]);
 allow delete: if false;
 }
@@ -2826,10 +2873,13 @@ match /billing_cycles/{runId} {
 allow read, write: if false;
 }
 match /delegate_memberships/{delegateId} {
-allow read, write: if false;
+allow get: if signedIn() && delegateOtpOk()
+&& (delegateId == myDelegateId() || delegateId == request.auth.uid);
+allow list, write: if false;
 }
 match /{document=**} {
 allow read, write: if false;
 }
 }
 }
+

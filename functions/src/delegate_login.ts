@@ -2,6 +2,7 @@ import * as admin from "firebase-admin";
 import {logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
 import {moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
+import {unbindScopeKeys} from "./device_unbind_notify_logic";
 import {
   DelegateCandidate,
   OTP_ENFORCEMENT_DOC,
@@ -606,6 +607,7 @@ async function enforceDeviceBinding(input: {
       const payload = pendingUnbindPayload({
         id: requestRef.id,
         primary: input.primary,
+        profiles: input.profiles,
         phone: input.phone,
         requestedDeviceId: input.deviceId,
         requestedDeviceModel: input.deviceModel,
@@ -699,11 +701,15 @@ function unbindRequestRef(id: string, data: Record<string, unknown>): UnbindRequ
 function pendingUnbindPayload(input: {
   id: string;
   primary: DelegateCandidate;
+  profiles: DelegateCandidate[];
   phone: string;
   requestedDeviceId: string;
   requestedDeviceModel: string;
   boundDeviceId: string;
 }): Record<string, unknown> {
+  // TAS-738: every chain and company of the delegate may see and approve the
+  // request, not only the primary's (the binding is for the person).
+  const all = [input.primary, ...input.profiles];
   return {
     id: input.id,
     delegateUid: input.primary.id,
@@ -711,6 +717,7 @@ function pendingUnbindPayload(input: {
     delegatePhone: input.phone,
     organizationUID: input.primary.orgId,
     companyUID: input.primary.companyId,
+    scopeKeys: unbindScopeKeys(all.map((p) => p.orgId), all.map((p) => p.companyId)),
     boundDeviceId: input.boundDeviceId,
     boundDeviceModel: input.primary.boundDeviceModel || "",
     requestedDeviceId: input.requestedDeviceId,
