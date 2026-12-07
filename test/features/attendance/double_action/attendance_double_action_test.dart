@@ -24,6 +24,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:delegate_app/features/attendance/data/datasources/attendance_server_api.dart';
+
+import '../../../support/fake_attendance_server.dart';
 
 class MockCheckIn extends Mock implements CheckIn {}
 
@@ -46,7 +49,11 @@ class MockDoc extends Mock implements DocumentReference<Map<String, dynamic>> {}
 
 /// Data source whose server-side "active session" lookup is scripted.
 class ScriptedDataSource extends AttendanceRemoteDataSourceImpl {
-  ScriptedDataSource({required super.firestore, required this.active});
+  ScriptedDataSource({
+    required super.firestore,
+    required this.active,
+    super.serverApi,
+  });
   final Future<AttendanceModel?> Function() active;
   @override
   Future<AttendanceModel?> findActiveAttendance(
@@ -84,6 +91,7 @@ Future<AttendanceModel> doCheckIn(AttendanceRemoteDataSourceImpl ds) =>
       organizationId: 'org1',
       deviceInfo: 'test',
       branchName: 'b1',
+      branchId: 'br-1',
     );
 
 Widget localized(Widget child) => MaterialApp(
@@ -315,11 +323,16 @@ void main() {
           'location': {'latitude': 30.0, 'longitude': 31.0},
           'branchName': 'b1',
         });
-        final ds = AttendanceRemoteDataSourceImpl(firestore: fs);
+        final server = FakeAttendanceServer(fs, uid: 'u1');
+        final ds = AttendanceRemoteDataSourceImpl(
+          firestore: fs,
+          serverApi: server,
+        );
         await ds.checkOut(ref.id, 'org1', 30, 31);
         // Same attempt again (e.g. retry after a timeout): idempotent success.
         final again = await ds.checkOut(ref.id, 'org1', 30, 31);
         expect(again.checkOutTime, isNotNull);
+        expect(server.checkOuts, hasLength(1), reason: 'no second call');
         // A session closed by something else (e.g. auto-close) is refused.
         await ref.update({'checkOutDocId': 'other'});
         await expectLater(
@@ -351,14 +364,20 @@ void main() {
         when(() => auto.id).thenReturn('A');
         when(() => coll.doc('A')).thenReturn(doc);
         when(() => doc.id).thenReturn('A');
-        // The write hangs (queued offline) and the server can't confirm it.
-        when(() => doc.set(any())).thenAnswer((_) => Completer<void>().future);
+        // The call times out and the server can't confirm the record.
         when(() => doc.get(any())).thenAnswer(
           (_) => Future.error(
             FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
           ),
         );
-        final ds = ScriptedDataSource(firestore: fs, active: () async => null);
+        final server = FakeAttendanceServer(fs)
+          ..write = false
+          ..error = const AttendanceServerUncertain();
+        final ds = ScriptedDataSource(
+          firestore: fs,
+          active: () async => null,
+          serverApi: server,
+        );
 
         final errors = <String>[];
         for (var i = 0; i < 2; i++) {
@@ -372,7 +391,9 @@ void main() {
         }
         expect(errors, [kCheckInUnknownMessage, kCheckInUnknownMessage]);
         verify(() => coll.doc()).called(1); // one ID ever generated
-        verify(() => doc.set(any())).called(2); // both writes hit doc 'A'
+        // Both calls carry the same request id: the server writes it once.
+        expect(server.checkIns.map((d) => d['requestId']), ['A', 'A']);
+        verifyNever(() => doc.set(any()));
       });
     });
 
@@ -386,21 +407,24 @@ void main() {
         when(() => coll.doc()).thenReturn(auto);
         when(() => auto.id).thenReturn('A');
         when(() => coll.doc('A')).thenReturn(doc);
-        when(() => doc.set(any())).thenAnswer((_) => Completer<void>().future);
         when(() => doc.get(any())).thenAnswer(
           (_) => Future.error(
             FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
           ),
         );
+        final server = FakeAttendanceServer(fs)
+          ..write = false
+          ..error = const AttendanceServerUncertain();
         AttendanceModel? active;
         final ds = ScriptedDataSource(
           firestore: fs,
           active: () async => active,
+          serverApi: server,
         );
 
         doCheckIn(ds).then((_) {}, onError: (_) {});
         async.elapse(const Duration(seconds: 30));
-        // The queued write reaches the server before the retry.
+        // The first call reaches the server before the retry.
         active = AttendanceModel(
           id: 'A',
           userId: 'u1',
@@ -414,7 +438,7 @@ void main() {
         doCheckIn(ds).then((r) => result = r);
         async.elapse(const Duration(seconds: 1));
         expect(result?.id, 'A');
-        verify(() => doc.set(any())).called(1);
+        expect(server.checkIns, hasLength(1));
       });
     });
   });

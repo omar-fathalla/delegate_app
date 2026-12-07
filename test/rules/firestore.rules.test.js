@@ -409,10 +409,10 @@ describe("firestore tightened rules", () => {
     await assertFails(dbFor("super").doc("mail/existing").get());
   });
 
-  test("delegate can stamp checkOutTime on own check-in (fix2 denormalize)", async () => {
+  test("TAS-361: delegate cannot stamp checkOutTime on own check-in (server only)", async () => {
     const delegate = dbFor("del-1", DELEGATE);
-    // a1 is seeded as del-1's own check-in in beforeEach
-    await assertSucceeds(delegate.doc("attendance_logs/a1").update({
+    // a1 is seeded as del-1's own check-in in beforeEach; delegateCheckOut stamps it now.
+    await assertFails(delegate.doc("attendance_logs/a1").update({
       checkOutTime: SERVER_TS(),
       checkOutDocId: "own-out",
       checkOutLocation: { latitude: 1, longitude: 2 },
@@ -423,9 +423,9 @@ describe("firestore tightened rules", () => {
     }));
   });
 
-  test("attendance creates are limited to the delegate's own org profile", async () => {
+  test("TAS-361: a delegate creates no attendance of its own; staff create in scope", async () => {
     const delegate = dbFor("del-1", DELEGATE);
-    await assertSucceeds(delegate.collection("attendance_logs").add({
+    await assertFails(delegate.collection("attendance_logs").add({
       timestamp: SERVER_TS(),
       delegateId: "del-1",
       userId: "del-1",
@@ -444,6 +444,21 @@ describe("firestore tightened rules", () => {
       delegateId: "del-1",
       organizationId: "o1",
       companyId: "c1",
+    }));
+    // Staff of the company still record a delegate's attendance by hand.
+    const comp = dbFor("comp");
+    for (const p of ["attendance_logs", "organizations/o1/attendance_logs", "attendance"]) {
+      await assertSucceeds(comp.collection(p).add({
+        delegateId: "del-1", userId: "del-1", organizationId: "o1", companyId: "c1",
+        type: "check_in", timestamp: new Date(), isManuallyAdjusted: true,
+      }));
+    }
+    // ...but not into another chain, and not as their own record.
+    await assertFails(comp.collection("attendance_logs").add({
+      delegateId: "del-9", organizationId: "o2", companyId: "c9", type: "check_in",
+    }));
+    await assertFails(comp.collection("attendance_logs").add({
+      delegateId: "comp", userId: "comp", organizationId: "o1", companyId: "c1", type: "check_in",
     }));
   });
 
@@ -464,8 +479,8 @@ describe("firestore tightened rules", () => {
       await assertFails(delegate.collection("attendance_logs").add({...base, ...extra}));
       await assertFails(delegate.collection("organizations/o1/attendance_logs").add({...base, ...extra}));
     }
-    await assertSucceeds(delegate.collection("attendance_logs").add(base));
-    // Owner update stays limited to the check-out fields.
+    // TAS-361: the plain payload is refused too: no delegate client writes.
+    await assertFails(delegate.collection("attendance_logs").add(base));
     await assertFails(delegate.doc("attendance_logs/a1").update({deviceIntegrity: "verified"}));
     // Staff in scope edit the record, but never the server marks.
     const comp = dbFor("comp");
@@ -499,15 +514,14 @@ describe("firestore tightened rules", () => {
     const paths = ["attendance_logs", "organizations/o1/attendance_logs", "attendance"];
     const staffBase = {...base, delegateId: "del-1", userId: "del-1"};
     for (const p of paths) {
-      // The old app's online check-in (none of these fields) still passes,
-      // and the same staff payload passes: the refusals below come from the
-      // reserved field, not from something else in the payload.
-      await assertSucceeds(delegate.collection(p).add(base));
+      // TAS-361: the old app's direct check-in is refused now; the staff
+      // payload passes, so the staff refusals below come from the reserved field.
+      await assertFails(delegate.collection(p).add(base));
       await assertSucceeds(comp.collection(p).add({
         delegateId: "del-1", organizationId: "o1", companyId: "c1",
       }));
-      // Old app's automatic check-out (past time, isAutoCheckOut) still passes.
-      await assertSucceeds(delegate.collection(p).add({
+      // TAS-361: the old app's automatic check-out is refused too.
+      await assertFails(delegate.collection(p).add({
         ...staffBase, type: "check_out", isAutoCheckOut: true,
         timestamp: new Date(Date.now() - 60 * 60 * 1000),
       }));
@@ -525,8 +539,8 @@ describe("firestore tightened rules", () => {
         timeTrusted: false, offlineTimeIssue: "in_future", capturedAt: new Date(),
       });
     });
-    // Owner closes the session (old app check-out) without touching the marks.
-    await assertSucceeds(delegate.doc("attendance_logs/off1").update({
+    // TAS-361: the owner cannot close it from the client either (delegateCheckOut does).
+    await assertFails(delegate.doc("attendance_logs/off1").update({
       checkOutTime: SERVER_TS(), checkOutDocId: "off1_out",
     }));
     // HR in scope adjusts the time, the marks stay; it may not set, change or remove them.
@@ -727,7 +741,7 @@ describe("firestore tightened rules", () => {
     await assertFails(db.doc("config/delegate_auth").set({otpEnforcementEnabled: false}));
   });
 
-  test("otp-verified delegate regains attendance access under enforcement", async () => {
+  test("otp-verified delegate regains attendance read access under enforcement", async () => {
     const verified = {
       ...DELEGATE,
       otp_required: true,
@@ -736,7 +750,8 @@ describe("firestore tightened rules", () => {
     const db = dbFor("del-1", verified);
     await assertSucceeds(db.doc("organizations/o1/companies/c1/delegates/del-1").get());
     await assertSucceeds(db.doc("attendance_logs/a1").get());
-    await assertSucceeds(db.collection("attendance_logs").add({
+    // TAS-361: reading stays; writing own attendance is server-only.
+    await assertFails(db.collection("attendance_logs").add({
       timestamp: SERVER_TS(),
       delegateId: "del-1",
       userId: "del-1",
@@ -750,7 +765,8 @@ describe("firestore tightened rules", () => {
     const db = dbFor("del-1", DELEGATE);
     await assertSucceeds(db.doc("organizations/o1/companies/c1/delegates/del-1").get());
     await assertSucceeds(db.doc("attendance_logs/a1").get());
-    await assertSucceeds(db.collection("attendance_logs").add({
+    // TAS-361: reading stays; writing own attendance is server-only.
+    await assertFails(db.collection("attendance_logs").add({
       timestamp: SERVER_TS(),
       delegateId: "del-1",
       userId: "del-1",

@@ -173,13 +173,6 @@ function delegateInCompany(compId) {
 return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
 || membershipListHas('companyIds', compId));
 }
-function delegateDocIn(orgId, compId) {
-return orgId is string && orgId != '' && compId is string && compId != ''
-&& exists(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/delegates/$(myDelegateId()));
-}
-function unclaimedDelegateIn(orgId, compId) {
-return signedIn() && rawClaim('role') == '' && delegateOtpOk() && delegateDocIn(orgId, compId);
-}
 function staffToken() {
 return request.auth != null && request.auth.token.get('role', '') != 'delegate';
 }
@@ -1667,30 +1660,6 @@ return signedIn() && (
 (isOrgScopedStaff() && org != '' && (co == '' ? 'org:' + org : 'co:' + co) in keys)
 || (isCompanyScopedStaff() && co != '' && ('co:' + co) in keys));
 }
-function attendanceOwnTimeOk(d) {
-return d.get('timestamp', null) == request.time
-|| (d.get('isAutoCheckOut', false) == true
-&& d.get('type', '') == 'check_out'
-&& d.get('timestamp', null) is timestamp
-&& d.timestamp < request.time);
-}
-function attendanceOwnCreateOk() {
-let d = request.resource.data;
-return attendanceOwnTimeOk(d)
-&& !d.keys().hasAny(['checkOutTime', 'isManuallyAdjusted', 'lastAdjustedBy',
-'lastAdjustedAt', 'adjustmentReason', 'adjustmentNotes']);
-}
-function attendanceOwnUpdateOk() {
-let d = request.resource.data;
-let ch = d.diff(resource.data).affectedKeys();
-return ch.hasOnly(['checkOutTime', 'checkOutLocation', 'checkOutDocId',
-'autoClosedDuplicate', 'isAutoCheckOut', 'autoCheckOutReason'])
-&& (!ch.hasAny(['checkOutTime'])
-|| d.checkOutTime == request.time
-|| (d.get('isAutoCheckOut', false) == true
-&& d.checkOutTime is timestamp
-&& d.checkOutTime < request.time));
-}
 function attendanceOwns(d) {
 return ownsDelegateId(d.get('delegateId', '')) || ownsDelegateId(d.get('userId', ''));
 }
@@ -1710,33 +1679,18 @@ return ['qrCheck', 'qrVersion', 'deviceIntegrity', 'source',
 }
 function canCreateAttendance() {
 let d = request.resource.data;
-return signedIn() && !d.keys().hasAny(attendanceServerKeys()) && (attendanceOwns(d)
-? attendanceOwnCreateOk()
-&& (staffToken()
-? (unclaimedDelegateIn(attendanceOrgOf(d), attendanceCoOf(d))
-&& attendanceBranchOrgOk(d))
-|| staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
-: isDelegate()
-&& (delegateDocIn(attendanceOrgOf(d), attendanceCoOf(d)) || delegateInOrg(attendanceOrgOf(d)))
-&& attendanceBranchOrgOk(d))
-: staffToken() && staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true));
-}
-function attendanceBranchOrgOk(d) {
-return !d.keys().hasAny(['branchOrganizationUID'])
-|| d.branchOrganizationUID == attendanceOrgOf(d)
-|| delegateInOrg(d.branchOrganizationUID)
-|| (rawClaim('role') == '' && membershipListHas('orgIds', d.branchOrganizationUID));
+return signedIn() && staffToken() && !attendanceOwns(d)
+&& !d.keys().hasAny(attendanceServerKeys())
+&& staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true);
 }
 function canUpdateAttendance() {
 let d = request.resource.data;
 let old = resource.data;
-return signedIn() && (attendanceOwns(old)
-? attendanceOwnUpdateOk()
-: (staffToken()
+return signedIn() && staffToken() && !attendanceOwns(old) && !attendanceOwns(d)
 && !d.diff(old).affectedKeys().hasAny(attendanceServerKeys())
 && attendanceOrgOf(d) == attendanceOrgOf(old)
 && attendanceCoOf(d) == attendanceCoOf(old)
-&& staffTargetOk(attendanceOrgOf(old), attendanceCoOf(old), true)));
+&& staffTargetOk(attendanceOrgOf(old), attendanceCoOf(old), true);
 }
 match /attendance_logs/{logId} {
 function canReadOrgAdminAttendanceByOrgId() {
