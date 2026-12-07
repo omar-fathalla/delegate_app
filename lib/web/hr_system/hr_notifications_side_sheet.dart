@@ -17,6 +17,7 @@ import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
@@ -84,6 +85,9 @@ Future<void> showHrNotificationsSideSheet(
     await Navigator.of(context).push<void>(
       _HrNotificationsSheetRoute(
         barrier: scrim,
+        label:
+            AppLocalizations.of(context)?.hrShellCloseNotifications ??
+            'إغلاق الإشعارات',
         child: Directionality(
           textDirection: direction,
           child: BlocProvider.value(
@@ -106,8 +110,12 @@ Future<void> showHrNotificationsSideSheet(
 }
 
 class _HrNotificationsSheetRoute extends PopupRoute<void> {
-  _HrNotificationsSheetRoute({required this.child, required Color barrier})
-    : _barrier = barrier;
+  _HrNotificationsSheetRoute({
+    required this.child,
+    required Color barrier,
+    required String label,
+  }) : _barrier = barrier,
+       _label = label;
 
   final Widget child;
   final Color _barrier;
@@ -119,7 +127,9 @@ class _HrNotificationsSheetRoute extends PopupRoute<void> {
   bool get barrierDismissible => true;
 
   @override
-  String get barrierLabel => 'إغلاق الإشعارات';
+  String get barrierLabel => _label;
+
+  final String _label;
 
   @override
   Duration get transitionDuration => AppMotionDurations.medium4;
@@ -218,7 +228,7 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
         : showTashilSnackBarOn(
             messenger,
             message,
-            actionLabel: 'تراجع',
+            actionLabel: AppLocalizations.of(context)!.autoSwitchUndo,
             onAction: () {
               undone = true;
               if (!mounted) return;
@@ -369,12 +379,14 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
       return _Message(
         key: const ValueKey('hr_notifications_empty'),
         icon: Icons.notifications_off_rounded,
-        text: unreadFilter ? 'لا توجد إشعارات غير مقروءة' : 'لا توجد إشعارات',
+        text: unreadFilter
+            ? AppLocalizations.of(context)!.hrShellNoUnreadNotifications
+            : AppLocalizations.of(context)!.noNotifications,
       );
     }
 
     final now = _sheetNow();
-    final groups = _group(visible, now);
+    final groups = _group(visible, now, AppLocalizations.of(context)!);
     final cs = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.only(bottom: 8),
@@ -399,7 +411,7 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
                 key: const ValueKey('hr_notifications_older'),
                 onPressed: _revealOlder,
                 icon: const Icon(Icons.expand_more_rounded, size: 18),
-                label: const Text('عرض الأقدم'),
+                label: Text(AppLocalizations.of(context)!.hrShellShowOlder),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -459,7 +471,7 @@ class _Header extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          'الإشعارات',
+                          AppLocalizations.of(context)!.notifications,
                           key: const ValueKey('hr_notifications_title'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -494,11 +506,11 @@ class _Header extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    child: const Text('تعليم الكل كمقروء'),
+                    child: Text(AppLocalizations.of(context)!.markAllRead),
                   ),
                 IconButton(
                   key: const ValueKey('hr_notifications_close'),
-                  tooltip: 'إغلاق',
+                  tooltip: AppLocalizations.of(context)!.closeAction,
                   autofocus: true,
                   onPressed: onClose,
                   icon: const Icon(Icons.close_rounded),
@@ -509,14 +521,14 @@ class _Header extends StatelessWidget {
             Row(
               children: [
                 _FilterChip(
-                  label: 'الكل',
+                  label: AppLocalizations.of(context)!.all,
                   selected: filter == _SheetFilter.all,
                   onSelected: () => onFilter(_SheetFilter.all),
                   chipKey: const ValueKey('hr_notifications_filter_all'),
                 ),
                 const SizedBox(width: 8),
                 _FilterChip(
-                  label: 'غير مقروء',
+                  label: AppLocalizations.of(context)!.hrShellUnread,
                   selected: filter == _SheetFilter.unread,
                   onSelected: () => onFilter(_SheetFilter.unread),
                   chipKey: const ValueKey('hr_notifications_filter_unread'),
@@ -693,7 +705,12 @@ class _NotificationRowState extends State<_NotificationRow> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        _formatWhen(notification.createdAt, widget.now),
+                        _formatWhen(
+                          notification.createdAt,
+                          widget.now,
+                          AppLocalizations.of(context)!,
+                          Localizations.localeOf(context).languageCode,
+                        ),
                         style: TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: HrFont.labelMedium,
@@ -787,12 +804,12 @@ class _OverflowMenuState extends State<_OverflowMenu> {
             value: 'read',
             child: _MenuRow(
               icon: Icons.mark_email_read_rounded,
-              label: 'تحديد كمقروء',
+              label: AppLocalizations.of(context)!.markAsRead,
             ),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'delete',
-          child: _MenuRow(icon: Icons.delete_rounded, label: 'حذف'),
+          child: _MenuRow(icon: Icons.delete_rounded, label: AppLocalizations.of(context)!.delete),
         ),
       ],
     );
@@ -806,7 +823,7 @@ class _OverflowMenuState extends State<_OverflowMenu> {
     final cs = Theme.of(context).colorScheme;
     return IconButton(
       key: _button,
-      tooltip: 'المزيد',
+      tooltip: AppLocalizations.of(context)!.hrShellNavMore,
       onPressed: _open,
       icon: Icon(Icons.more_vert_rounded, size: 18, color: cs.onSurfaceVariant),
       style: IconButton.styleFrom(
@@ -933,7 +950,11 @@ class _DayGroup {
   const _DayGroup(this.label, this.items);
 }
 
-List<_DayGroup> _group(List<NotificationEntity> items, DateTime now) {
+List<_DayGroup> _group(
+  List<NotificationEntity> items,
+  DateTime now,
+  AppLocalizations l10n,
+) {
   CairoClock.ensureInitialized();
   final today = <NotificationEntity>[];
   final yesterday = <NotificationEntity>[];
@@ -948,9 +969,9 @@ List<_DayGroup> _group(List<NotificationEntity> items, DateTime now) {
     }
   }
   return [
-    if (today.isNotEmpty) _DayGroup('اليوم', today),
-    if (yesterday.isNotEmpty) _DayGroup('أمس', yesterday),
-    if (older.isNotEmpty) _DayGroup('أقدم', older),
+    if (today.isNotEmpty) _DayGroup(l10n.today, today),
+    if (yesterday.isNotEmpty) _DayGroup(l10n.yesterday, yesterday),
+    if (older.isNotEmpty) _DayGroup(l10n.hrShellOlder, older),
   ];
 }
 
@@ -985,39 +1006,38 @@ const _kMonths = [
   'ديسمبر',
 ];
 
-String _formatWhen(DateTime created, DateTime now) {
+String _formatWhen(
+  DateTime created,
+  DateTime now,
+  AppLocalizations l10n,
+  String languageCode,
+) {
   CairoClock.ensureInitialized();
   if (CairoClock.isSameCairoCalendarDay(created, now)) {
-    return _relative(now.difference(created));
+    return _relative(now.difference(created), l10n);
   }
   final cairo = CairoClock.toCairo(created);
-  final clock = _clock(cairo.hour, cairo.minute);
-  if (_isCairoYesterday(created, now)) return 'أمس · $clock';
-  return '${cairo.day} ${_kMonths[cairo.month - 1]} · $clock';
+  final clock = _clock(cairo.hour, cairo.minute, l10n);
+  if (_isCairoYesterday(created, now)) return '${l10n.yesterday} · $clock';
+  final month = languageCode == 'ar'
+      ? _kMonths[cairo.month - 1]
+      : DateFormat.MMMM('en').format(cairo);
+  return '${cairo.day} $month · $clock';
 }
 
-String _relative(Duration difference) {
-  if (difference.inMinutes < 1) return 'الآن';
+String _relative(Duration difference, AppLocalizations l10n) {
+  if (difference.inMinutes < 1) return l10n.justNow;
   final minutes = difference.inMinutes;
-  if (minutes < 60)
-    return 'منذ ${_count(minutes, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة')}';
-  final hours = difference.inHours;
-  return 'منذ ${_count(hours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة')}';
+  if (minutes < 60) return l10n.hrShellMinutesAgo(minutes);
+  return l10n.hrShellHoursAgo(difference.inHours);
 }
 
-String _count(int n, String one, String two, String few, String many) {
-  if (n == 1) return one;
-  if (n == 2) return two;
-  if (n >= 3 && n <= 10) return '$n $few';
-  return '$n $many';
-}
-
-String _clock(int hour24, int minute) {
+String _clock(int hour24, int minute, AppLocalizations l10n) {
   final isPm = hour24 >= 12;
   var hour = hour24 % 12;
   if (hour == 0) hour = 12;
   final mm = minute.toString().padLeft(2, '0');
-  return '$hour:$mm ${isPm ? 'م' : 'ص'}';
+  return '$hour:$mm ${isPm ? l10n.hrShellTimePm : l10n.hrShellTimeAm}';
 }
 
 enum _IconKind {

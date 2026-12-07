@@ -675,7 +675,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'إرفاق إيصال / مستند المخالفة',
+                  AppLocalizations.of(context)!.penAttachReceipt,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -686,8 +686,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                     child: Icon(Icons.camera_alt_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer),
                   ),
-                  title: const Text('التقاط صورة بالكاميرا'),
-                  subtitle: const Text('تصوير الإيصال أو الواقعة مباشرة'),
+                  title: Text(AppLocalizations.of(context)!.penTakePhoto),
+                  subtitle: Text(AppLocalizations.of(context)!.penTakePhotoSubtitle),
                   onTap: () async {
                     Navigator.pop(ctx);
                     final photo = await _picker.pickImage(source: ImageSource.camera);
@@ -704,8 +704,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
                     child: Icon(Icons.photo_library_rounded, color: Theme.of(context).colorScheme.onSecondaryContainer),
                   ),
-                  title: const Text('اختيار من المعرض'),
-                  subtitle: const Text('تحديد صورة أو إيصال محفوظ بالجهاز'),
+                  title: Text(AppLocalizations.of(context)!.taskImageFromGallery),
+                  subtitle: Text(AppLocalizations.of(context)!.penGallerySubtitle),
                   onTap: () async {
                     Navigator.pop(ctx);
                     final images = await _picker.pickMultiImage();
@@ -753,12 +753,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   void _submitForm() {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCompanyId == null || _selectedCompanyId!.isEmpty) {
-      showTashilSnackBar(context, 'الرجاء اختيار الشركة المستهدفة');
+      showTashilSnackBar(context, AppLocalizations.of(context)!.penSelectCompanyError);
       return;
     }
 
     if (_selectedBranchId == null || _selectedBranchId!.isEmpty) {
-      showTashilSnackBar(context, 'الرجاء اختيار الفرع الذي حدثت به الواقعة');
+      showTashilSnackBar(context, AppLocalizations.of(context)!.penSelectBranchError);
       return;
     }
 
@@ -767,7 +767,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         : _titleController.text.trim();
 
     if (rawTitle.isEmpty) {
-      showTashilSnackBar(context, 'الرجاء اختيار المخالفة من اللائحة الرسمية');
+      showTashilSnackBar(context, AppLocalizations.of(context)!.penSelectViolationError);
       return;
     }
 
@@ -866,7 +866,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _isEditMode ? 'تعديل بيانات ومستندات الغرامة' : 'تسجيل غرامة ومخالفة جديدة',
+          _isEditMode ? AppLocalizations.of(context)!.penEditPenalty : AppLocalizations.of(context)!.penNewPenaltyTitle,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
@@ -889,7 +889,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                 children: [
                   // 1. Target Company Selector with Search
                   Text(
-                    'الشركة المستهدفة بالشأن',
+                    AppLocalizations.of(context)!.penTargetCompany,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -928,7 +928,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    _selectedCompanyName ?? 'اختر الشركة...',
+                                    _selectedCompanyName ?? AppLocalizations.of(context)!.penChooseCompanyHint,
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       fontWeight: FontWeight.w600,
                                       color: _selectedCompanyName != null
@@ -958,7 +958,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        'بحث',
+                                        AppLocalizations.of(context)!.search,
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: colorScheme.onPrimaryContainer,
@@ -977,7 +977,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   // 1.b Target Delegate Selector (Optional)
                   if (_selectedCompanyId != null) ...[
                     Text(
-                      'المندوب المستهدف بالشركة (اختياري)',
+                      AppLocalizations.of(context)!.penTargetDelegate,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -997,7 +997,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                 : null,
                             isExpanded: true,
                             decoration: InputDecoration(
-                              hintText: 'بدون تحديد مندوب (على الشركة فقط)',
+                              hintText: AppLocalizations.of(context)!.penNoDelegateHint,
                               prefixIcon: const Icon(Icons.person_pin_rounded),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -1008,11 +1008,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                               ),
                             ),
                             items: [
-                              const DropdownMenuItem<String?>(
+                              DropdownMenuItem<String?>(
                                 value: null,
                                 child: Text(
-                                  'بدون تحديد مندوب (تطبيق المخالفة على الشركة بالكامل)',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                  AppLocalizations.of(context)!.penNoDelegateOption,
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
                                 ),
                               ),
                               ..._companyDelegates.map((d) {
@@ -1044,7 +1044,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   Row(
                     children: [
                       Text(
-                        'الفرع الذي حدثت به الواقعة',
+                        AppLocalizations.of(context)!.penIncidentBranch,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -1058,7 +1058,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'قطاعك المثبت 📌',
+                            AppLocalizations.of(context)!.penYourPinnedBranches,
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.bold,
@@ -1124,7 +1124,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                               : null,
                           isExpanded: true,
                           decoration: InputDecoration(
-                            hintText: 'اختر الفرع...',
+                            hintText: AppLocalizations.of(context)!.penChooseBranchHint,
                             prefixIcon: const Icon(Icons.storefront_rounded),
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14,
@@ -1168,7 +1168,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                             });
                           },
                           validator: (val) =>
-                              (val == null || val.isEmpty) ? 'الرجاء اختيار الفرع' : null,
+                              (val == null || val.isEmpty) ? AppLocalizations.of(context)!.penChooseBranchError : null,
                         ),
                   const SizedBox(height: 20),
 
@@ -1191,7 +1191,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                 color: colorScheme.primary, size: 20),
                             const SizedBox(width: 8),
                             Text(
-                              'اختيار المخالفة من اللائحة الرسمية',
+                              AppLocalizations.of(context)!.penChooseViolation,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.primary,
@@ -1211,7 +1211,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                           isExpanded: true,
                           decoration: InputDecoration(
                             hintText:
-                                'اختر المخالفة حسب اللائحة (1 - ${_availableViolations.length})...',
+                                AppLocalizations.of(context)!.penChooseViolationHint(_availableViolations.length),
                             fillColor: colorScheme.surface,
                             filled: true,
                             contentPadding: const EdgeInsets.symmetric(
@@ -1233,7 +1233,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                   ],
                                   Expanded(
                                     child: Text(
-                                      '${v.id}. ${v.title}${v.isConfidential ? " [سرية ومقيدة]" : ""}',
+                                      '${v.id}. ${v.title}${v.isConfidential ? " [${AppLocalizations.of(context)!.confidential}]" : ""}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -1269,7 +1269,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    '🔒 هذه الغرامة محددة كغرامة سرية ومقيدة (مرئية فقط لـ 4 أدوار: السوبر أدمن، الدعم الفني، مشرف الشركة، والمندوب المعني).',
+                                    AppLocalizations.of(context)!.penConfidentialNotice,
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
@@ -1290,9 +1290,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                               children: [
                                 Icon(Icons.lock_rounded, size: 18, color: colorScheme.tertiary),
                                 const SizedBox(width: 6),
-                                const Text(
-                                  'تقييد الغرامة كسرية ومحصورة لـ 4 أدوار',
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                Text(
+                                  AppLocalizations.of(context)!.penRestrictConfidential,
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                                 ),
                               ],
                             ),
@@ -1313,7 +1313,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
                   // 3. Repeated Violation Selector (طبيعة المخالفة)
                   Text(
-                    'طبيعة وقوع المخالفة',
+                    AppLocalizations.of(context)!.penOccurrence,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -1323,12 +1323,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     children: [
                       Expanded(
                         child: ChoiceChip(
-                          label: const Center(
+                          label: Center(
                             child: Padding(
-                              padding: EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Text(
-                                'المرة الأولى (أول واقعة)',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                                AppLocalizations.of(context)!.penFirstOccurrence,
+                                style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -1349,12 +1349,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: ChoiceChip(
-                          label: const Center(
+                          label: Center(
                             child: Padding(
-                              padding: EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Text(
-                                'مخالفة مكررة (المرة الثانية)',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                                AppLocalizations.of(context)!.penRepeatOccurrence,
+                                style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -1405,7 +1405,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
                   // 4. Fine Amount
                   Text(
-                    'قيمة الغرامة المستحقة',
+                    AppLocalizations.of(context)!.penFineAmount,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -1419,7 +1419,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     decoration: InputDecoration(
                       hintText: '0.00',
                       prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      suffixText: 'ج.م (محدد باللائحة)',
+                      suffixText: AppLocalizations.of(context)!.penEgpBySchedule,
                       filled: true,
                       fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
                       contentPadding: const EdgeInsets.symmetric(
@@ -1432,9 +1432,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
-                        return 'الرجاء اختيار المخالفة لتحديد المبلغ';
+                        return AppLocalizations.of(context)!.penChooseViolationForAmount;
                       }
-                      if (double.tryParse(val) == null) return 'مبلغ غير صحيح';
+                      if (double.tryParse(val) == null) return AppLocalizations.of(context)!.penInvalidAmount;
                       return null;
                     },
                   ),
@@ -1442,7 +1442,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
                   // 5. Incident Description
                   Text(
-                    'تفاصيل الواقعة',
+                    AppLocalizations.of(context)!.penIncidentDetails,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -1463,7 +1463,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       ),
                     ),
                     validator: (val) => val == null || val.trim().isEmpty
-                        ? 'الرجاء ادخل تفاصيل الواقعة'
+                        ? AppLocalizations.of(context)!.penEnterIncidentDetails
                         : null,
                   ),
                   const SizedBox(height: 20),
@@ -1472,7 +1472,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   Row(
                     children: [
                       Text(
-                        'المستندات والأدلة المرفقة',
+                        AppLocalizations.of(context)!.penEvidence,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -1481,7 +1481,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       OutlinedButton.icon(
                         onPressed: _pickFiles,
                         icon: const Icon(Icons.attach_file_rounded, size: 18),
-                        label: const Text('إضافة ملفات'),
+                        label: Text(AppLocalizations.of(context)!.penAddFiles),
                         style: OutlinedButton.styleFrom(
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -1495,7 +1495,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   // Existing Files (In Edit Mode)
                   if (_existingEvidenceFiles.isNotEmpty) ...[
                     Text(
-                      'المستندات الحالية المحفوظة (${_existingEvidenceFiles.length}):',
+                      AppLocalizations.of(context)!.penExistingDocs(_existingEvidenceFiles.length),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -1534,7 +1534,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                       imageUrl: ev.fileUrl,
                                       title: _titleController.text.isNotEmpty
                                           ? _titleController.text
-                                          : 'معاينة المستند',
+                                          : AppLocalizations.of(context)!.penDocPreview,
                                       fileName: ev.fileName,
                                     );
                                   }
@@ -1604,7 +1604,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   if (_attachedFiles.isNotEmpty) ...[
                     if (_existingEvidenceFiles.isNotEmpty)
                       Text(
-                        'الملفات الجديدة المضافة حديثاً (${_attachedFiles.length}):',
+                        AppLocalizations.of(context)!.penNewFiles(_attachedFiles.length),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -1690,7 +1690,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
                   if (_existingEvidenceFiles.isEmpty && _attachedFiles.isEmpty)
                     Text(
-                      'لم يتم إرفاق أي صور أو مستندات حتى الآن',
+                      AppLocalizations.of(context)!.penNoFilesYet,
                       style: TextStyle(
                         color: colorScheme.onSurfaceVariant,
                         fontSize: 13,
@@ -1731,8 +1731,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                     const SizedBox(width: 12),
                                     Text(
                                       _isEditMode
-                                          ? 'جاري حفظ التعديلات والمستندات...'
-                                          : 'جاري تسجيل الغرامة...',
+                                          ? AppLocalizations.of(context)!.penSavingChanges
+                                          : AppLocalizations.of(context)!.penRecording,
                                       style: theme.textTheme.titleMedium?.copyWith(
                                         color: colorScheme.onPrimary,
                                         fontWeight: FontWeight.bold,
@@ -1754,8 +1754,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                       const SizedBox(width: 10),
                                       Text(
                                         _isEditMode
-                                            ? 'حفظ التعديلات والمستندات'
-                                            : 'تسجيل وإصدار الغرامة',
+                                            ? AppLocalizations.of(context)!.penSaveChanges
+                                            : AppLocalizations.of(context)!.penRecordAndIssue,
                                         style: theme.textTheme.titleMedium
                                             ?.copyWith(
                                           color: colorScheme.onPrimary,
@@ -1853,7 +1853,7 @@ class _CompanySearchBottomSheetState
           Row(
             children: [
               Text(
-                'اختر الشركة المستهدفة (${widget.companies.length})',
+                AppLocalizations.of(context)!.penChooseCompanyCount(widget.companies.length),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -1870,7 +1870,7 @@ class _CompanySearchBottomSheetState
             controller: _searchController,
             autofocus: true,
             decoration: InputDecoration(
-              hintText: 'ابحث باسم الشركة...',
+              hintText: AppLocalizations.of(context)!.penSearchCompanyHint,
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _searchController.text.isNotEmpty
                   ? IconButton(
@@ -1898,7 +1898,7 @@ class _CompanySearchBottomSheetState
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'لم يتم العثور على أي شركة بهذا الاسم',
+                          AppLocalizations.of(context)!.penNoCompanyFound,
                           style: TextStyle(color: colorScheme.onSurfaceVariant),
                         ),
                       ],

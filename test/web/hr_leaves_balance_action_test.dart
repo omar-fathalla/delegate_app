@@ -1,4 +1,6 @@
 import 'package:dartz/dartz.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,7 +90,7 @@ void main() {
       screen = HrWebHeaderBridgeScope(bridge: bridge, child: screen);
     }
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         home: Directionality(textDirection: TextDirection.rtl, child: screen),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_adjust
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_attendance_tab.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// شاشة مستقلة لعرض ومتابعة سجل الحضور والانصراف
 /// (تُستخدم عند فتح السجل من قائمة المشرف أو الأدمن دون استبدال شريط التنقل السفلي)
@@ -26,7 +27,7 @@ class _HRAttendanceScreenState extends State<HRAttendanceScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isArabic = Directionality.of(context) == TextDirection.rtl;
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -48,7 +49,7 @@ class _HRAttendanceScreenState extends State<HRAttendanceScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    isArabic ? 'سجل الحضور والانصراف' : 'Attendance & Departure',
+                    l10n.hrAttScreenTitle,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -71,9 +72,7 @@ class _HRAttendanceScreenState extends State<HRAttendanceScreen> {
                   padding: const EdgeInsetsDirectional.only(end: 8),
                   child: IconButton(
                     icon: const Icon(Icons.history_edu_rounded),
-                    tooltip: isArabic
-                        ? 'سجل تعديلات الحضور والانصراف'
-                        : 'Attendance Adjustments Log',
+                    tooltip: l10n.hrAttAdjustmentsLogTooltip,
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(

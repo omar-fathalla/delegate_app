@@ -6,6 +6,7 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 
 /// بيانات عنصر في قائمة "المزيد" لمسؤولي الموارد البشرية والمشرفين
@@ -45,8 +46,11 @@ class HRMoreBottomSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
+    final l10n = AppLocalizations.of(context)!;
 
-    final items = WebRuntimePolicy.isWeb ? _webItems() : _mobileItems();
+    final items = WebRuntimePolicy.isWeb
+        ? _webItems(l10n)
+        : _mobileItems(l10n);
 
     return Container(
       decoration: BoxDecoration(
@@ -109,7 +113,7 @@ class HRMoreBottomSheet extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'المزيد من الأقسام والخدمات',
+                            l10n.hrShellMoreTitle,
                             style: textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: colorScheme.onSurface,
@@ -117,7 +121,7 @@ class HRMoreBottomSheet extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'اختر القسم المطلوب للمتابعة وإدارة العمليات',
+                            l10n.hrShellMoreSubtitle,
                             style: textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -127,7 +131,7 @@ class HRMoreBottomSheet extends StatelessWidget {
                     ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded),
-                      tooltip: 'إغلاق',
+                      tooltip: l10n.closeAction,
                       style: IconButton.styleFrom(
                         backgroundColor: colorScheme.surfaceContainerHigh,
                         foregroundColor: colorScheme.onSurfaceVariant,
@@ -179,46 +183,46 @@ class HRMoreBottomSheet extends StatelessWidget {
     );
   }
 
-  List<HRMoreItemData> _mobileItems() => const [
+  List<HRMoreItemData> _mobileItems(AppLocalizations l10n) => [
     HRMoreItemData(
       index: 4,
-      title: 'مسير الرواتب والعمولات',
-      subtitle: 'كشوف الحسابات الشهرية والبدلات والسلف والمكافآت',
+      title: l10n.hrShellPayrollTitle,
+      subtitle: l10n.hrShellMorePayrollSubtitle,
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet_rounded,
     ),
     HRMoreItemData(
       index: 2,
-      title: 'طلبات فك وربط الأجهزة',
-      subtitle: 'اعتماد ومراجعة طلبات تغيير الهواتف المقيدة للمناديب',
+      title: l10n.hrShellDevicesTitle,
+      subtitle: l10n.hrShellMoreDevicesSubtitle,
       icon: Icons.phonelink_lock_outlined,
       selectedIcon: Icons.phonelink_lock_rounded,
       badgeCollection: 'device_unbind_requests',
     ),
     HRMoreItemData(
       index: 5,
-      title: 'تدقيق الأمان ومكافحة الاحتيال',
-      subtitle: 'رصد محاولات التلاعب بالموقع الجغرافي والروت والمحاكاة',
+      title: l10n.hrShellFraudTitle,
+      subtitle: l10n.hrShellMoreFraudSubtitle,
       icon: Icons.security_outlined,
       selectedIcon: Icons.security_rounded,
     ),
     HRMoreItemData(
       index: 6,
-      title: 'الصور والزيارات الميدانية',
-      subtitle: 'معرض صور إثبات الحضور والزيارات وتوثيق الفروع',
+      title: l10n.hrShellPhotosTitle,
+      subtitle: l10n.hrShellMorePhotosSubtitle,
       icon: Icons.photo_library_outlined,
       selectedIcon: Icons.photo_library_rounded,
     ),
     HRMoreItemData(
       index: 8,
-      title: 'سجل تعديلات الحضور والانصراف',
-      subtitle: 'مراجعة وتدقيق التعديلات اليدوية المعتمدة على البصمات',
+      title: l10n.hrShellAdjustmentsTitle,
+      subtitle: l10n.hrShellMoreAdjustmentsSubtitle,
       icon: Icons.history_edu_outlined,
       selectedIcon: Icons.history_edu_rounded,
     ),
   ];
 
-  List<HRMoreItemData> _webItems() => [
+  List<HRMoreItemData> _webItems(AppLocalizations l10n) => [
     for (final item in hrShellItems(
       delegate: hrDelegate,
       isWeb: true,
@@ -226,8 +230,8 @@ class HRMoreBottomSheet extends StatelessWidget {
     ))
       HRMoreItemData(
         index: item.tabIndex!,
-        title: item.menuLabel(isWeb: true),
-        subtitle: item.subtitle,
+        title: item.localizedMenuLabel(l10n, isWeb: true),
+        subtitle: item.localizedSubtitle(l10n),
         icon: item.icon,
         selectedIcon: item.selectedIcon,
         badgeCollection: item.badgeCollection,

@@ -1,6 +1,8 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_penalty_sheet.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -104,7 +106,7 @@ void main() {
 
   testWidgets('a refusal shows inside the sheet (TAS-432)', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         home: Scaffold(
           body: SupervisorPenaltySheet(
             delegate: _d(),
@@ -136,7 +138,7 @@ void main() {
   ) async {
     Map<String, dynamic>? sent;
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         home: Scaffold(
           body: SupervisorPenaltySheet(
             delegate: _d(),
@@ -186,7 +188,7 @@ void main() {
     final sent = <Map<String, dynamic>>[];
     var fail = true;
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         home: Scaffold(
           body: SupervisorPenaltySheet(
             delegate: _d(),
@@ -237,7 +239,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         home: Scaffold(
           body: SupervisorPenaltySheet(
             delegate: _d(),
@@ -267,6 +269,7 @@ void main() {
     String msg(String code, [String message = '']) =>
         supervisorPenaltyErrorMessage(
           FirebaseFunctionsException(code: code, message: message),
+          lookupAppLocalizations(const Locale('ar')),
         );
     expect(
       msg('permission-denied', 'إضافة الجزاء لمشرف الشركة بس.'),
@@ -325,7 +328,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         home: Scaffold(
           body: SupervisorPenaltySheet(
             delegate: _d(),

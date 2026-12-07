@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Web shell bridge between «الرئيسية» and the desktop header.
 ///
@@ -142,7 +143,7 @@ class _HrWebHeaderBellState extends State<HrWebHeaderBell> {
       child: IconButton(
         key: const ValueKey('hr_web_header_notifications'),
         focusNode: _focus,
-        tooltip: 'الإشعارات',
+        tooltip: AppLocalizations.of(context)?.notifications ?? 'الإشعارات',
         onPressed: widget.onPressed,
         icon: Icon(
           Symbols.notifications_rounded,

@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen.dart';
-import 'package:delegate_app/features/admin/presentation/widgets/company_exclusive_card_intro.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Tabular figures so times and counts do not shift while they update.
 const List<FontFeature> kHrTabularFigures = [FontFeature.tabularFigures()];
@@ -353,11 +353,14 @@ class HrHomeChainsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // Nullable: the card is also pumped without app localizations (tests);
+    // the Arabic text is the fallback.
+    final l10n = AppLocalizations.of(context);
     final addChain = onAddChain;
     return HrSideCard(
       key: const ValueKey('hr_home_chains_card'),
       icon: Icons.storefront_rounded,
-      title: kHrHomeChainsTitle,
+      title: l10n?.hrShellChainsTitle ?? kHrHomeChainsTitle,
       trailing: addChain == null || chains.isEmpty
                 ? null
                 : TextButton.icon(
@@ -368,7 +371,7 @@ class HrHomeChainsCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('إضافة سلسلة'),
+                    label: Text(l10n?.hrShellAddChain ?? 'إضافة سلسلة'),
                   ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -412,7 +415,8 @@ class HrHomeChainsCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'طلبات قيد المراجعة (${pendingRequests.length})',
+                        l10n?.hrShellPendingRequests(pendingRequests.length) ??
+                            'طلبات قيد المراجعة (${pendingRequests.length})',
                         style: TextStyle(
                           fontSize: HrFont.body,
                           fontWeight: FontWeight.w600,
@@ -428,7 +432,7 @@ class HrHomeChainsCard extends StatelessWidget {
                           minimumSize: const Size(0, 40),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
-                        child: const Text('عرض الكل'),
+                        child: Text(l10n?.showAll ?? 'عرض الكل'),
                       ),
                   ],
                 ),
@@ -462,7 +466,10 @@ class HrHomeChainsCard extends StatelessWidget {
                   ),
                 if (pendingRequests.length > kHrHomePendingChainsShown)
                   Text(
-                    '+${pendingRequests.length - kHrHomePendingChainsShown} طلبات أخرى',
+                    l10n?.hrShellMoreRequests(
+                          pendingRequests.length - kHrHomePendingChainsShown,
+                        ) ??
+                        '+${pendingRequests.length - kHrHomePendingChainsShown} طلبات أخرى',
                     style: TextStyle(
                       fontSize: HrFont.labelMedium,
                       color: cs.onSurfaceVariant,
@@ -485,8 +492,9 @@ class _ChainsEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
     final text = Text(
-      'لا توجد سلاسل مرتبطة بمناديبك بعد',
+      l10n?.hrShellNoChainsYet ?? 'لا توجد سلاسل مرتبطة بمناديبك بعد',
       style: TextStyle(fontSize: HrFont.body, color: cs.onSurfaceVariant),
     );
     if (onAddChain == null) return text;
@@ -501,7 +509,7 @@ class _ChainsEmptyState extends StatelessWidget {
             key: HrHomeChainsCard.addFirstChainKey,
             onPressed: onAddChain,
             icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('أضف أول سلسلة'),
+            label: Text(l10n?.hrShellAddFirstChain ?? 'أضف أول سلسلة'),
           ),
         ],
       ),
@@ -614,10 +622,11 @@ class HrHomeFeatureCard extends StatelessWidget {
       fontSize: HrFont.body,
       fontWeight: FontWeight.w700,
     );
+    final l10n = AppLocalizations.of(context)!;
     return HrSideCard(
       key: const ValueKey('hr_home_feature_card'),
       icon: Icons.hub_rounded,
-      title: CompanyExclusiveCardIntro.badgeAr,
+      title: l10n.hrShellExclusiveBadge,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -639,7 +648,7 @@ class HrHomeFeatureCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    CompanyExclusiveCardIntro.freeUntilAr,
+                    l10n.hrShellExclusiveFreeUntil,
                     style: TextStyle(
                       fontSize: HrFont.labelMedium,
                       fontWeight: FontWeight.w700,
@@ -653,7 +662,7 @@ class HrHomeFeatureCard extends StatelessWidget {
             const SizedBox(height: 12),
           ],
           Text(
-            CompanyExclusiveCardIntro.titleAr,
+            l10n.hrShellExclusiveTitle,
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
               height: 1.35,
@@ -664,8 +673,8 @@ class HrHomeFeatureCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             isFreePromotion
-                ? CompanyExclusiveCardIntro.bodyFreeAr
-                : CompanyExclusiveCardIntro.bodyAr,
+                ? l10n.hrShellExclusiveBodyFree
+                : l10n.hrShellExclusiveBody,
             style: TextStyle(
               fontSize: HrFont.body,
               height: 1.55,
@@ -682,7 +691,7 @@ class HrHomeFeatureCard extends StatelessWidget {
                 key: const ValueKey('hr_home_add_delegate'),
                 onPressed: onAddDelegate,
                 icon: const Icon(Icons.person_add_alt_1_rounded),
-                label: const Text('إضافة مندوب'),
+                label: Text(l10n.addDelegate),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(48, 48),
                   shape: const StadiumBorder(),
@@ -694,7 +703,7 @@ class HrHomeFeatureCard extends StatelessWidget {
                 key: const ValueKey('hr_home_how_to_link'),
                 onPressed: onHowToLink,
                 icon: const Icon(Icons.info_outline_rounded),
-                label: const Text('كيفية الربط'),
+                label: Text(l10n.hrShellHowToLink),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(48, 48),
                   shape: const StadiumBorder(),
@@ -731,7 +740,7 @@ class HrHomeDutiesCard extends StatelessWidget {
     return HrSideCard(
       key: const ValueKey('hr_home_duties_card'),
       icon: Icons.checklist_rounded,
-      title: 'دليل المهام والمسؤوليات',
+      title: AppLocalizations.of(context)!.hrShellDutiesGuide,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -10,6 +10,7 @@ import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_attendance_tab.dart';
 import 'package:delegate_app/web/hr_system/hr_home_side_cards_web.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// M3 window size classes used by the overview.
 enum HrWindowClass { compact, medium, expanded }
@@ -27,10 +28,13 @@ enum HrAttendanceCardState { loading, error, empty, data }
 const int kHrTableRowsPerPage = 10;
 const int kHrListPreviewRows = 6;
 
-String hrFormatTime(DateTime t) {
+/// 12-hour clock with the app-language AM/PM mark (Arabic without [l10n]).
+String hrFormatTime(DateTime t, [AppLocalizations? l10n]) {
   final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
   final m = t.minute.toString().padLeft(2, '0');
-  return '$h:$m ${t.hour < 12 ? 'ص' : 'م'}';
+  final am = l10n?.hrShellTimeAm ?? 'ص';
+  final pm = l10n?.hrShellTimePm ?? 'م';
+  return '$h:$m ${t.hour < 12 ? am : pm}';
 }
 
 String hrFormatDuration(Duration d) {
@@ -212,7 +216,7 @@ class HrHomeAttendanceCard extends StatelessWidget {
         children: [
           HrCardTitle(
             icon: Icons.how_to_reg_rounded,
-            text: 'حضور اليوم',
+            text: AppLocalizations.of(context)!.hrShellTodayAttendance,
             fontSize: _compact ? 19 : 22,
             trailing: TextButton.icon(
               key: const ValueKey('hr_home_attendance_log_link'),
@@ -223,9 +227,12 @@ class HrHomeAttendanceCard extends StatelessWidget {
                 iconAlignment: IconAlignment.end,
               ).copyWith(overlayColor: hrStateLayer(cs.primary)),
               icon: forwardIcon,
-              label: const Text(
-                'كل سجل الحضور',
-                style: TextStyle(fontSize: HrFont.body, fontWeight: FontWeight.w600),
+              label: Text(
+                AppLocalizations.of(context)!.hrShellFullAttendanceLog,
+                style: const TextStyle(
+                  fontSize: HrFont.body,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -331,7 +338,7 @@ class _StatsRow extends StatelessWidget {
               key: const ValueKey('hr_home_stat_total'),
               compact: compact,
               icon: Icons.groups_rounded,
-              label: 'إجمالي المناديب',
+              label: AppLocalizations.of(context)!.totalDelegates,
               value: known ? '${summary.total}' : '—',
             ),
           ),
@@ -341,9 +348,9 @@ class _StatsRow extends StatelessWidget {
               key: const ValueKey('hr_home_stat_present'),
               compact: compact,
               icon: Icons.how_to_reg_rounded,
-              label: 'حضروا',
+              label: AppLocalizations.of(context)!.hrShellAttended,
               value: known ? '${summary.attended}' : '—',
-              suffix: known ? 'من ${summary.total}' : null,
+              suffix: known ? AppLocalizations.of(context)!.hrShellOfTotal(summary.total) : null,
               footer: Row(
                 children: [
                   Expanded(
@@ -379,8 +386,8 @@ class _StatsRow extends StatelessWidget {
                   ? Icons.hourglass_empty_rounded
                   : Icons.person_off_outlined,
               label: state == HrAttendanceCardState.empty
-                  ? 'لم يسجلوا بعد'
-                  : 'غائبون',
+                  ? AppLocalizations.of(context)!.hrShellNotCheckedInYet
+                  : AppLocalizations.of(context)!.hrShellAbsent,
               value: known ? '${summary.absent.length}' : '—',
               onTap:
                   state == HrAttendanceCardState.data &&
@@ -529,10 +536,21 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final chips = <Widget>[
-      _chip(context, HrPresenceFilter.all, 'الكل', summary.attended),
-      _chip(context, HrPresenceFilter.present, 'لم ينصرف بعد', summary.present),
-      _chip(context, HrPresenceFilter.departed, 'انصرف', summary.departed),
+      _chip(context, HrPresenceFilter.all, l10n.all, summary.attended),
+      _chip(
+        context,
+        HrPresenceFilter.present,
+        l10n.hrShellStillCheckedIn,
+        summary.present,
+      ),
+      _chip(
+        context,
+        HrPresenceFilter.departed,
+        l10n.hrShellCheckedOut,
+        summary.departed,
+      ),
       _ChainFilterChip(
         enabled: enabled,
         chains: chains,
@@ -624,7 +642,7 @@ class _ChainFilterChip extends StatelessWidget {
     return PopupMenuButton<String>(
       key: const ValueKey('hr_home_filter_chain'),
       enabled: enabled && chains.isNotEmpty,
-      tooltip: 'فلترة حسب السلسلة',
+      tooltip: AppLocalizations.of(context)!.hrShellFilterByChain,
       color: cs.surfaceContainerHigh,
       elevation: 3,
       position: PopupMenuPosition.under,
@@ -634,7 +652,13 @@ class _ChainFilterChip extends StatelessWidget {
       ),
       onSelected: (v) => onChanged(v == _all ? null : v),
       itemBuilder: (context) => [
-        _item(context, _all, 'كل السلاسل', null, selected == null),
+        _item(
+          context,
+          _all,
+          AppLocalizations.of(context)!.allChains,
+          null,
+          selected == null,
+        ),
         for (final c in chains) _item(context, c, c, c, selected == c),
       ],
       child: Container(
@@ -657,7 +681,7 @@ class _ChainFilterChip extends StatelessWidget {
                 Icon(Icons.storefront_outlined, size: 18, color: fg),
               const SizedBox(width: 6),
               Text(
-                selected ?? 'السلسلة',
+                selected ?? AppLocalizations.of(context)!.attChainLabel,
                 style: TextStyle(
                   fontSize: HrFont.body,
                   fontWeight: FontWeight.w600,
@@ -739,7 +763,7 @@ class _SearchField extends StatelessWidget {
           isDense: true,
           filled: true,
           fillColor: cs.surfaceContainerLowest,
-          hintText: 'ابحث بالاسم أو الكود',
+          hintText: AppLocalizations.of(context)!.hrShellSearchNameOrCode,
           hintStyle: TextStyle(
             fontSize: HrFont.body,
             fontWeight: FontWeight.normal,
@@ -749,7 +773,7 @@ class _SearchField extends StatelessWidget {
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(
-                  tooltip: 'مسح البحث',
+                  tooltip: AppLocalizations.of(context)!.hrShellClearSearch,
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () {
                     controller.clear();
@@ -812,7 +836,7 @@ class _StillHere extends StatelessWidget {
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            'لم ينصرف بعد',
+            AppLocalizations.of(context)!.hrShellStillCheckedIn,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -950,6 +974,7 @@ class _AttendanceTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final pages = (rows.length / kHrTableRowsPerPage).ceil();
     final current = page.clamp(0, pages - 1);
     final start = current * kHrTableRowsPerPage;
@@ -982,11 +1007,11 @@ class _AttendanceTable extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             color: cs.surfaceContainer,
             child: cells([
-              Text('المندوب', style: headerStyle),
-              Text('السلسلة والفرع', style: headerStyle),
-              Text('الدخول', style: headerStyle),
-              Text('الخروج', style: headerStyle),
-              Text('المدة', style: headerStyle),
+              Text(l10n.delegateField, style: headerStyle),
+              Text(l10n.hrShellChainAndBranch, style: headerStyle),
+              Text(l10n.attCheckInLabel, style: headerStyle),
+              Text(l10n.attCheckOutLabel, style: headerStyle),
+              Text(l10n.attDurationLabel, style: headerStyle),
             ]),
           ),
           for (var i = start; i < end; i++) ...[
@@ -1012,7 +1037,7 @@ class _AttendanceTable extends StatelessWidget {
                     chain: hrRecordChain(rows[i], branches),
                     branch: hrBranchLabel(rows[i].branchName),
                   ),
-                  _TimeText(hrFormatTime(rows[i].checkInTime!)),
+                  _TimeText(hrFormatTime(rows[i].checkInTime!, l10n)),
                   rows[i].isPresent
                       ? const Align(
                           alignment: AlignmentDirectional.centerStart,
@@ -1021,7 +1046,7 @@ class _AttendanceTable extends StatelessWidget {
                       : _TimeText(
                           rows[i].checkOutTime == null
                               ? '—'
-                              : hrFormatTime(rows[i].checkOutTime!),
+                              : hrFormatTime(rows[i].checkOutTime!, l10n),
                         ),
                   _TimeText(
                     _rowDuration(rows[i], now) == null
@@ -1088,13 +1113,13 @@ class _Pagination extends StatelessWidget {
         children: [
           IconButton(
             key: const ValueKey('hr_home_page_prev'),
-            tooltip: 'الصفحة السابقة',
+            tooltip: AppLocalizations.of(context)!.hrShellPreviousPage,
             onPressed: page > 0 ? () => onPageChanged(page - 1) : null,
             icon: prevIcon,
           ),
           const SizedBox(width: 4),
           Text(
-            '${start + 1}–$end من $total',
+            AppLocalizations.of(context)!.hrShellPageRange(start + 1, end, total),
             key: const ValueKey('hr_home_page_label'),
             style: TextStyle(
               fontSize: HrFont.body,
@@ -1105,7 +1130,7 @@ class _Pagination extends StatelessWidget {
           const SizedBox(width: 4),
           IconButton(
             key: const ValueKey('hr_home_page_next'),
-            tooltip: 'الصفحة التالية',
+            tooltip: AppLocalizations.of(context)!.hrShellNextPage,
             onPressed: page < pages - 1 ? () => onPageChanged(page + 1) : null,
             icon: nextIcon,
           ),
@@ -1177,7 +1202,9 @@ class _AttendanceList extends StatelessWidget {
                 shape: const StadiumBorder(),
               ),
               child: Text(
-                showAll ? 'عرض أقل' : 'عرض كل الحاضرين (${rows.length})',
+                showAll
+                    ? AppLocalizations.of(context)!.hrShellShowLess
+                    : AppLocalizations.of(context)!.hrShellShowAllPresent(rows.length),
                 style: const TextStyle(
                   fontSize: HrFont.body,
                   fontWeight: FontWeight.w600,
@@ -1208,6 +1235,7 @@ class _ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final duration = _rowDuration(record, now);
     return InkWell(
       key: ValueKey('hr_home_row_${record.delegate.uid}'),
@@ -1229,8 +1257,9 @@ class _ListRow extends StatelessWidget {
               children: [
                 _TimeText(
                   record.isPresent || record.checkOutTime == null
-                      ? hrFormatTime(record.checkInTime!)
-                      : '${hrFormatTime(record.checkInTime!)} – ${hrFormatTime(record.checkOutTime!)}',
+                      ? hrFormatTime(record.checkInTime!, l10n)
+                      : '${hrFormatTime(record.checkInTime!, l10n)} – '
+                            '${hrFormatTime(record.checkOutTime!, l10n)}',
                 ),
                 const SizedBox(height: 2),
                 if (record.isPresent)
@@ -1338,7 +1367,7 @@ class _EmptyPanel extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'لم يسجّل أحد حضوره اليوم بعد',
+            AppLocalizations.of(context)!.hrShellNoCheckInsToday,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: HrFont.titleMedium,
@@ -1351,7 +1380,7 @@ class _EmptyPanel extends StatelessWidget {
             key: const ValueKey('hr_home_open_delegates'),
             onPressed: onOpenDelegates,
             icon: const Icon(Icons.badge_rounded),
-            label: const Text('عرض المناديب'),
+            label: Text(AppLocalizations.of(context)!.hrShellViewDelegates),
             style: FilledButton.styleFrom(
               minimumSize: const Size(48, 48),
               shape: const StadiumBorder(),
@@ -1385,7 +1414,7 @@ class _ErrorPanel extends StatelessWidget {
           Icon(Icons.cloud_off_rounded, size: 44, color: cs.onErrorContainer),
           const SizedBox(height: 12),
           Text(
-            'تعذر تحميل حضور اليوم',
+            AppLocalizations.of(context)!.hrShellTodayAttendanceLoadFailed,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: HrFont.titleMedium,
@@ -1398,7 +1427,7 @@ class _ErrorPanel extends StatelessWidget {
             key: const ValueKey('hr_home_retry'),
             onPressed: onRetry,
             icon: const Icon(Icons.refresh_rounded),
-            label: const Text('إعادة المحاولة'),
+            label: Text(AppLocalizations.of(context)!.retry),
             style: FilledButton.styleFrom(
               backgroundColor: cs.error,
               foregroundColor: cs.onError,
@@ -1409,7 +1438,7 @@ class _ErrorPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'رمز الخطأ: ${hrAttendanceErrorCode(message)}',
+            AppLocalizations.of(context)!.hrShellErrorCode(hrAttendanceErrorCode(message)),
             key: const ValueKey('hr_home_error_code'),
             style: TextStyle(
               fontSize: HrFont.labelMedium,
@@ -1441,7 +1470,7 @@ class _NoMatches extends StatelessWidget {
           Icon(Icons.search_off_rounded, size: 36, color: cs.onSurfaceVariant),
           const SizedBox(height: 8),
           Text(
-            'لا توجد نتائج مطابقة للفلتر أو البحث',
+            AppLocalizations.of(context)!.hrShellNoFilterMatches,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: HrFont.titleMedium, color: cs.onSurfaceVariant),
           ),

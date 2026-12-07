@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
@@ -61,7 +62,7 @@ class PenaltyResponsePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!hasContent(penalty, currentDelegate)) return const SizedBox.shrink();
     final children = <Widget>[];
-    final note = _statusNote();
+    final note = _statusNote(context);
     if (note != null) children.add(_Note(text: note));
     if (isPenaltyDelegate(currentDelegate)) {
       children.addAll(_delegateActions(context));
@@ -84,26 +85,26 @@ class PenaltyResponsePanel extends StatelessWidget {
     );
   }
 
-  String? _statusNote() {
+  String? _statusNote(BuildContext context) {
     final reason = penalty.disputeReason ?? '';
     final decisionReason = penalty.disputeResolutionReason ?? '';
     final delegateView = isPenaltyDelegate(currentDelegate);
     if (penalty.status == PenaltyStatus.disputed) {
       return delegateView
-          ? 'اعترضت على الجزاء ده: $reason. مستنيين رد الإدارة، ومش هيتخصم لحد ما ترد.'
-          : 'المندوب اعترض على الجزاء: $reason';
+          ? AppLocalizations.of(context)!.penDisputeMine(reason)
+          : AppLocalizations.of(context)!.penDisputeOther(reason);
     }
     switch (penalty.disputeResolution) {
       case 'upheld':
         final month = penalty.deductionMonth;
         final monthText = month == null ? '' : ' (${Bidi.ltr(month)})';
         return delegateView
-            ? 'اعتراضك اترفض، السبب: $decisionReason. هيتخصم في مرتب شهر القرار$monthText.'
-            : 'الاعتراض اترفض: $decisionReason. هيتخصم في شهر القرار$monthText.';
+            ? AppLocalizations.of(context)!.penDisputeUpheldMine(decisionReason, monthText)
+            : AppLocalizations.of(context)!.penDisputeUpheldOther(decisionReason, monthText);
       case 'cancelled':
         return delegateView
-            ? 'اعتراضك اتقبل والجزاء اتلغى. السبب: $decisionReason'
-            : 'الاعتراض اتقبل والجزاء اتلغى: $decisionReason';
+            ? AppLocalizations.of(context)!.penDisputeCancelledMine(decisionReason)
+            : AppLocalizations.of(context)!.penDisputeCancelledOther(decisionReason);
     }
     return null;
   }
@@ -118,7 +119,7 @@ class PenaltyResponsePanel extends StatelessWidget {
     return [
       if (canDispute)
         Text(
-          'لو شايف إن الجزاء غلط تقدر تعترض لحد ${Bidi.ltr(DateFormat('yyyy/MM/dd HH:mm').format(until))}.',
+          AppLocalizations.of(context)!.penDisputeUntil(Bidi.ltr(DateFormat('yyyy/MM/dd HH:mm').format(until))),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -137,20 +138,20 @@ class PenaltyResponsePanel extends StatelessWidget {
                     ),
                   ),
               icon: const Icon(Icons.done_rounded),
-              label: const Text('اطلعت عليه'),
+              label: Text(AppLocalizations.of(context)!.penAcknowledge),
             ),
           if (canDispute)
             OutlinedButton.icon(
               key: const ValueKey('penalty-dispute'),
               onPressed: () => _askReason(
                 context,
-                title: 'اعتراض على الجزاء',
-                hint: 'اكتب ليه شايف إن الجزاء غلط',
-                confirm: 'ابعت الاعتراض',
+                title: AppLocalizations.of(context)!.penDisputeTitle,
+                hint: AppLocalizations.of(context)!.penDisputeHint,
+                confirm: AppLocalizations.of(context)!.penSendDispute,
                 action: PenaltyResponseAction.dispute,
               ),
               icon: const Icon(Icons.report_outlined),
-              label: const Text('اعتراض'),
+              label: Text(AppLocalizations.of(context)!.penDispute),
             ),
         ],
       ),
@@ -166,25 +167,25 @@ class PenaltyResponsePanel extends StatelessWidget {
           key: const ValueKey('penalty-uphold'),
           onPressed: () => _askReason(
             context,
-            title: 'الجزاء يفضل',
-            hint: 'سبب رفض الاعتراض (هيوصل للمندوب)',
-            confirm: 'رفض الاعتراض',
+            title: AppLocalizations.of(context)!.penUphold,
+            hint: AppLocalizations.of(context)!.penUpholdHint,
+            confirm: AppLocalizations.of(context)!.penRejectDispute,
             action: PenaltyResponseAction.upholdDispute,
           ),
           icon: const Icon(Icons.gavel_rounded),
-          label: const Text('الجزاء يفضل'),
+          label: Text(AppLocalizations.of(context)!.penUphold),
         ),
         OutlinedButton.icon(
           key: const ValueKey('penalty-cancel'),
           onPressed: () => _askReason(
             context,
-            title: 'إلغاء الجزاء',
-            hint: 'سبب قبول الاعتراض (هيوصل للمندوب)',
-            confirm: 'إلغاء الجزاء',
+            title: AppLocalizations.of(context)!.penCancelPenalty,
+            hint: AppLocalizations.of(context)!.penCancelHint,
+            confirm: AppLocalizations.of(context)!.penCancelPenalty,
             action: PenaltyResponseAction.cancelPenalty,
           ),
           icon: const Icon(Icons.undo_rounded),
-          label: const Text('إلغاء الجزاء'),
+          label: Text(AppLocalizations.of(context)!.penCancelPenalty),
         ),
       ],
     );
@@ -279,7 +280,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('رجوع'),
+          child: Text(AppLocalizations.of(context)!.backAction),
         ),
         TextButton(
           key: const ValueKey('penalty-reason-confirm'),

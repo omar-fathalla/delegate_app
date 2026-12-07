@@ -27,6 +27,7 @@ import 'package:delegate_app/features/attendance/presentation/tracking_resume.da
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 import 'package:delegate_app/features/attendance/data/datasources/offline_branch_cache.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
+import 'package:delegate_app/features/attendance/presentation/l10n/attendance_message_l10n.dart';
 import 'package:delegate_app/features/attendance/domain/monthly_attendance_stats.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/get_history_for_month.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
@@ -794,8 +795,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               // TAS-363, message 3.7.
               AppSnackBar.showInfo(
                 context,
-                offlineCheckInSavedMessage(
-                  _clock(state.attendance.checkInTime),
+                attendanceMessageOf(
+                  context,
+                  offlineCheckInSavedMessage(
+                    _clock(state.attendance.checkInTime),
+                  ),
                 ),
               );
             }
@@ -816,8 +820,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             } else {
               AppSnackBar.showInfo(
                 context,
-                offlineCheckOutSavedMessage(
-                  _clock(state.attendance.checkOutTime ?? DateTime.now()),
+                attendanceMessageOf(
+                  context,
+                  offlineCheckOutSavedMessage(
+                    _clock(state.attendance.checkOutTime ?? DateTime.now()),
+                  ),
                 ),
               );
             }
@@ -832,7 +839,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           } else if (state is AttendanceError) {
             final problem = state.problem;
             if (state.outsideGeofence) {
-              _showOutsideGeofence(context, state.message);
+              _showOutsideGeofence(
+                context,
+                attendanceMessageOf(context, state.message),
+              );
             } else if (problem != null) {
               // TAS-451: cause, fix and a button instead of the raw text.
               showDelegateMessage(
@@ -844,7 +854,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 canRetry: false,
               );
             } else {
-              AppSnackBar.showError(context, state.message);
+              AppSnackBar.showError(
+                context,
+                attendanceMessageOf(context, state.message),
+              );
             }
           } else if (state is AttendanceHistoryLoaded) {
             _rawHistory = state.history;
@@ -1707,13 +1720,19 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             state.syncStatus == SyncStatus.inProgress)) {
       return _buildShimmerSkeleton();
     } else if (state is AttendanceError) {
-      return _buildLoadError(context, state.message);
+      return _buildLoadError(
+        context,
+        attendanceMessageOf(context, state.message),
+      );
     } else if (state is AttendanceHistoryLoaded &&
         widget.viewOnly &&
         _monthLoadError != null) {
       // TAS-689: the month failed (e.g. permission-denied): error + retry,
       // not skeletons that never end.
-      return _buildLoadError(context, _monthLoadError!);
+      return _buildLoadError(
+        context,
+        attendanceMessageOf(context, _monthLoadError!),
+      );
     } else if (state is AttendanceHistoryLoaded) {
       final colorScheme = Theme.of(context).colorScheme;
       final isArabic = locale.startsWith('ar');

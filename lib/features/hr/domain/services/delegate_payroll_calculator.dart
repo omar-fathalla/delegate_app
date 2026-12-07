@@ -5,6 +5,7 @@ import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.
 import 'package:delegate_app/features/hr/domain/payroll_penalty_policy.dart';
 import 'package:delegate_app/features/hr/domain/services/payroll_day_rules.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 
 /// TAS-366: one delegate's payroll for one month.
@@ -134,10 +135,10 @@ class DelegatePayrollItem {
     }
   }
 
-  String get formattedTotalHours {
+  String formattedTotalHours(AppLocalizations l10n) {
     final h = totalWorkMinutes ~/ 60;
     final m = totalWorkMinutes % 60;
-    return '$h س و $m د';
+    return l10n.hrPayHoursMinutes(h, m);
   }
 }
 

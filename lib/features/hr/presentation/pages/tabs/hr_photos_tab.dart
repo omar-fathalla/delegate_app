@@ -18,6 +18,7 @@ import 'package:delegate_app/features/photo_permission/presentation/pages/captur
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
@@ -67,6 +68,8 @@ class HRPhotosTab extends StatefulWidget {
 }
 
 class HRPhotosTabState extends State<HRPhotosTab> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   int _selectedView = 0; // 0 = الصور الميدانية, 1 = أذونات التصوير
   final TextEditingController _searchController = TextEditingController();
 
@@ -164,7 +167,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       });
 
       if (hasActiveOrPending) {
-        showTashilSnackBar(context, '⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.');
+        showTashilSnackBar(context, _l10n.hrTabsPhotoPermissionExists);
         return;
       }
     }
@@ -174,7 +177,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
     if (WebRuntimePolicy.isWeb) {
       showHrAdaptiveSheet<void>(
         context: context,
-        title: 'طلب إذن تصوير',
+        title: _l10n.hrTabsRequestPhotoPermission,
         dialogWidth: 640,
         scrollBody: false,
         builder: (sheetContext) => MultiBlocProvider(
@@ -219,19 +222,21 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.delete_forever_rounded),
-        title: const Text('تأكيد حذف الصورة'),
+        title: Text(_l10n.hrTabsConfirmDeletePhoto),
         content: Text(
-          'هل أنت متأكد من حذف هذه الصورة المرسلة من المندوب "${photo.delegateName}" بفرع "${BranchDisplayCache.instance.displayName(photo.branchName)}"؟\n\n'
-          'سيتم حذف الصورة بشكل نهائي من قاعدة البيانات ومساحة التخزين.',
+          _l10n.hrTabsDeletePhotoBody(
+            photo.delegateName,
+            BranchDisplayCache.instance.displayName(photo.branchName),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
+            child: Text(_l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف نهائي'),
+            child: Text(_l10n.deletePermanently),
           ),
         ],
       ),
@@ -258,16 +263,16 @@ class HRPhotosTabState extends State<HRPhotosTab> {
     final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('إلغاء طلب إذن التصوير'),
-        content: const Text('هل أنت متأكد من رغبتك في إلغاء هذا الطلب المعلق؟'),
+        title: Text(_l10n.hrTabsCancelPhotoRequestTitle),
+        content: Text(_l10n.hrTabsCancelPhotoRequestBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('تراجع'),
+            child: Text(_l10n.hrTabsGoBack),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('تأكيد الإلغاء'),
+            child: Text(_l10n.hrTabsConfirmCancel),
           ),
         ],
       ),
@@ -310,7 +315,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       Text(
                         photo.delegateName.isNotEmpty
                             ? photo.delegateName
-                            : 'معاينة الصورة الميدانية',
+                            : _l10n.hrTabsFieldPhotoPreview,
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -357,7 +362,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                             const Icon(Icons.storefront_rounded, size: 16, color: Colors.amber),
                             const SizedBox(width: 6),
                             Text(
-                              photo.branchName.isNotEmpty ? BranchDisplayCache.instance.displayName(photo.branchName) : 'الفرع غير محدد',
+                              photo.branchName.isNotEmpty ? BranchDisplayCache.instance.displayName(photo.branchName) : _l10n.hrTabsBranchUnspecified,
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -367,7 +372,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                             const Icon(Icons.schedule_rounded, size: 14, color: Colors.white70),
                             const SizedBox(width: 4),
                             Text(
-                              DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
+                              DateFormat('yyyy/MM/dd - hh:mm a', Localizations.localeOf(context).languageCode).format(photo.capturedAt),
                               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 color: Colors.white70,
                               ),
@@ -377,7 +382,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         if (photo.comment.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(
-                            'ملاحظات: ${photo.comment}',
+                            _l10n.hrTabsNotes(photo.comment),
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: Colors.white,
                             ),
@@ -398,7 +403,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         },
                         icon: Icon(Icons.delete_outline_rounded, color: colorScheme.error, size: 18),
                         label: Text(
-                          'حذف الصورة',
+                          _l10n.deletePhoto,
                           style: TextStyle(color: colorScheme.error, fontWeight: FontWeight.bold),
                         ),
                         style: OutlinedButton.styleFrom(
@@ -427,8 +432,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                                         isSaving = false;
                                         saveSuccess = success;
                                         statusText = success
-                                            ? 'تم حفظ الصورة في الهاتف بنجاح'
-                                            : 'يرجى منح إذن الوصول للصور من الإعدادات.';
+                                            ? AppLocalizations.of(dialogContentContext)!.hrTabsPhotoSavedToPhone
+                                            : AppLocalizations.of(dialogContentContext)!.hrTabsGrantPhotosAccess;
                                       });
                                     }
                                   } catch (e) {
@@ -436,7 +441,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                                       setDialogState(() {
                                         isSaving = false;
                                         saveSuccess = false;
-                                        statusText = 'تعذر حفظ الصورة: $e';
+                                        statusText = AppLocalizations.of(dialogContentContext)!.hrTabsPhotoSaveFailed('$e');
                                       });
                                     }
                                   }
@@ -453,10 +458,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                                 ),
                           label: Text(
                             isSaving
-                                ? 'جاري حفظ الصورة...'
+                                ? _l10n.hrTabsSavingPhoto
                                 : saveSuccess
-                                    ? 'تم الحفظ في الهاتف'
-                                    : 'حفظ الصورة',
+                                    ? _l10n.hrTabsSavedToPhone
+                                    : _l10n.savePhoto,
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           style: FilledButton.styleFrom(
@@ -581,15 +586,15 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       height: 36,
                       itemPadding: const EdgeInsets.symmetric(horizontal: 10),
                       selectedValue: _selectedView,
-                      items: const [
+                      items: [
                         TashilConnectedButtonItem(
                           value: 0,
-                          label: 'الصور الميدانية',
+                          label: _l10n.hrTabsFieldPhotos,
                           icon: Icons.photo_library_rounded,
                         ),
                         TashilConnectedButtonItem(
                           value: 1,
-                          label: 'أذونات التصوير',
+                          label: _l10n.hrTabsPhotoPermissions,
                           icon: Icons.verified_rounded,
                         ),
                       ],
@@ -724,7 +729,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                             const SizedBox(height: 16),
                             FilledButton.tonal(
                               onPressed: _refreshData,
-                              child: const Text('إعادة المحاولة'),
+                              child: Text(_l10n.retry),
                             ),
                           ],
                         ),
@@ -770,10 +775,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
         key: const ValueKey('hr_photos_empty'),
         icon: Icons.photo_library_outlined,
         title: photos.isEmpty
-            ? 'لا توجد صور ميدانية'
-            : 'لا توجد صور مطابقة للفلتر',
+            ? _l10n.hrTabsNoFieldPhotos
+            : _l10n.hrTabsNoPhotosMatchFilter,
         message: photos.isEmpty
-            ? 'ستظهر هنا الصور التي يلتقطها المناديب أثناء الزيارات.'
+            ? _l10n.hrTabsFieldPhotosEmptyMessage
             : null,
         action: isFiltered
             ? TextButton(
@@ -781,7 +786,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                   _selectedBranch = 'all';
                   _selectedDelegate = 'all';
                 }),
-                child: const Text('إظهار الكل'),
+                child: Text(_l10n.hrTabsShowAll),
               )
             : null,
       );
@@ -800,8 +805,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             const SizedBox(height: 12),
             Text(
               photos.isEmpty
-                  ? 'لا توجد صور معاينة ميدانية مسجلة حتى الآن'
-                  : 'لا توجد صور معاينة ميدانية مطابقة للفلتر',
+                  ? _l10n.hrTabsNoFieldPhotosYet
+                  : _l10n.hrTabsNoFieldPhotosMatchFilter,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -815,7 +820,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     _selectedDelegate = 'all';
                   });
                 },
-                child: const Text('إلغاء الفلاتر وإظهار الكل'),
+                child: Text(_l10n.hrTabsClearFiltersShowAll),
               ),
             ],
           ],
@@ -883,7 +888,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          photo.delegateName.isNotEmpty ? photo.delegateName : 'مندوب',
+                          photo.delegateName.isNotEmpty ? photo.delegateName : _l10n.delegateRole,
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -962,7 +967,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      'طلب إذن تصوير',
+                      _l10n.hrTabsRequestPhotoPermission,
                       style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onPrimary,
@@ -996,7 +1001,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      'التقرير الشهري',
+                      _l10n.hrTabsMonthlyReport,
                       style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
@@ -1022,7 +1027,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
   void _openMonthlyReport() {
     pushHrInnerPage<void>(
       context,
-      title: 'التقرير الشهري',
+      title: _l10n.hrTabsMonthlyReport,
       maxWidth: HrInnerPageWidth.wide,
       builder: (_, inShell) => BlocProvider(
         create: (_) => di.sl<PhotoPermissionBloc>(),
@@ -1083,15 +1088,15 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       height: controlHeight,
       itemPadding: const EdgeInsets.symmetric(horizontal: 12),
       selectedValue: _selectedView,
-      items: const [
+      items: [
         TashilConnectedButtonItem(
           value: 0,
-          label: 'الصور الميدانية',
+          label: _l10n.hrTabsFieldPhotos,
           icon: Icons.photo_library_rounded,
         ),
         TashilConnectedButtonItem(
           value: 1,
-          label: 'أذونات التصوير',
+          label: _l10n.hrTabsPhotoPermissions,
           icon: Icons.verified_rounded,
         ),
       ],
@@ -1134,22 +1139,22 @@ class HRPhotosTabState extends State<HRPhotosTab> {
           items: [
             TashilConnectedButtonItem(
               value: 'all',
-              label: 'الكل (${_cachedPermissions.length})',
+              label: _l10n.hrTabsAllCount(_cachedPermissions.length),
               icon: Icons.filter_list_rounded,
             ),
             TashilConnectedButtonItem(
               value: 'active',
-              label: 'النشطة (${buckets.active.length})',
+              label: _l10n.hrTabsActivePluralCount(buckets.active.length),
               icon: Icons.check_circle_outline_rounded,
             ),
             TashilConnectedButtonItem(
               value: 'pending',
-              label: 'المعلقة (${buckets.pending.length})',
+              label: _l10n.hrTabsPendingCount(buckets.pending.length),
               icon: Icons.hourglass_top_rounded,
             ),
             TashilConnectedButtonItem(
               value: 'expired',
-              label: 'المنتهية (${buckets.expired.length})',
+              label: _l10n.hrTabsExpiredCount(buckets.expired.length),
               icon: Icons.event_busy_rounded,
             ),
           ],
@@ -1177,14 +1182,14 @@ class HRPhotosTabState extends State<HRPhotosTab> {
           key: const ValueKey('hr_photos_monthly_report'),
           onPressed: _openMonthlyReport,
           icon: const Icon(Icons.calendar_month_rounded, size: 18),
-          label: const Text('التقرير الشهري'),
+          label: Text(_l10n.hrTabsMonthlyReport),
         ),
         const SizedBox(width: 8),
         FilledButton.icon(
           key: const ValueKey('hr_photos_request_permission'),
           onPressed: () => _showCreateRequestSheet(context),
           icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-          label: const Text('طلب إذن تصوير'),
+          label: Text(_l10n.hrTabsRequestPhotoPermission),
         ),
       ],
     );
@@ -1199,7 +1204,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
     double height = 40,
   }) {
     final isFiltered = _selectedBranch != 'all';
-    final currentLabel = isFiltered ? _selectedBranch : 'جميع الفروع';
+    final currentLabel = isFiltered ? _selectedBranch : _l10n.hrTabsAllBranches;
 
     return LayoutBuilder(
       builder: (context, menuConstraints) {
@@ -1207,7 +1212,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
         return SizedBox(
           height: height,
           child: PopupMenuButton<String>(
-            tooltip: 'تصفية حسب الفرع',
+            tooltip: _l10n.hrTabsFilterByBranch,
             offset: Offset(0, height + 4),
             constraints: BoxConstraints(
               minWidth: menuWidth,
@@ -1227,7 +1232,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
               return [
                 _buildM3MenuItem(
                   value: 'all',
-                  label: 'جميع الفروع',
+                  label: _l10n.hrTabsAllBranches,
                   count: totalPhotos,
                   icon: Icons.storefront_rounded,
                   isSelected: !isFiltered,
@@ -1306,7 +1311,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
     double height = 36,
   }) {
     final isFiltered = _selectedDelegate != 'all';
-    final currentLabel = isFiltered ? _selectedDelegate : 'جميع المناديب';
+    final currentLabel = isFiltered ? _selectedDelegate : _l10n.allDelegates;
 
     return LayoutBuilder(
       builder: (context, menuConstraints) {
@@ -1314,7 +1319,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
         return SizedBox(
           height: height,
           child: PopupMenuButton<String>(
-            tooltip: 'تصفية حسب المناديب',
+            tooltip: _l10n.hrTabsFilterByDelegate,
             offset: Offset(0, height + 4),
             constraints: BoxConstraints(
               minWidth: menuWidth,
@@ -1334,7 +1339,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
               return [
                 _buildM3MenuItem(
                   value: 'all',
-                  label: 'جميع المناديب',
+                  label: _l10n.allDelegates,
                   count: totalPhotos,
                   icon: Icons.person_rounded,
                   isSelected: !isFiltered,
@@ -1505,17 +1510,17 @@ class HRPhotosTabState extends State<HRPhotosTab> {
           key: const ValueKey('hr_photos_permissions_empty'),
           icon: Icons.assignment_outlined,
           title: permissions.isEmpty
-              ? 'لا توجد أذونات تصوير'
-              : 'لا توجد أذونات مطابقة للفلتر',
+              ? _l10n.hrTabsNoPhotoPermissions
+              : _l10n.hrTabsNoPermissionsMatchFilter,
           message: permissions.isEmpty
-              ? 'لطلب إذن جديد استخدم زر «طلب إذن تصوير» في أعلى الصفحة.'
+              ? _l10n.hrTabsPermissionsEmptyMessage
               : null,
           action: permissions.isEmpty
               ? null
               : TextButton(
                   onPressed: () =>
                       setState(() => _selectedPermissionFilter = 'all'),
-                  child: const Text('إظهار الكل'),
+                  child: Text(_l10n.hrTabsShowAll),
                 ),
         );
       }
@@ -1549,22 +1554,22 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     items: [
                       TashilConnectedButtonItem(
                         value: 'all',
-                        label: 'الكل (${permissions.length})',
+                        label: _l10n.hrTabsAllCount(permissions.length),
                         icon: Icons.filter_list_rounded,
                       ),
                       TashilConnectedButtonItem(
                         value: 'active',
-                        label: 'النشطة (${activeList.length})',
+                        label: _l10n.hrTabsActivePluralCount(activeList.length),
                         icon: Icons.check_circle_outline_rounded,
                       ),
                       TashilConnectedButtonItem(
                         value: 'pending',
-                        label: 'المعلقة (${pendingList.length})',
+                        label: _l10n.hrTabsPendingCount(pendingList.length),
                         icon: Icons.hourglass_top_rounded,
                       ),
                       TashilConnectedButtonItem(
                         value: 'expired',
-                        label: 'المنتهية (${expiredList.length})',
+                        label: _l10n.hrTabsExpiredCount(expiredList.length),
                         icon: Icons.event_busy_rounded,
                       ),
                     ],
@@ -1596,7 +1601,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'النتائج المعروضة: ${filtered.length} من أصل ${permissions.length}',
+                      _l10n.hrTabsResultsShown(filtered.length, permissions.length),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: colorScheme.primary,
                         fontWeight: FontWeight.bold,
@@ -1609,7 +1614,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         });
                       },
                       child: Text(
-                        'إلغاء الفلاتر',
+                        _l10n.hrTabsClearFilters,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: colorScheme.error,
                           fontWeight: FontWeight.bold,
@@ -1638,8 +1643,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       const SizedBox(height: 12),
                       Text(
                         permissions.isEmpty
-                            ? 'لا توجد أذونات تصوير مسجلة للشركة حالياً'
-                            : 'لا توجد أذونات مطابقة للفلتر المختار',
+                            ? _l10n.hrTabsNoCompanyPermissions
+                            : _l10n.hrTabsNoPermissionsMatchSelectedFilter,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -1648,7 +1653,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       FilledButton.icon(
                         onPressed: () => _showCreateRequestSheet(context),
                         icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-                        label: const Text('إرسال طلب إذن تصوير جديد'),
+                        label: Text(_l10n.hrTabsSendNewPhotoRequest),
                       ),
                     ],
                   ),
@@ -1756,7 +1761,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        perm.companyName.isNotEmpty ? perm.companyName : 'إذن تصوير',
+                        perm.companyName.isNotEmpty ? perm.companyName : _l10n.hrTabsPhotoPermission,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -1765,7 +1770,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'الفترة المصرحة ($daysCount يوم): من ${DateFormat('yyyy/MM/dd').format(perm.startDate)} إلى ${DateFormat('yyyy/MM/dd').format(perm.endDate)}',
+                        _l10n.hrTabsAuthorizedPeriod(daysCount, DateFormat('yyyy/MM/dd').format(perm.startDate), DateFormat('yyyy/MM/dd').format(perm.endDate)),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -1788,12 +1793,12 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                   ),
                   child: Text(
                     isActive
-                        ? 'نشط ومصرح'
+                        ? _l10n.hrTabsActiveAuthorized
                         : isPending
-                            ? 'قيد المراجعة'
+                            ? _l10n.statusPendingReview
                             : isExpired
-                                ? 'منتهي'
-                                : 'مرفوض',
+                                ? _l10n.hrTabsExpired
+                                : _l10n.rejectedStatus,
                     style: HrFont.labelSmallOf(context)?.copyWith(
                       color: isActive
                           ? HrStatusColors.of(context).success
@@ -1824,7 +1829,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     Icon(Icons.category_rounded, size: 14, color: colorScheme.primary),
                     const SizedBox(width: 4),
                     Text(
-                      'القسم: ${perm.department}',
+                      _l10n.hrTabsDepartment(perm.department!),
                       style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
@@ -1838,7 +1843,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             // Branches
             const SizedBox(height: 8),
             Text(
-              'الفروع المعتمدة (${perm.branchNames.length}):',
+              _l10n.hrTabsApprovedBranches(perm.branchNames.length),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.bold,
@@ -1859,7 +1864,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     onPressed: () => _confirmCancelPermission(perm),
                     icon: Icon(Icons.cancel_outlined, size: 16, color: colorScheme.error),
                     label: Text(
-                      'إلغاء الطلب',
+                      _l10n.hrTabsCancelRequest,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colorScheme.error, fontWeight: FontWeight.bold),
                     ),
                   )
@@ -1880,7 +1885,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     );
                   },
                   icon: const Icon(Icons.collections_rounded, size: 16),
-                  label: Text('عرض صور هذا الإذن', style: Theme.of(context).textTheme.labelMedium?.copyWith()),
+                  label: Text(_l10n.hrTabsViewPermissionPhotos, style: Theme.of(context).textTheme.labelMedium?.copyWith()),
                 ),
               ],
             ),
@@ -1904,14 +1909,16 @@ class _HRBranchNamesList extends StatefulWidget {
 }
 
 class _HRBranchNamesListState extends State<_HRBranchNamesList> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   bool _isExpanded = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final text = widget.branchNames.isEmpty
-        ? 'جميع فروع الشركة'
-        : widget.branchNames.map(BranchDisplayCache.instance.displayName).join('، ');
+        ? _l10n.hrTabsAllCompanyBranches
+        : widget.branchNames.map(BranchDisplayCache.instance.displayName).join(_l10n.hrTabsListSeparator);
 
     return GestureDetector(
       onTap: () {
@@ -1932,7 +1939,7 @@ class _HRBranchNamesListState extends State<_HRBranchNamesList> {
             const SizedBox(height: 2),
             Text(
               // No unicode arrows in labels (m3-kit icons rule).
-              _isExpanded ? 'عرض أقل' : 'عرض المزيد (${widget.branchNames.length} فروع)',
+              _isExpanded ? _l10n.hrTabsShowLess : _l10n.hrTabsShowMoreBranches(widget.branchNames.length),
               style: HrFont.labelSmallOf(context)?.copyWith(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.bold,
@@ -1969,6 +1976,8 @@ class _HRCreatePhotoRequestBottomSheet extends StatefulWidget {
 
 class _HRCreatePhotoRequestBottomSheetState
     extends State<_HRCreatePhotoRequestBottomSheet> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   late DateTime _startDate;
   late DateTime _endDate;
   String? _selectedDepartment;
@@ -2022,7 +2031,7 @@ class _HRCreatePhotoRequestBottomSheetState
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'إرسال طلب إذن تصوير جديد',
+                        _l10n.hrTabsSendNewPhotoRequest,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -2055,7 +2064,7 @@ class _HRCreatePhotoRequestBottomSheetState
                             Icon(Icons.category_rounded, color: colorScheme.primary, size: 20),
                             const SizedBox(width: 8),
                             Text(
-                              'القسم المطلوب للتصوير:',
+                              _l10n.hrTabsDepartmentToPhotograph,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -2111,7 +2120,7 @@ class _HRCreatePhotoRequestBottomSheetState
                                 Icon(Icons.timer_rounded, color: colorScheme.primary, size: 20),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'مدة إذن التصوير:',
+                                  _l10n.hrTabsPermissionDuration,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -2125,7 +2134,7 @@ class _HRCreatePhotoRequestBottomSheetState
                                 borderRadius: BorderRadius.circular(HrRadius.button),
                               ),
                               child: Text(
-                                'شهر واحد (30 يوم)',
+                                _l10n.hrTabsOneMonth,
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   color: colorScheme.onPrimary,
                                   fontWeight: FontWeight.bold,
@@ -2140,7 +2149,7 @@ class _HRCreatePhotoRequestBottomSheetState
                             Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
                             Text(
-                              'تاريخ البداية: ${DateFormat('yyyy-MM-dd').format(_startDate)}',
+                              _l10n.hrTabsStartDate(DateFormat('yyyy-MM-dd').format(_startDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ],
@@ -2151,7 +2160,7 @@ class _HRCreatePhotoRequestBottomSheetState
                             Icon(Icons.event_available_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
                             Text(
-                              'تاريخ النهاية: ${DateFormat('yyyy-MM-dd').format(_endDate)}',
+                              _l10n.hrTabsEndDate(DateFormat('yyyy-MM-dd').format(_endDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ],
@@ -2180,7 +2189,7 @@ class _HRCreatePhotoRequestBottomSheetState
                                 Icon(Icons.store_rounded, color: colorScheme.secondary, size: 20),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'نطاق الفروع:',
+                                  _l10n.hrTabsBranchScope,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -2201,7 +2210,7 @@ class _HRCreatePhotoRequestBottomSheetState
                                   borderRadius: BorderRadius.circular(HrRadius.button),
                                 ),
                                 child: Text(
-                                  'جميع الفروع (${branches.length})',
+                                  _l10n.hrTabsAllBranchesCount(branches.length),
                                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                     color: colorScheme.onSecondary,
                                     fontWeight: FontWeight.bold,
@@ -2212,7 +2221,7 @@ class _HRCreatePhotoRequestBottomSheetState
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع الشركة المعتمدة.',
+                          _l10n.hrTabsPermissionAppliesAllBranches,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -2249,7 +2258,7 @@ class _HRCreatePhotoRequestBottomSheetState
                           },
                     icon: const Icon(Icons.send_rounded, size: 18),
                     label: Text(
-                      'إرسال الطلب للاعتماد (شامل كل الفروع)',
+                      _l10n.hrTabsSubmitForApproval,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
                     ),
                   ),

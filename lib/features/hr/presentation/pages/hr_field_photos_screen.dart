@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_photos_tab.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// شاشة مستقلة لعرض الصور والزيارات الميدانية وأذونات التصوير
 /// (تُستخدم عند فتح الأرشيف من قائمة المشرف أو الأدمن دون استبدال شريط التنقل السفلي)
@@ -27,7 +28,7 @@ class _HRFieldPhotosScreenState extends State<HRFieldPhotosScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isArabic = Directionality.of(context) == TextDirection.rtl;
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -49,7 +50,7 @@ class _HRFieldPhotosScreenState extends State<HRFieldPhotosScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    isArabic ? 'الصور والزيارات الميدانية' : 'Field Photos & Visits',
+                    l10n.hrTabsFieldPhotosAndVisits,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: HrFont.body,
@@ -73,7 +74,7 @@ class _HRFieldPhotosScreenState extends State<HRFieldPhotosScreen> {
               actions: [
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded),
-                  tooltip: isArabic ? 'تحديث البيانات' : 'Refresh',
+                  tooltip: l10n.hrTabsRefreshData,
                   onPressed: () {
                     _photosTabKey.currentState?.refreshData();
                   },

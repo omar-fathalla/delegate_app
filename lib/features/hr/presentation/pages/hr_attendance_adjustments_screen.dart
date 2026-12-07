@@ -16,6 +16,7 @@ import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 /// نموذج سجل تعديل الحضور والانصراف الإداري
 class AttendanceAdjustmentRecord {
   final String id;
@@ -121,19 +122,19 @@ class AttendanceAdjustmentRecord {
   }
 
   /// نص منسق لفارق الساعات
-  String get formattedDurationDiff {
+  String formattedDurationDiff(AppLocalizations l10n) {
     final diff = durationDiffMinutes;
-    if (diff == 0) return 'بدون تغيير';
+    if (diff == 0) return l10n.hrLeaveAdjNoChange;
     final sign = diff > 0 ? '+' : '-';
     final absDiff = diff.abs();
     final h = absDiff ~/ 60;
     final m = absDiff % 60;
     if (h > 0 && m > 0) {
-      return '$sign$h س و $m د';
+      return l10n.hrLeaveAdjDiffHm(sign, h, m);
     } else if (h > 0) {
-      return '$sign$h ساعة';
+      return l10n.hrLeaveAdjDiffH(sign, h);
     } else {
-      return '$sign$m دقيقة';
+      return l10n.hrLeaveAdjDiffM(sign, m);
     }
   }
 }
@@ -151,17 +152,17 @@ class HrAdjustmentsDelegateFilter {
 /// شاشة سجل تعديلات الحضور والانصراف الإدارية (Audit Trail)
 /// Arabic message for a failed adjustments-log load (TAS-186). Never shows
 /// the raw Firebase text.
-String hrAdjustmentsLoadErrorMessage(Object error) {
+String hrAdjustmentsLoadErrorMessage(AppLocalizations l10n, Object error) {
   if (error is FirebaseException) {
     switch (error.code) {
       case 'permission-denied':
-        return 'ليس لديك صلاحية لعرض سجل التعديلات.';
+        return l10n.hrLeaveAdjErrPermission;
       case 'unavailable':
       case 'deadline-exceeded':
-        return 'تعذر الاتصال بالخادم. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.';
+        return l10n.hrLeaveAdjErrNetwork;
     }
   }
-  return 'حدث خطأ أثناء تحميل سجل التعديلات. يرجى المحاولة مرة أخرى.';
+  return l10n.hrLeaveAdjErrGeneric;
 }
 
 class HRAttendanceAdjustmentsScreen extends StatefulWidget {
@@ -190,6 +191,14 @@ class HRAttendanceAdjustmentsScreen extends StatefulWidget {
 }
 
 class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsScreen> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
+  /// Display date format in the app language (Arabic comma only in Arabic).
+  DateFormat _df(String pattern) {
+    final lang = Localizations.localeOf(context).languageCode;
+    return DateFormat(lang == 'ar' ? pattern : pattern.replaceAll('،', ','), lang);
+  }
+
   final TextEditingController _searchController = TextEditingController();
   String _selectedPeriodFilter = 'all'; // 'all', 'today', 'this_week', 'this_month'
   String _selectedReasonFilter = 'all';
@@ -308,37 +317,37 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
 
   Future<void> _exportToCSV(List<AttendanceAdjustmentRecord> records) async {
     if (records.isEmpty) {
-      showTashilSnackBar(context, 'لا توجد سجلات تعديل لتصديرها');
+      showTashilSnackBar(context, _l10n.hrLeaveAdjNoExport);
       return;
     }
 
     final dateStr = DateFormat('yyyy_MM_dd', 'en').format(DateTime.now());
-    final fileName = 'سجل_تعديلات_الحضور_والانصراف_$dateStr.csv';
+    final fileName = _l10n.hrLeaveAdjCsvFileName(dateStr);
 
     final buffer = StringBuffer();
     // UTF-8 BOM for Arabic support in Excel
     buffer.write('\uFEFF');
 
-    buffer.writeln('سجل التعديلات الإدارية على الحضور والانصراف');
-    buffer.writeln('الشركة:,"${widget.hrDelegate.companyName}"');
-    buffer.writeln('تاريخ التصدير:,"${DateFormat('yyyy/MM/dd hh:mm a', 'ar').format(DateTime.now())}"');
-    buffer.writeln('إجمالي السجلات المصدرة:,"${records.length}"');
+    buffer.writeln(_l10n.hrLeaveAdjCsvTitle);
+    buffer.writeln('${_l10n.hrLeaveAdjCsvCompany},"${widget.hrDelegate.companyName}"');
+    buffer.writeln('${_l10n.hrLeaveAdjCsvExportDate},"${_df('yyyy/MM/dd hh:mm a').format(DateTime.now())}"');
+    buffer.writeln('${_l10n.hrLeaveAdjCsvTotal},"${records.length}"');
     buffer.writeln('');
 
-    buffer.writeln('التاريخ,اسم المندوب,الهاتف,الفرع,الحضور الأصلي,الحضور المعدل,الانصراف الأصلي,الانصراف المعدل,فارق الساعات,سبب التعديل,الملاحظات,المسؤول المنفذ,توقيت التعديل');
+    buffer.writeln(_l10n.hrLeaveAdjCsvHeader);
 
     for (final r in records) {
       final sessionDate = DateFormat('yyyy/MM/dd', 'en').format(r.sessionDate);
-      final inOrig = DateFormat('hh:mm a', 'ar').format(r.originalCheckInTime);
-      final inNew = DateFormat('hh:mm a', 'ar').format(r.newCheckInTime);
+      final inOrig = _df('hh:mm a').format(r.originalCheckInTime);
+      final inNew = _df('hh:mm a').format(r.newCheckInTime);
       final outOrig = r.originalCheckOutTime != null
-          ? DateFormat('hh:mm a', 'ar').format(r.originalCheckOutTime!)
-          : 'لم يسجل';
+          ? _df('hh:mm a').format(r.originalCheckOutTime!)
+          : _l10n.hrLeaveAdjNotRecorded;
       final outNew = r.newCheckOutTime != null
-          ? DateFormat('hh:mm a', 'ar').format(r.newCheckOutTime!)
-          : 'لم يسجل';
-      final diffStr = r.formattedDurationDiff;
-      final adjTime = DateFormat('yyyy/MM/dd hh:mm a', 'ar').format(r.adjustedAt);
+          ? _df('hh:mm a').format(r.newCheckOutTime!)
+          : _l10n.hrLeaveAdjNotRecorded;
+      final diffStr = r.formattedDurationDiff(_l10n);
+      final adjTime = _df('yyyy/MM/dd hh:mm a').format(r.adjustedAt);
 
       buffer.writeln(
         '"$sessionDate","${r.delegateName}","${r.delegatePhone}","${r.branchName}","$inOrig","$inNew","$outOrig","$outNew","$diffStr","${r.reason}","${r.notes ?? ''}","${r.adjustedByName}","$adjTime"',
@@ -352,7 +361,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     );
 
     if (mounted) {
-      showTashilSnackBar(context, 'تم تصدير $fileName بنجاح');
+      showTashilSnackBar(context, _l10n.hrLeaveAdjExported(fileName));
     }
   }
 
@@ -383,7 +392,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'سجل تعديلات الحضور والانصراف',
+                    _l10n.hrLeaveAdjTitle,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -393,7 +402,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                   Text(
                     widget.hrDelegate.companyName.isNotEmpty
                         ? widget.hrDelegate.companyName
-                        : 'إدارة الرقابة الإدارية والامتثال',
+                        : _l10n.hrLeaveAdjSubtitleFallback,
                     style: HrFont.labelSmallOf(context)?.copyWith(
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
                     ),
@@ -417,12 +426,12 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
             return HrEmptyState(
               key: const Key('hr_adjustments_error'),
               icon: Icons.error_outline_rounded,
-              title: 'تعذر تحميل سجل التعديلات',
-              message: hrAdjustmentsLoadErrorMessage(snapshot.error!),
+              title: _l10n.hrLeaveAdjLoadFailed,
+              message: hrAdjustmentsLoadErrorMessage(_l10n, snapshot.error!),
               action: FilledButton.tonal(
                 key: const Key('hr_adjustments_retry'),
                 onPressed: () => setState(() => _loadAttempt++),
-                child: const Text('إعادة المحاولة'),
+                child: Text(_l10n.retry),
               ),
             );
           }
@@ -516,30 +525,30 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
   }) {
     final kpis = [
       _AuditKpiItem(
-        title: 'إجمالي التعديلات',
-        value: '$totalCount واقعة',
-        subtitle: 'مسجلة في النظام',
+        title: _l10n.hrLeaveAdjKpiTotal,
+        value: _l10n.hrLeaveAdjKpiTotalValue(totalCount),
+        subtitle: _l10n.hrLeaveAdjKpiTotalSub,
         icon: Icons.history_edu_rounded,
         color: colorScheme.primary,
       ),
       _AuditKpiItem(
-        title: 'تعديلات هذا الشهر',
-        value: '$thisMonthCount تعديل',
-        subtitle: DateFormat('MMMM yyyy', 'ar').format(DateTime.now()),
+        title: _l10n.hrLeaveAdjKpiMonth,
+        value: _l10n.hrLeaveAdjKpiMonthValue(thisMonthCount),
+        subtitle: _df('MMMM yyyy').format(DateTime.now()),
         icon: Icons.calendar_month_rounded,
         color: colorScheme.tertiary,
       ),
       _AuditKpiItem(
-        title: 'تعديلات اليوم',
-        value: '$todayCount اليوم',
-        subtitle: DateFormat('EEEE، d MMMM', 'ar').format(DateTime.now()),
+        title: _l10n.hrLeaveAdjKpiToday,
+        value: _l10n.hrLeaveAdjKpiTodayValue(todayCount),
+        subtitle: _df('EEEE، d MMMM').format(DateTime.now()),
         icon: Icons.today_rounded,
         color: colorScheme.secondary,
       ),
       _AuditKpiItem(
-        title: 'المناديب المعدل لهم',
-        value: '$uniqueDelegatesCount مندوب',
-        subtitle: 'مستفيد من التعديل',
+        title: _l10n.hrLeaveAdjKpiDelegates,
+        value: _l10n.hrLeaveAdjKpiDelegatesValue(uniqueDelegatesCount),
+        subtitle: _l10n.hrLeaveAdjKpiDelegatesSub,
         icon: Icons.people_alt_rounded,
         color: colorScheme.primary,
       ),
@@ -664,11 +673,11 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
           TashilConnectedButtonGroup<String>(
             height: 42.0,
             selectedValue: _selectedPeriodFilter,
-            items: const [
-              TashilConnectedButtonItem(value: 'all', label: 'الكل'),
-              TashilConnectedButtonItem(value: 'today', label: 'اليوم'),
-              TashilConnectedButtonItem(value: 'this_week', label: 'الأسبوع'),
-              TashilConnectedButtonItem(value: 'this_month', label: 'الشهر'),
+            items: [
+              TashilConnectedButtonItem(value: 'all', label: _l10n.filterAll),
+              TashilConnectedButtonItem(value: 'today', label: _l10n.today),
+              TashilConnectedButtonItem(value: 'this_week', label: _l10n.hrLeaveAdjPeriodWeek),
+              TashilConnectedButtonItem(value: 'this_month', label: _l10n.hrLeaveAdjPeriodMonth),
             ],
             onSelected: (val) => setState(() => _selectedPeriodFilter = val),
           ),
@@ -701,11 +710,11 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
             height: 40.0,
             width: double.infinity,
             selectedValue: _selectedPeriodFilter,
-            items: const [
-              TashilConnectedButtonItem(value: 'all', label: 'الكل'),
-              TashilConnectedButtonItem(value: 'today', label: 'اليوم'),
-              TashilConnectedButtonItem(value: 'this_week', label: 'الأسبوع'),
-              TashilConnectedButtonItem(value: 'this_month', label: 'الشهر'),
+            items: [
+              TashilConnectedButtonItem(value: 'all', label: _l10n.filterAll),
+              TashilConnectedButtonItem(value: 'today', label: _l10n.today),
+              TashilConnectedButtonItem(value: 'this_week', label: _l10n.hrLeaveAdjPeriodWeek),
+              TashilConnectedButtonItem(value: 'this_month', label: _l10n.hrLeaveAdjPeriodMonth),
             ],
             onSelected: (val) => setState(() => _selectedPeriodFilter = val),
           ),
@@ -730,7 +739,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
       style: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurface),
       textAlignVertical: TextAlignVertical.center,
       decoration: InputDecoration(
-        hintText: 'بحث باسم المندوب أو الهاتف...',
+        hintText: _l10n.hrLeaveAdjSearchHint,
         hintStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
         ),
@@ -738,7 +747,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
         suffixIcon: _searchQuery.isNotEmpty
             ? IconButton(
                 icon: const Icon(Icons.clear_rounded, size: 16),
-                tooltip: 'مسح البحث',
+                tooltip: _l10n.hrLeaveAdjClearSearch,
                 onPressed: () => _searchController.clear(),
               )
             : null,
@@ -777,11 +786,11 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
       key: const Key('hr_adjustments_delegate_filter'),
       avatar: Icon(Icons.person_rounded, size: 18, color: colorScheme.primary),
       label: Text(
-        name.isNotEmpty ? 'المندوب: $name' : 'مندوب محدد',
+        name.isNotEmpty ? _l10n.hrLeaveAdjDelegateChip(name) : _l10n.hrLeaveAdjSelectedDelegate,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      deleteButtonTooltipMessage: 'عرض كل المناديب',
+      deleteButtonTooltipMessage: _l10n.hrLeaveAdjShowAllDelegates,
       onDeleted: () => setState(() => _delegateFilter = null),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.chip),
@@ -825,7 +834,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
         for (final r in reasons)
           DropdownMenuEntry<String>(
             value: r,
-            label: r == 'all' ? 'جميع الأسباب' : r,
+            label: r == 'all' ? _l10n.hrLeaveAdjAllReasons : r,
           ),
       ],
     );
@@ -845,7 +854,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
         ),
       ),
       child: PopupMenuButton<String>(
-        tooltip: 'تصفية حسب السبب',
+        tooltip: _l10n.hrLeaveAdjFilterByReason,
         color: colorScheme.surfaceContainerHigh,
         elevation: 3,
         shape: RoundedRectangleBorder(
@@ -872,7 +881,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      r == 'all' ? 'جميع الأسباب' : r,
+                      r == 'all' ? _l10n.hrLeaveAdjAllReasons : r,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         color: isSelected ? colorScheme.primary : colorScheme.onSurface,
@@ -903,7 +912,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _selectedReasonFilter == 'all' ? 'جميع الأسباب' : _selectedReasonFilter,
+                  _selectedReasonFilter == 'all' ? _l10n.hrLeaveAdjAllReasons : _selectedReasonFilter,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: _selectedReasonFilter != 'all'
@@ -951,7 +960,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                 Icon(Icons.receipt_long_rounded, size: 15, color: colorScheme.primary),
                 const SizedBox(width: 5),
                 Text(
-                  'عدد: $recordCount',
+                  _l10n.hrLeaveAdjCount(recordCount),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.onSurface,
@@ -978,7 +987,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               onTap: onExport,
               hoverColor: colorScheme.primary.withValues(alpha: 0.08),
               child: Tooltip(
-                message: 'تصدير ملف CSV',
+                message: _l10n.hrLeaveAdjExportCsv,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 11),
                   child: Row(
@@ -1035,14 +1044,14 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                   color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                   child: Row(
                     children: [
-                      _buildHeaderCell('المندوب والفرع', flex: 20),
-                      _buildHeaderCell('تاريخ الجلسة', flex: 13),
-                      _buildHeaderCell('وقت الحضور', flex: 15),
-                      _buildHeaderCell('وقت الانصراف', flex: 15),
-                      _buildHeaderCell('فارق الساعات', flex: 14),
-                      _buildHeaderCell('سبب التعديل', flex: 15),
-                      _buildHeaderCell('المسؤول المنفذ', flex: 16),
-                      _buildHeaderCell('التفاصيل', flex: 6, alignment: AlignmentDirectional.center),
+                      _buildHeaderCell(_l10n.hrLeaveAdjColDelegateBranch, flex: 20),
+                      _buildHeaderCell(_l10n.hrLeaveAdjColSessionDate, flex: 13),
+                      _buildHeaderCell(_l10n.hrLeaveAdjCheckInTime, flex: 15),
+                      _buildHeaderCell(_l10n.hrLeaveAdjCheckOutTime, flex: 15),
+                      _buildHeaderCell(_l10n.hrLeaveAdjColHoursDiff, flex: 14),
+                      _buildHeaderCell(_l10n.hrLeaveAdjReason, flex: 15),
+                      _buildHeaderCell(_l10n.hrLeaveAdjPerformedBy, flex: 16),
+                      _buildHeaderCell(_l10n.detailsAction, flex: 6, alignment: AlignmentDirectional.center),
                     ],
                   ),
                 ),
@@ -1149,7 +1158,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      DateFormat('EEEE', 'ar').format(r.sessionDate),
+                                      _df('EEEE').format(r.sessionDate),
                                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -1187,8 +1196,8 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                               child: Padding(
                                 padding: const EdgeInsetsDirectional.only(end: 12),
                                 child: _buildTimeDiffCell(
-                                  orig: DateFormat('hh:mm a', 'ar').format(r.originalCheckInTime),
-                                  updated: DateFormat('hh:mm a', 'ar').format(r.newCheckInTime),
+                                  orig: _df('hh:mm a').format(r.originalCheckInTime),
+                                  updated: _df('hh:mm a').format(r.newCheckInTime),
                                   wasModified: r.wasCheckInModified,
                                   activeColor: HrStatusColors.of(context).success,
                                   colorScheme: colorScheme,
@@ -1203,11 +1212,11 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                 padding: const EdgeInsetsDirectional.only(end: 12),
                                 child: _buildTimeDiffCell(
                                   orig: r.originalCheckOutTime != null
-                                      ? DateFormat('hh:mm a', 'ar').format(r.originalCheckOutTime!)
-                                      : 'لم يسجل',
+                                      ? _df('hh:mm a').format(r.originalCheckOutTime!)
+                                      : _l10n.hrLeaveAdjNotRecorded,
                                   updated: r.newCheckOutTime != null
-                                      ? DateFormat('hh:mm a', 'ar').format(r.newCheckOutTime!)
-                                      : 'لم يسجل',
+                                      ? _df('hh:mm a').format(r.newCheckOutTime!)
+                                      : _l10n.hrLeaveAdjNotRecorded,
                                   wasModified: r.wasCheckOutModified || r.isNewCheckOutCreated,
                                   activeColor: HrStatusColors.of(context).info,
                                   colorScheme: colorScheme,
@@ -1259,7 +1268,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                         const SizedBox(width: 3),
                                         Flexible(
                                           child: Text(
-                                            r.formattedDurationDiff,
+                                            r.formattedDurationDiff(_l10n),
                                             style: HrFont.labelSmallOf(context)?.copyWith(
                                               fontWeight: FontWeight.bold,
                                               color: r.durationDiffMinutes > 0
@@ -1349,7 +1358,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            DateFormat('yyyy/MM/dd • hh:mm a', 'ar').format(r.adjustedAt),
+                                            _df('yyyy/MM/dd • hh:mm a').format(r.adjustedAt),
                                             style: HrFont.labelSmallOf(context)?.copyWith(
                                               color: colorScheme.onSurfaceVariant,
                                             ),
@@ -1373,7 +1382,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                   icon: Icons.info_outline_rounded,
                                   size: 32,
                                   iconSize: 17,
-                                  tooltip: 'عرض تفاصيل التعديل كاملة',
+                                  tooltip: _l10n.hrLeaveAdjViewDetails,
                                   onPressed: () => _showRecordDetailsModal(r),
                                 ),
                               ),
@@ -1519,7 +1528,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (ctx, index) {
         final r = records[index];
-        final sessionDateStr = DateFormat('EEEE، d MMMM yyyy', 'ar').format(r.sessionDate);
+        final sessionDateStr = _df('EEEE، d MMMM yyyy').format(r.sessionDate);
         final photoUrl = r.delegatePhotoUrl ??
             _delegatesByUid[r.delegateUID]?.personalPhotoUrl;
 
@@ -1590,7 +1599,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                             ),
                             const SizedBox(width: 3),
                             Text(
-                              r.formattedDurationDiff,
+                              r.formattedDurationDiff(_l10n),
                               style: HrFont.labelSmallOf(context)?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: r.durationDiffMinutes > 0
@@ -1612,10 +1621,10 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('حضور معدل', style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
+                            Text(_l10n.hrLeaveAdjNewCheckIn, style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
                             const SizedBox(height: 2),
                             Text(
-                              DateFormat('hh:mm a', 'ar').format(r.newCheckInTime),
+                              _df('hh:mm a').format(r.newCheckInTime),
                               style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold, color: HrStatusColors.of(context).success),
                             ),
                           ],
@@ -1625,10 +1634,10 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('انصراف معدل', style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
+                            Text(_l10n.hrLeaveAdjNewCheckOut, style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
                             const SizedBox(height: 2),
                             Text(
-                              r.newCheckOutTime != null ? DateFormat('hh:mm a', 'ar').format(r.newCheckOutTime!) : 'لم يسجل',
+                              r.newCheckOutTime != null ? _df('hh:mm a').format(r.newCheckOutTime!) : _l10n.hrLeaveAdjNotRecorded,
                               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: r.newCheckOutTime != null ? HrStatusColors.of(context).info : colorScheme.error,
@@ -1645,7 +1654,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                     children: [
                       Expanded(
                         child: Text(
-                          'السبب: ${r.reason}',
+                          _l10n.hrLeaveReasonLine(r.reason),
                           style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurface),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1690,12 +1699,12 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
             Icon(Icons.history_toggle_off_rounded, size: 56, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
             const SizedBox(height: 16),
             Text(
-              'لا توجد تعديلات إدارية مسجلة',
+              _l10n.hrLeaveAdjEmptyTitle,
               style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold, color: colorScheme.onSurface),
             ),
             const SizedBox(height: 8),
             Text(
-              'جميع جلسات الحضور والانصراف مسجلة تلقائياً بدون تعديل يدوي، أو لا توجد نتائج تطابق الفلاتر المحددة.',
+              _l10n.hrLeaveAdjEmptyBody,
               style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
@@ -1726,7 +1735,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('تفاصيل التعديل الإداري', style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
+                  Text(_l10n.hrLeaveAdjDetailsTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
                   const SizedBox(height: 2),
                   Text(
                     '${r.delegateName} • ${r.branchName}',
@@ -1744,38 +1753,48 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildModalRow(Icons.calendar_today_rounded, 'تاريخ جلسة الحضور', DateFormat('EEEE، d MMMM yyyy', 'ar').format(r.sessionDate)),
+                _buildModalRow(Icons.calendar_today_rounded, _l10n.hrLeaveAdjSessionDate, _df('EEEE، d MMMM yyyy').format(r.sessionDate)),
                 const Divider(height: 16),
                 _buildModalRow(
                   Icons.login_rounded,
-                  'وقت الحضور',
-                  'الأصلي: ${DateFormat('hh:mm a', 'ar').format(r.originalCheckInTime)} ➔ الجديد: ${DateFormat('hh:mm a', 'ar').format(r.newCheckInTime)}',
+                  _l10n.hrLeaveAdjCheckInTime,
+                  _l10n.hrLeaveAdjOrigToNew(
+                    _df('hh:mm a').format(r.originalCheckInTime),
+                    _df('hh:mm a').format(r.newCheckInTime),
+                  ),
                   valueColor: HrStatusColors.of(context).success,
                 ),
                 const SizedBox(height: 6),
                 _buildModalRow(
                   Icons.logout_rounded,
-                  'وقت الانصراف',
-                  'الأصلي: ${r.originalCheckOutTime != null ? DateFormat('hh:mm a', 'ar').format(r.originalCheckOutTime!) : 'لم يسجل'} ➔ الجديد: ${r.newCheckOutTime != null ? DateFormat('hh:mm a', 'ar').format(r.newCheckOutTime!) : 'لم يسجل'}',
+                  _l10n.hrLeaveAdjCheckOutTime,
+                  _l10n.hrLeaveAdjOrigToNew(
+                    r.originalCheckOutTime != null
+                        ? _df('hh:mm a').format(r.originalCheckOutTime!)
+                        : _l10n.hrLeaveAdjNotRecorded,
+                    r.newCheckOutTime != null
+                        ? _df('hh:mm a').format(r.newCheckOutTime!)
+                        : _l10n.hrLeaveAdjNotRecorded,
+                  ),
                   valueColor: r.newCheckOutTime != null ? HrStatusColors.of(context).info : colorScheme.error,
                 ),
                 const SizedBox(height: 6),
                 _buildModalRow(
                   Icons.timelapse_rounded,
-                  'فارق مدة العمل',
-                  r.formattedDurationDiff,
+                  _l10n.hrLeaveAdjWorkDiff,
+                  r.formattedDurationDiff(_l10n),
                   valueColor: r.durationDiffMinutes >= 0 ? HrStatusColors.of(context).success : HrStatusColors.of(context).danger,
                 ),
                 const Divider(height: 16),
-                _buildModalRow(Icons.help_outline_rounded, 'سبب التعديل', r.reason),
+                _buildModalRow(Icons.help_outline_rounded, _l10n.hrLeaveAdjReason, r.reason),
                 if (r.notes != null && r.notes!.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  _buildModalRow(Icons.notes_rounded, 'ملاحظات إدارية', r.notes!),
+                  _buildModalRow(Icons.notes_rounded, _l10n.hrLeaveAdjNotes, r.notes!),
                 ],
                 const Divider(height: 16),
-                _buildModalRow(Icons.person_pin_rounded, 'المسؤول المنفذ', '${r.adjustedByName} (${r.adjustedByRole})'),
+                _buildModalRow(Icons.person_pin_rounded, _l10n.hrLeaveAdjPerformedBy, '${r.adjustedByName} (${r.adjustedByRole})'),
                 const SizedBox(height: 6),
-                _buildModalRow(Icons.schedule_rounded, 'توقيت تسجيل الواقعة', DateFormat('yyyy/MM/dd hh:mm:ss a', 'ar').format(r.adjustedAt)),
+                _buildModalRow(Icons.schedule_rounded, _l10n.hrLeaveAdjRecordedAt, _df('yyyy/MM/dd hh:mm:ss a').format(r.adjustedAt)),
               ],
             ),
           ),
@@ -1783,7 +1802,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
         actions: [
           FilledButton.tonal(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('إغلاق'),
+            child: Text(_l10n.closeAction),
           ),
         ],
       ),
