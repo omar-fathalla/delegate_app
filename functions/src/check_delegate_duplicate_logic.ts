@@ -38,6 +38,44 @@ export function isOpenRequestStatus(status: unknown): boolean {
   return s === "pending" || s === "action_required" || s === "approved";
 }
 
+/**
+ * TAS-743: a request in delegate_requests holds the national ID / phone only
+ * while it is open AND still about a living delegate. A delete_delegate
+ * request never holds them, and neither does a request marked by
+ * onDelegateLinkDeleted after the delegate's last copy was deleted.
+ */
+export function requestHoldsIdentity(data: {
+  status?: unknown; requestType?: unknown; delegateDeletedAt?: unknown;
+}): boolean {
+  if (!isOpenRequestStatus(data.status)) return false;
+  if (String(data.requestType || "").trim().toLowerCase() === "delete_delegate") return false;
+  if (data.delegateDeletedAt != null) return false;
+  return true;
+}
+
+export type DeletedDelegateRequestAction = "skip" | "cancel" | "mark";
+
+/**
+ * TAS-743: what to do with one of a deleted delegate's requests once no copy
+ * of the delegate is left.
+ *  - unpaid pending / action_required: cancel (and mark), so it leaves the
+ *    staff queues and stops holding the national ID;
+ *  - paid open, or approved: mark only. Status and payment history stay as
+ *    they are (refunds and billing read them);
+ *  - delete_delegate, closed, or already marked: skip.
+ */
+export function planRequestOnDelegateDeleted(data: {
+  status?: unknown; requestType?: unknown; paymentStatus?: unknown; delegateDeletedAt?: unknown;
+}): DeletedDelegateRequestAction {
+  if (data.delegateDeletedAt != null) return "skip";
+  if (String(data.requestType || "").trim().toLowerCase() === "delete_delegate") return "skip";
+  const status = String(data.status || "").trim().toLowerCase();
+  if (status === "approved") return "mark";
+  if (status !== "pending" && status !== "action_required") return "skip";
+  const paid = String(data.paymentStatus || "").trim().toLowerCase() === "paid";
+  return paid ? "mark" : "cancel";
+}
+
 /** True when a request or delegate document is the same person as excludeUid. */
 export function isSameDelegateRecord(
   data: {uid?: unknown; existingDelegateUid?: unknown; delegateUid?: unknown},
