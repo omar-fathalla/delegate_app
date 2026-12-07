@@ -889,7 +889,11 @@ allow read: if knownIdentity();
 allow create, update, delete: if staffToken() && companyDocWriteOk(orgId, compId);
 match /admins/{adminId} {
 allow read: if signedIn() && (
-isGlobalStaff() || callerOrg() == orgId || request.auth.uid == adminId
+request.auth.uid == adminId
+|| (delegateInCompany(compId) && delegateInOrg(orgId))
+|| isGlobalStaff()
+|| (callerOrg() == orgId && (isOrgAdmin()
+|| (isCompanyScopedStaff() && callerCompany() == compId)))
 );
 allow create, update, delete: if isSuperAdmin()
 || (isOrgAdmin() && callerOrg() == orgId)
