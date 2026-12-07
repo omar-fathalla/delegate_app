@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'delegate_tracking_service.dart';
+import '../../domain/utils/shift_closed_on_server.dart' as shift_rules;
 
 /// محرك البث الميداني الحقيقي بهاتف المندوب (Real-time Field Telemetry & Tracking Engine)
 /// يعمل بنظام البث المستمر في الخلفية (Background Location Stream + Foreground Service)
@@ -28,17 +29,24 @@ class DelegateTrackingEngine {
   // permission check does not open the position stream after a check-out.
   int _session = 0;
 
+  /// TAS-710: check-in time of the shift this session tracks, when the
+  /// caller knows it. The server's check-out of that shift stops the
+  /// session even if the app started it from a stale history.
+  DateTime? _shiftCheckInTime;
+
   // نمط المفرد (Singleton) للوصول الموحد عبر التطبيق
   static final DelegateTrackingEngine _instance =
       DelegateTrackingEngine._internal();
   factory DelegateTrackingEngine({
     DelegateTrackingService? trackingService,
     Battery? battery,
+    FirebaseFirestore? firestore,
   }) {
-    if (trackingService != null || battery != null) {
+    if (trackingService != null || battery != null || firestore != null) {
       return DelegateTrackingEngine._custom(
         trackingService: trackingService,
         battery: battery,
+        firestore: firestore,
       );
     }
     return _instance;
@@ -46,27 +54,55 @@ class DelegateTrackingEngine {
 
   DelegateTrackingEngine._internal()
       : _trackingService = DelegateTrackingService(),
-        _battery = Battery();
+        _battery = Battery(),
+        _db = null {
+    _created = this;
+  }
+
+  static DelegateTrackingEngine? _created;
+
+  /// TAS-710: whether the app's engine runs, without creating it (creating
+  /// it needs Firebase). An engine never created is not tracking.
+  static bool get sharedIsTracking => _created?.isTracking ?? false;
 
   DelegateTrackingEngine._custom({
     DelegateTrackingService? trackingService,
     Battery? battery,
+    FirebaseFirestore? firestore,
   })  : _trackingService = trackingService ?? DelegateTrackingService(),
-        _battery = battery ?? Battery();
+        _battery = battery ?? Battery(),
+        _db = firestore;
+
+  /// Tests pass a fake; the app uses the default instance.
+  final FirebaseFirestore? _db;
 
   bool get isTracking => _isTracking;
   bool get remoteTrackingEnabled => _remoteTrackingEnabled;
   String? get activeDelegateId => _activeDelegateId;
   Position? get lastPosition => _lastRecordedPosition;
 
+  @visibleForTesting
+  bool get hasPositionStream => _positionStreamSubscription != null;
+
+  @visibleForTesting
+  bool get hasPeriodicTimer => _periodicTimer != null;
+
   /// 1. بدء جلسة التتبع الميداني في هاتف المندوب
   Future<void> startTrackingSession({
     required String delegateId,
     Duration interval = const Duration(minutes: 5),
+    DateTime? shiftCheckInTime,
   }) async {
     if (!WebRuntimePolicy.liveTrackingEnabled) return;
-    if (_isTracking && _activeDelegateId == delegateId) return;
+    if (_isTracking && _activeDelegateId == delegateId) {
+      // TAS-710: the data source may have started this shift first without
+      // its check-in time; the screen's start then fills it in, so the
+      // server check-out guard still covers the shift.
+      _shiftCheckInTime ??= shiftCheckInTime;
+      return;
+    }
 
+    _shiftCheckInTime = shiftCheckInTime;
     _activeDelegateId = delegateId;
     _isTracking = true;
     _remoteTrackingEnabled = true;
@@ -84,6 +120,8 @@ class DelegateTrackingEngine {
 
     // ج. إرسال أول نبضة قياس فوري
     await triggerTelemetryPing();
+    // TAS-710: a stop during the first ping must not start the timer.
+    if (session != _session) return;
 
     // د. تشغيل المؤقت الدوري للحفاظ على تحديث حالة البطارية والاتصال أثناء التوقف
     _periodicTimer?.cancel();
@@ -97,7 +135,7 @@ class DelegateTrackingEngine {
   void _listenToRemoteConfig(String delegateId) {
     _remoteConfigSubscription?.cancel();
     try {
-      _remoteConfigSubscription = FirebaseFirestore.instance
+      _remoteConfigSubscription = (_db ?? FirebaseFirestore.instance)
           .collection('delegate_tracking')
           .doc(delegateId)
           .snapshots()
@@ -105,6 +143,15 @@ class DelegateTrackingEngine {
         if (!snap.exists) return;
         final data = snap.data();
         if (data == null) return;
+
+        // TAS-710: the server already closed this shift (a check-out at or
+        // after its check-in), so the app started from a stale history.
+        if (shiftClosedOnServer(data, _shiftCheckInTime)) {
+          debugPrint(
+              '🛑 [DelegateTrackingEngine] Shift checked out on the server, stopping');
+          stopTrackingSession();
+          return;
+        }
 
         final bool isEnabled = data['isTrackingEnabled'] ?? true;
         if (isEnabled != _remoteTrackingEnabled) {
@@ -199,6 +246,7 @@ class DelegateTrackingEngine {
   Future<void> _handleIncomingPosition(Position position) async {
     final delegateId = _activeDelegateId;
     if (delegateId == null || !_isTracking || !_remoteTrackingEnabled) return;
+    final session = _session;
 
     try {
       // قراءة نسبة البطارية
@@ -208,6 +256,9 @@ class DelegateTrackingEngine {
       } catch (err) {
         debugPrint('⚠️ [DelegateTrackingEngine] Battery read error: $err');
       }
+      // TAS-710: a check-out while the battery was read; writing this point
+      // would turn `currentStatus` back from checked_out.
+      if (session != _session) return;
 
       // احتساب السرعة وحالة الحركة
       double speedKmh = 0.0;
@@ -234,6 +285,7 @@ class DelegateTrackingEngine {
       // بث التحديث لقاعدة البيانات وتوثيق نقطة المسار
       await _trackingService.updateLocationAndCheckGeofence(
         delegateId: delegateId,
+        shiftCheckInTime: _shiftCheckInTime,
         currentLat: position.latitude,
         currentLng: position.longitude,
         speed: speedKmh,
@@ -305,9 +357,18 @@ class DelegateTrackingEngine {
     _isTracking = false;
     _remoteTrackingEnabled = true;
     _activeDelegateId = null;
+    _shiftCheckInTime = null;
     _lastRecordedPosition = null;
     _lastPingTime = null;
   }
+
+  /// TAS-710: see [shift_rules.shiftClosedOnServer].
+  @visibleForTesting
+  static bool shiftClosedOnServer(
+    Map<String, dynamic> data,
+    DateTime? shiftCheckInTime,
+  ) =>
+      shift_rules.shiftClosedOnServer(data, shiftCheckInTime);
 }
 
 /// TAS-364: the shift notification (message 4.1 in

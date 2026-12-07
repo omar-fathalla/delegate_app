@@ -1,0 +1,286 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
+import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+
+/// The permission answer waits for the test, so a stop can land while
+/// start is still awaiting it.
+class _SlowPermissionGeolocator extends GeolocatorPlatform {
+  final permission = Completer<LocationPermission>();
+  int streams = 0;
+  int currentPositionCalls = 0;
+
+  @override
+  Future<LocationPermission> checkPermission() => permission.future;
+
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) {
+    streams++;
+    return const Stream<Position>.empty();
+  }
+
+  @override
+  Future<Position> getCurrentPosition({LocationSettings? locationSettings}) {
+    currentPositionCalls++;
+    return Completer<Position>().future;
+  }
+}
+
+// TAS-710 review (Grok Bot 3): a check-out while start awaits the location
+// permission must not leave a stream, the shift notification or the
+// periodic timer running.
+void main() {
+  late GeolocatorPlatform original;
+
+  setUp(() {
+    original = GeolocatorPlatform.instance;
+    WebRuntimePolicy.debugIsWebOverride = false;
+  });
+
+  tearDown(() {
+    GeolocatorPlatform.instance = original;
+    WebRuntimePolicy.debugReset();
+  });
+
+  test('stop during start leaves no stream and no timer', () async {
+    final geo = _SlowPermissionGeolocator();
+    GeolocatorPlatform.instance = geo;
+    final engine = DelegateTrackingEngine(
+      trackingService: DelegateTrackingService(
+        firestore: FakeFirebaseFirestore(),
+      ),
+    );
+
+    final start = engine.startTrackingSession(delegateId: 'd1');
+    expect(engine.isTracking, isTrue);
+
+    engine.stopTrackingSession();
+    geo.permission.complete(LocationPermission.whileInUse);
+    await start;
+
+    expect(engine.isTracking, isFalse);
+    expect(geo.streams, 0);
+    expect(geo.currentPositionCalls, 0);
+    expect(engine.hasPositionStream, isFalse);
+    expect(engine.hasPeriodicTimer, isFalse);
+  });
+
+  test('a start that is not stopped opens the stream', () async {
+    final geo = _SlowPermissionGeolocator();
+    GeolocatorPlatform.instance = geo;
+    final engine = DelegateTrackingEngine(
+      trackingService: DelegateTrackingService(
+        firestore: FakeFirebaseFirestore(),
+      ),
+    );
+
+    unawaited(engine.startTrackingSession(delegateId: 'd1'));
+    geo.permission.complete(LocationPermission.whileInUse);
+    await pumpEventQueue();
+
+    expect(geo.streams, 1);
+    expect(engine.hasPositionStream, isTrue);
+    engine.stopTrackingSession();
+    expect(engine.hasPositionStream, isFalse);
+  });
+
+  group('TAS-710: shiftClosedOnServer', () {
+    final checkIn = DateTime.utc(2026, 12, 6, 9);
+    Map<String, dynamic> doc({
+      String status = 'checked_out',
+      DateTime? docCheckIn,
+      DateTime? checkOut,
+    }) => {
+      'currentStatus': status,
+      'checkInTime': ?(docCheckIn == null
+          ? null
+          : Timestamp.fromDate(docCheckIn)),
+      'checkOutTime': ?(checkOut == null ? null : Timestamp.fromDate(checkOut)),
+    };
+    final later = checkIn.add(const Duration(hours: 8));
+
+    test('this shift checked out on the server closes it', () {
+      expect(
+        DelegateTrackingEngine.shiftClosedOnServer(
+          doc(docCheckIn: checkIn, checkOut: later),
+          checkIn,
+        ),
+        isTrue,
+      );
+    });
+
+    test('a check-out from an earlier shift does not', () {
+      expect(
+        DelegateTrackingEngine.shiftClosedOnServer(
+          doc(
+            docCheckIn: checkIn.subtract(const Duration(hours: 9)),
+            checkOut: checkIn.subtract(const Duration(hours: 1)),
+          ),
+          checkIn,
+        ),
+        isFalse,
+      );
+    });
+
+    test('a doc still on the earlier shift does not, even with a late '
+        'server stamp (pending check-out, then an offline check-in)', () {
+      expect(
+        DelegateTrackingEngine.shiftClosedOnServer(
+          doc(
+            docCheckIn: checkIn.subtract(const Duration(hours: 8)),
+            checkOut: checkIn.add(const Duration(minutes: 20)),
+          ),
+          checkIn,
+        ),
+        isFalse,
+      );
+    });
+
+    test(
+      'an open session, no stamp yet or no known check-in decide nothing',
+      () {
+        expect(
+          DelegateTrackingEngine.shiftClosedOnServer(
+            doc(status: 'inside', docCheckIn: checkIn, checkOut: later),
+            checkIn,
+          ),
+          isFalse,
+        );
+        expect(
+          DelegateTrackingEngine.shiftClosedOnServer(
+            doc(docCheckIn: checkIn),
+            checkIn,
+          ),
+          isFalse,
+        );
+        expect(
+          DelegateTrackingEngine.shiftClosedOnServer(
+            doc(docCheckIn: checkIn, checkOut: later),
+            null,
+          ),
+          isFalse,
+        );
+      },
+    );
+  });
+
+  test('TAS-714: a doc without a usable checkInTime decides nothing', () {
+    final checkIn = DateTime.utc(2026, 12, 6, 9);
+    final out = Timestamp.fromDate(checkIn.add(const Duration(hours: 8)));
+    expect(
+      DelegateTrackingEngine.shiftClosedOnServer(
+        {'currentStatus': 'checked_out', 'checkOutTime': out},
+        checkIn,
+      ),
+      isFalse,
+    );
+    expect(
+      DelegateTrackingEngine.shiftClosedOnServer({
+        'currentStatus': 'checked_out',
+        'checkOutTime': out,
+        'checkInTime': '2026-12-06T09:00:00Z',
+      }, checkIn),
+      isFalse,
+    );
+  });
+
+  group('TAS-710: the server check-out stops a running session', () {
+    final checkIn = DateTime.utc(2026, 12, 6, 9);
+
+    Future<(DelegateTrackingEngine, _SlowPermissionGeolocator)> started(
+      Map<String, dynamic> trackingDoc,
+    ) async {
+      final geo = _SlowPermissionGeolocator();
+      GeolocatorPlatform.instance = geo;
+      final db = FakeFirebaseFirestore();
+      await db.collection('delegate_tracking').doc('d1').set(trackingDoc);
+      final engine = DelegateTrackingEngine(
+        trackingService: DelegateTrackingService(firestore: db),
+        firestore: db,
+      );
+      unawaited(
+        engine.startTrackingSession(
+          delegateId: 'd1',
+          shiftCheckInTime: checkIn,
+        ),
+      );
+      geo.permission.complete(LocationPermission.whileInUse);
+      await pumpEventQueue();
+      return (engine, geo);
+    }
+
+    test('stale history: this shift is checked out, tracking stops', () async {
+      final (engine, _) = await started({
+        'currentStatus': 'checked_out',
+        'checkInTime': Timestamp.fromDate(checkIn),
+        'checkOutTime': Timestamp.fromDate(
+          checkIn.add(const Duration(hours: 8)),
+        ),
+      });
+      expect(engine.isTracking, isFalse);
+      expect(engine.hasPositionStream, isFalse);
+      expect(engine.hasPeriodicTimer, isFalse);
+    });
+
+    test('a check-out not stamped yet keeps tracking', () async {
+      final (engine, _) = await started({
+        'currentStatus': 'checked_out',
+        'checkInTime': Timestamp.fromDate(checkIn),
+      });
+      expect(engine.isTracking, isTrue);
+      engine.stopTrackingSession();
+    });
+
+    test('offline shift after an earlier check-out keeps tracking', () async {
+      final (engine, _) = await started({
+        'currentStatus': 'checked_out',
+        'checkInTime': Timestamp.fromDate(
+          checkIn.subtract(const Duration(hours: 8)),
+        ),
+        'checkOutTime': Timestamp.fromDate(
+          checkIn.add(const Duration(minutes: 20)),
+        ),
+      });
+      expect(engine.isTracking, isTrue);
+      engine.stopTrackingSession();
+    });
+  });
+
+  test('TAS-710: a later start with the check-in time arms the guard '
+      'on a session the data source started without it', () async {
+    final checkIn = DateTime.utc(2026, 12, 6, 9);
+    final geo = _SlowPermissionGeolocator();
+    GeolocatorPlatform.instance = geo;
+    final db = FakeFirebaseFirestore();
+    final doc = db.collection('delegate_tracking').doc('d1');
+    await doc.set({
+      'currentStatus': 'inside',
+      'checkInTime': Timestamp.fromDate(checkIn),
+    });
+    final engine = DelegateTrackingEngine(
+      trackingService: DelegateTrackingService(firestore: db),
+      firestore: db,
+    );
+
+    unawaited(engine.startTrackingSession(delegateId: 'd1'));
+    geo.permission.complete(LocationPermission.whileInUse);
+    await pumpEventQueue();
+    await engine.startTrackingSession(
+      delegateId: 'd1',
+      shiftCheckInTime: checkIn,
+    );
+    expect(engine.isTracking, isTrue);
+
+    await doc.update({
+      'currentStatus': 'checked_out',
+      'checkOutTime': Timestamp.fromDate(checkIn.add(const Duration(hours: 8))),
+    });
+    await pumpEventQueue();
+    expect(engine.isTracking, isFalse);
+  });
+}
