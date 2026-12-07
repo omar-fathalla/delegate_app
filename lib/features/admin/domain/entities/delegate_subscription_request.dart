@@ -36,6 +36,9 @@ enum SubscriptionPaymentMethod {
   paymob,
   /// No charge: e.g. adding a chain (one subscription covers all chains).
   notRequired,
+  /// TAS-727: the company is only in free chains (e.g. the base chain).
+  /// The server (verifyFreeChainRequest) checks it and waives or rejects.
+  freeChain,
 }
 
 extension SubscriptionPaymentMethodX on SubscriptionPaymentMethod {
@@ -53,6 +56,8 @@ extension SubscriptionPaymentMethodX on SubscriptionPaymentMethod {
         return 'دفع إلكتروني (Paymob)';
       case SubscriptionPaymentMethod.notRequired:
         return 'بدون رسوم (مشمول في اشتراك المندوب)';
+      case SubscriptionPaymentMethod.freeChain:
+        return 'مجاني (السلسلة الأساسية)';
     }
   }
 
@@ -70,6 +75,8 @@ extension SubscriptionPaymentMethodX on SubscriptionPaymentMethod {
         return 'Paymob';
       case SubscriptionPaymentMethod.notRequired:
         return 'بدون رسوم';
+      case SubscriptionPaymentMethod.freeChain:
+        return 'مجاني (سلسلة)';
     }
   }
 }
@@ -311,6 +318,7 @@ class DelegateSubscriptionRequest extends Equatable {
         SubscriptionPaymentMethod.freePromotion => 'free_promotion',
         SubscriptionPaymentMethod.paymob => 'paymob',
         SubscriptionPaymentMethod.notRequired => 'not_required',
+        SubscriptionPaymentMethod.freeChain => 'free_chain',
       },
       'receiptCode': receiptCode,
       'receiptImageUrl': receiptImageUrl,
@@ -349,6 +357,7 @@ class DelegateSubscriptionRequest extends Equatable {
       if (val == 'free_promotion' || val == 'free') return SubscriptionPaymentMethod.freePromotion;
       if (val == 'paymob') return SubscriptionPaymentMethod.paymob;
       if (val == 'not_required') return SubscriptionPaymentMethod.notRequired;
+      if (val == 'free_chain') return SubscriptionPaymentMethod.freeChain;
       return SubscriptionPaymentMethod.branchReceipt;
     }
 
@@ -609,6 +618,14 @@ class DelegateSubscriptionRequest extends Equatable {
       }.contains(paymentStatus);
 
   /// New Paymob registration still waiting for the payment confirmation.
+  /// TAS-711: a «يخصم من الشركة» registration or renewal waiting for the
+  /// super admin (approveCompanyDeductionRequest bills the company).
+  bool get isAwaitingCompanyDeductionApproval =>
+      paymentMethod == SubscriptionPaymentMethod.companyDeduction &&
+      status == SubscriptionRequestStatus.pending &&
+      !isPaymentSettled &&
+      (isNewDelegateRequest || isRenewalRequest);
+
   bool get isAwaitingPaymobPayment =>
       paymentMethod == SubscriptionPaymentMethod.paymob &&
       paymentStatus == SubscriptionPaymentStatus.pending;

@@ -3,6 +3,7 @@ import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/config/app_env.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
+import 'package:delegate_app/features/admin/data/services/company_subscription_terms.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
 
@@ -10,18 +11,32 @@ import 'package:delegate_app/features/admin/domain/entities/subscription_renewal
 ///
 /// UI-agnostic: the «تجديد المناديب» page uses it with a multi-select; a
 /// per-row button can call [submitRenewal] with a single uid.
+/// TAS-727: why a free-chain company's delegate is not renewable.
+const kFreeChainCoveredReason = 'مجاني (السلسلة الأساسية)';
+
 class SubscriptionRenewalRepository {
   final FirebaseFirestore _firestore;
   final DateTime Function() _clock;
   final bool? _advanceRenewalEnabled;
   final int _advanceRenewalDays;
 
+  /// TAS-727: is the company only in free chains (nothing to renew)?
+  /// Production asks getCompanySubscriptionTerms; tests pass a fake (with a
+  /// fake Firestore and no fake, the answer is false).
+  final Future<bool> Function(String companyUID) _freeChainOnly;
+
   SubscriptionRenewalRepository({
     FirebaseFirestore? firestore,
     DateTime Function()? clock,
     bool? advanceRenewalEnabled,
     int? advanceRenewalDays,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+    Future<bool> Function(String companyUID)? freeChainOnly,
+  }) : _freeChainOnly =
+           freeChainOnly ??
+           (firestore == null
+               ? CompanySubscriptionTerms().freeChainOnly
+               : (_) async => false),
+       _firestore = firestore ?? FirebaseFirestore.instance,
        _clock = clock ?? SubscriptionCycleHelper.currentTime,
        _advanceRenewalEnabled = advanceRenewalEnabled,
        _advanceRenewalDays =
@@ -119,6 +134,9 @@ class SubscriptionRenewalRepository {
         regsQuery = regsQuery.where('organizationUID', isEqualTo: org);
       }
       final regs = await regsQuery.get();
+      // TAS-727: a free-chain-only company renews nothing: its delegates are
+      // free (the server skips them in suspension and reminders too).
+      final freeChain = await _freeChainOnly(companyUID);
       final now = _clock();
       final current = currentPeriodCode(now);
       final next = nextPeriodCode(now);
@@ -176,11 +194,17 @@ class SubscriptionRenewalRepository {
                     .toString(),
             delegatePublicId: d['delegatePublicId']?.toString(),
             pendingRenewalRequestId: pendingId,
+            pendingByCompany:
+                pendingId != null && pending.byCompany.contains(pendingId),
             periodCode: period,
             status: (d['status'] ?? '').toString(),
             statusReason: (d['statusReason'] ?? '').toString(),
-            isCovered: covered,
-            exclusionReason: covered ? 'مغطى بالفعل لهذه الفترة' : null,
+            isCovered: covered || freeChain,
+            exclusionReason: freeChain
+                ? kFreeChainCoveredReason
+                : covered
+                ? 'مغطى بالفعل لهذه الفترة'
+                : null,
           );
           // Current period: every app-added delegate, so the UI can select
           // many/all, filter الموقوفين / قرب ينتهي, and show covered ones
@@ -188,7 +212,7 @@ class SubscriptionRenewalRepository {
           out.add(
             row(
               current,
-              pendingId: pending['${reg.id}|$current'],
+              pendingId: pending.ids['${reg.id}|$current'],
               covered: _subscriptionCovers(d, current),
             ),
           );
@@ -196,7 +220,7 @@ class SubscriptionRenewalRepository {
             out.add(
               row(
                 next,
-                pendingId: pending['${reg.id}|$next'],
+                pendingId: pending.ids['${reg.id}|$next'],
                 covered: _subscriptionCovers(d, next),
               ),
             );
@@ -227,8 +251,10 @@ class SubscriptionRenewalRepository {
         _mapCovers(data['nextSubscription'], period);
   }
 
-  /// uid|period -> id of an open (unpaid) renewal for those periods.
-  Future<Map<String, String>> _pendingRenewalsByUid({
+  /// uid|period -> id of an open (unpaid) renewal for those periods, and
+  /// the ids of those that are «يخصم من الشركة» (TAS-711).
+  Future<({Map<String, String> ids, Set<String> byCompany})>
+  _pendingRenewalsByUid({
     required String companyUID,
     String? organizationUID,
     required Set<String> periods,
@@ -243,20 +269,23 @@ class SubscriptionRenewalRepository {
     }
     final snap = await pendingQuery.get();
     final out = <String, String>{};
+    final byCompany = <String>{};
     for (final doc in snap.docs) {
       final data = doc.data();
       final period = (data['periodCode'] ?? '').toString();
       if (!periods.contains(period)) continue;
       if (data['paymentStatus'] != 'pending') continue;
+      if (data['paymentMethod'] == 'company_deduction') byCompany.add(doc.id);
       for (final uid in (data['coveredDelegateUids'] as List? ?? const [])) {
         out['${uid.toString()}|$period'] = doc.id;
       }
     }
-    return out;
+    return (ids: out, byCompany: byCompany);
   }
 
   /// Creates ONE renewal request for the selected delegates (one Paymob
-  /// payment for the total). Returns the request id.
+  /// payment for the total, or TAS-711 «يخصم من الشركة»: no payment, the
+  /// super admin approves it). Returns the request id.
   Future<Either<Failure, String>> submitRenewal({
     required String supervisorUid,
     required String supervisorName,
@@ -266,6 +295,7 @@ class SubscriptionRenewalRepository {
     required String organizationUID,
     required String organizationName,
     required List<RenewableDelegate> delegates,
+    SubscriptionPaymentMethod paymentMethod = SubscriptionPaymentMethod.paymob,
   }) async {
     if (delegates.isEmpty) {
       return const Left(
@@ -362,7 +392,10 @@ class SubscriptionRenewalRepository {
         profileImageUrl: '',
         nationalIdFrontUrl: '',
         nationalIdBackUrl: '',
-        paymentMethod: SubscriptionPaymentMethod.paymob,
+        paymentMethod:
+            paymentMethod == SubscriptionPaymentMethod.companyDeduction
+            ? SubscriptionPaymentMethod.companyDeduction
+            : SubscriptionPaymentMethod.paymob,
         subscriptionCycle: period,
         cycleStartDate: SubscriptionCycleHelper.getCycleStartDateForCode(
           period,

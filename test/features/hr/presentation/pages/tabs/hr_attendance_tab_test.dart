@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_attendance_tab.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -192,14 +194,27 @@ void main() {
   });
 
   test('view toggle uses the agreed names «جدول» / «بطاقات»', () {
-    for (final path in [
-      'lib/features/hr/presentation/pages/tabs/hr_attendance_tab.dart',
-      'lib/features/hr/presentation/pages/tabs/hr_delegates_tab.dart',
-    ]) {
-      final src = File(path).readAsStringSync();
-      expect(src.contains("label: 'كروت'"), isFalse, reason: path);
-      expect(src.contains("label: 'بطاقات'"), isTrue, reason: path);
-      expect(src.contains("label: 'جدول'"), isTrue, reason: path);
+    // TAS-731: the labels now come from AppLocalizations; check the source
+    // uses the keys and the Arabic values stay the agreed names.
+    final ar = lookupAppLocalizations(const Locale('ar'));
+    for (final entry in {
+      'lib/features/hr/presentation/pages/tabs/hr_attendance_tab.dart': [
+        'hrAttViewCards',
+        'hrAttViewTable',
+      ],
+      'lib/features/hr/presentation/pages/tabs/hr_delegates_tab.dart': [
+        'hrTabsCards',
+        'hrTabsTable',
+      ],
+    }.entries) {
+      final src = File(entry.key).readAsStringSync();
+      expect(src.contains("'كروت'"), isFalse, reason: entry.key);
+      expect(src.contains('_l10n.${entry.value[0]}'), isTrue, reason: entry.key);
+      expect(src.contains('_l10n.${entry.value[1]}'), isTrue, reason: entry.key);
     }
+    expect(ar.hrAttViewCards, 'بطاقات');
+    expect(ar.hrAttViewTable, 'جدول');
+    expect(ar.hrTabsCards, 'بطاقات');
+    expect(ar.hrTabsTable, 'جدول');
   });
 }

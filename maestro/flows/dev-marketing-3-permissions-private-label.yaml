@@ -1,8 +1,8 @@
 appId: com.tashil.delegate.dev
 ---
 # TAS-393 marketing journey 3/5: photo permissions (search, filter, pin,
-# branches dialog, field photos, supervisor dialog, edit dates) and the
-# Private Label tab (locked tools, read-only catalog).
+# branches dialog, field photos, no supervisor contact (TAS-656), edit dates)
+# and the Private Label tab (locked tools, read-only catalog).
 # Data: seed-fake-tas392-pp1 (approved, Fake Branch Alpha) + 2 field photos.
 - runFlow:
     file: ../subflows/login-marketing.yaml
@@ -76,20 +76,18 @@ appId: com.tashil.delegate.dev
     timeout: 30000
 - tapOn: "رجوع|Back"
 
-# Company supervisor dialog. Back from the photos the list keeps its place;
-# bring the card back into view in case it moved.
+# TAS-656: no supervisor contact for marketing. Back from the photos the list
+# keeps its place; bring the card back into view, then check the contact
+# button is gone (by id and by its label, so a renamed id cannot pass silently).
 - scrollUntilVisible:
     element:
-      id: "permission_call_seed-fake-tas392-pp1"
+      id: "permission_photos_seed-fake-tas392-pp1"
     direction: DOWN
     timeout: 20000
     centerElement: true
-- tapOn:
+- assertNotVisible:
     id: "permission_call_seed-fake-tas392-pp1"
-- extendedWaitUntil:
-    visible: ".*مشرف.*"
-    timeout: 30000
-- tapOn: "إغلاق"
+- assertNotVisible: "تواصل مع مشرف الشركة"
 
 # Edit dates: open and cancel (marketing may edit dates only).
 - tapOn:

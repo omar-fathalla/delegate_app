@@ -1,6 +1,8 @@
 // HR «طلبات الإجازات» page (TAS-151), fake data only.
 // Web: «تسجيل إجازة» is a toolbar FilledButton (no FAB) and the create
 // dialog's dropdown menus stay inside the dialog. Mobile keeps the FAB.
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -80,7 +82,7 @@ Future<void> _pump(WidgetTester t, {required bool web}) async {
     'type': 'annual',
   });
   await t.pumpWidget(
-    MaterialApp(
+    MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, 
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(),
       locale: const Locale('ar'),
@@ -176,8 +178,10 @@ void main() {
           .first;
       _expectInside(t.getRect(panel), dialog, '$key menu');
       expect(t.getRect(panel).height, lessThanOrEqualTo(kHrLeaveDialogMenuHeight + 0.5));
-      // Close the menu before the next one.
-      await t.tapAt(dialog.topLeft + const Offset(40, 30));
+      // Close the menu before the next one. Tap the dialog title: with the
+      // Arabic locale the dialog is RTL, so its top-left corner is the close
+      // button (TAS-731).
+      await t.tapAt(t.getCenter(find.text('تسجيل إجازة / عذر غياب جديد')));
       await t.pumpAndSettle();
     }
 

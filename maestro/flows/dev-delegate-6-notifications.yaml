@@ -59,22 +59,29 @@ appId: com.tashil.delegate.dev
     timeout: 10000
 - assertVisible: "حذف جميع الإشعارات"
 
-# Delete the seeded one by swiping its own card (TAS-658). The card is a
-# Dismissible endToStart that opens the same «حذف» dialog; in RTL the end is
-# the left edge, so the swipe goes left to right. Not «عرض القائمة» below the
-# title: the ⋮ sits in the title's Row, so the next ⋮ below it belongs to the
-# card under it.
+# Delete the seeded one from its own card's ⋮ (TAS-668). Not a swipe: the
+# card's node spans the whole width, so a swipe from its centre stops at the
+# Dismissible's 0.4 threshold and the M31 did not open the dialog. childOf
+# keeps the tap on this card's ⋮ (it is a child of the card's node), not the
+# next card's. The swipe itself is covered by notification_list_item_test.dart.
+# The menu step above stays on index 0: it checks a second ⋮ tap closes the
+# menu without popping the page (TAS-658).
 - scrollUntilVisible:
     element: ".*إعلان تجريبي TAS-410.*"
     direction: DOWN
     timeout: 20000
     centerElement: true
-- swipe:
-    from: ".*إعلان تجريبي TAS-410.*"
-    direction: RIGHT
-# Wait for the dialog title, not «حذف»: the swipe background also says «حذف».
+- tapOn:
+    text: "عرض القائمة"
+    childOf: ".*إعلان تجريبي TAS-410.*"
 - extendedWaitUntil:
     visible: "حذف الإشعار"
+    timeout: 10000
+- tapOn: "حذف الإشعار"
+# Wait for the dialog body: the menu item and the dialog title share
+# «حذف الإشعار», so the title alone does not prove the dialog opened.
+- extendedWaitUntil:
+    visible: ".*حذف هذا الإشعار من قائمتك.*"
     timeout: 10000
 - tapOn: "حذف"
 - runFlow:

@@ -49,7 +49,8 @@ test("approveDelegateDocuments: supervisor admin per request chain, nothing part
     supervisorUid: SUP, supervisorName: "مشرف تجريبي", supervisorPhone: "01500000999",
     organizationUID: ORG1, organizationName: "سلسلة 1",
     organizationUIDs: [ORG1, ORG2], organizationNames: ["سلسلة 1", "سلسلة 2"],
-    paymentMethod: "cash", ...extra,
+    // TAS-727: any payment method must be settled before approval.
+    paymentMethod: "branch_receipt", paymentStatus: "paid", ...extra,
   });
   const pending = (org, id, co = CO, extra = {}) =>
     delegate(org, id, co).set({uid: id, status: "pending", companyUID: co, organizationUID: org, ...extra});

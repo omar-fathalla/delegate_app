@@ -337,8 +337,9 @@ describe("delegate_requests: payment is server-only", () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc("organizations/o-new").set({name: "سلسلة جديدة"});
     });
-    // c1 is not registered under o-new: allowed now (approval registers it).
-    await assertSucceeds(as("hr1").doc("delegate_requests/any-chain-hr").set({
+    // TAS-700: the per-delegate add_organization request is retired, even
+    // for a chain the company is not in (the company requests the chain).
+    await assertFails(as("hr1").doc("delegate_requests/any-chain-hr").set({
       requestType: "add_organization", status: "pending", supervisorUid: "hr1",
       companyUID: "c1", organizationUID: "o-new", organizationUIDs: ["o-new", "o2"],
       existingDelegateUid: "d1",
@@ -357,6 +358,37 @@ describe("delegate_requests: payment is server-only", () => {
       requestType: "add_organization", status: "pending", supervisorUid: "hr1",
       companyUID: "c1", organizationUID: "no-such-org", organizationUIDs: ["no-such-org"],
     }));
+  });
+
+  describe("TAS-700: add_organization («ربط بسلسلة إضافية») is retired", () => {
+    const AREQ = {
+      requestType: "add_organization", status: "pending", orgCompanyCheck: "ok",
+      existingDelegateUid: "d1", organizationUID: "o1", organizationUIDs: ["o1"],
+      companyUID: "c1", paymentStatus: "notRequired", paymentMethod: "notRequired",
+    };
+    test("DENY create by company staff, chain admin and super admin", async () => {
+      await assertFails(as("hr1").doc("delegate_requests/t700-hr").set({...AREQ, supervisorUid: "hr1"}));
+      await assertFails(as("sup").doc("delegate_requests/t700-sup").set({...AREQ, supervisorUid: "sup"}));
+      await assertFails(as("oa1").doc("delegate_requests/t700-oa").set({...AREQ, supervisorUid: "oa1"}));
+      await assertFails(as("sa").doc("delegate_requests/t700-sa").set({...AREQ, supervisorUid: "sa"}));
+    });
+    test("ALLOW the same staff to create a new_delegate request", async () => {
+      await assertSucceeds(as("hr1").doc("delegate_requests/t700-new").set({
+        requestType: "new_delegate", status: "pending", supervisorUid: "hr1",
+        companyUID: "c1", organizationUID: "o1", organizationUIDs: ["o1"],
+      }));
+    });
+    test("DENY turning an existing request into add_organization", async () => {
+      await assertFails(as("sa").doc("delegate_requests/scoped").update({requestType: "add_organization"}));
+    });
+    test("ALLOW super admin to reject an old pending add_organization request", async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc("delegate_requests/t700-old").set({...AREQ, supervisorUid: "sup"});
+      });
+      await assertSucceeds(as("sa").doc("delegate_requests/t700-old").update({
+        status: "rejected", rejectionReason: "طلب مكرر", reviewedBy: "sa", reviewedAt: "t",
+      }));
+    });
   });
 
   test("company staff cannot reassign supervisorUid or change requestType (TA-8)", async () => {
@@ -547,6 +579,107 @@ describe("delegate_requests: payment is server-only", () => {
     // Reject stays available. A paid renewal's status is frozen on the
     // client (webhook approves); this test only covers the unpaid deny.
     await assertSucceeds(as("sa").doc("delegate_requests/ren-unpaid").update({status: "rejected", reviewedBy: "SA", rejectionReason: "r"}));
+  });
+
+  test("TAS-711: «يخصم من الشركة» is approved by the server only, its method is fixed", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (const [id, ty] of [["cd-new", "new_delegate"], ["cd-ren", "renewal"]]) {
+        await db.doc(`delegate_requests/${id}`).set({
+          requestType: ty, status: "pending", organizationUID: "o1", companyUID: "c1", supervisorUid: "sup",
+          orgCompanyCheck: "ok", paymentStatus: "pending", paymentMethod: "company_deduction",
+          fee: 500, periodCode: "2027_H1",
+        });
+      }
+      await db.doc("delegate_requests/pm-ren").set({
+        requestType: "renewal", status: "pending", organizationUID: "o1", companyUID: "c1", supervisorUid: "sup",
+        orgCompanyCheck: "ok", paymentStatus: "pending", paymentMethod: "paymob", fee: 500, periodCode: "2027_H1",
+      });
+      await db.doc("company_billing/c1").set({companyUID: "c1", balanceCents: 41667, cycle: 1});
+      await db.doc("company_billing/c1/entries/r1_u1").set({companyUID: "c1", amountCents: 41667, cycle: 1});
+    });
+    for (const id of ["cd-new", "cd-ren"]) {
+      await assertFails(as("sa").doc(`delegate_requests/${id}`).update({status: "approved", reviewedBy: "SA"}));
+      await assertFails(as("tech").doc(`delegate_requests/${id}`).update({status: "approved", reviewedBy: "TECH"}));
+      await assertFails(as("sa").doc(`delegate_requests/${id}`).update({paymentStatus: "paid"}));
+    }
+    // Reject stays a client action.
+    await assertSucceeds(as("sa").doc("delegate_requests/cd-ren").update({
+      status: "rejected", reviewedBy: "SA", rejectionReason: "r"}));
+    // Technical support may reject (not approve) a pending company deduction;
+    // the supervisor and company staff may not reject it.
+    await assertFails(as("sup").doc("delegate_requests/cd-new").update({
+      status: "rejected", reviewedBy: "SUP", rejectionReason: "r"}));
+    await assertFails(as("admin1").doc("delegate_requests/cd-new").update({
+      status: "rejected", reviewedBy: "ADM", rejectionReason: "r"}));
+    await assertSucceeds(as("tech").doc("delegate_requests/cd-new").update({
+      status: "rejected", reviewedBy: "TECH", rejectionReason: "r"}));
+    // A rejected one is never approved afterwards.
+    await assertFails(as("sa").doc("delegate_requests/cd-new").update({status: "approved", reviewedBy: "SA"}));
+    // Nobody switches the method after create (Paymob <-> company_deduction).
+    await assertFails(as("sa").doc("delegate_requests/pm-ren").update({paymentMethod: "company_deduction"}));
+    await assertFails(as("sup").doc("delegate_requests/pm-ren").update({paymentMethod: "company_deduction"}));
+    await assertFails(as("sa").doc("delegate_requests/cd-new").update({paymentMethod: "paymob"}));
+    // The supervisor may create one (pending, unpaid).
+    await assertSucceeds(as("sup").doc("delegate_requests/cd-created").set({
+      requestType: "renewal", status: "pending", supervisorUid: "sup", createdBy: "sup",
+      companyUID: "c1", organizationUID: "o1", paymentStatus: "pending", paymentMethod: "company_deduction",
+      coveredDelegateUids: ["a"], periodCode: "2027_H1",
+    }));
+    // The company balance: super admin reads, nobody writes.
+    await assertSucceeds(as("sa").doc("company_billing/c1").get());
+    await assertSucceeds(as("sa").doc("company_billing/c1/entries/r1_u1").get());
+    for (const u of ["tech", "sup", "hr1", "admin1", "oa1"]) {
+      await assertFails(as(u).doc("company_billing/c1").get());
+      await assertFails(as(u).doc("company_billing/c1/entries/r1_u1").get());
+    }
+    await assertFails(as("sa").doc("company_billing/c1").update({balanceCents: 0}));
+    await assertFails(as("sa").doc("company_billing/c1/settlements/s1").set({amountCents: 1}));
+  });
+
+
+  test("TAS-727: known payment methods only, and any method must be settled before approval", async () => {
+    const base = {requestType: "new_delegate", status: "pending", supervisorUid: "sup", createdBy: "sup",
+      companyUID: "c1", organizationUID: "o1", paymentStatus: "pending"};
+    // Create: unknown method refused; the known ones (and none) pass.
+    await assertFails(as("sup").doc("delegate_requests/m-bad").set({...base, paymentMethod: "cash_on_hand"}));
+    await assertFails(as("sup").doc("delegate_requests/m-bad2").set({...base, paymentMethod: "not_required"}));
+    for (const m of ["paymob", "company_deduction", "free_chain", "free_promotion", "branch_receipt", "instapay"]) {
+      await assertSucceeds(as("sup").doc(`delegate_requests/m-${m}`).set({...base, paymentMethod: m}));
+    }
+    await assertSucceeds(as("sup").doc("delegate_requests/m-none").set(base));
+    // Approval: a free_chain (or legacy) request not yet waived/paid is refused for every role.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (const m of ["free_chain", "branch_receipt", "free_promotion"]) {
+        await db.doc(`delegate_requests/ap-${m}`).set({...base, orgCompanyCheck: "ok", paymentMethod: m});
+      }
+      await db.doc("delegate_requests/ap-waived").set({...base, orgCompanyCheck: "ok",
+        paymentMethod: "free_chain", paymentStatus: "waived", waivedReason: "free_chain"});
+    });
+    for (const id of ["ap-free_chain", "ap-branch_receipt", "ap-free_promotion"]) {
+      for (const u of ["sa", "tech"]) {
+        await assertFails(as(u).doc(`delegate_requests/${id}`).update({status: "approved", reviewedBy: u}));
+      }
+    }
+    // Nobody flips a free_chain request to waived or to another method from a client after create.
+    await assertFails(as("sup").doc("delegate_requests/ap-free_chain").update({paymentMethod: "paymob"}));
+    // Waived by the server: approvable.
+    await assertSucceeds(as("sa").doc("delegate_requests/ap-waived").update({status: "approved", reviewedBy: "SA"}));
+  });
+
+  test("TAS-727 (Grok review 2): a client creates a request unpaid only; free_chain starts pending", async () => {
+    const base = {requestType: "new_delegate", status: "pending", supervisorUid: "sup", createdBy: "sup",
+      companyUID: "c1", organizationUID: "o1"};
+    // The bypass: free_chain (or paymob) with not_required would skip the trigger and pass approval.
+    for (const [m, ps] of [["free_chain", "not_required"], ["paymob", "not_required"], ["free_chain", "failed"],
+      ["company_deduction", "expired"]]) {
+      await assertFails(as("sup").doc(`delegate_requests/ps-${m}-${ps}`).set({...base, paymentMethod: m, paymentStatus: ps}));
+    }
+    // free_chain must say pending (with no status it would stay open forever).
+    await assertFails(as("sup").doc("delegate_requests/ps-fc-none").set({...base, paymentMethod: "free_chain"}));
+    await assertSucceeds(as("sup").doc("delegate_requests/ps-fc-pending").set({...base, paymentMethod: "free_chain", paymentStatus: "pending"}));
+    await assertSucceeds(as("sup").doc("delegate_requests/ps-paymob-none").set({...base, paymentMethod: "paymob"}));
   });
 
 });

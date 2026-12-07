@@ -16,11 +16,16 @@
  *    receipt code, delegatePublicId, notifications.
  * Any refusal leaves the request paid + pending with needsReview and
  * autoApproveBlocked: nothing is activated (no partial approval).
+ *
+ * TAS-711: steps 1-4 are shared with the super admin's company_deduction
+ * approval (approveNewDelegateOnServer, company_deduction.ts), which bills the
+ * company in the approval transaction instead of a Paymob payment.
  */
 import * as admin from "firebase-admin";
 import {FieldValue} from "firebase-admin/firestore";
 import {checkRequestState, planActivation, requestChains, requestUrlMap} from "./approve_delegate_documents_logic";
-import {ApprovalError, approveRequestTx} from "./delegate_approval_tx";
+import {ApprovalActor, ApprovalError, ApprovalExtras, ApprovalResult, approveRequestTx} from "./delegate_approval_tx";
+import {PAYMENT_METHOD_COMPANY_DEDUCTION, PAYMENT_METHOD_PAYMOB} from "./subscription_logic";
 import {enforceSinglePublicId} from "./delegate_public_id";
 import {
   Data,
@@ -51,7 +56,7 @@ export type AutoApproveOutcome =
   | {outcome: "already_approved"}
   | {outcome: "blocked"; reason: string};
 
-class Blocked extends Error {
+export class Blocked extends Error {
   constructor(public readonly reason: string) {
     super(reason);
   }
@@ -172,13 +177,15 @@ interface Target {
 }
 
 /** The request's chains plus the supervisor's chain copy, with the full doc for each. */
-async function planTargets(db: Db, req: Data, requestId: string, now: Date): Promise<{targets: Target[]; supOrg: string}> {
+async function planTargets(
+  db: Db, req: Data, requestId: string, now: Date, reviewerName = PAYMOB_REVIEWER,
+): Promise<{targets: Target[]; supOrg: string}> {
   const orgUids = requestOrgUids(req);
   const supUid = str(req.supervisorUid);
   const sup = supUid ? (await db.collection("users").doc(supUid).get()).data() || {} : {};
   const supOrg = str(sup.organizationUID);
   const supOrgName = str(sup.organizationName);
-  const opts = {now, reviewerName: PAYMOB_REVIEWER};
+  const opts = {now, reviewerName};
   const targets: Target[] = orgUids.map((orgId) => {
     const orgName = chainName(req, orgId);
     return {orgId, orgName, full: fullDelegateData(req, requestId, orgId, orgName, opts)};
@@ -193,13 +200,13 @@ async function planTargets(db: Db, req: Data, requestId: string, now: Date): Pro
 
 /** planActivation dry run on the target docs that already exist. */
 async function assertExistingTargetsApprovable(
-  db: Db, req: Data, requestId: string, companyUID: string, targets: Target[], now: Date,
+  db: Db, req: Data, requestId: string, companyUID: string, targets: Target[], now: Date, reviewerName: string,
 ): Promise<void> {
   const urls = requestUrlMap(req);
   for (const t of targets) {
     const snap = await delegateRef(db, t.orgId, companyUID, requestId).get();
     if (!snap.exists) continue;
-    const plan = planActivation(t.orgId, companyUID, requestId, snap.data() || {}, urls, PAYMOB_REVIEWER,
+    const plan = planActivation(t.orgId, companyUID, requestId, snap.data() || {}, urls, reviewerName,
       now.toISOString());
     if (!plan.ok) throw new Blocked(plan.reason);
   }
@@ -229,13 +236,18 @@ export async function runAutoApproveFollowUps(db: Db, requestId: string, now = n
   const reqRef = db.collection("delegate_requests").doc(requestId);
   const req = (await reqRef.get()).data() || {};
   // Grok review 2 point 1: only a real Paymob auto-approval (the marks are
-  // server-only in the rules too).
-  if (req.status !== "approved" || str(req.autoApprovedBy) !== "paymob") return;
-  if (str(req.paymentMethod) !== "paymob" || str(req.paymentStatus) !== "paid") return;
-  if ((str(req.requestType) || "new_delegate") !== "new_delegate" || str(req.reviewedBy) !== PAYMOB_REVIEWER) return;
+  // server-only in the rules too). TAS-711: or the super admin's
+  // company_deduction approval (approveCompanyDeductionRequest).
+  const kind = str(req.autoApprovedBy);
+  if (req.status !== "approved") return;
+  if (kind !== PAYMENT_METHOD_PAYMOB && kind !== PAYMENT_METHOD_COMPANY_DEDUCTION) return;
+  if (str(req.paymentMethod) !== kind || str(req.paymentStatus) !== "paid") return;
+  if ((str(req.requestType) || "new_delegate") !== "new_delegate") return;
+  if (kind === PAYMENT_METHOD_PAYMOB && str(req.reviewedBy) !== PAYMOB_REVIEWER) return;
   if (str(req.autoApproveFollowUps) === "done") return;
+  const reviewer = str(req.reviewedBy) || PAYMOB_REVIEWER;
   const companyUID = str(req.companyUID);
-  const {targets} = await planTargets(db, req, requestId, now);
+  const {targets} = await planTargets(db, req, requestId, now, reviewer);
   for (const t of targets) {
     const ref = delegateRef(db, t.orgId, companyUID, requestId);
     const snap = await ref.get();
@@ -262,14 +274,15 @@ export async function runAutoApproveFollowUps(db: Db, requestId: string, now = n
   const receipt = str(req.receiptCode);
   if (receipt && !receipt.includes("/")) {
     await db.collection("used_receipt_codes").doc(receipt).set({
-      status: "approved", approvedAt: FieldValue.serverTimestamp(), approvedBy: PAYMOB_REVIEWER,
+      status: "approved", approvedAt: FieldValue.serverTimestamp(), approvedBy: reviewer,
     }, {merge: true});
   }
   await enforceSinglePublicId(db, requestId);
   // Notifications once: the flag below flips in the same batch.
   const batch = db.batch();
-  for (const n of approvalNotifications(req, requestId)) {
-    batch.set(db.collection("notifications").doc(`paymob_approved_${requestId}_${str(n.delegateUid)}`),
+  const byCompany = kind === PAYMENT_METHOD_COMPANY_DEDUCTION;
+  for (const n of approvalNotifications(req, requestId, {byCompany})) {
+    batch.set(db.collection("notifications").doc(`${byCompany ? "company_deduction" : "paymob"}_approved_${requestId}_${str(n.delegateUid)}`),
       {...n, requestId, createdAt: FieldValue.serverTimestamp()});
   }
   batch.update(reqRef, {autoApproveFollowUps: "done", updatedAt: FieldValue.serverTimestamp()});
@@ -293,24 +306,10 @@ export async function autoApprovePaidNewDelegate(db: Db, requestId: string, now 
   const r = req as Data;
   const state = checkRequestState(requestId, r);
   if (!state.ok) return block(db, requestId, state.reason);
-  const companyUID = str(r.companyUID);
   try {
-    await assertChainsAvailable(db, companyUID, requestChains(r));
-    await assertNoDuplicateNationalId(db, requestId, str(r.nationalId));
-    const {targets, supOrg} = await planTargets(db, r, requestId, now);
-    // Grok review 2 point 5: refuse what the transaction would refuse on the
-    // docs that already exist BEFORE registering the company in new chains.
-    await assertExistingTargetsApprovable(db, r, requestId, companyUID, targets, now);
-    // A transient error here is thrown (not blocked): the request stays
-    // queued and the sweep tries again.
-    await ensureCompanyInChains(db, r, requestId, targets, supOrg ? [supOrg] : []);
-    await createMissingPlaceholders(db, companyUID, requestId, targets);
-    const result = await db.runTransaction((tx) => approveRequestTx(db, tx, {
-      requestId,
-      organizationUIDs: targets.map((t) => t.orgId),
-      reviewerName: PAYMOB_REVIEWER,
-      actor: {kind: "paymob"},
-    }));
+    const result = await approveNewDelegateOnServer(db, requestId, r, now, {
+      actor: {kind: "paymob"}, reviewerName: PAYMOB_REVIEWER,
+    });
     console.log(JSON.stringify({event: "paymob_auto_approved", requestId, activated: result.activated,
       alreadyApproved: result.alreadyApproved, adminsCreated: result.adminsCreated}));
     await runAutoApproveFollowUps(db, requestId, now);
@@ -320,6 +319,38 @@ export async function autoApprovePaidNewDelegate(db: Db, requestId: string, now 
     if (e instanceof ApprovalError) return block(db, requestId, e.reason);
     throw e;
   }
+}
+
+/**
+ * Steps 1-3 for a new_delegate request (see the file header): throws Blocked
+ * or ApprovalError when refused, before anything is activated. A transient
+ * error is thrown as is (the Paymob sweep tries again; the super admin
+ * presses the button again).
+ */
+export async function approveNewDelegateOnServer(
+  db: Db, requestId: string, r: Data, now: Date,
+  opts: {
+    actor: ApprovalActor;
+    reviewerName: string;
+    beforeWrites?: (tx: admin.firestore.Transaction, req: admin.firestore.DocumentData) => Promise<ApprovalExtras>;
+  },
+): Promise<ApprovalResult> {
+  const companyUID = str(r.companyUID);
+  await assertChainsAvailable(db, companyUID, requestChains(r));
+  await assertNoDuplicateNationalId(db, requestId, str(r.nationalId));
+  const {targets, supOrg} = await planTargets(db, r, requestId, now, opts.reviewerName);
+  // Grok review 2 point 5: refuse what the transaction would refuse on the
+  // docs that already exist BEFORE registering the company in new chains.
+  await assertExistingTargetsApprovable(db, r, requestId, companyUID, targets, now, opts.reviewerName);
+  await ensureCompanyInChains(db, r, requestId, targets, supOrg ? [supOrg] : []);
+  await createMissingPlaceholders(db, companyUID, requestId, targets);
+  return db.runTransaction((tx) => approveRequestTx(db, tx, {
+    requestId,
+    organizationUIDs: targets.map((t) => t.orgId),
+    reviewerName: opts.reviewerName,
+    actor: opts.actor,
+    beforeWrites: opts.beforeWrites,
+  }));
 }
 
 /**
@@ -357,8 +388,12 @@ export async function sweepPaymobAutoApprovals(db: Db, now = new Date()): Promis
         error: e instanceof Error ? e.message : String(e)}));
     }
   }
-  const unfinished = await db.collection("delegate_requests")
-    .where("autoApprovedBy", "==", "paymob").where("autoApproveFollowUps", "==", "pending").limit(100).get();
+  // TAS-711: the follow-ups of a company_deduction approval finish here too.
+  const unfinishedByKind = await Promise.all([PAYMENT_METHOD_PAYMOB, PAYMENT_METHOD_COMPANY_DEDUCTION].map((k) =>
+    db.collection("delegate_requests")
+      .where("autoApprovedBy", "==", k).where("autoApproveFollowUps", "==", "pending").limit(100).get()));
+  const unfinished = {docs: unfinishedByKind.flatMap((q) => q.docs),
+    size: unfinishedByKind.reduce((n, q) => n + q.size, 0)};
   for (const d of unfinished.docs) {
     try {
       await runAutoApproveFollowUps(db, d.id, now);

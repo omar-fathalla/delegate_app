@@ -137,4 +137,85 @@ void main() {
     await tester.pump();
     expect(calls.single.toString(), 'tel:01211857725');
   });
+
+  group('TAS-736: try again after the supervisor approves', () {
+    Future<void> open(
+      WidgetTester tester, {
+      required VoidCallback onRetry,
+      bool requestAlreadyFiled = true,
+    }) async {
+      await tester.pumpWidget(
+        _app(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => DeviceLockDialog.show(
+                  context,
+                  requestAlreadyFiled: requestAlreadyFiled,
+                  onRetry: onRetry,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('«حاول مرة أخرى» is the main action, closes and logs in again', (
+      tester,
+    ) async {
+      var retries = 0;
+      await open(tester, onRetry: () => retries++);
+
+      expect(find.byKey(const Key('device_lock_retry_hint')), findsOneWidget);
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.text('حاول مرة أخرى'),
+        ),
+        findsOneWidget,
+      );
+      // The pending request stays visible as a secondary button.
+      expect(
+        find.descendant(
+          of: find.byType(OutlinedButton),
+          matching: find.text('طلب فك ارتباط قيد المراجعة'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('device_lock_retry')));
+      await tester.pumpAndSettle();
+
+      expect(retries, 1);
+      expect(find.text('تنبيه أمان: الحساب مقترن بجهاز آخر'), findsNothing);
+    });
+
+    testWidgets('the pending button closes without filing another request', (
+      tester,
+    ) async {
+      var retries = 0;
+      await open(tester, onRetry: () => retries++);
+
+      await tester.tap(find.text('طلب فك ارتباط قيد المراجعة'));
+      await tester.pumpAndSettle();
+
+      expect(retries, 0);
+      expect(find.text('تنبيه أمان: الحساب مقترن بجهاز آخر'), findsNothing);
+      expect(find.text('تم إرسال الطلب إلى المشرف'), findsOneWidget);
+    });
+
+    testWidgets('no device model from the server: no «جهاز معتمد سابق» row', (
+      tester,
+    ) async {
+      await open(tester, onRetry: () {});
+
+      expect(find.text('جهاز معتمد سابق'), findsNothing);
+      expect(find.text('الجهاز المعتمد للحساب:'), findsNothing);
+    });
+  });
 }

@@ -774,9 +774,21 @@ class _LoginScreenState extends State<LoginScreen>
           keyboardType: TextInputType.number,
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩۰-۹]')),
-            LengthLimitingTextInputFormatter(14),
+            LengthLimitingTextInputFormatter(delegateIdMaxDigits),
           ],
-          maxLength: 14,
+          maxLength: delegateIdMaxDigits,
+          // Egyptian IDs are 14 digits; only an Emirates ID (784…) is 15,
+          // so the counter shows /14 unless the typed ID starts with 784.
+          buildCounter: (
+            context, {
+            required currentLength,
+            required isFocused,
+            required maxLength,
+          }) =>
+              Text(
+                '$currentLength/${delegateIdDisplayLength(_passwordController.text)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
           textInputAction: TextInputAction.done,
           autocorrect: false,
           enableSuggestions: false,
@@ -972,6 +984,10 @@ class _LoginScreenState extends State<LoginScreen>
         currentDeviceModel: state.currentDeviceModel,
         delegateName: state.delegate.fullName,
         delegate: state.delegate,
+        // TAS-736: once the supervisor approves, log in again from here.
+        onRetry: () {
+          if (mounted) _submitLogin(this.context);
+        },
       );
     } else if (state is AuthError) {
       final delegateMessage = delegateMessageForAuthCode(state.code);
@@ -980,6 +996,11 @@ class _LoginScreenState extends State<LoginScreen>
           context,
           requestAlreadyFiled: true,
           mismatch: state.deviceMismatch,
+          // TAS-736: the request is filed; once it is approved the same
+          // login goes through, so this is the way out of the dialog.
+          onRetry: () {
+            if (mounted) _submitLogin(this.context);
+          },
         );
       } else if (!WebRuntimePolicy.isWeb &&
           !_isStaff &&

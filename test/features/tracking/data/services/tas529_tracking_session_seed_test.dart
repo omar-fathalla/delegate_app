@@ -5,12 +5,14 @@ import 'package:delegate_app/features/tracking/domain/entities/delegate_tracking
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 /// TAS-529: the staff screen fills tracking sessions without undoing the
 /// supervisor's pause in the same shift or clearing the fake-GPS flag; the
 /// flag is marked again once per shift; supervisors clear it with an audit
 /// log.
 void main() {
+  setUpAll(() => initializeDateFormatting('ar'));
   final today = DateTime.utc(2026, 12, 6, 7);
   final yesterday = DateTime.utc(2026, 12, 5, 7);
 
@@ -51,7 +53,12 @@ void main() {
   });
 
   group('shouldMarkMockLocation', () {
-    DelegateTrackingSession s({required bool flag, DateTime? at}) => DelegateTrackingSession(
+    DelegateTrackingSession s({
+      required bool flag,
+      DateTime? at,
+      DateTime? checkIn,
+      DateTime? serverNow,
+    }) => DelegateTrackingSession(
           delegateId: 'd',
           delegateName: 'n',
           delegatePhone: '',
@@ -65,8 +72,8 @@ void main() {
           isTrackingEnabled: true,
           currentStatus: TrackingStatus.insideZone,
           currentDistanceMeters: 0,
-          lastUpdated: today,
-          checkInTime: today,
+          lastUpdated: serverNow ?? today,
+          checkInTime: checkIn ?? today,
           isMockLocationDetected: flag,
           mockDetectedAt: at,
         );
@@ -79,6 +86,29 @@ void main() {
     test('flag already marked this shift: no second alert', () {
       expect(
         shouldMarkMockLocation(s(flag: true, at: today.add(const Duration(minutes: 5)))),
+        isFalse,
+      );
+    });
+    test('phone clock ahead of the server: one alert, not one per point', () {
+      // Check-in time from a phone 2 hours ahead; the flag was just marked
+      // by the server, so it is still "before the check-in".
+      final serverNow = today.add(const Duration(minutes: 1));
+      expect(
+        shouldMarkMockLocation(s(
+          flag: true,
+          at: today,
+          checkIn: today.add(const Duration(hours: 2)),
+          serverNow: serverNow,
+        )),
+        isFalse,
+      );
+      // Under a minute of clock difference is not a new shift either.
+      expect(
+        shouldMarkMockLocation(s(
+          flag: true,
+          at: yesterday,
+          checkIn: yesterday.add(const Duration(seconds: 30)),
+        )),
         isFalse,
       );
     });
@@ -207,6 +237,52 @@ void main() {
       final logs = (await db.collection('security_audit_logs').get()).docs;
       expect(logs.single.data()['action'], 'clear_mock_location_flag');
       expect(logs.single.data()['delegateId'], 'del_1');
+    });
+
+    test('clearing a deleted doc does not make a partial doc', () async {
+      await expectLater(
+        service.clearMockLocationFlag(
+          delegateId: 'del_1',
+          supervisorId: 'hr_1',
+          supervisorName: 'HR',
+        ),
+        throwsA(anything),
+      );
+      expect((await doc().get()).exists, isFalse);
+      expect((await db.collection('security_audit_logs').get()).docs, isEmpty);
+    });
+
+    test('offline point (no server transaction): no flag write, no alert', () async {
+      await doc().set({
+        ...existing(yesterday),
+        'isTrackingEnabled': true,
+        'isMockLocationDetected': false,
+        'checkInTime': Timestamp.fromDate(today),
+        'lastUpdated': Timestamp.fromDate(today),
+      });
+      service.debugBeforeStatusTransaction = () async =>
+          throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+      for (var i = 0; i < 3; i++) {
+        await service.updateLocationAndCheckGeofence(
+          delegateId: 'del_1',
+          currentLat: 30,
+          currentLng: 31,
+          isMocked: true,
+        );
+      }
+      expect((await db.collection('notifications').get()).docs, isEmpty);
+      expect((await doc().get()).data()!['isMockLocationDetected'], isFalse);
+      // Back online: one alert, then none for the next points.
+      service.debugBeforeStatusTransaction = null;
+      for (var i = 0; i < 3; i++) {
+        await service.updateLocationAndCheckGeofence(
+          delegateId: 'del_1',
+          currentLat: 30,
+          currentLng: 31,
+          isMocked: true,
+        );
+      }
+      expect((await db.collection('notifications').get()).docs, hasLength(1));
     });
   });
 }

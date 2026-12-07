@@ -66,11 +66,18 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       final requestId = docRef.id;
 
       // Subscription terms are always computed here (never trusted from the
-      // caller). From 2027 the only paid method is Paymob (online).
+      // caller). From 2027 the paid methods are Paymob (online) and
+      // «يخصم من الشركة» (TAS-711: the super admin approves it through the
+      // approveCompanyDeductionRequest callable and the company is billed).
       final now = SubscriptionCycleHelper.currentTime();
       final isFree = SubscriptionCycleHelper.isFreePromotionActive(now, companyUID);
       if (!isFree) {
-        paymentMethod = SubscriptionPaymentMethod.paymob;
+        // TAS-727: freeChain is kept; the server (verifyFreeChainRequest)
+        // waives it, or rejects it when the company is in a paid chain.
+        if (paymentMethod != SubscriptionPaymentMethod.companyDeduction &&
+            paymentMethod != SubscriptionPaymentMethod.freeChain) {
+          paymentMethod = SubscriptionPaymentMethod.paymob;
+        }
         receiptCode = null;
         receiptImage = null;
       }
@@ -187,7 +194,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       final cycleStartDate = SubscriptionCycleHelper.getCycleStartDate(now);
       final cycleEndDate = SubscriptionCycleHelper.getCycleEndDate(now);
       final calculatedRemainingMonths = SubscriptionCycleHelper.getRemainingMonthsInCycle(now);
-      final calculatedFee = SubscriptionCycleHelper.getProratedSubscriptionFee(now, companyUID);
+      // TAS-727: nothing is due for a free-chain-only company.
+      final calculatedFee = paymentMethod == SubscriptionPaymentMethod.freeChain
+          ? 0.0
+          : SubscriptionCycleHelper.getProratedSubscriptionFee(now, companyUID);
 
       final fullName = '$firstName $secondName $thirdName'.trim();
 
@@ -501,233 +511,6 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
   }
 
   @override
-  Future<Either<Failure, String>> submitAddOrganizationRequest({
-    required String supervisorUid,
-    required String supervisorName,
-    required String supervisorPhone,
-    required String companyUID,
-    required String companyName,
-    required String targetOrganizationUID,
-    required String targetOrganizationName,
-    required Delegate existingDelegate,
-    required SubscriptionPaymentMethod paymentMethod,
-    String? receiptCode,
-    File? receiptImage,
-    double? fee,
-    int? remainingMonths,
-    List<String> organizationUIDs = const [],
-    List<String> organizationNames = const [],
-  }) async {
-    try {
-      if (existingDelegate.companyUID.trim() != companyUID.trim()) {
-        return const Left(ServerFailure(
-          'لا يمكن ربط مندوب من شركة أخرى. الاشتراك واحد داخل الشركة نفسها.',
-        ));
-      }
-      if (existingDelegate.status == DelegateStatus.pending ||
-          existingDelegate.status == DelegateStatus.rejected) {
-        return const Left(ServerFailure(
-          'لا يمكن ربط المندوب بسلسلة إضافية إلا إذا كان اشتراكه مدفوعاً. '
-          'المناديب الموقوفون يُجدَّدون مرة واحدة وتسري التغطية على كل السلاسل.',
-        ));
-      }
-      final sourceSnap = await _firestore
-          .collection('organizations')
-          .doc(existingDelegate.organizationUID)
-          .collection('companies')
-          .doc(companyUID)
-          .collection('delegates')
-          .doc(existingDelegate.uid)
-          .get();
-      final sourceData = sourceSnap.data();
-      final sourceSub = sourceData == null ? null : sourceData['subscription'];
-      final sourceNext = sourceData == null ? null : sourceData['nextSubscription'];
-      if (!SubscriptionCycleHelper.hasPaidCoverage(
-        sourceSub is Map ? Map<String, dynamic>.from(sourceSub) : null,
-        companyUID: companyUID,
-        nextSubscription: sourceNext is Map ? Map<String, dynamic>.from(sourceNext) : null,
-      )) {
-        return const Left(ServerFailure(
-          'لا يمكن ربط المندوب بسلسلة إضافية إلا إذا كان اشتراكه مدفوعاً. '
-          'المناديب الموقوفون يُجدَّدون مرة واحدة وتسري التغطية على كل السلاسل.',
-        ));
-      }
-      if (existingDelegate.organizationUID.trim() == targetOrganizationUID.trim()) {
-        return const Left(ServerFailure('المندوب مربوط بهذه السلسلة بالفعل.'));
-      }
-      final alreadyOnTarget = await _firestore
-          .collection('organizations')
-          .doc(targetOrganizationUID)
-          .collection('companies')
-          .doc(companyUID)
-          .collection('delegates')
-          .doc(existingDelegate.uid)
-          .get();
-      if (alreadyOnTarget.exists) {
-        return const Left(ServerFailure('المندوب مربوط بهذه السلسلة بالفعل.'));
-      }
-      final extraOrgs = [
-        for (final id in organizationUIDs)
-          if (id.trim().isNotEmpty && id.trim() != targetOrganizationUID.trim()) id.trim(),
-      ];
-      for (final orgId in extraOrgs) {
-        final already = await _firestore
-            .collection('organizations')
-            .doc(orgId)
-            .collection('companies')
-            .doc(companyUID)
-            .collection('delegates')
-            .doc(existingDelegate.uid)
-            .get();
-        if (already.exists) {
-          return const Left(ServerFailure('المندوب مربوط بهذه السلسلة بالفعل.'));
-        }
-      }
-      final orgsToCheck = <String>{
-        targetOrganizationUID.trim(),
-        ...extraOrgs,
-      };
-      final badOrg = await firstInvalidRequestChain(
-        firestore: _firestore,
-        companyUID: companyUID,
-        orgIds: orgsToCheck.toList(),
-      );
-      if (badOrg != null) {
-        return const Left(ServerFailure(kRequestChainUnavailableMessage));
-      }
-
-      final docRef = _firestore.collection('delegate_requests').doc();
-      final requestId = docRef.id;
-
-      // One subscription per delegate covers every chain: adding a chain is
-      // never charged, whatever the caller passes.
-      paymentMethod = SubscriptionPaymentMethod.notRequired;
-      receiptCode = null;
-      receiptImage = null;
-
-      // 1. Upload Receipt Image (if provided)
-      String? receiptUrl;
-      String receiptPath = '';
-      if (receiptImage != null) {
-        final receiptSnap = await _storage
-            .ref('delegate_subscription_receipts/$requestId/receipt.jpg')
-            .putFile(receiptImage);
-        receiptPath = receiptSnap.ref.fullPath;
-        receiptUrl = await LegacyStorageUrls.urlFor(receiptSnap.ref) ?? '';
-      }
-
-      // 2. Subscription cycle dates and prorated fee
-      final cycleCode = SubscriptionCycleHelper.getCycleCode();
-      final cycleStartDate = SubscriptionCycleHelper.getCycleStartDate();
-      final cycleEndDate = SubscriptionCycleHelper.getCycleEndDate();
-      const calculatedRemainingMonths = 0;
-      const calculatedFee = 0.0;
-
-      // 3. Extract existing document URLs and (TAS-331) Storage paths.
-      final refs = existingDelegateDocumentRefs(existingDelegate);
-      final profileUrl = refs.profileUrl;
-      final frontUrl = refs.frontUrl;
-      final backUrl = refs.backUrl;
-
-      final request = DelegateSubscriptionRequest(
-        id: requestId,
-        supervisorUid: supervisorUid,
-        supervisorName: supervisorName,
-        supervisorPhone: supervisorPhone,
-        companyUID: companyUID,
-        companyName: companyName,
-        organizationUID: targetOrganizationUID,
-        organizationName: targetOrganizationName,
-        organizationUIDs: organizationUIDs.isNotEmpty
-            ? organizationUIDs
-            : [targetOrganizationUID],
-        organizationNames: organizationNames.isNotEmpty
-            ? organizationNames
-            : [targetOrganizationName],
-        firstName: existingDelegate.firstName,
-        secondName: existingDelegate.middleName,
-        thirdName: existingDelegate.lastName,
-        fullName: existingDelegate.fullName,
-        phoneNumber: existingDelegate.phoneNumber,
-        nationalId: existingDelegate.nationalityID,
-        profileImageUrl: profileUrl,
-        nationalIdFrontUrl: frontUrl,
-        nationalIdBackUrl: backUrl,
-        profileImagePath: refs.profilePath,
-        nationalIdFrontPath: refs.frontPath,
-        nationalIdBackPath: refs.backPath,
-        receiptImagePath: receiptPath,
-        paymentMethod: paymentMethod,
-        receiptCode: receiptCode,
-        receiptImageUrl: receiptUrl,
-        subscriptionCycle: cycleCode,
-        cycleStartDate: cycleStartDate,
-        cycleEndDate: cycleEndDate,
-        fee: calculatedFee,
-        remainingMonths: calculatedRemainingMonths,
-        status: SubscriptionRequestStatus.pending,
-        requestType: 'add_organization',
-        existingDelegateUid: existingDelegate.uid,
-        currentOrganizationName: existingDelegate.organizationName,
-        createdAt: DateTime.now(),
-        paymentStatus: SubscriptionPaymentStatus.notRequired,
-      );
-
-      // 4. Write request to Firestore
-      await docRef.set(request.toMap());
-
-      // 5. If branch electronic receipt, record code in used_receipt_codes
-      if (paymentMethod == SubscriptionPaymentMethod.branchReceipt &&
-          receiptCode != null &&
-          receiptCode.trim().isNotEmpty) {
-        try {
-          await _firestore.collection('used_receipt_codes').doc(receiptCode.trim()).set({
-            'receiptCode': receiptCode.trim(),
-            'requestId': requestId,
-            'supervisorUid': supervisorUid,
-            'supervisorName': supervisorName,
-            'companyUID': companyUID,
-            'companyName': companyName,
-            'organizationUID': targetOrganizationUID,
-            'organizationName': targetOrganizationName,
-            'status': 'reserved',
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-        } catch (_) {}
-      }
-
-      // 6. Send notifications to admins
-      final notifTitle = 'طلب إضافة سلسلة جديدة لمندوب';
-      final notifBody =
-          'طلب المشرف $supervisorName ربط المندوب ${existingDelegate.fullName} بسلسلة $targetOrganizationName (بدون رسوم إضافية)';
-
-      for (final roleKey in ['super-admin', 'technicalSupport', 'role_super_admin', 'role_technical_support']) {
-        await _firestore.collection('notifications').add({
-          'delegateUid': roleKey,
-          'title': notifTitle,
-          'body': notifBody,
-          'type': 'delegate_subscription_request',
-          'requestId': requestId,
-          // TAS-51: sender and own company so the rules accept the alert.
-          'createdBy': supervisorUid,
-          'companyUID': companyUID,
-          'senderName': supervisorName,
-          'senderRole': 'supervisor',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'targetRoles': ['superAdmin', 'technicalSupport'],
-        });
-      }
-
-      return Right(requestId);
-    } catch (e) {
-      return Left(ServerFailure('فشل إرسال طلب ربط المندوب بالمنظمة: $e'));
-    }
-  }
-
-  @override
-
-  @override
   Future<Either<Failure, Delegate>> loadCompanyDelegate({
     required String companyUID,
     required String organizationUID,
@@ -994,6 +777,23 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
     });
   }
 
+  /// TAS-711: calls approveCompanyDeductionRequest (super admin only).
+  Future<Either<Failure, void>> approveCompanyDeduction(String requestId) async {
+    try {
+      await _functions
+          .httpsCallable(CloudCallableNames.approveCompanyDeductionRequest)
+          .call({'requestId': requestId});
+      return const Right(null);
+    } on FirebaseFunctionsException catch (e) {
+      final message = (e.message ?? '').trim();
+      return Left(ServerFailure(
+        message.isNotEmpty ? message : 'تعذر اعتماد طلب الخصم من الشركة.',
+      ));
+    } catch (e) {
+      return Left(ServerFailure('تعذر اعتماد طلب الخصم من الشركة: $e'));
+    }
+  }
+
   @override
   Future<Either<Failure, void>> approveSubscriptionRequest({
     required DelegateSubscriptionRequest request,
@@ -1001,6 +801,15 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
     required String reviewerName,
     String? reviewerRole,
   }) async {
+    // TAS-711: «يخصم من الشركة» is approved by the server only (super
+    // admin): it computes the amount, marks the request paid, activates or
+    // renews the delegates and adds them to the company's balance. The
+    // rules refuse a client approval of an unpaid company_deduction request.
+    if (request.paymentMethod == SubscriptionPaymentMethod.companyDeduction &&
+        !request.isPaymentSettled &&
+        (request.isRenewalRequest || request.isNewDelegateRequest)) {
+      return approveCompanyDeduction(request.id);
+    }
     try {
       final now = DateTime.now();
 
@@ -2225,8 +2034,13 @@ String? techApprovalPrecheck({
   if (request['status'] != 'pending') return 'الطلب لم يعد قيد المراجعة.';
   final method = (request['paymentMethod'] ?? '').toString().trim();
   final pay = (request['paymentStatus'] ?? '').toString().trim();
-  if (type != 'add_organization' && method == 'paymob' &&
+  // Same allowlist as checkRequestState on the server (TAS-727): any payment
+  // method must be settled first. free_chain waits for verifyFreeChainRequest.
+  if (type != 'add_organization' && method.isNotEmpty &&
       !const ['paid', 'waived', 'not_required'].contains(pay)) {
+    if (method == 'free_chain') {
+      return 'السيرفر لسه ما أكّدش إن الشركة في سلسلة مجانية بس. استنى شوية وجرّب تاني.';
+    }
     return 'لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).';
   }
   if (request['orgCompanyCheck'] != 'ok') return 'السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.';

@@ -1,4 +1,6 @@
 import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +52,7 @@ void main() {
   });
 
   testWidgets('label shows the rounded distance', (tester) async {
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
       theme: AppTheme.lightTheme(),
       home: const Directionality(
         textDirection: TextDirection.rtl,

@@ -134,6 +134,7 @@ describe("TAS-266 org-wide branches marketing manager", () => {
     await assertSucceeds(getDocs(query(collection(db, "penalties"), where("companyId", "==", CO_A))));
     await assertFails(getDocs(query(collection(db, "penalties"), where("organizationId", "==", ORG))));
     await assertFails(getDoc(doc(db, "penalties/pen-b")));
+    // TAS-676: the temporary TAS-673 chain read is gone.
     await assertFails(getDocs(query(collectionGroup(db, "delegates"), where("organizationUID", "==", ORG))));
   });
 });

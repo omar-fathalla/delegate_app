@@ -14,6 +14,7 @@ const {doc, setDoc, getDoc, getDocs, collection, updateDoc, serverTimestamp} = r
 const ORG = "seed-fake-tas368-org";
 const CO = "seed-fake-tas368-co";
 const task = (id) => `organizations/${ORG}/tasks/${id}`;
+const SHARED = ["all", "الكل", "all_marketing_promotion", "all_branch_marketing"];
 let env;
 
 before(async () => {
@@ -29,6 +30,11 @@ before(async () => {
     await setDoc(doc(db, task("shared-proof")), {...base, assignedTo: "all", proofRequired: true});
     await setDoc(doc(db, task("cancelled")), {...base, assignedTo: "all", status: "cancelled"});
     await setDoc(doc(db, task("own")), {...base, assignedTo: "del-1"});
+    // TAS-497: one shared task per assignee value, a task assigned by
+    // delegateId (TAS-28), and an old shared task a delegate sent.
+    for (const v of SHARED) await setDoc(doc(db, task(`shared-${v}`)), {...base, assignedTo: v});
+    await setDoc(doc(db, task("own-by-id")), {...base, assignedTo: "dlg-id-7"});
+    await setDoc(doc(db, task("sent-shared")), {...base, assignedTo: "all", createdBy: "del-5"});
   });
 });
 
@@ -82,5 +88,38 @@ describe("task completions (TAS-368)", () => {
     await assertSucceeds(updateDoc(doc(db, task("own")), {status: "inProgress"}));
     await assertFails(updateDoc(doc(db, task("own")), {status: "cancelled"}));
     await assertFails(updateDoc(doc(db, task("own")), {completedBy: "del-9"}));
+  });
+});
+
+describe("shared task doc stays the sender's (TAS-497)", () => {
+  const byClaim = () => env.authenticatedContext("auth-uid-7",
+    {role: "delegate", orgId: ORG, companyId: CO, delegateId: "dlg-id-7"}).firestore();
+  const byList = () => env.authenticatedContext("del-6",
+    {role: "delegate", orgId: ORG, companyId: "other-co", companyIds: ["other-co", CO], delegateId: "del-6"}).firestore();
+  test("no delegate moves status or notes on a shared task, any assignee value", async () => {
+    for (const v of SHARED) {
+      for (const db of [asDel("del-1"), byClaim(), byList()]) {
+        await assertFails(updateDoc(doc(db, task(`shared-${v}`)), {status: "inProgress"}));
+        await assertFails(updateDoc(doc(db, task(`shared-${v}`)), {status: "completed", completedBy: null}));
+        await assertFails(updateDoc(doc(db, task(`shared-${v}`)), {notes: "x"}));
+      }
+    }
+  });
+  test("its own completion still works on every shared value", async () => {
+    for (const v of SHARED) {
+      await assertSucceeds(setDoc(comp(asDel("del-1"), `shared-${v}`, "del-1"), done()));
+    }
+  });
+  test("individual task still moves by uid and by delegateId claim", async () => {
+    await assertSucceeds(updateDoc(doc(asDel("del-1"), task("own")), {status: "completed", completedBy: null}));
+    await assertSucceeds(updateDoc(doc(byClaim(), task("own-by-id")), {status: "inProgress", notes: "ok"}));
+  });
+  test("a delegate who sent an old shared task still moves it", async () => {
+    await assertSucceeds(updateDoc(doc(asDel("del-5"), task("sent-shared")), {status: "inProgress"}));
+    await assertFails(updateDoc(doc(asDel("del-5"), task("sent-shared")), {status: "cancelled"}));
+  });
+  test("staff still move the shared task", async () => {
+    const hr = env.authenticatedContext("hr").firestore();
+    await assertSucceeds(updateDoc(doc(hr, task("shared-all")), {status: "completed"}));
   });
 });

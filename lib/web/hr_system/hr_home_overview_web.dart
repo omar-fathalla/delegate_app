@@ -24,6 +24,7 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_add_chains_shee
 import 'package:delegate_app/features/notifications/presentation/bloc/notification_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/web/hr_system/delegate_subscription_requests_web.dart';
 import 'package:delegate_app/web/hr_system/hr_home_attendance_card_web.dart';
 import 'package:delegate_app/web/hr_system/hr_home_side_cards_web.dart';
@@ -165,7 +166,7 @@ class HrHomeOverviewWeb extends StatelessWidget {
     _PendingChainRequests.reload(context);
     AppSnackBar.showSuccess(
       context,
-      'تم إرسال طلب ضم ${names.length} سلسلة للشركة. بعد الموافقة تظهر فروعها لكل المناديب النشطين المدفوع اشتراكهم.',
+      AppLocalizations.of(context)!.hrShellChainRequestSent(names.length),
     );
   }
 
@@ -703,7 +704,7 @@ class _AbsentList extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
           child: HrCardTitle(
             icon: Icons.person_off_outlined,
-            text: 'الغائبون اليوم (${absent.length})',
+            text: AppLocalizations.of(context)!.hrShellAbsentToday(absent.length),
           ),
         ),
         Flexible(
@@ -765,7 +766,7 @@ class _AbsentList extends StatelessWidget {
                       shape: const RoundedRectangleBorder(),
                       minimumSize: const Size.fromHeight(48),
                     ),
-                    child: const Text('إغلاق'),
+                    child: Text(AppLocalizations.of(context)!.closeAction),
                   ),
                 ),
                 VerticalDivider(width: 1, color: cs.outlineVariant),
@@ -779,7 +780,7 @@ class _AbsentList extends StatelessWidget {
                       shape: const RoundedRectangleBorder(),
                       minimumSize: const Size.fromHeight(48),
                     ),
-                    child: const Text('عرض المناديب'),
+                    child: Text(AppLocalizations.of(context)!.hrShellViewDelegates),
                   ),
                 ),
               ],

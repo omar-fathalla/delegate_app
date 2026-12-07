@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Inner pages of the web HR shell (TAS-136).
 ///
@@ -219,7 +220,7 @@ class HrInnerPage extends StatelessWidget {
               children: [
                 IconButton(
                   key: const ValueKey('hr_inner_page_back'),
-                  tooltip: 'رجوع',
+                  tooltip: AppLocalizations.of(context)?.backAction ?? 'رجوع',
                   onPressed: () => nav.maybePop(),
                   icon: const BackButtonIcon(),
                 ),

@@ -173,7 +173,7 @@ abstract class AppLocalizations {
   /// Delegate login national ID field label
   ///
   /// In en, this message translates to:
-  /// **'National ID number'**
+  /// **'National ID / Emirates ID'**
   String get nationalIdNumber;
 
   /// Empty national ID validation error
@@ -185,7 +185,7 @@ abstract class AppLocalizations {
   /// National ID format validation error
   ///
   /// In en, this message translates to:
-  /// **'National ID must be 14 digits'**
+  /// **'Enter a 14-digit national ID or a 15-digit Emirates ID starting with 784'**
   String get invalidNationalId;
 
   /// Mobile number format validation error
@@ -2473,6 +2473,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Call'**
   String get callAction;
+
+  /// Shown on the supervisor card on the delegate home when the supervisor has no phone number (TAS-524).
+  ///
+  /// In en, this message translates to:
+  /// **'No phone number'**
+  String get supervisorNoPhone;
 
   /// No description provided for @offerPhotosTitle.
   ///
@@ -4893,7 +4899,7 @@ abstract class AppLocalizations {
   /// No description provided for @nationalIdHelper.
   ///
   /// In en, this message translates to:
-  /// **'14 digits'**
+  /// **'National ID (14 digits) or Emirates ID (15 digits)'**
   String get nationalIdHelper;
 
   /// No description provided for @showAction.
@@ -5886,6 +5892,18 @@ abstract class AppLocalizations {
   /// **'Send an unbind request'**
   String get deviceLockSendUnbindButton;
 
+  /// TAS-736: closes the device dialog and sends the same login again
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get deviceLockRetryButton;
+
+  /// TAS-736: tells the delegate how to sign in once the unbind request is approved
+  ///
+  /// In en, this message translates to:
+  /// **'Once your supervisor approves the request, tap «Try again» to sign in on this device.'**
+  String get deviceLockRetryHint;
+
   /// Busy label while the unbind request is being sent
   ///
   /// In en, this message translates to:
@@ -6809,6 +6827,6173 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Two-step verification on this account uses a method the app does not support. Contact support.'**
   String get changePasswordMfaUnsupported;
+
+  /// No description provided for @attMsgCheckInOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection, so your check-in was not recorded. Check your connection and try again.'**
+  String get attMsgCheckInOffline;
+
+  /// No description provided for @attMsgCheckOutOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection, so your check-out was not recorded. Check your connection and try again.'**
+  String get attMsgCheckOutOffline;
+
+  /// No description provided for @attMsgCheckInUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection is weak and we couldn\'t confirm your check-in. Try again; it won\'t be recorded twice.'**
+  String get attMsgCheckInUnknown;
+
+  /// No description provided for @attMsgCheckOutUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection is weak and we couldn\'t confirm your check-out. Try again; it won\'t be recorded twice.'**
+  String get attMsgCheckOutUnknown;
+
+  /// No description provided for @attMsgAlreadyCheckedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'You have already checked out.'**
+  String get attMsgAlreadyCheckedOut;
+
+  /// No description provided for @attMsgOfflineBranchUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet, and this location isn\'t saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you.'**
+  String get attMsgOfflineBranchUnknown;
+
+  /// No description provided for @attMsgOfflineOpenSession.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an open check-in saved on the phone. Check out first.'**
+  String get attMsgOfflineOpenSession;
+
+  /// No description provided for @attMsgOfflineSyncRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved attendance hasn\'t been sent yet because the connection is weak. We\'ll retry automatically.'**
+  String get attMsgOfflineSyncRetry;
+
+  /// No description provided for @attMsgOfflineCheckInSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in saved on the phone: there\'s no internet right now, so we saved your check-in at {time}. It will be sent as soon as you\'re back online. Don\'t uninstall the app.'**
+  String attMsgOfflineCheckInSaved(String time);
+
+  /// No description provided for @attMsgOfflineCheckOutSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out saved on the phone: there\'s no internet right now, so we saved your check-out at {time}. It will be sent as soon as you\'re back online. Don\'t uninstall the app.'**
+  String attMsgOfflineCheckOutSaved(String time);
+
+  /// No description provided for @attMsgOfflineRecordRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance saved offline was not recorded: {reason}'**
+  String attMsgOfflineRecordRejected(String reason);
+
+  /// No description provided for @attSrvNotDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Only delegates can check in.'**
+  String get attSrvNotDelegate;
+
+  /// No description provided for @attSrvBadRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Some data is missing. Update the app and try again.'**
+  String get attSrvBadRequest;
+
+  /// No description provided for @attSrvNoBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a location first.'**
+  String get attSrvNoBranch;
+
+  /// No description provided for @attSrvBranchNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This location doesn\'t exist. Check the code or contact your supervisor.'**
+  String get attSrvBranchNotFound;
+
+  /// No description provided for @attSrvBranchWithoutLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'This location has no coordinates in the system. Tell your supervisor.'**
+  String get attSrvBranchWithoutLocation;
+
+  /// No description provided for @attSrvBranchOtherChain.
+  ///
+  /// In en, this message translates to:
+  /// **'This location belongs to an organization you\'re not part of.'**
+  String get attSrvBranchOtherChain;
+
+  /// No description provided for @attSrvNotMember.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re not registered in this company. Contact your supervisor.'**
+  String get attSrvNotMember;
+
+  /// No description provided for @attSrvNoPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'We can\'t determine your location. Turn on GPS and try again.'**
+  String get attSrvNoPosition;
+
+  /// No description provided for @attSrvOutsideBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re outside the work zone.'**
+  String get attSrvOutsideBranch;
+
+  /// No description provided for @attSrvOutsideBranchDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re outside the work zone ({distance} m away). Allowed: {allowed} m.'**
+  String attSrvOutsideBranchDistance(String distance, String allowed);
+
+  /// No description provided for @attSrvOpenSessionSameBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re already checked in at this location and the session is still open.'**
+  String get attSrvOpenSessionSameBranch;
+
+  /// No description provided for @attSrvOpenSessionOtherBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an open check-in at another location. Check out first.'**
+  String get attSrvOpenSessionOtherBranch;
+
+  /// No description provided for @attSrvSameBranchToday.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t check in at the same location twice in one day.'**
+  String get attSrvSameBranchToday;
+
+  /// No description provided for @attSrvRecordNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance record not found.'**
+  String get attSrvRecordNotFound;
+
+  /// No description provided for @attSrvNotOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'This attendance record isn\'t yours.'**
+  String get attSrvNotOwner;
+
+  /// No description provided for @attSrvAlreadyCheckedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'You have already checked out.'**
+  String get attSrvAlreadyCheckedOut;
+
+  /// No description provided for @attSrvQrInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn\'t a valid attendance code for this location. Scan the code posted at the location.'**
+  String get attSrvQrInvalid;
+
+  /// No description provided for @attSrvQrOld.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is out of date; a new one was issued for this location. Scan the code posted there now.'**
+  String get attSrvQrOld;
+
+  /// No description provided for @attSrvQrMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This location uses QR check-in. Scan the code posted at the location.'**
+  String get attSrvQrMissing;
+
+  /// No description provided for @attSrvGenericFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t complete the action. Please try again.'**
+  String get attSrvGenericFailure;
+
+  /// No description provided for @attCliAlreadyCheckedInHere.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re already checked in at this location and the session is still open.'**
+  String get attCliAlreadyCheckedInHere;
+
+  /// No description provided for @attCliActiveSessionAt.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an active check-in at {branch}. Please check out first.'**
+  String attCliActiveSessionAt(String branch);
+
+  /// No description provided for @attCliOutsideZone.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re outside the work zone ({distance} m away). Allowed range for {action}: {allowed} m.'**
+  String attCliOutsideZone(String distance, String allowed, String action);
+
+  /// No description provided for @attCliActionCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'check-in'**
+  String get attCliActionCheckIn;
+
+  /// No description provided for @attCliActionCheckOut.
+  ///
+  /// In en, this message translates to:
+  /// **'check-out'**
+  String get attCliActionCheckOut;
+
+  /// No description provided for @attCliBranchNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Location details not found. Please check the code.'**
+  String get attCliBranchNotFound;
+
+  /// No description provided for @attCliBranchCoordsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The coordinates for {branch} are incomplete in the system. Please tell the admin.'**
+  String attCliBranchCoordsMissing(String branch);
+
+  /// No description provided for @attCliSameBranchSameDay.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t check in at the same location twice in one day'**
+  String get attCliSameBranchSameDay;
+
+  /// No description provided for @attCliCheckInFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in failed. Please try again.'**
+  String get attCliCheckInFailed;
+
+  /// No description provided for @attCliCheckOutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out failed. Please try again.'**
+  String get attCliCheckOutFailed;
+
+  /// No description provided for @attCliCheckInUnexpected.
+  ///
+  /// In en, this message translates to:
+  /// **'An unexpected error occurred during check-in.'**
+  String get attCliCheckInUnexpected;
+
+  /// No description provided for @attCliCheckOutUnexpected.
+  ///
+  /// In en, this message translates to:
+  /// **'An unexpected error occurred during check-out.'**
+  String get attCliCheckOutUnexpected;
+
+  /// No description provided for @attCliRecordNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance record not found.'**
+  String get attCliRecordNotFound;
+
+  /// No description provided for @attCliTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The server took too long to respond.'**
+  String get attCliTimeout;
+
+  /// No description provided for @attCliNoInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection (offline mode)'**
+  String get attCliNoInternet;
+
+  /// No description provided for @attCliLoadHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load attendance history.'**
+  String get attCliLoadHistoryFailed;
+
+  /// No description provided for @attCliOtherBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'another location'**
+  String get attCliOtherBranch;
+
+  /// No description provided for @hrAttFromYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday {time}'**
+  String hrAttFromYesterday(String time);
+
+  /// No description provided for @hrAttExcuseAbsence.
+  ///
+  /// In en, this message translates to:
+  /// **'Absence excuse'**
+  String get hrAttExcuseAbsence;
+
+  /// No description provided for @hrAttLeaveApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved leave'**
+  String get hrAttLeaveApproved;
+
+  /// No description provided for @hrAttCheckOutNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out not recorded'**
+  String get hrAttCheckOutNotRecorded;
+
+  /// No description provided for @hrAttDurationHm.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m'**
+  String hrAttDurationHm(int hours, int minutes);
+
+  /// No description provided for @hrAttDurationH.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h'**
+  String hrAttDurationH(int hours);
+
+  /// No description provided for @hrAttDurationM.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String hrAttDurationM(int minutes);
+
+  /// No description provided for @hrAttNoCheckOut.
+  ///
+  /// In en, this message translates to:
+  /// **'No check-out'**
+  String get hrAttNoCheckOut;
+
+  /// No description provided for @hrAttDurationHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h'**
+  String hrAttDurationHours(int hours);
+
+  /// No description provided for @hrAttDurationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String hrAttDurationMinutes(int minutes);
+
+  /// No description provided for @hrAttLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the data: {error}'**
+  String hrAttLoadError(String error);
+
+  /// No description provided for @hrAttReasonFakeGpsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Location spoofing app used (Fake GPS)'**
+  String get hrAttReasonFakeGpsApp;
+
+  /// No description provided for @hrAttReasonMockLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location spoofing detected (Mock Location / Fake GPS)'**
+  String get hrAttReasonMockLocation;
+
+  /// No description provided for @hrAttReasonVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspicious VPN/Proxy connection detected'**
+  String get hrAttReasonVpn;
+
+  /// No description provided for @hrAttReasonFarAway.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in very far from the branch ({distance} m)'**
+  String hrAttReasonFarAway(String distance);
+
+  /// No description provided for @hrAttReasonOutsideRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in outside the branch zone ({distance} m, allowed: {radius} m)'**
+  String hrAttReasonOutsideRadius(String distance, int radius);
+
+  /// No description provided for @hrAttReasonOutsideGeofence.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in outside the branch geofence'**
+  String get hrAttReasonOutsideGeofence;
+
+  /// No description provided for @hrAttReasonInsideClean.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside the branch geofence ({distance} m), no fraud alerts'**
+  String hrAttReasonInsideClean(String distance);
+
+  /// No description provided for @hrAttReasonClean.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean, no fraud alerts'**
+  String get hrAttReasonClean;
+
+  /// No description provided for @hrAttRefreshError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh attendance data: {error}'**
+  String hrAttRefreshError(String error);
+
+  /// No description provided for @hrAttNoRecordsToExport.
+  ///
+  /// In en, this message translates to:
+  /// **'No records to export.'**
+  String get hrAttNoRecordsToExport;
+
+  /// No description provided for @hrAttDailyCsvHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate name,Phone number,Date,Check-in time,Check-out time,Net working hours,Branch,Integrity score (%),Digital integrity status,Fake GPS check,VPN check,Geofence status,Estimated distance (m),Attendance status,Device info,Device UUID'**
+  String get hrAttDailyCsvHeader;
+
+  /// No description provided for @hrAttNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recorded'**
+  String get hrAttNotRecorded;
+
+  /// No description provided for @hrAttNotCheckedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked out'**
+  String get hrAttNotCheckedOut;
+
+  /// No description provided for @hrAttIntegrityTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Fully trusted'**
+  String get hrAttIntegrityTrusted;
+
+  /// No description provided for @hrAttIntegrityWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspicious security alert'**
+  String get hrAttIntegrityWarning;
+
+  /// No description provided for @hrAttIntegrityViolation.
+  ///
+  /// In en, this message translates to:
+  /// **'Serious security violation'**
+  String get hrAttIntegrityViolation;
+
+  /// No description provided for @hrAttFakeGpsDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Fake GPS detected'**
+  String get hrAttFakeGpsDetected;
+
+  /// No description provided for @hrAttClean.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean'**
+  String get hrAttClean;
+
+  /// No description provided for @hrAttVpnDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN detected'**
+  String get hrAttVpnDetected;
+
+  /// No description provided for @hrAttNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get hrAttNotAvailable;
+
+  /// No description provided for @hrAttInsideZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside zone'**
+  String get hrAttInsideZone;
+
+  /// No description provided for @hrAttOutsideZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside zone'**
+  String get hrAttOutsideZone;
+
+  /// No description provided for @hrAttMetersShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} m'**
+  String hrAttMetersShort(String distance);
+
+  /// No description provided for @hrAttAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Absent'**
+  String get hrAttAbsent;
+
+  /// No description provided for @hrAttPresentNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Present now'**
+  String get hrAttPresentNow;
+
+  /// No description provided for @hrAttDeparted.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked out'**
+  String get hrAttDeparted;
+
+  /// No description provided for @hrAttOnLeaveType.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave ({type})'**
+  String hrAttOnLeaveType(String type);
+
+  /// No description provided for @hrAttDailyShareText.
+  ///
+  /// In en, this message translates to:
+  /// **'{company} attendance report ({date})'**
+  String hrAttDailyShareText(String company, String date);
+
+  /// No description provided for @hrAttDailyExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily attendance sheet exported'**
+  String get hrAttDailyExported;
+
+  /// No description provided for @hrAttDailyExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t export the daily report: {error}'**
+  String hrAttDailyExportFailed(String error);
+
+  /// No description provided for @hrAttMonthlyPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing the company\'s monthly report...'**
+  String get hrAttMonthlyPreparing;
+
+  /// No description provided for @hrAttMonthlyCsvHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate name,Phone number,Job title,Month,Days attended,Approx. days absent,Total working hours,Average daily hours,Approved check-ins inside zone,Out-of-zone violations,Missed check-outs'**
+  String get hrAttMonthlyCsvHeader;
+
+  /// No description provided for @hrAttDelegatePromoter.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate / Promoter'**
+  String get hrAttDelegatePromoter;
+
+  /// No description provided for @hrAttMonthlyShareText.
+  ///
+  /// In en, this message translates to:
+  /// **'{company} monthly summary report ({month})'**
+  String hrAttMonthlyShareText(String company, String month);
+
+  /// No description provided for @hrAttMonthlyExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly summary report exported'**
+  String get hrAttMonthlyExported;
+
+  /// No description provided for @hrAttMonthlyExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t export the monthly report: {error}'**
+  String hrAttMonthlyExportFailed(String error);
+
+  /// No description provided for @hrAttBadgeViolation.
+  ///
+  /// In en, this message translates to:
+  /// **'{score}% violation'**
+  String hrAttBadgeViolation(int score);
+
+  /// No description provided for @hrAttBadgeViolationTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Serious security violation ({score}%): {reason}. Tap for the security check details'**
+  String hrAttBadgeViolationTooltip(int score, String reason);
+
+  /// No description provided for @hrAttBadgeWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'{score}% alert'**
+  String hrAttBadgeWarning(int score);
+
+  /// No description provided for @hrAttBadgeWarningTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspicious security alert ({score}%): {reason}. Tap for the security check details'**
+  String hrAttBadgeWarningTooltip(int score, String reason);
+
+  /// No description provided for @hrAttOutsideSafeZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside the safe zone'**
+  String get hrAttOutsideSafeZone;
+
+  /// No description provided for @hrAttBadgeTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'100% trusted'**
+  String get hrAttBadgeTrusted;
+
+  /// No description provided for @hrAttBadgeTrustedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Fully trusted (100%): no fraud alerts and checked in within 50 m. Tap for the security check details'**
+  String get hrAttBadgeTrustedTooltip;
+
+  /// No description provided for @hrAttTrustViolationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Serious security violation (Fake GPS)'**
+  String get hrAttTrustViolationTitle;
+
+  /// No description provided for @hrAttTrustViolationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'An attempt to tamper with or spoof the location was detected'**
+  String get hrAttTrustViolationSubtitle;
+
+  /// No description provided for @hrAttTrustWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Security alert (suspicious record)'**
+  String get hrAttTrustWarningTitle;
+
+  /// No description provided for @hrAttTrustWarningSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspicious signs or a check-in outside the safe zone were detected'**
+  String get hrAttTrustWarningSubtitle;
+
+  /// No description provided for @hrAttTrustTrustedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'100% trusted'**
+  String get hrAttTrustTrustedTitle;
+
+  /// No description provided for @hrAttTrustTrustedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean attendance record, fully inside the approved geofence'**
+  String get hrAttTrustTrustedSubtitle;
+
+  /// No description provided for @hrAttTrustDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Digital integrity and anti-fraud score'**
+  String get hrAttTrustDialogTitle;
+
+  /// No description provided for @hrAttDelegateName.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate: {name}'**
+  String hrAttDelegateName(String name);
+
+  /// No description provided for @hrAttSecurityCheckDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Security check details at check-in'**
+  String get hrAttSecurityCheckDetails;
+
+  /// No description provided for @hrAttFakeGpsAppsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location spoofing apps (Fake GPS)'**
+  String get hrAttFakeGpsAppsTitle;
+
+  /// No description provided for @hrAttFakeGpsDetectedWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fake GPS / Mock Location detected ⚠️'**
+  String get hrAttFakeGpsDetectedWarn;
+
+  /// No description provided for @hrAttFakeGpsClean.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean: no location spoofing detected ✅'**
+  String get hrAttFakeGpsClean;
+
+  /// No description provided for @hrAttVpnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymizers and proxies (VPN)'**
+  String get hrAttVpnTitle;
+
+  /// No description provided for @hrAttVpnDetectedWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN / Proxy use detected ⚠️'**
+  String get hrAttVpnDetectedWarn;
+
+  /// No description provided for @hrAttVpnClean.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean: direct local connection, no VPN ✅'**
+  String get hrAttVpnClean;
+
+  /// No description provided for @hrAttDistanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance from the pharmacy / branch'**
+  String get hrAttDistanceTitle;
+
+  /// No description provided for @hrAttDistanceMetersWithZone.
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} m ({zone})'**
+  String hrAttDistanceMetersWithZone(String distance, String zone);
+
+  /// No description provided for @hrAttPreciseZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Precise zone < 50 m'**
+  String get hrAttPreciseZone;
+
+  /// No description provided for @hrAttOutsidePreciseZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside the precise zone'**
+  String get hrAttOutsidePreciseZone;
+
+  /// No description provided for @hrAttNotAvailableF.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get hrAttNotAvailableF;
+
+  /// No description provided for @hrAttTargetBranchSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Target branch: {branch}'**
+  String hrAttTargetBranchSubtitle(String branch);
+
+  /// No description provided for @hrAttDeviceUuidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device info and UUID'**
+  String get hrAttDeviceUuidTitle;
+
+  /// No description provided for @hrAttUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get hrAttUnknown;
+
+  /// No description provided for @hrAttNotRegistered.
+  ///
+  /// In en, this message translates to:
+  /// **'Not registered'**
+  String get hrAttNotRegistered;
+
+  /// No description provided for @hrAttNetworkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network and IP address'**
+  String get hrAttNetworkTitle;
+
+  /// No description provided for @hrAttLocalConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved local connection'**
+  String get hrAttLocalConnection;
+
+  /// No description provided for @hrAttIsp.
+  ///
+  /// In en, this message translates to:
+  /// **'ISP: {isp}'**
+  String hrAttIsp(String isp);
+
+  /// No description provided for @hrAttExactCheckInTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact check-in time'**
+  String get hrAttExactCheckInTime;
+
+  /// No description provided for @hrAttNoCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'No check-in'**
+  String get hrAttNoCheckIn;
+
+  /// No description provided for @hrAttAntiFraudCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Anti-fraud center'**
+  String get hrAttAntiFraudCenter;
+
+  /// No description provided for @hrAttGeoInsideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside the approved geofence ✅'**
+  String get hrAttGeoInsideTitle;
+
+  /// No description provided for @hrAttGeoInsideBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate checked in {distance} m from the branch point, inside the allowed zone ({radius} m).'**
+  String hrAttGeoInsideBody(String distance, int radius);
+
+  /// No description provided for @hrAttGeoOutsideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside the set geofence ⚠️'**
+  String get hrAttGeoOutsideTitle;
+
+  /// No description provided for @hrAttGeoOutsideBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate checked in {distance} m from the branch, beyond the set zone ({radius} m).'**
+  String hrAttGeoOutsideBody(String distance, int radius);
+
+  /// No description provided for @hrAttGeoCoordsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location coordinates recorded 📍'**
+  String get hrAttGeoCoordsTitle;
+
+  /// No description provided for @hrAttGeoCoordsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS coordinates were recorded, but no matching branch coordinates were found to compare the distance.'**
+  String get hrAttGeoCoordsBody;
+
+  /// No description provided for @hrAttGeoNoCoordsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No location coordinates recorded'**
+  String get hrAttGeoNoCoordsTitle;
+
+  /// No description provided for @hrAttGeoNoCoordsCheckedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate checked in, but no GPS coordinates were available at check-in.'**
+  String get hrAttGeoNoCoordsCheckedIn;
+
+  /// No description provided for @hrAttGeoNotCheckedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate hasn\'t checked in today yet.'**
+  String get hrAttGeoNotCheckedIn;
+
+  /// No description provided for @hrAttGeoDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Geofence and location check'**
+  String get hrAttGeoDialogTitle;
+
+  /// No description provided for @hrAttGeoDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Location and geofence details'**
+  String get hrAttGeoDetails;
+
+  /// No description provided for @hrAttTargetBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Target branch'**
+  String get hrAttTargetBranch;
+
+  /// No description provided for @hrAttBranchCoords.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch coordinates: {lat}, {lng}\nApproved radius: {radius} m'**
+  String hrAttBranchCoords(String lat, String lng, int radius);
+
+  /// No description provided for @hrAttNoBranchCoords.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved coordinates found for the branch'**
+  String get hrAttNoBranchCoords;
+
+  /// No description provided for @hrAttDelegateLocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate location at check-in'**
+  String get hrAttDelegateLocationTitle;
+
+  /// No description provided for @hrAttDistanceFromBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculated distance from the branch: {distance} m'**
+  String hrAttDistanceFromBranch(String distance);
+
+  /// No description provided for @hrAttCheckInTimeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in time'**
+  String get hrAttCheckInTimeTitle;
+
+  /// No description provided for @hrAttDeviceInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Device info'**
+  String get hrAttDeviceInfo;
+
+  /// No description provided for @hrAttDeviceId.
+  ///
+  /// In en, this message translates to:
+  /// **'Device ID: {id}'**
+  String hrAttDeviceId(String id);
+
+  /// No description provided for @hrAttWalkingRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Directions to the branch'**
+  String get hrAttWalkingRoute;
+
+  /// No description provided for @hrAttViewOnGoogleMaps.
+  ///
+  /// In en, this message translates to:
+  /// **'View on Google Maps'**
+  String get hrAttViewOnGoogleMaps;
+
+  /// No description provided for @hrAttTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get hrAttTotal;
+
+  /// No description provided for @hrAttNotAttended.
+  ///
+  /// In en, this message translates to:
+  /// **'Absent'**
+  String get hrAttNotAttended;
+
+  /// No description provided for @hrAttSecurityViolations.
+  ///
+  /// In en, this message translates to:
+  /// **'Security violations'**
+  String get hrAttSecurityViolations;
+
+  /// No description provided for @hrAttLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves'**
+  String get hrAttLeaves;
+
+  /// No description provided for @hrAttViolations.
+  ///
+  /// In en, this message translates to:
+  /// **'Violations'**
+  String get hrAttViolations;
+
+  /// No description provided for @hrAttNoMatchingRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance records match your search on this day'**
+  String get hrAttNoMatchingRecords;
+
+  /// No description provided for @hrAttPickAnotherDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to pick another date'**
+  String get hrAttPickAnotherDate;
+
+  /// No description provided for @hrAttSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name, phone or branch...'**
+  String get hrAttSearchHint;
+
+  /// No description provided for @hrAttAllChains.
+  ///
+  /// In en, this message translates to:
+  /// **'All chains'**
+  String get hrAttAllChains;
+
+  /// No description provided for @hrAttFilterByChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by chain'**
+  String get hrAttFilterByChain;
+
+  /// No description provided for @hrAttAllBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'All branches'**
+  String get hrAttAllBranches;
+
+  /// No description provided for @hrAttViewTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get hrAttViewTable;
+
+  /// No description provided for @hrAttViewCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get hrAttViewCards;
+
+  /// No description provided for @hrAttCheckedOutAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked out (auto)'**
+  String get hrAttCheckedOutAuto;
+
+  /// No description provided for @hrAttCheckedOutToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked out today'**
+  String get hrAttCheckedOutToday;
+
+  /// No description provided for @hrAttStatusNoCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked in'**
+  String get hrAttStatusNoCheckIn;
+
+  /// No description provided for @hrAttAutoClosedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out was closed automatically 11.5 hours after the shift started because no check-out was recorded'**
+  String get hrAttAutoClosedTooltip;
+
+  /// No description provided for @hrAttAutoClosedTooltipWithTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out was closed automatically 11.5 hours after the shift started because no check-out was recorded ({time})'**
+  String hrAttAutoClosedTooltipWithTime(String time);
+
+  /// No description provided for @hrAttAutoCloseBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-closed (11.5h)'**
+  String get hrAttAutoCloseBadge;
+
+  /// No description provided for @hrAttNetHoursLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Net hours: '**
+  String get hrAttNetHoursLabel;
+
+  /// No description provided for @hrAttCardGeoInside.
+  ///
+  /// In en, this message translates to:
+  /// **'Geofence OK (inside the branch: {distance} m)'**
+  String hrAttCardGeoInside(String distance);
+
+  /// No description provided for @hrAttCardGeoOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert: {distance} m outside the branch'**
+  String hrAttCardGeoOutside(String distance);
+
+  /// No description provided for @hrAttCheckInCoordsRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in coordinates recorded'**
+  String get hrAttCheckInCoordsRecorded;
+
+  /// No description provided for @hrAttShowCoordsOnMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Show coordinates on the map'**
+  String get hrAttShowCoordsOnMap;
+
+  /// No description provided for @hrAttCallDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Call delegate'**
+  String get hrAttCallDelegate;
+
+  /// No description provided for @hrAttWhatsAppMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message on WhatsApp'**
+  String get hrAttWhatsAppMessage;
+
+  /// No description provided for @hrAttMonthlyLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly and detailed log'**
+  String get hrAttMonthlyLog;
+
+  /// No description provided for @hrAttColStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get hrAttColStatus;
+
+  /// No description provided for @hrAttColTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Check in • Check out • Hours'**
+  String get hrAttColTimes;
+
+  /// No description provided for @hrAttColGeofence.
+  ///
+  /// In en, this message translates to:
+  /// **'Geofence'**
+  String get hrAttColGeofence;
+
+  /// No description provided for @hrAttColActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get hrAttColActions;
+
+  /// No description provided for @hrAttGeoDetailsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Click for geofence details and the map'**
+  String get hrAttGeoDetailsTooltip;
+
+  /// No description provided for @hrAttInsideZoneDist.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside zone ({distance} m)'**
+  String hrAttInsideZoneDist(String distance);
+
+  /// No description provided for @hrAttOutsideZoneDist.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside zone ({distance} m)'**
+  String hrAttOutsideZoneDist(String distance);
+
+  /// No description provided for @hrAttLocationRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Location recorded 📍'**
+  String get hrAttLocationRecorded;
+
+  /// No description provided for @hrAttPhoneCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone call'**
+  String get hrAttPhoneCall;
+
+  /// No description provided for @hrAttWhatsAppChat.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp chat'**
+  String get hrAttWhatsAppChat;
+
+  /// No description provided for @hrAttCheckInTimeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in time: {time}'**
+  String hrAttCheckInTimeTooltip(String time);
+
+  /// No description provided for @hrAttCheckOutTimeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out time: {time}'**
+  String hrAttCheckOutTimeTooltip(String time);
+
+  /// No description provided for @hrAttNoCheckOutYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No check-out yet'**
+  String get hrAttNoCheckOutYet;
+
+  /// No description provided for @hrAttAutoBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (11.5h)'**
+  String get hrAttAutoBadge;
+
+  /// No description provided for @hrAttNetWorkingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Net working hours: {duration}'**
+  String hrAttNetWorkingHours(String duration);
+
+  /// No description provided for @hrAttTotalWorkingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Total working hours: {duration}'**
+  String hrAttTotalWorkingHours(String duration);
+
+  /// No description provided for @hrAttExportOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Excel export options'**
+  String get hrAttExportOptions;
+
+  /// No description provided for @hrAttDailySheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily sheet'**
+  String get hrAttDailySheet;
+
+  /// No description provided for @hrAttMonthlyReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly report'**
+  String get hrAttMonthlyReport;
+
+  /// No description provided for @hrAttScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance log'**
+  String get hrAttScreenTitle;
+
+  /// No description provided for @hrAttAdjustmentsLogTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance adjustments log'**
+  String get hrAttAdjustmentsLogTooltip;
+
+  /// No description provided for @hrAttManualTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add manual attendance'**
+  String get hrAttManualTitle;
+
+  /// No description provided for @hrAttManualSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Add attendance'**
+  String get hrAttManualSave;
+
+  /// No description provided for @hrAttManualDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get hrAttManualDay;
+
+  /// No description provided for @hrAttManualCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in time'**
+  String get hrAttManualCheckIn;
+
+  /// No description provided for @hrAttManualCheckOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out time'**
+  String get hrAttManualCheckOut;
+
+  /// No description provided for @hrAttManualNoBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'No branch'**
+  String get hrAttManualNoBranch;
+
+  /// No description provided for @hrAttManualNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get hrAttManualNotes;
+
+  /// No description provided for @hrAttManualPickTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time'**
+  String get hrAttManualPickTime;
+
+  /// No description provided for @hrAttManualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Times are in Cairo time. The session counts as normal attendance in payroll and shows a «Manual» tag with the reason. If the delegate already has attendance on this day, edit that session instead of adding a new one. Manual attendance for today stops the delegate from checking in again at the same branch today.'**
+  String get hrAttManualHint;
+
+  /// No description provided for @hrAttManualNeedDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the day'**
+  String get hrAttManualNeedDate;
+
+  /// No description provided for @hrAttManualNeedTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the check-in and check-out times'**
+  String get hrAttManualNeedTimes;
+
+  /// No description provided for @hrAttManualOutBeforeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out time must be after check-in time'**
+  String get hrAttManualOutBeforeIn;
+
+  /// No description provided for @hrAttManualFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t add attendance for a time that hasn\'t come yet'**
+  String get hrAttManualFuture;
+
+  /// No description provided for @hrAttManualNeedReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a reason'**
+  String get hrAttManualNeedReason;
+
+  /// No description provided for @hrAttManualAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual attendance added'**
+  String get hrAttManualAdded;
+
+  /// No description provided for @hrAttManualFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add attendance. Try again.'**
+  String get hrAttManualFailed;
+
+  /// No description provided for @hrAttManualLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get hrAttManualLabel;
+
+  /// No description provided for @hrAttManualReasonNewDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'New device awaiting approval'**
+  String get hrAttManualReasonNewDevice;
+
+  /// No description provided for @hrAttManualReasonAppProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'App or phone problem'**
+  String get hrAttManualReasonAppProblem;
+
+  /// No description provided for @hrAttManualReasonOffsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned work outside the branch'**
+  String get hrAttManualReasonOffsite;
+
+  /// No description provided for @hrAttManualReasonOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other reason'**
+  String get hrAttManualReasonOther;
+
+  /// No description provided for @hrAttManualAddedByHr.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance added manually by HR'**
+  String get hrAttManualAddedByHr;
+
+  /// No description provided for @hrAttManualAddedByHrReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance added by HR: {reason}'**
+  String hrAttManualAddedByHrReason(String reason);
+
+  /// No description provided for @hrDetailMissingCheckOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out not recorded'**
+  String get hrDetailMissingCheckOut;
+
+  /// No description provided for @hrDetailWorkingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Working now'**
+  String get hrDetailWorkingNow;
+
+  /// No description provided for @hrDetailNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recorded'**
+  String get hrDetailNotRecorded;
+
+  /// No description provided for @hrDetailDurationHm.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m'**
+  String hrDetailDurationHm(int hours, int minutes);
+
+  /// No description provided for @hrDetailDurationHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h'**
+  String hrDetailDurationHours(int hours);
+
+  /// No description provided for @hrDetailDurationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String hrDetailDurationMinutes(int minutes);
+
+  /// No description provided for @hrDetailDiffHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h '**
+  String hrDetailDiffHours(int hours);
+
+  /// No description provided for @hrDetailDelegateNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate not found'**
+  String get hrDetailDelegateNotFound;
+
+  /// No description provided for @hrDetailDelegateNotFoundMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no delegate with this link in your company.'**
+  String get hrDetailDelegateNotFoundMessage;
+
+  /// No description provided for @hrDetailIssueDeviceUntrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone clock is not trusted (the phone restarted or its clock changed)'**
+  String get hrDetailIssueDeviceUntrusted;
+
+  /// No description provided for @hrDetailIssueNoCapturedTime.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone did not send the record time'**
+  String get hrDetailIssueNoCapturedTime;
+
+  /// No description provided for @hrDetailIssueInFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone time was in the future'**
+  String get hrDetailIssueInFuture;
+
+  /// No description provided for @hrDetailIssueTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'The record arrived more than 24 hours later'**
+  String get hrDetailIssueTooOld;
+
+  /// No description provided for @hrDetailIssueBeforeLastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone time is older than its last sync'**
+  String get hrDetailIssueBeforeLastSync;
+
+  /// No description provided for @hrDetailIssueBeforeLastSession.
+  ///
+  /// In en, this message translates to:
+  /// **'The record time is before an earlier record'**
+  String get hrDetailIssueBeforeLastSession;
+
+  /// No description provided for @hrDetailBasisAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'the time used was'**
+  String get hrDetailBasisAdjusted;
+
+  /// No description provided for @hrDetailBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'the time used is'**
+  String get hrDetailBasis;
+
+  /// No description provided for @hrDetailOfflineTrustedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{what}: recorded on the phone offline and sent later; {basis} the time recorded on the phone.'**
+  String hrDetailOfflineTrustedLine(String what, String basis);
+
+  /// No description provided for @hrDetailOfflineUntrustedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{what}: recorded on the phone offline and the phone time is not confirmed{reason}; {basis} the time it reached the server.'**
+  String hrDetailOfflineUntrustedLine(String what, String reason, String basis);
+
+  /// No description provided for @hrDetailOfflineReason.
+  ///
+  /// In en, this message translates to:
+  /// **' (reason: {why})'**
+  String hrDetailOfflineReason(String why);
+
+  /// No description provided for @hrDetailCheckInWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in'**
+  String get hrDetailCheckInWord;
+
+  /// No description provided for @hrDetailCheckOutWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out'**
+  String get hrDetailCheckOutWord;
+
+  /// No description provided for @hrDetailOfflineAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'HR then changed the time; the time used now is the HR change.'**
+  String get hrDetailOfflineAdjusted;
+
+  /// No description provided for @hrDetailOfflineCanEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'You can edit the time.'**
+  String get hrDetailOfflineCanEdit;
+
+  /// No description provided for @hrDetailQrNoneOnQrBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'The record has no QR scan, and the branch has a QR.'**
+  String get hrDetailQrNoneOnQrBranch;
+
+  /// No description provided for @hrDetailQrNoneOfflineQrMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded offline without a QR scan, and this chain checks in by QR.'**
+  String get hrDetailQrNoneOfflineQrMode;
+
+  /// No description provided for @hrDetailQrSignedStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded offline with a QR scanned before the branch got a new code.'**
+  String get hrDetailQrSignedStale;
+
+  /// No description provided for @hrDetailQrOldOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded offline with an old QR code.'**
+  String get hrDetailQrOldOffline;
+
+  /// No description provided for @hrDetailQrInvalidOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded offline with a QR code that is not valid for this branch.'**
+  String get hrDetailQrInvalidOffline;
+
+  /// No description provided for @hrDetailQrUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown QR value.'**
+  String get hrDetailQrUnknown;
+
+  /// No description provided for @hrDetailOfflineBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline check-in and check-out'**
+  String get hrDetailOfflineBoth;
+
+  /// No description provided for @hrDetailOfflineIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline check-in'**
+  String get hrDetailOfflineIn;
+
+  /// No description provided for @hrDetailOfflineOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline check-out'**
+  String get hrDetailOfflineOut;
+
+  /// No description provided for @hrDetailTimeUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'{what} (time not confirmed)'**
+  String hrDetailTimeUnconfirmed(String what);
+
+  /// No description provided for @hrDetailMetersSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **' ({meters} m)'**
+  String hrDetailMetersSuffix(int meters);
+
+  /// No description provided for @hrDetailOutsideCheckOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out outside the branch{meters}'**
+  String hrDetailOutsideCheckOut(String meters);
+
+  /// No description provided for @hrDetailOutsideCheckOutTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'The server found the check-out location farther from the branch than its range + 50 m'**
+  String get hrDetailOutsideCheckOutTooltip;
+
+  /// No description provided for @hrDetailQrReview.
+  ///
+  /// In en, this message translates to:
+  /// **'QR to review'**
+  String get hrDetailQrReview;
+
+  /// No description provided for @hrDetailErrPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to view this delegate\'s attendance.'**
+  String get hrDetailErrPermission;
+
+  /// No description provided for @hrDetailErrNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server. Check your internet connection and try again.'**
+  String get hrDetailErrNetwork;
+
+  /// No description provided for @hrDetailErrGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while loading the attendance. Please try again.'**
+  String get hrDetailErrGeneric;
+
+  /// No description provided for @hrDetailTotalHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hours {minutes} minutes'**
+  String hrDetailTotalHours(int hours, int minutes);
+
+  /// No description provided for @hrDetailAvgPerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{avg} hours/day'**
+  String hrDetailAvgPerDay(String avg);
+
+  /// No description provided for @hrDetailTotalHoursShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m'**
+  String hrDetailTotalHoursShort(int hours, int minutes);
+
+  /// No description provided for @hrDetailAvgPerDayShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{avg} h/day'**
+  String hrDetailAvgPerDayShort(String avg);
+
+  /// No description provided for @hrDetailNoRecordsToExport.
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance records to export this month'**
+  String get hrDetailNoRecordsToExport;
+
+  /// No description provided for @hrDetailCsvFileName.
+  ///
+  /// In en, this message translates to:
+  /// **'attendance_report_{name}_{month}.csv'**
+  String hrDetailCsvFileName(String name, String month);
+
+  /// No description provided for @hrDetailCsvTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed attendance report'**
+  String get hrDetailCsvTitle;
+
+  /// No description provided for @hrDetailCsvDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate:'**
+  String get hrDetailCsvDelegate;
+
+  /// No description provided for @hrDetailCsvPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone:'**
+  String get hrDetailCsvPhone;
+
+  /// No description provided for @hrDetailCsvNationalId.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID:'**
+  String get hrDetailCsvNationalId;
+
+  /// No description provided for @hrDetailCsvMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month:'**
+  String get hrDetailCsvMonth;
+
+  /// No description provided for @hrDetailCsvPresentDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Present days:'**
+  String get hrDetailCsvPresentDays;
+
+  /// No description provided for @hrDetailCsvTotalHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Total work hours:'**
+  String get hrDetailCsvTotalHours;
+
+  /// No description provided for @hrDetailCsvAvgHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Average daily work hours:'**
+  String get hrDetailCsvAvgHours;
+
+  /// No description provided for @hrDetailCsvHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Date,Day,Branch,Check-in time,Check-out time,Work hours,Status,Device used,Distance from branch'**
+  String get hrDetailCsvHeader;
+
+  /// No description provided for @hrDetailAutoClosedSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} (auto-closed)'**
+  String hrDetailAutoClosedSuffix(String time);
+
+  /// No description provided for @hrDetailNoCheckOut.
+  ///
+  /// In en, this message translates to:
+  /// **'No check-out'**
+  String get hrDetailNoCheckOut;
+
+  /// No description provided for @hrDetailStatusCompletedAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed (auto)'**
+  String get hrDetailStatusCompletedAuto;
+
+  /// No description provided for @hrDetailStatusCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get hrDetailStatusCompleted;
+
+  /// No description provided for @hrDetailStatusPresentNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Present now'**
+  String get hrDetailStatusPresentNow;
+
+  /// No description provided for @hrDetailStatusIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Incomplete'**
+  String get hrDetailStatusIncomplete;
+
+  /// No description provided for @hrDetailDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'{meters} m ({zone})'**
+  String hrDetailDistance(int meters, String zone);
+
+  /// No description provided for @hrDetailInsideRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside range'**
+  String get hrDetailInsideRange;
+
+  /// No description provided for @hrDetailOutsideRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside range'**
+  String get hrDetailOutsideRange;
+
+  /// No description provided for @hrDetailCsvShareText.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance report for {name}, {month}'**
+  String hrDetailCsvShareText(String name, String month);
+
+  /// No description provided for @hrDetailExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly report exported: {fileName}'**
+  String hrDetailExportSuccess(String fileName);
+
+  /// No description provided for @hrDetailAdjustSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Session time updated and logged in the audit log.'**
+  String get hrDetailAdjustSuccess;
+
+  /// No description provided for @hrDetailLoadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the attendance'**
+  String get hrDetailLoadErrorTitle;
+
+  /// No description provided for @hrDetailTitleWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed attendance history'**
+  String get hrDetailTitleWide;
+
+  /// No description provided for @hrDetailTitleNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate attendance'**
+  String get hrDetailTitleNarrow;
+
+  /// No description provided for @hrDetailAdminEditsLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin edits log'**
+  String get hrDetailAdminEditsLog;
+
+  /// No description provided for @hrDetailExportCsvTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Export monthly report (CSV)'**
+  String get hrDetailExportCsvTooltip;
+
+  /// No description provided for @hrDetailAttendanceEdits.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance edits'**
+  String get hrDetailAttendanceEdits;
+
+  /// No description provided for @hrDetailExportMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Export monthly report'**
+  String get hrDetailExportMonthly;
+
+  /// No description provided for @hrDetailCallDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Call the delegate'**
+  String get hrDetailCallDelegate;
+
+  /// No description provided for @hrDetailWhatsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Message on WhatsApp'**
+  String get hrDetailWhatsApp;
+
+  /// No description provided for @hrDetailRoleDelegatePromoter.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate / Promoter'**
+  String get hrDetailRoleDelegatePromoter;
+
+  /// No description provided for @hrDetailKpiPresentDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Present days'**
+  String get hrDetailKpiPresentDays;
+
+  /// No description provided for @hrDetailDaysCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days'**
+  String hrDetailDaysCount(int count);
+
+  /// No description provided for @hrDetailKpiThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get hrDetailKpiThisMonth;
+
+  /// No description provided for @hrDetailKpiCheckOuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-outs'**
+  String get hrDetailKpiCheckOuts;
+
+  /// No description provided for @hrDetailTimesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} times'**
+  String hrDetailTimesCount(int count);
+
+  /// No description provided for @hrDetailKpiCompletedSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed sessions'**
+  String get hrDetailKpiCompletedSessions;
+
+  /// No description provided for @hrDetailKpiTotalHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Total hours'**
+  String get hrDetailKpiTotalHours;
+
+  /// No description provided for @hrDetailKpiActualWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual work time'**
+  String get hrDetailKpiActualWork;
+
+  /// No description provided for @hrDetailKpiAvgHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Average hours'**
+  String get hrDetailKpiAvgHours;
+
+  /// No description provided for @hrDetailKpiPerWorkDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Per work day'**
+  String get hrDetailKpiPerWorkDay;
+
+  /// No description provided for @hrDetailKpiVisitedBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Visited branches'**
+  String get hrDetailKpiVisitedBranches;
+
+  /// No description provided for @hrDetailBranchesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} branches'**
+  String hrDetailBranchesCount(int count);
+
+  /// No description provided for @hrDetailNoBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'No branches'**
+  String get hrDetailNoBranches;
+
+  /// No description provided for @hrDetailVisitedBranchesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Visited branches ({count})'**
+  String hrDetailVisitedBranchesCount(int count);
+
+  /// No description provided for @hrDetailAllBranchesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'All branches ({count})'**
+  String hrDetailAllBranchesCount(int count);
+
+  /// No description provided for @hrDetailNoRecordsForMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance records for this delegate in {month}'**
+  String hrDetailNoRecordsForMonth(String month);
+
+  /// No description provided for @hrDetailNoRecordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the buttons above to move to earlier or later months.'**
+  String get hrDetailNoRecordsHint;
+
+  /// No description provided for @hrDetailEditSessionTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit session time'**
+  String get hrDetailEditSessionTime;
+
+  /// No description provided for @hrDetailViewSessionDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View session details'**
+  String get hrDetailViewSessionDetails;
+
+  /// No description provided for @hrDetailCheckOutAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out (auto)'**
+  String get hrDetailCheckOutAuto;
+
+  /// No description provided for @hrDetailWorkDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Work duration'**
+  String get hrDetailWorkDuration;
+
+  /// No description provided for @hrDetailColDateDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and day'**
+  String get hrDetailColDateDay;
+
+  /// No description provided for @hrDetailColStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get hrDetailColStatus;
+
+  /// No description provided for @hrDetailColActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get hrDetailColActions;
+
+  /// No description provided for @hrDetailAutoClosedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out was closed automatically 11.5 hours after the shift started because no check-out was recorded'**
+  String get hrDetailAutoClosedTooltip;
+
+  /// No description provided for @hrDetailAutoBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (11.5h)'**
+  String get hrDetailAutoBadge;
+
+  /// No description provided for @hrDetailStatusMissingZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out not recorded (zero hours)'**
+  String get hrDetailStatusMissingZero;
+
+  /// No description provided for @hrDetailStatusCheckedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked out'**
+  String get hrDetailStatusCheckedOut;
+
+  /// No description provided for @hrDetailStatusIncompleteNoCheckOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Incomplete - no check-out'**
+  String get hrDetailStatusIncompleteNoCheckOut;
+
+  /// No description provided for @hrDetailAdjustedByAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted by admin'**
+  String get hrDetailAdjustedByAdmin;
+
+  /// No description provided for @hrDetailReasonForgot.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate forgot to check out'**
+  String get hrDetailReasonForgot;
+
+  /// No description provided for @hrDetailReasonPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate\'s phone failed or ran out of battery'**
+  String get hrDetailReasonPhone;
+
+  /// No description provided for @hrDetailReasonTech.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical problem in the delegate\'s app or connection'**
+  String get hrDetailReasonTech;
+
+  /// No description provided for @hrDetailReasonDirective.
+  ///
+  /// In en, this message translates to:
+  /// **'Management directive to extend or change the work period'**
+  String get hrDetailReasonDirective;
+
+  /// No description provided for @hrDetailReasonPriorPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Prior permission approved by the field supervisor'**
+  String get hrDetailReasonPriorPermission;
+
+  /// No description provided for @hrDetailReasonCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in time correction (approved early/late arrival)'**
+  String get hrDetailReasonCorrection;
+
+  /// No description provided for @hrDetailReasonOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other (please explain in the admin notes)'**
+  String get hrDetailReasonOther;
+
+  /// No description provided for @hrDetailAm.
+  ///
+  /// In en, this message translates to:
+  /// **'AM'**
+  String get hrDetailAm;
+
+  /// No description provided for @hrDetailPm.
+  ///
+  /// In en, this message translates to:
+  /// **'PM'**
+  String get hrDetailPm;
+
+  /// No description provided for @hrDetailNoTimeChange.
+  ///
+  /// In en, this message translates to:
+  /// **'You did not change the check-in or check-out time.'**
+  String get hrDetailNoTimeChange;
+
+  /// No description provided for @hrDetailNotesRequiredForOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Please write the admin notes when you choose Other.'**
+  String get hrDetailNotesRequiredForOther;
+
+  /// No description provided for @hrDetailSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the change: {error}'**
+  String hrDetailSaveError(String error);
+
+  /// No description provided for @hrDetailNoDurationChange.
+  ///
+  /// In en, this message translates to:
+  /// **'No change in duration'**
+  String get hrDetailNoDurationChange;
+
+  /// No description provided for @hrDetailEditDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit attendance session time'**
+  String get hrDetailEditDialogTitle;
+
+  /// No description provided for @hrDetailBranchPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch: '**
+  String get hrDetailBranchPrefix;
+
+  /// No description provided for @hrDetailSetTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Set times'**
+  String get hrDetailSetTimes;
+
+  /// No description provided for @hrDetailWithoutCheckOut.
+  ///
+  /// In en, this message translates to:
+  /// **'No check-out'**
+  String get hrDetailWithoutCheckOut;
+
+  /// No description provided for @hrDetailCheckInTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in time'**
+  String get hrDetailCheckInTime;
+
+  /// No description provided for @hrDetailCheckOutTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out time'**
+  String get hrDetailCheckOutTime;
+
+  /// No description provided for @hrDetailTapToEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to edit'**
+  String get hrDetailTapToEdit;
+
+  /// No description provided for @hrDetailEnableFromSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on with the switch'**
+  String get hrDetailEnableFromSwitch;
+
+  /// No description provided for @hrDetailCheckOutBeforeCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: check-out time must be after check-in time!'**
+  String get hrDetailCheckOutBeforeCheckIn;
+
+  /// No description provided for @hrDetailNewDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'New duration: '**
+  String get hrDetailNewDuration;
+
+  /// No description provided for @hrDetailDiffFromPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference: {diff} (before: {previous})'**
+  String hrDetailDiffFromPrevious(String diff, String previous);
+
+  /// No description provided for @hrDetailReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin reason for the change (required for audit):'**
+  String get hrDetailReasonLabel;
+
+  /// No description provided for @hrDetailSelectReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the reason for the change'**
+  String get hrDetailSelectReason;
+
+  /// No description provided for @hrDetailNotesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional notes (optional):'**
+  String get hrDetailNotesLabel;
+
+  /// No description provided for @hrDetailNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter any admin details to record in the audit log...'**
+  String get hrDetailNotesHint;
+
+  /// No description provided for @hrDetailSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving...'**
+  String get hrDetailSaving;
+
+  /// No description provided for @hrDetailSaveEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save change'**
+  String get hrDetailSaveEdit;
+
+  /// No description provided for @hrDetailNoCheckOutRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'No check-out recorded'**
+  String get hrDetailNoCheckOutRecorded;
+
+  /// No description provided for @hrDetailSessionDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance session details'**
+  String get hrDetailSessionDetailsTitle;
+
+  /// No description provided for @hrDetailAutoClosedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out closed automatically (11.5-hour rule)'**
+  String get hrDetailAutoClosedTitle;
+
+  /// No description provided for @hrDetailAutoClosedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The session was closed automatically when the shift length (11.5 hours) ended without a manual check-out by the delegate.'**
+  String get hrDetailAutoClosedBody;
+
+  /// No description provided for @hrDetailAdjustedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This session was adjusted by admin'**
+  String get hrDetailAdjustedTitle;
+
+  /// No description provided for @hrDetailAdjustedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'By: {name}'**
+  String hrDetailAdjustedBy(String name);
+
+  /// No description provided for @hrDetailHrManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'HR management'**
+  String get hrDetailHrManagement;
+
+  /// No description provided for @hrDetailAdjustReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String hrDetailAdjustReason(String reason);
+
+  /// No description provided for @hrDetailAdjustDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed on: {date}'**
+  String hrDetailAdjustDate(String date);
+
+  /// No description provided for @hrDetailExactCheckInTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact check-in time'**
+  String get hrDetailExactCheckInTime;
+
+  /// No description provided for @hrDetailCheckInCoords.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in coordinates'**
+  String get hrDetailCheckInCoords;
+
+  /// No description provided for @hrDetailCheckInDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in device'**
+  String get hrDetailCheckInDevice;
+
+  /// No description provided for @hrDetailExactCheckOutTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact check-out time'**
+  String get hrDetailExactCheckOutTime;
+
+  /// No description provided for @hrDetailCheckOutCoords.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out coordinates'**
+  String get hrDetailCheckOutCoords;
+
+  /// No description provided for @hrDetailCheckOutDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out device'**
+  String get hrDetailCheckOutDevice;
+
+  /// No description provided for @hrDetailTotalWorkDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Total work duration'**
+  String get hrDetailTotalWorkDuration;
+
+  /// No description provided for @hrDetailDistanceFromBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance from branch'**
+  String get hrDetailDistanceFromBranch;
+
+  /// No description provided for @hrDetailDistanceMetersValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{meters} meters ({zone})'**
+  String hrDetailDistanceMetersValue(int meters, String zone);
+
+  /// No description provided for @hrDetailInsideGeofence.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside the geofence'**
+  String get hrDetailInsideGeofence;
+
+  /// No description provided for @hrDetailOutsideGeofence.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside the geofence'**
+  String get hrDetailOutsideGeofence;
+
+  /// No description provided for @hrDetailEditTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit time'**
+  String get hrDetailEditTime;
+
+  /// No description provided for @hrLeaveBalanceSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates\' annual leave balance'**
+  String get hrLeaveBalanceSheetTitle;
+
+  /// No description provided for @hrLeaveBalanceSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the annual leave balance (21 days) on or off for new delegates and probation'**
+  String get hrLeaveBalanceSheetSubtitle;
+
+  /// No description provided for @hrLeaveNoDelegates.
+  ///
+  /// In en, this message translates to:
+  /// **'No delegates registered in the company'**
+  String get hrLeaveNoDelegates;
+
+  /// No description provided for @hrLeaveAnnualEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual balance on ({days} days)'**
+  String hrLeaveAnnualEnabled(int days);
+
+  /// No description provided for @hrLeaveWeeklyOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly days off only (probation)'**
+  String get hrLeaveWeeklyOnly;
+
+  /// No description provided for @hrLeaveSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the change: {error}'**
+  String hrLeaveSaveFailed(String error);
+
+  /// No description provided for @hrLeaveManageBalances.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage balances'**
+  String get hrLeaveManageBalances;
+
+  /// No description provided for @hrLeaveManageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage delegates\' leaves and balances'**
+  String get hrLeaveManageTooltip;
+
+  /// No description provided for @hrLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves'**
+  String get hrLeaveTitle;
+
+  /// No description provided for @hrLeaveRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get hrLeaveRecord;
+
+  /// No description provided for @hrLeaveKpiTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total requests'**
+  String get hrLeaveKpiTotal;
+
+  /// No description provided for @hrLeaveKpiTotalSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded requests'**
+  String get hrLeaveKpiTotalSub;
+
+  /// No description provided for @hrLeaveKpiPendingSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Need management action'**
+  String get hrLeaveKpiPendingSub;
+
+  /// No description provided for @hrLeaveKpiApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved leaves'**
+  String get hrLeaveKpiApproved;
+
+  /// No description provided for @hrLeaveKpiApprovedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted leaves'**
+  String get hrLeaveKpiApprovedSub;
+
+  /// No description provided for @hrLeaveKpiRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected requests'**
+  String get hrLeaveKpiRejected;
+
+  /// No description provided for @hrLeaveKpiRejectedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave rejected'**
+  String get hrLeaveKpiRejectedSub;
+
+  /// No description provided for @hrLeaveSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name, phone or excuse...'**
+  String get hrLeaveSearchHint;
+
+  /// No description provided for @hrLeaveTabPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending ({count})'**
+  String hrLeaveTabPending(int count);
+
+  /// No description provided for @hrLeaveTabApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved ({count})'**
+  String hrLeaveTabApproved(int count);
+
+  /// No description provided for @hrLeaveTabRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected ({count})'**
+  String hrLeaveTabRejected(int count);
+
+  /// No description provided for @hrLeaveTabAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String hrLeaveTabAll(int count);
+
+  /// No description provided for @hrLeaveRecordLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Record leave'**
+  String get hrLeaveRecordLeave;
+
+  /// No description provided for @hrLeaveNoSearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results match your search'**
+  String get hrLeaveNoSearchResults;
+
+  /// No description provided for @hrLeaveEmptyTab.
+  ///
+  /// In en, this message translates to:
+  /// **'No leave requests in this tab'**
+  String get hrLeaveEmptyTab;
+
+  /// No description provided for @hrLeaveTimeRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} ({from} to {to})'**
+  String hrLeaveTimeRange(String date, String from, String to);
+
+  /// No description provided for @hrLeaveDateHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} ({hours} h)'**
+  String hrLeaveDateHours(String date, String hours);
+
+  /// No description provided for @hrLeaveDateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String hrLeaveDateRange(String from, String to);
+
+  /// No description provided for @hrLeaveStatusApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get hrLeaveStatusApproved;
+
+  /// No description provided for @hrLeaveExcuseAbsence.
+  ///
+  /// In en, this message translates to:
+  /// **'Absence excuse'**
+  String get hrLeaveExcuseAbsence;
+
+  /// No description provided for @hrLeaveHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h'**
+  String hrLeaveHours(String hours);
+
+  /// No description provided for @hrLeaveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days'**
+  String hrLeaveDays(int days);
+
+  /// No description provided for @hrLeaveReasonLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String hrLeaveReasonLine(String reason);
+
+  /// No description provided for @hrLeaveRejectReasonLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection reason: {reason}'**
+  String hrLeaveRejectReasonLine(String reason);
+
+  /// No description provided for @hrLeaveViewAttachment.
+  ///
+  /// In en, this message translates to:
+  /// **'View attachment (report / document)'**
+  String get hrLeaveViewAttachment;
+
+  /// No description provided for @hrLeaveApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve leave'**
+  String get hrLeaveApprove;
+
+  /// No description provided for @hrLeaveCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Record new leave / absence excuse'**
+  String get hrLeaveCreateTitle;
+
+  /// No description provided for @hrLeaveDelegateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate:'**
+  String get hrLeaveDelegateLabel;
+
+  /// No description provided for @hrLeaveTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Request type:'**
+  String get hrLeaveTypeLabel;
+
+  /// No description provided for @hrLeavePeriodDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Period (days):'**
+  String get hrLeavePeriodDays;
+
+  /// No description provided for @hrLeaveDurationDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration: {days} day'**
+  String hrLeaveDurationDay(int days);
+
+  /// No description provided for @hrLeaveDurationDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration: {days} days'**
+  String hrLeaveDurationDays(int days);
+
+  /// No description provided for @hrLeaveFromDate.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get hrLeaveFromDate;
+
+  /// No description provided for @hrLeaveToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get hrLeaveToDate;
+
+  /// No description provided for @hrLeaveReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason:'**
+  String get hrLeaveReasonLabel;
+
+  /// No description provided for @hrLeaveReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the reason briefly...'**
+  String get hrLeaveReasonHint;
+
+  /// No description provided for @hrLeaveRecordedApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave recorded and approved'**
+  String get hrLeaveRecordedApproved;
+
+  /// No description provided for @hrLeaveSaveApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and approve'**
+  String get hrLeaveSaveApprove;
+
+  /// No description provided for @hrLeaveOverlapBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t approve: an approved {label} already exists for this delegate from {from} to {to}.'**
+  String hrLeaveOverlapBlocked(String label, String from, String to);
+
+  /// No description provided for @hrLeaveOverlapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Another request covers the same days'**
+  String get hrLeaveOverlapTitle;
+
+  /// No description provided for @hrLeaveOverlapPending.
+  ///
+  /// In en, this message translates to:
+  /// **'A pending {label} request exists for this delegate from {from} to {to}. Approve anyway?'**
+  String hrLeaveOverlapPending(String label, String from, String to);
+
+  /// No description provided for @hrLeaveApprovedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave request for \"{name}\" approved'**
+  String hrLeaveApprovedSnack(String name);
+
+  /// No description provided for @hrLeaveApproveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t approve the leave: {error}'**
+  String hrLeaveApproveFailed(String error);
+
+  /// No description provided for @hrLeaveRejectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject leave / excuse request'**
+  String get hrLeaveRejectTitle;
+
+  /// No description provided for @hrLeaveRejectConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the request of \"{name}\"?'**
+  String hrLeaveRejectConfirm(String name);
+
+  /// No description provided for @hrLeaveRejectedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave request of \"{name}\" rejected'**
+  String hrLeaveRejectedSnack(String name);
+
+  /// No description provided for @hrLeaveRejectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reject the request: {error}'**
+  String hrLeaveRejectFailed(String error);
+
+  /// No description provided for @hrLeaveAttachmentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request attachment'**
+  String get hrLeaveAttachmentTitle;
+
+  /// No description provided for @hrLeaveAttachmentLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the attachment image'**
+  String get hrLeaveAttachmentLoadFailed;
+
+  /// No description provided for @hrLeaveAdjNoChange.
+  ///
+  /// In en, this message translates to:
+  /// **'No change'**
+  String get hrLeaveAdjNoChange;
+
+  /// No description provided for @hrLeaveAdjDiffHm.
+  ///
+  /// In en, this message translates to:
+  /// **'{sign}{hours}h {minutes}m'**
+  String hrLeaveAdjDiffHm(String sign, int hours, int minutes);
+
+  /// No description provided for @hrLeaveAdjDiffH.
+  ///
+  /// In en, this message translates to:
+  /// **'{sign}{hours}h'**
+  String hrLeaveAdjDiffH(String sign, int hours);
+
+  /// No description provided for @hrLeaveAdjDiffM.
+  ///
+  /// In en, this message translates to:
+  /// **'{sign}{minutes}m'**
+  String hrLeaveAdjDiffM(String sign, int minutes);
+
+  /// No description provided for @hrLeaveAdjErrPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to view the adjustments log.'**
+  String get hrLeaveAdjErrPermission;
+
+  /// No description provided for @hrLeaveAdjErrNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server. Check your internet connection and try again.'**
+  String get hrLeaveAdjErrNetwork;
+
+  /// No description provided for @hrLeaveAdjErrGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while loading the adjustments log. Please try again.'**
+  String get hrLeaveAdjErrGeneric;
+
+  /// No description provided for @hrLeaveAdjNoExport.
+  ///
+  /// In en, this message translates to:
+  /// **'No adjustment records to export'**
+  String get hrLeaveAdjNoExport;
+
+  /// No description provided for @hrLeaveAdjCsvFileName.
+  ///
+  /// In en, this message translates to:
+  /// **'attendance_adjustments_log_{date}.csv'**
+  String hrLeaveAdjCsvFileName(String date);
+
+  /// No description provided for @hrLeaveAdjCsvTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrative attendance adjustments log'**
+  String get hrLeaveAdjCsvTitle;
+
+  /// No description provided for @hrLeaveAdjCsvCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Company:'**
+  String get hrLeaveAdjCsvCompany;
+
+  /// No description provided for @hrLeaveAdjCsvExportDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Export date:'**
+  String get hrLeaveAdjCsvExportDate;
+
+  /// No description provided for @hrLeaveAdjCsvTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total exported records:'**
+  String get hrLeaveAdjCsvTotal;
+
+  /// No description provided for @hrLeaveAdjCsvHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Date,Delegate name,Phone,Branch,Original check-in,Adjusted check-in,Original check-out,Adjusted check-out,Hours difference,Adjustment reason,Notes,Performed by,Adjusted at'**
+  String get hrLeaveAdjCsvHeader;
+
+  /// No description provided for @hrLeaveAdjNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recorded'**
+  String get hrLeaveAdjNotRecorded;
+
+  /// No description provided for @hrLeaveAdjExported.
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} exported'**
+  String hrLeaveAdjExported(String fileName);
+
+  /// No description provided for @hrLeaveAdjTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance adjustments log'**
+  String get hrLeaveAdjTitle;
+
+  /// No description provided for @hrLeaveAdjSubtitleFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrative oversight and compliance'**
+  String get hrLeaveAdjSubtitleFallback;
+
+  /// No description provided for @hrLeaveAdjLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the adjustments log'**
+  String get hrLeaveAdjLoadFailed;
+
+  /// No description provided for @hrLeaveAdjKpiTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total adjustments'**
+  String get hrLeaveAdjKpiTotal;
+
+  /// No description provided for @hrLeaveAdjKpiTotalValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} records'**
+  String hrLeaveAdjKpiTotalValue(int count);
+
+  /// No description provided for @hrLeaveAdjKpiTotalSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded in the system'**
+  String get hrLeaveAdjKpiTotalSub;
+
+  /// No description provided for @hrLeaveAdjKpiMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month\'s adjustments'**
+  String get hrLeaveAdjKpiMonth;
+
+  /// No description provided for @hrLeaveAdjKpiMonthValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} adjustments'**
+  String hrLeaveAdjKpiMonthValue(int count);
+
+  /// No description provided for @hrLeaveAdjKpiToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s adjustments'**
+  String get hrLeaveAdjKpiToday;
+
+  /// No description provided for @hrLeaveAdjKpiTodayValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} today'**
+  String hrLeaveAdjKpiTodayValue(int count);
+
+  /// No description provided for @hrLeaveAdjKpiDelegates.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted delegates'**
+  String get hrLeaveAdjKpiDelegates;
+
+  /// No description provided for @hrLeaveAdjKpiDelegatesValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} delegates'**
+  String hrLeaveAdjKpiDelegatesValue(int count);
+
+  /// No description provided for @hrLeaveAdjKpiDelegatesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Affected by adjustments'**
+  String get hrLeaveAdjKpiDelegatesSub;
+
+  /// No description provided for @hrLeaveAdjPeriodWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get hrLeaveAdjPeriodWeek;
+
+  /// No description provided for @hrLeaveAdjPeriodMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get hrLeaveAdjPeriodMonth;
+
+  /// No description provided for @hrLeaveAdjSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name or phone...'**
+  String get hrLeaveAdjSearchHint;
+
+  /// No description provided for @hrLeaveAdjClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get hrLeaveAdjClearSearch;
+
+  /// No description provided for @hrLeaveAdjDelegateChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate: {name}'**
+  String hrLeaveAdjDelegateChip(String name);
+
+  /// No description provided for @hrLeaveAdjSelectedDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected delegate'**
+  String get hrLeaveAdjSelectedDelegate;
+
+  /// No description provided for @hrLeaveAdjShowAllDelegates.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all delegates'**
+  String get hrLeaveAdjShowAllDelegates;
+
+  /// No description provided for @hrLeaveAdjAllReasons.
+  ///
+  /// In en, this message translates to:
+  /// **'All reasons'**
+  String get hrLeaveAdjAllReasons;
+
+  /// No description provided for @hrLeaveAdjFilterByReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by reason'**
+  String get hrLeaveAdjFilterByReason;
+
+  /// No description provided for @hrLeaveAdjCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Count: {count}'**
+  String hrLeaveAdjCount(int count);
+
+  /// No description provided for @hrLeaveAdjExportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV file'**
+  String get hrLeaveAdjExportCsv;
+
+  /// No description provided for @hrLeaveAdjColDelegateBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate & branch'**
+  String get hrLeaveAdjColDelegateBranch;
+
+  /// No description provided for @hrLeaveAdjColSessionDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Session date'**
+  String get hrLeaveAdjColSessionDate;
+
+  /// No description provided for @hrLeaveAdjCheckInTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in time'**
+  String get hrLeaveAdjCheckInTime;
+
+  /// No description provided for @hrLeaveAdjCheckOutTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out time'**
+  String get hrLeaveAdjCheckOutTime;
+
+  /// No description provided for @hrLeaveAdjColHoursDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours difference'**
+  String get hrLeaveAdjColHoursDiff;
+
+  /// No description provided for @hrLeaveAdjReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustment reason'**
+  String get hrLeaveAdjReason;
+
+  /// No description provided for @hrLeaveAdjPerformedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Performed by'**
+  String get hrLeaveAdjPerformedBy;
+
+  /// No description provided for @hrLeaveAdjViewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View full adjustment details'**
+  String get hrLeaveAdjViewDetails;
+
+  /// No description provided for @hrLeaveAdjNewCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted check-in'**
+  String get hrLeaveAdjNewCheckIn;
+
+  /// No description provided for @hrLeaveAdjNewCheckOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted check-out'**
+  String get hrLeaveAdjNewCheckOut;
+
+  /// No description provided for @hrLeaveAdjEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No administrative adjustments recorded'**
+  String get hrLeaveAdjEmptyTitle;
+
+  /// No description provided for @hrLeaveAdjEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All attendance sessions were recorded automatically with no manual change, or no results match the selected filters.'**
+  String get hrLeaveAdjEmptyBody;
+
+  /// No description provided for @hrLeaveAdjDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrative adjustment details'**
+  String get hrLeaveAdjDetailsTitle;
+
+  /// No description provided for @hrLeaveAdjSessionDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance session date'**
+  String get hrLeaveAdjSessionDate;
+
+  /// No description provided for @hrLeaveAdjOrigToNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Original: {original} ➔ New: {updated}'**
+  String hrLeaveAdjOrigToNew(String original, String updated);
+
+  /// No description provided for @hrLeaveAdjWorkDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'Work duration difference'**
+  String get hrLeaveAdjWorkDiff;
+
+  /// No description provided for @hrLeaveAdjNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrative notes'**
+  String get hrLeaveAdjNotes;
+
+  /// No description provided for @hrLeaveAdjRecordedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded at'**
+  String get hrLeaveAdjRecordedAt;
+
+  /// No description provided for @hrPayLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error calculating payroll: {error}'**
+  String hrPayLoadError(String error);
+
+  /// No description provided for @hrPayCsvHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate name,Phone number,Job title,Attendance days,Paid leave days,Unpaid leave,Absence days,Actual work hours,Target hours,Base salary (EGP),Hourly rate (EGP),Actual earnings (EGP),Absence/shortfall deduction (EGP),Penalty deductions (EGP),Net payout (EGP)'**
+  String get hrPayCsvHeader;
+
+  /// No description provided for @hrPayPositionDelegatePromoter.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate / Promoter'**
+  String get hrPayPositionDelegatePromoter;
+
+  /// No description provided for @hrPayExportShareText.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll sheet for {company} ({month})'**
+  String hrPayExportShareText(String company, String month);
+
+  /// No description provided for @hrPayExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll sheet exported successfully'**
+  String get hrPayExportSuccess;
+
+  /// No description provided for @hrPayExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to export payroll: {error}'**
+  String hrPayExportFailed(String error);
+
+  /// No description provided for @hrPayPolicySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll policy saved and applied to all delegates'**
+  String get hrPayPolicySaved;
+
+  /// No description provided for @hrPayPolicySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save payroll policy: {error}'**
+  String hrPayPolicySaveFailed(String error);
+
+  /// No description provided for @hrPayDelegateSalaryUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Salary settings updated for {name}'**
+  String hrPayDelegateSalaryUpdated(String name);
+
+  /// No description provided for @hrPaySalarySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save salary changes: {error}'**
+  String hrPaySalarySaveFailed(String error);
+
+  /// No description provided for @hrPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly payroll'**
+  String get hrPayTitle;
+
+  /// No description provided for @hrPayPolicyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Company payroll rules and policy'**
+  String get hrPayPolicyTooltip;
+
+  /// No description provided for @hrPayExportTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Export payroll to Excel'**
+  String get hrPayExportTooltip;
+
+  /// No description provided for @hrPayRecalculateTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Recalculate and refresh'**
+  String get hrPayRecalculateTooltip;
+
+  /// No description provided for @hrPayRulesButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll rules'**
+  String get hrPayRulesButton;
+
+  /// No description provided for @hrPayExportExcel.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Excel'**
+  String get hrPayExportExcel;
+
+  /// No description provided for @hrPayTotalPayroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Total payroll'**
+  String get hrPayTotalPayroll;
+
+  /// No description provided for @hrPayWorkedHoursSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m worked'**
+  String hrPayWorkedHoursSubtitle(int hours, int minutes);
+
+  /// No description provided for @hrPayPenaltyDeductions.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty deductions'**
+  String get hrPayPenaltyDeductions;
+
+  /// No description provided for @hrPayAbsenceDeductionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Absence deduction: {amount}'**
+  String hrPayAbsenceDeductionSubtitle(String amount);
+
+  /// No description provided for @hrPayNetPayable.
+  ///
+  /// In en, this message translates to:
+  /// **'Net payable'**
+  String get hrPayNetPayable;
+
+  /// No description provided for @hrPayForDelegatesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'For {count} delegates and promoters'**
+  String hrPayForDelegatesCount(int count);
+
+  /// No description provided for @hrPaySearchHintEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name or phone...'**
+  String get hrPaySearchHintEllipsis;
+
+  /// No description provided for @hrPaySearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name or phone'**
+  String get hrPaySearchHint;
+
+  /// No description provided for @hrPayColLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get hrPayColLeaves;
+
+  /// No description provided for @hrPayColAbsence.
+  ///
+  /// In en, this message translates to:
+  /// **'Absence'**
+  String get hrPayColAbsence;
+
+  /// No description provided for @hrPayColWorkHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Work hours'**
+  String get hrPayColWorkHours;
+
+  /// No description provided for @hrPayColBaseHourly.
+  ///
+  /// In en, this message translates to:
+  /// **'Base / hourly'**
+  String get hrPayColBaseHourly;
+
+  /// No description provided for @hrPayColEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned'**
+  String get hrPayColEarned;
+
+  /// No description provided for @hrPayColTotalDeductions.
+  ///
+  /// In en, this message translates to:
+  /// **'Total deductions'**
+  String get hrPayColTotalDeductions;
+
+  /// No description provided for @hrPayColNetPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Net payout'**
+  String get hrPayColNetPayout;
+
+  /// No description provided for @hrPayColAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get hrPayColAction;
+
+  /// No description provided for @hrPayDaysCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days'**
+  String hrPayDaysCount(int count);
+
+  /// No description provided for @hrPayOfTargetHours.
+  ///
+  /// In en, this message translates to:
+  /// **'of {hours}h required'**
+  String hrPayOfTargetHours(String hours);
+
+  /// No description provided for @hrPayHourlyRateValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} EGP/h'**
+  String hrPayHourlyRateValue(String rate);
+
+  /// No description provided for @hrPayAbsenceShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Absence: {amount}'**
+  String hrPayAbsenceShort(String amount);
+
+  /// No description provided for @hrPayPenaltyShort.
+  ///
+  /// In en, this message translates to:
+  /// **' | Penalty: {amount}'**
+  String hrPayPenaltyShort(String amount);
+
+  /// No description provided for @hrPayPenaltiesShort.
+  ///
+  /// In en, this message translates to:
+  /// **' | Penalties: {amount}'**
+  String hrPayPenaltiesShort(String amount);
+
+  /// No description provided for @hrPayEditDelegateSalaryTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit delegate salary and hours'**
+  String get hrPayEditDelegateSalaryTooltip;
+
+  /// No description provided for @hrPayColBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Base'**
+  String get hrPayColBase;
+
+  /// No description provided for @hrPayColDeductions.
+  ///
+  /// In en, this message translates to:
+  /// **'Deductions'**
+  String get hrPayColDeductions;
+
+  /// No description provided for @hrPayColNet.
+  ///
+  /// In en, this message translates to:
+  /// **'Net'**
+  String get hrPayColNet;
+
+  /// No description provided for @hrPayClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get hrPayClearSearch;
+
+  /// No description provided for @hrPayDelegatesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates'**
+  String get hrPayDelegatesCount;
+
+  /// No description provided for @hrPayTotalEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'Total earned'**
+  String get hrPayTotalEarned;
+
+  /// No description provided for @hrPayActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get hrPayActions;
+
+  /// No description provided for @hrPayEditSalary.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit salary'**
+  String get hrPayEditSalary;
+
+  /// No description provided for @hrPayViewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View details'**
+  String get hrPayViewDetails;
+
+  /// No description provided for @hrPayNoDataForMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'No payroll data for this month.'**
+  String get hrPayNoDataForMonth;
+
+  /// No description provided for @hrPayNoSearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results match your search.'**
+  String get hrPayNoSearchResults;
+
+  /// No description provided for @hrPayDateMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Date / month'**
+  String get hrPayDateMonth;
+
+  /// No description provided for @hrPayCurrentShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get hrPayCurrentShort;
+
+  /// No description provided for @hrPayPickMonthTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to pick another month'**
+  String get hrPayPickMonthTooltip;
+
+  /// No description provided for @hrPayPolicyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll rules and policy'**
+  String get hrPayPolicyTitle;
+
+  /// No description provided for @hrPayPolicySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the company\'s shift and hour rules'**
+  String get hrPayPolicySubtitle;
+
+  /// No description provided for @hrPayCalcMethodLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll calculation method:'**
+  String get hrPayCalcMethodLabel;
+
+  /// No description provided for @hrPayModeMonthlyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly base salary minus absence and hour shortfall'**
+  String get hrPayModeMonthlyLabel;
+
+  /// No description provided for @hrPayModeMonthlyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A fixed base salary is set, minus the equivalent of absence hours or the shortfall against each employee\'s set shift hours'**
+  String get hrPayModeMonthlyDesc;
+
+  /// No description provided for @hrPayModeHourlyOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay by hours worked (work hours × hourly rate)'**
+  String get hrPayModeHourlyOption;
+
+  /// No description provided for @hrPayModeHourlyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic pay by hours worked (work hours × hourly rate)'**
+  String get hrPayModeHourlyLabel;
+
+  /// No description provided for @hrPayModeHourlyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is paid directly for every hour worked, plus approved official leave'**
+  String get hrPayModeHourlyDesc;
+
+  /// No description provided for @hrPayModeMonthlyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly with deductions'**
+  String get hrPayModeMonthlyShort;
+
+  /// No description provided for @hrPayModeHourlyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'By hours worked'**
+  String get hrPayModeHourlyShort;
+
+  /// No description provided for @hrPayDailyShiftHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily shift hours'**
+  String get hrPayDailyShiftHours;
+
+  /// No description provided for @hrPayHoursSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'hours'**
+  String get hrPayHoursSuffix;
+
+  /// No description provided for @hrPayMonthlyWorkingDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Official working days per month'**
+  String get hrPayMonthlyWorkingDays;
+
+  /// No description provided for @hrPayDaysSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'days'**
+  String get hrPayDaysSuffix;
+
+  /// No description provided for @hrPayDefaultBaseSalary.
+  ///
+  /// In en, this message translates to:
+  /// **'Default base salary'**
+  String get hrPayDefaultBaseSalary;
+
+  /// No description provided for @hrPayCurrencySuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'EGP'**
+  String get hrPayCurrencySuffix;
+
+  /// No description provided for @hrPayCustomHourlyRateOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom hourly rate (optional)'**
+  String get hrPayCustomHourlyRateOptional;
+
+  /// No description provided for @hrPayPerHourSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'EGP/h'**
+  String get hrPayPerHourSuffix;
+
+  /// No description provided for @hrPayEffectiveHourlyRateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Effective hourly rate:'**
+  String get hrPayEffectiveHourlyRateLabel;
+
+  /// No description provided for @hrPayRatePerHour.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} EGP / hour'**
+  String hrPayRatePerHour(String rate);
+
+  /// No description provided for @hrPayFullShiftWage.
+  ///
+  /// In en, this message translates to:
+  /// **'Full shift wage ({hours} hours):'**
+  String hrPayFullShiftWage(String hours);
+
+  /// No description provided for @hrPayRatePerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} EGP / day'**
+  String hrPayRatePerDay(String rate);
+
+  /// No description provided for @hrPayMonthlyTargetHoursLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Target hours for the month:'**
+  String get hrPayMonthlyTargetHoursLabel;
+
+  /// No description provided for @hrPayWorkHoursValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} work hours'**
+  String hrPayWorkHoursValue(String hours);
+
+  /// No description provided for @hrPayDelegateSalaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the delegate\'s salary and shift hours'**
+  String get hrPayDelegateSalaryTitle;
+
+  /// No description provided for @hrPayDelegateBaseSalary.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate base salary'**
+  String get hrPayDelegateBaseSalary;
+
+  /// No description provided for @hrPayCustomHourlyRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom hourly rate'**
+  String get hrPayCustomHourlyRate;
+
+  /// No description provided for @hrPayDelegateModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculation method for this delegate:'**
+  String get hrPayDelegateModeLabel;
+
+  /// No description provided for @hrPayResultingHourlyRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Resulting hourly rate:'**
+  String get hrPayResultingHourlyRate;
+
+  /// No description provided for @hrPayRatePerHourCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} EGP/hour'**
+  String hrPayRatePerHourCompact(String rate);
+
+  /// No description provided for @hrPayClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get hrPayClose;
+
+  /// No description provided for @hrPayCalcRuleSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculation rule and shift hours'**
+  String get hrPayCalcRuleSection;
+
+  /// No description provided for @hrPayCalcMethodShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculation method:'**
+  String get hrPayCalcMethodShort;
+
+  /// No description provided for @hrPayDailyShiftHoursColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily shift hours:'**
+  String get hrPayDailyShiftHoursColon;
+
+  /// No description provided for @hrPayHoursPerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hours / day'**
+  String hrPayHoursPerDay(String hours);
+
+  /// No description provided for @hrPayMonthlyBaseSalaryColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly base salary:'**
+  String get hrPayMonthlyBaseSalaryColon;
+
+  /// No description provided for @hrPayApprovedHourlyRateColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved hourly rate:'**
+  String get hrPayApprovedHourlyRateColon;
+
+  /// No description provided for @hrPayFullDayWageColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Full working day wage:'**
+  String get hrPayFullDayWageColon;
+
+  /// No description provided for @hrPayAttendanceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance and work hours this month'**
+  String get hrPayAttendanceSection;
+
+  /// No description provided for @hrPayElapsedWorkingDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Working days elapsed this month:'**
+  String get hrPayElapsedWorkingDays;
+
+  /// No description provided for @hrPayActualAttendanceDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual attendance days:'**
+  String get hrPayActualAttendanceDays;
+
+  /// No description provided for @hrPayPaidLeaveColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved leave (paid):'**
+  String get hrPayPaidLeaveColon;
+
+  /// No description provided for @hrPayDaysWithAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days ({amount} EGP)'**
+  String hrPayDaysWithAmount(int days, String amount);
+
+  /// No description provided for @hrPayUnpaidLeaveColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpaid leave (sick / emergency / unpaid):'**
+  String get hrPayUnpaidLeaveColon;
+
+  /// No description provided for @hrPayAbsenceDaysColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Absence days:'**
+  String get hrPayAbsenceDaysColon;
+
+  /// No description provided for @hrPayPayableDaysColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Payable days:'**
+  String get hrPayPayableDaysColon;
+
+  /// No description provided for @hrPayTotalWorkHoursColon.
+  ///
+  /// In en, this message translates to:
+  /// **'Total actual work hours:'**
+  String get hrPayTotalWorkHoursColon;
+
+  /// No description provided for @hrPayHoursWithAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} ({amount} EGP)'**
+  String hrPayHoursWithAmount(String hours, String amount);
+
+  /// No description provided for @hrPayAbsenceDeductionDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Deduction for absence days{unpaidPart} ({days} days × {rate} EGP): {amount}'**
+  String hrPayAbsenceDeductionDetail(
+    String unpaidPart,
+    int days,
+    String rate,
+    String amount,
+  );
+
+  /// No description provided for @hrPayAndUnpaidLeave.
+  ///
+  /// In en, this message translates to:
+  /// **' and unpaid leave'**
+  String get hrPayAndUnpaidLeave;
+
+  /// No description provided for @hrPayPenaltiesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties and deductions ({count})'**
+  String hrPayPenaltiesSection(int count);
+
+  /// No description provided for @hrPayNoPenalties.
+  ///
+  /// In en, this message translates to:
+  /// **'No penalties recorded for this delegate this month'**
+  String get hrPayNoPenalties;
+
+  /// No description provided for @hrPayPenaltyFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty'**
+  String get hrPayPenaltyFallback;
+
+  /// No description provided for @hrPayPayableForDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Payable for {days} working days (after deductions and penalties)'**
+  String hrPayPayableForDays(int days);
+
+  /// No description provided for @hrPayHoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m'**
+  String hrPayHoursMinutes(int hours, int minutes);
+
+  /// No description provided for @hrShellOverviewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s attendance and chains'**
+  String get hrShellOverviewSubtitle;
+
+  /// No description provided for @hrShellProfileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account details'**
+  String get hrShellProfileSubtitle;
+
+  /// No description provided for @hrShellSubscriptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate subscription and approval requests'**
+  String get hrShellSubscriptionsTitle;
+
+  /// No description provided for @hrShellSubscriptionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve delegate sign-ups and subscriptions'**
+  String get hrShellSubscriptionsSubtitle;
+
+  /// No description provided for @hrShellSectionStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff and subscriptions'**
+  String get hrShellSectionStaff;
+
+  /// No description provided for @hrShellRenewalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate renewal'**
+  String get hrShellRenewalTitle;
+
+  /// No description provided for @hrShellRenewalSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Renew company delegate subscriptions'**
+  String get hrShellRenewalSubtitle;
+
+  /// No description provided for @hrShellAttendanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance log'**
+  String get hrShellAttendanceTitle;
+
+  /// No description provided for @hrShellAttendanceWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance'**
+  String get hrShellAttendanceWebTitle;
+
+  /// No description provided for @hrShellAttendanceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track company delegates\' check-ins and check-outs'**
+  String get hrShellAttendanceSubtitle;
+
+  /// No description provided for @hrShellSectionField.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance and field'**
+  String get hrShellSectionField;
+
+  /// No description provided for @hrShellDelegatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Company delegates'**
+  String get hrShellDelegatesTitle;
+
+  /// No description provided for @hrShellDelegatesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Company delegate directory'**
+  String get hrShellDelegatesSubtitle;
+
+  /// No description provided for @hrShellLiveMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Live map'**
+  String get hrShellLiveMap;
+
+  /// No description provided for @hrShellTrackingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time field locations'**
+  String get hrShellTrackingSubtitle;
+
+  /// No description provided for @hrShellPhotosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos and field visits'**
+  String get hrShellPhotosTitle;
+
+  /// No description provided for @hrShellPhotosSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit photos and photo permissions'**
+  String get hrShellPhotosSubtitle;
+
+  /// No description provided for @hrShellAdjustmentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance edits log'**
+  String get hrShellAdjustmentsTitle;
+
+  /// No description provided for @hrShellAdjustmentsWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance edits'**
+  String get hrShellAdjustmentsWebTitle;
+
+  /// No description provided for @hrShellAdjustmentsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual edits to check-ins'**
+  String get hrShellAdjustmentsSubtitle;
+
+  /// No description provided for @hrShellLeavesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave and excuse requests'**
+  String get hrShellLeavesTitle;
+
+  /// No description provided for @hrShellLeavesWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave requests'**
+  String get hrShellLeavesWebTitle;
+
+  /// No description provided for @hrShellLeavesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve leaves and excuses'**
+  String get hrShellLeavesSubtitle;
+
+  /// No description provided for @hrShellSectionRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests and finance'**
+  String get hrShellSectionRequests;
+
+  /// No description provided for @hrShellPayrollTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll and commissions'**
+  String get hrShellPayrollTitle;
+
+  /// No description provided for @hrShellPayrollWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll'**
+  String get hrShellPayrollWebTitle;
+
+  /// No description provided for @hrShellPayrollSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payslips and allowances'**
+  String get hrShellPayrollSubtitle;
+
+  /// No description provided for @hrShellFraudTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Security audit and anti-fraud'**
+  String get hrShellFraudTitle;
+
+  /// No description provided for @hrShellFraudWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Security audit'**
+  String get hrShellFraudWebTitle;
+
+  /// No description provided for @hrShellFraudSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location and device tampering attempts'**
+  String get hrShellFraudSubtitle;
+
+  /// No description provided for @hrShellSectionControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Oversight and tools'**
+  String get hrShellSectionControl;
+
+  /// No description provided for @hrShellDevicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device unlink and link requests'**
+  String get hrShellDevicesTitle;
+
+  /// No description provided for @hrShellDevicesWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device unlinks'**
+  String get hrShellDevicesWebTitle;
+
+  /// No description provided for @hrShellDevicesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate phone change requests'**
+  String get hrShellDevicesSubtitle;
+
+  /// No description provided for @hrShellBranchReportsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch location reports'**
+  String get hrShellBranchReportsTitle;
+
+  /// No description provided for @hrShellBranchReportsWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch locations'**
+  String get hrShellBranchReportsWebTitle;
+
+  /// No description provided for @hrShellBranchReportsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate reports of a wrong branch location'**
+  String get hrShellBranchReportsSubtitle;
+
+  /// No description provided for @hrShellTasksSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate tasks and follow-up'**
+  String get hrShellTasksSubtitle;
+
+  /// No description provided for @hrShellPenaltyCatalogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty and sanction rules'**
+  String get hrShellPenaltyCatalogTitle;
+
+  /// No description provided for @hrShellPenaltyCatalogWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty rules'**
+  String get hrShellPenaltyCatalogWebTitle;
+
+  /// No description provided for @hrShellPenaltyCatalogSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved sanctions list'**
+  String get hrShellPenaltyCatalogSubtitle;
+
+  /// No description provided for @hrShellPenaltiesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties and violations'**
+  String get hrShellPenaltiesTitle;
+
+  /// No description provided for @hrShellPenaltiesWebTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties'**
+  String get hrShellPenaltiesWebTitle;
+
+  /// No description provided for @hrShellPenaltiesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue and track penalties'**
+  String get hrShellPenaltiesSubtitle;
+
+  /// No description provided for @hrShellSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account settings'**
+  String get hrShellSettingsSubtitle;
+
+  /// No description provided for @hrShellPortalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'HR Portal'**
+  String get hrShellPortalTitle;
+
+  /// No description provided for @hrShellNavMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get hrShellNavMap;
+
+  /// No description provided for @hrShellNavRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get hrShellNavRequests;
+
+  /// No description provided for @hrShellNavMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get hrShellNavMore;
+
+  /// No description provided for @hrShellRefreshData.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh data'**
+  String get hrShellRefreshData;
+
+  /// No description provided for @hrShellTopAttendanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance dashboard'**
+  String get hrShellTopAttendanceTitle;
+
+  /// No description provided for @hrShellTopTrackingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Live map and tracking'**
+  String get hrShellTopTrackingTitle;
+
+  /// No description provided for @hrShellTopDevicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device unlink requests'**
+  String get hrShellTopDevicesTitle;
+
+  /// No description provided for @hrShellTopLeavesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves and permissions'**
+  String get hrShellTopLeavesTitle;
+
+  /// No description provided for @hrShellTopPayrollTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly payroll'**
+  String get hrShellTopPayrollTitle;
+
+  /// No description provided for @hrShellTopFraudTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Oversight and anti-fraud'**
+  String get hrShellTopFraudTitle;
+
+  /// No description provided for @hrShellTopPhotosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos and field coverage'**
+  String get hrShellTopPhotosTitle;
+
+  /// No description provided for @hrShellTopDelegatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Company staff and delegate directory'**
+  String get hrShellTopDelegatesTitle;
+
+  /// No description provided for @hrShellTopAttendanceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Live, automated attendance tracking for {company} delegates'**
+  String hrShellTopAttendanceSubtitle(String company);
+
+  /// No description provided for @hrShellTopTrackingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time field locations and visit routes'**
+  String get hrShellTopTrackingSubtitle;
+
+  /// No description provided for @hrShellTopDevicesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review smart device unlink and link requests to keep accounts secure'**
+  String get hrShellTopDevicesSubtitle;
+
+  /// No description provided for @hrShellTopLeavesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage and approve excuses, leaves and field absences'**
+  String get hrShellTopLeavesSubtitle;
+
+  /// No description provided for @hrShellTopPayrollSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculate and review monthly hours and payroll'**
+  String get hrShellTopPayrollSubtitle;
+
+  /// No description provided for @hrShellTopFraudSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit geo check-ins and VPN or Mock GPS use'**
+  String get hrShellTopFraudSubtitle;
+
+  /// No description provided for @hrShellTopPhotosSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive and audit of visit photos, shelves and photo permissions'**
+  String get hrShellTopPhotosSubtitle;
+
+  /// No description provided for @hrShellTopDelegatesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{company} delegates and promoters registered in the system'**
+  String hrShellTopDelegatesSubtitle(String company);
+
+  /// No description provided for @hrShellTopAdjustmentsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive and audit of all admin edits to attendance times and working hours'**
+  String get hrShellTopAdjustmentsSubtitle;
+
+  /// No description provided for @hrShellLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get hrShellLive;
+
+  /// No description provided for @hrShellLightMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Light mode'**
+  String get hrShellLightMode;
+
+  /// No description provided for @hrShellDarkMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark mode'**
+  String get hrShellDarkMode;
+
+  /// No description provided for @hrShellSideSectionOperations.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations and field'**
+  String get hrShellSideSectionOperations;
+
+  /// No description provided for @hrShellSidePhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos and field'**
+  String get hrShellSidePhotos;
+
+  /// No description provided for @hrShellSideSectionStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff management'**
+  String get hrShellSideSectionStaff;
+
+  /// No description provided for @hrShellSideDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Device unlink requests'**
+  String get hrShellSideDevices;
+
+  /// No description provided for @hrShellSideSectionFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance and requests'**
+  String get hrShellSideSectionFinance;
+
+  /// No description provided for @hrShellSideLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves and excuses'**
+  String get hrShellSideLeaves;
+
+  /// No description provided for @hrShellSidePayroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Payroll runs'**
+  String get hrShellSidePayroll;
+
+  /// No description provided for @hrShellSideSectionCompliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Oversight and compliance'**
+  String get hrShellSideSectionCompliance;
+
+  /// No description provided for @hrShellSideFraud.
+  ///
+  /// In en, this message translates to:
+  /// **'Fraud log'**
+  String get hrShellSideFraud;
+
+  /// No description provided for @hrShellCollapseSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse sidebar'**
+  String get hrShellCollapseSidebar;
+
+  /// No description provided for @hrShellExpandSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand sidebar'**
+  String get hrShellExpandSidebar;
+
+  /// No description provided for @hrShellHrOfficer.
+  ///
+  /// In en, this message translates to:
+  /// **'HR officer'**
+  String get hrShellHrOfficer;
+
+  /// No description provided for @hrShellMoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'More sections and services'**
+  String get hrShellMoreTitle;
+
+  /// No description provided for @hrShellMoreSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a section to continue and manage operations'**
+  String get hrShellMoreSubtitle;
+
+  /// No description provided for @hrShellMorePayrollSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly statements, allowances, advances and bonuses'**
+  String get hrShellMorePayrollSubtitle;
+
+  /// No description provided for @hrShellMoreDevicesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve and review delegates\' locked phone change requests'**
+  String get hrShellMoreDevicesSubtitle;
+
+  /// No description provided for @hrShellMoreFraudSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect location spoofing, root and emulator attempts'**
+  String get hrShellMoreFraudSubtitle;
+
+  /// No description provided for @hrShellMorePhotosSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery of attendance and visit proof photos and branch records'**
+  String get hrShellMorePhotosSubtitle;
+
+  /// No description provided for @hrShellMoreAdjustmentsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review and audit approved manual edits to check-ins'**
+  String get hrShellMoreAdjustmentsSubtitle;
+
+  /// No description provided for @hrShellCloseNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Close {title}'**
+  String hrShellCloseNamed(String title);
+
+  /// No description provided for @hrShellLoginPortalBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'HR Portal'**
+  String get hrShellLoginPortalBadge;
+
+  /// No description provided for @hrShellLoginAppSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate & Operations App'**
+  String get hrShellLoginAppSubtitle;
+
+  /// No description provided for @hrShellSelectOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'Select organization'**
+  String get hrShellSelectOrganization;
+
+  /// No description provided for @hrShellMultipleOrganizations.
+  ///
+  /// In en, this message translates to:
+  /// **'You are registered in more than one organization. Choose one to continue.'**
+  String get hrShellMultipleOrganizations;
+
+  /// No description provided for @hrShellTimeAm.
+  ///
+  /// In en, this message translates to:
+  /// **'AM'**
+  String get hrShellTimeAm;
+
+  /// No description provided for @hrShellTimePm.
+  ///
+  /// In en, this message translates to:
+  /// **'PM'**
+  String get hrShellTimePm;
+
+  /// No description provided for @hrShellTodayAttendance.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s attendance'**
+  String get hrShellTodayAttendance;
+
+  /// No description provided for @hrShellFullAttendanceLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Full attendance log'**
+  String get hrShellFullAttendanceLog;
+
+  /// No description provided for @hrShellAttended.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in'**
+  String get hrShellAttended;
+
+  /// No description provided for @hrShellOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'of {total}'**
+  String hrShellOfTotal(int total);
+
+  /// No description provided for @hrShellNotCheckedInYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked in yet'**
+  String get hrShellNotCheckedInYet;
+
+  /// No description provided for @hrShellAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Absent'**
+  String get hrShellAbsent;
+
+  /// No description provided for @hrShellStillCheckedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked out yet'**
+  String get hrShellStillCheckedIn;
+
+  /// No description provided for @hrShellCheckedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked out'**
+  String get hrShellCheckedOut;
+
+  /// No description provided for @hrShellFilterByChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by chain'**
+  String get hrShellFilterByChain;
+
+  /// No description provided for @hrShellSearchNameOrCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or code'**
+  String get hrShellSearchNameOrCode;
+
+  /// No description provided for @hrShellClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get hrShellClearSearch;
+
+  /// No description provided for @hrShellChainAndBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Chain and branch'**
+  String get hrShellChainAndBranch;
+
+  /// No description provided for @hrShellPreviousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get hrShellPreviousPage;
+
+  /// No description provided for @hrShellNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get hrShellNextPage;
+
+  /// No description provided for @hrShellPageRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start}–{end} of {total}'**
+  String hrShellPageRange(int start, int end, int total);
+
+  /// No description provided for @hrShellShowLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get hrShellShowLess;
+
+  /// No description provided for @hrShellShowAllPresent.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all checked in ({count})'**
+  String hrShellShowAllPresent(int count);
+
+  /// No description provided for @hrShellNoCheckInsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'No one has checked in today yet'**
+  String get hrShellNoCheckInsToday;
+
+  /// No description provided for @hrShellViewDelegates.
+  ///
+  /// In en, this message translates to:
+  /// **'View delegates'**
+  String get hrShellViewDelegates;
+
+  /// No description provided for @hrShellTodayAttendanceLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load today\'s attendance'**
+  String get hrShellTodayAttendanceLoadFailed;
+
+  /// No description provided for @hrShellErrorCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Error code: {code}'**
+  String hrShellErrorCode(String code);
+
+  /// No description provided for @hrShellNoFilterMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No results match the filter or search'**
+  String get hrShellNoFilterMatches;
+
+  /// No description provided for @hrShellChainsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your delegates\' chains'**
+  String get hrShellChainsTitle;
+
+  /// No description provided for @hrShellAddChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Add chain'**
+  String get hrShellAddChain;
+
+  /// No description provided for @hrShellPendingRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests under review ({count})'**
+  String hrShellPendingRequests(int count);
+
+  /// No description provided for @hrShellMoreRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more requests'**
+  String hrShellMoreRequests(int count);
+
+  /// No description provided for @hrShellNoChainsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No chains linked to your delegates yet'**
+  String get hrShellNoChainsYet;
+
+  /// No description provided for @hrShellAddFirstChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your first chain'**
+  String get hrShellAddFirstChain;
+
+  /// No description provided for @hrShellExclusiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclusive for companies'**
+  String get hrShellExclusiveBadge;
+
+  /// No description provided for @hrShellExclusiveFreeUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Free until 31/12'**
+  String get hrShellExclusiveFreeUntil;
+
+  /// No description provided for @hrShellExclusiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track your delegates across all chains from one place'**
+  String get hrShellExclusiveTitle;
+
+  /// No description provided for @hrShellExclusiveBodyFree.
+  ///
+  /// In en, this message translates to:
+  /// **'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until 31/12, with no subscription fees.'**
+  String get hrShellExclusiveBodyFree;
+
+  /// No description provided for @hrShellExclusiveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your company can now add and track attendance of its delegates at branches of retail chains and other organizations, with unified, real-time field discipline reports.'**
+  String get hrShellExclusiveBody;
+
+  /// No description provided for @hrShellHowToLink.
+  ///
+  /// In en, this message translates to:
+  /// **'How linking works'**
+  String get hrShellHowToLink;
+
+  /// No description provided for @hrShellDutiesGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks and responsibilities guide'**
+  String get hrShellDutiesGuide;
+
+  /// No description provided for @hrShellChainRequestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent to add {count} chains to the company. Once approved, their branches appear for all active, paid delegates.'**
+  String hrShellChainRequestSent(int count);
+
+  /// No description provided for @hrShellAbsentToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Absent today ({count})'**
+  String hrShellAbsentToday(int count);
+
+  /// No description provided for @hrShellCloseNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Close notifications'**
+  String get hrShellCloseNotifications;
+
+  /// No description provided for @hrShellNoUnreadNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'No unread notifications'**
+  String get hrShellNoUnreadNotifications;
+
+  /// No description provided for @hrShellShowOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Show older'**
+  String get hrShellShowOlder;
+
+  /// No description provided for @hrShellUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread'**
+  String get hrShellUnread;
+
+  /// No description provided for @hrShellOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Older'**
+  String get hrShellOlder;
+
+  /// No description provided for @hrShellMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute ago} other{{count} minutes ago}}'**
+  String hrShellMinutesAgo(int count);
+
+  /// No description provided for @hrShellHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour ago} other{{count} hours ago}}'**
+  String hrShellHoursAgo(int count);
+
+  /// No description provided for @hrTabsNationalIdCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID copied'**
+  String get hrTabsNationalIdCopied;
+
+  /// No description provided for @hrTabsPhoneCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number copied'**
+  String get hrTabsPhoneCopied;
+
+  /// No description provided for @hrTabsLinkedToChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked to {count} chains'**
+  String hrTabsLinkedToChains(int count);
+
+  /// No description provided for @hrTabsChainsList.
+  ///
+  /// In en, this message translates to:
+  /// **'Chains: {names}'**
+  String hrTabsChainsList(String names);
+
+  /// No description provided for @hrTabsListSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get hrTabsListSeparator;
+
+  /// No description provided for @hrTabsDelegateActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate actions'**
+  String get hrTabsDelegateActions;
+
+  /// No description provided for @hrTabsViewProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile'**
+  String get hrTabsViewProfile;
+
+  /// No description provided for @hrTabsAttendanceLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in & check-out log'**
+  String get hrTabsAttendanceLog;
+
+  /// No description provided for @hrTabsLeaveSystemAnnual.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave system: Annual'**
+  String get hrTabsLeaveSystemAnnual;
+
+  /// No description provided for @hrTabsLeaveSystemWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave system: Weekly'**
+  String get hrTabsLeaveSystemWeekly;
+
+  /// No description provided for @hrTabsManageLeaveSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage leave system'**
+  String get hrTabsManageLeaveSystem;
+
+  /// No description provided for @hrTabsAnnualLeaveEnabledQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual leave balance enabled ({quota} days)'**
+  String hrTabsAnnualLeaveEnabledQuota(int quota);
+
+  /// No description provided for @hrTabsWeeklyLeaveOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly leave only'**
+  String get hrTabsWeeklyLeaveOnly;
+
+  /// No description provided for @hrTabsAnnualLeaveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is permanent and can apply for regular leave deducted from their annual balance.'**
+  String get hrTabsAnnualLeaveNote;
+
+  /// No description provided for @hrTabsWeeklyLeaveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is new or on probation and gets regular weekly leave only (one day a week, 4 days a month). The 21-day annual balance is not shown.'**
+  String get hrTabsWeeklyLeaveNote;
+
+  /// No description provided for @hrTabsEnableAnnualLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable annual leave'**
+  String get hrTabsEnableAnnualLeave;
+
+  /// No description provided for @hrTabsAnnualLeaveSubtitleOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual leave balance and regular requests available'**
+  String get hrTabsAnnualLeaveSubtitleOn;
+
+  /// No description provided for @hrTabsAnnualLeaveSubtitleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit the delegate to weekly leave only'**
+  String get hrTabsAnnualLeaveSubtitleOff;
+
+  /// No description provided for @hrTabsAnnualLeaveQuotaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total annual leave balance (days):'**
+  String get hrTabsAnnualLeaveQuotaLabel;
+
+  /// No description provided for @hrTabsDaysSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'days'**
+  String get hrTabsDaysSuffix;
+
+  /// No description provided for @hrTabsSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving...'**
+  String get hrTabsSaving;
+
+  /// No description provided for @hrTabsSaveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get hrTabsSaveChanges;
+
+  /// No description provided for @hrTabsAnnualLeaveEnabledSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual leave balance enabled for the delegate ({quota} days)'**
+  String hrTabsAnnualLeaveEnabledSnack(int quota);
+
+  /// No description provided for @hrTabsWeeklyLeaveSetSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is now on weekly leave only'**
+  String get hrTabsWeeklyLeaveSetSnack;
+
+  /// No description provided for @hrTabsSaveSettingsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the settings: {error}'**
+  String hrTabsSaveSettingsError(String error);
+
+  /// No description provided for @hrTabsSearchHintLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, phone number or national ID...'**
+  String get hrTabsSearchHintLong;
+
+  /// No description provided for @hrTabsAllDelegatesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'All Delegates ({count})'**
+  String hrTabsAllDelegatesCount(int count);
+
+  /// No description provided for @hrTabsActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Active ({count})'**
+  String hrTabsActiveCount(int count);
+
+  /// No description provided for @hrTabsSuspendedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended ({count})'**
+  String hrTabsSuspendedCount(int count);
+
+  /// No description provided for @hrTabsSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get hrTabsSuspended;
+
+  /// No description provided for @hrTabsTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get hrTabsTable;
+
+  /// No description provided for @hrTabsCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards'**
+  String get hrTabsCards;
+
+  /// No description provided for @hrTabsRefreshList.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh list'**
+  String get hrTabsRefreshList;
+
+  /// No description provided for @hrTabsNoDelegatesMatchSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'No registered delegates match the search'**
+  String get hrTabsNoDelegatesMatchSearch;
+
+  /// No description provided for @hrTabsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, phone number or national ID'**
+  String get hrTabsSearchHint;
+
+  /// No description provided for @hrTabsClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get hrTabsClearSearch;
+
+  /// No description provided for @hrTabsNoDelegates.
+  ///
+  /// In en, this message translates to:
+  /// **'No delegates'**
+  String get hrTabsNoDelegates;
+
+  /// No description provided for @hrTabsNoDelegatesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates will appear here once they are added.'**
+  String get hrTabsNoDelegatesMessage;
+
+  /// No description provided for @hrTabsNoDelegatesMatchFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'No delegates match the current search or filter.'**
+  String get hrTabsNoDelegatesMatchFilter;
+
+  /// No description provided for @hrTabsClearSearchAndFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search and filter'**
+  String get hrTabsClearSearchAndFilter;
+
+  /// No description provided for @hrTabsColDelegatePromoter.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate / Promoter'**
+  String get hrTabsColDelegatePromoter;
+
+  /// No description provided for @hrTabsColNationalIdPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'National ID / Phone'**
+  String get hrTabsColNationalIdPhone;
+
+  /// No description provided for @hrTabsColStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get hrTabsColStatus;
+
+  /// No description provided for @hrTabsColActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get hrTabsColActions;
+
+  /// No description provided for @hrTabsAnnualQuotaChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual ({quota} days)'**
+  String hrTabsAnnualQuotaChip(int quota);
+
+  /// No description provided for @hrTabsWeeklyOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly only'**
+  String get hrTabsWeeklyOnly;
+
+  /// No description provided for @hrTabsColCityGovernorate.
+  ///
+  /// In en, this message translates to:
+  /// **'City / Governorate'**
+  String get hrTabsColCityGovernorate;
+
+  /// No description provided for @hrTabsColActionsProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions & profile'**
+  String get hrTabsColActionsProfile;
+
+  /// No description provided for @hrTabsDelegatePromoter.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate / Promoter'**
+  String get hrTabsDelegatePromoter;
+
+  /// No description provided for @hrTabsCopyNationalId.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy national ID'**
+  String get hrTabsCopyNationalId;
+
+  /// No description provided for @hrTabsCopyPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy phone number'**
+  String get hrTabsCopyPhone;
+
+  /// No description provided for @hrTabsAnnualQuotaShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual ({quota} days)'**
+  String hrTabsAnnualQuotaShort(int quota);
+
+  /// No description provided for @hrTabsWeeklyOnlyTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly only (probation)'**
+  String get hrTabsWeeklyOnlyTrial;
+
+  /// No description provided for @hrTabsCallPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Call ({phone})'**
+  String hrTabsCallPhone(String phone);
+
+  /// No description provided for @hrTabsWhatsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Message on WhatsApp ({phone})'**
+  String hrTabsWhatsApp(String phone);
+
+  /// No description provided for @hrTabsAnnualLeaveOnTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual leave: enabled ({quota} days) - tap to edit'**
+  String hrTabsAnnualLeaveOnTooltip(int quota);
+
+  /// No description provided for @hrTabsAnnualLeaveOffTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual leave: not enabled (weekly only) - tap to enable'**
+  String get hrTabsAnnualLeaveOffTooltip;
+
+  /// No description provided for @hrTabsAnnual.
+  ///
+  /// In en, this message translates to:
+  /// **'Annual'**
+  String get hrTabsAnnual;
+
+  /// No description provided for @hrTabsWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get hrTabsWeekly;
+
+  /// No description provided for @hrTabsProfileAndDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile and official documents'**
+  String get hrTabsProfileAndDocuments;
+
+  /// No description provided for @hrTabsProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get hrTabsProfile;
+
+  /// No description provided for @hrTabsFieldPhotosAndVisits.
+  ///
+  /// In en, this message translates to:
+  /// **'Field Photos & Visits'**
+  String get hrTabsFieldPhotosAndVisits;
+
+  /// No description provided for @hrTabsRefreshData.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get hrTabsRefreshData;
+
+  /// No description provided for @hrTabsPhotoPermissionExists.
+  ///
+  /// In en, this message translates to:
+  /// **'⚠️ This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.'**
+  String get hrTabsPhotoPermissionExists;
+
+  /// No description provided for @hrTabsRequestPhotoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Request photo permission'**
+  String get hrTabsRequestPhotoPermission;
+
+  /// No description provided for @hrTabsConfirmDeletePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this photo?'**
+  String get hrTabsConfirmDeletePhoto;
+
+  /// No description provided for @hrTabsDeletePhotoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this photo sent by delegate \"{delegate}\" at branch \"{branch}\"?\n\nThe photo will be permanently deleted from the database and storage.'**
+  String hrTabsDeletePhotoBody(String delegate, String branch);
+
+  /// No description provided for @hrTabsCancelPhotoRequestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel photo permission request'**
+  String get hrTabsCancelPhotoRequestTitle;
+
+  /// No description provided for @hrTabsCancelPhotoRequestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to cancel this pending request?'**
+  String get hrTabsCancelPhotoRequestBody;
+
+  /// No description provided for @hrTabsGoBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get hrTabsGoBack;
+
+  /// No description provided for @hrTabsConfirmCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm cancellation'**
+  String get hrTabsConfirmCancel;
+
+  /// No description provided for @hrTabsFieldPhotoPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Field photo preview'**
+  String get hrTabsFieldPhotoPreview;
+
+  /// No description provided for @hrTabsBranchUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch not specified'**
+  String get hrTabsBranchUnspecified;
+
+  /// No description provided for @hrTabsNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes: {comment}'**
+  String hrTabsNotes(String comment);
+
+  /// No description provided for @hrTabsPhotoSavedToPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo saved to the phone'**
+  String get hrTabsPhotoSavedToPhone;
+
+  /// No description provided for @hrTabsGrantPhotosAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Please allow photo access in Settings.'**
+  String get hrTabsGrantPhotosAccess;
+
+  /// No description provided for @hrTabsPhotoSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the photo: {error}'**
+  String hrTabsPhotoSaveFailed(String error);
+
+  /// No description provided for @hrTabsSavingPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving photo...'**
+  String get hrTabsSavingPhoto;
+
+  /// No description provided for @hrTabsSavedToPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to phone'**
+  String get hrTabsSavedToPhone;
+
+  /// No description provided for @hrTabsFieldPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Field photos'**
+  String get hrTabsFieldPhotos;
+
+  /// No description provided for @hrTabsPhotoPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permissions'**
+  String get hrTabsPhotoPermissions;
+
+  /// No description provided for @hrTabsNoFieldPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'No field photos'**
+  String get hrTabsNoFieldPhotos;
+
+  /// No description provided for @hrTabsNoPhotosMatchFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'No photos match the filter'**
+  String get hrTabsNoPhotosMatchFilter;
+
+  /// No description provided for @hrTabsFieldPhotosEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos taken by delegates during visits will appear here.'**
+  String get hrTabsFieldPhotosEmptyMessage;
+
+  /// No description provided for @hrTabsShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get hrTabsShowAll;
+
+  /// No description provided for @hrTabsNoFieldPhotosYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No field preview photos yet'**
+  String get hrTabsNoFieldPhotosYet;
+
+  /// No description provided for @hrTabsNoFieldPhotosMatchFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'No field preview photos match the filter'**
+  String get hrTabsNoFieldPhotosMatchFilter;
+
+  /// No description provided for @hrTabsClearFiltersShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters and show all'**
+  String get hrTabsClearFiltersShowAll;
+
+  /// No description provided for @hrTabsMonthlyReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly report'**
+  String get hrTabsMonthlyReport;
+
+  /// No description provided for @hrTabsAllCount.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String hrTabsAllCount(int count);
+
+  /// No description provided for @hrTabsActivePluralCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Active ({count})'**
+  String hrTabsActivePluralCount(int count);
+
+  /// No description provided for @hrTabsPendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending ({count})'**
+  String hrTabsPendingCount(int count);
+
+  /// No description provided for @hrTabsExpiredCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired ({count})'**
+  String hrTabsExpiredCount(int count);
+
+  /// No description provided for @hrTabsAllBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'All branches'**
+  String get hrTabsAllBranches;
+
+  /// No description provided for @hrTabsFilterByBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by branch'**
+  String get hrTabsFilterByBranch;
+
+  /// No description provided for @hrTabsFilterByDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by delegate'**
+  String get hrTabsFilterByDelegate;
+
+  /// No description provided for @hrTabsNoPhotoPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo permissions'**
+  String get hrTabsNoPhotoPermissions;
+
+  /// No description provided for @hrTabsNoPermissionsMatchFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'No permissions match the filter'**
+  String get hrTabsNoPermissionsMatchFilter;
+
+  /// No description provided for @hrTabsPermissionsEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'To request a new permission, use the «Request photo permission» button at the top of the page.'**
+  String get hrTabsPermissionsEmptyMessage;
+
+  /// No description provided for @hrTabsResultsShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} of {total}'**
+  String hrTabsResultsShown(int shown, int total);
+
+  /// No description provided for @hrTabsClearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get hrTabsClearFilters;
+
+  /// No description provided for @hrTabsNoCompanyPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'The company has no photo permissions yet'**
+  String get hrTabsNoCompanyPermissions;
+
+  /// No description provided for @hrTabsNoPermissionsMatchSelectedFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'No permissions match the selected filter'**
+  String get hrTabsNoPermissionsMatchSelectedFilter;
+
+  /// No description provided for @hrTabsSendNewPhotoRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new photo permission request'**
+  String get hrTabsSendNewPhotoRequest;
+
+  /// No description provided for @hrTabsPhotoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission'**
+  String get hrTabsPhotoPermission;
+
+  /// No description provided for @hrTabsAuthorizedPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorized period ({days} days): from {start} to {end}'**
+  String hrTabsAuthorizedPeriod(int days, String start, String end);
+
+  /// No description provided for @hrTabsActiveAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Active and authorized'**
+  String get hrTabsActiveAuthorized;
+
+  /// No description provided for @hrTabsExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get hrTabsExpired;
+
+  /// No description provided for @hrTabsDepartment.
+  ///
+  /// In en, this message translates to:
+  /// **'Department: {department}'**
+  String hrTabsDepartment(String department);
+
+  /// No description provided for @hrTabsApprovedBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved branches ({count}):'**
+  String hrTabsApprovedBranches(int count);
+
+  /// No description provided for @hrTabsCancelRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel request'**
+  String get hrTabsCancelRequest;
+
+  /// No description provided for @hrTabsViewPermissionPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'View this permission\'s photos'**
+  String get hrTabsViewPermissionPhotos;
+
+  /// No description provided for @hrTabsAllCompanyBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'All company branches'**
+  String get hrTabsAllCompanyBranches;
+
+  /// No description provided for @hrTabsShowLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get hrTabsShowLess;
+
+  /// No description provided for @hrTabsShowMoreBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more ({count} branches)'**
+  String hrTabsShowMoreBranches(int count);
+
+  /// No description provided for @hrTabsDepartmentToPhotograph.
+  ///
+  /// In en, this message translates to:
+  /// **'Department to photograph:'**
+  String get hrTabsDepartmentToPhotograph;
+
+  /// No description provided for @hrTabsPermissionDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission duration:'**
+  String get hrTabsPermissionDuration;
+
+  /// No description provided for @hrTabsOneMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'One month (30 days)'**
+  String get hrTabsOneMonth;
+
+  /// No description provided for @hrTabsStartDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Start date: {date}'**
+  String hrTabsStartDate(String date);
+
+  /// No description provided for @hrTabsEndDate.
+  ///
+  /// In en, this message translates to:
+  /// **'End date: {date}'**
+  String hrTabsEndDate(String date);
+
+  /// No description provided for @hrTabsBranchScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch scope:'**
+  String get hrTabsBranchScope;
+
+  /// No description provided for @hrTabsAllBranchesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'All branches ({count})'**
+  String hrTabsAllBranchesCount(int count);
+
+  /// No description provided for @hrTabsPermissionAppliesAllBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo permission will apply automatically to all approved company branches.'**
+  String get hrTabsPermissionAppliesAllBranches;
+
+  /// No description provided for @hrTabsSubmitForApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for approval (all branches)'**
+  String get hrTabsSubmitForApproval;
+
+  /// No description provided for @hrTabsChainsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the chains right now. Check your connection and try again.'**
+  String get hrTabsChainsLoadError;
+
+  /// No description provided for @hrTabsChainsSubmitError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send the request right now. Please try again.'**
+  String get hrTabsChainsSubmitError;
+
+  /// No description provided for @hrTabsAddCompanyChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Add chains to the company'**
+  String get hrTabsAddCompanyChains;
+
+  /// No description provided for @hrTabsChainJoinRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Chain join request'**
+  String get hrTabsChainJoinRequest;
+
+  /// No description provided for @hrTabsLoadingChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading chains…'**
+  String get hrTabsLoadingChains;
+
+  /// No description provided for @hrTabsRegisteredInChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered in {count} chains'**
+  String hrTabsRegisteredInChains(int count);
+
+  /// No description provided for @hrTabsSearchChainName.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by chain name'**
+  String get hrTabsSearchChainName;
+
+  /// No description provided for @hrTabsCompanyChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Company chains'**
+  String get hrTabsCompanyChains;
+
+  /// No description provided for @hrTabsCompanyAlreadyJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'The company is already registered in these.'**
+  String get hrTabsCompanyAlreadyJoined;
+
+  /// No description provided for @hrTabsNoJoinedChains.
+  ///
+  /// In en, this message translates to:
+  /// **'No registered chains yet.'**
+  String get hrTabsNoJoinedChains;
+
+  /// No description provided for @hrTabsNoResultsDot.
+  ///
+  /// In en, this message translates to:
+  /// **'No results.'**
+  String get hrTabsNoResultsDot;
+
+  /// No description provided for @hrTabsJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered'**
+  String get hrTabsJoined;
+
+  /// No description provided for @hrTabsOtherChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Other chains (need approval)'**
+  String get hrTabsOtherChains;
+
+  /// No description provided for @hrTabsOtherChainsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The company is registered after the chain admin approves.'**
+  String get hrTabsOtherChainsSubtitle;
+
+  /// No description provided for @hrTabsSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String hrTabsSelectedCount(int count);
+
+  /// No description provided for @hrTabsDeselectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect all'**
+  String get hrTabsDeselectAll;
+
+  /// No description provided for @hrTabsAllChainsJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'The company is registered in all available chains.'**
+  String get hrTabsAllChainsJoined;
+
+  /// No description provided for @hrTabsNoChainsMatchSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'No chains match the search'**
+  String get hrTabsNoChainsMatchSearch;
+
+  /// No description provided for @hrTabsRequestUnderReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Request under review'**
+  String get hrTabsRequestUnderReview;
+
+  /// No description provided for @hrTabsPendingCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check earlier requests right now. You can still send; the admin will review any duplicate request.'**
+  String get hrTabsPendingCheckFailed;
+
+  /// No description provided for @hrTabsChainApprovalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'After approval, the chain\'s branches appear automatically for all the company\'s active, paid-up delegates. No extra fee per chain.'**
+  String get hrTabsChainApprovalNote;
+
+  /// No description provided for @hrTabsSendingRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending request...'**
+  String get hrTabsSendingRequest;
+
+  /// No description provided for @hrTabsSendJoinRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send join request ({count})'**
+  String hrTabsSendJoinRequest(int count);
+
+  /// No description provided for @penSelectBranchesToPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Select one or more branches in the branch picker to pin them as the default.'**
+  String get penSelectBranchesToPin;
+
+  /// No description provided for @penBranchPinnedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected branch pinned as the default for the penalties log.'**
+  String get penBranchPinnedOne;
+
+  /// No description provided for @penBranchPinnedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} branches pinned as the default for the penalties log.'**
+  String penBranchPinnedMany(int count);
+
+  /// No description provided for @penSelectViolationToPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a violation type from the list to pin it as the default.'**
+  String get penSelectViolationToPin;
+
+  /// No description provided for @penViolationPinRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Default penalty type unpinned.'**
+  String get penViolationPinRemoved;
+
+  /// No description provided for @penViolationPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" pinned as the default for the penalties log.'**
+  String penViolationPinned(String title);
+
+  /// No description provided for @penSelectPenaltyType.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose penalty type / item'**
+  String get penSelectPenaltyType;
+
+  /// No description provided for @penShowingAllItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing all items ({count} penalties)'**
+  String penShowingAllItems(int count);
+
+  /// No description provided for @penSelectedItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected item: {title}'**
+  String penSelectedItem(String title);
+
+  /// No description provided for @penSearchViolationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by penalty or item name...'**
+  String get penSearchViolationHint;
+
+  /// No description provided for @penAllItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'All items ({count})'**
+  String penAllItemsCount(int count);
+
+  /// No description provided for @penNoMatchingItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No penalty items match your search'**
+  String get penNoMatchingItems;
+
+  /// No description provided for @penPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get penPinned;
+
+  /// No description provided for @penRecordedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} recorded'**
+  String penRecordedCount(int count);
+
+  /// No description provided for @penNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'None recorded'**
+  String get penNotRecorded;
+
+  /// No description provided for @penShowingAllBranchesLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing all branches'**
+  String get penShowingAllBranchesLog;
+
+  /// No description provided for @penSearchBranchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by branch name...'**
+  String get penSearchBranchHint;
+
+  /// No description provided for @penInDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'In default'**
+  String get penInDefault;
+
+  /// No description provided for @penConfirmDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete penalty?'**
+  String get penConfirmDeleteTitle;
+
+  /// No description provided for @penConfirmDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete the penalty \"{title}\"?'**
+  String penConfirmDeleteBody(String title);
+
+  /// No description provided for @penMyPenalties.
+  ///
+  /// In en, this message translates to:
+  /// **'My penalties'**
+  String get penMyPenalties;
+
+  /// No description provided for @penSettingsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty settings'**
+  String get penSettingsTooltip;
+
+  /// No description provided for @penRefreshData.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh data'**
+  String get penRefreshData;
+
+  /// No description provided for @penNewPenalty.
+  ///
+  /// In en, this message translates to:
+  /// **'New penalty'**
+  String get penNewPenalty;
+
+  /// No description provided for @penPinnedDefaultBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned default branches'**
+  String get penPinnedDefaultBranches;
+
+  /// No description provided for @penPinBranchesTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin the selected branches as the default on open'**
+  String get penPinBranchesTooltip;
+
+  /// No description provided for @penRefreshPenalties.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh penalties'**
+  String get penRefreshPenalties;
+
+  /// No description provided for @penPenaltiesRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties refreshed'**
+  String get penPenaltiesRefreshed;
+
+  /// No description provided for @penTypeAllItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty type: all items'**
+  String get penTypeAllItems;
+
+  /// No description provided for @penItemLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Item: {title}'**
+  String penItemLabel(String title);
+
+  /// No description provided for @penPinnedDefaultItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned default item'**
+  String get penPinnedDefaultItem;
+
+  /// No description provided for @penUnpinDefaultItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin default item'**
+  String get penUnpinDefaultItem;
+
+  /// No description provided for @penPinItemTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin the selected item as the default when the log opens'**
+  String get penPinItemTooltip;
+
+  /// No description provided for @penSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate, company or penalty...'**
+  String get penSearchHint;
+
+  /// No description provided for @penStatusAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty status: all'**
+  String get penStatusAll;
+
+  /// No description provided for @penStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty status: pending approval'**
+  String get penStatusPending;
+
+  /// No description provided for @penStatusIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty status: approved and issued'**
+  String get penStatusIssued;
+
+  /// No description provided for @penStatusDeducted.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty status: deducted'**
+  String get penStatusDeducted;
+
+  /// No description provided for @penStatusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty status: rejected / cancelled'**
+  String get penStatusRejected;
+
+  /// No description provided for @penCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Count'**
+  String get penCount;
+
+  /// No description provided for @penAwaitingAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting action'**
+  String get penAwaitingAction;
+
+  /// No description provided for @penNoMatchingPenalties.
+  ///
+  /// In en, this message translates to:
+  /// **'No penalties match the current filters'**
+  String get penNoMatchingPenalties;
+
+  /// No description provided for @penNoMatchingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try changing the selected branches or clearing the search to see more records'**
+  String get penNoMatchingHint;
+
+  /// No description provided for @penRepeated.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated'**
+  String get penRepeated;
+
+  /// No description provided for @penIncidentDetailsNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Incident details / notes:'**
+  String get penIncidentDetailsNotes;
+
+  /// No description provided for @penAttachmentsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments ({count})'**
+  String penAttachmentsCount(int count);
+
+  /// No description provided for @penNoAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'No documents or photos attached to this penalty'**
+  String get penNoAttachments;
+
+  /// No description provided for @penChangeStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Change penalty status'**
+  String get penChangeStatus;
+
+  /// No description provided for @penCallIssuer.
+  ///
+  /// In en, this message translates to:
+  /// **'Call the issuer ({name})'**
+  String penCallIssuer(String name);
+
+  /// No description provided for @penEditPenalty.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit penalty and documents'**
+  String get penEditPenalty;
+
+  /// No description provided for @penDeletePenalty.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete penalty'**
+  String get penDeletePenalty;
+
+  /// No description provided for @penRejectReasonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection reason'**
+  String get penRejectReasonTitle;
+
+  /// No description provided for @penRejectReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the rejection reason...'**
+  String get penRejectReasonHint;
+
+  /// No description provided for @penAttachReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a receipt / penalty document'**
+  String get penAttachReceipt;
+
+  /// No description provided for @penTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get penTakePhoto;
+
+  /// No description provided for @penTakePhotoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photograph the receipt or incident now'**
+  String get penTakePhotoSubtitle;
+
+  /// No description provided for @penGallerySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a photo or receipt saved on the device'**
+  String get penGallerySubtitle;
+
+  /// No description provided for @penSelectCompanyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose the company'**
+  String get penSelectCompanyError;
+
+  /// No description provided for @penSelectBranchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose the branch where the incident happened'**
+  String get penSelectBranchError;
+
+  /// No description provided for @penSelectViolationError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose the violation from the official schedule'**
+  String get penSelectViolationError;
+
+  /// No description provided for @penNewPenaltyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a new penalty'**
+  String get penNewPenaltyTitle;
+
+  /// No description provided for @penTargetCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Company'**
+  String get penTargetCompany;
+
+  /// No description provided for @penChooseCompanyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a company...'**
+  String get penChooseCompanyHint;
+
+  /// No description provided for @penTargetDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate (optional)'**
+  String get penTargetDelegate;
+
+  /// No description provided for @penNoDelegateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate (company only)'**
+  String get penNoDelegateHint;
+
+  /// No description provided for @penNoDelegateOption.
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate (the penalty applies to the whole company)'**
+  String get penNoDelegateOption;
+
+  /// No description provided for @penIncidentBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch where the incident happened'**
+  String get penIncidentBranch;
+
+  /// No description provided for @penYourPinnedBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Your pinned branches'**
+  String get penYourPinnedBranches;
+
+  /// No description provided for @penChooseBranchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a branch...'**
+  String get penChooseBranchHint;
+
+  /// No description provided for @penChooseBranchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose the branch'**
+  String get penChooseBranchError;
+
+  /// No description provided for @penChooseViolation.
+  ///
+  /// In en, this message translates to:
+  /// **'Violation from the official schedule'**
+  String get penChooseViolation;
+
+  /// No description provided for @penChooseViolationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a violation from the schedule (1 - {count})...'**
+  String penChooseViolationHint(int count);
+
+  /// No description provided for @penConfidentialNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This penalty is confidential (visible only to 4 roles: super admin, technical support, company supervisor and the delegate concerned).'**
+  String get penConfidentialNotice;
+
+  /// No description provided for @penRestrictConfidential.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as confidential (4 roles only)'**
+  String get penRestrictConfidential;
+
+  /// No description provided for @penOccurrence.
+  ///
+  /// In en, this message translates to:
+  /// **'Occurrence'**
+  String get penOccurrence;
+
+  /// No description provided for @penFirstOccurrence.
+  ///
+  /// In en, this message translates to:
+  /// **'First time'**
+  String get penFirstOccurrence;
+
+  /// No description provided for @penRepeatOccurrence.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated (second time)'**
+  String get penRepeatOccurrence;
+
+  /// No description provided for @penFineAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty amount'**
+  String get penFineAmount;
+
+  /// No description provided for @penEgpBySchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'EGP (set by the schedule)'**
+  String get penEgpBySchedule;
+
+  /// No description provided for @penChooseViolationForAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the violation to set the amount'**
+  String get penChooseViolationForAmount;
+
+  /// No description provided for @penInvalidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid amount'**
+  String get penInvalidAmount;
+
+  /// No description provided for @penIncidentDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Incident details'**
+  String get penIncidentDetails;
+
+  /// No description provided for @penEnterIncidentDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the incident details'**
+  String get penEnterIncidentDetails;
+
+  /// No description provided for @penEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents and evidence'**
+  String get penEvidence;
+
+  /// No description provided for @penAddFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Add files'**
+  String get penAddFiles;
+
+  /// No description provided for @penExistingDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved documents ({count}):'**
+  String penExistingDocs(int count);
+
+  /// No description provided for @penDocPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Document preview'**
+  String get penDocPreview;
+
+  /// No description provided for @penNewFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Newly added files ({count}):'**
+  String penNewFiles(int count);
+
+  /// No description provided for @penNoFilesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No photos or documents attached yet'**
+  String get penNoFilesYet;
+
+  /// No description provided for @penSavingChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving changes...'**
+  String get penSavingChanges;
+
+  /// No description provided for @penRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording penalty...'**
+  String get penRecording;
+
+  /// No description provided for @penSaveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get penSaveChanges;
+
+  /// No description provided for @penRecordAndIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Record and issue penalty'**
+  String get penRecordAndIssue;
+
+  /// No description provided for @penChooseCompanyCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a company ({count})'**
+  String penChooseCompanyCount(int count);
+
+  /// No description provided for @penSearchCompanyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by company name...'**
+  String get penSearchCompanyHint;
+
+  /// No description provided for @penNoCompanyFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No company found with this name'**
+  String get penNoCompanyFound;
+
+  /// No description provided for @penDisputeMine.
+  ///
+  /// In en, this message translates to:
+  /// **'You disputed this penalty: {reason}. Waiting for management\'s reply; it won\'t be deducted until they reply.'**
+  String penDisputeMine(String reason);
+
+  /// No description provided for @penDisputeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate disputed the penalty: {reason}'**
+  String penDisputeOther(String reason);
+
+  /// No description provided for @penDisputeUpheldMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Your dispute was rejected. Reason: {reason}. It will be deducted from the decision month\'s salary{month}.'**
+  String penDisputeUpheldMine(String reason, String month);
+
+  /// No description provided for @penDisputeUpheldOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute rejected: {reason}. It will be deducted in the decision month{month}.'**
+  String penDisputeUpheldOther(String reason, String month);
+
+  /// No description provided for @penDisputeCancelledMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Your dispute was accepted and the penalty was cancelled. Reason: {reason}'**
+  String penDisputeCancelledMine(String reason);
+
+  /// No description provided for @penDisputeCancelledOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute accepted and penalty cancelled: {reason}'**
+  String penDisputeCancelledOther(String reason);
+
+  /// No description provided for @penDisputeUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'If you think this penalty is wrong, you can dispute it until {date}.'**
+  String penDisputeUntil(String date);
+
+  /// No description provided for @penAcknowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledge'**
+  String get penAcknowledge;
+
+  /// No description provided for @penDisputeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute penalty'**
+  String get penDisputeTitle;
+
+  /// No description provided for @penDisputeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Explain why you think this penalty is wrong'**
+  String get penDisputeHint;
+
+  /// No description provided for @penSendDispute.
+  ///
+  /// In en, this message translates to:
+  /// **'Send dispute'**
+  String get penSendDispute;
+
+  /// No description provided for @penDispute.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute'**
+  String get penDispute;
+
+  /// No description provided for @penUphold.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep penalty'**
+  String get penUphold;
+
+  /// No description provided for @penUpholdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for rejecting the dispute (sent to the delegate)'**
+  String get penUpholdHint;
+
+  /// No description provided for @penRejectDispute.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject dispute'**
+  String get penRejectDispute;
+
+  /// No description provided for @penCancelPenalty.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel penalty'**
+  String get penCancelPenalty;
+
+  /// No description provided for @penCancelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for accepting the dispute (sent to the delegate)'**
+  String get penCancelHint;
+
+  /// No description provided for @penSupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not record the penalty.'**
+  String get penSupFailed;
+
+  /// No description provided for @penSupSessionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has expired. Sign out and sign in again.'**
+  String get penSupSessionExpired;
+
+  /// No description provided for @penSupNoInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection. Check your connection and try again.'**
+  String get penSupNoInternet;
+
+  /// No description provided for @penSupUnsure.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'re not sure the penalty was recorded. Check the delegate\'s penalties before recording it again.'**
+  String get penSupUnsure;
+
+  /// No description provided for @penSupRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty recorded. It will be deducted from this month\'s salary.'**
+  String get penSupRecorded;
+
+  /// No description provided for @penSupRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not record the penalty. Try again without closing the screen.'**
+  String get penSupRetry;
+
+  /// No description provided for @penSupAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add penalty: {name}'**
+  String penSupAddTitle(String name);
+
+  /// No description provided for @penSupInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'The penalty is recorded immediately and deducted from the current month\'s salary.'**
+  String get penSupInfo;
+
+  /// No description provided for @penSupCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Violation type'**
+  String get penSupCategory;
+
+  /// No description provided for @penSupReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty reason'**
+  String get penSupReason;
+
+  /// No description provided for @penSupReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the penalty reason'**
+  String get penSupReasonRequired;
+
+  /// No description provided for @penSupReasonTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason is too long (max 120 characters)'**
+  String get penSupReasonTooLong;
+
+  /// No description provided for @penSupAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty amount (EGP)'**
+  String get penSupAmount;
+
+  /// No description provided for @penSupAmountPositive.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than zero'**
+  String get penSupAmountPositive;
+
+  /// No description provided for @penSupAmountMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum amount is {max} EGP'**
+  String penSupAmountMax(String max);
+
+  /// No description provided for @penSupDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details (optional)'**
+  String get penSupDetails;
+
+  /// No description provided for @penSupSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Record penalty'**
+  String get penSupSubmit;
+
+  /// No description provided for @penNoIssuerPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'No phone number found for the issuer ({name})'**
+  String penNoIssuerPhone(String name);
+
+  /// Company supervisor menu: company payment history (TAS-731)
+  ///
+  /// In en, this message translates to:
+  /// **'Payment history'**
+  String get supervisorPaymentHistoryTitle;
 }
 
 class _AppLocalizationsDelegate

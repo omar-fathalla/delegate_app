@@ -17,6 +17,10 @@ class RenewableDelegate extends Equatable {
   /// Set when the delegate is already in an unpaid renewal (awaiting Paymob).
   final String? pendingRenewalRequestId;
 
+  /// TAS-711: that unpaid renewal is «يخصم من الشركة» (waits for the super
+  /// admin's approval, not for a Paymob payment).
+  final bool pendingByCompany;
+
   /// Period this row is for (current or next). Empty in older callers.
   final String periodCode;
 
@@ -35,6 +39,7 @@ class RenewableDelegate extends Equatable {
     required this.organizationName,
     this.delegatePublicId,
     this.pendingRenewalRequestId,
+    this.pendingByCompany = false,
     this.periodCode = '',
     this.status = '',
     this.statusReason = '',
@@ -60,6 +65,7 @@ class RenewableDelegate extends Equatable {
     organizationName,
     delegatePublicId,
     pendingRenewalRequestId,
+    pendingByCompany,
     periodCode,
     status,
     statusReason,

@@ -54,13 +54,24 @@ const Set<String> kChainSpecificCompanyFields = {
   'companyCodeInOrgPending',
 };
 
+/// TAS-524: private company fields. They are never copied to a new chain
+/// (the rules refuse them on the company doc, which every known identity can
+/// read) and the move script keeps the old values in companies/{co}/private.
+const Set<String> kPrivateCompanyFields = {
+  'documentUrls',
+  'commercialRegisterNumber',
+  'taxCardNumber',
+  'phone',
+  'email',
+};
+
 /// The record written under organizations/{orgId}/companies/{companyUID}
 /// when an approved request puts the company in a chain it was not in.
 ///
-/// Company-wide fields (name, type, commercial register, tax card, document
-/// URLs, the deferred-payment flag, phone…) come from [template], the
-/// company's record in another chain. Chain fields are set for the new
-/// chain; counters and the deferred amount start at 0.
+/// Company-wide fields (name, type, the deferred-payment flag…) come from
+/// [template], the company's record in another chain, except
+/// [kPrivateCompanyFields]. Chain fields are set for the new chain; counters
+/// and the deferred amount start at 0.
 Map<String, dynamic> buildChainCompanyRecord({
   required Map<String, dynamic>? template,
   required String companyUID,
@@ -76,7 +87,9 @@ Map<String, dynamic> buildChainCompanyRecord({
   final data = <String, dynamic>{
     if (template != null)
       for (final e in template.entries)
-        if (!kChainSpecificCompanyFields.contains(e.key)) e.key: e.value,
+        if (!kChainSpecificCompanyFields.contains(e.key) &&
+            !kPrivateCompanyFields.contains(e.key))
+          e.key: e.value,
   };
   final name = (template?['name'] ?? '').toString().trim();
   data['id'] = companyUID;

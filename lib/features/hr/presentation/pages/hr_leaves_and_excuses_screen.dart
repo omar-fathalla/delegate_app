@@ -22,6 +22,7 @@ import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 /// Max height of the web create-dialog dropdown menus. Keeps the open menu
 /// inside the dialog; longer lists scroll (TAS-151).
 const double kHrLeaveDialogMenuHeight = 240;
@@ -55,6 +56,8 @@ class HRLeavesAndExcusesScreen extends StatefulWidget {
 }
 
 class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   final TextEditingController _searchController = TextEditingController();
   String _selectedStatusFilter = 'pending'; // 'pending', 'approved', 'rejected', 'all'
   String _searchQuery = '';
@@ -175,13 +178,13 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'إدارة رصيد الإجازات السنوية للمناديب',
+                                  _l10n.hrLeaveBalanceSheetTitle,
                                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                                 Text(
-                                  'تفعيل أو إيقاف رصيد الإجازات السنوية (21 يوم) للمناديب الجدد وفترة التجربة',
+                                  _l10n.hrLeaveBalanceSheetSubtitle,
                                   style: HrFont.labelSmallOf(context)?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
@@ -195,7 +198,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                     const Divider(height: 1),
                     Expanded(
                       child: _companyDelegates.isEmpty
-                          ? const Center(child: Text('لا يوجد مناديب مسجلين في الشركة'))
+                          ? Center(child: Text(_l10n.hrLeaveNoDelegates))
                           : ListView.separated(
                               controller: scrollController,
                               padding: const EdgeInsets.all(16),
@@ -236,8 +239,8 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                             const SizedBox(height: 2),
                                             Text(
                                               isEnabled
-                                                  ? 'رصيد سنوي مفعّل (${del.annualLeaveQuota} يوم)'
-                                                  : 'إجازات أسبوعية فقط (فترة تجربة)',
+                                                  ? _l10n.hrLeaveAnnualEnabled(del.annualLeaveQuota)
+                                                  : _l10n.hrLeaveWeeklyOnly,
                                               style: HrFont.labelSmallOf(context)?.copyWith(
                                                 fontWeight: FontWeight.w600,
                                                 color: isEnabled
@@ -318,7 +321,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                               payload: payload,
                                             );
                                           } catch (e) {
-                                            showTashilSnackBarOn(messenger, 'فشل حفظ التعديل: $e');
+                                            showTashilSnackBarOn(messenger, _l10n.hrLeaveSaveFailed('$e'));
                                           }
                                         },
                                       ),
@@ -346,7 +349,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
   /// [inToolbar]: the wide web toolbar row, styled like its other controls.
   /// Otherwise a compact button for the action row above the toolbar.
   Widget _leaveManagerButton({required bool inToolbar}) {
-    const label = Text('إدارة الأرصدة');
+    final label = Text(_l10n.hrLeaveManageBalances);
     const icon = Icon(Icons.beach_access_rounded, size: 18);
     final button = inToolbar
         ? OutlinedButton.icon(
@@ -369,7 +372,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
             label: label,
           );
     return Tooltip(
-      message: 'إدارة إجازات وأرصدة المناديب',
+      message: _l10n.hrLeaveManageTooltip,
       child: button,
     );
   }
@@ -417,7 +420,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'الإجازات',
+                    _l10n.hrLeaveTitle,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -437,14 +440,14 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.beach_access_rounded),
-            tooltip: 'إدارة إجازات وأرصدة المناديب',
+            tooltip: _l10n.hrLeaveManageTooltip,
             onPressed: _openDelegatesLeaveManager,
           ),
           // The list is a live stream; web relies on the shell refresh.
           if (!WebRuntimePolicy.isWeb)
             IconButton(
               icon: const Icon(Icons.refresh_rounded),
-              tooltip: 'تحديث',
+              tooltip: _l10n.refreshAction,
               onPressed: () => setState(() {}),
             ),
           const SizedBox(width: 8),
@@ -458,7 +461,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
               heroTag: 'hr_leaves_create_fab',
               onPressed: _showCreateLeaveDialog,
               icon: const Icon(Icons.add_task_rounded),
-              label: const Text('تسجيل'),
+              label: Text(_l10n.hrLeaveRecord),
             ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: query.snapshots(),
@@ -526,33 +529,33 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                     final isWide = constraints.maxWidth >= 768;
                     final kpis = [
                       _buildKpiCard(
-                        title: 'إجمالي الطلبات',
+                        title: _l10n.hrLeaveKpiTotal,
                         value: '${allLeaves.length}',
-                        subtitle: 'طلبات مسجلة',
+                        subtitle: _l10n.hrLeaveKpiTotalSub,
                         icon: Icons.event_note_rounded,
                         color: colorScheme.primary,
                         colorScheme: colorScheme,
                       ),
                       _buildKpiCard(
-                        title: 'قيد المراجعة',
+                        title: _l10n.statusPending,
                         value: '$pendingCount',
-                        subtitle: 'تحتاج إجراء من الإدارة',
+                        subtitle: _l10n.hrLeaveKpiPendingSub,
                         icon: Icons.hourglass_top_rounded,
                         color: pendingCount > 0 ? HrStatusColors.of(context).warning : colorScheme.outline,
                         colorScheme: colorScheme,
                       ),
                       _buildKpiCard(
-                        title: 'الإجازات المعتمدة',
+                        title: _l10n.hrLeaveKpiApproved,
                         value: '$approvedCount',
-                        subtitle: 'إجازات مقبولة',
+                        subtitle: _l10n.hrLeaveKpiApprovedSub,
                         icon: Icons.check_circle_rounded,
                         color: HrStatusColors.of(context).success,
                         colorScheme: colorScheme,
                       ),
                       _buildKpiCard(
-                        title: 'الطلبات المرفوضة',
+                        title: _l10n.hrLeaveKpiRejected,
                         value: '$rejectedCount',
-                        subtitle: 'تم رفض الإجازة',
+                        subtitle: _l10n.hrLeaveKpiRejectedSub,
                         icon: Icons.cancel_outlined,
                         color: rejectedCount > 0 ? HrStatusColors.of(context).danger : colorScheme.outline,
                         colorScheme: colorScheme,
@@ -610,13 +613,21 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                     final searchWidget = SizedBox(
                       height: 44,
                       child: TextField(
+                        key: const ValueKey('hr_leaves_search'),
                         controller: _searchController,
+                        // TAS-670 (as TAS-403): a tap anywhere else (a card
+                        // that opens the reject dialog or a sheet) ends the
+                        // search focus first, or Flutter gives the focus back
+                        // when that route closes and the keyboard reopens
+                        // over the bottom tabs.
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
                         onChanged: (val) =>
                             setState(() => _searchQuery = val.trim()),
                         textAlignVertical: TextAlignVertical.center,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurface),
                         decoration: InputDecoration(
-                          hintText: 'بحث باسم المندوب أو رقم الهاتف أو العذر...',
+                          hintText: _l10n.hrLeaveSearchHint,
                           hintStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
                             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                           ),
@@ -629,6 +640,9 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               ? IconButton(
                                   icon: const Icon(Icons.clear_rounded, size: 16),
                                   onPressed: () {
+                                    // TAS-670: drop the focus too (TAS-403).
+                                    FocusManager.instance.primaryFocus
+                                        ?.unfocus();
                                     _searchController.clear();
                                     setState(() => _searchQuery = '');
                                   },
@@ -668,22 +682,22 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                       items: [
                         TashilConnectedButtonItem<String>(
                           value: 'pending',
-                          label: 'قيد المراجعة ($pendingCount)',
+                          label: _l10n.hrLeaveTabPending(pendingCount),
                           icon: Icons.hourglass_top_rounded,
                         ),
                         TashilConnectedButtonItem<String>(
                           value: 'approved',
-                          label: 'المعتمدة ($approvedCount)',
+                          label: _l10n.hrLeaveTabApproved(approvedCount),
                           icon: Icons.check_circle_rounded,
                         ),
                         TashilConnectedButtonItem<String>(
                           value: 'rejected',
-                          label: 'المرفوضة ($rejectedCount)',
+                          label: _l10n.hrLeaveTabRejected(rejectedCount),
                           icon: Icons.cancel_outlined,
                         ),
                         TashilConnectedButtonItem<String>(
                           value: 'all',
-                          label: 'الكل (${allLeaves.length})',
+                          label: _l10n.hrLeaveTabAll(allLeaves.length),
                           icon: Icons.list_alt_rounded,
                         ),
                       ],
@@ -701,7 +715,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                       ),
                       onPressed: _showCreateLeaveDialog,
                       icon: const Icon(Icons.add_task_rounded, size: 18),
-                      label: const Text('تسجيل إجازة'),
+                      label: Text(_l10n.hrLeaveRecordLeave),
                     );
 
                     final searchRow = web
@@ -735,10 +749,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                     // Web list-detail pane only (onSelectLeave set): wrap the tabs.
                     if (widget.onSelectLeave != null) {
                       final tabs = <(String, String, IconData)>[
-                        ('pending', 'قيد المراجعة ($pendingCount)', Icons.hourglass_top_rounded),
-                        ('approved', 'المعتمدة ($approvedCount)', Icons.check_circle_rounded),
-                        ('rejected', 'المرفوضة ($rejectedCount)', Icons.cancel_outlined),
-                        ('all', 'الكل (${allLeaves.length})', Icons.list_alt_rounded),
+                        ('pending', _l10n.hrLeaveTabPending(pendingCount), Icons.hourglass_top_rounded),
+                        ('approved', _l10n.hrLeaveTabApproved(approvedCount), Icons.check_circle_rounded),
+                        ('rejected', _l10n.hrLeaveTabRejected(rejectedCount), Icons.cancel_outlined),
+                        ('all', _l10n.hrLeaveTabAll(allLeaves.length), Icons.list_alt_rounded),
                       ];
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -794,8 +808,8 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             const SizedBox(height: 12),
                             Text(
                               _searchQuery.isNotEmpty
-                                  ? 'لا توجد نتائج مطابقة لبحثك'
-                                  : 'لا توجد طلبات إجازات في هذا التبويب',
+                                  ? _l10n.hrLeaveNoSearchResults
+                                  : _l10n.hrLeaveEmptyTab,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -843,7 +857,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
         forceExpanded || _expandedLeaveDocIds.contains(itemKey);
 
     final status = (leave['status'] ?? 'pending').toString();
-    final name = (leave['delegateName'] ?? 'مندوب').toString();
+    final name = (leave['delegateName'] ?? _l10n.delegateRole).toString();
     final phone = (leave['delegatePhone'] ?? '').toString();
     final type = (leave['type'] ?? 'annual').toString();
     final reason = (leave['reason'] ?? '').toString();
@@ -874,13 +888,13 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
           ? DateFormat('yyyy-MM-dd').format(startDate)
           : '-';
       if (fromTime.isNotEmpty && toTime.isNotEmpty) {
-        dateRangeStr = '$dStr ($fromTime إلى $toTime)';
+        dateRangeStr = _l10n.hrLeaveTimeRange(dStr, fromTime, toTime);
       } else {
-        dateRangeStr = '$dStr ($hoursCount ساعة)';
+        dateRangeStr = _l10n.hrLeaveDateHours(dStr, '$hoursCount');
       }
     } else {
       dateRangeStr = (startDate != null && endDate != null)
-          ? '${DateFormat('yyyy-MM-dd').format(startDate)} إلى ${DateFormat('yyyy-MM-dd').format(endDate)}'
+          ? _l10n.hrLeaveDateRange(DateFormat('yyyy-MM-dd').format(startDate), DateFormat('yyyy-MM-dd').format(endDate))
           : (startDate != null
               ? DateFormat('yyyy-MM-dd').format(startDate)
               : '-');
@@ -892,15 +906,15 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
 
     if (status == 'approved') {
       statusColor = HrStatusColors.of(context).success;
-      statusLabel = 'معتمد';
+      statusLabel = _l10n.hrLeaveStatusApproved;
       statusIcon = Icons.check_circle_rounded;
     } else if (status == 'rejected') {
       statusColor = colorScheme.error;
-      statusLabel = 'مرفوض';
+      statusLabel = _l10n.statusRejected;
       statusIcon = Icons.cancel_rounded;
     } else {
       statusColor = HrStatusColors.of(context).warning;
-      statusLabel = 'قيد المراجعة';
+      statusLabel = _l10n.statusPending;
       statusIcon = Icons.hourglass_top_rounded;
     }
 
@@ -908,36 +922,36 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
     IconData typeIcon;
     switch (type) {
       case 'sick':
-        typeLabel = 'إجازة مرضية';
+        typeLabel = _l10n.leaveSick;
         typeIcon = Icons.medical_services_outlined;
         break;
       case 'emergency':
-        typeLabel = 'إجازة عارضة';
+        typeLabel = _l10n.leaveEmergency;
         typeIcon = Icons.flash_on_rounded;
         break;
       case 'delay':
-        typeLabel = 'عذر تأخير';
+        typeLabel = _l10n.excuseLate;
         typeIcon = Icons.timer_outlined;
         break;
       case 'early_leave':
-        typeLabel = 'إذن انصراف مبكر';
+        typeLabel = _l10n.excuseEarlyLeave;
         typeIcon = Icons.logout_rounded;
         break;
       case 'absence':
-        typeLabel = 'عذر غياب';
+        typeLabel = _l10n.hrLeaveExcuseAbsence;
         typeIcon = Icons.person_off_outlined;
         break;
       case 'unpaid':
-        typeLabel = 'إجازة بدون أجر';
+        typeLabel = _l10n.leaveUnpaid;
         typeIcon = Icons.money_off_rounded;
         break;
       default:
-        typeLabel = 'إجازة اعتيادية';
+        typeLabel = _l10n.leaveAnnual;
         typeIcon = Icons.beach_access_rounded;
         break;
     }
 
-    final durationText = isHourly ? '$hoursCount ساعة' : '$daysCount يوم';
+    final durationText = isHourly ? _l10n.hrLeaveHours('$hoursCount') : _l10n.hrLeaveDays(daysCount);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1156,7 +1170,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                         borderRadius: BorderRadius.circular(HrRadius.chip),
                       ),
                       child: Text(
-                        'السبب: $reason',
+                        _l10n.hrLeaveReasonLine(reason),
                         style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -1181,7 +1195,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                         ),
                       ),
                       child: Text(
-                        'سبب الرفض: $rejectReason',
+                        _l10n.hrLeaveRejectReasonLine(rejectReason),
                         style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.error,
                           fontWeight: FontWeight.w600,
@@ -1208,7 +1222,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                         ),
                         icon: const Icon(Icons.attachment_rounded, size: 15),
                         label: Text(
-                          'معاينة المرفق (تقرير / مستند)',
+                          _l10n.hrLeaveViewAttachment,
                           style: HrFont.labelSmallOf(context)?.copyWith(),
                         ),
                         onPressed: () => _viewAttachment(context, attachmentUrl),
@@ -1237,7 +1251,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             onPressed: () => _rejectLeave(leave),
                             icon: const Icon(Icons.close_rounded, size: 16),
                             label: Text(
-                              'رفض',
+                              _l10n.rejectAction,
                               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1257,7 +1271,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             onPressed: () => _approveLeave(leave),
                             icon: const Icon(Icons.check_circle_rounded, size: 16),
                             label: Text(
-                              'اعتماد الإجازة',
+                              _l10n.hrLeaveApprove,
                               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1401,7 +1415,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'تسجيل إجازة / عذر غياب جديد',
+                            _l10n.hrLeaveCreateTitle,
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
@@ -1437,7 +1451,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'المندوب:',
+                            _l10n.hrLeaveDelegateLabel,
                             style: fieldLabelStyle,
                           ),
                           const SizedBox(height: 6),
@@ -1487,7 +1501,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'نوع الطلب:',
+                            _l10n.hrLeaveTypeLabel,
                             style: fieldLabelStyle,
                           ),
                           const SizedBox(height: 6),
@@ -1495,19 +1509,19 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             _dialogWebDropdown<String>(
                               key: const ValueKey('hr_leave_type_menu'),
                               initialSelection: selectedType,
-                              entries: const [
+                              entries: [
                                 DropdownMenuEntry(
-                                    value: 'annual', label: 'إجازة اعتيادية'),
+                                    value: 'annual', label: _l10n.leaveAnnual),
                                 DropdownMenuEntry(
-                                    value: 'sick', label: 'إجازة مرضية'),
+                                    value: 'sick', label: _l10n.leaveSick),
                                 DropdownMenuEntry(
-                                    value: 'emergency', label: 'إجازة عارضة'),
+                                    value: 'emergency', label: _l10n.leaveEmergency),
                                 DropdownMenuEntry(
-                                    value: 'unpaid', label: 'إجازة بدون أجر'),
+                                    value: 'unpaid', label: _l10n.leaveUnpaid),
                                 DropdownMenuEntry(
-                                    value: 'delay', label: 'عذر تأخير'),
+                                    value: 'delay', label: _l10n.excuseLate),
                                 DropdownMenuEntry(
-                                    value: 'absence', label: 'عذر غياب'),
+                                    value: 'absence', label: _l10n.hrLeaveExcuseAbsence),
                               ],
                               onSelected: (val) =>
                                   setDlgState(() => selectedType = val ?? 'annual'),
@@ -1519,19 +1533,19 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             initialValue: selectedType,
                             isExpanded: true,
                             style: fieldTextStyle,
-                            items: const [
+                            items: [
                               DropdownMenuItem(
-                                  value: 'annual', child: Text('إجازة اعتيادية')),
+                                  value: 'annual', child: Text(_l10n.leaveAnnual)),
                               DropdownMenuItem(
-                                  value: 'sick', child: Text('إجازة مرضية')),
+                                  value: 'sick', child: Text(_l10n.leaveSick)),
                               DropdownMenuItem(
-                                  value: 'emergency', child: Text('إجازة عارضة')),
+                                  value: 'emergency', child: Text(_l10n.leaveEmergency)),
                               DropdownMenuItem(
-                                  value: 'unpaid', child: Text('إجازة بدون أجر')),
+                                  value: 'unpaid', child: Text(_l10n.leaveUnpaid)),
                               DropdownMenuItem(
-                                  value: 'delay', child: Text('عذر تأخير')),
+                                  value: 'delay', child: Text(_l10n.excuseLate)),
                               DropdownMenuItem(
-                                  value: 'absence', child: Text('عذر غياب')),
+                                  value: 'absence', child: Text(_l10n.hrLeaveExcuseAbsence)),
                             ],
                             onChanged: (val) =>
                                 setDlgState(() => selectedType = val ?? 'annual'),
@@ -1559,7 +1573,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                           Row(
                             children: [
                               Text(
-                                'الفترة بالأيام:',
+                                _l10n.hrLeavePeriodDays,
                                 style: fieldLabelStyle,
                               ),
                               const Spacer(),
@@ -1573,7 +1587,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  'المدة: $days ${days == 1 ? 'يوم' : 'أيام'}',
+                                  days == 1 ? _l10n.hrLeaveDurationDay(days) : _l10n.hrLeaveDurationDays(days),
                                   style: captionStyle.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.primary,
@@ -1634,7 +1648,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Text(
-                                                  'من تاريخ',
+                                                  _l10n.hrLeaveFromDate,
                                                   style: captionStyle.copyWith(
                                                     fontWeight: FontWeight.w600,
                                                     color: colorScheme.onSurfaceVariant,
@@ -1694,7 +1708,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Text(
-                                                  'إلى تاريخ',
+                                                  _l10n.hrLeaveToDate,
                                                   style: captionStyle.copyWith(
                                                     fontWeight: FontWeight.w600,
                                                     color: colorScheme.onSurfaceVariant,
@@ -1718,7 +1732,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'سبب الطلب:',
+                            _l10n.hrLeaveReasonLabel,
                             style: fieldLabelStyle,
                           ),
                           const SizedBox(height: 6),
@@ -1728,7 +1742,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                 ? textTheme.bodyMedium
                                 : Theme.of(context).textTheme.labelMedium?.copyWith(),
                             decoration: InputDecoration(
-                              hintText: 'اكتب السبب باختصار...',
+                              hintText: _l10n.hrLeaveReasonHint,
                               hintStyle: captionStyle.copyWith(
                                 color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                               ),
@@ -1792,7 +1806,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               onPressed: () => Navigator.pop(ctx),
                               icon: const Icon(Icons.close_rounded, size: 16),
                               label: Text(
-                                'إلغاء',
+                                _l10n.cancel,
                                 style: buttonTextStyle.copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1854,12 +1868,12 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
 
                                 if (ctx.mounted) Navigator.pop(ctx);
                                 if (mounted) {
-                                  showTashilSnackBarOn(messenger, 'تم تسجيل واعتماد الإجازة بنجاح');
+                                  showTashilSnackBarOn(messenger, _l10n.hrLeaveRecordedApproved);
                                 }
                               },
                               icon: const Icon(Icons.check_rounded, size: 16),
                               label: Text(
-                                'حفظ واعتماد',
+                                _l10n.hrLeaveSaveApprove,
                                 style: buttonTextStyle.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -1879,15 +1893,16 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
     );
   }
 
-  static String _hrLeaveTypeLabel(String type) => switch (type) {
-    'sick' => 'إجازة مرضية',
-    'emergency' => 'إجازة عارضة',
-    'delay' => 'عذر تأخير',
-    'early_leave' => 'إذن انصراف مبكر',
-    'absence' => 'عذر غياب',
-    'unpaid' => 'إجازة بدون أجر',
-    _ => 'إجازة اعتيادية',
-  };
+  static String _hrLeaveTypeLabel(AppLocalizations l10n, String type) =>
+      switch (type) {
+        'sick' => l10n.leaveSick,
+        'emergency' => l10n.leaveEmergency,
+        'delay' => l10n.excuseLate,
+        'early_leave' => l10n.excuseEarlyLeave,
+        'absence' => l10n.hrLeaveExcuseAbsence,
+        'unpaid' => l10n.leaveUnpaid,
+        _ => l10n.leaveAnnual,
+      };
 
   /// TAS-370 (user decision 2026-11-27): before HR approves or records a
   /// leave, look for another live leave of the same delegate on the same
@@ -1913,28 +1928,25 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
     final fmt = DateFormat('yyyy-MM-dd');
     final from = Bidi.ltr(fmt.format(conflict.start));
     final to = Bidi.ltr(fmt.format(conflict.end));
-    final label = _hrLeaveTypeLabel(conflict.type);
+    final label = _hrLeaveTypeLabel(_l10n, conflict.type);
     if (conflict.isApproved) {
-      showTashilSnackBar(context, 'لا يمكن الاعتماد: توجد $label معتمدة لنفس المندوب من $from إلى $to.');
+      showTashilSnackBar(context, _l10n.hrLeaveOverlapBlocked(label, from, to));
       return false;
     }
     final go = await showTashilDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('يوجد طلب آخر على نفس الأيام'),
-        content: Text(
-          'يوجد طلب $label قيد المراجعة لنفس المندوب من $from إلى $to. '
-          'هل تريد الاعتماد على أي حال؟',
-        ),
+        title: Text(_l10n.hrLeaveOverlapTitle),
+        content: Text(_l10n.hrLeaveOverlapPending(label, from, to)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('رجوع'),
+            child: Text(_l10n.backAction),
           ),
           TextButton(
             key: const Key('leaveOverlapApproveAnyway'),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('اعتماد'),
+            child: Text(_l10n.approveAction),
           ),
         ],
       ),
@@ -1970,11 +1982,11 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       });
 
       if (mounted) {
-        showTashilSnackBar(context, 'تم اعتماد طلب الإجازة لـ "$delegateName" بنجاح');
+        showTashilSnackBar(context, _l10n.hrLeaveApprovedSnack(delegateName));
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'فشل في اعتماد الإجازة: $e');
+        showTashilSnackBar(context, _l10n.hrLeaveApproveFailed('$e'));
       }
     }
   }
@@ -1987,17 +1999,17 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('رفض طلب الإجازة / العذر'),
+        title: Text(_l10n.hrLeaveRejectTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('هل أنت متأكد من رفض طلب "$delegateName"؟'),
+            Text(_l10n.hrLeaveRejectConfirm(delegateName)),
             const SizedBox(height: 10),
             TextField(
               controller: reasonCtrl,
-              decoration: const InputDecoration(
-                labelText: 'سبب الرفض',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _l10n.rejectionReason,
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -2005,14 +2017,14 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(_l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(ctx).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('تأكيد الرفض'),
+            child: Text(_l10n.confirmRejection),
           ),
         ],
       ),
@@ -2035,11 +2047,11 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       });
 
       if (mounted) {
-        showTashilSnackBar(context, 'تم رفض طلب إجازة "$delegateName"');
+        showTashilSnackBar(context, _l10n.hrLeaveRejectedSnack(delegateName));
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'فشل في رفض الطلب: $e');
+        showTashilSnackBar(context, _l10n.hrLeaveRejectFailed('$e'));
       }
     }
   }
@@ -2060,7 +2072,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'مرفق الطلب',
+                    _l10n.hrLeaveAttachmentTitle,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
                   ),
                   IconButton(
@@ -2089,10 +2101,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                       child: Center(child: CircularProgressIndicator()),
                     );
                   },
-                  errorBuilder: (_, _, _) => const SizedBox(
+                  errorBuilder: (_, _, _) => SizedBox(
                     height: 160,
                     child: Center(
-                      child: Text('فشل في تحميل صورة المرفق'),
+                      child: Text(_l10n.hrLeaveAttachmentLoadFailed),
                     ),
                   ),
                 ),
@@ -2232,7 +2244,7 @@ class HRLeaveDetailView extends StatelessWidget {
                     onActionDone?.call();
                   },
                   icon: const Icon(Symbols.close_rounded),
-                  label: const Text('رفض'),
+                  label: Text(AppLocalizations.of(context)!.rejectAction),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
@@ -2241,7 +2253,7 @@ class HRLeaveDetailView extends StatelessWidget {
                     onActionDone?.call();
                   },
                   icon: const Icon(Symbols.check_circle_rounded),
-                  label: const Text('اعتماد الإجازة'),
+                  label: Text(AppLocalizations.of(context)!.hrLeaveApprove),
                 ),
               ],
             ],

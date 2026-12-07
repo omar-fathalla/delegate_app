@@ -1,0 +1,18 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-669: assert one item of the open header menu, scrolling to it first
+# when it is below the fold. The company supervisor's menu is a
+# NavigationDrawer since TAS-657 and is taller than the M31's screen, so
+# everything from «المهام» down can be hidden. Call right after
+# open-main-menu.yaml (or a previous call of this subflow) with
+# -e MENU_ITEM=<regex of the item>, top to bottom.
+- runFlow:
+    when:
+      notVisible: "${MENU_ITEM}"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "${MENU_ITEM}"
+          direction: DOWN
+          timeout: 10000
+- assertVisible: "${MENU_ITEM}"

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -46,13 +45,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get enterPassword => 'يرجى إدخال كلمة المرور';
 
   @override
-  String get nationalIdNumber => 'الرقم القومي';
+  String get nationalIdNumber => 'الرقم القومي / الهوية الإماراتية';
 
   @override
   String get enterNationalId => 'يرجى إدخال الرقم القومي';
 
   @override
-  String get invalidNationalId => 'يجب أن يتكون الرقم القومي من 14 رقمًا';
+  String get invalidNationalId =>
+      'الرقم القومي 14 رقمًا، أو الهوية الإماراتية 15 رقمًا تبدأ بـ 784';
 
   @override
   String get invalidMobileNumber => 'يرجى إدخال رقم موبايل صحيح';
@@ -1294,6 +1294,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get callAction => 'اتصال';
+
+  @override
+  String get supervisorNoPhone => 'لا يوجد رقم';
 
   @override
   String get offerPhotosTitle => 'تصوير العروض';
@@ -2777,7 +2780,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get phoneHelper => 'رقم الجوال المسجَّل في الشركة';
 
   @override
-  String get nationalIdHelper => '14 رقمًا';
+  String get nationalIdHelper =>
+      'الرقم القومي (14 رقمًا) أو الهوية الإماراتية (15 رقمًا)';
 
   @override
   String get showAction => 'إظهار';
@@ -3338,6 +3342,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deviceLockSendUnbindButton => 'إرسال طلب لفك الارتباط';
 
   @override
+  String get deviceLockRetryButton => 'حاول مرة أخرى';
+
+  @override
+  String get deviceLockRetryHint =>
+      'بعد موافقة المشرف على الطلب، اضغط «حاول مرة أخرى» لتسجيل الدخول من هذا الجهاز.';
+
+  @override
   String get deviceLockSubmitting => 'جاري إرسال الطلب...';
 
   @override
@@ -3896,4 +3907,3661 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get changePasswordMfaUnsupported =>
       'هذا الحساب مفعّل عليه تحقق بخطوتين بطريقة غير مدعومة في التطبيق. يرجى التواصل مع الدعم الفني.';
+
+  @override
+  String get attMsgCheckInOffline =>
+      'مفيش اتصال بالإنترنت، الحضور ما اتسجّلش. اتأكد من النت وجرّب تاني.';
+
+  @override
+  String get attMsgCheckOutOffline =>
+      'مفيش اتصال بالإنترنت، الانصراف ما اتسجّلش. اتأكد من النت وجرّب تاني.';
+
+  @override
+  String get attMsgCheckInUnknown =>
+      'النت ضعيف ومقدرناش نتأكد إن الحضور اتسجّل. جرّب تاني، ومش هيتسجّل مرتين.';
+
+  @override
+  String get attMsgCheckOutUnknown =>
+      'النت ضعيف ومقدرناش نتأكد إن الانصراف اتسجّل. جرّب تاني، ومش هيتسجّل مرتين.';
+
+  @override
+  String get attMsgAlreadyCheckedOut => 'إنت مسجّل انصراف بالفعل.';
+
+  @override
+  String get attMsgOfflineBranchUnknown =>
+      'مفيش نت، ومكان الفرع ده مش متحفظ على الموبايل. افتح شاشة الحضور مرة وإنت على نت، أو كلّم المشرف يسجلك.';
+
+  @override
+  String get attMsgOfflineOpenSession =>
+      'عندك حضور محفوظ على الموبايل لسه مفتوح. سجّل انصراف الأول.';
+
+  @override
+  String get attMsgOfflineSyncRetry =>
+      'الحضور المحفوظ على الموبايل لسه ماتبعتش، النت ضعيف. هنحاول تاني لوحدنا.';
+
+  @override
+  String attMsgOfflineCheckInSaved(String time) {
+    return 'الحضور اتحفظ على الموبايل: مفيش نت دلوقتي، فحفظنا حضورك الساعة $time، وهيتبعت أول ما النت يرجع. ماتمسحش التطبيق.';
+  }
+
+  @override
+  String attMsgOfflineCheckOutSaved(String time) {
+    return 'الانصراف اتحفظ على الموبايل: مفيش نت دلوقتي، فحفظنا انصرافك الساعة $time، وهيتبعت أول ما النت يرجع. ماتمسحش التطبيق.';
+  }
+
+  @override
+  String attMsgOfflineRecordRejected(String reason) {
+    return 'حضور اتحفظ من غير نت ماتسجلش: $reason';
+  }
+
+  @override
+  String get attSrvNotDelegate => 'تسجيل الحضور للمناديب بس.';
+
+  @override
+  String get attSrvBadRequest =>
+      'البيانات اللي اتبعتت ناقصة. حدّث التطبيق وجرّب تاني.';
+
+  @override
+  String get attSrvNoBranch => 'اختار الفرع الأول.';
+
+  @override
+  String get attSrvBranchNotFound =>
+      'الفرع ده مش موجود. اتأكد من الكود أو كلّم المشرف.';
+
+  @override
+  String get attSrvBranchWithoutLocation =>
+      'مكان الفرع مش متسجل في النظام. بلّغ المشرف.';
+
+  @override
+  String get attSrvBranchOtherChain => 'الفرع ده تبع سلسلة إنت مش فيها.';
+
+  @override
+  String get attSrvNotMember => 'إنت مش مسجل في الشركة دي. كلّم المشرف.';
+
+  @override
+  String get attSrvNoPosition =>
+      'مش قادرين نحدد مكانك. شغّل الـ GPS وجرّب تاني.';
+
+  @override
+  String get attSrvOutsideBranch => 'إنت برّه نطاق الفرع.';
+
+  @override
+  String attSrvOutsideBranchDistance(String distance, String allowed) {
+    return 'إنت برّه نطاق الفرع ($distance متر). المسموح $allowed متر.';
+  }
+
+  @override
+  String get attSrvOpenSessionSameBranch =>
+      'إنت مسجل حضور في الفرع ده بالفعل، والجلسة لسه مفتوحة.';
+
+  @override
+  String get attSrvOpenSessionOtherBranch =>
+      'عندك حضور مفتوح في فرع تاني. سجّل انصراف الأول.';
+
+  @override
+  String get attSrvSameBranchToday =>
+      'ماينفعش تسجل حضور في نفس الفرع مرتين في نفس اليوم.';
+
+  @override
+  String get attSrvRecordNotFound => 'سجل الحضور مش موجود.';
+
+  @override
+  String get attSrvNotOwner => 'سجل الحضور ده مش بتاعك.';
+
+  @override
+  String get attSrvAlreadyCheckedOut => 'إنت سجلت انصراف بالفعل.';
+
+  @override
+  String get attSrvQrInvalid =>
+      'الكود ده مش كود حضور سليم للفرع ده. امسح الكود المطبوع في الفرع.';
+
+  @override
+  String get attSrvQrOld =>
+      'الكود ده قديم، والمشرف عمل كود جديد للفرع. امسح الكود المطبوع في الفرع دلوقتي.';
+
+  @override
+  String get attSrvQrMissing =>
+      'الفرع ده الحضور فيه بالـ QR. امسح الكود المطبوع في الفرع.';
+
+  @override
+  String get attSrvGenericFailure => 'تعذّر تسجيل العملية. حاول مرة تانية.';
+
+  @override
+  String get attCliAlreadyCheckedInHere =>
+      'أنت مسجل حضور بالفعل في هذا الفرع وما زالت الجلسة جارية.';
+
+  @override
+  String attCliActiveSessionAt(String branch) {
+    return 'لديك تسجيل حضور نشط في فرع $branch. يرجى تسجيل الانصراف أولاً.';
+  }
+
+  @override
+  String attCliOutsideZone(String distance, String allowed, String action) {
+    return 'أنت خارج نطاق الفرع ($distance متر). النطاق المسموح: $allowed متر لـ$action.';
+  }
+
+  @override
+  String get attCliActionCheckIn => 'تسجيل الحضور';
+
+  @override
+  String get attCliActionCheckOut => 'تسجيل الانصراف';
+
+  @override
+  String get attCliBranchNotFound =>
+      'لم يتم العثور على بيانات الفرع. يرجى التأكد من الرمز.';
+
+  @override
+  String attCliBranchCoordsMissing(String branch) {
+    return 'بيانات إحداثيات الفرع ($branch) غير مكتملة في النظام. يرجى إبلاغ الإدارة.';
+  }
+
+  @override
+  String get attCliSameBranchSameDay =>
+      'لا يمكن تكرار زيارة نفس الفرع في نفس اليوم';
+
+  @override
+  String get attCliCheckInFailed => 'فشل في تسجيل الحضور. حاول مرة أخرى.';
+
+  @override
+  String get attCliCheckOutFailed => 'فشل في تسجيل الانصراف. حاول مرة أخرى.';
+
+  @override
+  String get attCliCheckInUnexpected => 'حدث خطأ غير متوقع أثناء تسجيل الحضور.';
+
+  @override
+  String get attCliCheckOutUnexpected =>
+      'حدث خطأ غير متوقع أثناء تسجيل الانصراف.';
+
+  @override
+  String get attCliRecordNotFound => 'سجل الحضور غير موجود.';
+
+  @override
+  String get attCliTimeout => 'انتهت مهلة الاتصال بالخادم.';
+
+  @override
+  String get attCliNoInternet => 'لا يوجد اتصال بالإنترنت (وضع عدم الاتصال)';
+
+  @override
+  String get attCliLoadHistoryFailed => 'فشل في تحميل سجل الحضور.';
+
+  @override
+  String get attCliOtherBranch => 'آخر';
+
+  @override
+  String hrAttFromYesterday(String time) {
+    return 'من الأمس $time';
+  }
+
+  @override
+  String get hrAttExcuseAbsence => 'عذر غياب';
+
+  @override
+  String get hrAttLeaveApproved => 'إجازة معتمدة';
+
+  @override
+  String get hrAttCheckOutNotRecorded => 'انصراف غير مسجل';
+
+  @override
+  String hrAttDurationHm(int hours, int minutes) {
+    return '$hours س و$minutes د';
+  }
+
+  @override
+  String hrAttDurationH(int hours) {
+    return '$hours س';
+  }
+
+  @override
+  String hrAttDurationM(int minutes) {
+    return '$minutes د';
+  }
+
+  @override
+  String get hrAttNoCheckOut => 'لم يسجل انصراف';
+
+  @override
+  String hrAttDurationHours(int hours) {
+    return '$hours ساعة';
+  }
+
+  @override
+  String hrAttDurationMinutes(int minutes) {
+    return '$minutes دقيقة';
+  }
+
+  @override
+  String hrAttLoadError(String error) {
+    return 'حدث خطأ أثناء تحميل البيانات: $error';
+  }
+
+  @override
+  String get hrAttReasonFakeGpsApp => 'استخدام تطبيق تزييف الموقع (Fake GPS)';
+
+  @override
+  String get hrAttReasonMockLocation =>
+      'رصد تزييف موقع (Mock Location / Fake GPS)';
+
+  @override
+  String get hrAttReasonVpn => 'رصد اتصال مشبوه عبر VPN/Proxy';
+
+  @override
+  String hrAttReasonFarAway(String distance) {
+    return 'تسجيل من مسافة بعيدة جداً عن الفرع ($distanceم)';
+  }
+
+  @override
+  String hrAttReasonOutsideRadius(String distance, int radius) {
+    return 'تسجيل خارج نطاق الفرع ($distanceم - الحد المسموح: $radiusم)';
+  }
+
+  @override
+  String get hrAttReasonOutsideGeofence => 'تسجيل خارج النطاق الجغرافي للفرع';
+
+  @override
+  String hrAttReasonInsideClean(String distance) {
+    return 'مطابق للنطاق الجغرافي للفرع ($distanceم) وبدون تنبيهات احتيال';
+  }
+
+  @override
+  String get hrAttReasonClean => 'سليم وبدون تنبيهات احتيال';
+
+  @override
+  String hrAttRefreshError(String error) {
+    return 'فشل تحديث بيانات الحضور: $error';
+  }
+
+  @override
+  String get hrAttNoRecordsToExport => 'لا توجد سجلات لتصديرها.';
+
+  @override
+  String get hrAttDailyCsvHeader =>
+      'اسم المندوب,رقم الهاتف,التاريخ,وقت الحضور,وقت الانصراف,صافي ساعات العمل,الفرع,مؤشر النزاهة (%),حالة النزاهة الرقمية,فحص Fake GPS,فحص الـ VPN,حالة النطاق الجغرافي,المسافة المقدرة بالمتر,حالة الحضور,بيانات الجهاز,معرف الجهاز UUID';
+
+  @override
+  String get hrAttNotRecorded => 'لم يسجل';
+
+  @override
+  String get hrAttNotCheckedOut => 'لم ينصرف';
+
+  @override
+  String get hrAttIntegrityTrusted => 'موثوق بالكامل';
+
+  @override
+  String get hrAttIntegrityWarning => 'تنبيه أمني مشبوه';
+
+  @override
+  String get hrAttIntegrityViolation => 'مخالفة أمنية خطيرة';
+
+  @override
+  String get hrAttFakeGpsDetected => 'تم رصد Fake GPS';
+
+  @override
+  String get hrAttClean => 'سليم';
+
+  @override
+  String get hrAttVpnDetected => 'تم رصد VPN';
+
+  @override
+  String get hrAttNotAvailable => 'غير متوفر';
+
+  @override
+  String get hrAttInsideZone => 'داخل النطاق';
+
+  @override
+  String get hrAttOutsideZone => 'خارج النطاق';
+
+  @override
+  String hrAttMetersShort(String distance) {
+    return '$distanceم';
+  }
+
+  @override
+  String get hrAttAbsent => 'غائب';
+
+  @override
+  String get hrAttPresentNow => 'حاضر الآن';
+
+  @override
+  String get hrAttDeparted => 'انصرف';
+
+  @override
+  String hrAttOnLeaveType(String type) {
+    return 'إجازة ($type)';
+  }
+
+  @override
+  String hrAttDailyShareText(String company, String date) {
+    return 'تقرير حضور وانصراف شركة $company ($date)';
+  }
+
+  @override
+  String get hrAttDailyExported => 'تم تصدير كشف الحضور اليومي بنجاح';
+
+  @override
+  String hrAttDailyExportFailed(String error) {
+    return 'فشل في تصدير التقرير اليومي: $error';
+  }
+
+  @override
+  String get hrAttMonthlyPreparing =>
+      'جاري تجميع وإعداد التقرير الشهري للشركة...';
+
+  @override
+  String get hrAttMonthlyCsvHeader =>
+      'اسم المندوب,رقم الهاتف,المسمى الوظيفي,الشهر,أيام الحضور الفعلي,أيام الغياب التقريبية,إجمالي ساعات العمل,متوسط الساعات اليومي,مرات الحضور المعتمد داخل النطاق,مخالفات خارج النطاق,مرات عدم تسجيل الانصراف';
+
+  @override
+  String get hrAttDelegatePromoter => 'مندوب / مروج';
+
+  @override
+  String hrAttMonthlyShareText(String company, String month) {
+    return 'التقرير التجميعي الشهري لشركة $company ($month)';
+  }
+
+  @override
+  String get hrAttMonthlyExported => 'تم تصدير التقرير الشهري التجميعي بنجاح';
+
+  @override
+  String hrAttMonthlyExportFailed(String error) {
+    return 'فشل في تصدير التقرير الشهري: $error';
+  }
+
+  @override
+  String hrAttBadgeViolation(int score) {
+    return '$score% مخالفة';
+  }
+
+  @override
+  String hrAttBadgeViolationTooltip(int score, String reason) {
+    return 'مخالفة أمنية خطيرة ($score%): $reason - اضغط لعرض تفاصيل الفحص الأمني';
+  }
+
+  @override
+  String hrAttBadgeWarning(int score) {
+    return '$score% تنبيه';
+  }
+
+  @override
+  String hrAttBadgeWarningTooltip(int score, String reason) {
+    return 'تنبيه أمني مشبوه ($score%): $reason - اضغط لعرض تفاصيل الفحص الأمني';
+  }
+
+  @override
+  String get hrAttOutsideSafeZone => 'خارج النطاق الآمن';
+
+  @override
+  String get hrAttBadgeTrusted => '100% موثوق';
+
+  @override
+  String get hrAttBadgeTrustedTooltip =>
+      'موثوق بالكامل (100%): لا توجد أي تنبيهات احتيال ومسافة التسجيل أقل من 50م - اضغط لعرض تفاصيل الفحص الأمني';
+
+  @override
+  String get hrAttTrustViolationTitle => 'مخالفة أمنية خطيرة (Fake GPS)';
+
+  @override
+  String get hrAttTrustViolationSubtitle =>
+      'تم رصد محاولة تلاعب أو تزييف بالموقع الجغرافي';
+
+  @override
+  String get hrAttTrustWarningTitle => 'تنبيه أمني (سجل مشبوه)';
+
+  @override
+  String get hrAttTrustWarningSubtitle =>
+      'تم رصد مؤشرات اشتباه أو تسجيل خارج النطاق الآمن';
+
+  @override
+  String get hrAttTrustTrustedTitle => 'موثوق بنسبة 100%';
+
+  @override
+  String get hrAttTrustTrustedSubtitle =>
+      'سجل حضور سليم ومطابق تماماً للنطاق الجغرافي المعتمد';
+
+  @override
+  String get hrAttTrustDialogTitle => 'مؤشر النزاهة الرقمية ومكافحة الاحتيال';
+
+  @override
+  String hrAttDelegateName(String name) {
+    return 'المندوب: $name';
+  }
+
+  @override
+  String get hrAttSecurityCheckDetails => 'تفاصيل الفحص الأمني لحظة التسجيل';
+
+  @override
+  String get hrAttFakeGpsAppsTitle => 'تطبيقات تزييف الموقع (Fake GPS)';
+
+  @override
+  String get hrAttFakeGpsDetectedWarn => 'تم رصد Fake GPS / Mock Location ⚠️';
+
+  @override
+  String get hrAttFakeGpsClean => 'سليم - لم يُرصد أي تزييف للموقع ✅';
+
+  @override
+  String get hrAttVpnTitle => 'برامج إخفاء الهوية والبروكسي (VPN)';
+
+  @override
+  String get hrAttVpnDetectedWarn => 'تم رصد استخدام VPN / Proxy ⚠️';
+
+  @override
+  String get hrAttVpnClean => 'سليم - اتصال محلي مباشر بدون VPN ✅';
+
+  @override
+  String get hrAttDistanceTitle => 'المسافة عن الصيدلية / الفرع';
+
+  @override
+  String hrAttDistanceMetersWithZone(String distance, String zone) {
+    return '$distance متر ($zone)';
+  }
+
+  @override
+  String get hrAttPreciseZone => 'نطاق دقيق < 50م';
+
+  @override
+  String get hrAttOutsidePreciseZone => 'خارج النطاق الدقيق';
+
+  @override
+  String get hrAttNotAvailableF => 'غير متوفرة';
+
+  @override
+  String hrAttTargetBranchSubtitle(String branch) {
+    return 'الفرع المستهدف: $branch';
+  }
+
+  @override
+  String get hrAttDeviceUuidTitle => 'معلومات الجهاز ومعرف الـ UUID';
+
+  @override
+  String get hrAttUnknown => 'غير معروف';
+
+  @override
+  String get hrAttNotRegistered => 'غير مسجل';
+
+  @override
+  String get hrAttNetworkTitle => 'بيانات الشبكة وعنوان IP';
+
+  @override
+  String get hrAttLocalConnection => 'اتصال محلي معتمد';
+
+  @override
+  String hrAttIsp(String isp) {
+    return 'مزود الخدمة: $isp';
+  }
+
+  @override
+  String get hrAttExactCheckInTime => 'توقيت التسجيل الدقيق';
+
+  @override
+  String get hrAttNoCheckIn => 'لم يسجل حضور';
+
+  @override
+  String get hrAttAntiFraudCenter => 'مركز مكافحة الاحتيال';
+
+  @override
+  String get hrAttGeoInsideTitle => 'داخل النطاق الجغرافي المعتمد ✅';
+
+  @override
+  String hrAttGeoInsideBody(String distance, int radius) {
+    return 'المندوب سجل حضوره على مسافة $distance متراً من نقطة الفرع، ضمن النطاق المسموح ($radius متر).';
+  }
+
+  @override
+  String get hrAttGeoOutsideTitle => 'خارج النطاق الجغرافي المحدد ⚠️';
+
+  @override
+  String hrAttGeoOutsideBody(String distance, int radius) {
+    return 'المندوب سجل حضوره على مسافة $distance متراً من الفرع، متجاوزاً النطاق المحدد ($radius متر).';
+  }
+
+  @override
+  String get hrAttGeoCoordsTitle => 'إحداثيات الموقع مسجلة 📍';
+
+  @override
+  String get hrAttGeoCoordsBody =>
+      'تم تسجيل إحداثيات GPS بدقة، ولم يتم العثور على إحداثيات مطابقة للفرع لمقارنة المسافة.';
+
+  @override
+  String get hrAttGeoNoCoordsTitle => 'لم يتم تسجيل إحداثيات الموقع';
+
+  @override
+  String get hrAttGeoNoCoordsCheckedIn =>
+      'سجل المندوب الحضور ولكن لم تتوفر إحداثيات GPS لحظة التسجيل.';
+
+  @override
+  String get hrAttGeoNotCheckedIn =>
+      'لم يقم المندوب بتسجيل الحضور اليوم حتى الآن.';
+
+  @override
+  String get hrAttGeoDialogTitle => 'فحص النطاق الجغرافي والموقع';
+
+  @override
+  String get hrAttGeoDetails => 'تفاصيل الموقع والنطاق الجغرافي';
+
+  @override
+  String get hrAttTargetBranch => 'الفرع المستهدف';
+
+  @override
+  String hrAttBranchCoords(String lat, String lng, int radius) {
+    return 'إحداثيات الفرع: $lat, $lng\nنصف القطر المعتمد: $radius متر';
+  }
+
+  @override
+  String get hrAttNoBranchCoords => 'لم يتم العثور على إحداثيات مسجلة للفرع';
+
+  @override
+  String get hrAttDelegateLocationTitle => 'موقع المندوب لحظة الحضور';
+
+  @override
+  String hrAttDistanceFromBranch(String distance) {
+    return 'المسافة المحسوبة عن الفرع: $distance متر';
+  }
+
+  @override
+  String get hrAttCheckInTimeTitle => 'وقت تسجيل الحضور';
+
+  @override
+  String get hrAttDeviceInfo => 'معلومات الجهاز';
+
+  @override
+  String hrAttDeviceId(String id) {
+    return 'معرف الجهاز: $id';
+  }
+
+  @override
+  String get hrAttWalkingRoute => 'مسار السير للفرع';
+
+  @override
+  String get hrAttViewOnGoogleMaps => 'عرض على Google Maps';
+
+  @override
+  String get hrAttTotal => 'إجمالي';
+
+  @override
+  String get hrAttNotAttended => 'لم يحضر';
+
+  @override
+  String get hrAttSecurityViolations => 'مخالفات أمنية';
+
+  @override
+  String get hrAttLeaves => 'إجازات';
+
+  @override
+  String get hrAttViolations => 'مخالفات';
+
+  @override
+  String get hrAttNoMatchingRecords =>
+      'لا توجد سجلات حضور تطابق البحث في هذا اليوم';
+
+  @override
+  String get hrAttPickAnotherDate => 'اضغط لاختيار تاريخ آخر';
+
+  @override
+  String get hrAttSearchHint => 'بحث باسم المندوب أو الهاتف أو الفرع...';
+
+  @override
+  String get hrAttAllChains => 'جميع السلاسل';
+
+  @override
+  String get hrAttFilterByChain => 'تصفية حسب السلسلة';
+
+  @override
+  String get hrAttAllBranches => 'جميع الفروع';
+
+  @override
+  String get hrAttViewTable => 'جدول';
+
+  @override
+  String get hrAttViewCards => 'بطاقات';
+
+  @override
+  String get hrAttCheckedOutAuto => 'انصرف (تلقائي)';
+
+  @override
+  String get hrAttCheckedOutToday => 'انصرف اليوم';
+
+  @override
+  String get hrAttStatusNoCheckIn => 'لم يسجل';
+
+  @override
+  String get hrAttAutoClosedTooltip =>
+      'تم إغلاق الانصراف تلقائياً بعد مرور 11.5 ساعة على بداية الوردية لعدم تسجيل الانصراف يدوياً';
+
+  @override
+  String hrAttAutoClosedTooltipWithTime(String time) {
+    return 'تم إغلاق الانصراف تلقائياً بعد مرور 11.5 ساعة على بداية الوردية لعدم تسجيل الانصراف يدوياً ($time)';
+  }
+
+  @override
+  String get hrAttAutoCloseBadge => 'إغلاق تلقائي (11.5 س)';
+
+  @override
+  String get hrAttNetHoursLabel => 'صافي الساعات: ';
+
+  @override
+  String hrAttCardGeoInside(String distance) {
+    return 'نطاق جغرافي سليم (داخل حدود الفرع: $distanceم)';
+  }
+
+  @override
+  String hrAttCardGeoOutside(String distance) {
+    return 'تنبيه: خارج حدود الفرع بمسافة $distanceم';
+  }
+
+  @override
+  String get hrAttCheckInCoordsRecorded => 'إحداثيات الحضور مسجلة';
+
+  @override
+  String get hrAttShowCoordsOnMap => 'عرض الإحداثيات على الخريطة';
+
+  @override
+  String get hrAttCallDelegate => 'اتصال بالمندوب';
+
+  @override
+  String get hrAttWhatsAppMessage => 'مراسلة عبر واتساب';
+
+  @override
+  String get hrAttMonthlyLog => 'السجل الشهري والتفصيلي';
+
+  @override
+  String get hrAttColStatus => 'الحالة';
+
+  @override
+  String get hrAttColTimes => 'الحضور • الانصراف • الساعات';
+
+  @override
+  String get hrAttColGeofence => 'النطاق الجغرافي';
+
+  @override
+  String get hrAttColActions => 'الإجراءات';
+
+  @override
+  String get hrAttGeoDetailsTooltip =>
+      'انقر للاطلاع على تفاصيل النطاق الجغرافي والخريطة';
+
+  @override
+  String hrAttInsideZoneDist(String distance) {
+    return 'داخل النطاق ($distanceم)';
+  }
+
+  @override
+  String hrAttOutsideZoneDist(String distance) {
+    return 'خارج النطاق ($distanceم)';
+  }
+
+  @override
+  String get hrAttLocationRecorded => 'موقع مسجل 📍';
+
+  @override
+  String get hrAttPhoneCall => 'اتصال هاتفي';
+
+  @override
+  String get hrAttWhatsAppChat => 'محادثة واتساب';
+
+  @override
+  String hrAttCheckInTimeTooltip(String time) {
+    return 'وقت الحضور: $time';
+  }
+
+  @override
+  String hrAttCheckOutTimeTooltip(String time) {
+    return 'وقت الانصراف: $time';
+  }
+
+  @override
+  String get hrAttNoCheckOutYet => 'لم يسجل انصراف بعد';
+
+  @override
+  String get hrAttAutoBadge => 'تلقائي (11.5 س)';
+
+  @override
+  String hrAttNetWorkingHours(String duration) {
+    return 'صافي ساعات العمل: $duration';
+  }
+
+  @override
+  String hrAttTotalWorkingHours(String duration) {
+    return 'إجمالي ساعات العمل: $duration';
+  }
+
+  @override
+  String get hrAttExportOptions => 'خيارات تصدير Excel';
+
+  @override
+  String get hrAttDailySheet => 'كشف يومي';
+
+  @override
+  String get hrAttMonthlyReport => 'تقرير شهري';
+
+  @override
+  String get hrAttScreenTitle => 'سجل الحضور والانصراف';
+
+  @override
+  String get hrAttAdjustmentsLogTooltip => 'سجل تعديلات الحضور والانصراف';
+
+  @override
+  String get hrAttManualTitle => 'إضافة حضور يدوي';
+
+  @override
+  String get hrAttManualSave => 'إضافة الحضور';
+
+  @override
+  String get hrAttManualDay => 'اليوم';
+
+  @override
+  String get hrAttManualCheckIn => 'وقت الحضور';
+
+  @override
+  String get hrAttManualCheckOut => 'وقت الانصراف';
+
+  @override
+  String get hrAttManualNoBranch => 'بدون فرع';
+
+  @override
+  String get hrAttManualNotes => 'ملاحظة (اختياري)';
+
+  @override
+  String get hrAttManualPickTime => 'اختر الوقت';
+
+  @override
+  String get hrAttManualHint =>
+      'الأوقات بتوقيت القاهرة. تُحسب الجلسة حضورًا عاديًا في الرواتب، وتظهر بعلامة «يدوي» مع السبب. إذا كان للمندوب حضور في هذا اليوم، فعدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة. الحضور اليدوي لليوم الحالي يمنع المندوب من تسجيل حضور آخر في الفرع نفسه اليوم.';
+
+  @override
+  String get hrAttManualNeedDate => 'اختر اليوم';
+
+  @override
+  String get hrAttManualNeedTimes => 'اختر وقت الحضور ووقت الانصراف';
+
+  @override
+  String get hrAttManualOutBeforeIn =>
+      'يجب أن يكون وقت الانصراف بعد وقت الحضور';
+
+  @override
+  String get hrAttManualFuture => 'لا يمكن إضافة حضور لوقت لم يأتِ بعد';
+
+  @override
+  String get hrAttManualNeedReason => 'اختر السبب';
+
+  @override
+  String get hrAttManualAdded => 'تمت إضافة الحضور اليدوي';
+
+  @override
+  String get hrAttManualFailed => 'تعذّرت إضافة الحضور. حاول مرة أخرى.';
+
+  @override
+  String get hrAttManualLabel => 'يدوي';
+
+  @override
+  String get hrAttManualReasonNewDevice => 'جهاز جديد بانتظار الموافقة';
+
+  @override
+  String get hrAttManualReasonAppProblem => 'مشكلة في التطبيق أو الهاتف';
+
+  @override
+  String get hrAttManualReasonOffsite => 'عمل خارج الفرع بتكليف';
+
+  @override
+  String get hrAttManualReasonOther => 'سبب آخر';
+
+  @override
+  String get hrAttManualAddedByHr => 'حضور أضافه قسم الموارد البشرية يدويًا';
+
+  @override
+  String hrAttManualAddedByHrReason(String reason) {
+    return 'حضور أضافه قسم الموارد البشرية: $reason';
+  }
+
+  @override
+  String get hrDetailMissingCheckOut => 'انصراف غير مسجل';
+
+  @override
+  String get hrDetailWorkingNow => 'قيد العمل الآن';
+
+  @override
+  String get hrDetailNotRecorded => 'غير مسجل';
+
+  @override
+  String hrDetailDurationHm(int hours, int minutes) {
+    return '$hours س و$minutes د';
+  }
+
+  @override
+  String hrDetailDurationHours(int hours) {
+    return '$hours ساعة';
+  }
+
+  @override
+  String hrDetailDurationMinutes(int minutes) {
+    return '$minutes دقيقة';
+  }
+
+  @override
+  String hrDetailDiffHours(int hours) {
+    return '$hours س ';
+  }
+
+  @override
+  String get hrDetailDelegateNotFound => 'المندوب غير موجود';
+
+  @override
+  String get hrDetailDelegateNotFoundMessage =>
+      'لا يوجد مندوب بهذا الرابط في شركتك.';
+
+  @override
+  String get hrDetailIssueDeviceUntrusted =>
+      'ساعة الهاتف غير موثوقة (أُعيد تشغيله أو تغيّرت ساعته)';
+
+  @override
+  String get hrDetailIssueNoCapturedTime => 'لم يُرسل الهاتف وقت التسجيل';
+
+  @override
+  String get hrDetailIssueInFuture => 'وقت الهاتف كان في المستقبل';
+
+  @override
+  String get hrDetailIssueTooOld => 'وصل التسجيل بعد أكثر من 24 ساعة';
+
+  @override
+  String get hrDetailIssueBeforeLastSync => 'وقت الهاتف أقدم من آخر مزامنة له';
+
+  @override
+  String get hrDetailIssueBeforeLastSession =>
+      'وقت التسجيل يسبق تسجيلًا سابقًا له';
+
+  @override
+  String get hrDetailBasisAdjusted => 'وكان الوقت المعتمد';
+
+  @override
+  String get hrDetailBasis => 'والوقت المعتمد';
+
+  @override
+  String hrDetailOfflineTrustedLine(String what, String basis) {
+    return '$what: سُجّل على الهاتف بدون إنترنت وأُرسل لاحقًا، $basis هو وقت التسجيل على الهاتف.';
+  }
+
+  @override
+  String hrDetailOfflineUntrustedLine(
+    String what,
+    String reason,
+    String basis,
+  ) {
+    return '$what: سُجّل على الهاتف بدون إنترنت، ووقت الهاتف غير مؤكد$reason، $basis هو وقت وصوله إلى الخادم.';
+  }
+
+  @override
+  String hrDetailOfflineReason(String why) {
+    return ' (السبب: $why)';
+  }
+
+  @override
+  String get hrDetailCheckInWord => 'الحضور';
+
+  @override
+  String get hrDetailCheckOutWord => 'الانصراف';
+
+  @override
+  String get hrDetailOfflineAdjusted =>
+      'ثم عدّل الـ HR الوقت، والوقت المعتمد الآن هو تعديل الـ HR.';
+
+  @override
+  String get hrDetailOfflineCanEdit => 'يمكنك تعديل الوقت.';
+
+  @override
+  String get hrDetailQrNoneOnQrBranch =>
+      'لا يحتوي السجل على قراءة QR، والفرع لديه QR.';
+
+  @override
+  String get hrDetailQrNoneOfflineQrMode =>
+      'سُجّل بدون إنترنت بدون قراءة QR، والحضور في هذه السلسلة بالـ QR.';
+
+  @override
+  String get hrDetailQrSignedStale =>
+      'سُجّل بدون إنترنت برمز QR مُسح قبل أن يُصدر للفرع رمز جديد.';
+
+  @override
+  String get hrDetailQrOldOffline => 'سُجّل بدون إنترنت برمز QR قديم.';
+
+  @override
+  String get hrDetailQrInvalidOffline =>
+      'سُجّل بدون إنترنت برمز QR غير صالح لهذا الفرع.';
+
+  @override
+  String get hrDetailQrUnknown => 'قيمة QR غير معروفة.';
+
+  @override
+  String get hrDetailOfflineBoth => 'حضور وانصراف بدون إنترنت';
+
+  @override
+  String get hrDetailOfflineIn => 'حضور بدون إنترنت';
+
+  @override
+  String get hrDetailOfflineOut => 'انصراف بدون إنترنت';
+
+  @override
+  String hrDetailTimeUnconfirmed(String what) {
+    return '$what (الوقت غير مؤكد)';
+  }
+
+  @override
+  String hrDetailMetersSuffix(int meters) {
+    return ' ($meters م)';
+  }
+
+  @override
+  String hrDetailOutsideCheckOut(String meters) {
+    return 'انصراف من برّه الفرع$meters';
+  }
+
+  @override
+  String get hrDetailOutsideCheckOutTooltip =>
+      'السيرفر حسب مكان الانصراف بعيد عن الفرع أكتر من النطاق + 50 م';
+
+  @override
+  String get hrDetailQrReview => 'QR للمراجعة';
+
+  @override
+  String get hrDetailErrPermission =>
+      'ليس لديك صلاحية لعرض سجل حضور هذا المندوب.';
+
+  @override
+  String get hrDetailErrNetwork =>
+      'تعذر الاتصال بالخادم. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.';
+
+  @override
+  String get hrDetailErrGeneric =>
+      'حدث خطأ أثناء تحميل سجل الحضور. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String hrDetailTotalHours(int hours, int minutes) {
+    return '$hours ساعة و$minutes دقيقة';
+  }
+
+  @override
+  String hrDetailAvgPerDay(String avg) {
+    return '$avg ساعة/يوم';
+  }
+
+  @override
+  String hrDetailTotalHoursShort(int hours, int minutes) {
+    return '$hoursس $minutesد';
+  }
+
+  @override
+  String hrDetailAvgPerDayShort(String avg) {
+    return '$avg س/يوم';
+  }
+
+  @override
+  String get hrDetailNoRecordsToExport =>
+      'لا توجد سجلات حضور لتصديرها في هذا الشهر';
+
+  @override
+  String hrDetailCsvFileName(String name, String month) {
+    return 'تقرير_حضور_${name}_$month.csv';
+  }
+
+  @override
+  String get hrDetailCsvTitle => 'تقرير الحضور والانصراف التفصيلي';
+
+  @override
+  String get hrDetailCsvDelegate => 'المندوب:';
+
+  @override
+  String get hrDetailCsvPhone => 'الهاتف:';
+
+  @override
+  String get hrDetailCsvNationalId => 'الرقم القومي:';
+
+  @override
+  String get hrDetailCsvMonth => 'الشهر:';
+
+  @override
+  String get hrDetailCsvPresentDays => 'أيام الحضور:';
+
+  @override
+  String get hrDetailCsvTotalHours => 'إجمالي ساعات العمل:';
+
+  @override
+  String get hrDetailCsvAvgHours => 'متوسط ساعات العمل اليومي:';
+
+  @override
+  String get hrDetailCsvHeader =>
+      'التاريخ,اليوم,الفرع,وقت الحضور,وقت الانصراف,ساعات العمل,الحالة,الجهاز المستخدم,المسافة من الفرع';
+
+  @override
+  String hrDetailAutoClosedSuffix(String time) {
+    return '$time (إغلاق تلقائي)';
+  }
+
+  @override
+  String get hrDetailNoCheckOut => 'لم يسجل انصراف';
+
+  @override
+  String get hrDetailStatusCompletedAuto => 'مكتمل (تلقائي)';
+
+  @override
+  String get hrDetailStatusCompleted => 'مكتمل';
+
+  @override
+  String get hrDetailStatusPresentNow => 'حاضر الآن';
+
+  @override
+  String get hrDetailStatusIncomplete => 'غير مكتمل';
+
+  @override
+  String hrDetailDistance(int meters, String zone) {
+    return '$meters م ($zone)';
+  }
+
+  @override
+  String get hrDetailInsideRange => 'داخل النطاق';
+
+  @override
+  String get hrDetailOutsideRange => 'خارج النطاق';
+
+  @override
+  String hrDetailCsvShareText(String name, String month) {
+    return 'تقرير حضور $name لشهر $month';
+  }
+
+  @override
+  String hrDetailExportSuccess(String fileName) {
+    return 'تم تصدير التقرير الشهري بنجاح: $fileName';
+  }
+
+  @override
+  String get hrDetailAdjustSuccess =>
+      'تم تعديل توقيت جلسة الحضور بنجاح وتسجيل العملية في سجل التدقيق.';
+
+  @override
+  String get hrDetailLoadErrorTitle => 'تعذر تحميل سجل الحضور';
+
+  @override
+  String get hrDetailTitleWide => 'سجل الحضور والانصراف التفصيلي';
+
+  @override
+  String get hrDetailTitleNarrow => 'سجل حضور المندوب';
+
+  @override
+  String get hrDetailAdminEditsLog => 'سجل التعديلات الإدارية';
+
+  @override
+  String get hrDetailExportCsvTooltip => 'تصدير التقرير الشهري (CSV)';
+
+  @override
+  String get hrDetailAttendanceEdits => 'سجل تعديلات الحضور';
+
+  @override
+  String get hrDetailExportMonthly => 'تصدير التقرير الشهري';
+
+  @override
+  String get hrDetailCallDelegate => 'اتصال هاتفي بالمندوب';
+
+  @override
+  String get hrDetailWhatsApp => 'مراسلة عبر واتساب';
+
+  @override
+  String get hrDetailRoleDelegatePromoter => 'مندوب / مروج';
+
+  @override
+  String get hrDetailKpiPresentDays => 'أيام الحضور';
+
+  @override
+  String hrDetailDaysCount(int count) {
+    return '$count يوم';
+  }
+
+  @override
+  String get hrDetailKpiThisMonth => 'خلال هذا الشهر';
+
+  @override
+  String get hrDetailKpiCheckOuts => 'مرات الانصراف';
+
+  @override
+  String hrDetailTimesCount(int count) {
+    return '$count مرة';
+  }
+
+  @override
+  String get hrDetailKpiCompletedSessions => 'جلسات مكتملة';
+
+  @override
+  String get hrDetailKpiTotalHours => 'إجمالي الساعات';
+
+  @override
+  String get hrDetailKpiActualWork => 'وقت العمل الفعلي';
+
+  @override
+  String get hrDetailKpiAvgHours => 'متوسط الساعات';
+
+  @override
+  String get hrDetailKpiPerWorkDay => 'لكل يوم عمل';
+
+  @override
+  String get hrDetailKpiVisitedBranches => 'الفروع المزارة';
+
+  @override
+  String hrDetailBranchesCount(int count) {
+    return '$count فرع';
+  }
+
+  @override
+  String get hrDetailNoBranches => 'لا فروع';
+
+  @override
+  String hrDetailVisitedBranchesCount(int count) {
+    return 'الفروع المزارة ($count)';
+  }
+
+  @override
+  String hrDetailAllBranchesCount(int count) {
+    return 'جميع الفروع ($count)';
+  }
+
+  @override
+  String hrDetailNoRecordsForMonth(String month) {
+    return 'لا توجد سجلات حضور مسجلة لهذا المندوب في شهر $month';
+  }
+
+  @override
+  String get hrDetailNoRecordsHint =>
+      'يمكنك التنقل للأشهر السابقة أو التالية باستخدام أزرار التنقل أعلاه.';
+
+  @override
+  String get hrDetailEditSessionTime => 'تعديل توقيت الجلسة';
+
+  @override
+  String get hrDetailViewSessionDetails => 'عرض تفاصيل الجلسة';
+
+  @override
+  String get hrDetailCheckOutAuto => 'الانصراف (تلقائي)';
+
+  @override
+  String get hrDetailWorkDuration => 'مدة العمل';
+
+  @override
+  String get hrDetailColDateDay => 'التاريخ واليوم';
+
+  @override
+  String get hrDetailColStatus => 'الحالة';
+
+  @override
+  String get hrDetailColActions => 'الإجراءات';
+
+  @override
+  String get hrDetailAutoClosedTooltip =>
+      'تم إغلاق الانصراف تلقائياً بعد مرور 11.5 ساعة على بداية الوردية لعدم تسجيل الانصراف يدوياً';
+
+  @override
+  String get hrDetailAutoBadge => 'تلقائي (11.5 س)';
+
+  @override
+  String get hrDetailStatusMissingZero => 'انصراف غير مسجل (صفر ساعات)';
+
+  @override
+  String get hrDetailStatusCheckedOut => 'مكتمل الانصراف';
+
+  @override
+  String get hrDetailStatusIncompleteNoCheckOut => 'غير مكتمل - لم يسجل انصراف';
+
+  @override
+  String get hrDetailAdjustedByAdmin => 'مُعدّل إدارياً';
+
+  @override
+  String get hrDetailReasonForgot => 'نسيان تسجيل الانصراف من قِبل المندوب';
+
+  @override
+  String get hrDetailReasonPhone => 'عطل في هاتف المندوب أو نفاد البطارية';
+
+  @override
+  String get hrDetailReasonTech => 'مشكلة تقنية في تطبيق المندوب أو الاتصال';
+
+  @override
+  String get hrDetailReasonDirective =>
+      'توجيه إداري بتمديد أو تعديل فترة العمل';
+
+  @override
+  String get hrDetailReasonPriorPermission =>
+      'إذن مسبق وموافق عليه من المشرف الميداني';
+
+  @override
+  String get hrDetailReasonCorrection =>
+      'تصحيح توقيت الحضور (حضور مبكر/متأخر معتمد)';
+
+  @override
+  String get hrDetailReasonOther => 'أخرى (يرجى التوضيح في الملاحظات الإدارية)';
+
+  @override
+  String get hrDetailAm => 'ص';
+
+  @override
+  String get hrDetailPm => 'م';
+
+  @override
+  String get hrDetailNoTimeChange => 'لم تقم بتغيير وقت الحضور أو الانصراف.';
+
+  @override
+  String get hrDetailNotesRequiredForOther =>
+      'يرجى كتابة الملاحظات الإدارية عند اختيار سبب أخرى.';
+
+  @override
+  String hrDetailSaveError(String error) {
+    return 'حدث خطأ أثناء حفظ التعديل: $error';
+  }
+
+  @override
+  String get hrDetailNoDurationChange => 'بدون تغيير في المدة';
+
+  @override
+  String get hrDetailEditDialogTitle => 'تعديل توقيت جلسة الحضور';
+
+  @override
+  String get hrDetailBranchPrefix => 'الفرع: ';
+
+  @override
+  String get hrDetailSetTimes => 'ضبط الأوقات';
+
+  @override
+  String get hrDetailWithoutCheckOut => 'بدون انصراف';
+
+  @override
+  String get hrDetailCheckInTime => 'وقت الحضور';
+
+  @override
+  String get hrDetailCheckOutTime => 'وقت الانصراف';
+
+  @override
+  String get hrDetailTapToEdit => 'انقر للتعديل';
+
+  @override
+  String get hrDetailEnableFromSwitch => 'تفعيل من المفتاح';
+
+  @override
+  String get hrDetailCheckOutBeforeCheckIn =>
+      'تنبيه: وقت الانصراف يجب أن يكون بعد وقت الحضور!';
+
+  @override
+  String get hrDetailNewDuration => 'المدة الجديدة: ';
+
+  @override
+  String hrDetailDiffFromPrevious(String diff, String previous) {
+    return 'الفارق عن السابق: $diff (سابقاً: $previous)';
+  }
+
+  @override
+  String get hrDetailReasonLabel => 'سبب التعديل الإداري (إلزامي للتدقيق):';
+
+  @override
+  String get hrDetailSelectReason => 'تحديد سبب التعديل';
+
+  @override
+  String get hrDetailNotesLabel => 'ملاحظات إضافية (اختياري):';
+
+  @override
+  String get hrDetailNotesHint =>
+      'أدخل أي تفاصيل إدارية توضيحية لتسجيلها في ملف التدقيق...';
+
+  @override
+  String get hrDetailSaving => 'جارٍ الحفظ...';
+
+  @override
+  String get hrDetailSaveEdit => 'حفظ التعديل';
+
+  @override
+  String get hrDetailNoCheckOutRecorded => 'لم يتم تسجيل انصراف';
+
+  @override
+  String get hrDetailSessionDetailsTitle => 'تفاصيل جلسة الحضور';
+
+  @override
+  String get hrDetailAutoClosedTitle =>
+      'تم إغلاق الانصراف تلقائياً (نظام الـ 11.5 ساعة)';
+
+  @override
+  String get hrDetailAutoClosedBody =>
+      'تم إغلاق الجلسة تلقائياً لاكتمال مدة الوردية (11.5 ساعة) دون تسجيل انصراف يدوي من المندوب.';
+
+  @override
+  String get hrDetailAdjustedTitle => 'تم تعديل هذه الجلسة إدارياً';
+
+  @override
+  String hrDetailAdjustedBy(String name) {
+    return 'المسؤول: $name';
+  }
+
+  @override
+  String get hrDetailHrManagement => 'إدارة الموارد البشرية';
+
+  @override
+  String hrDetailAdjustReason(String reason) {
+    return 'السبب: $reason';
+  }
+
+  @override
+  String hrDetailAdjustDate(String date) {
+    return 'تاريخ التعديل: $date';
+  }
+
+  @override
+  String get hrDetailExactCheckInTime => 'وقت الحضور الدقيق';
+
+  @override
+  String get hrDetailCheckInCoords => 'إحداثيات الحضور';
+
+  @override
+  String get hrDetailCheckInDevice => 'جهاز الحضور';
+
+  @override
+  String get hrDetailExactCheckOutTime => 'وقت الانصراف الدقيق';
+
+  @override
+  String get hrDetailCheckOutCoords => 'إحداثيات الانصراف';
+
+  @override
+  String get hrDetailCheckOutDevice => 'جهاز الانصراف';
+
+  @override
+  String get hrDetailTotalWorkDuration => 'إجمالي مدة العمل';
+
+  @override
+  String get hrDetailDistanceFromBranch => 'المسافة من الفرع';
+
+  @override
+  String hrDetailDistanceMetersValue(int meters, String zone) {
+    return '$meters متر ($zone)';
+  }
+
+  @override
+  String get hrDetailInsideGeofence => 'داخل النطاق الجغرافي';
+
+  @override
+  String get hrDetailOutsideGeofence => 'خارج النطاق الجغرافي';
+
+  @override
+  String get hrDetailEditTime => 'تعديل التوقيت';
+
+  @override
+  String get hrLeaveBalanceSheetTitle => 'إدارة رصيد الإجازات السنوية للمناديب';
+
+  @override
+  String get hrLeaveBalanceSheetSubtitle =>
+      'تفعيل أو إيقاف رصيد الإجازات السنوية (21 يوم) للمناديب الجدد وفترة التجربة';
+
+  @override
+  String get hrLeaveNoDelegates => 'لا يوجد مناديب مسجلين في الشركة';
+
+  @override
+  String hrLeaveAnnualEnabled(int days) {
+    return 'رصيد سنوي مفعّل ($days يوم)';
+  }
+
+  @override
+  String get hrLeaveWeeklyOnly => 'إجازات أسبوعية فقط (فترة تجربة)';
+
+  @override
+  String hrLeaveSaveFailed(String error) {
+    return 'فشل حفظ التعديل: $error';
+  }
+
+  @override
+  String get hrLeaveManageBalances => 'إدارة الأرصدة';
+
+  @override
+  String get hrLeaveManageTooltip => 'إدارة إجازات وأرصدة المناديب';
+
+  @override
+  String get hrLeaveTitle => 'الإجازات';
+
+  @override
+  String get hrLeaveRecord => 'تسجيل';
+
+  @override
+  String get hrLeaveKpiTotal => 'إجمالي الطلبات';
+
+  @override
+  String get hrLeaveKpiTotalSub => 'طلبات مسجلة';
+
+  @override
+  String get hrLeaveKpiPendingSub => 'تحتاج إجراء من الإدارة';
+
+  @override
+  String get hrLeaveKpiApproved => 'الإجازات المعتمدة';
+
+  @override
+  String get hrLeaveKpiApprovedSub => 'إجازات مقبولة';
+
+  @override
+  String get hrLeaveKpiRejected => 'الطلبات المرفوضة';
+
+  @override
+  String get hrLeaveKpiRejectedSub => 'تم رفض الإجازة';
+
+  @override
+  String get hrLeaveSearchHint => 'بحث باسم المندوب أو رقم الهاتف أو العذر...';
+
+  @override
+  String hrLeaveTabPending(int count) {
+    return 'قيد المراجعة ($count)';
+  }
+
+  @override
+  String hrLeaveTabApproved(int count) {
+    return 'المعتمدة ($count)';
+  }
+
+  @override
+  String hrLeaveTabRejected(int count) {
+    return 'المرفوضة ($count)';
+  }
+
+  @override
+  String hrLeaveTabAll(int count) {
+    return 'الكل ($count)';
+  }
+
+  @override
+  String get hrLeaveRecordLeave => 'تسجيل إجازة';
+
+  @override
+  String get hrLeaveNoSearchResults => 'لا توجد نتائج مطابقة لبحثك';
+
+  @override
+  String get hrLeaveEmptyTab => 'لا توجد طلبات إجازات في هذا التبويب';
+
+  @override
+  String hrLeaveTimeRange(String date, String from, String to) {
+    return '$date ($from إلى $to)';
+  }
+
+  @override
+  String hrLeaveDateHours(String date, String hours) {
+    return '$date ($hours ساعة)';
+  }
+
+  @override
+  String hrLeaveDateRange(String from, String to) {
+    return '$from إلى $to';
+  }
+
+  @override
+  String get hrLeaveStatusApproved => 'معتمد';
+
+  @override
+  String get hrLeaveExcuseAbsence => 'عذر غياب';
+
+  @override
+  String hrLeaveHours(String hours) {
+    return '$hours ساعة';
+  }
+
+  @override
+  String hrLeaveDays(int days) {
+    return '$days يوم';
+  }
+
+  @override
+  String hrLeaveReasonLine(String reason) {
+    return 'السبب: $reason';
+  }
+
+  @override
+  String hrLeaveRejectReasonLine(String reason) {
+    return 'سبب الرفض: $reason';
+  }
+
+  @override
+  String get hrLeaveViewAttachment => 'معاينة المرفق (تقرير / مستند)';
+
+  @override
+  String get hrLeaveApprove => 'اعتماد الإجازة';
+
+  @override
+  String get hrLeaveCreateTitle => 'تسجيل إجازة / عذر غياب جديد';
+
+  @override
+  String get hrLeaveDelegateLabel => 'المندوب:';
+
+  @override
+  String get hrLeaveTypeLabel => 'نوع الطلب:';
+
+  @override
+  String get hrLeavePeriodDays => 'الفترة بالأيام:';
+
+  @override
+  String hrLeaveDurationDay(int days) {
+    return 'المدة: $days يوم';
+  }
+
+  @override
+  String hrLeaveDurationDays(int days) {
+    return 'المدة: $days أيام';
+  }
+
+  @override
+  String get hrLeaveFromDate => 'من تاريخ';
+
+  @override
+  String get hrLeaveToDate => 'إلى تاريخ';
+
+  @override
+  String get hrLeaveReasonLabel => 'سبب الطلب:';
+
+  @override
+  String get hrLeaveReasonHint => 'اكتب السبب باختصار...';
+
+  @override
+  String get hrLeaveRecordedApproved => 'تم تسجيل واعتماد الإجازة بنجاح';
+
+  @override
+  String get hrLeaveSaveApprove => 'حفظ واعتماد';
+
+  @override
+  String hrLeaveOverlapBlocked(String label, String from, String to) {
+    return 'لا يمكن الاعتماد: توجد $label معتمدة لنفس المندوب من $from إلى $to.';
+  }
+
+  @override
+  String get hrLeaveOverlapTitle => 'يوجد طلب آخر على نفس الأيام';
+
+  @override
+  String hrLeaveOverlapPending(String label, String from, String to) {
+    return 'يوجد طلب $label قيد المراجعة لنفس المندوب من $from إلى $to. هل تريد الاعتماد على أي حال؟';
+  }
+
+  @override
+  String hrLeaveApprovedSnack(String name) {
+    return 'تم اعتماد طلب الإجازة لـ \"$name\" بنجاح';
+  }
+
+  @override
+  String hrLeaveApproveFailed(String error) {
+    return 'فشل في اعتماد الإجازة: $error';
+  }
+
+  @override
+  String get hrLeaveRejectTitle => 'رفض طلب الإجازة / العذر';
+
+  @override
+  String hrLeaveRejectConfirm(String name) {
+    return 'هل أنت متأكد من رفض طلب \"$name\"؟';
+  }
+
+  @override
+  String hrLeaveRejectedSnack(String name) {
+    return 'تم رفض طلب إجازة \"$name\"';
+  }
+
+  @override
+  String hrLeaveRejectFailed(String error) {
+    return 'فشل في رفض الطلب: $error';
+  }
+
+  @override
+  String get hrLeaveAttachmentTitle => 'مرفق الطلب';
+
+  @override
+  String get hrLeaveAttachmentLoadFailed => 'فشل في تحميل صورة المرفق';
+
+  @override
+  String get hrLeaveAdjNoChange => 'بدون تغيير';
+
+  @override
+  String hrLeaveAdjDiffHm(String sign, int hours, int minutes) {
+    return '$sign$hours س و$minutes د';
+  }
+
+  @override
+  String hrLeaveAdjDiffH(String sign, int hours) {
+    return '$sign$hours ساعة';
+  }
+
+  @override
+  String hrLeaveAdjDiffM(String sign, int minutes) {
+    return '$sign$minutes دقيقة';
+  }
+
+  @override
+  String get hrLeaveAdjErrPermission => 'ليس لديك صلاحية لعرض سجل التعديلات.';
+
+  @override
+  String get hrLeaveAdjErrNetwork =>
+      'تعذر الاتصال بالخادم. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.';
+
+  @override
+  String get hrLeaveAdjErrGeneric =>
+      'حدث خطأ أثناء تحميل سجل التعديلات. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get hrLeaveAdjNoExport => 'لا توجد سجلات تعديل لتصديرها';
+
+  @override
+  String hrLeaveAdjCsvFileName(String date) {
+    return 'سجل_تعديلات_الحضور_والانصراف_$date.csv';
+  }
+
+  @override
+  String get hrLeaveAdjCsvTitle =>
+      'سجل التعديلات الإدارية على الحضور والانصراف';
+
+  @override
+  String get hrLeaveAdjCsvCompany => 'الشركة:';
+
+  @override
+  String get hrLeaveAdjCsvExportDate => 'تاريخ التصدير:';
+
+  @override
+  String get hrLeaveAdjCsvTotal => 'إجمالي السجلات المصدرة:';
+
+  @override
+  String get hrLeaveAdjCsvHeader =>
+      'التاريخ,اسم المندوب,الهاتف,الفرع,الحضور الأصلي,الحضور المعدل,الانصراف الأصلي,الانصراف المعدل,فارق الساعات,سبب التعديل,الملاحظات,المسؤول المنفذ,توقيت التعديل';
+
+  @override
+  String get hrLeaveAdjNotRecorded => 'لم يسجل';
+
+  @override
+  String hrLeaveAdjExported(String fileName) {
+    return 'تم تصدير $fileName بنجاح';
+  }
+
+  @override
+  String get hrLeaveAdjTitle => 'سجل تعديلات الحضور والانصراف';
+
+  @override
+  String get hrLeaveAdjSubtitleFallback => 'إدارة الرقابة الإدارية والامتثال';
+
+  @override
+  String get hrLeaveAdjLoadFailed => 'تعذر تحميل سجل التعديلات';
+
+  @override
+  String get hrLeaveAdjKpiTotal => 'إجمالي التعديلات';
+
+  @override
+  String hrLeaveAdjKpiTotalValue(int count) {
+    return '$count واقعة';
+  }
+
+  @override
+  String get hrLeaveAdjKpiTotalSub => 'مسجلة في النظام';
+
+  @override
+  String get hrLeaveAdjKpiMonth => 'تعديلات هذا الشهر';
+
+  @override
+  String hrLeaveAdjKpiMonthValue(int count) {
+    return '$count تعديل';
+  }
+
+  @override
+  String get hrLeaveAdjKpiToday => 'تعديلات اليوم';
+
+  @override
+  String hrLeaveAdjKpiTodayValue(int count) {
+    return '$count اليوم';
+  }
+
+  @override
+  String get hrLeaveAdjKpiDelegates => 'المناديب المعدل لهم';
+
+  @override
+  String hrLeaveAdjKpiDelegatesValue(int count) {
+    return '$count مندوب';
+  }
+
+  @override
+  String get hrLeaveAdjKpiDelegatesSub => 'مستفيد من التعديل';
+
+  @override
+  String get hrLeaveAdjPeriodWeek => 'الأسبوع';
+
+  @override
+  String get hrLeaveAdjPeriodMonth => 'الشهر';
+
+  @override
+  String get hrLeaveAdjSearchHint => 'بحث باسم المندوب أو الهاتف...';
+
+  @override
+  String get hrLeaveAdjClearSearch => 'مسح البحث';
+
+  @override
+  String hrLeaveAdjDelegateChip(String name) {
+    return 'المندوب: $name';
+  }
+
+  @override
+  String get hrLeaveAdjSelectedDelegate => 'مندوب محدد';
+
+  @override
+  String get hrLeaveAdjShowAllDelegates => 'عرض كل المناديب';
+
+  @override
+  String get hrLeaveAdjAllReasons => 'جميع الأسباب';
+
+  @override
+  String get hrLeaveAdjFilterByReason => 'تصفية حسب السبب';
+
+  @override
+  String hrLeaveAdjCount(int count) {
+    return 'عدد: $count';
+  }
+
+  @override
+  String get hrLeaveAdjExportCsv => 'تصدير ملف CSV';
+
+  @override
+  String get hrLeaveAdjColDelegateBranch => 'المندوب والفرع';
+
+  @override
+  String get hrLeaveAdjColSessionDate => 'تاريخ الجلسة';
+
+  @override
+  String get hrLeaveAdjCheckInTime => 'وقت الحضور';
+
+  @override
+  String get hrLeaveAdjCheckOutTime => 'وقت الانصراف';
+
+  @override
+  String get hrLeaveAdjColHoursDiff => 'فارق الساعات';
+
+  @override
+  String get hrLeaveAdjReason => 'سبب التعديل';
+
+  @override
+  String get hrLeaveAdjPerformedBy => 'المسؤول المنفذ';
+
+  @override
+  String get hrLeaveAdjViewDetails => 'عرض تفاصيل التعديل كاملة';
+
+  @override
+  String get hrLeaveAdjNewCheckIn => 'حضور معدل';
+
+  @override
+  String get hrLeaveAdjNewCheckOut => 'انصراف معدل';
+
+  @override
+  String get hrLeaveAdjEmptyTitle => 'لا توجد تعديلات إدارية مسجلة';
+
+  @override
+  String get hrLeaveAdjEmptyBody =>
+      'جميع جلسات الحضور والانصراف مسجلة تلقائياً بدون تعديل يدوي، أو لا توجد نتائج تطابق الفلاتر المحددة.';
+
+  @override
+  String get hrLeaveAdjDetailsTitle => 'تفاصيل التعديل الإداري';
+
+  @override
+  String get hrLeaveAdjSessionDate => 'تاريخ جلسة الحضور';
+
+  @override
+  String hrLeaveAdjOrigToNew(String original, String updated) {
+    return 'الأصلي: $original ➔ الجديد: $updated';
+  }
+
+  @override
+  String get hrLeaveAdjWorkDiff => 'فارق مدة العمل';
+
+  @override
+  String get hrLeaveAdjNotes => 'ملاحظات إدارية';
+
+  @override
+  String get hrLeaveAdjRecordedAt => 'توقيت تسجيل الواقعة';
+
+  @override
+  String hrPayLoadError(String error) {
+    return 'حدث خطأ في احتساب مسير الرواتب: $error';
+  }
+
+  @override
+  String get hrPayCsvHeader =>
+      'اسم المندوب,رقم الهاتف,المسمى الوظيفي,أيام الحضور,أيام الإجازات المدفوعة,إجازات غير مدفوعة,أيام الغياب,ساعات العمل الفعلية,الساعات المستهدفة,الراتب الأساسي (ج.م),أجر الساعة (ج.م),الاستحقاق الفعلي (ج.م),استقطاع الغياب/العجز (ج.م),خصومات الجزاءات (ج.م),صافي الصرف المستحق (ج.م)';
+
+  @override
+  String get hrPayPositionDelegatePromoter => 'مندوب / مروج';
+
+  @override
+  String hrPayExportShareText(String company, String month) {
+    return 'كشف مسير الرواتب لشركة $company ($month)';
+  }
+
+  @override
+  String get hrPayExportSuccess => 'تم تصدير كشف مسير الرواتب بنجاح';
+
+  @override
+  String hrPayExportFailed(String error) {
+    return 'فشل في تصدير مسير الرواتب: $error';
+  }
+
+  @override
+  String get hrPayPolicySaved =>
+      'تم حفظ وتطبيق سياسة الرواتب بنجاح على كافة المناديب';
+
+  @override
+  String hrPayPolicySaveFailed(String error) {
+    return 'فشل في حفظ سياسة الرواتب: $error';
+  }
+
+  @override
+  String hrPayDelegateSalaryUpdated(String name) {
+    return 'تم تحديث إعدادات الراتب للمندوب $name بنجاح';
+  }
+
+  @override
+  String hrPaySalarySaveFailed(String error) {
+    return 'فشل في حفظ تعديلات الراتب: $error';
+  }
+
+  @override
+  String get hrPayTitle => 'مسيرات الرواتب الشهرية';
+
+  @override
+  String get hrPayPolicyTooltip => 'قواعد وسياسة الرواتب للشركة';
+
+  @override
+  String get hrPayExportTooltip => 'تصدير مسير الرواتب إلى Excel';
+
+  @override
+  String get hrPayRecalculateTooltip => 'إعادة الاحتساب والتحديث';
+
+  @override
+  String get hrPayRulesButton => 'قواعد الرواتب';
+
+  @override
+  String get hrPayExportExcel => 'تصدير Excel';
+
+  @override
+  String get hrPayTotalPayroll => 'إجمالي الرواتب';
+
+  @override
+  String hrPayWorkedHoursSubtitle(int hours, int minutes) {
+    return '$hours س و$minutes د عمل';
+  }
+
+  @override
+  String get hrPayPenaltyDeductions => 'خصومات الجزاءات';
+
+  @override
+  String hrPayAbsenceDeductionSubtitle(String amount) {
+    return 'استقطاع غياب: $amount';
+  }
+
+  @override
+  String get hrPayNetPayable => 'صافي المستحق للصرف';
+
+  @override
+  String hrPayForDelegatesCount(int count) {
+    return 'لـ $count مندوب ومروج';
+  }
+
+  @override
+  String get hrPaySearchHintEllipsis => 'بحث باسم المندوب أو رقم الهاتف...';
+
+  @override
+  String get hrPaySearchHint => 'بحث باسم المندوب أو رقم الهاتف';
+
+  @override
+  String get hrPayColLeaves => 'الإجازات';
+
+  @override
+  String get hrPayColAbsence => 'الغياب';
+
+  @override
+  String get hrPayColWorkHours => 'ساعات العمل';
+
+  @override
+  String get hrPayColBaseHourly => 'الأساسي / الساعة';
+
+  @override
+  String get hrPayColEarned => 'الاستحقاق';
+
+  @override
+  String get hrPayColTotalDeductions => 'إجمالي الخصومات';
+
+  @override
+  String get hrPayColNetPayout => 'صافي الصرف';
+
+  @override
+  String get hrPayColAction => 'إجراء';
+
+  @override
+  String hrPayDaysCount(int count) {
+    return '$count يوم';
+  }
+
+  @override
+  String hrPayOfTargetHours(String hours) {
+    return 'من $hours س مطلوب';
+  }
+
+  @override
+  String hrPayHourlyRateValue(String rate) {
+    return '$rate ج.م/س';
+  }
+
+  @override
+  String hrPayAbsenceShort(String amount) {
+    return 'غياب: $amount';
+  }
+
+  @override
+  String hrPayPenaltyShort(String amount) {
+    return ' | جزاء: $amount';
+  }
+
+  @override
+  String hrPayPenaltiesShort(String amount) {
+    return ' | جزاءات: $amount';
+  }
+
+  @override
+  String get hrPayEditDelegateSalaryTooltip => 'تعديل راتب وساعات المندوب';
+
+  @override
+  String get hrPayColBase => 'الأساسي';
+
+  @override
+  String get hrPayColDeductions => 'الخصومات';
+
+  @override
+  String get hrPayColNet => 'الصافي';
+
+  @override
+  String get hrPayClearSearch => 'مسح البحث';
+
+  @override
+  String get hrPayDelegatesCount => 'عدد المناديب';
+
+  @override
+  String get hrPayTotalEarned => 'إجمالي الاستحقاق';
+
+  @override
+  String get hrPayActions => 'الإجراءات';
+
+  @override
+  String get hrPayEditSalary => 'تعديل الراتب';
+
+  @override
+  String get hrPayViewDetails => 'عرض التفاصيل';
+
+  @override
+  String get hrPayNoDataForMonth => 'لا توجد بيانات رواتب لهذا الشهر.';
+
+  @override
+  String get hrPayNoSearchResults => 'لا توجد نتائج مطابقة للبحث.';
+
+  @override
+  String get hrPayDateMonth => 'التاريخ / الشهر';
+
+  @override
+  String get hrPayCurrentShort => 'الحالي';
+
+  @override
+  String get hrPayPickMonthTooltip => 'اضغط لاختيار شهر آخر';
+
+  @override
+  String get hrPayPolicyTitle => 'قواعد وسياسة الرواتب';
+
+  @override
+  String get hrPayPolicySubtitle =>
+      'ضبط معايير الورديات واحتساب الساعات للشركة';
+
+  @override
+  String get hrPayCalcMethodLabel => 'طريقة احتساب مسير الرواتب:';
+
+  @override
+  String get hrPayModeMonthlyLabel =>
+      'راتب شهري أساسي مع استقطاع الغياب ونقص الساعات';
+
+  @override
+  String get hrPayModeMonthlyDesc =>
+      'يُحدد راتب أساسي ثابت، ويُخصم منه ما يعادل ساعات الغياب أو العجز عن ساعات الوردية المحددة لكل موظف';
+
+  @override
+  String get hrPayModeHourlyOption =>
+      'احتساب بالساعات المنجزة (ساعات العمل × أجر الساعة)';
+
+  @override
+  String get hrPayModeHourlyLabel =>
+      'احتساب ديناميكي بالساعات المنجزة (ساعات العمل × أجر الساعة)';
+
+  @override
+  String get hrPayModeHourlyDesc =>
+      'يتقاضى المندوب أجراً مباشراً عن كل ساعة عمل منجزة + الإجازات الرسمية المعتمدة';
+
+  @override
+  String get hrPayModeMonthlyShort => 'شهري مع استقطاع';
+
+  @override
+  String get hrPayModeHourlyShort => 'بالساعات المنجزة';
+
+  @override
+  String get hrPayDailyShiftHours => 'ساعات الوردية اليومية';
+
+  @override
+  String get hrPayHoursSuffix => 'ساعات';
+
+  @override
+  String get hrPayMonthlyWorkingDays => 'أيام العمل الرسمية بالشهر';
+
+  @override
+  String get hrPayDaysSuffix => 'أيام';
+
+  @override
+  String get hrPayDefaultBaseSalary => 'الراتب الأساسي الافتراضي';
+
+  @override
+  String get hrPayCurrencySuffix => 'ج.م';
+
+  @override
+  String get hrPayCustomHourlyRateOptional => 'أجر الساعة المخصص (اختياري)';
+
+  @override
+  String get hrPayPerHourSuffix => 'ج.م/س';
+
+  @override
+  String get hrPayEffectiveHourlyRateLabel => 'أجر الساعة الفعلي المعتمد:';
+
+  @override
+  String hrPayRatePerHour(String rate) {
+    return '$rate ج.م / ساعة';
+  }
+
+  @override
+  String hrPayFullShiftWage(String hours) {
+    return 'أجر الوردية الكاملة ($hours ساعات):';
+  }
+
+  @override
+  String hrPayRatePerDay(String rate) {
+    return '$rate ج.م / يوم';
+  }
+
+  @override
+  String get hrPayMonthlyTargetHoursLabel => 'الساعات المستهدفة للشهر:';
+
+  @override
+  String hrPayWorkHoursValue(String hours) {
+    return '$hours ساعة عمل';
+  }
+
+  @override
+  String get hrPayDelegateSalaryTitle =>
+      'تعديل معايير الراتب وساعات الوردية الخاصة بالمندوب';
+
+  @override
+  String get hrPayDelegateBaseSalary => 'الراتب الأساسي للمندوب';
+
+  @override
+  String get hrPayCustomHourlyRate => 'أجر الساعة المخصص';
+
+  @override
+  String get hrPayDelegateModeLabel => 'نمط الاحتساب الخاص بهذا المندوب:';
+
+  @override
+  String get hrPayResultingHourlyRate => 'أجر الساعة الناتج:';
+
+  @override
+  String hrPayRatePerHourCompact(String rate) {
+    return '$rate ج.م/ساعة';
+  }
+
+  @override
+  String get hrPayClose => 'غلق';
+
+  @override
+  String get hrPayCalcRuleSection => 'قاعدة الاحتساب وساعات الوردية';
+
+  @override
+  String get hrPayCalcMethodShort => 'طريقة الاحتساب:';
+
+  @override
+  String get hrPayDailyShiftHoursColon => 'ساعات الوردية اليومية:';
+
+  @override
+  String hrPayHoursPerDay(String hours) {
+    return '$hours ساعات / يوم';
+  }
+
+  @override
+  String get hrPayMonthlyBaseSalaryColon => 'الراتب الأساسي الشهري:';
+
+  @override
+  String get hrPayApprovedHourlyRateColon => 'أجر الساعة المعتمد:';
+
+  @override
+  String get hrPayFullDayWageColon => 'أجر يوم العمل الكامل:';
+
+  @override
+  String get hrPayAttendanceSection => 'تفاصيل الحضور وساعات العمل للشهر';
+
+  @override
+  String get hrPayElapsedWorkingDays => 'أيام العمل المنقضية للشهر:';
+
+  @override
+  String get hrPayActualAttendanceDays => 'أيام الحضور الفعلي:';
+
+  @override
+  String get hrPayPaidLeaveColon => 'إجازات معتمدة (مدفوعة):';
+
+  @override
+  String hrPayDaysWithAmount(int days, String amount) {
+    return '$days يوم ($amount ج.م)';
+  }
+
+  @override
+  String get hrPayUnpaidLeaveColon =>
+      'إجازات غير مدفوعة (مرضية / طارئة / بدون أجر):';
+
+  @override
+  String get hrPayAbsenceDaysColon => 'أيام الغياب:';
+
+  @override
+  String get hrPayPayableDaysColon => 'الأيام المستحقة للصرف:';
+
+  @override
+  String get hrPayTotalWorkHoursColon => 'إجمالي ساعات العمل الفعلية:';
+
+  @override
+  String hrPayHoursWithAmount(String hours, String amount) {
+    return '$hours ($amount ج.م)';
+  }
+
+  @override
+  String hrPayAbsenceDeductionDetail(
+    String unpaidPart,
+    int days,
+    String rate,
+    String amount,
+  ) {
+    return 'استقطاع أيام الغياب$unpaidPart ($days يوم × $rate ج.م): $amount';
+  }
+
+  @override
+  String get hrPayAndUnpaidLeave => ' والإجازات غير المدفوعة';
+
+  @override
+  String hrPayPenaltiesSection(int count) {
+    return 'الجزاءات والخصومات ($count)';
+  }
+
+  @override
+  String get hrPayNoPenalties =>
+      'لا توجد أي جزاءات مسجلة على المندوب في هذا الشهر';
+
+  @override
+  String get hrPayPenaltyFallback => 'مخالفة جزاء';
+
+  @override
+  String hrPayPayableForDays(int days) {
+    return 'مستحق عن $days يوم عمل (بعد الخصومات والجزاءات)';
+  }
+
+  @override
+  String hrPayHoursMinutes(int hours, int minutes) {
+    return '$hours س و$minutes د';
+  }
+
+  @override
+  String get hrShellOverviewSubtitle => 'حضور اليوم والسلاسل';
+
+  @override
+  String get hrShellProfileSubtitle => 'بيانات الحساب';
+
+  @override
+  String get hrShellSubscriptionsTitle => 'طلبات اشتراك واعتماد المناديب';
+
+  @override
+  String get hrShellSubscriptionsSubtitle =>
+      'اعتماد طلبات تسجيل المناديب واشتراكاتهم';
+
+  @override
+  String get hrShellSectionStaff => 'الكوادر والاشتراكات';
+
+  @override
+  String get hrShellRenewalTitle => 'تجديد المناديب';
+
+  @override
+  String get hrShellRenewalSubtitle => 'تجديد اشتراك مناديب الشركة';
+
+  @override
+  String get hrShellAttendanceTitle => 'سجل الحضور والانصراف';
+
+  @override
+  String get hrShellAttendanceWebTitle => 'الحضور والانصراف';
+
+  @override
+  String get hrShellAttendanceSubtitle => 'متابعة حضور وانصراف مناديب الشركة';
+
+  @override
+  String get hrShellSectionField => 'الحضور والميدان';
+
+  @override
+  String get hrShellDelegatesTitle => 'مناديب الشركة';
+
+  @override
+  String get hrShellDelegatesSubtitle => 'دليل مناديب الشركة';
+
+  @override
+  String get hrShellLiveMap => 'الخريطة الحية';
+
+  @override
+  String get hrShellTrackingSubtitle => 'المواقع الميدانية اللحظية';
+
+  @override
+  String get hrShellPhotosTitle => 'الصور والزيارات الميدانية';
+
+  @override
+  String get hrShellPhotosSubtitle => 'صور الزيارات وأذونات التصوير';
+
+  @override
+  String get hrShellAdjustmentsTitle => 'سجل تعديلات الحضور والانصراف';
+
+  @override
+  String get hrShellAdjustmentsWebTitle => 'تعديلات الحضور';
+
+  @override
+  String get hrShellAdjustmentsSubtitle => 'التعديلات اليدوية على البصمات';
+
+  @override
+  String get hrShellLeavesTitle => 'طلبات الإجازات والأعذار';
+
+  @override
+  String get hrShellLeavesWebTitle => 'طلبات الإجازات';
+
+  @override
+  String get hrShellLeavesSubtitle => 'اعتماد الإجازات والأعذار';
+
+  @override
+  String get hrShellSectionRequests => 'الطلبات والماليات';
+
+  @override
+  String get hrShellPayrollTitle => 'مسير الرواتب والعمولات';
+
+  @override
+  String get hrShellPayrollWebTitle => 'الرواتب';
+
+  @override
+  String get hrShellPayrollSubtitle => 'كشوف الرواتب والبدلات';
+
+  @override
+  String get hrShellFraudTitle => 'تدقيق الأمان ومكافحة الاحتيال';
+
+  @override
+  String get hrShellFraudWebTitle => 'تدقيق الأمان';
+
+  @override
+  String get hrShellFraudSubtitle => 'محاولات التلاعب بالموقع والجهاز';
+
+  @override
+  String get hrShellSectionControl => 'الرقابة والأدوات';
+
+  @override
+  String get hrShellDevicesTitle => 'طلبات فك وربط الأجهزة';
+
+  @override
+  String get hrShellDevicesWebTitle => 'فك الأجهزة';
+
+  @override
+  String get hrShellDevicesSubtitle => 'طلبات تغيير هاتف المندوب';
+
+  @override
+  String get hrShellBranchReportsTitle => 'بلاغات أماكن الفروع';
+
+  @override
+  String get hrShellBranchReportsWebTitle => 'أماكن الفروع';
+
+  @override
+  String get hrShellBranchReportsSubtitle =>
+      'بلاغات المناديب إن مكان الفرع غلط';
+
+  @override
+  String get hrShellTasksSubtitle => 'مهام المناديب ومتابعتها';
+
+  @override
+  String get hrShellPenaltyCatalogTitle => 'لائحة الغرامات والجزاءات';
+
+  @override
+  String get hrShellPenaltyCatalogWebTitle => 'لائحة الغرامات';
+
+  @override
+  String get hrShellPenaltyCatalogSubtitle => 'اللائحة المعتمدة للجزاءات';
+
+  @override
+  String get hrShellPenaltiesTitle => 'نظام الغرامات والمخالفات';
+
+  @override
+  String get hrShellPenaltiesWebTitle => 'نظام الغرامات';
+
+  @override
+  String get hrShellPenaltiesSubtitle => 'إصدار ومتابعة الغرامات';
+
+  @override
+  String get hrShellSettingsSubtitle => 'إعدادات الحساب';
+
+  @override
+  String get hrShellPortalTitle => 'بوابة الموارد البشرية';
+
+  @override
+  String get hrShellNavMap => 'الخريطة';
+
+  @override
+  String get hrShellNavRequests => 'الطلبات';
+
+  @override
+  String get hrShellNavMore => 'المزيد';
+
+  @override
+  String get hrShellRefreshData => 'تحديث البيانات';
+
+  @override
+  String get hrShellTopAttendanceTitle => 'لوحة الحضور والانصراف';
+
+  @override
+  String get hrShellTopTrackingTitle => 'الخريطة الحية والتتبع';
+
+  @override
+  String get hrShellTopDevicesTitle => 'طلبات فك ربط الأجهزة';
+
+  @override
+  String get hrShellTopLeavesTitle => 'الإجازات والاستئذانات';
+
+  @override
+  String get hrShellTopPayrollTitle => 'مسيرات الرواتب الشهرية';
+
+  @override
+  String get hrShellTopFraudTitle => 'الرقابة ومكافحة الاحتيال';
+
+  @override
+  String get hrShellTopPhotosTitle => 'الصور والتغطية الميدانية';
+
+  @override
+  String get hrShellTopDelegatesTitle => 'دليل كوادر ومناديب الشركة';
+
+  @override
+  String hrShellTopAttendanceSubtitle(String company) {
+    return 'متابعة مباشرة ومؤتمتة لحضور وانصراف مناديب $company';
+  }
+
+  @override
+  String get hrShellTopTrackingSubtitle =>
+      'عرض المواقع الميدانية اللحظية ومسارات الزيارات';
+
+  @override
+  String get hrShellTopDevicesSubtitle =>
+      'مراجعة طلبات فك وربط الأجهزة الذكية لضمان الأمان';
+
+  @override
+  String get hrShellTopLeavesSubtitle =>
+      'إدارة وقبول الأعذار والإجازات والغياب الميداني';
+
+  @override
+  String get hrShellTopPayrollSubtitle =>
+      'احتساب ومراجعة الساعات والرواتب الشهرية';
+
+  @override
+  String get hrShellTopFraudSubtitle =>
+      'التدقيق في البصمات الجغرافية واستخدام VPN أو Mock GPS';
+
+  @override
+  String get hrShellTopPhotosSubtitle =>
+      'أرشيف وتدقيق صور الزيارات والأرفف وأذونات التصوير';
+
+  @override
+  String hrShellTopDelegatesSubtitle(String company) {
+    return 'قائمة مناديب ومروجي $company المسجلين بالنظام';
+  }
+
+  @override
+  String get hrShellTopAdjustmentsSubtitle =>
+      'أرشيف وتدقيق كافة التعديلات الإدارية على أوقات الحضور وساعات العمل';
+
+  @override
+  String get hrShellLive => 'مباشر';
+
+  @override
+  String get hrShellLightMode => 'الوضع النهاري';
+
+  @override
+  String get hrShellDarkMode => 'الوضع الليلي';
+
+  @override
+  String get hrShellSideSectionOperations => 'العمليات والميدان';
+
+  @override
+  String get hrShellSidePhotos => 'الصور والميداني';
+
+  @override
+  String get hrShellSideSectionStaff => 'إدارة الكوادر';
+
+  @override
+  String get hrShellSideDevices => 'طلبات فك الأجهزة';
+
+  @override
+  String get hrShellSideSectionFinance => 'الماليات والطلبات';
+
+  @override
+  String get hrShellSideLeaves => 'الإجازات والأعذار';
+
+  @override
+  String get hrShellSidePayroll => 'مسيرات الرواتب';
+
+  @override
+  String get hrShellSideSectionCompliance => 'الرقابة والامتثال';
+
+  @override
+  String get hrShellSideFraud => 'سجل الاحتيال';
+
+  @override
+  String get hrShellCollapseSidebar => 'طي القائمة';
+
+  @override
+  String get hrShellExpandSidebar => 'توسيع القائمة';
+
+  @override
+  String get hrShellHrOfficer => 'مسؤول الموارد البشرية';
+
+  @override
+  String get hrShellMoreTitle => 'المزيد من الأقسام والخدمات';
+
+  @override
+  String get hrShellMoreSubtitle =>
+      'اختر القسم المطلوب للمتابعة وإدارة العمليات';
+
+  @override
+  String get hrShellMorePayrollSubtitle =>
+      'كشوف الحسابات الشهرية والبدلات والسلف والمكافآت';
+
+  @override
+  String get hrShellMoreDevicesSubtitle =>
+      'اعتماد ومراجعة طلبات تغيير الهواتف المقيدة للمناديب';
+
+  @override
+  String get hrShellMoreFraudSubtitle =>
+      'رصد محاولات التلاعب بالموقع الجغرافي والروت والمحاكاة';
+
+  @override
+  String get hrShellMorePhotosSubtitle =>
+      'معرض صور إثبات الحضور والزيارات وتوثيق الفروع';
+
+  @override
+  String get hrShellMoreAdjustmentsSubtitle =>
+      'مراجعة وتدقيق التعديلات اليدوية المعتمدة على البصمات';
+
+  @override
+  String hrShellCloseNamed(String title) {
+    return 'إغلاق $title';
+  }
+
+  @override
+  String get hrShellLoginPortalBadge => 'بوابة الموارد البشرية (HR Portal)';
+
+  @override
+  String get hrShellLoginAppSubtitle => 'تطبيق المندوب وإدارة العمليات';
+
+  @override
+  String get hrShellSelectOrganization => 'اختر المنظمة';
+
+  @override
+  String get hrShellMultipleOrganizations =>
+      'أنت مسجل في أكثر من منظمة. اختر للمتابعة.';
+
+  @override
+  String get hrShellTimeAm => 'ص';
+
+  @override
+  String get hrShellTimePm => 'م';
+
+  @override
+  String get hrShellTodayAttendance => 'حضور اليوم';
+
+  @override
+  String get hrShellFullAttendanceLog => 'كل سجل الحضور';
+
+  @override
+  String get hrShellAttended => 'حضروا';
+
+  @override
+  String hrShellOfTotal(int total) {
+    return 'من $total';
+  }
+
+  @override
+  String get hrShellNotCheckedInYet => 'لم يسجلوا بعد';
+
+  @override
+  String get hrShellAbsent => 'غائبون';
+
+  @override
+  String get hrShellStillCheckedIn => 'لم ينصرف بعد';
+
+  @override
+  String get hrShellCheckedOut => 'انصرف';
+
+  @override
+  String get hrShellFilterByChain => 'فلترة حسب السلسلة';
+
+  @override
+  String get hrShellSearchNameOrCode => 'ابحث بالاسم أو الكود';
+
+  @override
+  String get hrShellClearSearch => 'مسح البحث';
+
+  @override
+  String get hrShellChainAndBranch => 'السلسلة والفرع';
+
+  @override
+  String get hrShellPreviousPage => 'الصفحة السابقة';
+
+  @override
+  String get hrShellNextPage => 'الصفحة التالية';
+
+  @override
+  String hrShellPageRange(int start, int end, int total) {
+    return '$start–$end من $total';
+  }
+
+  @override
+  String get hrShellShowLess => 'عرض أقل';
+
+  @override
+  String hrShellShowAllPresent(int count) {
+    return 'عرض كل الحاضرين ($count)';
+  }
+
+  @override
+  String get hrShellNoCheckInsToday => 'لم يسجّل أحد حضوره اليوم بعد';
+
+  @override
+  String get hrShellViewDelegates => 'عرض المناديب';
+
+  @override
+  String get hrShellTodayAttendanceLoadFailed => 'تعذر تحميل حضور اليوم';
+
+  @override
+  String hrShellErrorCode(String code) {
+    return 'رمز الخطأ: $code';
+  }
+
+  @override
+  String get hrShellNoFilterMatches => 'لا توجد نتائج مطابقة للفلتر أو البحث';
+
+  @override
+  String get hrShellChainsTitle => 'سلاسل مناديبك';
+
+  @override
+  String get hrShellAddChain => 'إضافة سلسلة';
+
+  @override
+  String hrShellPendingRequests(int count) {
+    return 'طلبات قيد المراجعة ($count)';
+  }
+
+  @override
+  String hrShellMoreRequests(int count) {
+    return '+$count طلبات أخرى';
+  }
+
+  @override
+  String get hrShellNoChainsYet => 'لا توجد سلاسل مرتبطة بمناديبك بعد';
+
+  @override
+  String get hrShellAddFirstChain => 'أضف أول سلسلة';
+
+  @override
+  String get hrShellExclusiveBadge => 'ميزة حصرية للشركات';
+
+  @override
+  String get hrShellExclusiveFreeUntil => 'مجاناً حتى 31/12';
+
+  @override
+  String get hrShellExclusiveTitle =>
+      'متابعة مناديبك في كافة السلاسل من مكان واحد';
+
+  @override
+  String get hrShellExclusiveBodyFree =>
+      'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى 31/12 بدون أي رسوم اشتراك.';
+
+  @override
+  String get hrShellExclusiveBody =>
+      'الآن يمكن لشركتك إضافة ومتابعة حضور وانصراف مناديبها المتواجدين في فروع السلاسل التجارية والمنظمات الأخرى، مع تقارير انضباط ميداني موحدة ولحظية.';
+
+  @override
+  String get hrShellHowToLink => 'كيفية الربط';
+
+  @override
+  String get hrShellDutiesGuide => 'دليل المهام والمسؤوليات';
+
+  @override
+  String hrShellChainRequestSent(int count) {
+    return 'تم إرسال طلب ضم $count سلسلة للشركة. بعد الموافقة تظهر فروعها لكل المناديب النشطين المدفوع اشتراكهم.';
+  }
+
+  @override
+  String hrShellAbsentToday(int count) {
+    return 'الغائبون اليوم ($count)';
+  }
+
+  @override
+  String get hrShellCloseNotifications => 'إغلاق الإشعارات';
+
+  @override
+  String get hrShellNoUnreadNotifications => 'لا توجد إشعارات غير مقروءة';
+
+  @override
+  String get hrShellShowOlder => 'عرض الأقدم';
+
+  @override
+  String get hrShellUnread => 'غير مقروء';
+
+  @override
+  String get hrShellOlder => 'أقدم';
+
+  @override
+  String hrShellMinutesAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'منذ $count دقيقة',
+      few: 'منذ $count دقائق',
+      two: 'منذ دقيقتين',
+      one: 'منذ دقيقة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hrShellHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'منذ $count ساعة',
+      few: 'منذ $count ساعات',
+      two: 'منذ ساعتين',
+      one: 'منذ ساعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hrTabsNationalIdCopied => 'تم نسخ الرقم القومي بنجاح';
+
+  @override
+  String get hrTabsPhoneCopied => 'تم نسخ رقم الهاتف بنجاح';
+
+  @override
+  String hrTabsLinkedToChains(int count) {
+    return 'مرتبط بـ $count سلسلة';
+  }
+
+  @override
+  String hrTabsChainsList(String names) {
+    return 'السلاسل: $names';
+  }
+
+  @override
+  String get hrTabsListSeparator => '، ';
+
+  @override
+  String get hrTabsDelegateActions => 'إجراءات المندوب';
+
+  @override
+  String get hrTabsViewProfile => 'عرض الملف';
+
+  @override
+  String get hrTabsAttendanceLog => 'سجل الحضور والانصراف';
+
+  @override
+  String get hrTabsLeaveSystemAnnual => 'نظام الإجازات: سنوية';
+
+  @override
+  String get hrTabsLeaveSystemWeekly => 'نظام الإجازات: أسبوعية';
+
+  @override
+  String get hrTabsManageLeaveSystem => 'إدارة نظام الإجازات';
+
+  @override
+  String hrTabsAnnualLeaveEnabledQuota(int quota) {
+    return 'مفعّل له رصيد الإجازات السنوية ($quota يوم)';
+  }
+
+  @override
+  String get hrTabsWeeklyLeaveOnly => 'نظام الإجازات الأسبوعية فقط';
+
+  @override
+  String get hrTabsAnnualLeaveNote =>
+      'المندوب مثبت ويحق له التقديم على إجازات اعتيادية تُخصم من رصيده السنوي.';
+
+  @override
+  String get hrTabsWeeklyLeaveNote =>
+      'المندوب جديد أو في فترة اختبار؛ يحصل على الإجازات الأسبوعية الاعتيادية فقط (يوم أسبوعياً بمعدل 4 أيام شهرياً). لا يظهر له رصيد الـ 21 يوماً السنوي.';
+
+  @override
+  String get hrTabsEnableAnnualLeave => 'تفعيل الإجازات السنوية';
+
+  @override
+  String get hrTabsAnnualLeaveSubtitleOn =>
+      'إتاحة رصيد الإجازات السنوي والتقديم الاعتيادي';
+
+  @override
+  String get hrTabsAnnualLeaveSubtitleOff =>
+      'اقتصار المندوب على الإجازات الأسبوعية فقط';
+
+  @override
+  String get hrTabsAnnualLeaveQuotaLabel =>
+      'إجمالي رصيد الإجازات السنوية (أيام):';
+
+  @override
+  String get hrTabsDaysSuffix => 'يوم';
+
+  @override
+  String get hrTabsSaving => 'جارٍ الحفظ...';
+
+  @override
+  String get hrTabsSaveChanges => 'حفظ التغييرات';
+
+  @override
+  String hrTabsAnnualLeaveEnabledSnack(int quota) {
+    return 'تم تفعيل رصيد الإجازات السنوية للمندوب ($quota يوم)';
+  }
+
+  @override
+  String get hrTabsWeeklyLeaveSetSnack =>
+      'تم ضبط المندوب على نظام الإجازات الأسبوعية فقط';
+
+  @override
+  String hrTabsSaveSettingsError(String error) {
+    return 'حدث خطأ أثناء حفظ الإعدادات: $error';
+  }
+
+  @override
+  String get hrTabsSearchHintLong =>
+      'بحث بالاسم، رقم الهاتف، أو الرقم القومي...';
+
+  @override
+  String hrTabsAllDelegatesCount(int count) {
+    return 'جميع المناديب ($count)';
+  }
+
+  @override
+  String hrTabsActiveCount(int count) {
+    return 'نشط ($count)';
+  }
+
+  @override
+  String hrTabsSuspendedCount(int count) {
+    return 'متوقف ($count)';
+  }
+
+  @override
+  String get hrTabsSuspended => 'متوقف';
+
+  @override
+  String get hrTabsTable => 'جدول';
+
+  @override
+  String get hrTabsCards => 'بطاقات';
+
+  @override
+  String get hrTabsRefreshList => 'تحديث القائمة';
+
+  @override
+  String get hrTabsNoDelegatesMatchSearch =>
+      'لا يوجد مناديب مسجلين يطابقون شروط البحث';
+
+  @override
+  String get hrTabsSearchHint => 'بحث بالاسم أو رقم الهاتف أو الرقم القومي';
+
+  @override
+  String get hrTabsClearSearch => 'مسح البحث';
+
+  @override
+  String get hrTabsNoDelegates => 'لا يوجد مناديب';
+
+  @override
+  String get hrTabsNoDelegatesMessage => 'سيظهر المناديب هنا عند إضافتهم.';
+
+  @override
+  String get hrTabsNoDelegatesMatchFilter =>
+      'لا يوجد مناديب يطابقون البحث أو الفلتر الحالي.';
+
+  @override
+  String get hrTabsClearSearchAndFilter => 'مسح البحث والفلتر';
+
+  @override
+  String get hrTabsColDelegatePromoter => 'المندوب / المروج';
+
+  @override
+  String get hrTabsColNationalIdPhone => 'الرقم القومي / الهاتف';
+
+  @override
+  String get hrTabsColStatus => 'الحالة';
+
+  @override
+  String get hrTabsColActions => 'الإجراءات';
+
+  @override
+  String hrTabsAnnualQuotaChip(int quota) {
+    return 'سنوية ($quota يوم)';
+  }
+
+  @override
+  String get hrTabsWeeklyOnly => 'أسبوعية فقط';
+
+  @override
+  String get hrTabsColCityGovernorate => 'المدينة / المحافظة';
+
+  @override
+  String get hrTabsColActionsProfile => 'الإجراءات والملف';
+
+  @override
+  String get hrTabsDelegatePromoter => 'مندوب / مروج';
+
+  @override
+  String get hrTabsCopyNationalId => 'نسخ الرقم القومي';
+
+  @override
+  String get hrTabsCopyPhone => 'نسخ رقم الهاتف';
+
+  @override
+  String hrTabsAnnualQuotaShort(int quota) {
+    return 'سنوي ($quota يوم)';
+  }
+
+  @override
+  String get hrTabsWeeklyOnlyTrial => 'أسبوعي فقط (تجربة)';
+
+  @override
+  String hrTabsCallPhone(String phone) {
+    return 'اتصال هاتفي ($phone)';
+  }
+
+  @override
+  String hrTabsWhatsApp(String phone) {
+    return 'مراسلة عبر واتساب ($phone)';
+  }
+
+  @override
+  String hrTabsAnnualLeaveOnTooltip(int quota) {
+    return 'الإجازات السنوية: مفعّلة ($quota يوم) - اضغط للتعديل';
+  }
+
+  @override
+  String get hrTabsAnnualLeaveOffTooltip =>
+      'الإجازات السنوية: غير مفعّلة (أسبوعية فقط) - اضغط للتفعيل';
+
+  @override
+  String get hrTabsAnnual => 'سنوية';
+
+  @override
+  String get hrTabsWeekly => 'أسبوعية';
+
+  @override
+  String get hrTabsProfileAndDocuments => 'الملف والوثائق الرسمية';
+
+  @override
+  String get hrTabsProfile => 'الملف';
+
+  @override
+  String get hrTabsFieldPhotosAndVisits => 'الصور والزيارات الميدانية';
+
+  @override
+  String get hrTabsRefreshData => 'تحديث البيانات';
+
+  @override
+  String get hrTabsPhotoPermissionExists =>
+      '⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.';
+
+  @override
+  String get hrTabsRequestPhotoPermission => 'طلب إذن تصوير';
+
+  @override
+  String get hrTabsConfirmDeletePhoto => 'تأكيد حذف الصورة';
+
+  @override
+  String hrTabsDeletePhotoBody(String delegate, String branch) {
+    return 'هل أنت متأكد من حذف هذه الصورة المرسلة من المندوب \"$delegate\" بفرع \"$branch\"؟\n\nسيتم حذف الصورة بشكل نهائي من قاعدة البيانات ومساحة التخزين.';
+  }
+
+  @override
+  String get hrTabsCancelPhotoRequestTitle => 'إلغاء طلب إذن التصوير';
+
+  @override
+  String get hrTabsCancelPhotoRequestBody =>
+      'هل أنت متأكد من رغبتك في إلغاء هذا الطلب المعلق؟';
+
+  @override
+  String get hrTabsGoBack => 'تراجع';
+
+  @override
+  String get hrTabsConfirmCancel => 'تأكيد الإلغاء';
+
+  @override
+  String get hrTabsFieldPhotoPreview => 'معاينة الصورة الميدانية';
+
+  @override
+  String get hrTabsBranchUnspecified => 'الفرع غير محدد';
+
+  @override
+  String hrTabsNotes(String comment) {
+    return 'ملاحظات: $comment';
+  }
+
+  @override
+  String get hrTabsPhotoSavedToPhone => 'تم حفظ الصورة في الهاتف بنجاح';
+
+  @override
+  String get hrTabsGrantPhotosAccess =>
+      'يرجى منح إذن الوصول للصور من الإعدادات.';
+
+  @override
+  String hrTabsPhotoSaveFailed(String error) {
+    return 'تعذر حفظ الصورة: $error';
+  }
+
+  @override
+  String get hrTabsSavingPhoto => 'جاري حفظ الصورة...';
+
+  @override
+  String get hrTabsSavedToPhone => 'تم الحفظ في الهاتف';
+
+  @override
+  String get hrTabsFieldPhotos => 'الصور الميدانية';
+
+  @override
+  String get hrTabsPhotoPermissions => 'أذونات التصوير';
+
+  @override
+  String get hrTabsNoFieldPhotos => 'لا توجد صور ميدانية';
+
+  @override
+  String get hrTabsNoPhotosMatchFilter => 'لا توجد صور مطابقة للفلتر';
+
+  @override
+  String get hrTabsFieldPhotosEmptyMessage =>
+      'ستظهر هنا الصور التي يلتقطها المناديب أثناء الزيارات.';
+
+  @override
+  String get hrTabsShowAll => 'إظهار الكل';
+
+  @override
+  String get hrTabsNoFieldPhotosYet =>
+      'لا توجد صور معاينة ميدانية مسجلة حتى الآن';
+
+  @override
+  String get hrTabsNoFieldPhotosMatchFilter =>
+      'لا توجد صور معاينة ميدانية مطابقة للفلتر';
+
+  @override
+  String get hrTabsClearFiltersShowAll => 'إلغاء الفلاتر وإظهار الكل';
+
+  @override
+  String get hrTabsMonthlyReport => 'التقرير الشهري';
+
+  @override
+  String hrTabsAllCount(int count) {
+    return 'الكل ($count)';
+  }
+
+  @override
+  String hrTabsActivePluralCount(int count) {
+    return 'النشطة ($count)';
+  }
+
+  @override
+  String hrTabsPendingCount(int count) {
+    return 'المعلقة ($count)';
+  }
+
+  @override
+  String hrTabsExpiredCount(int count) {
+    return 'المنتهية ($count)';
+  }
+
+  @override
+  String get hrTabsAllBranches => 'جميع الفروع';
+
+  @override
+  String get hrTabsFilterByBranch => 'تصفية حسب الفرع';
+
+  @override
+  String get hrTabsFilterByDelegate => 'تصفية حسب المناديب';
+
+  @override
+  String get hrTabsNoPhotoPermissions => 'لا توجد أذونات تصوير';
+
+  @override
+  String get hrTabsNoPermissionsMatchFilter => 'لا توجد أذونات مطابقة للفلتر';
+
+  @override
+  String get hrTabsPermissionsEmptyMessage =>
+      'لطلب إذن جديد استخدم زر «طلب إذن تصوير» في أعلى الصفحة.';
+
+  @override
+  String hrTabsResultsShown(int shown, int total) {
+    return 'النتائج المعروضة: $shown من أصل $total';
+  }
+
+  @override
+  String get hrTabsClearFilters => 'إلغاء الفلاتر';
+
+  @override
+  String get hrTabsNoCompanyPermissions =>
+      'لا توجد أذونات تصوير مسجلة للشركة حالياً';
+
+  @override
+  String get hrTabsNoPermissionsMatchSelectedFilter =>
+      'لا توجد أذونات مطابقة للفلتر المختار';
+
+  @override
+  String get hrTabsSendNewPhotoRequest => 'إرسال طلب إذن تصوير جديد';
+
+  @override
+  String get hrTabsPhotoPermission => 'إذن تصوير';
+
+  @override
+  String hrTabsAuthorizedPeriod(int days, String start, String end) {
+    return 'الفترة المصرحة ($days يوم): من $start إلى $end';
+  }
+
+  @override
+  String get hrTabsActiveAuthorized => 'نشط ومصرح';
+
+  @override
+  String get hrTabsExpired => 'منتهي';
+
+  @override
+  String hrTabsDepartment(String department) {
+    return 'القسم: $department';
+  }
+
+  @override
+  String hrTabsApprovedBranches(int count) {
+    return 'الفروع المعتمدة ($count):';
+  }
+
+  @override
+  String get hrTabsCancelRequest => 'إلغاء الطلب';
+
+  @override
+  String get hrTabsViewPermissionPhotos => 'عرض صور هذا الإذن';
+
+  @override
+  String get hrTabsAllCompanyBranches => 'جميع فروع الشركة';
+
+  @override
+  String get hrTabsShowLess => 'عرض أقل';
+
+  @override
+  String hrTabsShowMoreBranches(int count) {
+    return 'عرض المزيد ($count فروع)';
+  }
+
+  @override
+  String get hrTabsDepartmentToPhotograph => 'القسم المطلوب للتصوير:';
+
+  @override
+  String get hrTabsPermissionDuration => 'مدة إذن التصوير:';
+
+  @override
+  String get hrTabsOneMonth => 'شهر واحد (30 يوم)';
+
+  @override
+  String hrTabsStartDate(String date) {
+    return 'تاريخ البداية: $date';
+  }
+
+  @override
+  String hrTabsEndDate(String date) {
+    return 'تاريخ النهاية: $date';
+  }
+
+  @override
+  String get hrTabsBranchScope => 'نطاق الفروع:';
+
+  @override
+  String hrTabsAllBranchesCount(int count) {
+    return 'جميع الفروع ($count)';
+  }
+
+  @override
+  String get hrTabsPermissionAppliesAllBranches =>
+      'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع الشركة المعتمدة.';
+
+  @override
+  String get hrTabsSubmitForApproval => 'إرسال الطلب للاعتماد (شامل كل الفروع)';
+
+  @override
+  String get hrTabsChainsLoadError =>
+      'تعذر تحميل السلاسل الآن. تحقق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get hrTabsChainsSubmitError => 'تعذر إرسال الطلب الآن، حاول مرة أخرى.';
+
+  @override
+  String get hrTabsAddCompanyChains => 'إضافة سلاسل للشركة';
+
+  @override
+  String get hrTabsChainJoinRequest => 'طلب ضم سلسلة';
+
+  @override
+  String get hrTabsLoadingChains => 'جاري تحميل السلاسل…';
+
+  @override
+  String hrTabsRegisteredInChains(int count) {
+    return 'مسجلة في $count سلسلة';
+  }
+
+  @override
+  String get hrTabsSearchChainName => 'ابحث باسم السلسلة';
+
+  @override
+  String get hrTabsCompanyChains => 'سلاسل الشركة';
+
+  @override
+  String get hrTabsCompanyAlreadyJoined => 'الشركة مسجلة فيها بالفعل.';
+
+  @override
+  String get hrTabsNoJoinedChains => 'لا توجد سلاسل مسجلة بعد.';
+
+  @override
+  String get hrTabsNoResultsDot => 'لا توجد نتائج.';
+
+  @override
+  String get hrTabsJoined => 'مسجلة';
+
+  @override
+  String get hrTabsOtherChains => 'سلاسل أخرى (تحتاج موافقة)';
+
+  @override
+  String get hrTabsOtherChainsSubtitle =>
+      'تُسجَّل الشركة فيها بعد موافقة مسؤول السلسلة.';
+
+  @override
+  String hrTabsSelectedCount(int count) {
+    return '$count مختارة';
+  }
+
+  @override
+  String get hrTabsDeselectAll => 'إلغاء الكل';
+
+  @override
+  String get hrTabsAllChainsJoined => 'الشركة مسجلة في كل السلاسل المتاحة.';
+
+  @override
+  String get hrTabsNoChainsMatchSearch => 'لا توجد سلاسل مطابقة للبحث';
+
+  @override
+  String get hrTabsRequestUnderReview => 'طلب قيد المراجعة';
+
+  @override
+  String get hrTabsPendingCheckFailed =>
+      'تعذر التحقق من الطلبات السابقة الآن. يمكنك الإرسال، وسيراجع المسؤول أي طلب مكرر.';
+
+  @override
+  String get hrTabsChainApprovalNote =>
+      'بعد الموافقة تظهر فروع السلسلة تلقائياً لكل مناديب الشركة النشطين والمدفوع اشتراكهم. لا رسوم إضافية لكل سلسلة.';
+
+  @override
+  String get hrTabsSendingRequest => 'جاري إرسال الطلب...';
+
+  @override
+  String hrTabsSendJoinRequest(int count) {
+    return 'إرسال طلب الضم ($count)';
+  }
+
+  @override
+  String get penSelectBranchesToPin =>
+      'يرجى تحديد فرع أو أكثر من نافذة الفروع لتثبيتها كقطاع افتراضي';
+
+  @override
+  String get penBranchPinnedOne =>
+      '📌 تم تثبيت الفرع المختار كفرع افتراضي لسجل المخالفات';
+
+  @override
+  String penBranchPinnedMany(int count) {
+    return '📌 تم تثبيت ($count فروع) كقطاع افتراضي لسجل المخالفات';
+  }
+
+  @override
+  String get penSelectViolationToPin =>
+      'يرجى اختيار نوع مخالفة محدد من القائمة لتثبيته كبند افتراضي';
+
+  @override
+  String get penViolationPinRemoved => 'تم إلغاء تثبيت نوع الغرامة الافتراضي';
+
+  @override
+  String penViolationPinned(String title) {
+    return '📌 تم تثبيت \"$title\" كبند افتراضي لسجل المخالفات';
+  }
+
+  @override
+  String get penSelectPenaltyType => 'تحديد نوع الغرامة / البند';
+
+  @override
+  String penShowingAllItems(int count) {
+    return 'يتم عرض جميع البنود حالياً ($count مخالفة)';
+  }
+
+  @override
+  String penSelectedItem(String title) {
+    return 'البند المختار: $title';
+  }
+
+  @override
+  String get penSearchViolationHint => 'بحث باسم المخالفة أو البند...';
+
+  @override
+  String penAllItemsCount(int count) {
+    return 'جميع البنود ($count)';
+  }
+
+  @override
+  String get penNoMatchingItems => 'لا توجد بنود مخالفات مطابقة للبحث';
+
+  @override
+  String get penPinned => 'المثبت 📌';
+
+  @override
+  String penRecordedCount(int count) {
+    return '$count مخالفة مسجلة';
+  }
+
+  @override
+  String get penNotRecorded => 'غير مسجلة حالياً';
+
+  @override
+  String get penShowingAllBranchesLog => 'يتم عرض جميع الفروع حالياً';
+
+  @override
+  String get penSearchBranchHint => 'بحث باسم الفرع...';
+
+  @override
+  String get penInDefault => 'ضمن الافتراضي 📌';
+
+  @override
+  String get penConfirmDeleteTitle => 'تأكيد حذف المخالفة';
+
+  @override
+  String penConfirmDeleteBody(String title) {
+    return 'هل أنت متأكد من رغبتك في حذف المخالفة \"$title\" نهائياً؟';
+  }
+
+  @override
+  String get penMyPenalties => 'مخالفاتي وغراماتي';
+
+  @override
+  String get penSettingsTooltip => 'إعدادات الغرامات والمخالفات';
+
+  @override
+  String get penRefreshData => 'تحديث البيانات';
+
+  @override
+  String get penNewPenalty => 'تسجيل غرامة جديدة';
+
+  @override
+  String get penPinnedDefaultBranches => 'القطاع الافتراضي المثبت 📌';
+
+  @override
+  String get penPinBranchesTooltip =>
+      'تثبيت الفروع المحددة كقطاع افتراضي عند الفتح';
+
+  @override
+  String get penRefreshPenalties => 'تحديث بيانات وسجلات الغرامات';
+
+  @override
+  String get penPenaltiesRefreshed =>
+      'تم تحديث بيانات وسجلات الغرامات بنجاح 🔄';
+
+  @override
+  String get penTypeAllItems => 'نوع الغرامة: جميع البنود (الكل)';
+
+  @override
+  String penItemLabel(String title) {
+    return 'البند: $title';
+  }
+
+  @override
+  String get penPinnedDefaultItem => 'البند الافتراضي المثبت 📌';
+
+  @override
+  String get penUnpinDefaultItem => 'إلغاء تثبيت البند الافتراضي';
+
+  @override
+  String get penPinItemTooltip => 'تثبيت البند المحدد كافتراضي عند فتح السجل';
+
+  @override
+  String get penSearchHint => 'بحث باسم المندوب، الشركة، أو المخالفة...';
+
+  @override
+  String get penStatusAll => 'حالة الغرامة: جميع الحالات (الكل)';
+
+  @override
+  String get penStatusPending => 'حالة الغرامة: بانتظار الموافقة';
+
+  @override
+  String get penStatusIssued => 'حالة الغرامة: معتمدة ومحررة';
+
+  @override
+  String get penStatusDeducted => 'حالة الغرامة: تم الخصم';
+
+  @override
+  String get penStatusRejected => 'حالة الغرامة: مرفوضة / ملغاة';
+
+  @override
+  String get penCount => 'العدد';
+
+  @override
+  String get penAwaitingAction => 'بانتظار الإجراء';
+
+  @override
+  String get penNoMatchingPenalties =>
+      'لا توجد مخالفات مطابقة لخيارات الفلترة الحالية';
+
+  @override
+  String get penNoMatchingHint =>
+      'جرّب تعديل الفروع المختارة أو إزالة شروط البحث لتصفح باقي السجلات';
+
+  @override
+  String get penRepeated => 'مكررة';
+
+  @override
+  String get penIncidentDetailsNotes => 'تفاصيل الواقعة / الملاحظات:';
+
+  @override
+  String penAttachmentsCount(int count) {
+    return 'المرفقات والمستندات ($count)';
+  }
+
+  @override
+  String get penNoAttachments => 'لا توجد مستندات أو صور مرفقة بهذه المخالفة';
+
+  @override
+  String get penChangeStatus => 'تغيير حالة المخالفة';
+
+  @override
+  String penCallIssuer(String name) {
+    return 'اتصال بمحرر المخالفة ($name)';
+  }
+
+  @override
+  String get penEditPenalty => 'تعديل بيانات ومستندات الغرامة';
+
+  @override
+  String get penDeletePenalty => 'حذف المخالفة';
+
+  @override
+  String get penRejectReasonTitle => 'سبب رفض المخالفة';
+
+  @override
+  String get penRejectReasonHint => 'أدخل سبب رفض المخالفة...';
+
+  @override
+  String get penAttachReceipt => 'إرفاق إيصال / مستند المخالفة';
+
+  @override
+  String get penTakePhoto => 'التقاط صورة بالكاميرا';
+
+  @override
+  String get penTakePhotoSubtitle => 'تصوير الإيصال أو الواقعة مباشرة';
+
+  @override
+  String get penGallerySubtitle => 'تحديد صورة أو إيصال محفوظ بالجهاز';
+
+  @override
+  String get penSelectCompanyError => 'الرجاء اختيار الشركة المستهدفة';
+
+  @override
+  String get penSelectBranchError => 'الرجاء اختيار الفرع الذي حدثت به الواقعة';
+
+  @override
+  String get penSelectViolationError =>
+      'الرجاء اختيار المخالفة من اللائحة الرسمية';
+
+  @override
+  String get penNewPenaltyTitle => 'تسجيل غرامة ومخالفة جديدة';
+
+  @override
+  String get penTargetCompany => 'الشركة المستهدفة بالشأن';
+
+  @override
+  String get penChooseCompanyHint => 'اختر الشركة...';
+
+  @override
+  String get penTargetDelegate => 'المندوب المستهدف بالشركة (اختياري)';
+
+  @override
+  String get penNoDelegateHint => 'بدون تحديد مندوب (على الشركة فقط)';
+
+  @override
+  String get penNoDelegateOption =>
+      'بدون تحديد مندوب (تطبيق المخالفة على الشركة بالكامل)';
+
+  @override
+  String get penIncidentBranch => 'الفرع الذي حدثت به الواقعة';
+
+  @override
+  String get penYourPinnedBranches => 'قطاعك المثبت 📌';
+
+  @override
+  String get penChooseBranchHint => 'اختر الفرع...';
+
+  @override
+  String get penChooseBranchError => 'الرجاء اختيار الفرع';
+
+  @override
+  String get penChooseViolation => 'اختيار المخالفة من اللائحة الرسمية';
+
+  @override
+  String penChooseViolationHint(int count) {
+    return 'اختر المخالفة حسب اللائحة (1 - $count)...';
+  }
+
+  @override
+  String get penConfidentialNotice =>
+      '🔒 هذه الغرامة محددة كغرامة سرية ومقيدة (مرئية فقط لـ 4 أدوار: السوبر أدمن، الدعم الفني، مشرف الشركة، والمندوب المعني).';
+
+  @override
+  String get penRestrictConfidential =>
+      'تقييد الغرامة كسرية ومحصورة لـ 4 أدوار';
+
+  @override
+  String get penOccurrence => 'طبيعة وقوع المخالفة';
+
+  @override
+  String get penFirstOccurrence => 'المرة الأولى (أول واقعة)';
+
+  @override
+  String get penRepeatOccurrence => 'مخالفة مكررة (المرة الثانية)';
+
+  @override
+  String get penFineAmount => 'قيمة الغرامة المستحقة';
+
+  @override
+  String get penEgpBySchedule => 'ج.م (محدد باللائحة)';
+
+  @override
+  String get penChooseViolationForAmount =>
+      'الرجاء اختيار المخالفة لتحديد المبلغ';
+
+  @override
+  String get penInvalidAmount => 'مبلغ غير صحيح';
+
+  @override
+  String get penIncidentDetails => 'تفاصيل الواقعة';
+
+  @override
+  String get penEnterIncidentDetails => 'الرجاء ادخل تفاصيل الواقعة';
+
+  @override
+  String get penEvidence => 'المستندات والأدلة المرفقة';
+
+  @override
+  String get penAddFiles => 'إضافة ملفات';
+
+  @override
+  String penExistingDocs(int count) {
+    return 'المستندات الحالية المحفوظة ($count):';
+  }
+
+  @override
+  String get penDocPreview => 'معاينة المستند';
+
+  @override
+  String penNewFiles(int count) {
+    return 'الملفات الجديدة المضافة حديثاً ($count):';
+  }
+
+  @override
+  String get penNoFilesYet => 'لم يتم إرفاق أي صور أو مستندات حتى الآن';
+
+  @override
+  String get penSavingChanges => 'جاري حفظ التعديلات والمستندات...';
+
+  @override
+  String get penRecording => 'جاري تسجيل الغرامة...';
+
+  @override
+  String get penSaveChanges => 'حفظ التعديلات والمستندات';
+
+  @override
+  String get penRecordAndIssue => 'تسجيل وإصدار الغرامة';
+
+  @override
+  String penChooseCompanyCount(int count) {
+    return 'اختر الشركة المستهدفة ($count)';
+  }
+
+  @override
+  String get penSearchCompanyHint => 'ابحث باسم الشركة...';
+
+  @override
+  String get penNoCompanyFound => 'لم يتم العثور على أي شركة بهذا الاسم';
+
+  @override
+  String penDisputeMine(String reason) {
+    return 'اعترضت على الجزاء ده: $reason. مستنيين رد الإدارة، ومش هيتخصم لحد ما ترد.';
+  }
+
+  @override
+  String penDisputeOther(String reason) {
+    return 'المندوب اعترض على الجزاء: $reason';
+  }
+
+  @override
+  String penDisputeUpheldMine(String reason, String month) {
+    return 'اعتراضك اترفض، السبب: $reason. هيتخصم في مرتب شهر القرار$month.';
+  }
+
+  @override
+  String penDisputeUpheldOther(String reason, String month) {
+    return 'الاعتراض اترفض: $reason. هيتخصم في شهر القرار$month.';
+  }
+
+  @override
+  String penDisputeCancelledMine(String reason) {
+    return 'اعتراضك اتقبل والجزاء اتلغى. السبب: $reason';
+  }
+
+  @override
+  String penDisputeCancelledOther(String reason) {
+    return 'الاعتراض اتقبل والجزاء اتلغى: $reason';
+  }
+
+  @override
+  String penDisputeUntil(String date) {
+    return 'لو شايف إن الجزاء غلط تقدر تعترض لحد $date.';
+  }
+
+  @override
+  String get penAcknowledge => 'اطلعت عليه';
+
+  @override
+  String get penDisputeTitle => 'اعتراض على الجزاء';
+
+  @override
+  String get penDisputeHint => 'اكتب ليه شايف إن الجزاء غلط';
+
+  @override
+  String get penSendDispute => 'ابعت الاعتراض';
+
+  @override
+  String get penDispute => 'اعتراض';
+
+  @override
+  String get penUphold => 'الجزاء يفضل';
+
+  @override
+  String get penUpholdHint => 'سبب رفض الاعتراض (هيوصل للمندوب)';
+
+  @override
+  String get penRejectDispute => 'رفض الاعتراض';
+
+  @override
+  String get penCancelPenalty => 'إلغاء الجزاء';
+
+  @override
+  String get penCancelHint => 'سبب قبول الاعتراض (هيوصل للمندوب)';
+
+  @override
+  String get penSupFailed => 'تعذر تسجيل الجزاء.';
+
+  @override
+  String get penSupSessionExpired => 'جلستك انتهت. سجّل الخروج وادخل تاني.';
+
+  @override
+  String get penSupNoInternet =>
+      'مفيش اتصال بالإنترنت. اتأكد من النت وحاول تاني.';
+
+  @override
+  String get penSupUnsure =>
+      'مش متأكدين إن الجزاء اتسجل. راجع جزاءات المندوب قبل ما تسجله تاني.';
+
+  @override
+  String get penSupRecorded => 'تم تسجيل الجزاء، وهيتخصم من مرتب الشهر.';
+
+  @override
+  String get penSupRetry =>
+      'تعذر تسجيل الجزاء. حاول تاني من غير ما تقفل الشاشة.';
+
+  @override
+  String penSupAddTitle(String name) {
+    return 'إضافة جزاء: $name';
+  }
+
+  @override
+  String get penSupInfo => 'الجزاء بيتسجل على طول ويتخصم من مرتب الشهر الحالي.';
+
+  @override
+  String get penSupCategory => 'نوع المخالفة';
+
+  @override
+  String get penSupReason => 'سبب الجزاء';
+
+  @override
+  String get penSupReasonRequired => 'اكتب سبب الجزاء';
+
+  @override
+  String get penSupReasonTooLong => 'السبب طويل (أقصى 120 حرف)';
+
+  @override
+  String get penSupAmount => 'قيمة الجزاء (ج.م)';
+
+  @override
+  String get penSupAmountPositive => 'اكتب قيمة أكبر من صفر';
+
+  @override
+  String penSupAmountMax(String max) {
+    return 'أقصى قيمة $max ج.م';
+  }
+
+  @override
+  String get penSupDetails => 'تفاصيل (اختياري)';
+
+  @override
+  String get penSupSubmit => 'تسجيل الجزاء';
+
+  @override
+  String penNoIssuerPhone(String name) {
+    return 'لم يتم العثور على رقم هاتف متاح لمحرر المخالفة ($name)';
+  }
+
+  @override
+  String get supervisorPaymentHistoryTitle => 'سجل المدفوعات';
 }

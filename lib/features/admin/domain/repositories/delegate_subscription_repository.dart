@@ -32,25 +32,6 @@ abstract class DelegateSubscriptionRepository {
     int? remainingMonths,
   });
 
-  /// Submits a request to link an existing registered delegate to an additional organization
-  Future<Either<Failure, String>> submitAddOrganizationRequest({
-    required String supervisorUid,
-    required String supervisorName,
-    required String supervisorPhone,
-    required String companyUID,
-    required String companyName,
-    required String targetOrganizationUID,
-    required String targetOrganizationName,
-    required Delegate existingDelegate,
-    required SubscriptionPaymentMethod paymentMethod,
-    String? receiptCode,
-    File? receiptImage,
-    double? fee,
-    int? remainingMonths,
-    List<String> organizationUIDs = const [],
-    List<String> organizationNames = const [],
-  });
-
   /// Loads a live company delegate so remaining chains can be attached
   /// to the existing identity (no new fee, no new uid).
   Future<Either<Failure, Delegate>> loadCompanyDelegate({

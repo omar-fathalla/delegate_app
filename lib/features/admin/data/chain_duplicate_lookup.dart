@@ -15,6 +15,7 @@ class DuplicateChainLookup {
     this.existingDelegateOrganizationUID,
     this.delegateOrgUids = const {},
     this.pendingOrgUids = const {},
+    this.hasPendingRequestInCompany = false,
   });
 
   final Set<String> duplicateOrgUids;
@@ -24,8 +25,39 @@ class DuplicateChainLookup {
 
   /// Subset of [duplicateOrgUids] listed on a pending `delegate_requests` doc.
   final Set<String> pendingOrgUids;
+
+  /// TAS-717: true when any pending `delegate_requests` doc for this person
+  /// exists in the company, whatever chain it lists (or none, for old docs).
+  /// One request per delegate in the company, so this alone blocks «إضافة
+  /// مندوب». [pendingOrgUids] keeps its per-chain meaning.
+  final bool hasPendingRequestInCompany;
   final String? existingDelegateUid;
   final String? existingDelegateOrganizationUID;
+}
+
+/// TAS-700: «إضافة مندوب» for a person who already has a pending request in
+/// the company. One request per delegate; the old one is reviewed first.
+const String kDelegateRequestPendingMessage =
+    'يوجد طلب سابق لهذا المندوب قيد المراجعة بالفعل، ولا يمكن إرسال طلب جديد قبل مراجعته.';
+
+/// TAS-700: «إضافة مندوب» for a delegate already in the company. Chains are
+/// added to the company and its delegates are linked automatically
+/// (TAS-254), so there is no per-delegate chain request.
+const String kDelegateAlreadyInCompanyMessage =
+    'المندوب مسجّل في الشركة بالفعل، ويُربط تلقائياً بكل سلاسل الشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».';
+
+/// TAS-700: the message that stops «إضافة مندوب» for [lookup], or null when
+/// the person is new to the company. A pending request wins over an existing
+/// delegate (the reviewer acts on the old request first).
+String? addDelegateBlockMessage(DuplicateChainLookup lookup) {
+  if (lookup.pendingOrgUids.isNotEmpty || lookup.hasPendingRequestInCompany) {
+    return kDelegateRequestPendingMessage;
+  }
+  if (lookup.delegateOrgUids.isNotEmpty ||
+      (lookup.existingDelegateUid ?? '').trim().isNotEmpty) {
+    return kDelegateAlreadyInCompanyMessage;
+  }
+  return null;
 }
 
 class DuplicateChainLookupException implements Exception {
@@ -77,6 +109,7 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
   final found = <String>{};
   final onDelegateDocs = <String>{};
   final onPendingRequests = <String>{};
+  var pendingInCompany = false;
   String? existingUid;
   String? existingOrg;
   final seenUids = <String>{};
@@ -176,6 +209,7 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
         'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
       );
     }
+    if (snap.docs.isNotEmpty) pendingInCompany = true;
     for (final doc in snap.docs) {
       final data = doc.data();
       final primary = (data['organizationUID'] ?? '').toString().trim();
@@ -205,6 +239,7 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
     existingDelegateOrganizationUID: existingOrg,
     delegateOrgUids: onDelegateDocs,
     pendingOrgUids: onPendingRequests,
+    hasPendingRequestInCompany: pendingInCompany,
   );
 }
 

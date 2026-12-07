@@ -130,6 +130,7 @@ String subscriptionCostLabel(DelegateSubscriptionRequest request) {
     return 'مجاناً';
   }
   if (request.paymentMethod == SubscriptionPaymentMethod.notRequired ||
+      request.paymentMethod == SubscriptionPaymentMethod.freeChain ||
       request.isAddOrganizationRequest ||
       request.fee <= 0) {
     return 'مجاناً';
