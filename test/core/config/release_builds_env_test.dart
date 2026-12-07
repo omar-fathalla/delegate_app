@@ -78,15 +78,26 @@ void main() {
     final text = File('.github/workflows/deploy-ios.yml').readAsStringSync();
     const strip = 'bash scripts/ci/strip_dev_plugins_for_store.sh';
     final stripAt = text.indexOf(strip);
+    // Grok review on 6290551b: every anchor must exist, or the order checks
+    // below would compare against -1 and always pass.
+    final testAt = text.indexOf('run: flutter test');
+    final podAt = text.indexOf('pod install');
+    final buildAt = text.indexOf('flutter build ipa');
     expect(stripAt, greaterThan(0), reason: 'no strip step in deploy-ios.yml');
-    expect(stripAt, greaterThan(text.indexOf('run: flutter test')));
-    expect(stripAt, lessThan(text.indexOf('pod install')));
-    expect(stripAt, lessThan(text.indexOf('flutter build ipa')));
+    expect(testAt, greaterThan(0), reason: 'no flutter test step');
+    expect(podAt, greaterThan(0), reason: 'no pod install step');
+    expect(buildAt, greaterThan(0), reason: 'no flutter build ipa step');
+    expect(stripAt, greaterThan(testAt));
+    expect(stripAt, lessThan(podAt));
+    expect(stripAt, lessThan(buildAt));
 
     final manual = File('scripts/ios_store_build.sh').readAsStringSync();
     final manualStrip = manual.indexOf(strip);
+    final manualBuild = manual.indexOf('flutter build ipa');
     expect(manualStrip, greaterThan(0));
-    expect(manualStrip, lessThan(manual.indexOf('flutter build ipa')));
+    expect(manualBuild, greaterThan(0));
+    expect(manualStrip, lessThan(manualBuild));
+    expect(manual, contains('git-common-dir'));
     expect(manual, contains('--flavor prod'));
     expect(manual, contains('--dart-define=ENV=prod'));
     expect(manual, contains('scripts/ci/check_ipa_no_patrol.sh'));
@@ -97,16 +108,17 @@ void main() {
       'scripts/ci/strip_dev_plugins_for_store.sh',
     ).readAsStringSync();
     expect(stripScript, contains('DEV_PLUGINS=(patrol)'));
+    // Any other dev-only plugin with iOS code stops the store build too.
+    expect(stripScript, contains('dev_dependency'));
 
     // Without the plugin symlink (store build) pod install must still work.
     final podfile = File('ios/Podfile').readAsStringSync();
+    expect(podfile, contains('if File.directory?(patrol_plugin)'));
     expect(
       podfile,
-      contains(
-        "pod 'patrol', :path => '.symlinks/plugins/patrol/darwin' "
-        'if File.directory?(patrol_plugin)',
-      ),
+      contains("pod 'patrol', :path => '.symlinks/plugins/patrol/darwin'"),
     );
+    expect(podfile, contains('Pod::UI.warn'));
   });
 
   // TAS-751: app code never imports patrol (it is removed from store builds).

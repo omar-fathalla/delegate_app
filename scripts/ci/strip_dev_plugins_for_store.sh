@@ -45,4 +45,16 @@ for p in "${DEV_PLUGINS[@]}"; do
     exit 1
   fi
 done
+
+# Any other dev-only plugin with iOS code would ship in the store ipa too
+# (check_ipa_no_patrol.sh only knows patrol). Add it to DEV_PLUGINS.
+LEFT="$(ruby -rjson -e '
+  deps = JSON.parse(File.read(ARGV[0]))
+  ios = (deps.dig("plugins", "ios") || [])
+  puts ios.select { |p| p["dev_dependency"] == true }.map { |p| p["name"] }.join(" ")
+' "$DEPS")"
+if [[ -n "$LEFT" ]]; then
+  echo "❌ dev-only iOS plugins still in the store build: ${LEFT} (add them to DEV_PLUGINS)" >&2
+  exit 1
+fi
 echo "OK: dev-only plugins removed (${DEV_PLUGINS[*]})"

@@ -80,7 +80,12 @@ target 'Runner' do
     # TAS-751: store builds remove patrol first (scripts/ci/strip_dev_plugins_for_store.sh),
     # so there is no plugin symlink then; dev / Patrol builds always have it.
     patrol_plugin = File.join(File.dirname(File.realpath(__FILE__)), '.symlinks', 'plugins', 'patrol')
-    pod 'patrol', :path => '.symlinks/plugins/patrol/darwin' if File.directory?(patrol_plugin)
+    if File.directory?(patrol_plugin)
+      pod 'patrol', :path => '.symlinks/plugins/patrol/darwin'
+    else
+      Pod::UI.warn '[Tashil] patrol plugin not found (.symlinks/plugins/patrol): RunnerUITests ' \
+                   'will not build. Fine for a store build; for Patrol run `flutter pub get` first.'
+    end
   end
   target 'RunnerTests' do
     inherit! :search_paths

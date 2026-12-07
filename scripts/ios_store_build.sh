@@ -14,6 +14,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Grok review on 6290551b: while it builds (~10 min) patrol is gone from this
+# tree, so Patrol / flutter test in the same tree would fail. Run it only in
+# its own git worktree (like worktrees/ios-release-*), never in the main
+# tashil-app checkout that other sessions use.
+if [[ "$(git rev-parse --absolute-git-dir)" == "$(cd "$(git rev-parse --git-common-dir)" && pwd)" ]]; then
+  echo "❌ run this in a dedicated release worktree, not the main checkout:" >&2
+  echo "   git worktree add ../worktrees/ios-release-<version> <ref>" >&2
+  exit 1
+fi
+
 RESTORE=(pubspec.yaml pubspec.lock ios/Podfile.lock)
 if [[ -n "$(git status --porcelain -- "${RESTORE[@]}")" ]]; then
   echo "❌ uncommitted changes in ${RESTORE[*]}; commit or drop them first (this script restores those files)" >&2
