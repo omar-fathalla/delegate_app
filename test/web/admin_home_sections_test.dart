@@ -132,84 +132,135 @@ void main() {
     v.resetDevicePixelRatio();
   });
 
+  // TAS-600: the mobile home follows the kit like the delegate and the
+  // marketing homes: hero (chains inside), today, quick access, promo, then
+  // the collapsed duties guide.
   for (final dark in [false, true]) {
     testWidgets('mobile home renders all sections in order (dark=$dark)', (t) async {
-      _size(t, const Size(390, 1600));
+      _size(t, const Size(390, 1800));
       await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup), dark: dark));
       for (var i = 0; i < 20; i++) {
         await t.pump(const Duration(milliseconds: 200));
       }
-      final order = [
-        find.byType(AdminHomeHeroCard),
-        find.byType(AdminHomeChainChips),
-        find.byType(AdminHomeDutiesGuide),
-        find.byType(AdminHomePromoCard),
-        find.byType(AdminHomeTodayOverview),
-        find.byType(AdminHomeQuickActions),
-      ];
-      for (final f in order) {
+      final hero = find.byType(AdminHomeHeroCard);
+      final chips = find.byType(AdminHomeChainChips);
+      final today = find.byType(AdminHomeTodayOverview);
+      final quick = find.byType(AdminHomeQuickActions);
+      final promo = find.byType(AdminHomePromoCard);
+      final duties = find.byType(AdminHomeDutiesGuide);
+      for (final f in [hero, chips, today, quick, promo, duties]) {
         expect(f, findsOneWidget);
       }
       double y(Finder f) => t.getTopLeft(f).dy;
-      expect(y(order[0]) < y(order[3]), isTrue);
-      expect(y(order[1]) < y(order[2]), isTrue); // chips, then duties inside hero
-      expect(y(order[2]) < y(order[3]), isTrue);
-      expect(y(order[3]) < y(order[4]), isTrue);
-      expect(y(order[4]) < y(order[5]), isTrue);
-      // chips + duties are embedded inside the hero on mobile
-      expect(find.descendant(of: order[0], matching: order[2]), findsOneWidget);
+      expect(find.descendant(of: hero, matching: chips), findsOneWidget);
+      expect(find.descendant(of: hero, matching: duties), findsNothing);
+      expect(y(hero) < y(today), isTrue);
+      expect(y(today) < y(quick), isTrue);
+      expect(y(quick) < y(promo), isTrue);
+      expect(y(promo) < y(duties), isTrue);
+      // Duties start collapsed so the day's numbers come first.
+      expect(find.byType(ExpansionTile), findsOneWidget);
+      expect(find.text(adminHomeDuties(sup, isArabic: true).first.desc), findsNothing);
       await expectWebGolden(find.byType(MaterialApp), 'goldens/home_mobile_390_${dark ? 'dark' : 'light'}.png');
     });
   }
 
-  testWidgets('web hero card dark mode uses primaryContainer with readable contrast', (t) async {
-    WebRuntimePolicy.debugIsWebOverride = true;
-    _size(t, const Size(390, 1600));
-    await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup), dark: true));
-    for (var i = 0; i < 20; i++) {
-        await t.pump(const Duration(milliseconds: 200));
-      }
-    final cs = AppTheme.darkTheme().colorScheme;
-    final box = t.widget<Container>(find.descendant(
-            of: find.byType(AdminHomeHeroCard), matching: find.byType(Container))
-        .first);
-    final deco = box.decoration as BoxDecoration;
-    expect(deco.color, cs.primaryContainer);
-    expect(deco.gradient, isNull);
-    final title = t.widget<Text>(find.textContaining('أهلاً بك'));
-    expect(title.style!.color, cs.onPrimaryContainer);
-    double lum(Color c) => c.computeLuminance();
-    final a = lum(cs.onPrimaryContainer), b = lum(cs.primaryContainer);
-    final ratio = (a > b ? a + .05 : b + .05) / (a > b ? b + .05 : a + .05);
-    expect(ratio, greaterThanOrEqualTo(4.5));
-  });
-
-  testWidgets('mobile hero card dark mode keeps the gradient', (t) async {
-    _size(t, const Size(390, 1600));
-    await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup), dark: true));
+  testWidgets('today card shows the facts as values, absence not in error', (t) async {
+    _size(t, const Size(390, 1800));
+    await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup)));
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 200));
     }
-    final box = t.widget<Container>(find.descendant(
-            of: find.byType(AdminHomeHeroCard), matching: find.byType(Container))
-        .first);
-    final deco = box.decoration as BoxDecoration;
-    expect(deco.gradient, isNotNull);
-    expect(deco.color, isNull);
-    expect(t.widget<Text>(find.textContaining('أهلاً بك')).style!.color, Colors.white);
+    final cs = AppTheme.lightTheme().colorScheme;
+    expect(find.byKey(const Key('admin_home_fact_total')), findsOneWidget);
+    expect(find.byKey(const Key('admin_home_fact_present')), findsOneWidget);
+    final absent = find.byKey(const Key('admin_home_fact_absent'));
+    expect(absent, findsOneWidget);
+    for (final text in t.widgetList<Text>(find.descendant(of: absent, matching: find.byType(Text)))) {
+      expect(text.style?.color, isNot(cs.error));
+    }
+    // 9 of 12 present = 75%.
+    expect(find.textContaining('75%'), findsOneWidget);
   });
 
-  testWidgets('hero card light mode keeps primary gradient + white', (t) async {
-    _size(t, const Size(390, 1600));
+  testWidgets('quick access cards use primary icons and one card style', (t) async {
+    _size(t, const Size(390, 1800));
     await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup)));
     for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    final cs = AppTheme.lightTheme().colorScheme;
+    final icons = t.widgetList<AdminHomePrimaryIcon>(find.descendant(
+      of: find.byType(AdminHomeQuickActions),
+      matching: find.byType(AdminHomePrimaryIcon),
+    ));
+    expect(icons.length, 5);
+    final box = t.widget<Container>(find.descendant(
+      of: find.byType(AdminHomePrimaryIcon).first,
+      matching: find.byType(Container),
+    ));
+    expect((box.decoration as BoxDecoration).color, cs.primary);
+  });
+
+  testWidgets('quick access titles fit at 360dp with text scale 1.3', (t) async {
+    _size(t, const Size(360, 2000));
+    await t.pumpWidget(MediaQuery(
+      data: const MediaQueryData(
+        size: Size(360, 2000),
+        textScaler: TextScaler.linear(1.3),
+      ),
+      child: _app(AdminHomeScreen(adminDelegate: sup)),
+    ));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(t.takeException(), isNull);
+    for (final title in ['طلبات المناديب', 'أذونات التصوير', 'تقارير الصور']) {
+      final text = find.text(title);
+      expect(text, findsOneWidget);
+      final painter = TextPainter(
+        text: TextSpan(text: title, style: t.widget<Text>(text).style),
+        textDirection: TextDirection.rtl,
+        textScaler: const TextScaler.linear(1.3),
+        maxLines: 2,
+      )..layout(maxWidth: t.getSize(text).width);
+      expect(painter.didExceedMaxLines, isFalse, reason: '$title is cut');
+    }
+  });
+
+  for (final web in [false, true]) {
+    testWidgets('hero dark mode uses primaryContainer with readable contrast (web=$web)', (t) async {
+      if (web) WebRuntimePolicy.debugIsWebOverride = true;
+      _size(t, const Size(390, 1800));
+      await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup), dark: true));
+      for (var i = 0; i < 20; i++) {
         await t.pump(const Duration(milliseconds: 200));
       }
-    final box = t.widget<Container>(find.descendant(
-            of: find.byType(AdminHomeHeroCard), matching: find.byType(Container))
-        .first);
-    expect((box.decoration as BoxDecoration).gradient, isNotNull);
-    expect(t.widget<Text>(find.textContaining('أهلاً بك')).style!.color, Colors.white);
+      final cs = AppTheme.darkTheme().colorScheme;
+      final box = t.widget<Container>(find.byKey(const Key('admin_home_hero')));
+      final deco = box.decoration as BoxDecoration;
+      expect(deco.color, cs.primaryContainer);
+      expect(deco.gradient, isNull);
+      final title = t.widget<Text>(find.textContaining('أهلاً بك'));
+      expect(title.style!.color, cs.onPrimaryContainer);
+      double lum(Color c) => c.computeLuminance();
+      final a = lum(cs.onPrimaryContainer), b = lum(cs.primaryContainer);
+      final ratio = (a > b ? a + .05 : b + .05) / (a > b ? b + .05 : a + .05);
+      expect(ratio, greaterThanOrEqualTo(4.5));
+    });
+  }
+
+  testWidgets('hero light mode is primary with onPrimary text, no gradient', (t) async {
+    _size(t, const Size(390, 1800));
+    await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup)));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    final cs = AppTheme.lightTheme().colorScheme;
+    final box = t.widget<Container>(find.byKey(const Key('admin_home_hero')));
+    expect((box.decoration as BoxDecoration).gradient, isNull);
+    expect((box.decoration as BoxDecoration).color, cs.primary);
+    expect(t.widget<Text>(find.textContaining('أهلاً بك')).style!.color, cs.onPrimary);
   });
 
   final cases = <(Size, bool, String)>[

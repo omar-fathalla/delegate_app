@@ -13,7 +13,6 @@ import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/features/marketing/presentation/bloc/marketing_bloc.dart';
 import 'package:delegate_app/features/marketing/data/services/branch_preference_service.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -314,22 +313,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            // TAS-623: one drag handle, from the theme (showDragHandle).
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: cs.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
                 Text(
                   'تحديد حالة التواجد بالصالة',
                   textAlign: TextAlign.center,
@@ -1853,24 +1842,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               ),
             ),
             const SizedBox(width: TashilSpacing.sm),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton.filled(
-                  key: ValueKey('call_supervisor_$delegateId'),
-                  icon: const Icon(Icons.phone_in_talk_rounded),
-                  tooltip: 'اتصال بمشرف المندوب',
-                  onPressed: () => _contactSupervisor(context, record),
-                ),
-                const SizedBox(height: TashilSpacing.xs),
-                _buildFloorVerificationButton(
-                  context,
-                  record,
-                  vItem,
-                  colorScheme,
-                  branchName,
-                ),
-              ],
+            _buildFloorVerificationButton(
+              context,
+              record,
+              vItem,
+              colorScheme,
+              branchName,
             ),
           ],
         ),
@@ -1910,458 +1887,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     );
   }
 
-  // ─── Contact Supervisor (اتصال بمشرف المندوب) ──────────────────────────
-  Future<void> _contactSupervisor(
-    BuildContext context,
-    Map<String, dynamic> record,
-  ) async {
-    final String delegateName = record['fullName'] as String? ?? 'المندوب';
-    final String companyName = record['companyName'] as String? ?? '';
-    final String companyUID = record['companyUID'] as String? ?? '';
-    final delegateData = record['delegateData'] as Map<String, dynamic>?;
-
-    String? supName =
-        record['supervisorName'] as String? ??
-        delegateData?['supervisorName'] as String?;
-    String? supPhone =
-        record['supervisorPhone'] as String? ??
-        delegateData?['supervisorPhone'] as String?;
-
-    // If supervisor phone is not directly present, resolve it dynamically
-    if (supPhone == null || supPhone.trim().isEmpty) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
-      );
-
-      try {
-        final firestore = di.sl<FirebaseFirestore>();
-
-        // TAS-405: each lookup has its own try. Marketing may not read
-        // `users` (permission-denied); with one shared try that error
-        // skipped the company-document fallback, so no phone was found.
-
-        // 1. Check createdBy in users
-        final createdBy =
-            (record['createdBy'] ?? delegateData?['createdBy']) as String?;
-        if (createdBy != null && createdBy.isNotEmpty) {
-          try {
-            final supDoc = await firestore
-                .collection('users')
-                .doc(createdBy)
-                .get();
-            if (supDoc.exists && supDoc.data() != null) {
-              final data = supDoc.data()!;
-              final phone =
-                  data['phoneNumber'] as String? ?? data['phone'] as String?;
-              if (phone != null && phone.isNotEmpty) {
-                supPhone = phone;
-                supName ??=
-                    data['displayName'] as String? ?? data['name'] as String?;
-              }
-            }
-          } catch (_) {}
-        }
-
-        // 2. If still empty, search users for company-admin or supervisor of this company
-        if ((supPhone == null || supPhone.isEmpty) && companyUID.isNotEmpty) {
-          try {
-            final querySnap = await firestore
-                .collection('users')
-                .where('companyUID', isEqualTo: companyUID)
-                .where('role', whereIn: ['company-admin', 'supervisor'])
-                .limit(1)
-                .get();
-
-            if (querySnap.docs.isNotEmpty) {
-              final data = querySnap.docs.first.data();
-              final phone =
-                  data['phoneNumber'] as String? ?? data['phone'] as String?;
-              if (phone != null && phone.isNotEmpty) {
-                supPhone = phone;
-                supName ??=
-                    data['displayName'] as String? ?? data['name'] as String?;
-              }
-            }
-          } catch (_) {}
-        }
-
-        // 3. If still empty, check company document in organizations
-        final effectiveOrg = widget.marketingUser.organizationUID.isNotEmpty
-            ? widget.marketingUser.organizationUID
-            : (record['organizationId'] as String? ??
-                  delegateData?['organizationUID'] as String? ??
-                  'PiioBFgxaHAeuRdjlDgj');
-
-        if ((supPhone == null || supPhone.isEmpty) &&
-            companyUID.isNotEmpty &&
-            effectiveOrg.isNotEmpty) {
-          final compDoc = await firestore
-              .collection('organizations')
-              .doc(effectiveOrg)
-              .collection('companies')
-              .doc(companyUID)
-              .get();
-          if (compDoc.exists && compDoc.data() != null) {
-            final compData = compDoc.data()!;
-            final phone =
-                compData['supervisorPhone'] as String? ??
-                compData['phone'] as String? ??
-                compData['phoneNumber'] as String?;
-            if (phone != null && phone.isNotEmpty) {
-              supPhone = phone;
-              supName ??=
-                  compData['supervisorName'] as String? ??
-                  (companyName.isNotEmpty ? 'مشرف $companyName' : null);
-            }
-          }
-        }
-
-        // Cache for subsequent taps
-        if (supPhone != null && supPhone.isNotEmpty) {
-          record['supervisorPhone'] = supPhone;
-          if (supName != null) record['supervisorName'] = supName;
-        }
-      } catch (_) {
-      } finally {
-        if (context.mounted) Navigator.of(context).pop();
-      }
-    }
-
-    if (!context.mounted) return;
-
-    _showSupervisorModal(
-      context: context,
-      delegateName: delegateName,
-      companyName: companyName,
-      supervisorName: (supName != null && supName.isNotEmpty)
-          ? supName
-          : (companyName.isNotEmpty ? 'مشرف $companyName' : 'مشرف المندوب'),
-      supervisorPhone: supPhone,
-    );
-  }
-
-  void _showSupervisorModal({
-    required BuildContext context,
-    required String delegateName,
-    required String companyName,
-    required String supervisorName,
-    required String? supervisorPhone,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final hasPhone =
-        supervisorPhone != null && supervisorPhone.trim().isNotEmpty;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            16,
-            20,
-            MediaQuery.of(sheetCtx).padding.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Grab Handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-
-              // Header Avatar & Titles
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.supervisor_account_rounded,
-                      color: colorScheme.primary,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'الاتصال بمشرف المندوب',
-                          style: GoogleFonts.cairo(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                        Text(
-                          '$delegateName ${companyName.isNotEmpty ? '• $companyName' : ''}',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: colorScheme.onSurfaceVariant),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    // TAS-551: named for screen readers and Maestro.
-                    tooltip: 'إغلاق',
-                    onPressed: () => Navigator.pop(sheetCtx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              if (hasPhone) ...[
-                // Supervisor Info Card
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(TashilRadius.large),
-                    border: Border.all(color: colorScheme.outlineVariant),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.person_outline_rounded,
-                            size: 20,
-                            color: colorScheme.primary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              supervisorName,
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primary,
-                              borderRadius: BorderRadius.circular(
-                                TashilRadius.small,
-                              ),
-                            ),
-                            child: Text(
-                              'مشرف الشركة',
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.primary,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.phone_iphone_rounded,
-                            size: 20,
-                            color: colorScheme.primary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              supervisorPhone,
-                              style: GoogleFonts.cairo(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.2,
-                              ),
-                              textDirection: TextDirection.ltr,
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.copy_rounded, size: 20),
-                            tooltip: 'نسخ الرقم',
-                            onPressed: () {
-                              Clipboard.setData(
-                                ClipboardData(text: supervisorPhone),
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'تم نسخ رقم المشرف إلى الحافظة',
-                                  ),
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Action Buttons (Call / WhatsApp)
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              TashilRadius.large,
-                            ),
-                          ),
-                        ),
-                        onPressed: () {
-                          Navigator.pop(sheetCtx);
-                          _callPhone(supervisorPhone);
-                        },
-                        icon: const Icon(Icons.phone_in_talk_rounded),
-                        label: Text(
-                          'اتصال الآن',
-                          style: GoogleFonts.cairo(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              TashilRadius.large,
-                            ),
-                          ),
-                          backgroundColor: Colors.green.withValues(alpha: 0.15),
-                          foregroundColor: Colors.green.shade800,
-                        ),
-                        onPressed: () {
-                          Navigator.pop(sheetCtx);
-                          _openWhatsApp(supervisorPhone, delegateName);
-                        },
-                        icon: const Icon(
-                          Icons.chat_rounded,
-                          color: Colors.green,
-                        ),
-                        label: Text(
-                          'واتساب',
-                          style: GoogleFonts.cairo(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: Colors.green.shade800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ] else ...[
-                // Empty state for supervisor phone
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(TashilRadius.large),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.phone_disabled_rounded,
-                        size: 40,
-                        color: colorScheme.error,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'لا يوجد رقم هاتف مسجل لمشرف هذا المندوب',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      if (companyName.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          'شركة: $companyName',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colorScheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonal(
-                    onPressed: () => Navigator.pop(sheetCtx),
-                    child: const Text('إغلاق'),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _callPhone(String phone) async {
-    final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
-    final uri = Uri.parse('tel:$cleanPhone');
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _openWhatsApp(String phone, String delegateName) async {
-    var cleanPhone = phone.replaceAll(RegExp(r'[^\d]'), '');
-    if (cleanPhone.startsWith('0')) {
-      cleanPhone = '2$cleanPhone';
-    }
-    final message = Uri.encodeComponent('مرحباً، بخصوص المندوب: $delegateName');
-    final uri = Uri.parse('https://wa.me/$cleanPhone?text=$message');
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {}
-  }
-
   // ─── Open Attendance History ───────────────────────────────────────────────
   void _openAttendanceHistory(
     BuildContext context,
@@ -2370,9 +1895,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     final delegateData = record['delegateData'] as Map<String, dynamic>?;
     final delegateId = record['delegateId'] as String? ?? '';
     if (delegateId.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('لا توجد بيانات للمندوب')));
+      showTashilSnackBar(context, 'لا توجد بيانات للمندوب');
       return;
     }
     try {
@@ -2397,9 +1920,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
         ),
       );
     } catch (_) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('تعذّر فتح سجل الحضور')));
+      showTashilSnackBar(context, 'تعذّر فتح سجل الحضور');
     }
   }
 
@@ -2761,9 +2282,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               : _favoriteBranches);
 
     if (branches.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد فروع لتصدير بياناتها')),
-      );
+      showTashilSnackBar(context, 'لا توجد فروع لتصدير بياناتها');
       return;
     }
 
@@ -3214,17 +2733,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
       minChildSize: 0.45,
       builder: (context, scrollController) => Column(
         children: [
-          const SizedBox(height: 12),
-          // Handle
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colorScheme.outline,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 16),
+          // TAS-623: one drag handle, from the theme (showDragHandle).
           // Header Row
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -3604,9 +3113,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     if (_isExporting) return;
     final records = _getTargetRecords();
     if (records.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد سجلات مطابقة للخيارات المحددة')),
-      );
+      showTashilSnackBar(context, 'لا توجد سجلات مطابقة للخيارات المحددة');
       return;
     }
 
@@ -3698,23 +3205,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
 
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: Text('تم تصدير كشف Excel بنجاح: $fileName')),
-              ],
-            ),
-            backgroundColor: const Color(0xFF2E7D32),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, 'تم تصدير كشف Excel بنجاح: $fileName');
       }
     } catch (e) {
       if (mounted) {

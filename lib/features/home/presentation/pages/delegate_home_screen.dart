@@ -24,6 +24,7 @@ import 'package:delegate_app/features/attendance/data/datasources/attendance_rem
 import 'package:delegate_app/features/attendance/domain/usecases/get_history_for_month.dart';
 import 'package:delegate_app/features/attendance/domain/monthly_attendance_stats.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
+import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
 import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -1398,14 +1399,11 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 branchName: session.branchName,
                 isArabic: isArabic,
               );
-              final out = session.checkOutTime;
-              String duration = l10n.onShift;
-              if (out != null) {
-                final diff = out.difference(session.checkInTime);
-                duration = Bidi.ltr(
-                  '${diff.inHours.toString().padLeft(2, '0')}:${(diff.inMinutes % 60).toString().padLeft(2, '0')}',
-                );
-              }
+              // TAS-575 / TAS-618: one rule with the attendance tab: hh:mm,
+              // 00:00 for a forgotten session, --:-- while it is open (the
+              // open state is the «نشط» label, not text in the value).
+              final out = session.effectiveCheckOutTime;
+              final duration = Bidi.ltr(sessionDurationLabel(session));
               final subtitle = [
                 if (orgName.isNotEmpty) orgName,
                 dateLabel(session.checkInTime),
@@ -1418,6 +1416,20 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 trailingCaption: l10n.attDurationLabel,
                 trailingIcon: Symbols.timer_rounded,
                 trailingMuted: out == null,
+                labels: [
+                  if (session.isActive)
+                    SummaryLabel(
+                      l10n.active,
+                      container: colorScheme.tertiaryContainer,
+                      onContainer: colorScheme.onTertiaryContainer,
+                    ),
+                  if (session.isMissingCheckOut)
+                    SummaryLabel(
+                      l10n.missingCheckOut,
+                      container: colorScheme.surfaceContainerHighest,
+                      onContainer: colorScheme.onSurfaceVariant,
+                    ),
+                ],
                 facts: [
                   SummaryFact(
                     icon: Symbols.login_rounded,
@@ -1430,7 +1442,7 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                     label: l10n.attCheckOutLabel,
                     value: out != null
                         ? DateFormat('h:mm a', locale).format(out)
-                        : l10n.onShift,
+                        : Bidi.ltr('--:--'),
                   ),
                 ],
               );

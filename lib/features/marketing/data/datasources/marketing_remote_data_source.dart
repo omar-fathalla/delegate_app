@@ -849,13 +849,11 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             record['organizationId'] = effectiveRecordOrg;
             record['imageUrl'] = photoUrl;
             record['personalPhotoURL'] = photoUrl;
-            record['supervisorPhone'] =
-                delegateData['supervisorPhone'] ?? rawCheckIn['supervisorPhone'];
-            record['supervisorName'] =
-                delegateData['supervisorName'] ?? rawCheckIn['supervisorName'];
-            record['createdBy'] =
-                delegateData['createdBy'] ?? rawCheckIn['createdBy'];
-            record['delegateData'] = delegateData;
+            // TAS-656: no supervisor phone / name in the branch record;
+            // marketing does not contact the supervisor (TAS-612).
+            record['delegateData'] = Map<String, dynamic>.of(delegateData)
+              ..remove('supervisorPhone')
+              ..remove('supervisorName');
             // Photo optional — incomplete only when name/phone/company missing.
             record['profileIncomplete'] = !hasName ||
                 phone.isEmpty ||

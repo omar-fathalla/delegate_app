@@ -30,7 +30,7 @@ after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); }
 async function login(payload) {
   try {
     // Own caller IP: the per-IP login window (40) is shared across the e2e files.
-    return {ok: await fn.delegateLoginV2.run(payload, {rawRequest: {ip: "127.0.0.5", headers: {}}})};
+    return {ok: await fn.delegateLoginV2.run(payload, {rawRequest: {headers: {"x-forwarded-for": "127.0.0.5"}}})};
   } catch (e) {
     return {err: {code: e.code, reason: e.details && e.details.reason,
       inactiveReason: e.details && e.details.inactiveReason}};

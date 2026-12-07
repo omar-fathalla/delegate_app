@@ -492,7 +492,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     return null;
   }
 
-  /// Null means the callable is not deployed and the users query should run.
+  /// Null only when no callable is wired (tests); the users query runs then.
+  /// TAS-655: with the callable, a failure is an [AuthFailure], never null.
   /// An empty list means the callable answered and there is no staff account.
   Future<List<DelegateModel>?> _staffFromCallable(
     String phoneNumber,
@@ -525,11 +526,35 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       if (model == null) return const [];
       return [model];
     } on StaffPhoneLookupException catch (error) {
-      if (error.reason == 'retry') {
+      // TAS-655: which call failed (before or after the password).
+      debugPrint('staff lookup failed: ${error.reason} '
+          '(signed in: ${firebaseAuth.currentUser != null})');
+      // TAS-655: no users-query fallback; it is denied by the rules and
+      // turned every lookup failure into «ضعف الاتصال».
+      if (error.reason == 'no_network') {
+        throw const AuthFailure(
+          'مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.',
+          'no_network',
+        );
+      }
+      if (error.reason == 'slow_network') {
+        throw const AuthFailure(
+          'النت بطيء. استنى ثواني وجرّب تاني.',
+          'slow_network',
+        );
+      }
+      if (error.reason == 'retry' || error.reason == 'unavailable') {
         throw const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
       }
-      if (error.reason == 'unavailable') return null;
-      if (error.reason == 'not_found') return const [];
+      // TAS-566: a rate limit or a bad phone is not "no staff account".
+      // Keep the code `rate_limited` (not `unavailable`) so «جرّب تاني»
+      // does not resend the login and burn more of the same window.
+      if (error.reason == 'rate_limited') {
+        throw const DelegateRateLimitFailure();
+      }
+      if (error.reason == 'invalid_phone') {
+        throw const AuthFailure('', 'invalid_phone');
+      }
       return const [];
     }
   }

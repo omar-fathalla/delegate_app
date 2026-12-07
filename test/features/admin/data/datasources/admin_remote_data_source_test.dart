@@ -5,6 +5,8 @@ import 'package:delegate_app/features/admin/data/models/admin_user_model.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:delegate_app/features/admin/domain/entities/delegate_hold_access.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -253,7 +255,88 @@ void main() {
       expect(list.map((d) => d.uid), contains('real1'));
     });
   });
+
+  /// TAS-642: a delegate in two chains of one company (the autolink copy).
+  /// The other chain's id sorts first, like `seed-fake-fathalla` before
+  /// `seed-fake-hr-org`.
+  group('getCompanyDelegates: the caller chain copy wins (TAS-642)', () {
+    const own = 'seed-fake-hr-org';
+    const other = 'seed-fake-fathalla';
+
+    Future<void> seedCopies({
+      required String ownStatus,
+      required String otherStatus,
+    }) async {
+      for (final (org, status) in [(other, otherStatus), (own, ownStatus)]) {
+        await fakeFirestore.collection('organizations').doc(org).set({
+          'name': org,
+        });
+        await fakeFirestore
+            .collection('organizations').doc(org)
+            .collection('companies').doc('seed-fake-co-alpha')
+            .collection('delegates').doc('seed-fake-tas414-del')
+            .set({
+          'uid': 'seed-fake-tas414-del',
+          'fullName': 'Fake Delegate TAS-414',
+          'phoneNumber': '01000000414',
+          'companyUID': 'seed-fake-co-alpha',
+          'organizationUID': org,
+          'status': status,
+        });
+      }
+    }
+
+    test('the copy in the caller chain is shown, even if listed second',
+        () async {
+      await seedCopies(ownStatus: 'active', otherStatus: 'active');
+      final list = await dataSource.getCompanyDelegates(
+        '', 'seed-fake-co-alpha', preferOrganizationUID: own,
+      );
+      expect(list, hasLength(1));
+      expect(list.single.organizationUID, own);
+      expect(list.single.allOrganizationNames, containsAll([own, other]));
+
+      // The card's hold payload then goes to the caller's own chain.
+      final payload = buildDelegateHoldPayload(
+        callerRole: UserRole.admin,
+        callerOrganizationUID: own,
+        callerCompanyUID: 'seed-fake-co-alpha',
+        uid: list.single.uid,
+        organizationUID: list.single.organizationUID,
+        companyUID: list.single.companyUID,
+        op: 'add',
+      );
+      expect(payload, isNotNull);
+      expect(payload!['orgId'], own);
+    });
+
+    test('a suspended copy in the caller chain beats an active one elsewhere',
+        () async {
+      await seedCopies(ownStatus: 'suspended', otherStatus: 'active');
+      final list = await dataSource.getCompanyDelegates(
+        '', 'seed-fake-co-alpha', preferOrganizationUID: own,
+      );
+      expect(list.single.organizationUID, own);
+      expect(list.single.status, DelegateStatus.suspended);
+    });
+
+    test('without a preferred chain the old rule stays (HR, tasks)',
+        () async {
+      await seedCopies(ownStatus: 'active', otherStatus: 'active');
+      final first = await dataSource.getCompanyDelegates(
+        '', 'seed-fake-co-alpha',
+      );
+      expect(first.single.organizationUID, other);
+
+      await seedCopies(ownStatus: 'active', otherStatus: 'suspended');
+      final live = await dataSource.getCompanyDelegates(
+        '', 'seed-fake-co-alpha',
+      );
+      expect(live.single.organizationUID, own);
+    });
+  });
 }
+
 
 class _MockFunctions extends Mock implements FirebaseFunctions {}
 

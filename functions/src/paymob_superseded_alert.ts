@@ -55,7 +55,6 @@ async function sendFcmTokenPush(
       notification: {
         channelId: "task_notifications",
         sound: "default",
-        clickAction: "FLUTTER_NOTIFICATION_CLICK",
       },
     },
     apns: {
@@ -83,6 +82,21 @@ export interface PaymobSupersededAlertResult {
  * Platform alert for a superseded Paymob success (needs manual refund).
  * Writes `admin_alerts/{txId}`, privileged `notifications`, and FCM to staff tokens.
  */
+/** TAS-588: the refused-payment reason in Arabic for the admin alert. */
+export function refusedReasonText(reason: string): string {
+  const map: Record<string, string> = {
+    amount_mismatch: "المبلغ المدفوع مختلف عن المطلوب",
+    currency_mismatch: "عملة الدفع مختلفة",
+    period_mismatch: "فترة الاشتراك خلصت قبل الدفع",
+    already_covered: "المناديب متغطيين في طلب تاني",
+    delegates_changed: "المناديب في الطلب اتغيروا بعد فتح صفحة الدفع",
+    not_payable: "الطلب مش قابل للدفع",
+    duplicate_payment: "دفعة تانية لطلب مدفوع قبل كده",
+    payment_after_reversal: "دفعة على طلب فلوسه اترجعت",
+  };
+  return map[reason] ?? reason;
+}
+
 export async function notifyPaymobSupersededPaymentRefund(
   db: admin.firestore.Firestore,
   opts: {
@@ -95,18 +109,22 @@ export async function notifyPaymobSupersededPaymentRefund(
     organizationUID: string;
     companyName?: string;
     messaging?: PaymobMessaging;
+    /** TAS-588: why the money is refused; absent / "superseded" = an old attempt. */
+    reason?: string;
   },
 ): Promise<PaymobSupersededAlertResult> {
-  const title = "دفعة مكررة — استرجاع مطلوب";
+  const reason = str(opts.reason);
+  const refused = reason !== "" && reason !== "superseded";
+  const title = refused ? "دفعة اترفضت بعد الخصم — استرجاع مطلوب" : "دفعة مكررة — استرجاع مطلوب";
   const amountLabel = formatAmountEgp(opts.amountCents, opts.currency);
   const companyLabel = str(opts.companyName) || "شركة غير محددة";
   const body = [
-    "دفعة مكررة محتاجة استرجاع.",
+    refused ? "دفعة اتخصمت واترفضت، ومحتاجة استرجاع." : "دفعة مكررة محتاجة استرجاع.",
     `الشركة: ${companyLabel}`,
     `الطلب: ${opts.requestId}`,
     `المبلغ: ${amountLabel}`,
     `معاملة Paymob: ${opts.txId}`,
-    `محاولة قديمة: ${opts.attemptId}`,
+    refused ? `السبب: ${refusedReasonText(reason)}` : `محاولة قديمة: ${opts.attemptId}`,
   ].join(" ");
   const ts = admin.firestore.FieldValue.serverTimestamp();
   const alertRef = db.collection(ADMIN_ALERTS).doc(opts.txId);
@@ -122,6 +140,7 @@ export async function notifyPaymobSupersededPaymentRefund(
     amountCents: opts.amountCents,
     currency: opts.currency,
     needs_refund: true,
+    reason: reason || "superseded",
     createdAt: ts,
   };
 

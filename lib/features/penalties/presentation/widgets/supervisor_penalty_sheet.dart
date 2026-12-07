@@ -3,12 +3,39 @@ import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 /// TAS-320 / TAS-424: the company supervisor (= the company's HR admin)
 /// records a penalty on a delegate of its company. There is no "supervisor
 /// delegate" (user decision 2026-11-28): a delegate never sees this sheet.
 /// The server (`createSupervisorPenalty`) checks the role and the company,
 /// issues the penalty at once and the payroll deducts it.
+
+/// TAS-567: the text shown in the sheet for a failed createSupervisorPenalty.
+/// Only the codes the callable throws with its own Arabic message show that
+/// message. A raw Firebase message ("UNAVAILABLE", "Sign in required.") is
+/// never shown. A slow or broken reply does not say "try again" blindly:
+/// the penalty may already be written. A retry from the same open sheet is
+/// safe (same `requestId`, TAS-580); reopening the sheet is a new request.
+@visibleForTesting
+String supervisorPenaltyErrorMessage(FirebaseFunctionsException e) {
+  switch (e.code) {
+    case 'permission-denied':
+    case 'invalid-argument':
+    case 'not-found':
+    // TAS-580: request_conflict (same request, different data), Arabic text.
+    case 'failed-precondition':
+      final m = e.message?.trim() ?? '';
+      return m.isNotEmpty ? m : 'تعذر تسجيل الجزاء.';
+    case 'unauthenticated':
+      return 'جلستك انتهت. سجّل الخروج وادخل تاني.';
+    case 'unavailable':
+      return 'مفيش اتصال بالإنترنت. اتأكد من النت وحاول تاني.';
+    default:
+      return 'مش متأكدين إن الجزاء اتسجل. راجع جزاءات المندوب قبل ما تسجله تاني.';
+  }
+}
+
 class SupervisorPenaltySheet extends StatefulWidget {
   final Delegate delegate;
   final Delegate supervisor;
@@ -88,6 +115,12 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
   /// the modal sheet where nobody sees it.
   String? _error;
 
+  /// TAS-580: one id per request. A retry of the same data (slow reply,
+  /// timeout) sends the same id, so the server writes one penalty. Any edit
+  /// after a failed try is a new request with a new id.
+  String _requestId = const Uuid().v4();
+  String? _lastSentKey;
+
   @override
   void dispose() {
     _title.dispose();
@@ -111,6 +144,12 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
       'incidentDescription': _description.text.trim(),
       'fineAmount': double.parse(_amount.text.trim()),
     };
+    final key = payload.values.join('|');
+    if (_lastSentKey != null && _lastSentKey != key) {
+      _requestId = const Uuid().v4();
+    }
+    _lastSentKey = key;
+    payload['requestId'] = _requestId;
     try {
       if (widget.submitOverride != null) {
         await widget.submitOverride!(payload);
@@ -129,13 +168,14 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = e.message ?? 'تعذر تسجيل الجزاء.';
+        _error = supervisorPenaltyErrorMessage(e);
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = 'تعذر تسجيل الجزاء. حاول تاني.';
+        // TAS-580: a retry from this open sheet reuses the requestId.
+        _error = 'تعذر تسجيل الجزاء. حاول تاني من غير ما تقفل الشاشة.';
       });
     }
   }
@@ -156,7 +196,7 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
         children: [
           Row(
             children: [
-              Icon(Icons.gavel_rounded, color: cs.error),
+              Icon(Icons.gavel_rounded, color: cs.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -170,7 +210,9 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
           const SizedBox(height: 6),
           Text(
             'الجزاء بيتسجل على طول ويتخصم من مرتب الشهر الحالي.',
-            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<ViolationCategory>(
@@ -239,10 +281,9 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
             Text(
               _error!,
               key: const Key('supervisor_penalty_error'),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: cs.error),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: cs.error),
             ),
             const SizedBox(height: 8),
           ],
@@ -263,7 +304,6 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
                 Expanded(
                   child: FilledButton.icon(
                     key: const Key('supervisor_penalty_submit'),
-                    style: FilledButton.styleFrom(backgroundColor: cs.error),
                     onPressed: _submitting ? null : _submit,
                     icon: _submitting
                         ? const SizedBox(

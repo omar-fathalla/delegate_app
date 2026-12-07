@@ -99,5 +99,20 @@ void main() {
 
       expect(sharedPreferences.getBool(FirestoreCacheReset.pendingKey), isTrue);
     });
+
+    // TAS-591: the company payment history cache goes on logout.
+    test('removes the company payment history cache', () async {
+      await sharedPreferences.setString(
+        'company_payment_history_v1_co1',
+        '[]',
+      );
+
+      await dataSource.clearCachedData();
+
+      expect(
+        sharedPreferences.getString('company_payment_history_v1_co1'),
+        isNull,
+      );
+    });
   });
 }

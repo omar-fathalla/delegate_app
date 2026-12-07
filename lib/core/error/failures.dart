@@ -13,6 +13,18 @@ class ServerFailure extends Failure {
   const ServerFailure([super.message]);
 }
 
+/// TAS-554: a [ServerFailure] from a [FirebaseException] that keeps its
+/// `code` (e.g. `permission-denied`), so callers such as the photo queue can
+/// tell a refusal a retry will not fix from a network error. Same message
+/// as before. It is still `is ServerFailure`, but not `==` to a plain
+/// [ServerFailure] (Equatable compares the runtime type): compare failures
+/// with `is`, not `==`.
+class CodedServerFailure extends ServerFailure {
+  const CodedServerFailure(super.message, this.code);
+
+  final String code;
+}
+
 /// Attendance refused because the delegate stands outside the branch's
 /// geofence (TAS-397), from the app's own check or from the server
 /// (`reason: outside_branch`). Still a [ServerFailure], so every existing

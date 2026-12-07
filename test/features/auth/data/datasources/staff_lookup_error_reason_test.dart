@@ -10,14 +10,13 @@ void main() {
       );
     });
 
-    test('a callable that is not deployed still falls back', () {
-      for (final code in [
-        'not-found',
-        'unimplemented',
-        'unavailable',
-        'internal',
-      ]) {
-        expect(staffLookupErrorReason(code, null), 'unavailable', reason: code);
+    // TAS-655: no code means "not deployed" any more; nothing falls back
+    // to the users query.
+    test('a code without a reason never means fall back', () {
+      expect(staffLookupErrorReason('unavailable', null), 'no_network');
+      expect(staffLookupErrorReason('deadline-exceeded', null), 'slow_network');
+      for (final code in ['not-found', 'unimplemented', 'internal', 'unknown']) {
+        expect(staffLookupErrorReason(code, null), 'retry', reason: code);
       }
     });
 

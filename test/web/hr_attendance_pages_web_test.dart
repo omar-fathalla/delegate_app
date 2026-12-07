@@ -24,6 +24,8 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/min_font_size.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -658,7 +660,8 @@ void main() {
 
       final context = await pump(t, DateTime(2026, 10));
       final cs = Theme.of(context).colorScheme;
-      expect(badge(t, 'in-done').color, Colors.green.shade50);
+      // TAS-602: the colour comes from the theme, not a hand-picked shade.
+      expect(badge(t, 'in-done').color, HrStatusColors.of(context).successContainer);
       expect(badge(t, 'in-auto').color, cs.secondaryContainer);
     });
   });
@@ -764,6 +767,51 @@ void main() {
     });
   });
 
+  // TAS-602 review (Grok, 30 Nov): the detail and adjustments screens on HR
+  // web never show text below 12 at 1280dp (HrFont.labelSmallOf).
+  group('TAS-602: no text below 12 on HR web at 1280', () {
+    testWidgets('delegate attendance detail', (t) async {
+      _webDesktop(t, size: const Size(1280, 1400));
+      final fs = await _warningsStore();
+      HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: HRDelegateAttendanceDetailScreen(
+              delegate: _subject,
+              hrDelegate: _hr,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(textsBelow(t), isEmpty);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('attendance adjustments log', (t) async {
+      _webDesktop(t, size: const Size(1280, 1400));
+      final fs = await _adjustmentsStore();
+      HRAttendanceAdjustmentsScreen.debugFirestore = () => fs;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: HRAttendanceAdjustmentsScreen(
+              hrDelegate: _hr,
+              showAppBar: false,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('مندوب تجريبي أول'), findsWidgets);
+      expect(textsBelow(t), isEmpty);
+      expect(t.takeException(), isNull);
+    });
+  });
+
   group('TAS-187: status filter at 360 px', () {
     testWidgets('the three chips wrap without overflow (default font)', (
       t,
@@ -791,7 +839,7 @@ void main() {
       expect(filter, findsOneWidget);
       expect(t.widget(filter), isA<Wrap>());
       expect(
-        find.descendant(of: filter, matching: find.byType(ChoiceChip)),
+        find.descendant(of: filter, matching: find.byType(FilterChip)),
         findsNWidgets(3),
       );
       expect(t.getRect(filter).width, lessThanOrEqualTo(360));

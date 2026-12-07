@@ -2,14 +2,17 @@ appId: com.tashil.delegate.dev
 ---
 # TAS-410 / TAS-550: a delegate in more than one chain is asked «اختر المؤسسة»
 # after login. Tap the card named by TASHIL_MAESTRO_DEV_DELEGATE_ORG (set by
-# run-dev-user-journeys.sh: the company «إنجايزر تجريبي DEV» on the M31, the
-# chain «Fake Test Organization» for seed delegates). No fallback to the first
+# run-dev-user-journeys.sh: the chain «منظمة تجريبية DEV» on the M31 (TAS-561:
+# the company is on all three M31 cards), the chain «Fake Test Organization»
+# for seed delegates). The name is a regex: escape ()[].+? in it. No fallback to the first
 # card: the order is not fixed and alpha also sits in «فتح الله (تجريبي)».
 - runFlow:
     when:
       visible: "اختر المؤسسة"
     commands:
-      - tapOn: "${TASHIL_MAESTRO_DEV_DELEGATE_ORG}"
+      # TAS-550: on iOS the card is one accessibility element (chain name +
+      # company on two lines), so match the name anywhere in it.
+      - tapOn: "[\\s\\S]*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}[\\s\\S]*"
 - extendedWaitUntil:
     visible: "الرئيسية(\\n.*)?"
     timeout: 60000

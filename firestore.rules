@@ -286,12 +286,38 @@ service cloud.firestore {
       return signedIn() ? stringOr(userDataRaw().get('companyUID', ''), rawClaim('companyId')) : '';
     }
 
+    // TAS-674: Firebase caps custom claims at 1000 bytes, so a delegate in
+    // many chains (39 on prod) no longer gets orgIds/companyIds in its
+    // claims. delegateLoginV2 (and scripts/dev/backfill-delegate-claims.js)
+    // write the full list to delegate_memberships/{delegateId}, which no
+    // client reads or writes. Read only after the claims said no.
+    function membershipListHas(key, value) {
+      return value is string && value != ''
+        && value in get(/databases/$(database)/documents/delegate_memberships/$(myDelegateId())).data.get(key, []);
+    }
+
     function delegateInOrg(orgId) {
-      return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId));
+      return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
+        || membershipListHas('orgIds', orgId));
     }
 
     function delegateInCompany(compId) {
-      return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId));
+      return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
+        || membershipListHas('companyIds', compId));
+    }
+
+    // TAS-674: the delegate doc under the chain and company proves the
+    // membership (the source of truth; one exists()). Used where the write
+    // names both, and for a delegate ID token with no claims at all (the
+    // stored Auth user lost them when setCustomUserClaims failed): its uid is
+    // the delegate doc id (legacy uid, v1.14.x).
+    function delegateDocIn(orgId, compId) {
+      return orgId is string && orgId != '' && compId is string && compId != ''
+        && exists(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/delegates/$(myDelegateId()));
+    }
+
+    function unclaimedDelegateIn(orgId, compId) {
+      return signedIn() && rawClaim('role') == '' && delegateOtpOk() && delegateDocIn(orgId, compId);
     }
 
     // Signed in with a staff token (not a delegate custom token).
@@ -747,6 +773,27 @@ service cloud.firestore {
         && (n.size() < 8 || n[7].get('documentStatus', '').lower() != 'approved');
     }
 
+    // TAS-673: the live HR web marks the payment receipt 'approved' when the
+    // company pays (isDeductedFromCompany) and no file is uploaded. That one
+    // entry may be 'approved'; any other approved document is still refused.
+    function webCreateDocOk(x, ded) {
+      return x.get('documentStatus', '').lower() != 'approved'
+        || (ded && x.get('documentKey', '') == 'paymentReceipt'
+          && x.get('documentURL', '') == '');
+    }
+
+    function webCreateDocsNotApproved(n, ded) {
+      return n is list && n.size() <= 8
+        && (n.size() < 1 || webCreateDocOk(n[0], ded))
+        && (n.size() < 2 || webCreateDocOk(n[1], ded))
+        && (n.size() < 3 || webCreateDocOk(n[2], ded))
+        && (n.size() < 4 || webCreateDocOk(n[3], ded))
+        && (n.size() < 5 || webCreateDocOk(n[4], ded))
+        && (n.size() < 6 || webCreateDocOk(n[5], ded))
+        && (n.size() < 7 || webCreateDocOk(n[6], ded))
+        && (n.size() < 8 || webCreateDocOk(n[7], ded));
+    }
+
 
     // Single get() + scope gate for nested delegate placeholder creates.
     function nestedDelegateCreateOk(orgId, compId, delegateId) {
@@ -759,7 +806,8 @@ service cloud.firestore {
       let scopeOk = sa || r in techRoleList()
         || (r in orgAdminRoleList() && u.get('organizationUID', '') == orgId)
         || (r in companyPlaceholderCreateRoleList() && u.get('companyUID', '') == compId);
-      let pendingOk = stl == 'pending' && cheapCreateDocsNotApproved(n);
+      let pendingOk = stl == 'pending'
+        && webCreateDocsNotApproved(n, d.get('isDeductedFromCompany', false) == true);
       let pathDataOk = d.get('companyUID', '') == compId
         && d.get('organizationUID', '') == orgId;
       return pathDataOk && scopeOk && (
@@ -2258,6 +2306,12 @@ service cloud.firestore {
           // TAS-266: org-wide branches-marketing manager (no companyUID).
           || (r in bm && co == '' && org != '' && resource.data.organizationUID == org)
           || (r in staffRoleListCompany() && co != '' && resource.data.companyUID == co)
+          // TAS-673 (temporary, user decision 2026-12-01): the live HR web
+          // checks a new delegate's national ID across the whole chain
+          // (collectionGroup delegates, organizationUID + nationalityID, no
+          // companyUID filter) before creating it. Company staff may read the
+          // chain's delegates (read only) until that check moves to a callable.
+          || (r in staffRoleListCompany() && org != '' && resource.data.organizationUID == org)
           || (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
       }
 
@@ -2652,8 +2706,12 @@ service cloud.firestore {
       return signedIn() && !d.keys().hasAny(attendanceServerKeys()) && (attendanceOwns(d)
         ? attendanceOwnCreateOk()
           && (staffToken()
-            ? staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
-            : delegateInOrg(attendanceOrgOf(d))
+            // TAS-674: a delegate token with no claims (no role) is not staff.
+            ? (unclaimedDelegateIn(attendanceOrgOf(d), attendanceCoOf(d))
+                && attendanceBranchOrgOk(d))
+              || staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
+            : isDelegate()
+              && (delegateDocIn(attendanceOrgOf(d), attendanceCoOf(d)) || delegateInOrg(attendanceOrgOf(d)))
               && attendanceBranchOrgOk(d))
         : staffToken() && staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true));
     }
@@ -2662,7 +2720,9 @@ service cloud.firestore {
     // (claims only, no reads). Logs without branchOrganizationUID still pass.
     function attendanceBranchOrgOk(d) {
       return !d.keys().hasAny(['branchOrganizationUID'])
-        || delegateInOrg(d.branchOrganizationUID);
+        || d.branchOrganizationUID == attendanceOrgOf(d)
+        || delegateInOrg(d.branchOrganizationUID)
+        || (rawClaim('role') == '' && membershipListHas('orgIds', d.branchOrganizationUID));
     }
 
     // Staff may not move a record to another company or chain (stored and
@@ -2869,7 +2929,8 @@ service cloud.firestore {
         return resource.data.get('type', '') in [
           'delegate_profile_edit',
           'delegate_national_id_request',
-          'paymob_superseded_payment'
+          'paymob_superseded_payment',
+          'delegate_doc_reupload_request'
         ];
       }
 
@@ -3573,9 +3634,17 @@ service cloud.firestore {
 
       // MED-2: the auditDelegateRequestOrgs stamp is server-only. Clients
       // (including HR and org-admin) cannot flip failed -> ok.
+      // Server-only keys a client may never create or change: the
+      // orgCompanyCheck stamp, and (TAS-586) the Paymob auto-approval and
+      // refund-suspension marks (a forged autoApprovedBy would let the
+      // follow-ups write a Paymob subscription on a company_deduction one).
       function orgCompanyCheckKeys() {
         return ['orgCompanyCheck', 'orgCompanyCheckReason',
-          'orgCompanyCheckMissing', 'orgCompanyCheckAt'];
+          'orgCompanyCheckMissing', 'orgCompanyCheckAt',
+          'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
+          'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
+          'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
+          'refusedAfterReversal', 'duplicatePayments', 'partialReversals'];
       }
 
       function orgCompanyCheckKeysLocked() {
@@ -3725,6 +3794,13 @@ service cloud.firestore {
       // only create for their own org and company (not another org of the
       // same company); company staff must match companyUID; fail-closed on
       // an empty companyUID.
+      // update_national_id (submitNationalIdUpdate) and doc_reupload
+      // (supervisorReuploadDelegateDocument, TAS-534) requests are written by
+      // callables only.
+      function serverOnlyRequestTypes() {
+        return ['update_national_id', 'doc_reupload'];
+      }
+
       function createDelegateRequestOk() {
         let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
         let r = u.get('role', '');
@@ -3745,9 +3821,15 @@ service cloud.firestore {
           && d.get('supervisorUid', '') == request.auth.uid
           && co != ''
           && incomingCo == co;
+        // TAS-700: add_organization («ربط بسلسلة إضافية») is retired
+        // (TAS-254): chains are added to the company and autoLink links its
+        // delegates. No new one from any client or role; pending ones still
+        // approve / reject through allow update (not serverOnlyRequestTypes,
+        // which would lock those too).
         return signedIn() && (isSa || isOa || isCoStaff)
-          && d.get('requestType', '') != 'update_national_id'
-          && d.get('actionType', '') != 'update_national_id'
+          && d.get('requestType', '') != 'add_organization'
+          && !(d.get('requestType', '') in serverOnlyRequestTypes())
+          && !(d.get('actionType', '') in serverOnlyRequestTypes())
           && subscriptionPaymentCreateOk()
           && requestOrganizationUIDsOk()
           && requestPrimaryOrgExists();
@@ -3798,6 +3880,7 @@ service cloud.firestore {
       // on an empty caller company). Roles that may create renewals are
       // unchanged.
       // update_national_id requests are created only by submitNationalIdUpdate
+      // and doc_reupload requests only by supervisorReuploadDelegateDocument
       // (Admin SDK). Clients cannot mint them.
       allow create: if createDelegateRequestOk()
         && requestIdNotReservedByOtherCompany(requestId)
@@ -3827,15 +3910,17 @@ service cloud.firestore {
       allow update: if (signedIn()
           && (!changedKeys().hasAny(['status']) || newDelegateApprovalPaymentOk())
           && !changedKeys().hasAny(['proposedNationalId'])
-          && (resource.data.get('requestType', '') == 'update_national_id'
-            || request.resource.data.get('requestType', '') != 'update_national_id')
-          && (resource.data.get('actionType', '') == 'update_national_id'
-            || request.resource.data.get('actionType', '') != 'update_national_id')
-          // N-1: once created, an update_national_id request is immutable to
-          // clients (including existingDelegateUid, delegateUid, status, notes).
-          // Only Admin SDK review/submit callables write review fields.
-          && resource.data.get('requestType', '') != 'update_national_id'
-          && resource.data.get('actionType', '') != 'update_national_id'
+          // N-1 / TAS-534: update_national_id and doc_reupload requests are
+          // immutable to clients once created (including existingDelegateUid,
+          // delegateUid, status, notes), and no request can be turned into
+          // one. Only Admin SDK callables write them.
+          && !(resource.data.get('requestType', '') in serverOnlyRequestTypes())
+          && !(resource.data.get('actionType', '') in serverOnlyRequestTypes())
+          && !(request.resource.data.get('requestType', '') in serverOnlyRequestTypes())
+          && !(request.resource.data.get('actionType', '') in serverOnlyRequestTypes())
+          // TAS-700: no request can be turned into an add_organization one.
+          && (request.resource.data.get('requestType', '') != 'add_organization'
+            || resource.data.get('requestType', '') == 'add_organization')
           && orgCompanyCheckKeysLocked()
           && requestApprovalOrgCheckOk())
         ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])
@@ -4236,6 +4321,21 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // TAS-591: the company's Paymob payment history. Owned by the company, so
+    // any supervisor / company admin / HR of that company reads it, whoever
+    // paid. Role and company come from the ID-token claims only (TAS-23): the
+    // users doc is not proof. A list must filter companyUID == the caller's
+    // claim. Written by the Admin SDK only (payment_history.ts).
+    match /company_payment_history/{entryId} {
+      allow read: if signedIn() && (
+        rawClaim('role') in superAdminRoleList()
+        || rawClaim('role') in techRoleList()
+        || ((rawClaim('role') in companyAdminRoles() || rawClaim('role') in hrRoles())
+          && rawClaim('companyId') != ''
+          && rawClaim('companyId') == resource.data.companyUID));
+      allow create, update, delete: if false;
+    }
+
     // TrustedTimeService writes a serverTimestamp probe, then reads it
     // back. Signed-in clients may only touch this one doc and the probe field.
     match /_system_metadata/{docId} {
@@ -4252,6 +4352,17 @@ service cloud.firestore {
     // this path; the named match documents the contract for the web.
     match /billing_cycles/{runId} {
       allow read, write: if false;
+    }
+
+    // TAS-674: every chain / company / id of a delegate, written by
+    // delegateLoginV2 and the claims backfill (Admin SDK). Rules read it with
+    // get() (membershipListHas). The delegate may get its own doc (its own
+    // chain list, by the delegateId claim or the legacy uid == doc id) for
+    // storage.rules' firestore.get(). No list, no write.
+    match /delegate_memberships/{delegateId} {
+      allow get: if signedIn() && delegateOtpOk()
+        && (delegateId == myDelegateId() || delegateId == request.auth.uid);
+      allow list, write: if false;
     }
 
     // ==================== DEFAULT DENY ====================

@@ -8,7 +8,7 @@ const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertFails} = require("./_rules_testing");
-const {doc, setDoc, Timestamp, serverTimestamp} = require("firebase/firestore");
+const {doc, setDoc, getDoc, Timestamp, serverTimestamp} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas369-org";
 const CO = "seed-fake-tas369-co";
@@ -88,5 +88,29 @@ describe("captured_photos create (TAS-369)", () => {
   test("old permission without dates and an old client without deviceCapturedAt still pass", async () => {
     await assertSucceeds(setDoc(photo("no-dates", "p6"), data()));
     await assertSucceeds(setDoc(photo("active", "p7"), data()));
+  });
+});
+
+// TAS-554: the app writes each photo under one fixed id. A retry's write is
+// refused (no update), and the app then reads the doc to see it already
+// exists: that read must fail before the create and pass after it.
+describe("captured_photos fixed id retry (TAS-554)", () => {
+  const id = "0b9f3c2e-6a1d-4e7b-9c3f-2a5d8e1f4b60";
+  const fields = () => data({deviceCapturedAt: Timestamp.now(),
+    photoPath: `organizations/${ORG}/companies/${CO}/permissions/active/photo_del-1_${id}.jpg`});
+  test("reading the doc before it exists is refused for the delegate", async () => {
+    await assertFails(getDoc(photo("active", id)));
+  });
+  test("first write passes, a second write on the same id is refused", async () => {
+    await assertSucceeds(setDoc(photo("active", id), fields()));
+    await assertFails(setDoc(photo("active", id), fields()));
+  });
+  test("after the create the delegate reads its own doc", async () => {
+    const snap = await assertSucceeds(getDoc(photo("active", id)));
+    if (snap.data().delegateUID !== "del-1") throw new Error("wrong owner");
+  });
+  test("a colleague cannot write under that id either", async () => {
+    const other = doc(asDel("del-2"), `${perm("active")}/captured_photos/${id}`);
+    await assertFails(setDoc(other, {...fields(), delegateUID: "del-2"}));
   });
 });

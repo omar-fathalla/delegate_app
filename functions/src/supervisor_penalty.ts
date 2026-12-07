@@ -5,8 +5,12 @@ import {
   buildPenaltyDoc,
   isActiveDelegate,
   isIssuerDenial,
+  isSameSupervisorPenalty,
   issuerScope,
   parsePenaltyInput,
+  parseRequestId,
+  penaltyDocIdFor,
+  REQUEST_CONFLICT_MESSAGE,
 } from "./supervisor_penalty_logic";
 
 /**
@@ -21,8 +25,13 @@ import {
  * onPenaltyCreated notifies the organization's managers and the delegate (TAS-365).
  *
  * Request: { organizationUID?, companyUID?, targetDelegateId, title, category,
- *            incidentDescription?, fineAmount, branchId?, branchName? }
- * Response: { ok: true, penaltyId }
+ *            incidentDescription?, fineAmount, branchId?, branchName?, requestId? }
+ * Response: { ok: true, penaltyId, already? }
+ *
+ * TAS-580: with `requestId` the penalty is written once at
+ * `penalties/sp_<requestId>`; a retry of the same request returns the same
+ * penaltyId (`already: true`), a different one refuses `request_conflict`.
+ * Without it (old app) the id stays random.
  *
  *   firebase deploy --project <id> --only functions:tashil-mobile-notifications:createSupervisorPenalty
  */
@@ -43,6 +52,10 @@ export const createSupervisorPenalty = functions
     const input = parsePenaltyInput(data);
     if ("error" in input) {
       throw new functions.https.HttpsError("invalid-argument", input.error);
+    }
+    const request = parseRequestId(data);
+    if ("error" in request) {
+      throw new functions.https.HttpsError("invalid-argument", request.error, {reason: "bad_request_id"});
     }
     const companyRef = db.collection("organizations").doc(scope.organizationUID)
       .collection("companies").doc(scope.companyUID);
@@ -72,15 +85,37 @@ export const createSupervisorPenalty = functions
       supervisorPhone: String(supervisor.data.phoneNumber || supervisor.data.phone || ""),
       targetName: personName(target),
     });
-    const ref = db.collection("penalties").doc();
+    const ref = request.requestId ?
+      db.collection("penalties").doc(penaltyDocIdFor(request.requestId)) :
+      db.collection("penalties").doc();
     const now = admin.firestore.FieldValue.serverTimestamp();
     // notifyByServerAt == updatedAt: onPenaltyCreated notifies the delegate
     // at once (TAS-365), no old-app notification to wait for.
-    await ref.set({...doc, penaltyId: ref.id, createdAt: now, updatedAt: now, issuedAt: now,
-      notifyByServerAt: now});
+    const full = {...doc, penaltyId: ref.id, createdAt: now, updatedAt: now, issuedAt: now,
+      notifyByServerAt: now};
+    let already = false;
+    if (request.requestId) {
+      // A transaction: two calls racing on the same requestId write one doc,
+      // the other sees it and answers like a retry.
+      already = await db.runTransaction(async (tx) => {
+        const existing = await tx.get(ref);
+        if (existing.exists) {
+          if (!isSameSupervisorPenalty(existing.data() || {}, doc)) {
+            throw new functions.https.HttpsError("failed-precondition", REQUEST_CONFLICT_MESSAGE,
+              {reason: "request_conflict"});
+          }
+          return true;
+        }
+        tx.create(ref, full);
+        return false;
+      });
+    } else {
+      await ref.set(full);
+    }
     functions.logger.info("createSupervisorPenalty", {
       penaltyId: ref.id, companyUID: scope.companyUID, supervisorId: supervisor.id,
       targetDelegateId: input.targetDelegateId, fineAmount: input.fineAmount,
+      requestId: request.requestId, already,
     });
-    return {ok: true, penaltyId: ref.id};
+    return {ok: true, penaltyId: ref.id, ...(already ? {already: true} : {})};
   });

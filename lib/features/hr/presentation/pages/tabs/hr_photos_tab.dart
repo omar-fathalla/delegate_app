@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,6 +24,7 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// The two views of the «الصور» page.
 enum HrPhotosView { photos, permissions }
 
@@ -162,15 +164,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       });
 
       if (hasActiveOrPending) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.',
-            ),
-            backgroundColor: HrStatusColors.of(context).warning,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showTashilSnackBar(context, '⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.');
         return;
       }
     }
@@ -220,67 +214,24 @@ class HRPhotosTabState extends State<HRPhotosTab> {
   }
 
   Future<void> _confirmDeletePhoto(CapturedPhoto photo) async {
-    final confirmed = await showDialog<bool>(
+    // TAS-604 (m3-kit C-27): showTashilDialog, text buttons.
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
-        title: Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: HrStatusColors.of(context).danger, size: 28),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                'تأكيد حذف الصورة',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: HrFont.titleMedium),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'هل أنت متأكد من حذف هذه الصورة المرسلة من المندوب "${photo.delegateName}" بفرع "${BranchDisplayCache.instance.displayName(photo.branchName)}"؟',
-              style: const TextStyle(fontSize: HrFont.body),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(HrRadius.chip),
-                border: Border.all(color: Colors.red.shade200),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline_rounded, size: 18, color: HrStatusColors.of(context).danger),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'سيتم حذف الصورة بشكل نهائي من قاعدة البيانات ومساحة التخزين.',
-                      style: TextStyle(fontSize: HrFont.labelMedium, color: HrStatusColors.of(context).danger),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        icon: const Icon(Icons.delete_forever_rounded),
+        title: const Text('تأكيد حذف الصورة'),
+        content: Text(
+          'هل أنت متأكد من حذف هذه الصورة المرسلة من المندوب "${photo.delegateName}" بفرع "${BranchDisplayCache.instance.displayName(photo.branchName)}"؟\n\n'
+          'سيتم حذف الصورة بشكل نهائي من قاعدة البيانات ومساحة التخزين.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء'),
           ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: HrStatusColors.of(context).danger,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.chip)),
-            ),
+          TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            icon: const Icon(Icons.delete_forever_rounded, size: 18),
-            label: const Text('حذف نهائي'),
+            child: const Text('حذف نهائي'),
           ),
         ],
       ),
@@ -304,10 +255,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
   }
 
   Future<void> _confirmCancelPermission(PhotoPermission permission) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
         title: const Text('إلغاء طلب إذن التصوير'),
         content: const Text('هل أنت متأكد من رغبتك في إلغاء هذا الطلب المعلق؟'),
         actions: [
@@ -315,12 +265,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('تراجع'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: HrStatusColors.of(context).danger,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.chip)),
-            ),
+          TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('تأكيد الإلغاء'),
           ),
@@ -366,9 +311,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         photo.delegateName.isNotEmpty
                             ? photo.delegateName
                             : 'معاينة الصورة الميدانية',
-                        style: const TextStyle(
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           color: Colors.white,
-                          fontSize: HrFont.titleMedium,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -414,9 +358,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                             const SizedBox(width: 6),
                             Text(
                               photo.branchName.isNotEmpty ? BranchDisplayCache.instance.displayName(photo.branchName) : 'الفرع غير محدد',
-                              style: const TextStyle(
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 color: Colors.white,
-                                fontSize: HrFont.body,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -425,9 +368,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                             const SizedBox(width: 4),
                             Text(
                               DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
-                              style: const TextStyle(
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 color: Colors.white70,
-                                fontSize: HrFont.labelMedium,
                               ),
                             ),
                           ],
@@ -436,9 +378,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                           const SizedBox(height: 6),
                           Text(
                             'ملاحظات: ${photo.comment}',
-                            style: const TextStyle(
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: Colors.white,
-                              fontSize: HrFont.body,
                             ),
                           ),
                         ],
@@ -537,9 +478,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       ),
                       child: Text(
                         statusText!,
-                        style: TextStyle(
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           color: saveSuccess ? colorScheme.onPrimaryContainer : colorScheme.onErrorContainer,
-                          fontSize: HrFont.labelMedium,
                           fontWeight: FontWeight.bold,
                         ),
                         textAlign: TextAlign.center,
@@ -565,31 +505,13 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       child: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: HrStatusColors.of(context).success,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
             _refreshData();
           } else if (state is PhotoPermissionActionSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: HrStatusColors.of(context).success,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
             _refreshData();
           } else if (state is PhotoPermissionError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: HrStatusColors.of(context).danger,
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
           }
         },
         builder: (context, state) {
@@ -962,9 +884,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       children: [
                         Text(
                           photo.delegateName.isNotEmpty ? photo.delegateName : 'مندوب',
-                          style: const TextStyle(
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: Colors.white,
-                            fontSize: HrFont.body,
                             fontWeight: FontWeight.bold,
                           ),
                           maxLines: 1,
@@ -978,9 +899,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                             Expanded(
                               child: BranchNameLabel(
                                 branchName: photo.branchName,
-                                style: const TextStyle(
+                                style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: Colors.white70,
-                                  fontSize: HrFont.labelSmall,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -991,9 +911,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         const SizedBox(height: 2),
                         Text(
                           DateFormat('MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
-                          style: const TextStyle(
+                          style: HrFont.labelSmallOf(context)?.copyWith(
                             color: Colors.white54,
-                            fontSize: HrFont.labelSmall,
                           ),
                         ),
                       ],
@@ -1044,8 +963,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     const SizedBox(width: 5),
                     Text(
                       'طلب إذن تصوير',
-                      style: TextStyle(
-                        fontSize: HrFont.labelSmall,
+                      style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onPrimary,
                       ),
@@ -1079,8 +997,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     const SizedBox(width: 5),
                     Text(
                       'التقرير الشهري',
-                      style: TextStyle(
-                        fontSize: HrFont.labelSmall,
+                      style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
@@ -1356,8 +1273,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                   Expanded(
                     child: Text(
                       currentLabel,
-                      style: TextStyle(
-                        fontSize: HrFont.labelSmall,
+                      style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: isFiltered
                             ? colorScheme.primary
@@ -1464,8 +1380,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                   Expanded(
                     child: Text(
                       currentLabel,
-                      style: TextStyle(
-                        fontSize: HrFont.labelSmall,
+                      style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: isFiltered
                             ? colorScheme.primary
@@ -1516,8 +1431,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: HrFont.body,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 color: isSelected ? colorScheme.primary : colorScheme.onSurface,
               ),
@@ -1536,8 +1450,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
               ),
               child: Text(
                 '$count',
-                style: TextStyle(
-                  fontSize: HrFont.labelSmall,
+                style: HrFont.labelSmallOf(context)?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: isSelected
                       ? colorScheme.primary
@@ -1808,13 +1721,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        side: BorderSide(
-          color: isActive
-              ? HrStatusColors.of(context).success.withValues(alpha: 0.4)
-              : isPending
-                  ? Colors.orange.withValues(alpha: 0.5)
-                  : colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
+        // TAS-604: one card style; the status is the pill only.
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -1827,12 +1735,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
+                  // TAS-384: icons on cards are primary / onPrimary.
                   decoration: BoxDecoration(
-                    color: isActive
-                        ? HrStatusColors.of(context).success.withValues(alpha: 0.12)
-                        : isPending
-                            ? Colors.orange.withValues(alpha: 0.12)
-                            : colorScheme.surfaceContainerHighest,
+                    color: colorScheme.primary,
                     borderRadius: BorderRadius.circular(HrRadius.chip),
                   ),
                   child: Icon(
@@ -1841,11 +1746,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         : isPending
                             ? Icons.hourglass_top_rounded
                             : Icons.assignment_outlined,
-                    color: isActive
-                        ? HrStatusColors.of(context).success
-                        : isPending
-                            ? HrStatusColors.of(context).warning
-                            : colorScheme.onSurfaceVariant,
+                    color: colorScheme.onPrimary,
                     size: 20,
                   ),
                 ),
@@ -1893,7 +1794,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                             : isExpired
                                 ? 'منتهي'
                                 : 'مرفوض',
-                    style: TextStyle(
+                    style: HrFont.labelSmallOf(context)?.copyWith(
                       color: isActive
                           ? HrStatusColors.of(context).success
                           : isPending
@@ -1901,7 +1802,6 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                               : isExpired
                                   ? HrStatusColors.of(context).danger
                                   : colorScheme.outline,
-                      fontSize: HrFont.labelSmall,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -1925,8 +1825,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     const SizedBox(width: 4),
                     Text(
                       'القسم: ${perm.department}',
-                      style: TextStyle(
-                        fontSize: HrFont.labelSmall,
+                      style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
                       ),
@@ -1961,7 +1860,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     icon: Icon(Icons.cancel_outlined, size: 16, color: colorScheme.error),
                     label: Text(
                       'إلغاء الطلب',
-                      style: TextStyle(color: colorScheme.error, fontSize: HrFont.labelMedium, fontWeight: FontWeight.bold),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colorScheme.error, fontWeight: FontWeight.bold),
                     ),
                   )
                 else
@@ -1981,7 +1880,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     );
                   },
                   icon: const Icon(Icons.collections_rounded, size: 16),
-                  label: const Text('عرض صور هذا الإذن', style: TextStyle(fontSize: HrFont.labelMedium)),
+                  label: Text('عرض صور هذا الإذن', style: Theme.of(context).textTheme.labelMedium?.copyWith()),
                 ),
               ],
             ),
@@ -2025,18 +1924,18 @@ class _HRBranchNamesListState extends State<_HRBranchNamesList> {
         children: [
           Text(
             text,
-            style: theme.textTheme.bodySmall?.copyWith(fontSize: HrFont.labelMedium),
+            style: theme.textTheme.bodySmall,
             maxLines: _isExpanded ? null : 2,
             overflow: _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
           ),
           if (text.length > 60 || widget.branchNames.length > 3) ...[
             const SizedBox(height: 2),
             Text(
-              _isExpanded ? 'عرض أقل ▲' : 'عرض المزيد (${widget.branchNames.length} فروع)... ▼',
-              style: theme.textTheme.labelSmall?.copyWith(
+              // No unicode arrows in labels (m3-kit icons rule).
+              _isExpanded ? 'عرض أقل' : 'عرض المزيد (${widget.branchNames.length} فروع)',
+              style: HrFont.labelSmallOf(context)?.copyWith(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.bold,
-                fontSize: HrFont.labelSmall,
               ),
             ),
           ],
@@ -2178,7 +2077,7 @@ class _HRCreatePhotoRequestBottomSheetState
                               value: dept,
                               child: Text(
                                 dept,
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: HrFont.body),
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600,),
                               ),
                             );
                           }).toList(),
@@ -2225,12 +2124,11 @@ class _HRCreatePhotoRequestBottomSheetState
                                 color: colorScheme.primary,
                                 borderRadius: BorderRadius.circular(HrRadius.button),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'شهر واحد (30 يوم)',
-                                style: TextStyle(
-                                  color: Colors.white,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: colorScheme.onPrimary,
                                   fontWeight: FontWeight.bold,
-                                  fontSize: HrFont.body,
                                 ),
                               ),
                             ),
@@ -2304,10 +2202,9 @@ class _HRCreatePhotoRequestBottomSheetState
                                 ),
                                 child: Text(
                                   'جميع الفروع (${branches.length})',
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: colorScheme.onSecondary,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: HrFont.body,
                                   ),
                                 ),
                               ),
@@ -2351,9 +2248,9 @@ class _HRCreatePhotoRequestBottomSheetState
                             Navigator.pop(context);
                           },
                     icon: const Icon(Icons.send_rounded, size: 18),
-                    label: const Text(
+                    label: Text(
                       'إرسال الطلب للاعتماد (شامل كل الفروع)',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: HrFont.titleMedium),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
                     ),
                   ),
                 ],

@@ -13,7 +13,7 @@ cd functions && npm ci
 
 ## Paymob test integration (Mohamed machine only)
 
-- `PAYMOB_INTEGRATION_IDS=5882985` (test). Never live ids `6033728` / `6033727`.
+- `PAYMOB_INTEGRATION_IDS=5882985` (test, from `functions/.env.tashil-dev`). Live ids `6033728` / `6033727` are refused on tashil-dev; they are allowed on production only (TAS-559).
 - Keys on the function env only (`sk_test_` / `pk_test_` / HMAC); nothing committed.
 
 ## Named deploy (codebase `tashil-mobile-notifications`)

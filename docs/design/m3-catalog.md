@@ -46,7 +46,7 @@ matches the page to these IDs, compares, and records the result.
 | ID | Item | Spec | Code | Test | Tab / section | Rules | Reviewed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | C-01 | Common buttons | components/buttons | `app_theme.dart` | `playground_test.dart` | الأزرار / الأزرار | Components | 2026-11-26 |
-| C-02 | Icon buttons | components/icon-buttons | official `IconButton` | `playground_test.dart` | الأزرار / أزرار الأيقونات | Components | 2026-11-26 |
+| C-02 | Icon buttons | components/icon-buttons | official `IconButton`; on cards `IconButton.filled` (TAS-384, TAS-624) | `playground_test.dart`, `card_icon_buttons_filled_test.dart` | الأزرار / أزرار الأيقونات | Components | 2026-11-30 |
 | C-03 | FAB | components/floating-action-button | official, `layout.dart` (`AdaptiveFab`) | `layout_test.dart` | الأزرار / الزر العائم | Components | 2026-11-26 |
 | C-04 | Extended FAB (collapses on scroll) | components/extended-fab/guidelines | official `FloatingActionButton.extended` | `playground_test.dart` | الأزرار / الزر العائم الممتد | Components | 2026-11-26 |
 | C-05 | FAB menu | components/fab-menu | `widgets/fab_menu.dart` (hand-built) | `fab_menu_test.dart` | الأزرار / قائمة الزر العائم | Expressive table | 2026-11-26 |
@@ -74,7 +74,7 @@ matches the page to these IDs, compares, and records the result.
 | C-27 | Basic + full-screen dialogs | components/dialogs/guidelines | `widgets/dialogs.dart` | `dialogs_test.dart` | التنبيهات / حوار أساسي, حوار بملء الشاشة | Dialogs | 2026-11-26 |
 | C-28 | Bottom sheets | components/bottom-sheets/guidelines | `widgets/sheets.dart` | `sheets_test.dart` | التنبيهات / الورقة السفلية | Bottom sheets | 2026-11-26 |
 | C-29 | Side sheets | components/side-sheets/guidelines | `widgets/side_sheets.dart` (hand-built) | `side_sheets_test.dart` | التنبيهات / الورقة الجانبية | Side sheets | 2026-11-26 |
-| C-30 | Snackbar | components/snackbar/guidelines | `widgets/snackbars.dart` (`showTashilSnackBar`) | `snackbar_test.dart` | التنبيهات / الإشعار السريع | Snackbars | 2026-11-26 |
+| C-30 | Snackbar | components/snackbar/guidelines | `widgets/snackbars.dart` (`showTashilSnackBar`) | `snackbar_test.dart`, `no_direct_snackbar_test.dart` | التنبيهات / الإشعار السريع | Snackbars | 2026-11-30 |
 | C-31 | Loading indicator + pull to refresh | components/loading-indicator/guidelines | `widgets/loading_indicator.dart` (hand-built shapes) | `loading_indicator_test.dart` | التنبيهات / مؤشر التحميل | Loading and progress | 2026-11-26 |
 | C-32 | Progress indicators | components/progress-indicators/guidelines | official | `playground_test.dart` | التنبيهات / مؤشرات التقدم | Loading and progress | 2026-11-26 |
 | C-33 | Tooltips: plain + rich | components/tooltips/guidelines | `widgets/tooltips.dart` (`RichTooltip`, hand-built) | `tooltips_test.dart` | التنبيهات / التلميح | Tooltips | 2026-11-26 |

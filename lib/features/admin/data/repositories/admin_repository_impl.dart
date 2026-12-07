@@ -217,12 +217,14 @@ class AdminRepositoryImpl implements AdminRepository {
   @override
   Future<Either<Failure, CompanyDelegatesResult>> getCompanyDelegates(
     String organizationUID,
-    String companyUID,
-  ) async {
+    String companyUID, {
+    String preferOrganizationUID = '',
+  }) async {
     try {
       final delegates = await remoteDataSource.getCompanyDelegates(
         organizationUID,
         companyUID,
+        preferOrganizationUID: preferOrganizationUID,
       );
       return Right(CompanyDelegatesResult(
         delegates: delegates,

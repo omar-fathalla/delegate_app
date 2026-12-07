@@ -298,6 +298,25 @@ void main() {
         reason: 'the form is back and can be sent again',
       );
     });
+
+    // TAS-566: a rate limit must not resend the login (it would burn more
+    // of the same window).
+    testWidgets('rate limited: no «Try again» that sends the login again', (
+      tester,
+    ) async {
+      var sent = 0;
+      when(() => mockAuthBloc.add(any())).thenAnswer((_) {
+        sent++;
+        emit(AuthLoading());
+        emit(const AuthError(message: '', code: 'rate_limited'));
+      });
+      await fillAndSubmit(tester);
+      await settle(tester);
+
+      expect(loaderOpacity(tester), 0);
+      expect(find.widgetWithText(TextButton, 'Try again'), findsNothing);
+      expect(sent, 1, reason: 'no resend inside the rate-limit window');
+    });
   });
 
   // TAS-349 (C-06, C-08): the mode switch is the kit's connected ButtonGroup

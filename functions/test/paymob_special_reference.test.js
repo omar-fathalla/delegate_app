@@ -327,6 +327,34 @@ describe("paymob special_reference", () => {
       assert.equal(alert.needs_refund, true);
       assert.equal(alert.type, "paymob_superseded_payment");
     });
+
+    // TAS-588 (#725 Grok minor point 1).
+    it("a retried superseded webhook never reopens a closed refund record", async () => {
+      const paidObj = sampleObj({success: true, id: 82012,
+        order: {id: 5013, merchant_order_id: paymob.buildPaymobSpecialReference(REQUEST_ID, ATTEMPT_NEW)}});
+      assert.equal((await paymob.handlePaymobWebhook(hookOpts(db, paidObj))).outcome, "paid");
+      const lateObj = sampleObj({success: true, id: 82011,
+        order: {id: 5014, merchant_order_id: paymob.buildPaymobSpecialReference(REQUEST_ID, ATTEMPT_OLD)}});
+      assert.equal((await paymob.handlePaymobWebhook(hookOpts(db, lateObj))).outcome, "superseded_needs_refund");
+      const ref = db.collection("paymob_superseded_payments").doc("82011");
+      const alertRef = db.collection("admin_alerts").doc("82011");
+      // Still open: a retry re-sends a lost alert and keeps the record.
+      await alertRef.delete();
+      assert.equal((await paymob.handlePaymobWebhook(hookOpts(db, lateObj))).outcome, "superseded_needs_refund");
+      assert.equal((await alertRef.get()).exists, true);
+      assert.equal((await ref.get()).data().needs_refund, true);
+      // Refunded by hand and closed: a later retry keeps it closed and sends nothing.
+      await ref.set({needs_refund: false}, {merge: true});
+      await alertRef.delete();
+      const {sends, messaging} = mockMessaging();
+      assert.equal((await paymob.handlePaymobWebhook({...hookOpts(db, lateObj), messaging})).outcome,
+        "superseded_needs_refund");
+      assert.equal((await ref.get()).data().needs_refund, false);
+      assert.equal((await ref.get()).data().reason, "superseded");
+      assert.equal((await alertRef.get()).exists, false);
+      assert.equal(sends.length, 0);
+      assert.equal(await countSuperseded(db), 1);
+    });
   });
 
   it("resolveCompanyNameFromRequest loads organizations/companies when request omits name", async () => {

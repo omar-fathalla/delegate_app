@@ -164,3 +164,47 @@ export function buildPenaltyDoc(args: {
     isConfidential: false,
   };
 }
+
+// TAS-580: one penalty per request. The sheet makes a `requestId` once and
+// sends it with every retry; the server writes `penalties/sp_<requestId>`
+// with create() in a transaction, so a retry after a slow reply never adds
+// a second penalty. Same pattern as delegateCheckIn (attendance_callables).
+const REQUEST_ID_RE = /^[A-Za-z0-9_-]{6,128}$/;
+
+/**
+ * The optional `requestId`. Missing = an old app: the server keeps the
+ * random id. Present but not a safe id (e.g. contains `/`) = refused.
+ */
+export function parseRequestId(data: unknown): {requestId: string | null} | {error: string} {
+  const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+  if (d.requestId === undefined || d.requestId === null || d.requestId === "") return {requestId: null};
+  const id = typeof d.requestId === "string" ? d.requestId.trim() : "";
+  if (!REQUEST_ID_RE.test(id)) return {error: "رقم الطلب غير صحيح."};
+  return {requestId: id};
+}
+
+export function penaltyDocIdFor(requestId: string): string {
+  return `sp_${requestId}`;
+}
+
+/**
+ * A penalty already stored under this request id counts as "this request"
+ * only when it was written by this callable for the same supervisor and the
+ * same delegate, amount, title, category and description. Anything else
+ * (an edited amount, another supervisor, a doc a client wrote at that id) is
+ * a conflict, never a silent success.
+ */
+export function isSameSupervisorPenalty(
+  existing: Record<string, unknown>,
+  expected: Record<string, unknown>,
+): boolean {
+  const keys = ["createdVia", "createdById", "targetDelegateId", "title", "category", "incidentDescription",
+    "branchId", "branchName"];
+  for (const k of keys) {
+    if (String(existing[k] ?? "") !== String(expected[k] ?? "")) return false;
+  }
+  return Number(existing.fineAmount) === Number(expected.fineAmount);
+}
+
+export const REQUEST_CONFLICT_MESSAGE =
+  "الجزاء ده اتسجل قبل كده ببيانات تانية. راجع جزاءات المندوب قبل ما تسجل جزاء جديد.";

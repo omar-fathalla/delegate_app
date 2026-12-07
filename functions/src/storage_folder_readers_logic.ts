@@ -47,8 +47,13 @@ export interface FolderReaders {
   requestOrganizationUIDs: string[];
 }
 
-/** Cap so one folder can never carry an unbounded list (rules `in`). */
-export const MAX_READERS = 20;
+/**
+ * Cap so one folder can never carry an unbounded list (rules `in`).
+ * 100, not 20 (TAS-447, user decision 2026-11-30): on production one
+ * company is in all 39 chains, so its 24 delegates have 39 copies each
+ * (company_chain autolink), and a cap of 20 would drop 19 chains.
+ */
+export const MAX_READERS = 100;
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";

@@ -21,6 +21,7 @@ import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Max height of the web create-dialog dropdown menus. Keeps the open menu
 /// inside the dialog; longer lists scroll (TAS-151).
 const double kHrLeaveDialogMenuHeight = 240;
@@ -173,17 +174,15 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'إدارة رصيد الإجازات السنوية للمناديب',
-                                  style: TextStyle(
+                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: HrFont.titleMedium,
                                   ),
                                 ),
                                 Text(
                                   'تفعيل أو إيقاف رصيد الإجازات السنوية (21 يوم) للمناديب الجدد وفترة التجربة',
-                                  style: TextStyle(
-                                    fontSize: HrFont.labelSmall,
+                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
@@ -209,13 +208,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                 return Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerLow,
+                                    // TAS-603: the switch shows the state; the
+                                    // card keeps one style (no status border).
+                                    color: colorScheme.surfaceContainerHigh,
                                     borderRadius: BorderRadius.circular(HrRadius.card),
-                                    border: Border.all(
-                                      color: isEnabled
-                                          ? HrStatusColors.of(context).success.withValues(alpha: 0.3)
-                                          : colorScheme.outlineVariant.withValues(alpha: 0.4),
-                                    ),
                                   ),
                                   child: Row(
                                     children: [
@@ -231,9 +227,8 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                           children: [
                                             Text(
                                               del.fullName,
-                                              style: const TextStyle(
+                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                                 fontWeight: FontWeight.bold,
-                                                fontSize: HrFont.body,
                                               ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -243,8 +238,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                               isEnabled
                                                   ? 'رصيد سنوي مفعّل (${del.annualLeaveQuota} يوم)'
                                                   : 'إجازات أسبوعية فقط (فترة تجربة)',
-                                              style: TextStyle(
-                                                fontSize: HrFont.labelSmall,
+                                              style: HrFont.labelSmallOf(context)?.copyWith(
                                                 fontWeight: FontWeight.w600,
                                                 color: isEnabled
                                                     ? HrStatusColors.of(context).success
@@ -324,9 +318,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                               payload: payload,
                                             );
                                           } catch (e) {
-                                            messenger.showSnackBar(
-                                              SnackBar(content: Text('فشل حفظ التعديل: $e')),
-                                            );
+                                            showTashilSnackBarOn(messenger, 'فشل حفظ التعديل: $e');
                                           }
                                         },
                                       ),
@@ -424,20 +416,17 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     'الإجازات',
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      fontSize: HrFont.body,
-                      letterSpacing: -0.2,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     widget.hrDelegate.companyName,
-                    style: TextStyle(
-                      fontSize: HrFont.labelSmall,
+                    style: HrFont.labelSmallOf(context)?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
@@ -625,11 +614,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                         onChanged: (val) =>
                             setState(() => _searchQuery = val.trim()),
                         textAlignVertical: TextAlignVertical.center,
-                        style: TextStyle(fontSize: HrFont.body, color: colorScheme.onSurface),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurface),
                         decoration: InputDecoration(
                           hintText: 'بحث باسم المندوب أو رقم الهاتف أو العذر...',
-                          hintStyle: TextStyle(
-                            fontSize: HrFont.labelMedium,
+                          hintStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
                             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                           ),
                           prefixIcon: Icon(
@@ -682,24 +670,16 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                           value: 'pending',
                           label: 'قيد المراجعة ($pendingCount)',
                           icon: Icons.hourglass_top_rounded,
-                          activeColor: pendingCount > 0
-                              ? HrStatusColors.of(context).warning
-                              : colorScheme.primary,
-                          activeForegroundColor: Colors.white,
                         ),
                         TashilConnectedButtonItem<String>(
                           value: 'approved',
                           label: 'المعتمدة ($approvedCount)',
                           icon: Icons.check_circle_rounded,
-                          activeColor: HrStatusColors.of(context).success,
-                          activeForegroundColor: Colors.white,
                         ),
                         TashilConnectedButtonItem<String>(
                           value: 'rejected',
                           label: 'المرفوضة ($rejectedCount)',
                           icon: Icons.cancel_outlined,
-                          activeColor: colorScheme.outline,
-                          activeForegroundColor: Colors.white,
                         ),
                         TashilConnectedButtonItem<String>(
                           value: 'all',
@@ -770,7 +750,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             runSpacing: 8,
                             children: [
                               for (final t in tabs)
-                                ChoiceChip(
+                                FilterChip(
                                   key: ValueKey('leave_tab_${t.$1}'),
                                   avatar: Icon(t.$3, size: 18),
                                   showCheckmark: false,
@@ -965,12 +945,8 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        side: BorderSide(
-          color: status == 'pending'
-              ? statusColor.withValues(alpha: 0.35)
-              : colorScheme.outlineVariant.withValues(alpha: 0.5),
-          width: status == 'pending' ? 1.2 : 1.0,
-        ),
+        // TAS-603: the status shows in its pill; the border stays neutral.
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       color: !forceExpanded && widget.selectedLeaveKey == itemKey
           ? colorScheme.secondaryContainer
@@ -1033,7 +1009,6 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                   name,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: HrFont.body,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1047,7 +1022,6 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                     phone,
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: colorScheme.onSurfaceVariant,
-                                      fontSize: HrFont.labelSmall,
                                     ),
                                   ),
                                 ),
@@ -1066,8 +1040,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               const SizedBox(width: 4),
                               Text(
                                 typeLabel,
-                                style: TextStyle(
-                                  fontSize: HrFont.labelSmall,
+                                style: HrFont.labelSmallOf(context)?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colorScheme.primary,
                                 ),
@@ -1075,8 +1048,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               const SizedBox(width: 6),
                               Text(
                                 '•',
-                                style: TextStyle(
-                                  fontSize: HrFont.labelSmall,
+                                style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: colorScheme.outline,
                                 ),
                               ),
@@ -1084,8 +1056,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               Expanded(
                                 child: Text(
                                   dateRangeStr,
-                                  style: TextStyle(
-                                    fontSize: HrFont.labelSmall,
+                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -1110,8 +1081,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                                 ),
                                 child: Text(
                                   durationText,
-                                  style: const TextStyle(
-                                    fontSize: HrFont.labelSmall,
+                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -1145,9 +1115,8 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               const SizedBox(width: 4),
                               Text(
                                 statusLabel,
-                                style: TextStyle(
+                                style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: statusColor,
-                                  fontSize: HrFont.labelSmall,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -1188,8 +1157,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                       ),
                       child: Text(
                         'السبب: $reason',
-                        style: TextStyle(
-                          fontSize: HrFont.labelSmall,
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -1214,8 +1182,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                       ),
                       child: Text(
                         'سبب الرفض: $rejectReason',
-                        style: TextStyle(
-                          fontSize: HrFont.labelSmall,
+                        style: HrFont.labelSmallOf(context)?.copyWith(
                           color: colorScheme.error,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1240,9 +1207,9 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                           ),
                         ),
                         icon: const Icon(Icons.attachment_rounded, size: 15),
-                        label: const Text(
+                        label: Text(
                           'معاينة المرفق (تقرير / مستند)',
-                          style: TextStyle(fontSize: HrFont.labelSmall),
+                          style: HrFont.labelSmallOf(context)?.copyWith(),
                         ),
                         onPressed: () => _viewAttachment(context, attachmentUrl),
                       ),
@@ -1269,11 +1236,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             ),
                             onPressed: () => _rejectLeave(leave),
                             icon: const Icon(Icons.close_rounded, size: 16),
-                            label: const Text(
+                            label: Text(
                               'رفض',
-                              style: TextStyle(
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                fontSize: HrFont.labelMedium,
                               ),
                             ),
                           ),
@@ -1283,8 +1249,6 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                           flex: 2,
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: HrStatusColors.of(context).success,
-                              foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(HrRadius.chip),
@@ -1292,11 +1256,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             ),
                             onPressed: () => _approveLeave(leave),
                             icon: const Icon(Icons.check_circle_rounded, size: 16),
-                            label: const Text(
+                            label: Text(
                               'اعتماد الإجازة',
-                              style: TextStyle(
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                fontSize: HrFont.labelMedium,
                               ),
                             ),
                           ),
@@ -1376,8 +1339,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                   fontWeight: FontWeight.w600,
                   color: colorScheme.onSurface,
                 )
-              : TextStyle(
-                  fontSize: HrFont.labelMedium,
+              : Theme.of(context).textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: colorScheme.onSurface,
                 );
@@ -1386,23 +1348,21 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                   color: colorScheme.onSurface,
                   fontWeight: FontWeight.w500,
                 )
-              : TextStyle(
-                  fontSize: HrFont.labelMedium,
+              : textTheme.labelMedium!.copyWith(
                   color: colorScheme.onSurface,
                   fontWeight: FontWeight.w500,
                 );
           final captionStyle = web
               ? textTheme.labelMedium!
-              : const TextStyle(fontSize: HrFont.labelSmall);
+              : textTheme.labelSmall!;
           final valueStyle = web
               ? textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold)
-              : const TextStyle(
-                  fontSize: HrFont.labelMedium,
+              : textTheme.labelMedium!.copyWith(
                   fontWeight: FontWeight.bold,
                 );
           final buttonTextStyle = web
               ? textTheme.labelLarge!
-              : const TextStyle(fontSize: HrFont.labelMedium);
+              : textTheme.labelMedium!.copyWith();
 
           return Dialog(
             backgroundColor: colorScheme.surface,
@@ -1439,11 +1399,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'تسجيل إجازة / عذر غياب جديد',
-                            style: TextStyle(
-                              fontSize: HrFont.titleMedium,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1767,7 +1726,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             controller: reasonCtrl,
                             style: web
                                 ? textTheme.bodyMedium
-                                : const TextStyle(fontSize: HrFont.labelMedium),
+                                : Theme.of(context).textTheme.labelMedium?.copyWith(),
                             decoration: InputDecoration(
                               hintText: 'اكتب السبب باختصار...',
                               hintStyle: captionStyle.copyWith(
@@ -1857,7 +1816,6 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               onPressed: () async {
                                 if (selectedDelegate == null) return;
                                 final messenger = ScaffoldMessenger.of(context);
-                                final successColor = HrStatusColors.of(context).success;
                                 final days = endDate.difference(startDate).inDays + 1;
                                 final mayRecord = await _leaveOverlapGate(
                                   delegateUid: selectedDelegate!.uid,
@@ -1896,12 +1854,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
 
                                 if (ctx.mounted) Navigator.pop(ctx);
                                 if (mounted) {
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text('تم تسجيل واعتماد الإجازة بنجاح'),
-                                      backgroundColor: successColor,
-                                    ),
-                                  );
+                                  showTashilSnackBarOn(messenger, 'تم تسجيل واعتماد الإجازة بنجاح');
                                 }
                               },
                               icon: const Icon(Icons.check_rounded, size: 16),
@@ -1962,13 +1915,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
     final to = Bidi.ltr(fmt.format(conflict.end));
     final label = _hrLeaveTypeLabel(conflict.type);
     if (conflict.isApproved) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'لا يمكن الاعتماد: توجد $label معتمدة لنفس المندوب من $from إلى $to.',
-          ),
-        ),
-      );
+      showTashilSnackBar(context, 'لا يمكن الاعتماد: توجد $label معتمدة لنفس المندوب من $from إلى $to.');
       return false;
     }
     final go = await showTashilDialog<bool>(
@@ -2023,18 +1970,11 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('تم اعتماد طلب الإجازة لـ "$delegateName" بنجاح'),
-            backgroundColor: HrStatusColors.of(context).success,
-          ),
-        );
+        showTashilSnackBar(context, 'تم اعتماد طلب الإجازة لـ "$delegateName" بنجاح');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في اعتماد الإجازة: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في اعتماد الإجازة: $e');
       }
     }
   }
@@ -2095,15 +2035,11 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تم رفض طلب إجازة "$delegateName"')),
-        );
+        showTashilSnackBar(context, 'تم رفض طلب إجازة "$delegateName"');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل في رفض الطلب: $e')),
-        );
+        showTashilSnackBar(context, 'فشل في رفض الطلب: $e');
       }
     }
   }
@@ -2123,9 +2059,9 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'مرفق الطلب',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: HrFont.titleMedium),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
@@ -2179,11 +2115,9 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
+        color: colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(HrRadius.card),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-        ),
+
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
@@ -2196,8 +2130,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(
-                    fontSize: HrFont.labelMedium,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -2209,18 +2142,17 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
+                  color: colorScheme.primary, // TAS-384
                   borderRadius: BorderRadius.circular(HrRadius.chip),
                 ),
-                child: Icon(icon, size: 16, color: color),
+                child: Icon(icon, size: 16, color: colorScheme.onPrimary),
               ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
             value,
-            style: TextStyle(
-              fontSize: HrFont.titleMedium,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.onSurface,
             ),
@@ -2228,8 +2160,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: TextStyle(
-              fontSize: HrFont.labelSmall,
+            style: HrFont.labelSmallOf(context)?.copyWith(
               color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
             ),
             maxLines: 1,

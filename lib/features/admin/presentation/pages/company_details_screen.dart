@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../domain/entities/company.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// صفحة تفاصيل الشركة
 /// Company details screen
 class CompanyDetailsScreen extends StatelessWidget {
@@ -447,15 +448,9 @@ class CompanyDetailsScreen extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: () {
               // Navigate to edit company screen
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    isArabic
+              showTashilSnackBar(context, isArabic
                         ? 'تم فتح شاشة تعديل الشركة'
-                        : 'Opening Edit Company Screen',
-                  ),
-                ),
-              );
+                        : 'Opening Edit Company Screen');
               // Note: Implement edit company navigation when screen is ready
               // Navigator.push(
               //   context,
@@ -479,15 +474,9 @@ class CompanyDetailsScreen extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: () {
               // Navigate to company delegates screen
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    isArabic
+              showTashilSnackBar(context, isArabic
                         ? 'تم فتح شاشة المندوبين'
-                        : 'Opening Delegates Screen',
-                  ),
-                ),
-              );
+                        : 'Opening Delegates Screen');
               // Note: Implement delegates navigation when screen is ready
               // Navigator.push(
               //   context,

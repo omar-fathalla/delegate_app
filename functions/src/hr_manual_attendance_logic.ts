@@ -164,18 +164,23 @@ export function parseManual(data: unknown, nowMs: number): ManualInput | ManualR
  * admin and the company supervisor (one role: user decision 28 Nov) only in
  * their own company. Not the accountant, branches marketing, the chain
  * admin, technical support or a delegate. [canonRole] is
- * canonicalStaffRole(users.role) of the caller's users doc. A company role
- * needs both its company and its organization on that doc (same as
- * staff_claims_sync_logic desiredClaims): a doc without the organization is
- * refused instead of trusting the organization the request names.
+ * canonicalStaffRole(users.role) of the caller's users doc.
+ *
+ * TAS-578: a company role is scoped by its company only, not by the
+ * organization the request names. Same as staffTargetOk in firestore.rules
+ * (company roles reach their company's delegates in every chain). A delegate
+ * linked to several chains (TAS-254) reaches the HR screen as the copy of any
+ * of them, and the app sends that copy's organization; requiring it to be
+ * the HR's own organization refused most delegates. The request's
+ * organization still has to hold the delegate (membership check in
+ * hrAddManualAttendance) and the branch, so it cannot widen the scope.
  */
 export function mayAddManual(canonRole: string, caller: Doc, organizationId: string, companyId: string): boolean {
   if (canonRole === "super-admin") return true;
   if (!["hr", "company-admin", "supervisor"].includes(canonRole)) return false;
   const c = caller || {};
   const co = str(c.companyUID) || str(c.companyId);
-  const org = str(c.organizationUID) || str(c.organizationId);
-  return !!co && !!org && co === companyId && org === organizationId;
+  return !!co && !!str(organizationId) && co === companyId;
 }
 
 /**

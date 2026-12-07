@@ -1,4 +1,11 @@
+import 'dart:async';
+
+import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/company_supervisor_navigation.dart';
+import 'package:delegate_app/core/design/widgets/navigation.dart';
+import 'package:delegate_app/core/widgets/header_notifications_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,6 +51,7 @@ import 'package:delegate_app/features/marketing_search/presentation/pages/market
 import 'package:delegate_app/features/marketing/presentation/pages/branches_marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/branch_home_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
+import 'package:delegate_app/features/admin/presentation/pages/company_payment_history_page.dart';
 import 'package:delegate_app/features/admin/presentation/pages/subscription_renewal_screen.dart';
 import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -64,6 +72,11 @@ class AdminMainScreen extends StatefulWidget {
 
   const AdminMainScreen({super.key, required this.delegate});
 
+  /// Tests: replaces the company supervisor's pending-count streams
+  /// (`leave_requests`, `device_unbind_requests`), TAS-657.
+  @visibleForTesting
+  static Stream<int> Function(String collection)? debugPendingCounts;
+
   @override
   State<AdminMainScreen> createState() => _AdminMainScreenState();
 }
@@ -73,9 +86,18 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       ? 2
       : 0;
   late final List<Widget> _screens;
+
+  // TAS-657: the company supervisor's pending counts, one listener per
+  // collection for the shell's life (TAS-231), shown on the rail and on the
+  // «الطلبات» tab.
+  int _pendingLeaves = 0;
+  int _pendingUnbinds = 0;
+  final List<StreamSubscription<int>> _badgeSubs = [];
+
   @override
   void initState() {
     super.initState();
+    _listenSupervisorBadges();
     final delegate = widget.delegate;
     if (isSuperAdmin) {
       _screens = [
@@ -182,7 +204,103 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
 
   @override
   void dispose() {
+    for (final sub in _badgeSubs) {
+      sub.cancel();
+    }
     super.dispose();
+  }
+
+  Stream<int> _pendingCount(String collection) {
+    final override = AdminMainScreen.debugPendingCounts;
+    if (override != null) return override(collection);
+    return FirebaseFirestore.instance
+        .collection(collection)
+        .where('status', isEqualTo: 'pending')
+        .where('companyUID', isEqualTo: widget.delegate.companyUID)
+        .snapshots()
+        // TAS-534: doc_reupload requests are not counted for scoped staff.
+        .map((s) => s.docs.where((d) => shownToScopedStaff(d.data())).length);
+  }
+
+  void _listenSupervisorBadges() {
+    if (!usesSupervisorDrawer(widget.delegate) ||
+        widget.delegate.companyUID.isEmpty) {
+      return;
+    }
+    try {
+      _badgeSubs
+        ..add(_pendingCount('leave_requests').listen(
+          (n) {
+            if (mounted) setState(() => _pendingLeaves = n);
+          },
+          onError: (Object _) {},
+        ))
+        ..add(_pendingCount('device_unbind_requests').listen(
+          (n) {
+            if (mounted) setState(() => _pendingUnbinds = n);
+          },
+          onError: (Object _) {},
+        ));
+    } catch (_) {
+      // No Firebase (widget tests without an override): no counts.
+    }
+  }
+
+  /// TAS-657: the company supervisor's shell, the same header and modal
+  /// rail as the delegate (main_screen.dart): ☰ at the start (right in RTL),
+  /// the bell at the end, no photo, the name and «مشرف الشركة» on every tab.
+  Widget _buildCompanySupervisorShell(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    final delegate = widget.delegate;
+    final tabs = companySupervisorTabs(l10n, pendingLeaves: _pendingLeaves);
+    final entries = companySupervisorMenuEntries(
+      delegate: delegate,
+      l10n: l10n,
+      pendingUnbinds: _pendingUnbinds,
+    );
+    void selectTab(int index) => setState(() => _currentIndex = index);
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: UniversalAppHeader(
+        delegate: delegate,
+        showActiveOrganization: false,
+        useDrawer: true,
+        menuItems: const [],
+        onMenuSelected: _onMenuSelected,
+        extraActions: [HeaderNotificationsButton(delegate: delegate)],
+      ),
+      drawer: ModalNavigationRail(
+        primary: tabs,
+        secondary: [for (final e in entries) e.destination],
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (i) {
+          if (i < tabs.length) {
+            selectTab(i);
+          } else {
+            _onMenuSelected(entries[i - tabs.length].value);
+          }
+        },
+      ),
+      body: M3FadeThroughIndexedStack(
+        index: _currentIndex,
+        lazy: true,
+        children: _indexedScreens,
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: selectTab,
+        destinations: [
+          for (final t in tabs)
+            NavigationDestination(
+              icon: t.iconWidget(),
+              selectedIcon: t.iconWidget(selected: true),
+              label: t.label,
+            ),
+        ],
+      ),
+    );
   }
 
   List<Widget> get _indexedScreens {
@@ -254,6 +372,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => SubscriptionRenewalScreen(supervisor: widget.delegate),
+          ),
+        );
+        break;
+      case 'company_payment_history':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CompanyPaymentHistoryPage(
+              companyUID: widget.delegate.companyUID,
+              companyName: widget.delegate.companyName,
+            ),
           ),
         );
         break;
@@ -598,6 +726,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    if (usesSupervisorDrawer(widget.delegate)) {
+      return _buildCompanySupervisorShell(context, l10n);
+    }
     final delegate = widget.delegate;
 
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
@@ -650,14 +781,14 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     Widget buildBadgeIcon(IconData icon, String collection) {
       if (widget.delegate.companyUID.isEmpty &&
           widget.delegate.organizationUID.isEmpty) {
-        return Icon(icon, size: 20);
+        return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
       }
       Query<Map<String, dynamic>> badgeQuery = FirebaseFirestore.instance
           .collection(collection)
           .where('status', isEqualTo: 'pending');
       if (widget.delegate.role == UserRole.organizationAdmin) {
         if (widget.delegate.organizationUID.isEmpty) {
-          return Icon(icon, size: 20);
+          return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
         }
         badgeQuery = badgeQuery.where(
           'organizationUID',
@@ -675,7 +806,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           isEqualTo: widget.delegate.companyUID,
         );
       } else {
-        return Icon(icon, size: 20);
+        return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
       }
       // TAS-231: subscribed once per scope, not on every build of the shell
       // (each tab switch / setState used to open a new listener).
@@ -689,16 +820,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         ),
         create: query.snapshots,
         builder: (context, snapshot) {
-          final count = snapshot.data?.docs.length ?? 0;
-          final iconWidget = Icon(icon, size: 20);
+          // TAS-534: doc_reupload requests are not counted for scoped staff.
+          final count = snapshot.data?.docs
+                  .where((d) => shownToScopedStaff(
+                      (d.data() as Map<String, dynamic>?) ?? const {}))
+                  .length ??
+              0;
+          final iconWidget = Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
           if (count == 0) return iconWidget;
           return Badge(
-            label: Text(
-              '$count',
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-            ),
-            backgroundColor: Theme.of(context).colorScheme.error,
-            textColor: Theme.of(context).colorScheme.onError,
+            label: Text('$count'),
             child: iconWidget,
           );
         },
@@ -712,6 +843,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       required String title,
       Color? color,
     }) {
+      // TAS-600: menu items take their text style from the theme (C-10,
+      // labelLarge like M3 menus);
+      // an icon + label row, the icon in onSurfaceVariant.
+      final scheme = Theme.of(context).colorScheme;
       return PopupMenuItem<String>(
         value: value,
         child: Row(
@@ -720,16 +855,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               width: 24,
               height: 24,
               child: Center(
-                child: customIcon ?? Icon(icon, size: 20, color: color),
+                child: customIcon ??
+                    Icon(icon, size: 20, color: color ?? scheme.onSurfaceVariant),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
+                // M3 menu item label text: labelLarge.
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: color,
                 ),
               ),
@@ -740,7 +875,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: UniversalAppHeader(
         delegate: delegate,
         showActiveOrganization: false,
@@ -809,6 +944,15 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                 value: 'delegate_renewal',
                 icon: Icons.autorenew_rounded,
                 title: SubscriptionRenewalScreen.title,
+              ),
+            if (canCreateSubscriptionRenewal(
+              role: widget.delegate.role,
+              companyUID: widget.delegate.companyUID,
+            ))
+              buildPopupItem(
+                value: 'company_payment_history',
+                icon: Icons.history_rounded,
+                title: CompanyPaymentHistoryPage.title,
               ),
             if (isSuperAdmin) ...[
               buildPopupItem(
@@ -1015,11 +1159,11 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
 
           // نظام الغرامات في القائمة للأدوار التي لا تملكه كتبويب سفلي مباشر (في أسفل القائمة فوق الإعدادات)
           if (!isOrganizationAdmin && !isSuperAdmin && !isBranchesMarketingManager) ...[
+            // TAS-600: a plain destination, not an error (TAS-387 rule).
             buildPopupItem(
               value: 'penalties_management',
               icon: Icons.gavel_rounded,
               title: 'نظام الغرامات والمخالفات',
-              color: Theme.of(context).colorScheme.error,
             ),
           ],
 
@@ -1047,17 +1191,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         lazy: true,
         children: _indexedScreens,
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-              width: 0.8,
-            ),
-          ),
-        ),
-        child: isSuperAdmin
+      // TAS-600: the official NavigationBar (C-17) on its own
+      // surfaceContainer from the theme, no extra frame or alpha border, for
+      // every role that opens this shell.
+      bottomNavigationBar: isSuperAdmin
             ? NavigationBar(
                 selectedIndex: _currentIndex,
                 onDestinationSelected: (index) {
@@ -1211,7 +1348,6 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                   ),
                 ],
               ),
-      ),
     );
   }
 }

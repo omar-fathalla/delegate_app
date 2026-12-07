@@ -17,6 +17,7 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_evidence_viewer.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class AdminCreatePenaltyPage extends StatefulWidget {
   final Delegate adminDelegate;
   final PenaltyEntity? penaltyToEdit;
@@ -752,16 +753,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   void _submitForm() {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCompanyId == null || _selectedCompanyId!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الرجاء اختيار الشركة المستهدفة')),
-      );
+      showTashilSnackBar(context, 'الرجاء اختيار الشركة المستهدفة');
       return;
     }
 
     if (_selectedBranchId == null || _selectedBranchId!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الرجاء اختيار الفرع الذي حدثت به الواقعة')),
-      );
+      showTashilSnackBar(context, 'الرجاء اختيار الفرع الذي حدثت به الواقعة');
       return;
     }
 
@@ -770,9 +767,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         : _titleController.text.trim();
 
     if (rawTitle.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الرجاء اختيار المخالفة من اللائحة الرسمية')),
-      );
+      showTashilSnackBar(context, 'الرجاء اختيار المخالفة من اللائحة الرسمية');
       return;
     }
 
@@ -878,23 +873,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       body: BlocListener<PenaltyBloc, PenaltyState>(
         listener: (context, state) {
           if (state is PenaltyActionSuccessState) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  state.message,
-                  style: TextStyle(color: colorScheme.onPrimaryContainer),
-                ),
-                backgroundColor: colorScheme.primaryContainer,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
             Navigator.of(context).pop(true);
           } else if (state is PenaltyErrorState) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: colorScheme.error,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
           }
         },
         child: SafeArea(

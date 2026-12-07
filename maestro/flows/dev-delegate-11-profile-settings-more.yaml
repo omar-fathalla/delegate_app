@@ -104,12 +104,24 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: ".*تم التبديل إلى.*|الرئيسية(\\n.*)?"
     timeout: 30000
+# TAS-611: a picked chain always shows «تم التبديل إلى» (main_screen.dart
+# _switchToOrganization); it stays (TAS-593), so close it by id. The subflow
+# waits up to 60s for it, so no race with «الرئيسية» showing first.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم التبديل إلى.*"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
 - runFlow:
     file: ../subflows/open-main-menu.yaml
 - tapOn: "تبديل المنظمة(\\n.*)?"
 - tapOn: ".*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}.*"
+# TAS-611 review 3: switching back shows «تم التبديل إلى» again; close it too.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم التبديل إلى.*"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
 

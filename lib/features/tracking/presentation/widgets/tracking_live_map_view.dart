@@ -13,6 +13,7 @@ import '../../../../core/utils/google_maps_loader.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import 'delegate_tracking_card.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// A branch pin and geofence drawn on the live map even when no delegate
 /// is checked in there.
 @immutable
@@ -645,12 +646,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       _selectSession(_selectedSession);
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم تحديث بيانات التتبع الحية'),
-          duration: Duration(seconds: 1),
-        ),
-      );
+      showTashilSnackBar(context, 'تم تحديث بيانات التتبع الحية');
     }
   }
 
@@ -679,9 +675,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر بدء المكالمة الهاتفية.')),
-      );
+      showTashilSnackBar(context, 'تعذر بدء المكالمة الهاتفية.');
     }
   }
 

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -2271,6 +2272,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationDeleted => 'تم حذف الإشعار';
 
   @override
+  String get notificationDeleteFailed => 'تعذّر حذف الإشعار. حاول مرة أخرى.';
+
+  @override
+  String get allNotificationsDeleteFailed =>
+      'تعذّر حذف الإشعارات. حاول مرة أخرى.';
+
+  @override
   String get systemAdministration => 'إدارة النظام';
 
   @override
@@ -2283,6 +2291,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get viewTask => 'عرض المهمة';
+
+  @override
+  String get viewPhotoRequest => 'عرض الطلب';
+
+  @override
+  String get photoRequestNotLoaded =>
+      'لم نتمكن من تحميل الطلب الآن. اختره من القائمة.';
+
+  @override
+  String get photoRequestNotOpen => 'لا يمكن فتح هذا الطلب للتصوير الآن.';
 
   @override
   String get updateAppNow => 'حدّث الآن';
@@ -3780,6 +3798,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String delegateMsgBranchLocationMissingBody(String branch) {
     return 'مكان $branch ناقص عندنا، فمش هنقدر نسجّل حضورك. كلّم المشرف يسجلك';
   }
+
+  @override
+  String get delegateMsgOfflineBranchUnknownTitle =>
+      'مكان الفرع مش متحفظ على الموبايل';
+
+  @override
+  String get delegateMsgOfflineBranchUnknownBody =>
+      'مفيش نت، ومكان الفرع ده مش متحفظ على الموبايل. افتح شاشة الحضور مرة وإنت على النت، أو كلّم المشرف يسجلك';
+
+  @override
+  String get delegateMsgOfflineOpenSessionTitle =>
+      'عندك حضور مفتوح على الموبايل';
+
+  @override
+  String get delegateMsgOfflineOpenSessionBody =>
+      'فيه حضور متحفظ على الموبايل لسه مفتوح. سجّل انصراف الأول، والاتنين هيتبعتوا لما النت يرجع';
 
   @override
   String get delegateMsgAttendanceFailedTitle => 'الحضور ماتسجلش';
