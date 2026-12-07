@@ -301,6 +301,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         supervisorName: widget.adminDelegate.fullName.isNotEmpty
             ? widget.adminDelegate.fullName
             : widget.adminDelegate.firstName,
+        scopeCompanyUID: widget.adminDelegate.companyUID,
+        scopeOrganizationUID: widget.adminDelegate.organizationUID,
       );
       if (mounted) {
         AppSnackBar.showSuccess(

@@ -310,6 +310,8 @@ class DelegateTrackingService {
     required String delegateId,
     required String supervisorId,
     required String supervisorName,
+    String scopeCompanyUID = '',
+    String scopeOrganizationUID = '',
   }) async {
     try {
       // update(), never a merge-set: a deleted doc is not made again with
@@ -320,19 +322,30 @@ class DelegateTrackingService {
         'mockClearedByName': supervisorName,
         'mockClearedAt': FieldValue.serverTimestamp(),
       });
+    } catch (e) {
+      debugPrint('Error clearing mock location flag: $e');
+      rethrow;
+    }
 
+    // TAS-753: the flag is cleared at this point. The audit entry carries
+    // the caller's scope (the rules let company staff create one only with
+    // their own companyUID), and a refused entry is not shown as a failure.
+    final companyUID = scopeCompanyUID.trim();
+    final organizationUID = scopeOrganizationUID.trim();
+    try {
       await _auditLogsCollection.add({
         'action': 'clear_mock_location_flag',
         'type': 'mock_location_review',
         'delegateId': delegateId,
         'supervisorId': supervisorId,
         'supervisorName': supervisorName,
+        if (companyUID.isNotEmpty) 'companyUID': companyUID,
+        if (organizationUID.isNotEmpty) 'organizationUID': organizationUID,
         'timestamp': FieldValue.serverTimestamp(),
         'createdAt': DateTime.now().toIso8601String(),
       });
     } catch (e) {
-      debugPrint('Error clearing mock location flag: $e');
-      rethrow;
+      debugPrint('Clear mock flag audit log not written: $e');
     }
   }
 
