@@ -583,11 +583,11 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                           final penaltiesCard = _buildKpiCard(
                             title: l10n.hrPayPenaltyDeductions,
                             // TAS-605: deductions are values, not errors.
-                            value: Money.deductionWholeEgp(totalPenalties),
+                            value: Money.deductionWholeEgp(totalPenalties, currency: l10n.hrPayCurrencySuffix),
                             icon: Icons.gavel_rounded,
                             color: totalPenalties > 0 ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
                             colorScheme: colorScheme,
-                            subtitle: totalAbsenceDeductions > 0 ? l10n.hrPayAbsenceDeductionSubtitle(Money.deductionWholeEgp(totalAbsenceDeductions)) : null,
+                            subtitle: totalAbsenceDeductions > 0 ? l10n.hrPayAbsenceDeductionSubtitle(Money.deductionWholeEgp(totalAbsenceDeductions, currency: l10n.hrPayCurrencySuffix)) : null,
                           );
                           final netCard = _buildKpiCard(
                             title: l10n.hrPayNetPayable,
@@ -875,7 +875,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                                                     mainAxisAlignment: MainAxisAlignment.center,
                                                     children: [
                                                       Text(
-                                                        Money.deductionWholeEgp(item.totalDeductions),
+                                                        Money.deductionWholeEgp(item.totalDeductions, currency: l10n.hrPayCurrencySuffix),
                                                         style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                                           color: item.totalDeductions > 0 ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
                                                           fontWeight: FontWeight.bold,
@@ -950,7 +950,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
 
   /// A web deduction in whole pounds like [_webMoney]: minus sign (U+2212),
   /// the number LTR-isolated, neutral colour (TAS-605, see Money.deduction).
-  static String _webDeduction(double value) => Money.deductionWholeEgp(value);
+  String _webDeduction(double value) => Money.deductionWholeEgp(value, currency: l10n.hrPayCurrencySuffix);
 
   /// Table columns for the web payroll table. The last one holds the «⋮» menu.
   List<HrTableColumn> get _webColumns => [
@@ -2874,7 +2874,7 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                l10n.hrPayAbsenceDeductionDetail(item.unpaidLeaveDays > 0 ? l10n.hrPayAndUnpaidLeave : '', item.deductibleDays, item.effectiveDailyRate.toStringAsFixed(1), Money.deductionWholeEgp(item.absenceDeductionAmount)),
+                                l10n.hrPayAbsenceDeductionDetail(item.unpaidLeaveDays > 0 ? l10n.hrPayAndUnpaidLeave : '', item.deductibleDays, item.effectiveDailyRate.toStringAsFixed(1), Money.deductionWholeEgp(item.absenceDeductionAmount, currency: l10n.hrPayCurrencySuffix)),
                                 style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: colorScheme.onSurface,
                                   fontWeight: FontWeight.bold,
@@ -2917,7 +2917,7 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                           context: context,
                           icon: Icons.remove_circle_rounded,
                           label: p['title']?.toString() ?? l10n.hrPayPenaltyFallback,
-                          value: Money.deductionWholeEgp(((p['fineAmount'] as num?) ?? 0).toDouble()),
+                          value: Money.deductionWholeEgp(((p['fineAmount'] as num?) ?? 0).toDouble(), currency: l10n.hrPayCurrencySuffix),
                           isBold: true,
                         ),
                       ),
