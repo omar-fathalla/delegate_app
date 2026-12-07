@@ -3,6 +3,7 @@ import * as functions from "firebase-functions/v1";
 import {hasDelegateIdentity, isDeletedDelegateStatus, planDeletedLinkCleanup} from "./delegate_identity";
 import {delegateAuthUids} from "./delegate_login_logic";
 import {planRequestOnDelegateDeleted} from "./check_delegate_duplicate_logic";
+import {autoApproveReasonText} from "./paymob_auto_approve_logic";
 
 const DEVICE_BINDINGS = "deviceBindings";
 const UNBIND_REQUESTS = "device_unbind_requests";
@@ -64,9 +65,6 @@ export const onDelegateLinkDeleted = functions.firestore
         }
         if (n > 0) await batch.commit();
       }
-      if (plan.cancelUnbindRequests) {
-        await closeDeletedDelegateRequests(db, delegateId, snap.ref.path);
-      }
       if (plan.deleteUsersDoc) {
         // Re-read inside a transaction: delete only if it is still a
         // delegate-role doc (a staff role written meanwhile is kept).
@@ -95,6 +93,17 @@ export const onDelegateLinkDeleted = functions.firestore
         } catch (error) {
           const code = (error as {code?: unknown})?.code;
           if (code !== "auth/user-not-found") throw error;
+        }
+      }
+      // TAS-749: last, and on its own: a failure here must never stop the
+      // device unbind, users/{uid} delete or session revoke above.
+      if (plan.cancelUnbindRequests) {
+        try {
+          await closeDeletedDelegateRequests(db, delegateId, snap.ref.path);
+        } catch (error) {
+          functions.logger.error("onDelegateLinkDeleted requests failed", {
+            path: snap.ref.path, message: String(error),
+          });
         }
       }
       return null;
@@ -143,10 +152,22 @@ async function closeDeletedDelegateRequests(
         updatedAt: now,
       });
       counts.cancel++;
-    } else {
+    } else if (String(data.status || "") === "approved") {
       batch.update(doc.ref, marker);
       counts.mark++;
-      if (String(data.status || "") !== "approved") counts.paidKept.push(doc.id);
+    } else {
+      // TAS-749: a paid open request leaves the auto-approval queue and
+      // waits for staff (refund); approvals refuse it (checkRequestState).
+      batch.update(doc.ref, {
+        ...marker,
+        needsReview: true,
+        autoApproveBlocked: "delegate_deleted",
+        autoApproveBlockedText: autoApproveReasonText("delegate_deleted"),
+        autoApproveQueue: admin.firestore.FieldValue.delete(),
+        updatedAt: now,
+      });
+      counts.mark++;
+      counts.paidKept.push(doc.id);
     }
   }
   if (counts.cancel + counts.mark > 0) await batch.commit();
@@ -160,7 +181,8 @@ async function closeDeletedDelegateRequests(
 /**
  * Other link docs for this id that still look like a real, non-deleted
  * delegate. Found by the `uid` field (collection-group index) and, when the
- * deleted doc had a phone, by phone too, in case an older copy has no `uid`.
+ * deleted doc had a phone, by phone too, in case an older copy has no `uid`,
+ * and by national ID (TAS-750) for a copy with no `uid` and another phone.
  */
 async function countRemainingLiveLinks(
   db: admin.firestore.Firestore,
@@ -180,6 +202,14 @@ async function countRemainingLiveLinks(
   if (phone) {
     const byPhone = await db.collectionGroup("delegates").where("phoneNumber", "==", phone).limit(50).get();
     byPhone.docs.forEach(consider);
+  }
+  // TAS-750: an older copy may have no uid and another phone; its national
+  // ID still names the same person.
+  for (const field of ["nationalityID", "nationalId"]) {
+    const nid = typeof deletedData[field] === "string" ? (deletedData[field] as string).trim() : "";
+    if (!nid) continue;
+    const byNid = await db.collectionGroup("delegates").where(field, "==", nid).limit(50).get();
+    byNid.docs.forEach(consider);
   }
   return live.size;
 }

@@ -80,6 +80,7 @@ const QUOTE_MESSAGES: Record<string, string> = {
   not_company_deduction: "هذا الطلب ليس «يخصم من الشركة».",
   checkout_open: "عليه محاولة دفع إلكتروني مفتوحة، فلا يُعتمد بالخصم من الشركة.",
   request_not_pending: "الطلب لم يعد قيد المراجعة.",
+  delegate_deleted: "المندوب اتحذف قبل اعتماد الطلب، فمايتعتمدش.",
   not_super_admin: "اعتماد «يخصم من الشركة» للسوبر أدمن فقط.",
 };
 

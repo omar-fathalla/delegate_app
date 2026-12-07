@@ -72,14 +72,20 @@ export type DeletedDelegateRequestAction = "skip" | "cancel" | "mark";
  *    staff queues and stops holding the national ID;
  *  - paid open, or approved: mark only. Status and payment history stay as
  *    they are (refunds and billing read them);
- *  - delete_delegate, closed, or already marked: skip.
+ *  - delete_delegate: cancelled while still open (TAS-750), else skip;
+ *  - closed, or already marked: skip.
  */
 export function planRequestOnDelegateDeleted(data: {
   status?: unknown; requestType?: unknown; paymentStatus?: unknown; delegateDeletedAt?: unknown;
 }): DeletedDelegateRequestAction {
   if (data.delegateDeletedAt != null) return "skip";
-  if (String(data.requestType || "").trim().toLowerCase() === "delete_delegate") return "skip";
   const status = String(data.status || "").trim().toLowerCase();
+  // TAS-750: a delete_delegate request still open once the delegate is gone
+  // (deleted from the HR web meanwhile) has nothing left to do: cancel it.
+  // An approved one is the delete itself and stays as it is.
+  if (String(data.requestType || "").trim().toLowerCase() === "delete_delegate") {
+    return status === "pending" || status === "action_required" ? "cancel" : "skip";
+  }
   if (status === "approved") return "mark";
   if (status !== "pending" && status !== "action_required") return "skip";
   const paid = String(data.paymentStatus || "").trim().toLowerCase() === "paid";

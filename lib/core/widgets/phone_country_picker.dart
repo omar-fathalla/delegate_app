@@ -1,5 +1,6 @@
-// TAS-112: country picker shown at the start of a phone field (the left side
-// in the Arabic layout, as the field's suffix). Egypt is the default.
+// TAS-112: country picker on a phone field. Egypt is the default.
+// TAS-742: on the login screen it sits on the left in Arabic and English, and
+// reads left to right (code, arrow, divider next to the digits).
 import 'package:delegate_app/features/auth/domain/phone_country.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,11 +11,17 @@ class PhoneCountryPicker extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.enabled = true,
+    this.onLeft = false,
   });
 
   final PhoneCountry value;
   final ValueChanged<PhoneCountry> onChanged;
   final bool enabled;
+
+  /// TAS-742: true when the picker is drawn on the field's physical left
+  /// (login screen): code, arrow, then the divider next to the digits.
+  /// false keeps the old suffix layout (divider first, follows the direction).
+  final bool onLeft;
 
   static String nameOf(AppLocalizations l10n, PhoneCountry c) =>
       c == PhoneCountry.egypt ? l10n.countryEgypt : l10n.countryUae;
@@ -55,19 +62,31 @@ class PhoneCountryPicker extends StatelessWidget {
           ),
       ],
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
+        padding: onLeft
+            ? const EdgeInsets.only(left: 12, right: 4)
+            : const EdgeInsetsDirectional.only(start: 4, end: 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          textDirection: onLeft ? TextDirection.ltr : null,
           children: [
-            Container(width: 1, height: 24, color: cs.outlineVariant),
-            const SizedBox(width: 8),
+            if (!onLeft) ...[
+              Container(width: 1, height: 24, color: cs.outlineVariant),
+              const SizedBox(width: 8),
+            ],
             Text(
               value.dialCode,
               key: const ValueKey('phone_country_dial_code'),
               textDirection: TextDirection.ltr,
-              style: TextStyle(fontSize: 16, color: cs.onSurface, fontWeight: FontWeight.w600),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
             ),
             Icon(Icons.expand_more_rounded, size: 20, color: cs.onSurfaceVariant),
+            if (onLeft) ...[
+              const SizedBox(width: 4),
+              Container(width: 1, height: 24, color: cs.outlineVariant),
+            ],
           ],
         ),
       ),

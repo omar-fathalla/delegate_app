@@ -425,8 +425,9 @@ class DelegateSubscriptionRequest extends Equatable {
       currentOrganizationName: map['currentOrganizationName'] as String?,
       rejectionReason: map['rejectionReason'],
       reviewedBy: map['reviewedBy'],
-      reviewedAt: map['reviewedAt'] != null ? parseDate(map['reviewedAt']) : null,
-      createdAt: parseDate(map['createdAt']),
+      // TAS-726: renewals are written in UTC; show event times in local time.
+      reviewedAt: map['reviewedAt'] != null ? parseDate(map['reviewedAt']).toLocal() : null,
+      createdAt: parseDate(map['createdAt']).toLocal(),
       // Legacy requests have no paymentStatus: they were free (2026) or settled manually.
       paymentStatus: SubscriptionPaymentStatusX.parse(map['paymentStatus'],
           fallback: SubscriptionPaymentStatus.waived),
@@ -572,6 +573,29 @@ class DelegateSubscriptionRequest extends Equatable {
   String get docReuploadLabel => docKeys.isEmpty
       ? 'مستندات'
       : docKeys.map(docReuploadDocLabel).join(' و');
+
+  /// TAS-744: payment state as shown on the card. A request waived because the
+  /// company belongs to the free (base) chain says so, not «سجل 2026».
+  String get paymentStatusLabel =>
+      paymentStatus == SubscriptionPaymentStatus.waived &&
+              paymentMethod == SubscriptionPaymentMethod.freeChain
+          ? SubscriptionPaymentMethod.freeChain.displayName
+          : paymentStatus.arabicLabel;
+
+  /// TAS-726: header line of a renewal card. «يُعتمد تلقائياً بعد الدفع» is
+  /// only true for a Paymob renewal still waiting for its payment; a
+  /// «يخصم من الشركة» renewal waits for the super admin instead. Neutral
+  /// wording: technical support sees the same card and cannot approve it.
+  String get renewalCardHeadline {
+    final head = 'طلب تجديد (${items.length} مندوب)';
+    if (isAwaitingCompanyDeductionApproval) {
+      return '$head • يخصم من الشركة • بانتظار موافقة السوبر أدمن';
+    }
+    if (isAwaitingPaymobPayment && status == SubscriptionRequestStatus.pending) {
+      return '$head • $paymentStatusLabel • يُعتمد تلقائياً بعد الدفع';
+    }
+    return '$head • $paymentStatusLabel';
+  }
 
   /// Staff may activate a new delegate only when the subscription is settled.
   bool get isPaymentSettled =>
