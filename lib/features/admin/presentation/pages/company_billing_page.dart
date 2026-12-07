@@ -177,6 +177,7 @@ class _CompanyBillingPageState extends State<CompanyBillingPage> {
                 )
               else ...[
                 SummaryCard(
+                  titleMaxLines: 2,
                   key: const Key('company_billing_total'),
                   icon: Symbols.account_balance_wallet_rounded,
                   title: 'الإجمالي المطلوب من الشركات',
@@ -186,6 +187,7 @@ class _CompanyBillingPageState extends State<CompanyBillingPage> {
                 ),
                 for (final b in _balances)
                   SummaryCard(
+                    titleMaxLines: 2,
                     key: Key('company_billing_${b.companyUID}'),
                     icon: Symbols.domain_rounded,
                     title: b.companyName.isEmpty ? b.companyUID : b.companyName,
@@ -354,6 +356,7 @@ class _CompanyBillingDetailPageState extends State<CompanyBillingDetailPage> {
                   padding: const EdgeInsetsDirectional.all(TashilSpacing.md),
                   children: [
                     SummaryCard(
+                      titleMaxLines: 2,
                       icon: Symbols.account_balance_wallet_rounded,
                       title: 'المطلوب من الشركة',
                       subtitle: _b.organizationName,
