@@ -609,6 +609,14 @@ class DelegateSubscriptionRequest extends Equatable {
       }.contains(paymentStatus);
 
   /// New Paymob registration still waiting for the payment confirmation.
+  /// TAS-711: a «يخصم من الشركة» registration or renewal waiting for the
+  /// super admin (approveCompanyDeductionRequest bills the company).
+  bool get isAwaitingCompanyDeductionApproval =>
+      paymentMethod == SubscriptionPaymentMethod.companyDeduction &&
+      status == SubscriptionRequestStatus.pending &&
+      !isPaymentSettled &&
+      (isNewDelegateRequest || isRenewalRequest);
+
   bool get isAwaitingPaymobPayment =>
       paymentMethod == SubscriptionPaymentMethod.paymob &&
       paymentStatus == SubscriptionPaymentStatus.pending;

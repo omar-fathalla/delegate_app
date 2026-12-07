@@ -84,6 +84,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   SubscriptionPaymentMethod _paymentMethod =
       SubscriptionPaymentMethod.companyDeduction;
 
+  /// TAS-711: the paid method the supervisor picked (from 2027).
+  SubscriptionPaymentMethod _paidMethod = SubscriptionPaymentMethod.paymob;
+
   // Receipt code validation state
   bool? _isReceiptCodeValid;
 
@@ -179,8 +182,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   void _syncPaymentMethod() {
     _paymentMethod = _isFreePromotion
         ? SubscriptionPaymentMethod.freePromotion
-        : SubscriptionPaymentMethod.paymob;
+        : _paidMethod;
   }
+
+  bool get _byCompany =>
+      _paymentMethod == SubscriptionPaymentMethod.companyDeduction;
 
   @override
   void onPromoClockTick() {
@@ -376,12 +382,14 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       (requestId) async {
         final isFree =
             _paymentMethod == SubscriptionPaymentMethod.freePromotion;
+        // TAS-711: no checkout; the super admin approves, the company pays.
+        final byCompany = _byCompany;
         setState(() {
           _submitSucceeded = true;
           _resetFormAfterSuccessfulSubmit();
         });
         String? checkoutError;
-        if (!isFree) {
+        if (!isFree && !byCompany) {
           // Paymob checkout: the server creates the order and computes the amount.
           final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(
             requestId: requestId,
@@ -454,6 +462,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           context,
           isFree
               ? 'تم إرسال طلب تسجيل المندوب بنجاح (مجاناً ضمن العرض الترويجي)! بانتظار اعتماد الإدارة.'
+              : byCompany
+              ? 'الطلب اتبعت للإدارة، وهيتفعّل المندوب بعد الموافقة، والمبلغ يتضاف على حساب الشركة.'
               : 'تم إرسال طلب التسجيل بانتظار الدفع الإلكتروني، ثم اعتماد الدعم الفني.',
         );
 
@@ -599,7 +609,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                       _buildSectionHeader(
                         _isFreePromotion
                             ? 'الاشتراك والربط (مجاناً حتى 31/12)'
-                            : 'الاشتراك والدفع الإلكتروني (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
+                            : 'الاشتراك والدفع (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
                         _isFreePromotion
                             ? Icons.card_giftcard_rounded
                             : Symbols.payments_rounded,
@@ -995,6 +1005,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     return AddDelegatePaymobCard(
       companyUID: _companyUID,
       colorScheme: colorScheme,
+      method: _paidMethod,
+      onMethodChanged: (m) => setState(() {
+        _paidMethod = m;
+        _syncPaymentMethod();
+      }),
     );
   }
 
@@ -1271,7 +1286,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           key: const ValueKey('add_delegate_payment_section'),
           icon: Symbols.payments_rounded,
           title:
-              'الاشتراك والدفع الإلكتروني (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
+              'الاشتراك والدفع (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
           child: _buildPaymobCard(colorScheme),
         ),
       ],

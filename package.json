@@ -18,6 +18,7 @@
     "test:e2e:billing-counter": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-billing-counter \"node --test --test-concurrency=1 test/e2e/billing-counter.e2e.test.js\"",
     "test:e2e:privileged-reupload": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-privileged-reupload \"node --test test/e2e/privileged-doc-reupload.e2e.test.js\"",
     "test:e2e:paymob-webhook": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-paymob-webhook \"node --test --test-concurrency=1 test/e2e/paymob-webhook.e2e.test.js\"",
+    "test:e2e:company-deduction": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-company-deduction \"node --test --test-concurrency=1 test/e2e/company-deduction.e2e.test.js\"",
     "test:e2e:paymob-auto-approve": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-paymob-auto \"node --test --test-concurrency=1 test/e2e/paymob-auto-approve.e2e.test.js\"",
     "test:e2e:approve-docs": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-approve-docs \"node --test --test-concurrency=1 test/e2e/approve-delegate-documents.e2e.test.js\"",
     "test:rules:privileged-reupload": "bash scripts/emulators_exec.sh --only firestore --project demo-privileged-reupload-rules \"node --test test/rules/staff-privileged-doc-reupload.test.js\"",
@@ -38,6 +39,7 @@
     "test:rules:hr-web": "bash scripts/emulators_exec.sh --only firestore --project demo-hr-web-reads \"node --test test/rules/hr-web-company-reads.test.js\"",
     "test:rules:tas75": "bash scripts/emulators_exec.sh --only firestore --project demo-tas75 \"node --test test/rules/tas75-app-writes.test.js\"",
     "test:rules:tas492": "bash scripts/emulators_exec.sh --only firestore --project demo-tas492 \"node --test test/rules/tas492-admins-server-only.test.js\"",
+    "test:rules:tas523": "bash scripts/emulators_exec.sh --only firestore --project demo-tas523 \"node --test test/rules/tas523-company-admins-read.test.js\"",
     "test:rules:tas254": "bash scripts/emulators_exec.sh --only firestore --project demo-tas254 \"node --test test/rules/tas254-base-chain-requests.test.js\"",
     "test:rules:tas258": "bash scripts/emulators_exec.sh --only firestore --project demo-tas258 \"node --test test/rules/tas258-fcm-device-tokens.test.js\"",
     "test:rules:tas74-hr": "bash scripts/emulators_exec.sh --only firestore --project demo-tas74-hr \"node --test test/rules/tas74-hr-writes.test.js\"",
@@ -105,7 +107,8 @@
     "test:rules:tas424-penalty": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas424 \"node --test functions/test/supervisor_penalty.emulator.test.js\"",
     "test:rules:tas365-penalty-rules": "bash scripts/emulators_exec.sh --only firestore --project demo-tas365-rules \"node --test test/rules/tas365-penalty-dispute.test.js\"",
     "test:rules:tas395-manual-attendance": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas395 \"node --test functions/test/hr_manual_attendance.emulator.test.js\"",
-    "test:rules:tas366-payroll": "bash scripts/emulators_exec.sh --only firestore --project demo-tas366-payroll \"node --test test/rules/tas366-payroll-config-read.test.js\""
+    "test:rules:tas366-payroll": "bash scripts/emulators_exec.sh --only firestore --project demo-tas366-payroll \"node --test test/rules/tas366-payroll-config-read.test.js\"",
+    "test:rules:tas680": "bash scripts/emulators_exec.sh --only firestore --project demo-tas680 \"node --test test/rules/tas680-org-admin-suspend.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

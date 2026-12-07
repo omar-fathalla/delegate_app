@@ -610,7 +610,15 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                     final searchWidget = SizedBox(
                       height: 44,
                       child: TextField(
+                        key: const ValueKey('hr_leaves_search'),
                         controller: _searchController,
+                        // TAS-670 (as TAS-403): a tap anywhere else (a card
+                        // that opens the reject dialog or a sheet) ends the
+                        // search focus first, or Flutter gives the focus back
+                        // when that route closes and the keyboard reopens
+                        // over the bottom tabs.
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
                         onChanged: (val) =>
                             setState(() => _searchQuery = val.trim()),
                         textAlignVertical: TextAlignVertical.center,
@@ -629,6 +637,9 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                               ? IconButton(
                                   icon: const Icon(Icons.clear_rounded, size: 16),
                                   onPressed: () {
+                                    // TAS-670: drop the focus too (TAS-403).
+                                    FocusManager.instance.primaryFocus
+                                        ?.unfocus();
                                     _searchController.clear();
                                     setState(() => _searchQuery = '');
                                   },

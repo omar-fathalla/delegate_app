@@ -176,6 +176,8 @@ class SubscriptionRenewalRepository {
                     .toString(),
             delegatePublicId: d['delegatePublicId']?.toString(),
             pendingRenewalRequestId: pendingId,
+            pendingByCompany:
+                pendingId != null && pending.byCompany.contains(pendingId),
             periodCode: period,
             status: (d['status'] ?? '').toString(),
             statusReason: (d['statusReason'] ?? '').toString(),
@@ -188,7 +190,7 @@ class SubscriptionRenewalRepository {
           out.add(
             row(
               current,
-              pendingId: pending['${reg.id}|$current'],
+              pendingId: pending.ids['${reg.id}|$current'],
               covered: _subscriptionCovers(d, current),
             ),
           );
@@ -196,7 +198,7 @@ class SubscriptionRenewalRepository {
             out.add(
               row(
                 next,
-                pendingId: pending['${reg.id}|$next'],
+                pendingId: pending.ids['${reg.id}|$next'],
                 covered: _subscriptionCovers(d, next),
               ),
             );
@@ -227,8 +229,10 @@ class SubscriptionRenewalRepository {
         _mapCovers(data['nextSubscription'], period);
   }
 
-  /// uid|period -> id of an open (unpaid) renewal for those periods.
-  Future<Map<String, String>> _pendingRenewalsByUid({
+  /// uid|period -> id of an open (unpaid) renewal for those periods, and
+  /// the ids of those that are «يخصم من الشركة» (TAS-711).
+  Future<({Map<String, String> ids, Set<String> byCompany})>
+  _pendingRenewalsByUid({
     required String companyUID,
     String? organizationUID,
     required Set<String> periods,
@@ -243,20 +247,23 @@ class SubscriptionRenewalRepository {
     }
     final snap = await pendingQuery.get();
     final out = <String, String>{};
+    final byCompany = <String>{};
     for (final doc in snap.docs) {
       final data = doc.data();
       final period = (data['periodCode'] ?? '').toString();
       if (!periods.contains(period)) continue;
       if (data['paymentStatus'] != 'pending') continue;
+      if (data['paymentMethod'] == 'company_deduction') byCompany.add(doc.id);
       for (final uid in (data['coveredDelegateUids'] as List? ?? const [])) {
         out['${uid.toString()}|$period'] = doc.id;
       }
     }
-    return out;
+    return (ids: out, byCompany: byCompany);
   }
 
   /// Creates ONE renewal request for the selected delegates (one Paymob
-  /// payment for the total). Returns the request id.
+  /// payment for the total, or TAS-711 «يخصم من الشركة»: no payment, the
+  /// super admin approves it). Returns the request id.
   Future<Either<Failure, String>> submitRenewal({
     required String supervisorUid,
     required String supervisorName,
@@ -266,6 +273,7 @@ class SubscriptionRenewalRepository {
     required String organizationUID,
     required String organizationName,
     required List<RenewableDelegate> delegates,
+    SubscriptionPaymentMethod paymentMethod = SubscriptionPaymentMethod.paymob,
   }) async {
     if (delegates.isEmpty) {
       return const Left(
@@ -362,7 +370,10 @@ class SubscriptionRenewalRepository {
         profileImageUrl: '',
         nationalIdFrontUrl: '',
         nationalIdBackUrl: '',
-        paymentMethod: SubscriptionPaymentMethod.paymob,
+        paymentMethod:
+            paymentMethod == SubscriptionPaymentMethod.companyDeduction
+            ? SubscriptionPaymentMethod.companyDeduction
+            : SubscriptionPaymentMethod.paymob,
         subscriptionCycle: period,
         cycleStartDate: SubscriptionCycleHelper.getCycleStartDateForCode(
           period,

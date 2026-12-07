@@ -1,14 +1,15 @@
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/features/auth/presentation/go_role_home.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Page for a location no route matches (TAS-359): an old deep link, a
 /// mistyped path. Replaces GoRouter's default English error page.
 ///
-/// «Back to home» goes to `/` (the splash), not `/home`: `/home` without a
-/// `Delegate` in `extra` falls back to the splash anyway, and the splash
-/// decides where a signed-in or signed-out person lands.
+/// «Back to home» goes to the signed-in person's role home with the
+/// `Delegate` in `extra` ([goRoleHome], TAS-564). Going to `/` re-ran
+/// auto-login and sent a session without «remember me» to the login screen.
+/// When nobody is signed in it still goes to `/` and the splash decides.
 class RouteNotFoundScreen extends StatelessWidget {
   const RouteNotFoundScreen({super.key});
 
@@ -39,7 +40,7 @@ class RouteNotFoundScreen extends StatelessWidget {
               const SizedBox(height: TashilSpacing.lg),
               FilledButton.icon(
                 key: const Key('route_not_found_home'),
-                onPressed: () => context.go('/'),
+                onPressed: () => goRoleHome(context),
                 icon: const Icon(Icons.home_rounded),
                 label: Text(l10n.backToHome),
               ),

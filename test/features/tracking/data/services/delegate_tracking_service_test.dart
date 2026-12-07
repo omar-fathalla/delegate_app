@@ -1,9 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/tracking/data/models/delegate_tracking_session_model.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart';
 import 'package:delegate_app/features/tracking/domain/entities/delegate_tracking_session.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 /// TAS-71: fake-GPS alerts must reach the company's supervisors without the
 /// delegate listing `users`, and the audit log must carry the fields the
@@ -116,5 +118,181 @@ void main() {
     );
 
     expect((await db.collection('notifications').get()).docs, isEmpty);
+  });
+  // TAS-714: a point read before a check-out and written after it must not
+  // turn the status back or alert the supervisor.
+  group('TAS-714: status transaction', () {
+    final checkIn = DateTime.utc(2026, 12, 6, 9);
+    final checkOut = checkIn.add(const Duration(hours: 8));
+
+    // Outside after a confirmed breach: a point inside the zone would write
+    // `inside` and send a «return» alert.
+    Map<String, dynamic> outsideAfterBreach() => DelegateTrackingSessionModel(
+      delegateId: 'del_1',
+      delegateName: 'أحمد',
+      delegatePhone: '01000000000',
+      companyId: 'comp_1',
+      organizationId: 'org_1',
+      branchId: 'br_1',
+      branchName: 'فرع المعادي',
+      branchLat: 30.0,
+      branchLng: 31.0,
+      geofenceRadius: 100,
+      isTrackingEnabled: true,
+      currentStatus: TrackingStatus.outsideZone,
+      currentDistanceMeters: 400,
+      lastUpdated: checkIn.add(const Duration(hours: 7)),
+      isOnline: true,
+      isMockLocationDetected: false,
+      offlineBreadcrumbsCount: 0,
+      checkInTime: checkIn,
+      firstExitedAt: checkIn.add(const Duration(hours: 7)),
+      lastBreachAt: checkIn.add(const Duration(hours: 7)),
+    ).toJson();
+
+    DocumentReference<Map<String, dynamic>> doc() =>
+        db.collection('delegate_tracking').doc('del_1');
+
+    Future<void> point({bool mocked = false}) =>
+        service.updateLocationAndCheckGeofence(
+          delegateId: 'del_1',
+          currentLat: 30.0,
+          currentLng: 31.0,
+          isMocked: mocked,
+          shiftCheckInTime: checkIn,
+        );
+
+    Future<int> count(String collection) async =>
+        (await db.collection(collection).get()).docs.length;
+    Future<int> crumbs() async =>
+        (await doc().collection('breadcrumbs').get()).docs.length;
+
+    // The alert text formats the time in Arabic, as the app does.
+    setUpAll(() => initializeDateFormatting('ar'));
+
+    setUp(() async {
+      await doc().set(outsideAfterBreach());
+    });
+
+    test(
+      'an open shift: the point writes inside, alerts and keeps a crumb',
+      () async {
+        await point();
+        expect((await doc().get()).data()!['currentStatus'], 'inside');
+        expect(await count('notifications'), 1);
+        expect(await crumbs(), 1);
+      },
+    );
+
+    test(
+      'a check-out between the first read and the transaction wins',
+      () async {
+        service.debugBeforeStatusTransaction = () => doc().update({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(checkOut),
+        });
+        await point();
+        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+        expect(await count('notifications'), 0);
+        expect(await crumbs(), 1, reason: 'the point itself is still kept');
+      },
+    );
+
+    test(
+      'a late mocked point after the check-out sends no fake-GPS alert',
+      () async {
+        service.debugBeforeStatusTransaction = () => doc().update({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(checkOut),
+        });
+        await point(mocked: true);
+        expect(await count('notifications'), 0);
+        expect(await count('security_audit_logs'), 0);
+        expect((await doc().get()).data()!['isMockLocationDetected'], isFalse);
+      },
+    );
+
+    test('a failed transaction (offline) keeps the crumb, writes and sends '
+        'nothing', () async {
+      service.debugBeforeStatusTransaction = () async {
+        throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+      };
+      await point();
+      expect((await doc().get()).data()!['currentStatus'], 'outside');
+      expect(await count('notifications'), 0);
+      expect(await crumbs(), 1);
+    });
+
+    test(
+      'a closed shift with tracking turned off keeps no crumb',
+      () async {
+        service.debugBeforeStatusTransaction = () => doc().update({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(checkOut),
+          'isTrackingEnabled': false,
+        });
+        await point();
+        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+        expect(await count('notifications'), 0);
+        expect(await crumbs(), 0);
+      },
+    );
+
+    group('the supervisor refresh (no shift of its own)', () {
+      Future<void> refresh() => service.updateLocationAndCheckGeofence(
+        delegateId: 'del_1',
+        currentLat: 30.0,
+        currentLng: 31.0,
+        requireOpenShift: true,
+      );
+
+      test('on a checked-out delegate writes, sends and keeps nothing', () async {
+        await doc().update({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(checkOut),
+        });
+        await refresh();
+        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+        expect(await count('notifications'), 0);
+        expect(await crumbs(), 0);
+      });
+
+      test('a check-out before its transaction still wins', () async {
+        service.debugBeforeStatusTransaction = () => doc().update({
+          'currentStatus': 'checked_out',
+          'checkOutTime': Timestamp.fromDate(checkOut),
+        });
+        await refresh();
+        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+        expect(await count('notifications'), 0);
+        expect(await crumbs(), 0);
+      });
+
+      test('on an open shift still updates the status', () async {
+        await refresh();
+        expect((await doc().get()).data()!['currentStatus'], 'inside');
+      });
+    });
+
+    test(
+      'an offline shift after an older check-out still writes its status',
+      () async {
+        // The doc still holds the earlier shift: an offline check-in does not
+        // write it.
+        final earlier = checkIn.subtract(const Duration(hours: 9));
+        await doc().update({
+          'currentStatus': 'checked_out',
+          'checkInTime': Timestamp.fromDate(earlier),
+          'checkOutTime': Timestamp.fromDate(
+            earlier.add(const Duration(hours: 8)),
+          ),
+          'firstExitedAt': FieldValue.delete(),
+          'lastBreachAt': FieldValue.delete(),
+        });
+        await point();
+        expect((await doc().get()).data()!['currentStatus'], 'inside');
+        expect(await crumbs(), 1);
+      },
+    );
   });
 }

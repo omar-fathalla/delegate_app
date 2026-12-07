@@ -18,8 +18,11 @@ appId: com.tashil.delegate.dev
     file: ../subflows/resume-staff-journey.yaml
 
 - tapOn: "المناديب(\\n.*)?|المناديب \\| علامة التبويب[\\s\\S]*"
+# TAS-669: since TAS-657 the header shows the supervisor, not the company,
+# so wait for the page's own search field (journey 1 checks the company on
+# the home page).
 - extendedWaitUntil:
-    visible: "[\\s\\S]*المناديب[\\s\\S]*Fake Company Alpha[\\s\\S]*"
+    visible: "البحث عن مندوب[\\s\\S]*"
     timeout: 60000
 
 - tapOn: "البحث عن مندوب[\\s\\S]*"

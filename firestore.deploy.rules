@@ -819,7 +819,30 @@ let globalStaff = r in superAdminRoleList() || r in techRoleList();
 let fromSuspended = delegateStatusLower(resource.data.get('status', '')) == 'suspended';
 let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
 return idClientLock
-&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh)));
+&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh))
+|| (!actCh && orgAdminStatusFlipOk(r)));
+}
+function orgAdminStatusFlipOk(r) {
+let st0 = delegateStatusLower(resource.data.get('status', ''));
+let st1 = request.resource.data.get('status', '');
+let why1 = request.resource.data.get('statusReason', '');
+let why0 = resource.data.get('statusReason', '');
+let holds = resource.data.get('holds', {});
+return r in orgAdminRoleList()
+&& changedKeys().hasOnly(['status', 'statusReason', 'latestRequestId', 'pendingAction',
+'updatedAt', 'updatedBy'])
+&& ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
+|| (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
+&& ((why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
+&& (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))
+|| (why0 == 'billing_cycle_reset'
+&& (!(holds is map) || holds.keys().hasOnly(['admin_suspend', 'billing_cycle_reset']))
+&& freeChainOrg(resource.data.get('organizationUID', ''))))));
+}
+function freeChainOrg(org) {
+let cfg = /databases/$(database)/documents/config/subscriptions;
+return org is string && org != '' && exists(cfg)
+&& org in get(cfg).data.get('freeChainOrgUids', []);
 }
 function orgOf(u) {
 let o = u.get('organizationUID', '');
@@ -889,7 +912,11 @@ allow read: if knownIdentity();
 allow create, update, delete: if staffToken() && companyDocWriteOk(orgId, compId);
 match /admins/{adminId} {
 allow read: if signedIn() && (
-isGlobalStaff() || callerOrg() == orgId || request.auth.uid == adminId
+request.auth.uid == adminId
+|| (delegateInCompany(compId) && delegateInOrg(orgId))
+|| isGlobalStaff()
+|| (callerOrg() == orgId && (isOrgAdmin()
+|| (isCompanyScopedStaff() && callerCompany() == compId)))
 );
 allow create, update, delete: if isSuperAdmin()
 || (isOrgAdmin() && callerOrg() == orgId)
@@ -1220,9 +1247,6 @@ return !request.resource.data.diff(resource.data).affectedKeys()
 function taskDelegateTarget() {
 return delegateInOrg(orgId) && (
 ownsDelegateId(resource.data.assignedTo)
-|| ((resource.data.get('companyId', '') == claimString('companyId')
-|| claimListHas('companyIds', resource.data.get('companyId', '')))
-&& resource.data.assignedTo in ['all', 'all_marketing_promotion', 'all_branch_marketing'])
 || ownsDelegateId(resource.data.createdBy)
 );
 }
@@ -2391,6 +2415,8 @@ return (incoming.get('paymentStatus', '') != 'paid' || wasPaid)
 && incoming.get('paymentError', null) == before.get('paymentError', null)
 && incoming.get('needsReview', false) == before.get('needsReview', false)
 && incoming.get('quotedAt', null) == before.get('quotedAt', null)
+&& (resource == null
+|| incoming.get('paymentMethod', '') == before.get('paymentMethod', ''))
 && (!wasPaid || !incoming.diff(before).affectedKeys().hasAny([
 'paymentStatus', 'paymob', 'paidAt', 'amountPaid', 'amountDue',
 'coveredDelegateUids', 'items', 'periodCode', 'requestType', 'applyState',
@@ -2431,7 +2457,7 @@ let method = incoming.get('paymentMethod', before.get('paymentMethod', ''));
 let pay = incoming.get('paymentStatus', before.get('paymentStatus', ''));
 return st != 'approved'
 || (ty != 'new_delegate' && ty != 'renewal')
-|| method != 'paymob'
+|| !(method in ['paymob', 'company_deduction'])
 || pay == 'paid'
 || pay == 'waived'
 || pay == 'not_required';
@@ -2798,6 +2824,14 @@ allow read, write: if false;
 }
 match /subscription_coverage/{id} {
 allow read, write: if false;
+}
+match /company_billing/{companyId} {
+allow read: if isSuperAdmin();
+allow create, update, delete: if false;
+match /{sub}/{docId} {
+allow read: if isSuperAdmin();
+allow create, update, delete: if false;
+}
 }
 match /paymob_superseded_payments/{txId} {
 allow read: if isSuperAdmin() || isTechnicalSupport();

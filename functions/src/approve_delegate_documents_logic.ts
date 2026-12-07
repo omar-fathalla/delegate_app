@@ -96,6 +96,13 @@ export function checkRequest(
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
   const caller = checkStaffCaller(role, callerUid, requestId, req);
   if (!caller.ok) return caller;
+  // TAS-711 (Grok point 5): a company_deduction request is approved only by
+  // the super admin's approveCompanyDeductionRequest (it bills the company).
+  // This staff path never approves an unsettled one, for any role.
+  if (str(req.paymentMethod) === "company_deduction"
+    && !["paid", "waived", "not_required"].includes(str(req.paymentStatus))) {
+    return {ok: false, reason: "company_deduction_needs_decision"};
+  }
   return checkRequestState(requestId, req);
 }
 
@@ -511,6 +518,8 @@ export function reasonMessage(reason: string): string {
     case "request_not_pending": return "الطلب لم يعد قيد المراجعة.";
     case "unsupported_request_type": return "نوع الطلب لا يُعتمد بهذه الطريقة.";
     case "payment_not_settled": return "لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).";
+    case "company_deduction_needs_decision":
+      return "طلب «يخصم من الشركة» يعتمده السوبر أدمن من زر «اعتماد الخصم من الشركة».";
     case "org_company_check_not_ok": return "السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.";
     case "org_not_in_request": return "إحدى السلاسل ليست ضمن هذا الطلب.";
     case "delegate_not_found": return "لم يتم العثور على سجل المندوب المعلق في إحدى السلاسل.";

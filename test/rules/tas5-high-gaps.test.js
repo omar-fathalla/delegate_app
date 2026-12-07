@@ -305,8 +305,10 @@ describe("TAS-52: tasks", () => {
   test("delegate cannot act on an 'all' task of another company in the chain", async () => {
     await assertDeniedByRule(updateDoc(doc(delegate(), path("task-all-other-co")), {status: "completed"}));
   });
-  test("delegate completes an 'all' task (updateTaskStatus)", async () => {
-    await assertSucceeds(updateDoc(doc(delegate(), path("task-all")), {
+  // TAS-497: the shared doc stays the sender's; the delegate writes its own
+  // completions/{uid} (TAS-368, tas368-task-completions.test.js).
+  test("delegate cannot complete an 'all' task on the shared doc", async () => {
+    await assertDeniedByRule(updateDoc(doc(delegate(), path("task-all")), {
       status: "completed", completedAt: serverTimestamp(),
     }));
   });
