@@ -9,6 +9,12 @@ on:
         type: boolean
         default: false
 
+# TAS-675: one App Store build at a time, so two runs never upload the
+# same build number.
+concurrency:
+  group: deploy-ios
+  cancel-in-progress: false
+
 jobs:
   deploy-ios:
     runs-on: macos-latest
@@ -132,6 +138,10 @@ jobs:
           [[ -f "$IPA" ]] || { echo "❌ no ipa in build/ios/ipa"; exit 1; }
           echo "IPA_PATH=$IPA" >> "$GITHUB_ENV"
           echo "IPA: $IPA"
+          # patrol is a dev dependency: it must never ship in the store ipa.
+          if unzip -l "$IPA" | grep -i 'Frameworks/.*patrol'; then
+            echo "❌ a Patrol framework is inside the store ipa"; exit 1
+          fi
 
       # TAS-21: the App Store build of 2026-10-19 shipped without
       # aps-environment, so iOS got no push. Stop before upload if the
@@ -164,6 +174,7 @@ jobs:
         with:
           name: ios-release
           path: build/ios/ipa/*.ipa
+          if-no-files-found: error
           retention-days: 7
 
       - name: 🧹 Remove build keychain

@@ -46,5 +46,11 @@ void main() {
     ]) {
       expect(text, isNot(contains(setting)), reason: setting);
     }
+    // Grok review on TAS-675: one App Store run at a time, a missing ipa
+    // fails the artifact step, and patrol never ships in the store ipa.
+    expect(text, contains('group: deploy-ios'));
+    expect(text, contains('if-no-files-found: error'));
+    expect(text, contains('patrol'));
+    expect(text, isNot(contains('ios/build/Runner.ipa')));
   });
 }
