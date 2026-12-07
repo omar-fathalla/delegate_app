@@ -23,6 +23,7 @@ import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
+import 'package:delegate_app/features/attendance/presentation/tracking_resume.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 import 'package:delegate_app/features/attendance/data/datasources/offline_branch_cache.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
@@ -172,6 +173,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   List<Attendance>? _monthSessions;
   DateTime? _monthSessionsFor;
   int _monthSessionsRequestId = 0;
+
+  /// TAS-689: the selected month's sessions failed to load while viewing a
+  /// delegate (`viewOnly`): show the error + retry instead of skeletons.
+  String? _monthLoadError;
   List<String> _availableChains = [];
   Map<String, int> _chainDaysCount = {};
   int _approvedLeavesThisMonth = 0;
@@ -258,7 +263,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// The selected month's sessions are still on their way (month switch):
   /// numbers and days show skeletons until they land (TAS-387).
   bool get _monthLoading =>
-      sl.isRegistered<GetHistoryForMonth>() && !_hasMonthSessionsForSelected;
+      sl.isRegistered<GetHistoryForMonth>() &&
+      !_hasMonthSessionsForSelected &&
+      _monthLoadError == null;
 
   bool get _hasMonthSessionsForSelected =>
       _monthSessions != null &&
@@ -272,6 +279,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (!sl.isRegistered<GetHistoryForMonth>()) return;
     final month = DateTime(_selectedMonth.year, _selectedMonth.month);
     final requestId = ++_monthSessionsRequestId;
+    if (_monthLoadError != null) setState(() => _monthLoadError = null);
     try {
       final result = await sl<GetHistoryForMonth>()(
         GetHistoryForMonthParams(
@@ -282,14 +290,64 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         ),
       );
       if (!mounted || requestId != _monthSessionsRequestId) return;
-      result.fold((_) {}, (sessions) {
+      result.fold((failure) {
+        if (widget.viewOnly) {
+          setState(() => _monthLoadError = failure.message);
+        }
+      }, (sessions) {
         setState(() {
           _monthSessions = sessions;
           _monthSessionsFor = month;
           _recomputeFilteredHistory();
         });
       });
-    } catch (_) {}
+    } catch (e) {
+      if (mounted && widget.viewOnly && requestId == _monthSessionsRequestId) {
+        setState(() => _monthLoadError = _monthLoadFallbackError);
+      }
+    }
+  }
+
+  /// TAS-689: message when the month load threw outside the repository.
+  static const String _monthLoadFallbackError = 'فشل في تحميل سجل الحضور.';
+
+  /// TAS-689: reloads the month and the history after a failure.
+  void _retryLoad() {
+    _loadMonthSessions();
+    _attendanceBloc.add(
+      HistoryRequested(
+        userId: widget.delegate.uid,
+        organizationId: '',
+        nationalityID: widget.delegate.nationalityID,
+        phoneNumber: widget.delegate.phoneNumber,
+      ),
+    );
+  }
+
+  Widget _buildLoadError(BuildContext context, String message) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    return Center(
+      key: const ValueKey('attendance_load_error'),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Symbols.error_outline_rounded,
+            size: 64,
+            color: colorScheme.error,
+          ),
+          const SizedBox(height: TashilSpacing.lg),
+          Text(
+            message,
+            style: TextStyle(color: colorScheme.onSurfaceVariant),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: TashilSpacing.lg),
+          FilledButton(onPressed: _retryLoad, child: Text(l10n.retry)),
+        ],
+      ),
+    );
   }
 
   Future<void> _loadApprovedLeaves() async {
@@ -727,6 +785,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             if (!widget.viewOnly && WebRuntimePolicy.liveTrackingEnabled) {
               DelegateTrackingEngine().startTrackingSession(
                 delegateId: widget.delegate.uid,
+                shiftCheckInTime: state.attendance.checkInTime,
               );
             }
             if (state.attendance.isSynced) {
@@ -871,13 +930,31 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             isCheckedIn = activeAttendance != null;
           }
 
-          if (!widget.viewOnly &&
-              WebRuntimePolicy.liveTrackingEnabled &&
-              isCheckedIn &&
-              !DelegateTrackingEngine().isTracking) {
+          // TAS-672: only a freshly loaded history, never the cached one
+          // (it still shows the open shift right after check-out).
+          if (shouldResumeTracking(
+            state,
+            isTracking: () => DelegateTrackingEngine().isTracking,
+            liveTrackingEnabled: WebRuntimePolicy.liveTrackingEnabled,
+            viewOnly: widget.viewOnly,
+          )) {
             DelegateTrackingEngine().startTrackingSession(
               delegateId: widget.delegate.uid,
+              // TAS-710: lets the engine stop if the server already
+              // checked this shift out (a stale cached history).
+              shiftCheckInTime: (state as AttendanceHistoryLoaded)
+                  .activeAttendance
+                  ?.checkInTime,
             );
+          } else if (shouldStopTracking(
+            state,
+            isTracking: () => DelegateTrackingEngine.sharedIsTracking,
+            liveTrackingEnabled: WebRuntimePolicy.liveTrackingEnabled,
+            viewOnly: widget.viewOnly,
+          )) {
+            // TAS-710: a fresh history without an open shift stops a
+            // session that a stale history started.
+            DelegateTrackingEngine().stopTrackingSession();
           }
 
           // TAS-352 (C-04): the extended FAB shrinks to an icon while the
@@ -1630,39 +1707,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             state.syncStatus == SyncStatus.inProgress)) {
       return _buildShimmerSkeleton();
     } else if (state is AttendanceError) {
-      final colorScheme = Theme.of(context).colorScheme;
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Symbols.error_outline_rounded,
-              size: 64,
-              color: colorScheme.error,
-            ),
-            const SizedBox(height: TashilSpacing.lg),
-            Text(
-              state.message,
-              style: TextStyle(color: colorScheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: TashilSpacing.lg),
-            FilledButton(
-              onPressed: () {
-                _attendanceBloc.add(
-                  HistoryRequested(
-                    userId: widget.delegate.uid,
-                    organizationId: '',
-                    nationalityID: widget.delegate.nationalityID,
-                    phoneNumber: widget.delegate.phoneNumber,
-                  ),
-                );
-              },
-              child: Text(l10n.retry),
-            ),
-          ],
-        ),
-      );
+      return _buildLoadError(context, state.message);
+    } else if (state is AttendanceHistoryLoaded &&
+        widget.viewOnly &&
+        _monthLoadError != null) {
+      // TAS-689: the month failed (e.g. permission-denied): error + retry,
+      // not skeletons that never end.
+      return _buildLoadError(context, _monthLoadError!);
     } else if (state is AttendanceHistoryLoaded) {
       final colorScheme = Theme.of(context).colorScheme;
       final isArabic = locale.startsWith('ar');

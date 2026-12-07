@@ -223,6 +223,15 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       return;
     }
     if (!mounted) return;
+    // TAS-700: never a per-delegate «ربط بسلسلة إضافية» request (retired in
+    // TAS-254, refused by the rules). A pending request or a delegate already
+    // in the company stops here with a clear message.
+    final blocked = addDelegateBlockMessage(lookup);
+    if (blocked != null) {
+      setState(() => _duplicateOrgUIDs = lookup.duplicateOrgUids);
+      AppSnackBar.showError(context, blocked);
+      return;
+    }
     final duplicates = lookup.duplicateOrgUids;
     final selection = partitionSelectedChains(
       all: chainOptions,
@@ -246,95 +255,6 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     final selectedOrgUID = selection.primaryUid!;
     final selectedOrgName = selection.primaryName!;
 
-    // Partial duplicate: attach remaining chains to the existing uid, no new fee.
-    if (selection.skippedUids.isNotEmpty &&
-        lookup.existingDelegateUid != null &&
-        lookup.existingDelegateUid!.trim().isNotEmpty &&
-        selection.keptUids.isNotEmpty) {
-      setState(() => _isSubmitting = true);
-      final repo = sl<DelegateSubscriptionRepository>();
-      final existing = await repo.loadCompanyDelegate(
-        companyUID: widget.supervisor.companyUID,
-        organizationUID:
-            lookup.existingDelegateOrganizationUID ??
-            selection.skippedUids.first,
-        uid: lookup.existingDelegateUid!,
-      );
-      if (!mounted) return;
-      final loaded = existing.fold<Delegate?>((f) {
-        setState(() => _isSubmitting = false);
-        AppSnackBar.showError(context, f.message);
-        return null;
-      }, (d) => d);
-      if (loaded == null) return;
-      final result = await repo.submitAddOrganizationRequest(
-        supervisorUid: widget.supervisor.uid,
-        supervisorName: widget.supervisor.fullName,
-        supervisorPhone: widget.supervisor.phoneNumber,
-        companyUID: widget.supervisor.companyUID,
-        companyName: widget.supervisor.companyName,
-        targetOrganizationUID: selectedOrgUID,
-        targetOrganizationName: selectedOrgName,
-        organizationUIDs: selection.keptUids,
-        organizationNames: selection.keptNames,
-        existingDelegate: loaded,
-        paymentMethod: SubscriptionPaymentMethod.notRequired,
-      );
-      if (!mounted) return;
-      await result.fold(
-        (failure) async {
-          setState(() => _isSubmitting = false);
-          AppSnackBar.showError(context, failure.message);
-        },
-        (requestId) async {
-          setState(() {
-            _submitSucceeded = true;
-            _resetFormAfterSuccessfulSubmit();
-          });
-          AppSnackBar.showSuccess(
-            context,
-            'تم إرسال طلب ربط المندوب الحالي بالسلاسل المتبقية بدون رسوم إضافية. بانتظار اعتماد الإدارة.',
-          );
-          final goToApprovals = await showTashilDialog<bool>(
-            context: context,
-            barrierDismissible: false,
-            builder: (ctx) => AlertDialog(
-              title: Row(
-                children: [
-                  Icon(
-                    Icons.check_circle_rounded,
-                    color: Theme.of(ctx).colorScheme.primary,
-                    size: 26,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'تم إرسال الطلب بنجاح',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              content: const Text(
-                'سيتم ربط المندوب الحالي بالسلاسل المتبقية بدون إنشاء هوية أو رسم جديد.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('حسناً'),
-                ),
-              ],
-            ),
-          );
-          if (!mounted) return;
-          if (goToApprovals == true) {
-            // left for consistency with the new-delegate path; default is just close.
-          }
-          if (mounted) Navigator.of(context).pop();
-        },
-      );
-      return;
-    }
     if (_profileImage == null) {
       AppSnackBar.showError(context, 'يرجى رفع الصورة الشخصية للمندوب.');
       return;

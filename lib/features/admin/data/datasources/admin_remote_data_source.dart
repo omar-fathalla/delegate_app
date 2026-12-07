@@ -216,7 +216,14 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     }
   }
 
-  /// Arabic message for a createStaffUser error reason.
+  /// Generic text for a createStaffUser failure with no known reason. The
+  /// reason (or the error code) is appended in brackets so a screenshot is
+  /// enough to tell why it failed (TAS-709).
+  static const kStaffCreateGenericMessage = 'فشل في إنشاء حساب الأدمن.';
+
+  /// Arabic message for a createStaffUser error reason. Keep in step with the
+  /// reasons createStaffUser, decideStaffCreate and scopeBlockReason return
+  /// (functions/src/staff_accounts*.ts).
   static String staffCreateErrorMessage(FirebaseFunctionsException e) {
     final details = e.details;
     final reason = details is Map ? details['reason']?.toString() : null;
@@ -229,6 +236,8 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
         return 'البريد الإلكتروني غير صحيح';
       case 'invalid_phone':
         return 'رقم الهاتف غير صحيح';
+      case 'invalid_name':
+        return 'اكتب اسم الأدمن.';
       case 'rate_limited':
         return 'محاولات كثيرة. حاول لاحقاً.';
       case 'role_not_allowed':
@@ -237,9 +246,27 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       case 'super_admin_not_creatable':
       case 'not_staff_role':
         return 'ليس لديك صلاحية لإنشاء هذا الحساب.';
-      default:
-        return 'فشل في إنشاء حساب الأدمن.';
+      case 'company_required':
+        return 'اختر الشركة لهذا الدور.';
+      case 'org_not_found':
+      case 'scope_not_found':
+        return 'السلسلة أو الشركة المختارة غير موجودة. حدّث الصفحة واختر من جديد.';
+      case 'company_not_found':
+        return 'الشركة المختارة غير موجودة. حدّث الصفحة واختر من جديد.';
+      case 'scope_deleting':
+        return 'السلسلة أو الشركة المختارة يجري حذفها، ولا يمكن إضافة أدمن لها.';
+      case 'staff_create_disabled':
+        return 'إنشاء حسابات الأدمن من التطبيق متوقف حالياً من الخادم. تواصل مع الدعم الفني.';
+      case 'caller_not_staff':
+      case 'caller_inactive':
+        return 'حسابك لا يملك صلاحية إنشاء حسابات حالياً.';
+      case 'sign_in_required':
+        return 'جلستك انتهت. سجّل الدخول من جديد.';
     }
+    final code = (reason != null && reason.isNotEmpty) ? reason : e.code;
+    return code.isEmpty
+        ? kStaffCreateGenericMessage
+        : '$kStaffCreateGenericMessage [$code]';
   }
 
   @override
