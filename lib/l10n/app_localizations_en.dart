@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -46,13 +45,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enterPassword => 'Please enter password';
 
   @override
-  String get nationalIdNumber => 'National ID number';
+  String get nationalIdNumber => 'National ID / Emirates ID';
 
   @override
   String get enterNationalId => 'Please enter the national ID number';
 
   @override
-  String get invalidNationalId => 'National ID must be 14 digits';
+  String get invalidNationalId =>
+      'Enter a 14-digit national ID or a 15-digit Emirates ID starting with 784';
 
   @override
   String get invalidMobileNumber => 'Enter a valid mobile number';
@@ -2765,7 +2765,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneHelper => 'The phone number registered with your company';
 
   @override
-  String get nationalIdHelper => '14 digits';
+  String get nationalIdHelper =>
+      'National ID (14 digits) or Emirates ID (15 digits)';
 
   @override
   String get showAction => 'Show';

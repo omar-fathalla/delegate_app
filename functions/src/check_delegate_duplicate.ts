@@ -2,7 +2,7 @@ import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {
   normalizeIdDigits,
-  isValidEgyptianNationalId,
+  isValidDelegateNationalId,
 } from "./check_delegate_duplicate_logic";
 import {findDuplicatePublic} from "./check_delegate_duplicate_query";
 import {claimBackedCaller} from "./staff_claims";
@@ -88,7 +88,7 @@ export const checkDelegateDuplicate = functions
     if (!nationalId && !phoneNumber) {
       throw new functions.https.HttpsError("invalid-argument", "nationalId or phoneNumber is required.");
     }
-    if (nationalId && !isValidEgyptianNationalId(nationalId)) {
+    if (nationalId && !isValidDelegateNationalId(nationalId)) {
       throw new functions.https.HttpsError("invalid-argument", "nationalId-format");
     }
     if (!companyUID) {

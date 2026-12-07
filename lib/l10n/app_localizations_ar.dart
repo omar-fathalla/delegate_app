@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -46,13 +45,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get enterPassword => 'يرجى إدخال كلمة المرور';
 
   @override
-  String get nationalIdNumber => 'الرقم القومي';
+  String get nationalIdNumber => 'الرقم القومي / الهوية الإماراتية';
 
   @override
   String get enterNationalId => 'يرجى إدخال الرقم القومي';
 
   @override
-  String get invalidNationalId => 'يجب أن يتكون الرقم القومي من 14 رقمًا';
+  String get invalidNationalId =>
+      'الرقم القومي 14 رقمًا، أو الهوية الإماراتية 15 رقمًا تبدأ بـ 784';
 
   @override
   String get invalidMobileNumber => 'يرجى إدخال رقم موبايل صحيح';
@@ -2777,7 +2777,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get phoneHelper => 'رقم الجوال المسجَّل في الشركة';
 
   @override
-  String get nationalIdHelper => '14 رقمًا';
+  String get nationalIdHelper =>
+      'الرقم القومي (14 رقمًا) أو الهوية الإماراتية (15 رقمًا)';
 
   @override
   String get showAction => 'إظهار';

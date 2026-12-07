@@ -133,3 +133,14 @@ test("isExcludableDelegateRecord only skips same-company hits (L-7)", () => {
   assert.ok(!L.isExcludableDelegateRecord(own, "x", "d1", ""));
   assert.ok(!L.isExcludableDelegateRecord(own, "x", "d2", "c1"));
 });
+
+test("isValidDelegateNationalId accepts Egyptian and Emirates IDs (TAS-724)", () => {
+  assert.ok(L.isValidDelegateNationalId("29001010100011"));
+  assert.ok(L.isValidDelegateNationalId("784199012345671"));
+  assert.ok(L.isValidEmiratesId(L.normalizeIdDigits("٧٨٤١٩٩٠١٢٣٤٥٦٧١")));
+  assert.ok(!L.isValidDelegateNationalId("785199012345671"));
+  assert.ok(!L.isValidEmiratesId("78419901234567"));
+  assert.ok(!L.isValidDelegateNationalId("7841990123456712"));
+  assert.ok(!L.isValidDelegateNationalId("784-1990-1234567-1"));
+  assert.ok(!L.isValidEgyptianNationalId("784199012345671"));
+});

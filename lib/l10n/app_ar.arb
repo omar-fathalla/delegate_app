@@ -56,7 +56,7 @@
   "@enterPassword": {
     "description": "Password validation error"
   },
-  "nationalIdNumber": "الرقم القومي",
+  "nationalIdNumber": "الرقم القومي / الهوية الإماراتية",
   "@nationalIdNumber": {
     "description": "Delegate login national ID field label"
   },
@@ -64,7 +64,7 @@
   "@enterNationalId": {
     "description": "Empty national ID validation error"
   },
-  "invalidNationalId": "يجب أن يتكون الرقم القومي من 14 رقمًا",
+  "invalidNationalId": "الرقم القومي 14 رقمًا، أو الهوية الإماراتية 15 رقمًا تبدأ بـ 784",
   "@invalidNationalId": {
     "description": "National ID format validation error"
   },
@@ -1802,7 +1802,7 @@
   "staffLabel": "موظف إداري",
   "forgotPasswordQ": "نسيت كلمة المرور؟",
   "phoneHelper": "رقم الجوال المسجَّل في الشركة",
-  "nationalIdHelper": "14 رقمًا",
+  "nationalIdHelper": "الرقم القومي (14 رقمًا) أو الهوية الإماراتية (15 رقمًا)",
   "showAction": "إظهار",
   "hideAction": "إخفاء",
   "enterPassword2": "أدخل كلمة المرور",

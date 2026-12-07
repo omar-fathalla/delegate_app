@@ -173,7 +173,7 @@ abstract class AppLocalizations {
   /// Delegate login national ID field label
   ///
   /// In en, this message translates to:
-  /// **'National ID number'**
+  /// **'National ID / Emirates ID'**
   String get nationalIdNumber;
 
   /// Empty national ID validation error
@@ -185,7 +185,7 @@ abstract class AppLocalizations {
   /// National ID format validation error
   ///
   /// In en, this message translates to:
-  /// **'National ID must be 14 digits'**
+  /// **'Enter a 14-digit national ID or a 15-digit Emirates ID starting with 784'**
   String get invalidNationalId;
 
   /// Mobile number format validation error
@@ -4893,7 +4893,7 @@ abstract class AppLocalizations {
   /// No description provided for @nationalIdHelper.
   ///
   /// In en, this message translates to:
-  /// **'14 digits'**
+  /// **'National ID (14 digits) or Emirates ID (15 digits)'**
   String get nationalIdHelper;
 
   /// No description provided for @showAction.
