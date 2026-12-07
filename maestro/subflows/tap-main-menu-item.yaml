@@ -1,8 +1,9 @@
 appId: com.tashil.delegate.dev
 ---
-# TAS-549: tap one item of the open header menu. The staff popup menu grew
-# (TAS-397 added «بلاغات أماكن الفروع»), so on a short screen the last items,
-# «الإعدادات» first, sit below the fold; Maestro does not scroll before tapOn.
+# TAS-549: tap one item of the open header menu. The staff menu (a
+# NavigationDrawer for the company supervisor since TAS-657) is taller than a
+# short screen (M31), so the last items sit below the fold; Maestro does not
+# scroll before tapOn. To assert an item instead, use assert-main-menu-item.yaml.
 # Call right after open-main-menu.yaml with -e MENU_ITEM=<regex of the item>.
 # The timeout is short so a missing item fails fast.
 - runFlow:
