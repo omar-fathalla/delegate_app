@@ -675,6 +675,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                                 session.branchLat,
                             currentLng: session.lastLongitude ??
                                 session.branchLng,
+                            requireOpenShift: true,
                           );
                         },
                       ),
