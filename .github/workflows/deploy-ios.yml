@@ -49,6 +49,12 @@ jobs:
         with:
           xcode-version: latest-stable
 
+      # TAS-751: Flutter 3.50.1 keeps dev_dependencies in iOS release builds,
+      # so patrol would ship in the store ipa. Remove it from this checkout
+      # (after the tests, which use it) and before CocoaPods and the build.
+      - name: ✂️ Remove dev-only plugins (patrol) from the store build
+        run: bash scripts/ci/strip_dev_plugins_for_store.sh
+
       - name: 📦 Install CocoaPods
         run: |
           cd ios

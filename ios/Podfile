@@ -77,7 +77,10 @@ target 'Runner' do
   target 'RunnerUITests' do
     # UI test bundles must not inherit Runner CocoaPods search paths (Firebase → FBLPromises
     # is linked but not embedded → dlopen @rpath failure). Patrol pod only.
-    pod 'patrol', :path => '.symlinks/plugins/patrol/darwin'
+    # TAS-751: store builds remove patrol first (scripts/ci/strip_dev_plugins_for_store.sh),
+    # so there is no plugin symlink then; dev / Patrol builds always have it.
+    patrol_plugin = File.join(File.dirname(File.realpath(__FILE__)), '.symlinks', 'plugins', 'patrol')
+    pod 'patrol', :path => '.symlinks/plugins/patrol/darwin' if File.directory?(patrol_plugin)
   end
   target 'RunnerTests' do
     inherit! :search_paths

@@ -70,4 +70,54 @@ void main() {
     expect(text, contains('PROFILE_UUID=\$UUID'));
     expect(text, contains('"\$PROFILE_UUID".mobileprovision'));
   });
+
+  // TAS-751: Flutter 3.50.1 keeps dev_dependencies in iOS release builds, so
+  // patrol is removed from the checkout after the tests and before pod
+  // install / flutter build ipa, in CI and in the manual store build.
+  test('iOS store builds remove patrol before building', () {
+    final text = File('.github/workflows/deploy-ios.yml').readAsStringSync();
+    const strip = 'bash scripts/ci/strip_dev_plugins_for_store.sh';
+    final stripAt = text.indexOf(strip);
+    expect(stripAt, greaterThan(0), reason: 'no strip step in deploy-ios.yml');
+    expect(stripAt, greaterThan(text.indexOf('run: flutter test')));
+    expect(stripAt, lessThan(text.indexOf('pod install')));
+    expect(stripAt, lessThan(text.indexOf('flutter build ipa')));
+
+    final manual = File('scripts/ios_store_build.sh').readAsStringSync();
+    final manualStrip = manual.indexOf(strip);
+    expect(manualStrip, greaterThan(0));
+    expect(manualStrip, lessThan(manual.indexOf('flutter build ipa')));
+    expect(manual, contains('--flavor prod'));
+    expect(manual, contains('--dart-define=ENV=prod'));
+    expect(manual, contains('scripts/ci/check_ipa_no_patrol.sh'));
+    expect(manual, contains('scripts/ci/check_ipa_entitlements.sh'));
+    expect(manual, contains('trap restore EXIT'));
+
+    final stripScript = File(
+      'scripts/ci/strip_dev_plugins_for_store.sh',
+    ).readAsStringSync();
+    expect(stripScript, contains('DEV_PLUGINS=(patrol)'));
+
+    // Without the plugin symlink (store build) pod install must still work.
+    final podfile = File('ios/Podfile').readAsStringSync();
+    expect(
+      podfile,
+      contains(
+        "pod 'patrol', :path => '.symlinks/plugins/patrol/darwin' "
+        'if File.directory?(patrol_plugin)',
+      ),
+    );
+  });
+
+  // TAS-751: app code never imports patrol (it is removed from store builds).
+  test('lib/ does not import package:patrol', () {
+    final offenders = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .where((f) => f.readAsStringSync().contains('package:patrol/'))
+        .map((f) => f.path)
+        .toList();
+    expect(offenders, isEmpty);
+  });
 }
