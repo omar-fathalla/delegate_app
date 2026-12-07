@@ -89,6 +89,30 @@ void main() {
     expect(d['mockClearedBy'], 'ca_1');
   });
 
+  group('clearMockAuditScope (Grok review 1)', () {
+    test('the delegate scope wins, so a super admin entry reaches HR', () {
+      final s = clearMockAuditScope(
+        sessionCompanyId: 'co_1',
+        sessionOrganizationId: 'org_1',
+        callerCompanyUID: '',
+        callerOrganizationUID: '',
+      );
+      expect(s.companyUID, 'co_1');
+      expect(s.organizationUID, 'org_1');
+    });
+
+    test('a session without scope falls back to the caller', () {
+      final s = clearMockAuditScope(
+        sessionCompanyId: ' ',
+        sessionOrganizationId: '',
+        callerCompanyUID: 'co_1',
+        callerOrganizationUID: 'org_1',
+      );
+      expect(s.companyUID, 'co_1');
+      expect(s.organizationUID, 'org_1');
+    });
+  });
+
   test('a refused flag write still fails', () async {
     final db = FakeFirebaseFirestore();
 

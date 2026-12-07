@@ -294,6 +294,14 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       widget.adminDelegate.organizationUID.isEmpty;
 
   Future<void> _handleClearMockFlag(DelegateTrackingSession session) async {
+    // TAS-753: the delegate's scope, so a super admin's entry still reaches
+    // the company's HR; the caller's when the session has none.
+    final scope = clearMockAuditScope(
+      sessionCompanyId: session.companyId,
+      sessionOrganizationId: session.organizationId,
+      callerCompanyUID: widget.adminDelegate.companyUID,
+      callerOrganizationUID: widget.adminDelegate.organizationUID,
+    );
     try {
       await _trackingService.clearMockLocationFlag(
         delegateId: session.delegateId,
@@ -301,8 +309,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         supervisorName: widget.adminDelegate.fullName.isNotEmpty
             ? widget.adminDelegate.fullName
             : widget.adminDelegate.firstName,
-        scopeCompanyUID: widget.adminDelegate.companyUID,
-        scopeOrganizationUID: widget.adminDelegate.organizationUID,
+        scopeCompanyUID: scope.companyUID,
+        scopeOrganizationUID: scope.organizationUID,
       );
       if (mounted) {
         AppSnackBar.showSuccess(

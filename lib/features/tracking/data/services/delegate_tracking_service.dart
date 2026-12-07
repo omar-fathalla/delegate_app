@@ -1439,3 +1439,22 @@ PingRequestResult pingRequestResultForError(Object error) {
   }
   return PingRequestResult.failed;
 }
+
+/// TAS-753: the scope written on the «clear fake-GPS flag» audit entry: the
+/// delegate's own company and organization (from its tracking session), so
+/// the company's HR sees it whoever cleared it; the caller's scope fills a
+/// value the session lacks. A company supervisor only sees its own
+/// delegates, so for it both are the same and the rules accept the entry.
+({String companyUID, String organizationUID}) clearMockAuditScope({
+  required String sessionCompanyId,
+  required String sessionOrganizationId,
+  required String callerCompanyUID,
+  required String callerOrganizationUID,
+}) {
+  String pick(String own, String caller) =>
+      own.trim().isNotEmpty ? own.trim() : caller.trim();
+  return (
+    companyUID: pick(sessionCompanyId, callerCompanyUID),
+    organizationUID: pick(sessionOrganizationId, callerOrganizationUID),
+  );
+}
