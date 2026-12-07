@@ -176,3 +176,31 @@ test("TAS-686: orphan invite account = password only, no claims, no profile, ena
   assert.equal(L.isOrphanInviteAccount({...base, hasMembership: true}), false);
   assert.equal(L.isOrphanInviteAccount({...base, emailHasProfile: true}), false);
 });
+
+test("TAS-723: a new staff account stores the claim spelling of its role", () => {
+  const cases = {
+    "company_supervisor": "supervisor",
+    "Company_HR": "hr",
+    "company-hr": "hr",
+    "human_resources": "hr",
+    "company_admin": "company-admin",
+    "companyadmin": "company-admin",
+    "admin": "company-admin",
+    "organization_admin": "organization-admin",
+    "technical-support": "technical_support",
+    "marketingPromotion": "marketing_promotion",
+    "branches_marketing_manager": "branches_marketing",
+    " hr ": "hr",
+    "supervisor": "supervisor",
+  };
+  for (const [input, want] of Object.entries(cases)) {
+    assert.equal(L.storedStaffRole(input), want, input);
+  }
+  // Every stored spelling is one the create decision still accepts.
+  const sa = {role: "super-admin"};
+  for (const input of Object.keys(cases)) {
+    const t = T(input);
+    assert.equal(L.decideStaffCreate(sa, T(L.storedStaffRole(input), t.organizationUID, t.companyUID)).ok,
+      L.decideStaffCreate(sa, t).ok, input);
+  }
+});

@@ -247,3 +247,33 @@ test("TAS-318: a company role needs the claims AND a members doc with that role 
   assert.equal(S.changeVerified("Company Admin", "company-admin", cl("company-admin", "o1", "c1"),
     "company_admin", C1), true);
 });
+
+test("TAS-723: fake test data is counted seed-legacy and planned only with --include-fake", async () => {
+  const doc = (id, data) => ({id, data: () => data, get: (k) => data[k],
+    ref: {path: `users/${id}`}, updateTime: {}});
+  const docs = [
+    doc("real-hr", {role: "company_hr", organizationUID: "o1", companyUID: "c1"}),
+    doc("seed-hr", {role: "company_hr", organizationUID: "o1", companyUID: "c1",
+      seedTag: "tashil-dev-hr-web-fake-v1", fake: true}),
+    doc("fixture-sup", {role: "company_supervisor", isFake: true}),
+    doc("seed-fine", {role: "hr", fake: true}),
+  ];
+  const db = {collection: () => ({select: () => ({get: async () => ({size: docs.length, docs})})})};
+  const noClaims = async () => new Map();
+
+  const p = await S.plan(db, noClaims);
+  assert.deepEqual(p.rows.map((r) => r.path), ["users/real-hr"]);
+  assert.deepEqual(p.seedLegacy, {"\"company_hr\" -> hr": 1, "\"company_supervisor\" -> supervisor": 1});
+  assert.equal(p.unchanged, 1);
+
+  const all = await S.plan(db, noClaims, S.memberRole, {includeFake: true});
+  assert.deepEqual(all.rows.map((r) => r.path).sort(), ["users/fixture-sup", "users/real-hr", "users/seed-hr"]);
+  assert.deepEqual(all.seedLegacy, {});
+
+  assert.equal(S.isFakeDoc({fake: true}), true);
+  assert.equal(S.isFakeDoc({isFake: true}), true);
+  assert.equal(S.isFakeDoc({fake: "true"}), false);
+  assert.equal(S.isFakeDoc({seedTag: "x"}), false);
+  assert.equal(S.isFakeDoc(undefined), false);
+  assert.equal(S.parseArgs(["--project", "tashil-dev", "--include-fake"]).includeFake, true);
+});
