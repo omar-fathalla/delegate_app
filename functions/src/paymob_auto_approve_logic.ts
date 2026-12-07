@@ -48,6 +48,7 @@ export const AUTO_APPROVE_REASONS: Record<string, string> = {
   no_company: "الطلب بدون شركة.",
   company_not_in_chain: "الشركة غير مسجلة في إحدى السلاسل.",
   setup_failed: "تعذر تجهيز سجلات المندوب في السلاسل.",
+  delegate_deleted: "المندوب اتحذف قبل الاعتماد، والطلب محتاج قرار استرداد.",
 };
 
 export function autoApproveReasonText(reason: string): string {
@@ -259,7 +260,8 @@ export function fullDelegateData(
     status: "active",
     position: "Promoter",
     role: "delegate",
-    isDeductedFromCompany: false,
+    // TAS-711: a company_deduction approval says who pays.
+    isDeductedFromCompany: str(req.paymentMethod) === "company_deduction",
     receiptCode: req.receiptCode ?? null,
     subscription: {
       periodCode: req.subscriptionCycle ?? "",
@@ -267,7 +269,7 @@ export function fullDelegateData(
       periodEnd: period.endDay,
       amountDue: fee,
       paymentStatus: "paid",
-      paymentMethod: "paymob",
+      paymentMethod: str(req.paymentMethod) === "company_deduction" ? "company_deduction" : "paymob",
       registrationRequestId: requestId,
       renewalRequestId: null,
       approvedBy: opts.reviewerName,
@@ -381,7 +383,7 @@ export function isHiddenChain(uid: string, name: string): boolean {
 }
 
 /** Supervisor + delegate notifications for an auto-approved delegate. */
-export function approvalNotifications(req: Data, requestId: string): Data[] {
+export function approvalNotifications(req: Data, requestId: string, opts: {byCompany?: boolean} = {}): Data[] {
   const name = str(req.fullName);
   const org = str(req.organizationName);
   const base = {type: "subscription_approved", senderName: "الإدارة العامة", senderRole: "superAdmin", isRead: false};
@@ -391,7 +393,10 @@ export function approvalNotifications(req: Data, requestId: string): Data[] {
       ...base,
       delegateUid: str(req.supervisorUid),
       title: "تم اعتماد المندوب بنجاح",
-      body: `تم تأكيد الدفع واعتماد اشتراك المندوب ${name} في ${org}، وأصبح حسابه نشطاً الآن.`,
+      // TAS-711: a company_deduction approval is billed to the company, not paid.
+      body: opts.byCompany
+        ? `تم اعتماد اشتراك المندوب ${name} في ${org} بالخصم من حساب الشركة، وأصبح حسابه نشطاً الآن.`
+        : `تم تأكيد الدفع واعتماد اشتراك المندوب ${name} في ${org}، وأصبح حسابه نشطاً الآن.`,
     });
   }
   out.push({

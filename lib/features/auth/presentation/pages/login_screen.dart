@@ -747,18 +747,22 @@ class _LoginScreenState extends State<LoginScreen>
         enableSuggestions: false,
         autofillHints: const [AutofillHints.telephoneNumber],
         textDirection: TextDirection.ltr,
-        textAlign: TextAlign.right,
+        // TAS-742: digits start right after the country code, on the left.
+        textAlign: TextAlign.left,
         style: fieldStyle,
         decoration: _inputDecoration(
           label: l10n.mobileNumber,
           helper: AppLocalizations.of(context)!.phoneHelper,
           colorScheme: colorScheme,
-          // TAS-112: the country code is picked, not typed (left side in RTL).
-          suffixIcon: PhoneCountryPicker(
+          // TAS-112: the country code is picked, not typed. TAS-742: it sits
+          // on the left in Arabic and English (suffix in RTL, prefix in LTR).
+          leftIcon: PhoneCountryPicker(
             value: _phoneCountry,
             enabled: !loading,
+            onLeft: true,
             onChanged: (c) => setState(() => _phoneCountry = c),
           ),
+          isRtl: Directionality.of(context) == TextDirection.rtl,
         ),
         validator: (value) => validateLoginPhone(
           composePhone(_phoneCountry, value ?? ''),
@@ -774,16 +778,29 @@ class _LoginScreenState extends State<LoginScreen>
           keyboardType: TextInputType.number,
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩۰-۹]')),
-            LengthLimitingTextInputFormatter(14),
+            LengthLimitingTextInputFormatter(delegateIdMaxDigits),
           ],
-          maxLength: 14,
+          maxLength: delegateIdMaxDigits,
+          // Egyptian IDs are 14 digits; only an Emirates ID (784…) is 15,
+          // so the counter shows /14 unless the typed ID starts with 784.
+          buildCounter: (
+            context, {
+            required currentLength,
+            required isFocused,
+            required maxLength,
+          }) =>
+              Text(
+                '$currentLength/${delegateIdDisplayLength(_passwordController.text)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
           textInputAction: TextInputAction.done,
           autocorrect: false,
           enableSuggestions: false,
           obscureText: _obscureNationalId,
           onFieldSubmitted: (_) => _submitLogin(context),
           textDirection: TextDirection.ltr,
-          textAlign: TextAlign.right,
+          // TAS-742: digits read left to right, like the phone field.
+          textAlign: TextAlign.left,
           style: fieldStyle,
           decoration: _inputDecoration(
             label: l10n.nationalIdNumber,
@@ -972,6 +989,10 @@ class _LoginScreenState extends State<LoginScreen>
         currentDeviceModel: state.currentDeviceModel,
         delegateName: state.delegate.fullName,
         delegate: state.delegate,
+        // TAS-736: once the supervisor approves, log in again from here.
+        onRetry: () {
+          if (mounted) _submitLogin(this.context);
+        },
       );
     } else if (state is AuthError) {
       final delegateMessage = delegateMessageForAuthCode(state.code);
@@ -980,6 +1001,11 @@ class _LoginScreenState extends State<LoginScreen>
           context,
           requestAlreadyFiled: true,
           mismatch: state.deviceMismatch,
+          // TAS-736: the request is filed; once it is approved the same
+          // login goes through, so this is the way out of the dialog.
+          onRetry: () {
+            if (mounted) _submitLogin(this.context);
+          },
         );
       } else if (!WebRuntimePolicy.isWeb &&
           !_isStaff &&
@@ -1222,7 +1248,12 @@ class _LoginScreenState extends State<LoginScreen>
     String? helper,
     required ColorScheme colorScheme,
     Widget? suffixIcon,
+    Widget? leftIcon,
+    bool isRtl = false,
   }) {
+    // [leftIcon] is drawn on the physical left in both directions.
+    final Widget? prefix = isRtl ? null : leftIcon;
+    final Widget? suffix = isRtl && leftIcon != null ? leftIcon : suffixIcon;
     return InputDecoration(
       labelText: label,
       helperText: helper,
@@ -1241,7 +1272,8 @@ class _LoginScreenState extends State<LoginScreen>
       focusedErrorBorder: OutlineInputBorder(
         borderSide: BorderSide(color: colorScheme.error, width: 2),
       ),
-      suffixIcon: suffixIcon,
+      prefixIcon: prefix,
+      suffixIcon: suffix,
     );
   }
 

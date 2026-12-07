@@ -47,21 +47,28 @@ appId: com.tashil.delegate.dev
 - assertVisible: "تدقيق الأمان ومكافحة الاحتيال(\\n.*)?"
 - assertVisible: "الصور والزيارات الميدانية(\\n.*)?"
 - assertVisible: "سجل تعديلات الحضور والانصراف(\\n.*)?"
-- assertVisible: "المهام(\\n.*)?"
-- assertVisible: "أذونات التصوير(\\n.*)?"
-- assertVisible: "لائحة الغرامات والجزاءات(\\n.*)?"
-- assertVisible: "نظام الغرامات والمخالفات(\\n.*)?"
-# TAS-549: settings is the last item and can be below the fold.
+# TAS-669: from «المهام» down the drawer can be below the fold (M31), so
+# each item scrolls into view first; «الإعدادات» is the last (TAS-549).
 - runFlow:
-    when:
-      notVisible: "الإعدادات(\\n.*)?"
-    commands:
-      - scrollUntilVisible:
-          element:
-            text: "الإعدادات(\\n.*)?"
-          direction: DOWN
-          timeout: 10000
-- assertVisible: "الإعدادات(\\n.*)?"
+    file: ../subflows/assert-main-menu-item.yaml
+    env:
+      MENU_ITEM: "المهام(\\n.*)?"
+- runFlow:
+    file: ../subflows/assert-main-menu-item.yaml
+    env:
+      MENU_ITEM: "أذونات التصوير(\\n.*)?"
+- runFlow:
+    file: ../subflows/assert-main-menu-item.yaml
+    env:
+      MENU_ITEM: "لائحة الغرامات والجزاءات(\\n.*)?"
+- runFlow:
+    file: ../subflows/assert-main-menu-item.yaml
+    env:
+      MENU_ITEM: "نظام الغرامات والمخالفات(\\n.*)?"
+- runFlow:
+    file: ../subflows/assert-main-menu-item.yaml
+    env:
+      MENU_ITEM: "الإعدادات(\\n.*)?"
 - pressKey: back
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml

@@ -98,6 +98,27 @@ String normalizeNationalId(String value) {
   return _swapDigits(value.trim()).replaceAll(RegExp(r'[\s-]'), '');
 }
 
+final _egyptianNationalId = RegExp(r'^\d{14}$');
+// TAS-724: Emirates ID, written `784-YYYY-NNNNNNN-C`, is 15 digits starting
+// with the UAE country code 784.
+final _emiratesId = RegExp(r'^784\d{12}$');
+
+/// Longest delegate ID in digits (Emirates ID), for input length limits.
+const delegateIdMaxDigits = 15;
+
+/// Digits expected for the ID being typed: 15 once it starts with 784
+/// (Emirates ID), else 14 (Egyptian national ID).
+int delegateIdDisplayLength(String value) =>
+    normalizeNationalId(value).startsWith('784') ? delegateIdMaxDigits : 14;
+
+/// True for an Egyptian national ID (14 digits) or an Emirates ID
+/// (15 digits starting with 784), after [normalizeNationalId].
+bool isValidDelegateId(String value) {
+  final normalized = normalizeNationalId(value);
+  return _egyptianNationalId.hasMatch(normalized) ||
+      _emiratesId.hasMatch(normalized);
+}
+
 String? validateLoginPhone(
   String? value, {
   required String emptyMessage,
@@ -117,14 +138,16 @@ String? validateLoginSecret(
   final normalized = normalizeNationalId(value);
   if (normalized.isEmpty) return emptyMessage;
   final digitsOnly = RegExp(r'^\d+$').hasMatch(normalized);
-  // Egyptian national IDs are 14 digits. A non-numeric value is a staff
-  // password submitted from the same field and is checked server-side.
-  if (digitsOnly && normalized.length != 14) return invalidMessage;
+  // Delegate IDs are Egyptian (14 digits) or Emirates (15, starting 784).
+  // A non-numeric value is a staff password submitted from the same field
+  // and is checked server-side.
+  if (digitsOnly && !isValidDelegateId(normalized)) return invalidMessage;
   if (!digitsOnly && normalized.length < 4) return invalidMessage;
   return null;
 }
 
-/// Delegate mode: the national ID must be exactly 14 digits.
+/// Delegate mode: an Egyptian national ID (14 digits) or an Emirates ID
+/// (15 digits starting with 784).
 String? validateDelegateNationalId(
   String? value, {
   required String emptyMessage,
@@ -133,7 +156,7 @@ String? validateDelegateNationalId(
   if (value == null || value.trim().isEmpty) return emptyMessage;
   final normalized = normalizeNationalId(value);
   if (normalized.isEmpty) return emptyMessage;
-  if (!RegExp(r'^\d{14}$').hasMatch(normalized)) return invalidMessage;
+  if (!isValidDelegateId(normalized)) return invalidMessage;
   return null;
 }
 

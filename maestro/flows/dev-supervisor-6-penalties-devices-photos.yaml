@@ -55,7 +55,11 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "لائحة الغرامات والجزاءات(\\n.*)?"
+# TAS-669: below the fold on the M31's drawer; scroll before the tap.
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "لائحة الغرامات والجزاءات(\\n.*)?"
 - extendedWaitUntil:
     visible: "ابحث في اللائحة"
     timeout: 30000
@@ -106,7 +110,10 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "أذونات التصوير(\\n.*)?"
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "أذونات التصوير(\\n.*)?"
 - extendedWaitUntil:
     visible: "منظومة تصوير العروض والتقارير"
     timeout: 60000

@@ -133,3 +133,41 @@ test("isExcludableDelegateRecord only skips same-company hits (L-7)", () => {
   assert.ok(!L.isExcludableDelegateRecord(own, "x", "d1", ""));
   assert.ok(!L.isExcludableDelegateRecord(own, "x", "d2", "c1"));
 });
+
+test("isValidDelegateNationalId accepts Egyptian and Emirates IDs (TAS-724)", () => {
+  assert.ok(L.isValidDelegateNationalId("29001010100011"));
+  assert.ok(L.isValidDelegateNationalId("784199012345671"));
+  assert.ok(L.isValidEmiratesId(L.normalizeIdDigits("٧٨٤١٩٩٠١٢٣٤٥٦٧١")));
+  assert.ok(!L.isValidDelegateNationalId("785199012345671"));
+  assert.ok(!L.isValidEmiratesId("78419901234567"));
+  assert.ok(!L.isValidDelegateNationalId("7841990123456712"));
+  assert.ok(!L.isValidDelegateNationalId("784-1990-1234567-1"));
+  assert.ok(!L.isValidEgyptianNationalId("784199012345671"));
+});
+
+// TAS-743: a deleted delegate's requests must stop holding the national ID.
+test("requestHoldsIdentity: open new_delegate / update holds, delete_delegate and marked ones do not", () => {
+  assert.ok(L.requestHoldsIdentity({status: "pending", requestType: "new_delegate"}));
+  assert.ok(L.requestHoldsIdentity({status: "approved", requestType: "new_delegate"}));
+  assert.ok(L.requestHoldsIdentity({status: "action_required", requestType: "update_national_id"}));
+  assert.ok(!L.requestHoldsIdentity({status: "approved", requestType: "delete_delegate"}));
+  assert.ok(!L.requestHoldsIdentity({status: "pending", requestType: "delete_delegate"}));
+  assert.ok(!L.requestHoldsIdentity({status: "approved", requestType: "new_delegate", delegateDeletedAt: {seconds: 1}}));
+  assert.ok(!L.requestHoldsIdentity({status: "rejected", requestType: "new_delegate"}));
+  assert.ok(!L.requestHoldsIdentity({status: "cancelled", requestType: "new_delegate"}));
+});
+
+test("planRequestOnDelegateDeleted: cancel unpaid open, mark paid open and approved, skip the rest", () => {
+  const P = L.planRequestOnDelegateDeleted;
+  assert.strictEqual(P({status: "pending", requestType: "new_delegate", paymentStatus: "waived"}), "cancel");
+  assert.strictEqual(P({status: "pending", requestType: "update_national_id", paymentStatus: "not_required"}), "cancel");
+  assert.strictEqual(P({status: "action_required", requestType: "renewal"}), "cancel");
+  assert.strictEqual(P({status: "pending", requestType: "new_delegate", paymentStatus: "paid"}), "mark");
+  assert.strictEqual(P({status: "approved", requestType: "new_delegate", paymentStatus: "paid"}), "mark");
+  assert.strictEqual(P({status: "approved", requestType: "delete_delegate"}), "skip");
+  // TAS-750: a pending delete request of a deleted delegate is closed, never left open.
+  assert.strictEqual(P({status: "pending", requestType: "delete_delegate"}), "cancel");
+  assert.strictEqual(P({status: "action_required", requestType: "delete_delegate", paymentStatus: "paid"}), "cancel");
+  assert.strictEqual(P({status: "rejected", requestType: "new_delegate"}), "skip");
+  assert.strictEqual(P({status: "pending", requestType: "new_delegate", delegateDeletedAt: {seconds: 1}}), "skip");
+});

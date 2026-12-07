@@ -93,6 +93,8 @@ docs/real_test_shots/
 
 # Backfill dry-run reports (local)
 functions/backfill-report*.json
+# TAS-524: backup of private company fields (real values)
+**/tas524-backup-*.json
 
 # Local perf probe artifacts (screenshots may contain PII)
 real_test/

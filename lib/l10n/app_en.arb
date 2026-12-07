@@ -48,7 +48,7 @@
   "@enterPassword": {
     "description": "Password validation error"
   },
-  "nationalIdNumber": "National ID number",
+  "nationalIdNumber": "National ID / Emirates ID",
   "@nationalIdNumber": {
     "description": "Delegate login national ID field label"
   },
@@ -56,7 +56,7 @@
   "@enterNationalId": {
     "description": "Empty national ID validation error"
   },
-  "invalidNationalId": "National ID must be 14 digits",
+  "invalidNationalId": "Enter a 14-digit national ID or a 15-digit Emirates ID starting with 784",
   "@invalidNationalId": {
     "description": "National ID format validation error"
   },
@@ -601,21 +601,42 @@
     "description": "Button to download the QR code."
   },
   "branchQrSigned": "Signed code, version {version}",
-  "@branchQrSigned": {"description": "TAS-372 branch QR status", "placeholders": {"version": {"type": "int"}}},
+  "@branchQrSigned": {
+    "description": "TAS-372 branch QR status",
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
   "branchQrLegacy": "Old unsigned code. Create a new one and print it.",
-  "@branchQrLegacy": {"description": "TAS-372 branch QR status"},
+  "@branchQrLegacy": {
+    "description": "TAS-372 branch QR status"
+  },
   "branchQrRegenerate": "Create new code",
-  "@branchQrRegenerate": {"description": "TAS-372 regenerate the branch QR"},
+  "@branchQrRegenerate": {
+    "description": "TAS-372 regenerate the branch QR"
+  },
   "branchQrRegenerateTitle": "Create a new attendance code?",
-  "@branchQrRegenerateTitle": {"description": "TAS-372 confirm dialog title"},
+  "@branchQrRegenerateTitle": {
+    "description": "TAS-372 confirm dialog title"
+  },
   "branchQrRegenerateBody": "The code printed at the branch now will stop working. Print the new code and put it up at the branch.",
-  "@branchQrRegenerateBody": {"description": "TAS-372 confirm dialog body"},
+  "@branchQrRegenerateBody": {
+    "description": "TAS-372 confirm dialog body"
+  },
   "branchQrRegenerateConfirm": "Create new code",
-  "@branchQrRegenerateConfirm": {"description": "TAS-372 confirm action"},
+  "@branchQrRegenerateConfirm": {
+    "description": "TAS-372 confirm action"
+  },
   "branchQrRegenerated": "New code created. Print it and put it up at the branch.",
-  "@branchQrRegenerated": {"description": "TAS-372 snackbar"},
+  "@branchQrRegenerated": {
+    "description": "TAS-372 snackbar"
+  },
   "branchQrLoadFailed": "We couldn't load the signed code. Try again.",
-  "@branchQrLoadFailed": {"description": "TAS-372 snackbar"},
+  "@branchQrLoadFailed": {
+    "description": "TAS-372 snackbar"
+  },
   "qrSavedToGallery": "QR Code saved to gallery successfully!",
   "@qrSavedToGallery": {
     "description": "Message shown when QR is saved to gallery"
@@ -1289,19 +1310,34 @@
   "roleDelegate": "Delegate",
   "roleSupervisor": "Supervisor",
   "liveTrackingTitle": "Live Tracking",
-  "@liveTrackingTitle": {"description": "TAS-433 title of the live delegate tracking screen and its menu items"},
+  "@liveTrackingTitle": {
+    "description": "TAS-433 title of the live delegate tracking screen and its menu items"
+  },
   "departmentsCount": "{count, plural, =0{No departments} =1{1 department} other{{count} departments}}",
-  "@departmentsCount": {"description": "TAS-404 count of selected departments in the photo permissions filter", "placeholders": {"count": {"type": "int"}}},
+  "@departmentsCount": {
+    "description": "TAS-404 count of selected departments in the photo permissions filter",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "dutiesGuideOrgAdmin": "Your core responsibilities:",
   "dutiesGuideCompanySupervisor": "Your core responsibilities:",
   "routeNotFoundTitle": "Page not found",
-  "@routeNotFoundTitle": {"description": "TAS-359 GoRouter errorBuilder page"},
+  "@routeNotFoundTitle": {
+    "description": "TAS-359 GoRouter errorBuilder page"
+  },
   "routeNotFoundBody": "This link is old or wrong. Go back to the home page and continue from there.",
   "backToHome": "Back to home",
   "taskNotFound": "This task does not exist or was deleted.",
-  "@taskNotFound": {"description": "TAS-359 task opened from a notification is missing"},
+  "@taskNotFound": {
+    "description": "TAS-359 task opened from a notification is missing"
+  },
   "prescribedActionLabel": "Action in the schedule",
-  "@prescribedActionLabel": {"description": "TAS-404 read-only action of the selected violation"},
+  "@prescribedActionLabel": {
+    "description": "TAS-404 read-only action of the selected violation"
+  },
   "incidentDetailsHint": "Describe what happened. The delegate receives this text as the reason for the penalty.",
   "roleCompanyAdmin": "Company admin",
   "roleSuperAdmin": "Super admin",
@@ -1444,6 +1480,10 @@
   },
   "assignedCompanySupervisor": "Assigned company supervisor",
   "callAction": "Call",
+  "supervisorNoPhone": "No phone number",
+  "@supervisorNoPhone": {
+    "description": "Shown on the supervisor card on the delegate home when the supervisor has no phone number (TAS-524)."
+  },
   "offerPhotosTitle": "Offer photos",
   "offerPhotosSubtitle": "Photograph offers inside the hypermarket",
   "homeAttendanceSummary": "Attendance – {monthName}",
@@ -1529,13 +1569,32 @@
   "logoutDialogTitle": "Log out?",
   "logoutDialogBody": "Your local data is saved first",
   "logoutPendingPhotosWarning": "Wait! {count} photos are still on this phone. If you sign out now they will not upload until you sign in again with this account.",
-  "@logoutPendingPhotosWarning": {"placeholders": {"count": {"type": "int"}}},
+  "@logoutPendingPhotosWarning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "logoutWaitForPhotos": "Wait",
   "logoutAnyway": "Sign out anyway",
   "photoSyncFailedRetry": "{count} photos failed to upload, tap to retry",
-  "@photoSyncFailedRetry": {"placeholders": {"count": {"type": "int"}}},
+  "@photoSyncFailedRetry": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "logoutFailed": "Couldn't log out. If it keeps happening, call support and give them the number {code}",
-  "@logoutFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
+  "@logoutFailed": {
+    "description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "backAction": "Back",
   "sendFeedback": "Send feedback",
   "rateTheApp": "Rate the app",
@@ -1590,7 +1649,16 @@
   "attAllBranches": "All branches",
   "attMonthProgressTitle": "Days attended of work days",
   "attMonthProgress": "Attended {count} of {total} work days",
-  "@attMonthProgress": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
+  "@attMonthProgress": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "attDurationLabel": "Duration",
   "attCheckInLabel": "Check-in",
   "attCheckOutLabel": "Check-out",
@@ -1603,9 +1671,21 @@
   "reqRejectReasonTitle": "Reason for rejection",
   "reqDecidedBy": "Decided by",
   "reqHoursWord": "{count, plural, =1{hour} other{hours}}",
-  "@reqHoursWord": {"placeholders": {"count": {"type": "int"}}},
+  "@reqHoursWord": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reqDaysWord": "{count, plural, =1{day} other{days}}",
-  "@reqDaysWord": {"placeholders": {"count": {"type": "int"}}},
+  "@reqDaysWord": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reqDurationLabel": "Duration",
   "reqFilterPending": "Pending",
   "photosCaptureAction": "Photograph a display",
@@ -1619,9 +1699,27 @@
   "photoPrevious": "Previous photo",
   "photoNext": "Next photo",
   "photoCounter": "{index} of {total}",
-  "@photoCounter": {"placeholders": {"index": {"type": "int"}, "total": {"type": "int"}}},
+  "@photoCounter": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "photoSemantic": "Photo at {branch}, {time}",
-  "@photoSemantic": {"placeholders": {"branch": {"type": "String"}, "time": {"type": "String"}}},
+  "@photoSemantic": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "profileWorkInfo": "Work details",
   "profileDelegateCode": "Delegate code",
   "profileChains": "Chains",
@@ -1633,9 +1731,21 @@
   "taskFinish": "Mark as done",
   "taskOverdueLabel": "Overdue",
   "taskOverdueBanner": "{count, plural, =1{This task is 1 day overdue} other{This task is {count} days overdue}}",
-  "@taskOverdueBanner": {"placeholders": {"count": {"type": "int"}}},
+  "@taskOverdueBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskDueInDays": "{count, plural, =1{Tomorrow} other{In {count} days}}",
-  "@taskDueInDays": {"placeholders": {"count": {"type": "int"}}},
+  "@taskDueInDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskProofSection": "Proof of work",
   "taskFrom": "From",
   "taskAssignedToLabel": "For",
@@ -1646,18 +1756,36 @@
   "taskProofRequiredMessage": "Photo needed: this task needs a photo proving you did it",
   "taskProofRequiredOption": "Require a proof photo before «Done»",
   "taskCompletedByCount": "Done by: {count}",
-  "@taskCompletedByCount": {"placeholders": {"count": {"type": "int"}}},
+  "@taskCompletedByCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tasksFilterOpen": "Open",
   "tasksFilterDone": "Done",
   "tasksGroupOverdue": "Overdue",
   "tasksGroupOpen": "Coming up",
   "tasksGroupDone": "Finished",
   "taskLateBy": "{count, plural, =1{1 day late} other{{count} days late}}",
-  "@taskLateBy": {"placeholders": {"count": {"type": "int"}}},
+  "@taskLateBy": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "captureStepPlace": "Place",
   "captureStepPhotos": "Photos",
   "capturePermissionUntil": "Permission valid until {date}",
-  "@capturePermissionUntil": {"placeholders": {"date": {"type": "String"}}},
+  "@capturePermissionUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "captureTapToReview": "Tap a photo to view it large, retake or remove it.",
   "settingsAppearance": "Appearance",
   "settingsAuto": "Auto",
@@ -1807,10 +1935,24 @@
   "accountNotIdentified": "Couldn't identify the account",
   "profilePhotoUpdated": "Profile photo updated",
   "photoUploadFailed": "Couldn't upload the photo. If it keeps happening, call support and give them the number {code}",
-  "@photoUploadFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
+  "@photoUploadFailed": {
+    "description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "profilePhotoDeleted": "Profile photo deleted",
   "photoDeleteFailed": "Couldn't remove the photo. If it keeps happening, call support and give them the number {code}",
-  "@photoDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
+  "@photoDeleteFailed": {
+    "description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "profilePhoto": "Profile photo",
   "takePhotoCamera": "Take a photo",
   "chooseFromGallery": "Choose from gallery",
@@ -1930,7 +2072,9 @@
   "viewPhotoRequest": "View request",
   "photoRequestNotLoaded": "Could not load the request now. Pick it from the list.",
   "photoRequestNotOpen": "This request cannot be opened for photos now.",
-  "@viewPhotoRequest": {"description": "Notification list button that opens the photo-permission request (TAS-584)"},
+  "@viewPhotoRequest": {
+    "description": "Notification list button that opens the photo-permission request (TAS-584)"
+  },
   "updateAppNow": "Update now",
   "justNow": "Just now",
   "taskCompletedConfirmed": "Task marked as completed",
@@ -1939,7 +2083,14 @@
   "tasksAppearHere": "Tasks will appear here as soon as they are assigned to you.",
   "taskDeleted": "Task deleted",
   "taskDeleteFailed": "Couldn't delete the task. If it keeps happening, call support and give them the number {code}",
-  "@taskDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
+  "@taskDeleteFailed": {
+    "description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "timeAgoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
   "@timeAgoDays": {
     "placeholders": {
@@ -2010,7 +2161,14 @@
   "photoSavedToGallery": "Photo saved to your gallery.",
   "grantPhotosPermission": "Allow photo access in your phone settings.",
   "photoSaveFailed": "Couldn't save the photo. If it keeps happening, call support and give them the number {code}",
-  "@photoSaveFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
+  "@photoSaveFailed": {
+    "description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "savingPhoto": "Saving photo…",
   "savedToPhone": "Saved to phone",
   "savePhoto": "Save photo",
@@ -2019,7 +2177,14 @@
   "delegateField": "Delegate",
   "delegateCommentField": "Delegate's comment",
   "cameraOpenFailed": "Couldn't open the camera. If it keeps happening, call support and give them the number {code}",
-  "@cameraOpenFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
+  "@cameraOpenFailed": {
+    "description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "photoRemovedFromSession": "Photo deleted",
   "photoStampFailed": "Couldn't add the date and branch to the photo. It will be uploaded without them.",
   "offerPhotosSupervisor": "Offer photos (supervisor)",
@@ -2197,7 +2362,7 @@
   "staffLabel": "Staff",
   "forgotPasswordQ": "Forgot password?",
   "phoneHelper": "The phone number registered with your company",
-  "nationalIdHelper": "14 digits",
+  "nationalIdHelper": "National ID (14 digits) or Emirates ID (15 digits)",
   "showAction": "Show",
   "hideAction": "Hide",
   "enterPassword2": "Enter your password",
@@ -2225,7 +2390,14 @@
     }
   },
   "cancelRequestFailed": "Couldn't cancel the request. If it keeps happening, call support and give them the number {code}",
-  "@cancelRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
+  "@cancelRequestFailed": {
+    "description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "requestAttachment": "Attachment",
   "attachmentLoadFailed": "Couldn't load the attachment image",
   "annualLeaveFromBalance": "Annual leave (from annual balance)",
@@ -2255,7 +2427,14 @@
   "annualNotActive": "Annual leave isn't active on your account yet. Choose another type.",
   "requestSent": "Your request was sent to your supervisor and is pending review.",
   "sendRequestFailed": "Couldn't send the request. If it keeps happening, call support and give them the number {code}",
-  "@sendRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
+  "@sendRequestFailed": {
+    "description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "sendingEllipsis": "Sending…",
   "durationLabel": "Duration: {duration}",
   "@durationLabel": {
@@ -2488,11 +2667,29 @@
   },
   "deviceLockTitle": "Security alert: this account is bound to another device",
   "deviceLockSupervisorName": "Supervisor: {name}",
-  "@deviceLockSupervisorName": {"placeholders": {"name": {"type": "String"}}},
+  "@deviceLockSupervisorName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "deviceLockSupervisorPhone": "Phone: {phone}",
-  "@deviceLockSupervisorPhone": {"placeholders": {"phone": {"type": "String"}}},
+  "@deviceLockSupervisorPhone": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
   "deviceLockWaitingHours": "The request has waited {hours} hours",
-  "@deviceLockWaitingHours": {"placeholders": {"hours": {"type": "int"}}},
+  "@deviceLockWaitingHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "deviceLockCallSupervisor": "Call the supervisor",
   "deviceLockCallSupport": "Call technical support",
   "@deviceLockTitle": {
@@ -2505,6 +2702,14 @@
   "deviceLockSendUnbindButton": "Send an unbind request",
   "@deviceLockSendUnbindButton": {
     "description": "Mandatory button to submit a device unbind request"
+  },
+  "deviceLockRetryButton": "Try again",
+  "@deviceLockRetryButton": {
+    "description": "TAS-736: closes the device dialog and sends the same login again"
+  },
+  "deviceLockRetryHint": "Once your supervisor approves the request, tap «Try again» to sign in on this device.",
+  "@deviceLockRetryHint": {
+    "description": "TAS-736: tells the delegate how to sign in once the unbind request is approved"
   },
   "deviceLockSubmitting": "Sending request...",
   "@deviceLockSubmitting": {
@@ -2519,7 +2724,14 @@
     "description": "Error when the dialog has no delegate to attach the unbind request to"
   },
   "deviceLockSendError": "Could not send the request. If it keeps happening, call support and give them the number {code}",
-  "@deviceLockSendError": {"description": "TAS-467: {code} is the short problem number, never the raw error.", "placeholders": {"code": {"type": "String"}}},
+  "@deviceLockSendError": {
+    "description": "TAS-467: {code} is the short problem number, never the raw error.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "chainPickerTitle": "Target organization / retail chain",
   "@chainPickerTitle": {
     "description": "Label for the multi-select chain picker on the add-delegate form"
@@ -2695,59 +2907,142 @@
     "description": "TAS-112 delegate phone change"
   },
   "countryEgypt": "Egypt",
-  "@countryEgypt": {"description": "TAS-112 phone country picker"},
+  "@countryEgypt": {
+    "description": "TAS-112 phone country picker"
+  },
   "countryUae": "United Arab Emirates",
-  "@countryUae": {"description": "TAS-112 phone country picker"},
+  "@countryUae": {
+    "description": "TAS-112 phone country picker"
+  },
   "phoneCountryLabel": "Country code",
-  "@phoneCountryLabel": {"description": "TAS-112 phone country picker"},
+  "@phoneCountryLabel": {
+    "description": "TAS-112 phone country picker"
+  },
   "locHelpTitle": "Location not working? Try these steps",
-  "@locHelpTitle": {"description": "TAS-283 location help card"},
+  "@locHelpTitle": {
+    "description": "TAS-283 location help card"
+  },
   "locHelpOpenLocationSettings": "Open location settings",
-  "@locHelpOpenLocationSettings": {"description": "TAS-283 location help card"},
+  "@locHelpOpenLocationSettings": {
+    "description": "TAS-283 location help card"
+  },
   "locHelpOpenAppSettings": "Open app settings",
-  "@locHelpOpenAppSettings": {"description": "TAS-283 location help card"},
+  "@locHelpOpenAppSettings": {
+    "description": "TAS-283 location help card"
+  },
   "locHelpRetry": "Check location again",
-  "@locHelpRetry": {"description": "TAS-283 location help card"},
+  "@locHelpRetry": {
+    "description": "TAS-283 location help card"
+  },
   "locHelpStepGoogleAccuracy": "Turn on “Google Location Accuracy” in location settings.",
-  "@locHelpStepGoogleAccuracy": {"description": "TAS-283 location help card"},
+  "@locHelpStepGoogleAccuracy": {
+    "description": "TAS-283 location help card"
+  },
   "locHelpStepPermission": "Give the app location permission “While using the app” with “Precise location”.",
-  "@locHelpStepPermission": {"description": "TAS-283 location help card"},
+  "@locHelpStepPermission": {
+    "description": "TAS-283 location help card"
+  },
   "locHelpStepBattery": "Take Tashil out of battery saving and set it to “Unrestricted” (important on OPPO, Realme and Xiaomi).",
   "attFetchingLocation": "Fetching location...",
-  "@locHelpStepBattery": {"description": "TAS-283 location help card"},
+  "@locHelpStepBattery": {
+    "description": "TAS-283 location help card"
+  },
   "locHelpStepMapsRetry": "Still no location: open Google Maps, wait for the blue dot to settle, then come back and tap “Check location again”.",
-  "@locHelpStepMapsRetry": {"description": "TAS-283 location help card"},
+  "@locHelpStepMapsRetry": {
+    "description": "TAS-283 location help card"
+  },
   "locHelpStepMapsTryAgain": "Still no location: open Google Maps, wait for the blue dot to settle, then come back and try again.",
-  "@locHelpStepMapsTryAgain": {"description": "TAS-283 location help card"},
+  "@locHelpStepMapsTryAgain": {
+    "description": "TAS-283 location help card"
+  },
   "locationWeakSignal": "Your location isn't clear: the signal is weak inside. Stand by a door or window for a minute and try again.",
-  "@locationWeakSignal": {"description": "TAS-396 snackbar when the last known fix is too imprecise"},
+  "@locationWeakSignal": {
+    "description": "TAS-396 snackbar when the last known fix is too imprecise"
+  },
   "locHelpReasonWeakSignal": "Your location isn't clear: the signal is weak inside. Stand by a door or window for a minute and try again.",
-  "@locHelpReasonWeakSignal": {"description": "TAS-396 location help card reason, weak signal"},
+  "@locHelpReasonWeakSignal": {
+    "description": "TAS-396 location help card reason, weak signal"
+  },
   "locHelpReasonNoFix": "We couldn't find your location. Stand in an open area for a minute and try again.",
-  "@locHelpReasonNoFix": {"description": "TAS-396 location help card reason, no fix"},
+  "@locHelpReasonNoFix": {
+    "description": "TAS-396 location help card reason, no fix"
+  },
   "attWeakSignalNearBranch": "Your location isn't clear, so we can't tell if you're inside the branch. Stand by a door or window for a minute and try again.",
-  "@attWeakSignalNearBranch": {"description": "TAS-396 outside the geofence only because the fix is imprecise"},
+  "@attWeakSignalNearBranch": {
+    "description": "TAS-396 outside the geofence only because the fix is imprecise"
+  },
   "attBranchOtherChain": "This branch belongs to {chain}. Switch to that chain first, then try again.",
-  "@attBranchOtherChain": {"description": "TAS-333 QR/branch of another chain of the delegate", "placeholders": {"chain": {"type": "String"}}},
+  "@attBranchOtherChain": {
+    "description": "TAS-333 QR/branch of another chain of the delegate",
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
   "attBranchNotYourChain": "This branch is not in any of your chains. Scan your own branch's code.",
-  "@attBranchNotYourChain": {"description": "TAS-333 QR/branch of a chain the delegate is not a member of"},
+  "@attBranchNotYourChain": {
+    "description": "TAS-333 QR/branch of a chain the delegate is not a member of"
+  },
   "leaveOverlapExists": "You already have leave on these days: a {type} request from {from} to {to}. Change the dates or delete the old one",
-  "@leaveOverlapExists": {"placeholders": {"type": {"type": "String"}, "from": {"type": "String"}, "to": {"type": "String"}}},
+  "@leaveOverlapExists": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "leaveTooOld": "You can only request up to {days} days back; for older dates contact HR",
-  "@leaveTooOld": {"placeholders": {"days": {"type": "int"}}},
+  "@leaveTooOld": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "leaveMustStartToday": "This request must start today or later; for older dates contact HR",
   "attPendingOfflineCount": "{count} attendance records waiting to send",
-  "@attPendingOfflineCount": {"placeholders": {"count": {"type": "int"}}},
+  "@attPendingOfflineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "logoutPendingAttendanceWarning": "Wait! {count} attendance records are still on this phone and not sent. If you log out now they will only be sent when you log in again with the same account, so wait for the network.",
-  "@logoutPendingAttendanceWarning": {"placeholders": {"count": {"type": "int"}}},
+  "@logoutPendingAttendanceWarning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeChainsSheetTitle": "Your chains and branches",
   "homeChainBranchesTitle": "{chain} branches",
-  "@homeChainBranchesTitle": {"placeholders": {"chain": {"type": "String"}}},
+  "@homeChainBranchesTitle": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
   "homeChainChipHint": "Show chains and branches",
   "homeSearchChains": "Search chains",
   "homeSearchBranches": "Search branches",
   "homeBranchesCount": "{count} branches",
-  "@homeBranchesCount": {"placeholders": {"count": {"type": "int"}}},
+  "@homeBranchesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeNoBranches": "No branches are registered for this chain",
   "homeBranchesLoadFailed": "Branches did not load. Check your connection and try again",
   "homeNoSearchResults": "No results",
@@ -2782,7 +3077,13 @@
   "delegateMsgNotAllowedBody": "Your account may have changed. Sign out and in again; if it keeps happening, call support",
   "delegateMsgUnexpectedTitle": "Something went wrong",
   "delegateMsgUnexpectedBody": "Try again. If it keeps happening, call support and give them the number {code}",
-  "@delegateMsgUnexpectedBody": {"placeholders": {"code": {"type": "String"}}},
+  "@delegateMsgUnexpectedBody": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "delegateMsgActionRetry": "Try again",
   "delegateMsgActionContactSupervisor": "Call your supervisor",
   "delegateMsgActionContactSupport": "Call support",
@@ -2790,9 +3091,24 @@
   "delegateMsgActionOk": "OK",
   "delegateMsgPhotoUploadFailedTitle": "Photos not saved",
   "delegateMsgPhotoUploadFailedBody": "We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
-  "@delegateMsgPhotoUploadFailedBody": {"placeholders": {"code": {"type": "String"}}},
+  "@delegateMsgPhotoUploadFailedBody": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "photosNotSaved": "{count, plural, =1{1 photo was not saved} other{{count} photos were not saved}} and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
-  "@photosNotSaved": {"placeholders": {"count": {"type": "int"}, "code": {"type": "String"}}},
+  "@photosNotSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "delegateMsgLocationOffTitle": "Location is off",
   "delegateMsgLocationOffBody": "Turn on Location on your phone so we know you are at the branch",
   "delegateMsgLocationDeniedTitle": "App location access is off",
@@ -2800,9 +3116,21 @@
   "delegateMsgFakeLocationTitle": "An app is changing your location",
   "delegateMsgFakeLocationBody": "We found an app that changes your location, so attendance was not saved. Close or remove it and try again. (The attempt was logged for the administration)",
   "delegateMsgActiveElsewhereTitle": "Still checked in at {branch}",
-  "@delegateMsgActiveElsewhereTitle": {"placeholders": {"branch": {"type": "String"}}},
+  "@delegateMsgActiveElsewhereTitle": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
   "delegateMsgActiveElsewhereBody": "Check out of {branch} first, then check in here",
-  "@delegateMsgActiveElsewhereBody": {"placeholders": {"branch": {"type": "String"}}},
+  "@delegateMsgActiveElsewhereBody": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
   "delegateMsgSameBranchTodayTitle": "You checked in here today",
   "delegateMsgSameBranchTodayBody": "You cannot check in at the same branch twice a day. If this is wrong, call your supervisor",
   "delegateMsgAlreadyCheckedInTitle": "You are already checked in",
@@ -2811,14 +3139,26 @@
   "delegateMsgNotBranchCodeBody": "Scan the code posted at your branch",
   "delegateMsgBranchLocationMissingTitle": "The branch location is missing",
   "delegateMsgBranchLocationMissingBody": "We do not have the location of {branch}, so we cannot save your attendance. Ask your supervisor to record it",
-  "@delegateMsgBranchLocationMissingBody": {"placeholders": {"branch": {"type": "String"}}},
+  "@delegateMsgBranchLocationMissingBody": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
   "delegateMsgOfflineBranchUnknownTitle": "Branch location not on this phone",
   "delegateMsgOfflineBranchUnknownBody": "There is no network, and this branch’s location is not saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you",
   "delegateMsgOfflineOpenSessionTitle": "A saved check-in is open",
   "delegateMsgOfflineOpenSessionBody": "A check-in saved on the phone is still open. Check out first; both will be sent when the network is back",
   "delegateMsgAttendanceFailedTitle": "Attendance was not saved",
   "delegateMsgAttendanceFailedBody": "Something went wrong. Try again; if it keeps happening, ask your supervisor to record it. (Problem number: {code})",
-  "@delegateMsgAttendanceFailedBody": {"placeholders": {"code": {"type": "String"}}},
+  "@delegateMsgAttendanceFailedBody": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "delegateMsgTaskUpdateFailedTitle": "The update was not saved",
   "delegateMsgTaskUpdateFailedBody": "Check your internet and try again",
   "delegateMsgDocUploadFailedTitle": "The photo did not upload",
@@ -2840,5 +3180,2683 @@
   "changePasswordTooMany": "Too many wrong attempts. Wait a little and try again.",
   "changePasswordSignInAgain": "For your account's safety, sign out, sign in again, then try again.",
   "changePasswordNoEmail": "This account has no email, so its password cannot be changed here. Contact support.",
-  "changePasswordMfaUnsupported": "Two-step verification on this account uses a method the app does not support. Contact support."
+  "changePasswordMfaUnsupported": "Two-step verification on this account uses a method the app does not support. Contact support.",
+  "attMsgCheckInOffline": "No internet connection, so your check-in was not recorded. Check your connection and try again.",
+  "attMsgCheckOutOffline": "No internet connection, so your check-out was not recorded. Check your connection and try again.",
+  "attMsgCheckInUnknown": "The connection is weak and we couldn't confirm your check-in. Try again; it won't be recorded twice.",
+  "attMsgCheckOutUnknown": "The connection is weak and we couldn't confirm your check-out. Try again; it won't be recorded twice.",
+  "attMsgAlreadyCheckedOut": "You have already checked out.",
+  "attMsgOfflineBranchUnknown": "No internet, and this location isn't saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you.",
+  "attMsgOfflineOpenSession": "You have an open check-in saved on the phone. Check out first.",
+  "attMsgOfflineSyncRetry": "Your saved attendance hasn't been sent yet because the connection is weak. We'll retry automatically.",
+  "attMsgOfflineCheckInSaved": "Check-in saved on the phone: there's no internet right now, so we saved your check-in at {time}. It will be sent as soon as you're back online. Don't uninstall the app.",
+  "@attMsgOfflineCheckInSaved": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "attMsgOfflineCheckOutSaved": "Check-out saved on the phone: there's no internet right now, so we saved your check-out at {time}. It will be sent as soon as you're back online. Don't uninstall the app.",
+  "@attMsgOfflineCheckOutSaved": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "attMsgOfflineRecordRejected": "Attendance saved offline was not recorded: {reason}",
+  "@attMsgOfflineRecordRejected": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "attSrvNotDelegate": "Only delegates can check in.",
+  "attSrvBadRequest": "Some data is missing. Update the app and try again.",
+  "attSrvNoBranch": "Choose a location first.",
+  "attSrvBranchNotFound": "This location doesn't exist. Check the code or contact your supervisor.",
+  "attSrvBranchWithoutLocation": "This location has no coordinates in the system. Tell your supervisor.",
+  "attSrvBranchOtherChain": "This location belongs to an organization you're not part of.",
+  "attSrvNotMember": "You're not registered in this company. Contact your supervisor.",
+  "attSrvNoPosition": "We can't determine your location. Turn on GPS and try again.",
+  "attSrvOutsideBranch": "You're outside the work zone.",
+  "attSrvOutsideBranchDistance": "You're outside the work zone ({distance} m away). Allowed: {allowed} m.",
+  "@attSrvOutsideBranchDistance": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "allowed": {
+        "type": "String"
+      }
+    }
+  },
+  "attSrvOpenSessionSameBranch": "You're already checked in at this location and the session is still open.",
+  "attSrvOpenSessionOtherBranch": "You have an open check-in at another location. Check out first.",
+  "attSrvSameBranchToday": "You can't check in at the same location twice in one day.",
+  "attSrvRecordNotFound": "Attendance record not found.",
+  "attSrvNotOwner": "This attendance record isn't yours.",
+  "attSrvAlreadyCheckedOut": "You have already checked out.",
+  "attSrvQrInvalid": "This isn't a valid attendance code for this location. Scan the code posted at the location.",
+  "attSrvQrOld": "This code is out of date; a new one was issued for this location. Scan the code posted there now.",
+  "attSrvQrMissing": "This location uses QR check-in. Scan the code posted at the location.",
+  "attSrvGenericFailure": "Couldn't complete the action. Please try again.",
+  "attCliAlreadyCheckedInHere": "You're already checked in at this location and the session is still open.",
+  "attCliActiveSessionAt": "You have an active check-in at {branch}. Please check out first.",
+  "@attCliActiveSessionAt": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "attCliOutsideZone": "You're outside the work zone ({distance} m away). Allowed range for {action}: {allowed} m.",
+  "@attCliOutsideZone": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "allowed": {
+        "type": "String"
+      },
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "attCliActionCheckIn": "check-in",
+  "attCliActionCheckOut": "check-out",
+  "attCliBranchNotFound": "Location details not found. Please check the code.",
+  "attCliBranchCoordsMissing": "The coordinates for {branch} are incomplete in the system. Please tell the admin.",
+  "@attCliBranchCoordsMissing": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "attCliSameBranchSameDay": "You can't check in at the same location twice in one day",
+  "attCliCheckInFailed": "Check-in failed. Please try again.",
+  "attCliCheckOutFailed": "Check-out failed. Please try again.",
+  "attCliCheckInUnexpected": "An unexpected error occurred during check-in.",
+  "attCliCheckOutUnexpected": "An unexpected error occurred during check-out.",
+  "attCliRecordNotFound": "Attendance record not found.",
+  "attCliTimeout": "The server took too long to respond.",
+  "attCliNoInternet": "No internet connection (offline mode)",
+  "attCliLoadHistoryFailed": "Couldn't load attendance history.",
+  "attCliOtherBranch": "another location",
+  "hrAttFromYesterday": "Yesterday {time}",
+  "@hrAttFromYesterday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttExcuseAbsence": "Absence excuse",
+  "hrAttLeaveApproved": "Approved leave",
+  "hrAttCheckOutNotRecorded": "Check-out not recorded",
+  "hrAttDurationHm": "{hours}h {minutes}m",
+  "@hrAttDurationHm": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttDurationH": "{hours}h",
+  "@hrAttDurationH": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttDurationM": "{minutes}m",
+  "@hrAttDurationM": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttNoCheckOut": "No check-out",
+  "hrAttDurationHours": "{hours}h",
+  "@hrAttDurationHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttDurationMinutes": "{minutes} min",
+  "@hrAttDurationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttLoadError": "Couldn't load the data: {error}",
+  "@hrAttLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttReasonFakeGpsApp": "Location spoofing app used (Fake GPS)",
+  "hrAttReasonMockLocation": "Location spoofing detected (Mock Location / Fake GPS)",
+  "hrAttReasonVpn": "Suspicious VPN/Proxy connection detected",
+  "hrAttReasonFarAway": "Checked in very far from the branch ({distance} m)",
+  "@hrAttReasonFarAway": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttReasonOutsideRadius": "Checked in outside the branch zone ({distance} m, allowed: {radius} m)",
+  "@hrAttReasonOutsideRadius": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttReasonOutsideGeofence": "Checked in outside the branch geofence",
+  "hrAttReasonInsideClean": "Inside the branch geofence ({distance} m), no fraud alerts",
+  "@hrAttReasonInsideClean": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttReasonClean": "Clean, no fraud alerts",
+  "hrAttRefreshError": "Couldn't refresh attendance data: {error}",
+  "@hrAttRefreshError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttNoRecordsToExport": "No records to export.",
+  "hrAttDailyCsvHeader": "Delegate name,Phone number,Date,Check-in time,Check-out time,Net working hours,Branch,Integrity score (%),Digital integrity status,Fake GPS check,VPN check,Geofence status,Estimated distance (m),Attendance status,Device info,Device UUID",
+  "hrAttNotRecorded": "Not recorded",
+  "hrAttNotCheckedOut": "Not checked out",
+  "hrAttIntegrityTrusted": "Fully trusted",
+  "hrAttIntegrityWarning": "Suspicious security alert",
+  "hrAttIntegrityViolation": "Serious security violation",
+  "hrAttFakeGpsDetected": "Fake GPS detected",
+  "hrAttClean": "Clean",
+  "hrAttVpnDetected": "VPN detected",
+  "hrAttNotAvailable": "Not available",
+  "hrAttInsideZone": "Inside zone",
+  "hrAttOutsideZone": "Outside zone",
+  "hrAttMetersShort": "{distance} m",
+  "@hrAttMetersShort": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttAbsent": "Absent",
+  "hrAttPresentNow": "Present now",
+  "hrAttDeparted": "Checked out",
+  "hrAttOnLeaveType": "Leave ({type})",
+  "@hrAttOnLeaveType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttDailyShareText": "{company} attendance report ({date})",
+  "@hrAttDailyShareText": {
+    "placeholders": {
+      "company": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttDailyExported": "Daily attendance sheet exported",
+  "hrAttDailyExportFailed": "Couldn't export the daily report: {error}",
+  "@hrAttDailyExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttMonthlyPreparing": "Preparing the company's monthly report...",
+  "hrAttMonthlyCsvHeader": "Delegate name,Phone number,Job title,Month,Days attended,Approx. days absent,Total working hours,Average daily hours,Approved check-ins inside zone,Out-of-zone violations,Missed check-outs",
+  "hrAttDelegatePromoter": "Delegate / Promoter",
+  "hrAttMonthlyShareText": "{company} monthly summary report ({month})",
+  "@hrAttMonthlyShareText": {
+    "placeholders": {
+      "company": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttMonthlyExported": "Monthly summary report exported",
+  "hrAttMonthlyExportFailed": "Couldn't export the monthly report: {error}",
+  "@hrAttMonthlyExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttBadgeViolation": "{score}% violation",
+  "@hrAttBadgeViolation": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttBadgeViolationTooltip": "Serious security violation ({score}%): {reason}. Tap for the security check details",
+  "@hrAttBadgeViolationTooltip": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttBadgeWarning": "{score}% alert",
+  "@hrAttBadgeWarning": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttBadgeWarningTooltip": "Suspicious security alert ({score}%): {reason}. Tap for the security check details",
+  "@hrAttBadgeWarningTooltip": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttOutsideSafeZone": "Outside the safe zone",
+  "hrAttBadgeTrusted": "100% trusted",
+  "hrAttBadgeTrustedTooltip": "Fully trusted (100%): no fraud alerts and checked in within 50 m. Tap for the security check details",
+  "hrAttTrustViolationTitle": "Serious security violation (Fake GPS)",
+  "hrAttTrustViolationSubtitle": "An attempt to tamper with or spoof the location was detected",
+  "hrAttTrustWarningTitle": "Security alert (suspicious record)",
+  "hrAttTrustWarningSubtitle": "Suspicious signs or a check-in outside the safe zone were detected",
+  "hrAttTrustTrustedTitle": "100% trusted",
+  "hrAttTrustTrustedSubtitle": "Clean attendance record, fully inside the approved geofence",
+  "hrAttTrustDialogTitle": "Digital integrity and anti-fraud score",
+  "hrAttDelegateName": "Delegate: {name}",
+  "@hrAttDelegateName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttSecurityCheckDetails": "Security check details at check-in",
+  "hrAttFakeGpsAppsTitle": "Location spoofing apps (Fake GPS)",
+  "hrAttFakeGpsDetectedWarn": "Fake GPS / Mock Location detected ⚠️",
+  "hrAttFakeGpsClean": "Clean: no location spoofing detected ✅",
+  "hrAttVpnTitle": "Anonymizers and proxies (VPN)",
+  "hrAttVpnDetectedWarn": "VPN / Proxy use detected ⚠️",
+  "hrAttVpnClean": "Clean: direct local connection, no VPN ✅",
+  "hrAttDistanceTitle": "Distance from the pharmacy / branch",
+  "hrAttDistanceMetersWithZone": "{distance} m ({zone})",
+  "@hrAttDistanceMetersWithZone": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttPreciseZone": "Precise zone < 50 m",
+  "hrAttOutsidePreciseZone": "Outside the precise zone",
+  "hrAttNotAvailableF": "Not available",
+  "hrAttTargetBranchSubtitle": "Target branch: {branch}",
+  "@hrAttTargetBranchSubtitle": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttDeviceUuidTitle": "Device info and UUID",
+  "hrAttUnknown": "Unknown",
+  "hrAttNotRegistered": "Not registered",
+  "hrAttNetworkTitle": "Network and IP address",
+  "hrAttLocalConnection": "Approved local connection",
+  "hrAttIsp": "ISP: {isp}",
+  "@hrAttIsp": {
+    "placeholders": {
+      "isp": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttExactCheckInTime": "Exact check-in time",
+  "hrAttNoCheckIn": "No check-in",
+  "hrAttAntiFraudCenter": "Anti-fraud center",
+  "hrAttGeoInsideTitle": "Inside the approved geofence ✅",
+  "hrAttGeoInsideBody": "The delegate checked in {distance} m from the branch point, inside the allowed zone ({radius} m).",
+  "@hrAttGeoInsideBody": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttGeoOutsideTitle": "Outside the set geofence ⚠️",
+  "hrAttGeoOutsideBody": "The delegate checked in {distance} m from the branch, beyond the set zone ({radius} m).",
+  "@hrAttGeoOutsideBody": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttGeoCoordsTitle": "Location coordinates recorded 📍",
+  "hrAttGeoCoordsBody": "GPS coordinates were recorded, but no matching branch coordinates were found to compare the distance.",
+  "hrAttGeoNoCoordsTitle": "No location coordinates recorded",
+  "hrAttGeoNoCoordsCheckedIn": "The delegate checked in, but no GPS coordinates were available at check-in.",
+  "hrAttGeoNotCheckedIn": "The delegate hasn't checked in today yet.",
+  "hrAttGeoDialogTitle": "Geofence and location check",
+  "hrAttGeoDetails": "Location and geofence details",
+  "hrAttTargetBranch": "Target branch",
+  "hrAttBranchCoords": "Branch coordinates: {lat}, {lng}\nApproved radius: {radius} m",
+  "@hrAttBranchCoords": {
+    "placeholders": {
+      "lat": {
+        "type": "String"
+      },
+      "lng": {
+        "type": "String"
+      },
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "hrAttNoBranchCoords": "No saved coordinates found for the branch",
+  "hrAttDelegateLocationTitle": "Delegate location at check-in",
+  "hrAttDistanceFromBranch": "Calculated distance from the branch: {distance} m",
+  "@hrAttDistanceFromBranch": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttCheckInTimeTitle": "Check-in time",
+  "hrAttDeviceInfo": "Device info",
+  "hrAttDeviceId": "Device ID: {id}",
+  "@hrAttDeviceId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttWalkingRoute": "Directions to the branch",
+  "hrAttViewOnGoogleMaps": "View on Google Maps",
+  "hrAttTotal": "Total",
+  "hrAttNotAttended": "Absent",
+  "hrAttSecurityViolations": "Security violations",
+  "hrAttLeaves": "Leaves",
+  "hrAttViolations": "Violations",
+  "hrAttNoMatchingRecords": "No attendance records match your search on this day",
+  "hrAttPickAnotherDate": "Tap to pick another date",
+  "hrAttSearchHint": "Search by delegate name, phone or branch...",
+  "hrAttAllChains": "All chains",
+  "hrAttFilterByChain": "Filter by chain",
+  "hrAttAllBranches": "All branches",
+  "hrAttViewTable": "Table",
+  "hrAttViewCards": "Cards",
+  "hrAttCheckedOutAuto": "Checked out (auto)",
+  "hrAttCheckedOutToday": "Checked out today",
+  "hrAttStatusNoCheckIn": "Not checked in",
+  "hrAttAutoClosedTooltip": "Check-out was closed automatically 11.5 hours after the shift started because no check-out was recorded",
+  "hrAttAutoClosedTooltipWithTime": "Check-out was closed automatically 11.5 hours after the shift started because no check-out was recorded ({time})",
+  "@hrAttAutoClosedTooltipWithTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttAutoCloseBadge": "Auto-closed (11.5h)",
+  "hrAttNetHoursLabel": "Net hours: ",
+  "hrAttCardGeoInside": "Geofence OK (inside the branch: {distance} m)",
+  "@hrAttCardGeoInside": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttCardGeoOutside": "Alert: {distance} m outside the branch",
+  "@hrAttCardGeoOutside": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttCheckInCoordsRecorded": "Check-in coordinates recorded",
+  "hrAttShowCoordsOnMap": "Show coordinates on the map",
+  "hrAttCallDelegate": "Call delegate",
+  "hrAttWhatsAppMessage": "Message on WhatsApp",
+  "hrAttMonthlyLog": "Monthly and detailed log",
+  "hrAttColStatus": "Status",
+  "hrAttColTimes": "Check in • Check out • Hours",
+  "hrAttColGeofence": "Geofence",
+  "hrAttColActions": "Actions",
+  "hrAttGeoDetailsTooltip": "Click for geofence details and the map",
+  "hrAttInsideZoneDist": "Inside zone ({distance} m)",
+  "@hrAttInsideZoneDist": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttOutsideZoneDist": "Outside zone ({distance} m)",
+  "@hrAttOutsideZoneDist": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttLocationRecorded": "Location recorded 📍",
+  "hrAttPhoneCall": "Phone call",
+  "hrAttWhatsAppChat": "WhatsApp chat",
+  "hrAttCheckInTimeTooltip": "Check-in time: {time}",
+  "@hrAttCheckInTimeTooltip": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttCheckOutTimeTooltip": "Check-out time: {time}",
+  "@hrAttCheckOutTimeTooltip": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttNoCheckOutYet": "No check-out yet",
+  "hrAttAutoBadge": "Auto (11.5h)",
+  "hrAttNetWorkingHours": "Net working hours: {duration}",
+  "@hrAttNetWorkingHours": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttTotalWorkingHours": "Total working hours: {duration}",
+  "@hrAttTotalWorkingHours": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "hrAttExportOptions": "Excel export options",
+  "hrAttDailySheet": "Daily sheet",
+  "hrAttMonthlyReport": "Monthly report",
+  "hrAttScreenTitle": "Attendance log",
+  "hrAttAdjustmentsLogTooltip": "Attendance adjustments log",
+  "hrAttManualTitle": "Add manual attendance",
+  "hrAttManualSave": "Add attendance",
+  "hrAttManualDay": "Day",
+  "hrAttManualCheckIn": "Check-in time",
+  "hrAttManualCheckOut": "Check-out time",
+  "hrAttManualNoBranch": "No branch",
+  "hrAttManualNotes": "Note (optional)",
+  "hrAttManualPickTime": "Pick a time",
+  "hrAttManualHint": "Times are in Cairo time. The session counts as normal attendance in payroll and shows a «Manual» tag with the reason. If the delegate already has attendance on this day, edit that session instead of adding a new one. Manual attendance for today stops the delegate from checking in again at the same branch today.",
+  "hrAttManualNeedDate": "Pick the day",
+  "hrAttManualNeedTimes": "Pick the check-in and check-out times",
+  "hrAttManualOutBeforeIn": "Check-out time must be after check-in time",
+  "hrAttManualFuture": "You can't add attendance for a time that hasn't come yet",
+  "hrAttManualNeedReason": "Pick a reason",
+  "hrAttManualAdded": "Manual attendance added",
+  "hrAttManualFailed": "Couldn't add attendance. Try again.",
+  "hrAttManualLabel": "Manual",
+  "hrAttManualReasonNewDevice": "New device awaiting approval",
+  "hrAttManualReasonAppProblem": "App or phone problem",
+  "hrAttManualReasonOffsite": "Assigned work outside the branch",
+  "hrAttManualReasonOther": "Other reason",
+  "hrAttManualAddedByHr": "Attendance added manually by HR",
+  "hrAttManualAddedByHrReason": "Attendance added by HR: {reason}",
+  "@hrAttManualAddedByHrReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailMissingCheckOut": "Check-out not recorded",
+  "hrDetailWorkingNow": "Working now",
+  "hrDetailNotRecorded": "Not recorded",
+  "hrDetailDurationHm": "{hours}h {minutes}m",
+  "@hrDetailDurationHm": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailDurationHours": "{hours}h",
+  "@hrDetailDurationHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailDurationMinutes": "{minutes}m",
+  "@hrDetailDurationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailDiffHours": "{hours}h ",
+  "@hrDetailDiffHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailDelegateNotFound": "Delegate not found",
+  "hrDetailDelegateNotFoundMessage": "There is no delegate with this link in your company.",
+  "hrDetailIssueDeviceUntrusted": "The phone clock is not trusted (the phone restarted or its clock changed)",
+  "hrDetailIssueNoCapturedTime": "The phone did not send the record time",
+  "hrDetailIssueInFuture": "The phone time was in the future",
+  "hrDetailIssueTooOld": "The record arrived more than 24 hours later",
+  "hrDetailIssueBeforeLastSync": "The phone time is older than its last sync",
+  "hrDetailIssueBeforeLastSession": "The record time is before an earlier record",
+  "hrDetailBasisAdjusted": "the time used was",
+  "hrDetailBasis": "the time used is",
+  "hrDetailOfflineTrustedLine": "{what}: recorded on the phone offline and sent later; {basis} the time recorded on the phone.",
+  "@hrDetailOfflineTrustedLine": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "basis": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailOfflineUntrustedLine": "{what}: recorded on the phone offline and the phone time is not confirmed{reason}; {basis} the time it reached the server.",
+  "@hrDetailOfflineUntrustedLine": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      },
+      "basis": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailOfflineReason": " (reason: {why})",
+  "@hrDetailOfflineReason": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailCheckInWord": "Check-in",
+  "hrDetailCheckOutWord": "Check-out",
+  "hrDetailOfflineAdjusted": "HR then changed the time; the time used now is the HR change.",
+  "hrDetailOfflineCanEdit": "You can edit the time.",
+  "hrDetailQrNoneOnQrBranch": "The record has no QR scan, and the branch has a QR.",
+  "hrDetailQrNoneOfflineQrMode": "Recorded offline without a QR scan, and this chain checks in by QR.",
+  "hrDetailQrSignedStale": "Recorded offline with a QR scanned before the branch got a new code.",
+  "hrDetailQrOldOffline": "Recorded offline with an old QR code.",
+  "hrDetailQrInvalidOffline": "Recorded offline with a QR code that is not valid for this branch.",
+  "hrDetailQrUnknown": "Unknown QR value.",
+  "hrDetailOfflineBoth": "Offline check-in and check-out",
+  "hrDetailOfflineIn": "Offline check-in",
+  "hrDetailOfflineOut": "Offline check-out",
+  "hrDetailTimeUnconfirmed": "{what} (time not confirmed)",
+  "@hrDetailTimeUnconfirmed": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailMetersSuffix": " ({meters} m)",
+  "@hrDetailMetersSuffix": {
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailOutsideCheckOut": "Check-out outside the branch{meters}",
+  "@hrDetailOutsideCheckOut": {
+    "placeholders": {
+      "meters": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailOutsideCheckOutTooltip": "The server found the check-out location farther from the branch than its range + 50 m",
+  "hrDetailQrReview": "QR to review",
+  "hrDetailErrPermission": "You do not have permission to view this delegate's attendance.",
+  "hrDetailErrNetwork": "Could not reach the server. Check your internet connection and try again.",
+  "hrDetailErrGeneric": "Something went wrong while loading the attendance. Please try again.",
+  "hrDetailTotalHours": "{hours} hours {minutes} minutes",
+  "@hrDetailTotalHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailAvgPerDay": "{avg} hours/day",
+  "@hrDetailAvgPerDay": {
+    "placeholders": {
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailTotalHoursShort": "{hours}h {minutes}m",
+  "@hrDetailTotalHoursShort": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailAvgPerDayShort": "{avg} h/day",
+  "@hrDetailAvgPerDayShort": {
+    "placeholders": {
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailNoRecordsToExport": "No attendance records to export this month",
+  "hrDetailCsvFileName": "attendance_report_{name}_{month}.csv",
+  "@hrDetailCsvFileName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailCsvTitle": "Detailed attendance report",
+  "hrDetailCsvDelegate": "Delegate:",
+  "hrDetailCsvPhone": "Phone:",
+  "hrDetailCsvNationalId": "National ID:",
+  "hrDetailCsvMonth": "Month:",
+  "hrDetailCsvPresentDays": "Present days:",
+  "hrDetailCsvTotalHours": "Total work hours:",
+  "hrDetailCsvAvgHours": "Average daily work hours:",
+  "hrDetailCsvHeader": "Date,Day,Branch,Check-in time,Check-out time,Work hours,Status,Device used,Distance from branch",
+  "hrDetailAutoClosedSuffix": "{time} (auto-closed)",
+  "@hrDetailAutoClosedSuffix": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailNoCheckOut": "No check-out",
+  "hrDetailStatusCompletedAuto": "Completed (auto)",
+  "hrDetailStatusCompleted": "Completed",
+  "hrDetailStatusPresentNow": "Present now",
+  "hrDetailStatusIncomplete": "Incomplete",
+  "hrDetailDistance": "{meters} m ({zone})",
+  "@hrDetailDistance": {
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      },
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailInsideRange": "Inside range",
+  "hrDetailOutsideRange": "Outside range",
+  "hrDetailCsvShareText": "Attendance report for {name}, {month}",
+  "@hrDetailCsvShareText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailExportSuccess": "Monthly report exported: {fileName}",
+  "@hrDetailExportSuccess": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailAdjustSuccess": "Session time updated and logged in the audit log.",
+  "hrDetailLoadErrorTitle": "Could not load the attendance",
+  "hrDetailTitleWide": "Detailed attendance history",
+  "hrDetailTitleNarrow": "Delegate attendance",
+  "hrDetailAdminEditsLog": "Admin edits log",
+  "hrDetailExportCsvTooltip": "Export monthly report (CSV)",
+  "hrDetailAttendanceEdits": "Attendance edits",
+  "hrDetailExportMonthly": "Export monthly report",
+  "hrDetailCallDelegate": "Call the delegate",
+  "hrDetailWhatsApp": "Message on WhatsApp",
+  "hrDetailRoleDelegatePromoter": "Delegate / Promoter",
+  "hrDetailKpiPresentDays": "Present days",
+  "hrDetailDaysCount": "{count} days",
+  "@hrDetailDaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailKpiThisMonth": "This month",
+  "hrDetailKpiCheckOuts": "Check-outs",
+  "hrDetailTimesCount": "{count} times",
+  "@hrDetailTimesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailKpiCompletedSessions": "Completed sessions",
+  "hrDetailKpiTotalHours": "Total hours",
+  "hrDetailKpiActualWork": "Actual work time",
+  "hrDetailKpiAvgHours": "Average hours",
+  "hrDetailKpiPerWorkDay": "Per work day",
+  "hrDetailKpiVisitedBranches": "Visited branches",
+  "hrDetailBranchesCount": "{count} branches",
+  "@hrDetailBranchesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailNoBranches": "No branches",
+  "hrDetailVisitedBranchesCount": "Visited branches ({count})",
+  "@hrDetailVisitedBranchesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailAllBranchesCount": "All branches ({count})",
+  "@hrDetailAllBranchesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrDetailNoRecordsForMonth": "No attendance records for this delegate in {month}",
+  "@hrDetailNoRecordsForMonth": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailNoRecordsHint": "Use the buttons above to move to earlier or later months.",
+  "hrDetailEditSessionTime": "Edit session time",
+  "hrDetailViewSessionDetails": "View session details",
+  "hrDetailCheckOutAuto": "Check-out (auto)",
+  "hrDetailWorkDuration": "Work duration",
+  "hrDetailColDateDay": "Date and day",
+  "hrDetailColStatus": "Status",
+  "hrDetailColActions": "Actions",
+  "hrDetailAutoClosedTooltip": "Check-out was closed automatically 11.5 hours after the shift started because no check-out was recorded",
+  "hrDetailAutoBadge": "Auto (11.5h)",
+  "hrDetailStatusMissingZero": "Check-out not recorded (zero hours)",
+  "hrDetailStatusCheckedOut": "Checked out",
+  "hrDetailStatusIncompleteNoCheckOut": "Incomplete - no check-out",
+  "hrDetailAdjustedByAdmin": "Adjusted by admin",
+  "hrDetailReasonForgot": "Delegate forgot to check out",
+  "hrDetailReasonPhone": "Delegate's phone failed or ran out of battery",
+  "hrDetailReasonTech": "Technical problem in the delegate's app or connection",
+  "hrDetailReasonDirective": "Management directive to extend or change the work period",
+  "hrDetailReasonPriorPermission": "Prior permission approved by the field supervisor",
+  "hrDetailReasonCorrection": "Check-in time correction (approved early/late arrival)",
+  "hrDetailReasonOther": "Other (please explain in the admin notes)",
+  "hrDetailAm": "AM",
+  "hrDetailPm": "PM",
+  "hrDetailNoTimeChange": "You did not change the check-in or check-out time.",
+  "hrDetailNotesRequiredForOther": "Please write the admin notes when you choose Other.",
+  "hrDetailSaveError": "Could not save the change: {error}",
+  "@hrDetailSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailNoDurationChange": "No change in duration",
+  "hrDetailEditDialogTitle": "Edit attendance session time",
+  "hrDetailBranchPrefix": "Branch: ",
+  "hrDetailSetTimes": "Set times",
+  "hrDetailWithoutCheckOut": "No check-out",
+  "hrDetailCheckInTime": "Check-in time",
+  "hrDetailCheckOutTime": "Check-out time",
+  "hrDetailTapToEdit": "Tap to edit",
+  "hrDetailEnableFromSwitch": "Turn on with the switch",
+  "hrDetailCheckOutBeforeCheckIn": "Warning: check-out time must be after check-in time!",
+  "hrDetailNewDuration": "New duration: ",
+  "hrDetailDiffFromPrevious": "Difference: {diff} (before: {previous})",
+  "@hrDetailDiffFromPrevious": {
+    "placeholders": {
+      "diff": {
+        "type": "String"
+      },
+      "previous": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailReasonLabel": "Admin reason for the change (required for audit):",
+  "hrDetailSelectReason": "Choose the reason for the change",
+  "hrDetailNotesLabel": "Additional notes (optional):",
+  "hrDetailNotesHint": "Enter any admin details to record in the audit log...",
+  "hrDetailSaving": "Saving...",
+  "hrDetailSaveEdit": "Save change",
+  "hrDetailNoCheckOutRecorded": "No check-out recorded",
+  "hrDetailSessionDetailsTitle": "Attendance session details",
+  "hrDetailAutoClosedTitle": "Check-out closed automatically (11.5-hour rule)",
+  "hrDetailAutoClosedBody": "The session was closed automatically when the shift length (11.5 hours) ended without a manual check-out by the delegate.",
+  "hrDetailAdjustedTitle": "This session was adjusted by admin",
+  "hrDetailAdjustedBy": "By: {name}",
+  "@hrDetailAdjustedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailHrManagement": "HR management",
+  "hrDetailAdjustReason": "Reason: {reason}",
+  "@hrDetailAdjustReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailAdjustDate": "Changed on: {date}",
+  "@hrDetailAdjustDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailExactCheckInTime": "Exact check-in time",
+  "hrDetailCheckInCoords": "Check-in coordinates",
+  "hrDetailCheckInDevice": "Check-in device",
+  "hrDetailExactCheckOutTime": "Exact check-out time",
+  "hrDetailCheckOutCoords": "Check-out coordinates",
+  "hrDetailCheckOutDevice": "Check-out device",
+  "hrDetailTotalWorkDuration": "Total work duration",
+  "hrDetailDistanceFromBranch": "Distance from branch",
+  "hrDetailDistanceMetersValue": "{meters} meters ({zone})",
+  "@hrDetailDistanceMetersValue": {
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      },
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "hrDetailInsideGeofence": "Inside the geofence",
+  "hrDetailOutsideGeofence": "Outside the geofence",
+  "hrDetailEditTime": "Edit time",
+  "hrLeaveBalanceSheetTitle": "Delegates' annual leave balance",
+  "hrLeaveBalanceSheetSubtitle": "Turn the annual leave balance (21 days) on or off for new delegates and probation",
+  "hrLeaveNoDelegates": "No delegates registered in the company",
+  "hrLeaveAnnualEnabled": "Annual balance on ({days} days)",
+  "@hrLeaveAnnualEnabled": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveWeeklyOnly": "Weekly days off only (probation)",
+  "hrLeaveSaveFailed": "Couldn't save the change: {error}",
+  "@hrLeaveSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveManageBalances": "Manage balances",
+  "hrLeaveManageTooltip": "Manage delegates' leaves and balances",
+  "hrLeaveTitle": "Leaves",
+  "hrLeaveRecord": "Record",
+  "hrLeaveKpiTotal": "Total requests",
+  "hrLeaveKpiTotalSub": "Recorded requests",
+  "hrLeaveKpiPendingSub": "Need management action",
+  "hrLeaveKpiApproved": "Approved leaves",
+  "hrLeaveKpiApprovedSub": "Accepted leaves",
+  "hrLeaveKpiRejected": "Rejected requests",
+  "hrLeaveKpiRejectedSub": "Leave rejected",
+  "hrLeaveSearchHint": "Search by delegate name, phone or excuse...",
+  "hrLeaveTabPending": "Pending ({count})",
+  "@hrLeaveTabPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveTabApproved": "Approved ({count})",
+  "@hrLeaveTabApproved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveTabRejected": "Rejected ({count})",
+  "@hrLeaveTabRejected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveTabAll": "All ({count})",
+  "@hrLeaveTabAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveRecordLeave": "Record leave",
+  "hrLeaveNoSearchResults": "No results match your search",
+  "hrLeaveEmptyTab": "No leave requests in this tab",
+  "hrLeaveTimeRange": "{date} ({from} to {to})",
+  "@hrLeaveTimeRange": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveDateHours": "{date} ({hours} h)",
+  "@hrLeaveDateHours": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveDateRange": "{from} to {to}",
+  "@hrLeaveDateRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveStatusApproved": "Approved",
+  "hrLeaveExcuseAbsence": "Absence excuse",
+  "hrLeaveHours": "{hours} h",
+  "@hrLeaveHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveDays": "{days} days",
+  "@hrLeaveDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveReasonLine": "Reason: {reason}",
+  "@hrLeaveReasonLine": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveRejectReasonLine": "Rejection reason: {reason}",
+  "@hrLeaveRejectReasonLine": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveViewAttachment": "View attachment (report / document)",
+  "hrLeaveApprove": "Approve leave",
+  "hrLeaveCreateTitle": "Record new leave / absence excuse",
+  "hrLeaveDelegateLabel": "Delegate:",
+  "hrLeaveTypeLabel": "Request type:",
+  "hrLeavePeriodDays": "Period (days):",
+  "hrLeaveDurationDay": "Duration: {days} day",
+  "@hrLeaveDurationDay": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveDurationDays": "Duration: {days} days",
+  "@hrLeaveDurationDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveFromDate": "From",
+  "hrLeaveToDate": "To",
+  "hrLeaveReasonLabel": "Reason:",
+  "hrLeaveReasonHint": "Write the reason briefly...",
+  "hrLeaveRecordedApproved": "Leave recorded and approved",
+  "hrLeaveSaveApprove": "Save and approve",
+  "hrLeaveOverlapBlocked": "Can't approve: an approved {label} already exists for this delegate from {from} to {to}.",
+  "@hrLeaveOverlapBlocked": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveOverlapTitle": "Another request covers the same days",
+  "hrLeaveOverlapPending": "A pending {label} request exists for this delegate from {from} to {to}. Approve anyway?",
+  "@hrLeaveOverlapPending": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveApprovedSnack": "Leave request for \"{name}\" approved",
+  "@hrLeaveApprovedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveApproveFailed": "Couldn't approve the leave: {error}",
+  "@hrLeaveApproveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveRejectTitle": "Reject leave / excuse request",
+  "hrLeaveRejectConfirm": "Reject the request of \"{name}\"?",
+  "@hrLeaveRejectConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveRejectedSnack": "Leave request of \"{name}\" rejected",
+  "@hrLeaveRejectedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveRejectFailed": "Couldn't reject the request: {error}",
+  "@hrLeaveRejectFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveAttachmentTitle": "Request attachment",
+  "hrLeaveAttachmentLoadFailed": "Couldn't load the attachment image",
+  "hrLeaveAdjNoChange": "No change",
+  "hrLeaveAdjDiffHm": "{sign}{hours}h {minutes}m",
+  "@hrLeaveAdjDiffHm": {
+    "placeholders": {
+      "sign": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveAdjDiffH": "{sign}{hours}h",
+  "@hrLeaveAdjDiffH": {
+    "placeholders": {
+      "sign": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveAdjDiffM": "{sign}{minutes}m",
+  "@hrLeaveAdjDiffM": {
+    "placeholders": {
+      "sign": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveAdjErrPermission": "You don't have permission to view the adjustments log.",
+  "hrLeaveAdjErrNetwork": "Couldn't reach the server. Check your internet connection and try again.",
+  "hrLeaveAdjErrGeneric": "Something went wrong while loading the adjustments log. Please try again.",
+  "hrLeaveAdjNoExport": "No adjustment records to export",
+  "hrLeaveAdjCsvFileName": "attendance_adjustments_log_{date}.csv",
+  "@hrLeaveAdjCsvFileName": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveAdjCsvTitle": "Administrative attendance adjustments log",
+  "hrLeaveAdjCsvCompany": "Company:",
+  "hrLeaveAdjCsvExportDate": "Export date:",
+  "hrLeaveAdjCsvTotal": "Total exported records:",
+  "hrLeaveAdjCsvHeader": "Date,Delegate name,Phone,Branch,Original check-in,Adjusted check-in,Original check-out,Adjusted check-out,Hours difference,Adjustment reason,Notes,Performed by,Adjusted at",
+  "hrLeaveAdjNotRecorded": "Not recorded",
+  "hrLeaveAdjExported": "{fileName} exported",
+  "@hrLeaveAdjExported": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveAdjTitle": "Attendance adjustments log",
+  "hrLeaveAdjSubtitleFallback": "Administrative oversight and compliance",
+  "hrLeaveAdjLoadFailed": "Couldn't load the adjustments log",
+  "hrLeaveAdjKpiTotal": "Total adjustments",
+  "hrLeaveAdjKpiTotalValue": "{count} records",
+  "@hrLeaveAdjKpiTotalValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveAdjKpiTotalSub": "Recorded in the system",
+  "hrLeaveAdjKpiMonth": "This month's adjustments",
+  "hrLeaveAdjKpiMonthValue": "{count} adjustments",
+  "@hrLeaveAdjKpiMonthValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveAdjKpiToday": "Today's adjustments",
+  "hrLeaveAdjKpiTodayValue": "{count} today",
+  "@hrLeaveAdjKpiTodayValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveAdjKpiDelegates": "Adjusted delegates",
+  "hrLeaveAdjKpiDelegatesValue": "{count} delegates",
+  "@hrLeaveAdjKpiDelegatesValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveAdjKpiDelegatesSub": "Affected by adjustments",
+  "hrLeaveAdjPeriodWeek": "Week",
+  "hrLeaveAdjPeriodMonth": "Month",
+  "hrLeaveAdjSearchHint": "Search by delegate name or phone...",
+  "hrLeaveAdjClearSearch": "Clear search",
+  "hrLeaveAdjDelegateChip": "Delegate: {name}",
+  "@hrLeaveAdjDelegateChip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveAdjSelectedDelegate": "Selected delegate",
+  "hrLeaveAdjShowAllDelegates": "Show all delegates",
+  "hrLeaveAdjAllReasons": "All reasons",
+  "hrLeaveAdjFilterByReason": "Filter by reason",
+  "hrLeaveAdjCount": "Count: {count}",
+  "@hrLeaveAdjCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrLeaveAdjExportCsv": "Export CSV file",
+  "hrLeaveAdjColDelegateBranch": "Delegate & branch",
+  "hrLeaveAdjColSessionDate": "Session date",
+  "hrLeaveAdjCheckInTime": "Check-in time",
+  "hrLeaveAdjCheckOutTime": "Check-out time",
+  "hrLeaveAdjColHoursDiff": "Hours difference",
+  "hrLeaveAdjReason": "Adjustment reason",
+  "hrLeaveAdjPerformedBy": "Performed by",
+  "hrLeaveAdjViewDetails": "View full adjustment details",
+  "hrLeaveAdjNewCheckIn": "Adjusted check-in",
+  "hrLeaveAdjNewCheckOut": "Adjusted check-out",
+  "hrLeaveAdjEmptyTitle": "No administrative adjustments recorded",
+  "hrLeaveAdjEmptyBody": "All attendance sessions were recorded automatically with no manual change, or no results match the selected filters.",
+  "hrLeaveAdjDetailsTitle": "Administrative adjustment details",
+  "hrLeaveAdjSessionDate": "Attendance session date",
+  "hrLeaveAdjOrigToNew": "Original: {original} ➔ New: {updated}",
+  "@hrLeaveAdjOrigToNew": {
+    "placeholders": {
+      "original": {
+        "type": "String"
+      },
+      "updated": {
+        "type": "String"
+      }
+    }
+  },
+  "hrLeaveAdjWorkDiff": "Work duration difference",
+  "hrLeaveAdjNotes": "Administrative notes",
+  "hrLeaveAdjRecordedAt": "Recorded at",
+  "hrPayLoadError": "Error calculating payroll: {error}",
+  "@hrPayLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayCsvHeader": "Delegate name,Phone number,Job title,Attendance days,Paid leave days,Unpaid leave,Absence days,Actual work hours,Target hours,Base salary (EGP),Hourly rate (EGP),Actual earnings (EGP),Absence/shortfall deduction (EGP),Penalty deductions (EGP),Net payout (EGP)",
+  "hrPayPositionDelegatePromoter": "Delegate / Promoter",
+  "hrPayExportShareText": "Payroll sheet for {company} ({month})",
+  "@hrPayExportShareText": {
+    "placeholders": {
+      "company": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayExportSuccess": "Payroll sheet exported successfully",
+  "hrPayExportFailed": "Failed to export payroll: {error}",
+  "@hrPayExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayPolicySaved": "Payroll policy saved and applied to all delegates",
+  "hrPayPolicySaveFailed": "Failed to save payroll policy: {error}",
+  "@hrPayPolicySaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayDelegateSalaryUpdated": "Salary settings updated for {name}",
+  "@hrPayDelegateSalaryUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPaySalarySaveFailed": "Failed to save salary changes: {error}",
+  "@hrPaySalarySaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayTitle": "Monthly payroll",
+  "hrPayPolicyTooltip": "Company payroll rules and policy",
+  "hrPayExportTooltip": "Export payroll to Excel",
+  "hrPayRecalculateTooltip": "Recalculate and refresh",
+  "hrPayRulesButton": "Payroll rules",
+  "hrPayExportExcel": "Export Excel",
+  "hrPayTotalPayroll": "Total payroll",
+  "hrPayWorkedHoursSubtitle": "{hours}h {minutes}m worked",
+  "@hrPayWorkedHoursSubtitle": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrPayPenaltyDeductions": "Penalty deductions",
+  "hrPayAbsenceDeductionSubtitle": "Absence deduction: {amount}",
+  "@hrPayAbsenceDeductionSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayNetPayable": "Net payable",
+  "hrPayForDelegatesCount": "For {count} delegates and promoters",
+  "@hrPayForDelegatesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrPaySearchHintEllipsis": "Search by delegate name or phone...",
+  "hrPaySearchHint": "Search by delegate name or phone",
+  "hrPayColLeaves": "Leave",
+  "hrPayColAbsence": "Absence",
+  "hrPayColWorkHours": "Work hours",
+  "hrPayColBaseHourly": "Base / hourly",
+  "hrPayColEarned": "Earned",
+  "hrPayColTotalDeductions": "Total deductions",
+  "hrPayColNetPayout": "Net payout",
+  "hrPayColAction": "Action",
+  "hrPayDaysCount": "{count} days",
+  "@hrPayDaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrPayOfTargetHours": "of {hours}h required",
+  "@hrPayOfTargetHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayHourlyRateValue": "{rate} EGP/h",
+  "@hrPayHourlyRateValue": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayAbsenceShort": "Absence: {amount}",
+  "@hrPayAbsenceShort": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayPenaltyShort": " | Penalty: {amount}",
+  "@hrPayPenaltyShort": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayPenaltiesShort": " | Penalties: {amount}",
+  "@hrPayPenaltiesShort": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayEditDelegateSalaryTooltip": "Edit delegate salary and hours",
+  "hrPayColBase": "Base",
+  "hrPayColDeductions": "Deductions",
+  "hrPayColNet": "Net",
+  "hrPayClearSearch": "Clear search",
+  "hrPayDelegatesCount": "Delegates",
+  "hrPayTotalEarned": "Total earned",
+  "hrPayActions": "Actions",
+  "hrPayEditSalary": "Edit salary",
+  "hrPayViewDetails": "View details",
+  "hrPayNoDataForMonth": "No payroll data for this month.",
+  "hrPayNoSearchResults": "No results match your search.",
+  "hrPayDateMonth": "Date / month",
+  "hrPayCurrentShort": "Current",
+  "hrPayPickMonthTooltip": "Tap to pick another month",
+  "hrPayPolicyTitle": "Payroll rules and policy",
+  "hrPayPolicySubtitle": "Set the company's shift and hour rules",
+  "hrPayCalcMethodLabel": "Payroll calculation method:",
+  "hrPayModeMonthlyLabel": "Monthly base salary minus absence and hour shortfall",
+  "hrPayModeMonthlyDesc": "A fixed base salary is set, minus the equivalent of absence hours or the shortfall against each employee's set shift hours",
+  "hrPayModeHourlyOption": "Pay by hours worked (work hours × hourly rate)",
+  "hrPayModeHourlyLabel": "Dynamic pay by hours worked (work hours × hourly rate)",
+  "hrPayModeHourlyDesc": "The delegate is paid directly for every hour worked, plus approved official leave",
+  "hrPayModeMonthlyShort": "Monthly with deductions",
+  "hrPayModeHourlyShort": "By hours worked",
+  "hrPayDailyShiftHours": "Daily shift hours",
+  "hrPayHoursSuffix": "hours",
+  "hrPayMonthlyWorkingDays": "Official working days per month",
+  "hrPayDaysSuffix": "days",
+  "hrPayDefaultBaseSalary": "Default base salary",
+  "hrPayCurrencySuffix": "EGP",
+  "hrPayCustomHourlyRateOptional": "Custom hourly rate (optional)",
+  "hrPayPerHourSuffix": "EGP/h",
+  "hrPayEffectiveHourlyRateLabel": "Effective hourly rate:",
+  "hrPayRatePerHour": "{rate} EGP / hour",
+  "@hrPayRatePerHour": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayFullShiftWage": "Full shift wage ({hours} hours):",
+  "@hrPayFullShiftWage": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayRatePerDay": "{rate} EGP / day",
+  "@hrPayRatePerDay": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayMonthlyTargetHoursLabel": "Target hours for the month:",
+  "hrPayWorkHoursValue": "{hours} work hours",
+  "@hrPayWorkHoursValue": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayDelegateSalaryTitle": "Edit the delegate's salary and shift hours",
+  "hrPayDelegateBaseSalary": "Delegate base salary",
+  "hrPayCustomHourlyRate": "Custom hourly rate",
+  "hrPayDelegateModeLabel": "Calculation method for this delegate:",
+  "hrPayResultingHourlyRate": "Resulting hourly rate:",
+  "hrPayRatePerHourCompact": "{rate} EGP/hour",
+  "@hrPayRatePerHourCompact": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayClose": "Close",
+  "hrPayCalcRuleSection": "Calculation rule and shift hours",
+  "hrPayCalcMethodShort": "Calculation method:",
+  "hrPayDailyShiftHoursColon": "Daily shift hours:",
+  "hrPayHoursPerDay": "{hours} hours / day",
+  "@hrPayHoursPerDay": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayMonthlyBaseSalaryColon": "Monthly base salary:",
+  "hrPayApprovedHourlyRateColon": "Approved hourly rate:",
+  "hrPayFullDayWageColon": "Full working day wage:",
+  "hrPayAttendanceSection": "Attendance and work hours this month",
+  "hrPayElapsedWorkingDays": "Working days elapsed this month:",
+  "hrPayActualAttendanceDays": "Actual attendance days:",
+  "hrPayPaidLeaveColon": "Approved leave (paid):",
+  "hrPayDaysWithAmount": "{days} days ({amount} EGP)",
+  "@hrPayDaysWithAmount": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayUnpaidLeaveColon": "Unpaid leave (sick / emergency / unpaid):",
+  "hrPayAbsenceDaysColon": "Absence days:",
+  "hrPayPayableDaysColon": "Payable days:",
+  "hrPayTotalWorkHoursColon": "Total actual work hours:",
+  "hrPayHoursWithAmount": "{hours} ({amount} EGP)",
+  "@hrPayHoursWithAmount": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayAbsenceDeductionDetail": "Deduction for absence days{unpaidPart} ({days} days × {rate} EGP): {amount}",
+  "@hrPayAbsenceDeductionDetail": {
+    "placeholders": {
+      "unpaidPart": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hrPayAndUnpaidLeave": " and unpaid leave",
+  "hrPayPenaltiesSection": "Penalties and deductions ({count})",
+  "@hrPayPenaltiesSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrPayNoPenalties": "No penalties recorded for this delegate this month",
+  "hrPayPenaltyFallback": "Penalty",
+  "hrPayPayableForDays": "Payable for {days} working days (after deductions and penalties)",
+  "@hrPayPayableForDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "hrPayHoursMinutes": "{hours}h {minutes}m",
+  "@hrPayHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hrShellOverviewSubtitle": "Today's attendance and chains",
+  "hrShellProfileSubtitle": "Account details",
+  "hrShellSubscriptionsTitle": "Delegate subscription and approval requests",
+  "hrShellSubscriptionsSubtitle": "Approve delegate sign-ups and subscriptions",
+  "hrShellSectionStaff": "Staff and subscriptions",
+  "hrShellRenewalTitle": "Delegate renewal",
+  "hrShellRenewalSubtitle": "Renew company delegate subscriptions",
+  "hrShellAttendanceTitle": "Attendance log",
+  "hrShellAttendanceWebTitle": "Attendance",
+  "hrShellAttendanceSubtitle": "Track company delegates' check-ins and check-outs",
+  "hrShellSectionField": "Attendance and field",
+  "hrShellDelegatesTitle": "Company delegates",
+  "hrShellDelegatesSubtitle": "Company delegate directory",
+  "hrShellLiveMap": "Live map",
+  "hrShellTrackingSubtitle": "Real-time field locations",
+  "hrShellPhotosTitle": "Photos and field visits",
+  "hrShellPhotosSubtitle": "Visit photos and photo permissions",
+  "hrShellAdjustmentsTitle": "Attendance edits log",
+  "hrShellAdjustmentsWebTitle": "Attendance edits",
+  "hrShellAdjustmentsSubtitle": "Manual edits to check-ins",
+  "hrShellLeavesTitle": "Leave and excuse requests",
+  "hrShellLeavesWebTitle": "Leave requests",
+  "hrShellLeavesSubtitle": "Approve leaves and excuses",
+  "hrShellSectionRequests": "Requests and finance",
+  "hrShellPayrollTitle": "Payroll and commissions",
+  "hrShellPayrollWebTitle": "Payroll",
+  "hrShellPayrollSubtitle": "Payslips and allowances",
+  "hrShellFraudTitle": "Security audit and anti-fraud",
+  "hrShellFraudWebTitle": "Security audit",
+  "hrShellFraudSubtitle": "Location and device tampering attempts",
+  "hrShellSectionControl": "Oversight and tools",
+  "hrShellDevicesTitle": "Device unlink and link requests",
+  "hrShellDevicesWebTitle": "Device unlinks",
+  "hrShellDevicesSubtitle": "Delegate phone change requests",
+  "hrShellBranchReportsTitle": "Branch location reports",
+  "hrShellBranchReportsWebTitle": "Branch locations",
+  "hrShellBranchReportsSubtitle": "Delegate reports of a wrong branch location",
+  "hrShellTasksSubtitle": "Delegate tasks and follow-up",
+  "hrShellPenaltyCatalogTitle": "Penalty and sanction rules",
+  "hrShellPenaltyCatalogWebTitle": "Penalty rules",
+  "hrShellPenaltyCatalogSubtitle": "Approved sanctions list",
+  "hrShellPenaltiesTitle": "Penalties and violations",
+  "hrShellPenaltiesWebTitle": "Penalties",
+  "hrShellPenaltiesSubtitle": "Issue and track penalties",
+  "hrShellSettingsSubtitle": "Account settings",
+  "hrShellPortalTitle": "HR Portal",
+  "hrShellNavMap": "Map",
+  "hrShellNavRequests": "Requests",
+  "hrShellNavMore": "More",
+  "hrShellRefreshData": "Refresh data",
+  "hrShellTopAttendanceTitle": "Attendance dashboard",
+  "hrShellTopTrackingTitle": "Live map and tracking",
+  "hrShellTopDevicesTitle": "Device unlink requests",
+  "hrShellTopLeavesTitle": "Leaves and permissions",
+  "hrShellTopPayrollTitle": "Monthly payroll",
+  "hrShellTopFraudTitle": "Oversight and anti-fraud",
+  "hrShellTopPhotosTitle": "Photos and field coverage",
+  "hrShellTopDelegatesTitle": "Company staff and delegate directory",
+  "hrShellTopAttendanceSubtitle": "Live, automated attendance tracking for {company} delegates",
+  "@hrShellTopAttendanceSubtitle": {
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "hrShellTopTrackingSubtitle": "Real-time field locations and visit routes",
+  "hrShellTopDevicesSubtitle": "Review smart device unlink and link requests to keep accounts secure",
+  "hrShellTopLeavesSubtitle": "Manage and approve excuses, leaves and field absences",
+  "hrShellTopPayrollSubtitle": "Calculate and review monthly hours and payroll",
+  "hrShellTopFraudSubtitle": "Audit geo check-ins and VPN or Mock GPS use",
+  "hrShellTopPhotosSubtitle": "Archive and audit of visit photos, shelves and photo permissions",
+  "hrShellTopDelegatesSubtitle": "{company} delegates and promoters registered in the system",
+  "@hrShellTopDelegatesSubtitle": {
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "hrShellTopAdjustmentsSubtitle": "Archive and audit of all admin edits to attendance times and working hours",
+  "hrShellLive": "Live",
+  "hrShellLightMode": "Light mode",
+  "hrShellDarkMode": "Dark mode",
+  "hrShellSideSectionOperations": "Operations and field",
+  "hrShellSidePhotos": "Photos and field",
+  "hrShellSideSectionStaff": "Staff management",
+  "hrShellSideDevices": "Device unlink requests",
+  "hrShellSideSectionFinance": "Finance and requests",
+  "hrShellSideLeaves": "Leaves and excuses",
+  "hrShellSidePayroll": "Payroll runs",
+  "hrShellSideSectionCompliance": "Oversight and compliance",
+  "hrShellSideFraud": "Fraud log",
+  "hrShellCollapseSidebar": "Collapse sidebar",
+  "hrShellExpandSidebar": "Expand sidebar",
+  "hrShellHrOfficer": "HR officer",
+  "hrShellMoreTitle": "More sections and services",
+  "hrShellMoreSubtitle": "Choose a section to continue and manage operations",
+  "hrShellMorePayrollSubtitle": "Monthly statements, allowances, advances and bonuses",
+  "hrShellMoreDevicesSubtitle": "Approve and review delegates' locked phone change requests",
+  "hrShellMoreFraudSubtitle": "Detect location spoofing, root and emulator attempts",
+  "hrShellMorePhotosSubtitle": "Gallery of attendance and visit proof photos and branch records",
+  "hrShellMoreAdjustmentsSubtitle": "Review and audit approved manual edits to check-ins",
+  "hrShellCloseNamed": "Close {title}",
+  "@hrShellCloseNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "hrShellLoginPortalBadge": "HR Portal",
+  "hrShellLoginAppSubtitle": "Delegate & Operations App",
+  "hrShellSelectOrganization": "Select organization",
+  "hrShellMultipleOrganizations": "You are registered in more than one organization. Choose one to continue.",
+  "hrShellTimeAm": "AM",
+  "hrShellTimePm": "PM",
+  "hrShellTodayAttendance": "Today's attendance",
+  "hrShellFullAttendanceLog": "Full attendance log",
+  "hrShellAttended": "Checked in",
+  "hrShellOfTotal": "of {total}",
+  "@hrShellOfTotal": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "hrShellNotCheckedInYet": "Not checked in yet",
+  "hrShellAbsent": "Absent",
+  "hrShellStillCheckedIn": "Not checked out yet",
+  "hrShellCheckedOut": "Checked out",
+  "hrShellFilterByChain": "Filter by chain",
+  "hrShellSearchNameOrCode": "Search by name or code",
+  "hrShellClearSearch": "Clear search",
+  "hrShellChainAndBranch": "Chain and branch",
+  "hrShellPreviousPage": "Previous page",
+  "hrShellNextPage": "Next page",
+  "hrShellPageRange": "{start}–{end} of {total}",
+  "@hrShellPageRange": {
+    "placeholders": {
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "hrShellShowLess": "Show less",
+  "hrShellShowAllPresent": "Show all checked in ({count})",
+  "@hrShellShowAllPresent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrShellNoCheckInsToday": "No one has checked in today yet",
+  "hrShellViewDelegates": "View delegates",
+  "hrShellTodayAttendanceLoadFailed": "Couldn't load today's attendance",
+  "hrShellErrorCode": "Error code: {code}",
+  "@hrShellErrorCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "hrShellNoFilterMatches": "No results match the filter or search",
+  "hrShellChainsTitle": "Your delegates' chains",
+  "hrShellAddChain": "Add chain",
+  "hrShellPendingRequests": "Requests under review ({count})",
+  "@hrShellPendingRequests": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrShellMoreRequests": "+{count} more requests",
+  "@hrShellMoreRequests": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrShellNoChainsYet": "No chains linked to your delegates yet",
+  "hrShellAddFirstChain": "Add your first chain",
+  "hrShellExclusiveBadge": "Exclusive for companies",
+  "hrShellExclusiveFreeUntil": "Free until 31/12",
+  "hrShellExclusiveTitle": "Track your delegates across all chains from one place",
+  "hrShellExclusiveBodyFree": "You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until 31/12, with no subscription fees.",
+  "hrShellExclusiveBody": "Your company can now add and track attendance of its delegates at branches of retail chains and other organizations, with unified, real-time field discipline reports.",
+  "hrShellHowToLink": "How linking works",
+  "hrShellDutiesGuide": "Tasks and responsibilities guide",
+  "hrShellChainRequestSent": "Request sent to add {count} chains to the company. Once approved, their branches appear for all active, paid delegates.",
+  "@hrShellChainRequestSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrShellAbsentToday": "Absent today ({count})",
+  "@hrShellAbsentToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrShellCloseNotifications": "Close notifications",
+  "hrShellNoUnreadNotifications": "No unread notifications",
+  "hrShellShowOlder": "Show older",
+  "hrShellUnread": "Unread",
+  "hrShellOlder": "Older",
+  "hrShellMinutesAgo": "{count, plural, =1{1 minute ago} other{{count} minutes ago}}",
+  "@hrShellMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrShellHoursAgo": "{count, plural, =1{1 hour ago} other{{count} hours ago}}",
+  "@hrShellHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsNationalIdCopied": "National ID copied",
+  "hrTabsPhoneCopied": "Phone number copied",
+  "hrTabsLinkedToChains": "Linked to {count} chains",
+  "@hrTabsLinkedToChains": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsChainsList": "Chains: {names}",
+  "@hrTabsChainsList": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsListSeparator": ", ",
+  "hrTabsDelegateActions": "Delegate actions",
+  "hrTabsViewProfile": "View profile",
+  "hrTabsAttendanceLog": "Check-in & check-out log",
+  "hrTabsLeaveSystemAnnual": "Leave system: Annual",
+  "hrTabsLeaveSystemWeekly": "Leave system: Weekly",
+  "hrTabsManageLeaveSystem": "Manage leave system",
+  "hrTabsAnnualLeaveEnabledQuota": "Annual leave balance enabled ({quota} days)",
+  "@hrTabsAnnualLeaveEnabledQuota": {
+    "placeholders": {
+      "quota": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsWeeklyLeaveOnly": "Weekly leave only",
+  "hrTabsAnnualLeaveNote": "The delegate is permanent and can apply for regular leave deducted from their annual balance.",
+  "hrTabsWeeklyLeaveNote": "The delegate is new or on probation and gets regular weekly leave only (one day a week, 4 days a month). The 21-day annual balance is not shown.",
+  "hrTabsEnableAnnualLeave": "Enable annual leave",
+  "hrTabsAnnualLeaveSubtitleOn": "Annual leave balance and regular requests available",
+  "hrTabsAnnualLeaveSubtitleOff": "Limit the delegate to weekly leave only",
+  "hrTabsAnnualLeaveQuotaLabel": "Total annual leave balance (days):",
+  "hrTabsDaysSuffix": "days",
+  "hrTabsSaving": "Saving...",
+  "hrTabsSaveChanges": "Save changes",
+  "hrTabsAnnualLeaveEnabledSnack": "Annual leave balance enabled for the delegate ({quota} days)",
+  "@hrTabsAnnualLeaveEnabledSnack": {
+    "placeholders": {
+      "quota": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsWeeklyLeaveSetSnack": "The delegate is now on weekly leave only",
+  "hrTabsSaveSettingsError": "Could not save the settings: {error}",
+  "@hrTabsSaveSettingsError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsSearchHintLong": "Search by name, phone number or national ID...",
+  "hrTabsAllDelegatesCount": "All Delegates ({count})",
+  "@hrTabsAllDelegatesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsActiveCount": "Active ({count})",
+  "@hrTabsActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsSuspendedCount": "Suspended ({count})",
+  "@hrTabsSuspendedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsSuspended": "Suspended",
+  "hrTabsTable": "Table",
+  "hrTabsCards": "Cards",
+  "hrTabsRefreshList": "Refresh list",
+  "hrTabsNoDelegatesMatchSearch": "No registered delegates match the search",
+  "hrTabsSearchHint": "Search by name, phone number or national ID",
+  "hrTabsClearSearch": "Clear search",
+  "hrTabsNoDelegates": "No delegates",
+  "hrTabsNoDelegatesMessage": "Delegates will appear here once they are added.",
+  "hrTabsNoDelegatesMatchFilter": "No delegates match the current search or filter.",
+  "hrTabsClearSearchAndFilter": "Clear search and filter",
+  "hrTabsColDelegatePromoter": "Delegate / Promoter",
+  "hrTabsColNationalIdPhone": "National ID / Phone",
+  "hrTabsColStatus": "Status",
+  "hrTabsColActions": "Actions",
+  "hrTabsAnnualQuotaChip": "Annual ({quota} days)",
+  "@hrTabsAnnualQuotaChip": {
+    "placeholders": {
+      "quota": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsWeeklyOnly": "Weekly only",
+  "hrTabsColCityGovernorate": "City / Governorate",
+  "hrTabsColActionsProfile": "Actions & profile",
+  "hrTabsDelegatePromoter": "Delegate / Promoter",
+  "hrTabsCopyNationalId": "Copy national ID",
+  "hrTabsCopyPhone": "Copy phone number",
+  "hrTabsAnnualQuotaShort": "Annual ({quota} days)",
+  "@hrTabsAnnualQuotaShort": {
+    "placeholders": {
+      "quota": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsWeeklyOnlyTrial": "Weekly only (probation)",
+  "hrTabsCallPhone": "Call ({phone})",
+  "@hrTabsCallPhone": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsWhatsApp": "Message on WhatsApp ({phone})",
+  "@hrTabsWhatsApp": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsAnnualLeaveOnTooltip": "Annual leave: enabled ({quota} days) - tap to edit",
+  "@hrTabsAnnualLeaveOnTooltip": {
+    "placeholders": {
+      "quota": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsAnnualLeaveOffTooltip": "Annual leave: not enabled (weekly only) - tap to enable",
+  "hrTabsAnnual": "Annual",
+  "hrTabsWeekly": "Weekly",
+  "hrTabsProfileAndDocuments": "Profile and official documents",
+  "hrTabsProfile": "Profile",
+  "hrTabsFieldPhotosAndVisits": "Field Photos & Visits",
+  "hrTabsRefreshData": "Refresh",
+  "hrTabsPhotoPermissionExists": "⚠️ This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.",
+  "hrTabsRequestPhotoPermission": "Request photo permission",
+  "hrTabsConfirmDeletePhoto": "Delete this photo?",
+  "hrTabsDeletePhotoBody": "Are you sure you want to delete this photo sent by delegate \"{delegate}\" at branch \"{branch}\"?\n\nThe photo will be permanently deleted from the database and storage.",
+  "@hrTabsDeletePhotoBody": {
+    "placeholders": {
+      "delegate": {
+        "type": "String"
+      },
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsCancelPhotoRequestTitle": "Cancel photo permission request",
+  "hrTabsCancelPhotoRequestBody": "Are you sure you want to cancel this pending request?",
+  "hrTabsGoBack": "Go back",
+  "hrTabsConfirmCancel": "Confirm cancellation",
+  "hrTabsFieldPhotoPreview": "Field photo preview",
+  "hrTabsBranchUnspecified": "Branch not specified",
+  "hrTabsNotes": "Notes: {comment}",
+  "@hrTabsNotes": {
+    "placeholders": {
+      "comment": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsPhotoSavedToPhone": "Photo saved to the phone",
+  "hrTabsGrantPhotosAccess": "Please allow photo access in Settings.",
+  "hrTabsPhotoSaveFailed": "Could not save the photo: {error}",
+  "@hrTabsPhotoSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsSavingPhoto": "Saving photo...",
+  "hrTabsSavedToPhone": "Saved to phone",
+  "hrTabsFieldPhotos": "Field photos",
+  "hrTabsPhotoPermissions": "Photo permissions",
+  "hrTabsNoFieldPhotos": "No field photos",
+  "hrTabsNoPhotosMatchFilter": "No photos match the filter",
+  "hrTabsFieldPhotosEmptyMessage": "Photos taken by delegates during visits will appear here.",
+  "hrTabsShowAll": "Show all",
+  "hrTabsNoFieldPhotosYet": "No field preview photos yet",
+  "hrTabsNoFieldPhotosMatchFilter": "No field preview photos match the filter",
+  "hrTabsClearFiltersShowAll": "Clear filters and show all",
+  "hrTabsMonthlyReport": "Monthly report",
+  "hrTabsAllCount": "All ({count})",
+  "@hrTabsAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsActivePluralCount": "Active ({count})",
+  "@hrTabsActivePluralCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsPendingCount": "Pending ({count})",
+  "@hrTabsPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsExpiredCount": "Expired ({count})",
+  "@hrTabsExpiredCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsAllBranches": "All branches",
+  "hrTabsFilterByBranch": "Filter by branch",
+  "hrTabsFilterByDelegate": "Filter by delegate",
+  "hrTabsNoPhotoPermissions": "No photo permissions",
+  "hrTabsNoPermissionsMatchFilter": "No permissions match the filter",
+  "hrTabsPermissionsEmptyMessage": "To request a new permission, use the «Request photo permission» button at the top of the page.",
+  "hrTabsResultsShown": "Showing {shown} of {total}",
+  "@hrTabsResultsShown": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsClearFilters": "Clear filters",
+  "hrTabsNoCompanyPermissions": "The company has no photo permissions yet",
+  "hrTabsNoPermissionsMatchSelectedFilter": "No permissions match the selected filter",
+  "hrTabsSendNewPhotoRequest": "Send a new photo permission request",
+  "hrTabsPhotoPermission": "Photo permission",
+  "hrTabsAuthorizedPeriod": "Authorized period ({days} days): from {start} to {end}",
+  "@hrTabsAuthorizedPeriod": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsActiveAuthorized": "Active and authorized",
+  "hrTabsExpired": "Expired",
+  "hrTabsDepartment": "Department: {department}",
+  "@hrTabsDepartment": {
+    "placeholders": {
+      "department": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsApprovedBranches": "Approved branches ({count}):",
+  "@hrTabsApprovedBranches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsCancelRequest": "Cancel request",
+  "hrTabsViewPermissionPhotos": "View this permission's photos",
+  "hrTabsAllCompanyBranches": "All company branches",
+  "hrTabsShowLess": "Show less",
+  "hrTabsShowMoreBranches": "Show more ({count} branches)",
+  "@hrTabsShowMoreBranches": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsDepartmentToPhotograph": "Department to photograph:",
+  "hrTabsPermissionDuration": "Permission duration:",
+  "hrTabsOneMonth": "One month (30 days)",
+  "hrTabsStartDate": "Start date: {date}",
+  "@hrTabsStartDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsEndDate": "End date: {date}",
+  "@hrTabsEndDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "hrTabsBranchScope": "Branch scope:",
+  "hrTabsAllBranchesCount": "All branches ({count})",
+  "@hrTabsAllBranchesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsPermissionAppliesAllBranches": "The photo permission will apply automatically to all approved company branches.",
+  "hrTabsSubmitForApproval": "Submit for approval (all branches)",
+  "hrTabsChainsLoadError": "Could not load the chains right now. Check your connection and try again.",
+  "hrTabsChainsSubmitError": "Could not send the request right now. Please try again.",
+  "hrTabsAddCompanyChains": "Add chains to the company",
+  "hrTabsChainJoinRequest": "Chain join request",
+  "hrTabsLoadingChains": "Loading chains…",
+  "hrTabsRegisteredInChains": "Registered in {count} chains",
+  "@hrTabsRegisteredInChains": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsSearchChainName": "Search by chain name",
+  "hrTabsCompanyChains": "Company chains",
+  "hrTabsCompanyAlreadyJoined": "The company is already registered in these.",
+  "hrTabsNoJoinedChains": "No registered chains yet.",
+  "hrTabsNoResultsDot": "No results.",
+  "hrTabsJoined": "Registered",
+  "hrTabsOtherChains": "Other chains (need approval)",
+  "hrTabsOtherChainsSubtitle": "The company is registered after the chain admin approves.",
+  "hrTabsSelectedCount": "{count} selected",
+  "@hrTabsSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hrTabsDeselectAll": "Deselect all",
+  "hrTabsAllChainsJoined": "The company is registered in all available chains.",
+  "hrTabsNoChainsMatchSearch": "No chains match the search",
+  "hrTabsRequestUnderReview": "Request under review",
+  "hrTabsPendingCheckFailed": "Could not check earlier requests right now. You can still send; the admin will review any duplicate request.",
+  "hrTabsChainApprovalNote": "After approval, the chain's branches appear automatically for all the company's active, paid-up delegates. No extra fee per chain.",
+  "hrTabsSendingRequest": "Sending request...",
+  "hrTabsSendJoinRequest": "Send join request ({count})",
+  "@hrTabsSendJoinRequest": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penSelectBranchesToPin": "Select one or more branches in the branch picker to pin them as the default.",
+  "penBranchPinnedOne": "Selected branch pinned as the default for the penalties log.",
+  "penBranchPinnedMany": "{count} branches pinned as the default for the penalties log.",
+  "@penBranchPinnedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penSelectViolationToPin": "Choose a violation type from the list to pin it as the default.",
+  "penViolationPinRemoved": "Default penalty type unpinned.",
+  "penViolationPinned": "\"{title}\" pinned as the default for the penalties log.",
+  "@penViolationPinned": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "penSelectPenaltyType": "Choose penalty type / item",
+  "penShowingAllItems": "Showing all items ({count} penalties)",
+  "@penShowingAllItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penSelectedItem": "Selected item: {title}",
+  "@penSelectedItem": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "penSearchViolationHint": "Search by penalty or item name...",
+  "penAllItemsCount": "All items ({count})",
+  "@penAllItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penNoMatchingItems": "No penalty items match your search",
+  "penPinned": "Pinned",
+  "penRecordedCount": "{count} recorded",
+  "@penRecordedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penNotRecorded": "None recorded",
+  "penShowingAllBranchesLog": "Showing all branches",
+  "penSearchBranchHint": "Search by branch name...",
+  "penInDefault": "In default",
+  "penConfirmDeleteTitle": "Delete penalty?",
+  "penConfirmDeleteBody": "Permanently delete the penalty \"{title}\"?",
+  "@penConfirmDeleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "penMyPenalties": "My penalties",
+  "penSettingsTooltip": "Penalty settings",
+  "penRefreshData": "Refresh data",
+  "penNewPenalty": "New penalty",
+  "penPinnedDefaultBranches": "Pinned default branches",
+  "penPinBranchesTooltip": "Pin the selected branches as the default on open",
+  "penRefreshPenalties": "Refresh penalties",
+  "penPenaltiesRefreshed": "Penalties refreshed",
+  "penTypeAllItems": "Penalty type: all items",
+  "penItemLabel": "Item: {title}",
+  "@penItemLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "penPinnedDefaultItem": "Pinned default item",
+  "penUnpinDefaultItem": "Unpin default item",
+  "penPinItemTooltip": "Pin the selected item as the default when the log opens",
+  "penSearchHint": "Search by delegate, company or penalty...",
+  "penStatusAll": "Penalty status: all",
+  "penStatusPending": "Penalty status: pending approval",
+  "penStatusIssued": "Penalty status: approved and issued",
+  "penStatusDeducted": "Penalty status: deducted",
+  "penStatusRejected": "Penalty status: rejected / cancelled",
+  "penCount": "Count",
+  "penAwaitingAction": "Awaiting action",
+  "penNoMatchingPenalties": "No penalties match the current filters",
+  "penNoMatchingHint": "Try changing the selected branches or clearing the search to see more records",
+  "penRepeated": "Repeated",
+  "penIncidentDetailsNotes": "Incident details / notes:",
+  "penAttachmentsCount": "Attachments ({count})",
+  "@penAttachmentsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penNoAttachments": "No documents or photos attached to this penalty",
+  "penChangeStatus": "Change penalty status",
+  "penCallIssuer": "Call the issuer ({name})",
+  "@penCallIssuer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "penEditPenalty": "Edit penalty and documents",
+  "penDeletePenalty": "Delete penalty",
+  "penRejectReasonTitle": "Rejection reason",
+  "penRejectReasonHint": "Enter the rejection reason...",
+  "penAttachReceipt": "Attach a receipt / penalty document",
+  "penTakePhoto": "Take a photo",
+  "penTakePhotoSubtitle": "Photograph the receipt or incident now",
+  "penGallerySubtitle": "Pick a photo or receipt saved on the device",
+  "penSelectCompanyError": "Please choose the company",
+  "penSelectBranchError": "Please choose the branch where the incident happened",
+  "penSelectViolationError": "Please choose the violation from the official schedule",
+  "penNewPenaltyTitle": "Record a new penalty",
+  "penTargetCompany": "Company",
+  "penChooseCompanyHint": "Choose a company...",
+  "penTargetDelegate": "Delegate (optional)",
+  "penNoDelegateHint": "No delegate (company only)",
+  "penNoDelegateOption": "No delegate (the penalty applies to the whole company)",
+  "penIncidentBranch": "Branch where the incident happened",
+  "penYourPinnedBranches": "Your pinned branches",
+  "penChooseBranchHint": "Choose a branch...",
+  "penChooseBranchError": "Please choose the branch",
+  "penChooseViolation": "Violation from the official schedule",
+  "penChooseViolationHint": "Choose a violation from the schedule (1 - {count})...",
+  "@penChooseViolationHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penConfidentialNotice": "This penalty is confidential (visible only to 4 roles: super admin, technical support, company supervisor and the delegate concerned).",
+  "penRestrictConfidential": "Mark as confidential (4 roles only)",
+  "penOccurrence": "Occurrence",
+  "penFirstOccurrence": "First time",
+  "penRepeatOccurrence": "Repeated (second time)",
+  "penFineAmount": "Penalty amount",
+  "penEgpBySchedule": "EGP (set by the schedule)",
+  "penChooseViolationForAmount": "Choose the violation to set the amount",
+  "penInvalidAmount": "Invalid amount",
+  "penIncidentDetails": "Incident details",
+  "penEnterIncidentDetails": "Please enter the incident details",
+  "penEvidence": "Documents and evidence",
+  "penAddFiles": "Add files",
+  "penExistingDocs": "Saved documents ({count}):",
+  "@penExistingDocs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penDocPreview": "Document preview",
+  "penNewFiles": "Newly added files ({count}):",
+  "@penNewFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penNoFilesYet": "No photos or documents attached yet",
+  "penSavingChanges": "Saving changes...",
+  "penRecording": "Recording penalty...",
+  "penSaveChanges": "Save changes",
+  "penRecordAndIssue": "Record and issue penalty",
+  "penChooseCompanyCount": "Choose a company ({count})",
+  "@penChooseCompanyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "penSearchCompanyHint": "Search by company name...",
+  "penNoCompanyFound": "No company found with this name",
+  "penDisputeMine": "You disputed this penalty: {reason}. Waiting for management's reply; it won't be deducted until they reply.",
+  "@penDisputeMine": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "penDisputeOther": "The delegate disputed the penalty: {reason}",
+  "@penDisputeOther": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "penDisputeUpheldMine": "Your dispute was rejected. Reason: {reason}. It will be deducted from the decision month's salary{month}.",
+  "@penDisputeUpheldMine": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "penDisputeUpheldOther": "Dispute rejected: {reason}. It will be deducted in the decision month{month}.",
+  "@penDisputeUpheldOther": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "penDisputeCancelledMine": "Your dispute was accepted and the penalty was cancelled. Reason: {reason}",
+  "@penDisputeCancelledMine": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "penDisputeCancelledOther": "Dispute accepted and penalty cancelled: {reason}",
+  "@penDisputeCancelledOther": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "penDisputeUntil": "If you think this penalty is wrong, you can dispute it until {date}.",
+  "@penDisputeUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "penAcknowledge": "Acknowledge",
+  "penDisputeTitle": "Dispute penalty",
+  "penDisputeHint": "Explain why you think this penalty is wrong",
+  "penSendDispute": "Send dispute",
+  "penDispute": "Dispute",
+  "penUphold": "Keep penalty",
+  "penUpholdHint": "Reason for rejecting the dispute (sent to the delegate)",
+  "penRejectDispute": "Reject dispute",
+  "penCancelPenalty": "Cancel penalty",
+  "penCancelHint": "Reason for accepting the dispute (sent to the delegate)",
+  "penSupFailed": "Could not record the penalty.",
+  "penSupSessionExpired": "Your session has expired. Sign out and sign in again.",
+  "penSupNoInternet": "No internet connection. Check your connection and try again.",
+  "penSupUnsure": "We're not sure the penalty was recorded. Check the delegate's penalties before recording it again.",
+  "penSupRecorded": "Penalty recorded. It will be deducted from this month's salary.",
+  "penSupRetry": "Could not record the penalty. Try again without closing the screen.",
+  "penSupAddTitle": "Add penalty: {name}",
+  "@penSupAddTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "penSupInfo": "The penalty is recorded immediately and deducted from the current month's salary.",
+  "penSupCategory": "Violation type",
+  "penSupReason": "Penalty reason",
+  "penSupReasonRequired": "Enter the penalty reason",
+  "penSupReasonTooLong": "Reason is too long (max 120 characters)",
+  "penSupAmount": "Penalty amount (EGP)",
+  "penSupAmountPositive": "Enter an amount greater than zero",
+  "penSupAmountMax": "Maximum amount is {max} EGP",
+  "@penSupAmountMax": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "penSupDetails": "Details (optional)",
+  "penSupSubmit": "Record penalty",
+  "penNoIssuerPhone": "No phone number found for the issuer ({name})",
+  "@penNoIssuerPhone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supervisorPaymentHistoryTitle": "Payment history",
+  "@supervisorPaymentHistoryTitle": {
+    "description": "Company supervisor menu: company payment history (TAS-731)"
+  },
+  "payrollCurrencyAed": "AED",
+  "@payrollCurrencyAed": {
+    "description": "TAS-733: UAE dirham label in payroll"
+  },
+  "payrollAmount": "{amount} {currency}",
+  "@payrollAmount": {
+    "description": "TAS-733 payroll currency",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "payrollPerHour": "{currency}/h",
+  "@payrollPerHour": {
+    "description": "TAS-733 payroll currency",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "payrollHourlyRate": "{rate} {currency}/h",
+  "@payrollHourlyRate": {
+    "description": "TAS-733 payroll currency",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -55,7 +55,7 @@ void main() {
       );
 
       expect(session.duration, equals(const Duration(hours: 8, minutes: 30)));
-      expect(session.formattedDuration, equals('8 س و 30 د'));
+      expect(session.formattedDuration, equals('8 س و30 د'));
       expect(session.isOngoing, isFalse);
     });
 

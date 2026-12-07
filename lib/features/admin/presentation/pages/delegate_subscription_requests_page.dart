@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/admin/presentation/pages/company_billing_page.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -110,6 +111,16 @@ class _DelegateSubscriptionRequestsPageState
                   ),
                 );
               },
+            ),
+          // TAS-711: the companies' «يخصم من الشركة» balances.
+          if (widget.currentAdmin.role == UserRole.superAdmin)
+            IconButton(
+              key: const Key('open_company_billing'),
+              icon: const Icon(Icons.account_balance_wallet_rounded),
+              tooltip: CompanyBillingPage.title,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CompanyBillingPage()),
+              ),
             ),
         ],
       ),
@@ -766,10 +777,13 @@ class _DelegateSubscriptionRequestsPageState
               ? 'هل أنت متأكد من الموافقة على طلب الحذف للمندوب "${request.fullName}" المقدم من المشرف ${request.supervisorName}؟\n\n'
                     '⚠️ تحذير: سيتم حذف المندوب وكافة بياناته وسجلاته نهائياً من قاعدة البيانات والمنظومة، ولا يمكن التراجع عن هذا الإجراء.\n\n'
                     '${request.rejectionReason?.isNotEmpty == true ? "سبب طلب الحذف: ${request.rejectionReason}" : ""}'
+              : request.isAwaitingCompanyDeductionApproval
+              ? 'اعتماد ${request.isRenewalRequest ? "تجديد ${request.fullName}" : "المندوب \"${request.fullName}\""} بالخصم من حساب الشركة ${request.companyName}؟\n\n'
+                    'المبلغ التقريبي ${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م لدورة ${request.subscriptionCycle}، والخادم بيحسب المبلغ النهائي بالتناسب ويضيفه على مستحقات الشركة. المندوب بيتفعّل بعد الاعتماد على طول.'
               : request.requestType == 'add_organization'
               ? 'هل أنت متأكد من الموافقة على ربط المندوب "${request.fullName}" بسلسلة "${request.organizationName}"؟ (بدون رسوم: الاشتراك الواحد يغطي كل السلاسل)\n\n'
                     'طريقة الدفع: ${request.paymentMethod.displayName}${request.receiptCode != null ? " (كود: ${request.receiptCode})" : ""}'
-              : 'هل أنت متأكد من اعتماد المندوب "${request.fullName}" وتفعيل اشتراكه بقيمة ${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} أشهر، ${request.paymentStatus.arabicLabel}) حتى نهاية دورة ${request.subscriptionCycle}؟\n\n'
+              : 'هل أنت متأكد من اعتماد المندوب "${request.fullName}" وتفعيل اشتراكه بقيمة ${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} أشهر، ${request.paymentStatusLabel}) حتى نهاية دورة ${request.subscriptionCycle}؟\n\n'
                     'طريقة الدفع: ${request.paymentMethod.displayName}${request.receiptCode != null ? " (كود: ${request.receiptCode})" : ""}',
         ),
         actions: [
@@ -784,7 +798,13 @@ class _DelegateSubscriptionRequestsPageState
                   : TashilSemanticColors.of(context).success,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(isDelete ? 'تأكيد الحذف النهائي' : 'اعتماد وتفعيل'),
+            child: Text(
+              isDelete
+                  ? 'تأكيد الحذف النهائي'
+                  : request.isAwaitingCompanyDeductionApproval
+                  ? 'اعتماد الخصم من الشركة'
+                  : 'اعتماد وتفعيل',
+            ),
           ),
         ],
       ),
@@ -1246,7 +1266,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'طلب تجديد (${request.items.length} مندوب) • ${request.paymentStatus.arabicLabel} • يُعتمد تلقائياً بعد الدفع',
+                                request.renewalCardHeadline,
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       fontWeight: FontWeight.bold,

@@ -248,6 +248,28 @@ void main() {
   });
 
   group('SubscriptionRenewalRepository', () {
+    test('TAS-727: a free-chain-only company has nothing to renew', () async {
+      final asked = <String>[];
+      final repo = SubscriptionRenewalRepository(
+        firestore: await seed(),
+        clock: () => feb2027,
+        freeChainOnly: (company) async {
+          asked.add(company);
+          return true;
+        },
+      );
+      final list = (await repo.loadRenewableDelegates(
+        companyUID: 'c1',
+      )).getOrElse(() => []);
+      expect(asked, ['c1']);
+      expect(list, isNotEmpty);
+      expect(list.every((d) => d.isCovered), isTrue);
+      expect(list.where((d) => d.isSelectable), isEmpty);
+      expect(list.map((d) => d.exclusionReason).toSet(), {
+        kFreeChainCoveredReason,
+      });
+    });
+
     test(
       'lists only this company\'s app-added delegates suspended for expiry',
       () async {
@@ -437,6 +459,62 @@ void main() {
       );
       expect(r.isLeft(), isTrue);
     });
+
+    test(
+      'TAS-711: «يخصم من الشركة» renewal waits for the super admin, no Paymob',
+      () async {
+        final db = await seed();
+        final repo = SubscriptionRenewalRepository(
+          firestore: db,
+          clock: () => feb2027,
+        );
+        final list = (await repo.loadRenewableDelegates(
+          companyUID: 'c1',
+        )).getOrElse(() => []);
+        final s = supervisor();
+        final id = (await repo.submitRenewal(
+          supervisorUid: s.uid,
+          supervisorName: s.fullName,
+          supervisorPhone: s.phoneNumber,
+          companyUID: s.companyUID,
+          companyName: s.companyName,
+          organizationUID: s.organizationUID,
+          organizationName: s.organizationName,
+          delegates: list.where((d) => d.uid == 'a').toList(),
+          paymentMethod: SubscriptionPaymentMethod.companyDeduction,
+        )).getOrElse(() => '');
+        final data = (await db.doc('delegate_requests/$id').get()).data()!;
+        expect(data['paymentMethod'], 'company_deduction');
+        expect(data['paymentStatus'], 'pending');
+        expect(data['status'], 'pending');
+        expect(data['coveredDelegateUids'], ['a']);
+        final again = (await repo.loadRenewableDelegates(
+          companyUID: 'c1',
+        )).getOrElse(() => []);
+        final a = again.firstWhere(
+          (d) => d.uid == 'a' && d.periodCode == '2027_H1',
+        );
+        expect(a.isAwaitingPayment, isTrue);
+        expect(a.pendingByCompany, isTrue);
+        // Any other method still becomes Paymob.
+        final other = (await repo.submitRenewal(
+          supervisorUid: s.uid,
+          supervisorName: s.fullName,
+          supervisorPhone: s.phoneNumber,
+          companyUID: s.companyUID,
+          companyName: s.companyName,
+          organizationUID: s.organizationUID,
+          organizationName: s.organizationName,
+          delegates: list.where((d) => d.uid == 'b').toList(),
+          paymentMethod: SubscriptionPaymentMethod.instaPay,
+        )).getOrElse(() => '');
+        expect(
+          (await db.doc('delegate_requests/$other').get())
+              .data()!['paymentMethod'],
+          'paymob',
+        );
+      },
+    );
 
     test(
       'no renewal during the free promotion, and empty selection is refused',

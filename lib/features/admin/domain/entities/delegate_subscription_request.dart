@@ -36,6 +36,9 @@ enum SubscriptionPaymentMethod {
   paymob,
   /// No charge: e.g. adding a chain (one subscription covers all chains).
   notRequired,
+  /// TAS-727: the company is only in free chains (e.g. the base chain).
+  /// The server (verifyFreeChainRequest) checks it and waives or rejects.
+  freeChain,
 }
 
 extension SubscriptionPaymentMethodX on SubscriptionPaymentMethod {
@@ -53,6 +56,8 @@ extension SubscriptionPaymentMethodX on SubscriptionPaymentMethod {
         return 'دفع إلكتروني (Paymob)';
       case SubscriptionPaymentMethod.notRequired:
         return 'بدون رسوم (مشمول في اشتراك المندوب)';
+      case SubscriptionPaymentMethod.freeChain:
+        return 'مجاني (السلسلة الأساسية)';
     }
   }
 
@@ -70,6 +75,8 @@ extension SubscriptionPaymentMethodX on SubscriptionPaymentMethod {
         return 'Paymob';
       case SubscriptionPaymentMethod.notRequired:
         return 'بدون رسوم';
+      case SubscriptionPaymentMethod.freeChain:
+        return 'مجاني (سلسلة)';
     }
   }
 }
@@ -311,6 +318,7 @@ class DelegateSubscriptionRequest extends Equatable {
         SubscriptionPaymentMethod.freePromotion => 'free_promotion',
         SubscriptionPaymentMethod.paymob => 'paymob',
         SubscriptionPaymentMethod.notRequired => 'not_required',
+        SubscriptionPaymentMethod.freeChain => 'free_chain',
       },
       'receiptCode': receiptCode,
       'receiptImageUrl': receiptImageUrl,
@@ -349,6 +357,7 @@ class DelegateSubscriptionRequest extends Equatable {
       if (val == 'free_promotion' || val == 'free') return SubscriptionPaymentMethod.freePromotion;
       if (val == 'paymob') return SubscriptionPaymentMethod.paymob;
       if (val == 'not_required') return SubscriptionPaymentMethod.notRequired;
+      if (val == 'free_chain') return SubscriptionPaymentMethod.freeChain;
       return SubscriptionPaymentMethod.branchReceipt;
     }
 
@@ -416,8 +425,9 @@ class DelegateSubscriptionRequest extends Equatable {
       currentOrganizationName: map['currentOrganizationName'] as String?,
       rejectionReason: map['rejectionReason'],
       reviewedBy: map['reviewedBy'],
-      reviewedAt: map['reviewedAt'] != null ? parseDate(map['reviewedAt']) : null,
-      createdAt: parseDate(map['createdAt']),
+      // TAS-726: renewals are written in UTC; show event times in local time.
+      reviewedAt: map['reviewedAt'] != null ? parseDate(map['reviewedAt']).toLocal() : null,
+      createdAt: parseDate(map['createdAt']).toLocal(),
       // Legacy requests have no paymentStatus: they were free (2026) or settled manually.
       paymentStatus: SubscriptionPaymentStatusX.parse(map['paymentStatus'],
           fallback: SubscriptionPaymentStatus.waived),
@@ -564,6 +574,29 @@ class DelegateSubscriptionRequest extends Equatable {
       ? 'مستندات'
       : docKeys.map(docReuploadDocLabel).join(' و');
 
+  /// TAS-744: payment state as shown on the card. A request waived because the
+  /// company belongs to the free (base) chain says so, not «سجل 2026».
+  String get paymentStatusLabel =>
+      paymentStatus == SubscriptionPaymentStatus.waived &&
+              paymentMethod == SubscriptionPaymentMethod.freeChain
+          ? SubscriptionPaymentMethod.freeChain.displayName
+          : paymentStatus.arabicLabel;
+
+  /// TAS-726: header line of a renewal card. «يُعتمد تلقائياً بعد الدفع» is
+  /// only true for a Paymob renewal still waiting for its payment; a
+  /// «يخصم من الشركة» renewal waits for the super admin instead. Neutral
+  /// wording: technical support sees the same card and cannot approve it.
+  String get renewalCardHeadline {
+    final head = 'طلب تجديد (${items.length} مندوب)';
+    if (isAwaitingCompanyDeductionApproval) {
+      return '$head • يخصم من الشركة • بانتظار موافقة السوبر أدمن';
+    }
+    if (isAwaitingPaymobPayment && status == SubscriptionRequestStatus.pending) {
+      return '$head • $paymentStatusLabel • يُعتمد تلقائياً بعد الدفع';
+    }
+    return '$head • $paymentStatusLabel';
+  }
+
   /// Staff may activate a new delegate only when the subscription is settled.
   bool get isPaymentSettled =>
       paymentStatus == SubscriptionPaymentStatus.paid ||
@@ -609,6 +642,14 @@ class DelegateSubscriptionRequest extends Equatable {
       }.contains(paymentStatus);
 
   /// New Paymob registration still waiting for the payment confirmation.
+  /// TAS-711: a «يخصم من الشركة» registration or renewal waiting for the
+  /// super admin (approveCompanyDeductionRequest bills the company).
+  bool get isAwaitingCompanyDeductionApproval =>
+      paymentMethod == SubscriptionPaymentMethod.companyDeduction &&
+      status == SubscriptionRequestStatus.pending &&
+      !isPaymentSettled &&
+      (isNewDelegateRequest || isRenewalRequest);
+
   bool get isAwaitingPaymobPayment =>
       paymentMethod == SubscriptionPaymentMethod.paymob &&
       paymentStatus == SubscriptionPaymentStatus.pending;

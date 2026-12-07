@@ -1,7 +1,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {
-  isValidEgyptianNationalId,
+  isValidDelegateNationalId,
   isValidEgyptianPhone,
   normalizeEgyptianPhone,
   normalizeIdDigits,
@@ -380,8 +380,8 @@ export const submitNationalIdUpdate = functions
     if (!companyUID || !newNationalId) {
       throw new functions.https.HttpsError("invalid-argument", "companyUID والرقم القومي الجديد مطلوبان.");
     }
-    if (!isValidEgyptianNationalId(newNationalId)) {
-      throw new functions.https.HttpsError("invalid-argument", "الرقم القومي يجب أن يكون 14 رقمًا.");
+    if (!isValidDelegateNationalId(newNationalId)) {
+      throw new functions.https.HttpsError("invalid-argument", "الرقم القومي 14 رقمًا، أو الهوية الإماراتية 15 رقمًا تبدأ بـ 784.");
     }
     if (profileEditCompanyScope(caller.role, caller.companyUID, companyUID) !== "ok") {
       throw new functions.https.HttpsError("permission-denied", "غير مسموح.");
@@ -543,8 +543,8 @@ export const reviewNationalIdUpdate = functions
     if (!companyUID || !delegateUid) {
       throw new functions.https.HttpsError("failed-precondition", "بيانات الطلب غير مكتملة.");
     }
-    if (!isValidEgyptianNationalId(newId)) {
-      throw new functions.https.HttpsError("invalid-argument", "الرقم القومي يجب أن يكون 14 رقمًا.");
+    if (!isValidDelegateNationalId(newId)) {
+      throw new functions.https.HttpsError("invalid-argument", "الرقم القومي 14 رقمًا، أو الهوية الإماراتية 15 رقمًا تبدأ بـ 784.");
     }
 
     let collected: Awaited<ReturnType<typeof collectTargets>> | undefined;

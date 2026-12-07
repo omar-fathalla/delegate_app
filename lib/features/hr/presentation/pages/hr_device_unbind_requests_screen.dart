@@ -8,6 +8,7 @@ import 'package:delegate_app/core/services/device_binding_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/features/hr/presentation/device_unbind_labels.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_colors.dart';
@@ -53,10 +54,14 @@ class _HRDeviceUnbindRequestsScreenState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    Query<Map<String, dynamic>> query =
-        (widget.firestore ?? FirebaseFirestore.instance)
-        .collection('device_unbind_requests')
-        .where('companyUID', isEqualTo: widget.hrDelegate.companyUID);
+    // TAS-735: scoped by role (an organization admin without a company used
+    // to query `companyUID == ''`, which the rules refuse).
+    final scopedQuery = DeviceUnbindRequestsScope.of(widget.hrDelegate).apply(
+      (widget.firestore ?? FirebaseFirestore.instance)
+          .collection('device_unbind_requests'),
+    );
+    final Stream<QuerySnapshot<Map<String, dynamic>>>? requestsStream =
+        scopedQuery?.snapshots();
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -76,7 +81,10 @@ class _HRDeviceUnbindRequestsScreenState
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    widget.hrDelegate.companyName,
+                    // TAS-735: an organization admin has no company.
+                    widget.hrDelegate.companyName.isNotEmpty
+                        ? widget.hrDelegate.companyName
+                        : widget.hrDelegate.organizationName,
                     style: HrFont.labelSmallOf(context)?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -96,8 +104,18 @@ class _HRDeviceUnbindRequestsScreenState
       )
           : null,
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: query.snapshots(),
+        stream: requestsStream,
         builder: (context, snapshot) {
+          if (requestsStream == null) {
+            return Center(
+              child: Text(
+                'لا توجد طلبات معلقة',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            );
+          }
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());

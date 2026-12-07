@@ -154,7 +154,27 @@ service firebase.storage {
       return isDelegateToken()
         && orgId != ''
         && (request.auth.token.get('orgId', '') == orgId
-          || (orgId in request.auth.token.get('orgIds', []) && storageDelegateOtpOk()));
+          || (orgId in request.auth.token.get('orgIds', []) && storageDelegateOtpOk())
+          || (storageDelegateOtpOk() && storageMembershipHas('orgIds', orgId)));
+    }
+    // TAS-674: claims cap at 1000 bytes, so a delegate in many chains has
+    // only its primary orgId/companyId there. delegateLoginV2 and the claims
+    // backfill write the full list to delegate_memberships/{delegateId}
+    // (firestore.rules membershipListHas). Read only after the claims said no.
+    function storageMembershipHas(key, value) {
+      return value != ''
+        && value in firestore.get(/databases/(default)/documents/delegate_memberships/$(storageMyDelegateId()))
+          .data.get(key, []);
+    }
+    // TAS-674: an ID token with no claims at all (the stored Auth user lost
+    // them when setCustomUserClaims failed). Its uid is the delegate doc id
+    // (legacy uid, v1.14.x); the delegate doc under the path's chain and
+    // company proves the membership. Any token with a role stays out.
+    function storageUnclaimedDelegateIn(orgId, compId) {
+      return isNonAnonymous()
+        && request.auth.token.get('role', '') == ''
+        && orgId != '' && compId != ''
+        && firestore.exists(storageDelegatePath(orgId, compId, request.auth.uid));
     }
     // captured_photos (collection group): orgScoped() / delegateInOrg() let
     // any staff or delegate of the chain read. The company must sit under
@@ -216,6 +236,33 @@ service firebase.storage {
           request.auth.token.get('companyId', '') == compId
           || compId in request.auth.token.get('companyIds', [])
         );
+    }
+    // TAS-674: reads for a company the claims do not list (one Firestore read).
+    function delegateTokenReadsCompany(compId) {
+      return delegateTokenOwnsCompany(compId)
+        || (isDelegateToken() && compId != '' && storageDelegateOtpOk()
+          && storageMembershipHas('companyIds', compId));
+    }
+    // TAS-674: writes for a company the claims do not list. Storage rules
+    // allow two Firestore calls per request (exists() and get() count apart,
+    // also on the same doc; the emulator does not enforce it), so this is
+    // delegate_memberships + one get() of the primary delegate doc for the
+    // hold check (no exists(): login just used that doc; missing = denied).
+    // TAS-674: permission photos name the chain and company in the path, so a
+    // company outside the claims is proven by that chain's delegate doc (one
+    // get(): membership and the hold check of that copy). Proven on
+    // tashil-dev, where the delegate_memberships read from Storage was denied.
+    function delegateTokenWritesInChainDoc(orgId, compId) {
+      return isDelegateToken() && orgId != '' && compId != '' && storageDelegateOtpOk()
+        && storageDelegateAccountWritable(orgId, compId, storageMyDelegateId());
+    }
+    function delegateTokenWritesCompanyViaMembership(compId) {
+      let orgId = request.auth.token.get('orgId', '');
+      let co = request.auth.token.get('companyId', '');
+      return isDelegateToken() && compId != '' && storageDelegateOtpOk()
+        && orgId != '' && co != ''
+        && storageMembershipHas('companyIds', compId)
+        && storageDelegateAccountWritable(orgId, co, storageMyDelegateId());
     }
     // Web ID-docs: registration-style company staff (admin / supervisor /
     // HR / org-admin) and global roles. Accountant and marketing stay out
@@ -445,21 +492,31 @@ service firebase.storage {
     match /organizations/{orgId}/companies/{compId}/permissions/{permissionId}/{photoId} {
       // TAS-332: delegate of the company first (no get), then company staff,
       // then anyone of the chain (captured_photos collection-group read).
-      allow read: if delegateTokenOwnsCompany(compId)
+      allow read: if delegateTokenReadsCompany(compId)
         || canAccessCompanyFiles(compId)
         || photoOrgMemberRead(orgId, compId);
       // Filename photo_{uid}_* is treated as owned by that uid so a
       // create-classified overwrite cannot steal a colleague's object.
-      allow create, update: if (canAccessCompanyFiles(compId)
-        || (delegateTokenOwnsCompany(compId)
-          && callerDelegateMayWriteStorage()
+      // TAS-674: a delegate token with no claims may add a new photo for a
+      // company it belongs to (no overwrite). A delegate token never reads
+      // users/{uid} here: Storage rules allow 2 Firestore document reads per
+      // request, and a chain outside the claims already needs two
+      // (delegate_memberships + the delegate doc of callerDelegateMayWriteStorage).
+      allow create, update: if (isDelegateToken()
+        ? (((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
+            || delegateTokenWritesInChainDoc(orgId, compId))
           && !permissionPhotoNameOwnedByOther(photoId)
-          && (resource == null || delegateOwnsPermissionPhoto(photoId))))
+          && (resource == null || delegateOwnsPermissionPhoto(photoId)))
+        : (canAccessCompanyFiles(compId)
+          || (resource == null
+            && !permissionPhotoNameOwnedByOther(photoId)
+            && storageUnclaimedDelegateIn(orgId, compId))))
         && uploadOk(10, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream');
-      allow delete: if canAccessCompanyFiles(compId)
-        || (delegateTokenOwnsCompany(compId)
-          && callerDelegateMayWriteStorage()
-          && delegateOwnsPermissionPhoto(photoId));
+      allow delete: if isDelegateToken()
+        ? (((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
+            || delegateTokenWritesInChainDoc(orgId, compId))
+          && delegateOwnsPermissionPhoto(photoId))
+        : canAccessCompanyFiles(compId);
     }
 
     // ==================== TASK IMAGES ====================
@@ -642,17 +699,21 @@ service firebase.storage {
       // claims), company staff incl. accountant / branches marketing
       // (canAccessCompanyFiles), and org admin / marketing of the chain.
       allow read: if isDelegateToken()
-        ? ((delegateTokenOwnsCompany(compId) && storageIsSelf(uid))
+        ? ((delegateTokenReadsCompany(compId) && storageIsSelf(uid))
           || delegateTokenIsDelegate(uid))
         : (canAccessCompanyFiles(compId) || leaveOrgStaffRead(compId));
-      allow delete: if (canAccessWebIdDocs(compId)
-        || (delegateTokenOwnsCompany(compId)
-          && storageIsSelf(uid)
-          && callerDelegateMayWriteStorage()));
-      allow create, update: if (canAccessWebIdDocs(compId)
-        || (delegateTokenOwnsCompany(compId)
-          && storageIsSelf(uid)
-          && callerDelegateMayWriteStorage()))
+      // TAS-674: a delegate token never reads users/{uid} (2 Firestore
+      // reads per Storage request; see the permissions photos above).
+      allow delete: if isDelegateToken()
+        ? (storageIsSelf(uid)
+          && ((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
+            || delegateTokenWritesCompanyViaMembership(compId)))
+        : canAccessWebIdDocs(compId);
+      allow create, update: if (isDelegateToken()
+        ? (storageIsSelf(uid)
+          && ((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
+            || delegateTokenWritesCompanyViaMembership(compId)))
+        : canAccessWebIdDocs(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
@@ -707,9 +768,27 @@ service firebase.storage {
     // Web also writes staging/requests/{id}/... Keep the path, but
     // tenant-scope it like delegate_documents (intent or folder owner).
     // Other staging prefixes are staff-only.
+    // TAS-685 (2026-12-02): the live HR web (67adc54) uploads a new request's
+    // files here before the request exists and never calls
+    // ensureStorageUploadIntent, so company staff were denied. A folder with
+    // no intent is open to company staff (as before the 30 Nov release); a
+    // folder whose intent names another company stays closed. Staging only:
+    // delegate document folders keep the intent check.
+    function stagingStaffAccess(folderId) {
+      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      let role = u.get('role', '');
+      let co = u.get('companyUID', '');
+      let intentPath = /databases/(default)/documents/storage_upload_intents/$(folderId);
+      return isNonAnonymous() && (
+        storageIsSelf(folderId)
+        || isStorageGlobalRole(role)
+        || (isStorageCompanyStaffRole(role)
+          && (!firestore.exists(intentPath)
+            || (co != '' && firestore.get(intentPath).data.get('companyUID', '') == co))));
+    }
     match /staging/requests/{requestId}/{allPaths=**} {
-      allow read, delete: if (canAccessDelegateDocuments(requestId));
-      allow create, update: if (canAccessDelegateDocuments(requestId))
+      allow read, delete: if (stagingStaffAccess(requestId));
+      allow create, update: if (stagingStaffAccess(requestId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
     // Storage ORs overlapping matches, so this residual must not

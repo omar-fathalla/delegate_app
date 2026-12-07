@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// How an [showHrAdaptiveSheet] opens on a wide web window.
 enum HrSheetKind {
@@ -104,7 +105,8 @@ Future<T?> showHrAdaptiveSheet<T>({
     context: context,
     barrierDismissible: barrierDismissible,
     useRootNavigator: useRootNavigator,
-    barrierLabel: 'إغلاق $title',
+    barrierLabel:
+        AppLocalizations.of(context)?.hrShellCloseNamed(title) ?? 'إغلاق $title',
     builder: (sheetContext) => HrSheetFrame(
       title: title,
       layout: HrSheetLayout.side,
@@ -123,7 +125,7 @@ Future<T?> showHrAdaptiveSheet<T>({
 Future<T?> showHrSideSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
-  String barrierLabel = 'إغلاق',
+  String? barrierLabel,
   bool barrierDismissible = true,
   bool useRootNavigator = true,
   double width = HrSheet.sideWidth,
@@ -133,7 +135,10 @@ Future<T?> showHrSideSheet<T>({
     HrSideSheetRoute<T>(
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32),
       dismissible: barrierDismissible,
-      label: barrierLabel,
+      label:
+          barrierLabel ??
+          AppLocalizations.of(context)?.closeAction ??
+          'إغلاق',
       builder: (ctx) => Directionality(
         textDirection: direction,
         child: HrSideSheetSurface(width: width, child: builder(ctx)),
@@ -325,7 +330,7 @@ class HrSheetFrame extends StatelessWidget {
               if (!bottom)
                 IconButton(
                   key: const ValueKey('hr_sheet_close'),
-                  tooltip: 'إغلاق',
+                  tooltip: AppLocalizations.of(context)?.closeAction ?? 'إغلاق',
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: const Icon(Icons.close_rounded),
                 ),

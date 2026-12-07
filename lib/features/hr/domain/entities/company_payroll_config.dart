@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:equatable/equatable.dart';
 
 /// أنماط احتساب الرواتب ومسيرات العمل
@@ -19,21 +21,21 @@ extension PayrollCalculationModeExt on PayrollCalculationMode {
     }
   }
 
-  String get label {
+  String label(AppLocalizations l10n) {
     switch (this) {
       case PayrollCalculationMode.hourlyRate:
-        return 'احتساب ديناميكي بالساعات المنجزة (ساعات العمل × أجر الساعة)';
+        return l10n.hrPayModeHourlyLabel;
       case PayrollCalculationMode.monthlyWithDeductions:
-        return 'راتب شهري أساسي مع استقطاع الغياب ونقص الساعات';
+        return l10n.hrPayModeMonthlyLabel;
     }
   }
 
-  String get shortLabel {
+  String shortLabel(AppLocalizations l10n) {
     switch (this) {
       case PayrollCalculationMode.hourlyRate:
-        return 'بالساعات المنجزة';
+        return l10n.hrPayModeHourlyShort;
       case PayrollCalculationMode.monthlyWithDeductions:
-        return 'شهري مع استقطاع';
+        return l10n.hrPayModeMonthlyShort;
     }
   }
 
@@ -54,6 +56,10 @@ class CompanyPayrollConfig extends Equatable {
   final DateTime? updatedAt;
   final String? updatedBy;
 
+  /// TAS-733: the label payroll amounts are shown with (no conversion).
+  /// Written by the server or a script only; never in [toMap].
+  final PayrollCurrency currency;
+
   const CompanyPayrollConfig({
     required this.companyUID,
     this.calculationMode = PayrollCalculationMode.monthlyWithDeductions,
@@ -63,6 +69,7 @@ class CompanyPayrollConfig extends Equatable {
     this.defaultHourlyRate,
     this.updatedAt,
     this.updatedBy,
+    this.currency = PayrollCurrency.egp,
   });
 
   /// أجر الساعة الفعلي المعتمد (إما المحدد يدوياً أو المشتق من الراتب وساعات الشهر)
@@ -87,28 +94,34 @@ class CompanyPayrollConfig extends Equatable {
     double? defaultHourlyRate,
     DateTime? updatedAt,
     String? updatedBy,
+    PayrollCurrency? currency,
   }) {
     return CompanyPayrollConfig(
       companyUID: companyUID ?? this.companyUID,
       calculationMode: calculationMode ?? this.calculationMode,
-      defaultDailyShiftHours: defaultDailyShiftHours ?? this.defaultDailyShiftHours,
-      defaultMonthlyBaseSalary: defaultMonthlyBaseSalary ?? this.defaultMonthlyBaseSalary,
-      defaultMonthlyWorkingDays: defaultMonthlyWorkingDays ?? this.defaultMonthlyWorkingDays,
+      defaultDailyShiftHours:
+          defaultDailyShiftHours ?? this.defaultDailyShiftHours,
+      defaultMonthlyBaseSalary:
+          defaultMonthlyBaseSalary ?? this.defaultMonthlyBaseSalary,
+      defaultMonthlyWorkingDays:
+          defaultMonthlyWorkingDays ?? this.defaultMonthlyWorkingDays,
       defaultHourlyRate: defaultHourlyRate ?? this.defaultHourlyRate,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedBy: updatedBy ?? this.updatedBy,
+      currency: currency ?? this.currency,
     );
   }
 
   @override
   List<Object?> get props => [
-        companyUID,
-        calculationMode,
-        defaultDailyShiftHours,
-        defaultMonthlyBaseSalary,
-        defaultMonthlyWorkingDays,
-        defaultHourlyRate,
-        updatedAt,
-        updatedBy,
-      ];
+    companyUID,
+    calculationMode,
+    defaultDailyShiftHours,
+    defaultMonthlyBaseSalary,
+    defaultMonthlyWorkingDays,
+    defaultHourlyRate,
+    updatedAt,
+    updatedBy,
+    currency,
+  ];
 }

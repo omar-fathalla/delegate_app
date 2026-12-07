@@ -150,7 +150,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ${request.remainingMonths == 1 ? 'شهر' : 'أشهر'}) • ${request.paymentStatus.arabicLabel}',
+              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ${request.remainingMonths == 1 ? 'شهر' : 'أشهر'}) • ${request.paymentStatusLabel}',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -210,7 +210,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ش) • ${request.paymentStatus.arabicLabel}',
+              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ش) • ${request.paymentStatusLabel}',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -284,7 +284,7 @@ class SubscriptionRequestStatusBadge extends StatelessWidget {
       // or needs a new renewal (approved).
       bg = colorScheme.errorContainer;
       fg = colorScheme.onErrorContainer;
-      label = request.paymentStatus.arabicLabel;
+      label = request.paymentStatusLabel;
       icon = Symbols.undo_rounded;
     } else if (request.paymentMethod == SubscriptionPaymentMethod.paymob &&
         request.paymentStatus == SubscriptionPaymentStatus.failed) {
@@ -386,8 +386,13 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
 
   /// Hide approve while a Paymob new-delegate is unpaid, and for renewals
   /// (those are approved by the Paymob webhook — F9). Reject stays available.
-  bool get _showApprove =>
-      _isStaff &&
+  bool get _byCompany => request.isAwaitingCompanyDeductionApproval;
+
+  /// TAS-711: «يخصم من الشركة» (registration or renewal) is approved by
+  /// the super admin only; technical support only rejects or waits.
+  bool get _showApprove => _byCompany
+      ? role == UserRole.superAdmin
+      : _isStaff &&
       !request.isAwaitingPaymobPayment &&
       !request.isRenewalRequest &&
       request.docReuploadApprovable;
@@ -427,6 +432,8 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
             child: Text(
               request.isAwaitingPaymobPayment
                   ? 'بانتظار الدفع الإلكتروني. لا يمكن الاعتماد قبل تأكيد الدفع.'
+                  : _byCompany
+                  ? 'يخصم من الشركة: بانتظار موافقة السوبر أدمن، والمبلغ يتضاف على حساب الشركة بعد الموافقة.'
                   : request.isRenewalRequest
                   ? 'طلب التجديد يُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني.'
                   : 'الطلب قيد الانتظار وبانتظار المراجعة والاعتماد.',
@@ -484,6 +491,8 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
                     ? 'اعتماد تعديل الرقم القومي'
                     : request.isDocReuploadRequest
                     ? 'اعتماد المستندات'
+                    : _byCompany
+                    ? 'اعتماد الخصم من الشركة'
                     : 'اعتماد وتفعيل',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,

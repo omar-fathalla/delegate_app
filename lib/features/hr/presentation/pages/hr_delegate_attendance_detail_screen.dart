@@ -27,6 +27,10 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart
 import 'package:delegate_app/features/hr/presentation/widgets/hr_manual_attendance.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/web/hr_system/hr_shell_link.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+
+/// Arabic texts for callers without a BuildContext (tests, old getters).
+AppLocalizations _arabicL10n() => lookupAppLocalizations(const Locale('ar'));
 
 /// Model representing a single attendance session for a delegate
 class DelegateAttendanceSession {
@@ -119,20 +123,23 @@ class DelegateAttendanceSession {
   }
 
   /// Formatted duration string e.g. "8 س و 15 د"
-  String get formattedDuration {
-    if (isMissingCheckOut) return 'انصراف غير مسجل';
+  /// Arabic; screens use [formattedDurationOf] with the app language.
+  String get formattedDuration => formattedDurationOf(_arabicL10n());
+
+  String formattedDurationOf(AppLocalizations l10n) {
+    if (isMissingCheckOut) return l10n.hrDetailMissingCheckOut;
     final d = duration;
     if (d == null) {
-      return isOngoing ? 'قيد العمل الآن' : 'غير مسجل';
+      return isOngoing ? l10n.hrDetailWorkingNow : l10n.hrDetailNotRecorded;
     }
     final hours = d.inHours;
     final minutes = d.inMinutes.remainder(60);
     if (hours > 0 && minutes > 0) {
-      return '$hours س و $minutes د';
+      return l10n.hrDetailDurationHm(hours, minutes);
     } else if (hours > 0) {
-      return '$hours ساعة';
+      return l10n.hrDetailDurationHours(hours);
     } else {
-      return '$minutes دقيقة';
+      return l10n.hrDetailDurationMinutes(minutes);
     }
   }
 }
@@ -199,7 +206,8 @@ Future<void> openHrDelegateAttendanceDetail(
   );
 }
 
-/// Title of the detail page when the delegate of its URL cannot be shown.
+/// Title of the detail page when the delegate of its URL cannot be shown,
+/// in Arabic (the page itself shows `attendanceLog` in the app language).
 const String kHrDelegateDetailMissingTitle = 'سجل الحضور';
 
 /// Opens the attendance detail of the delegate [delegateId] named by a web
@@ -233,7 +241,7 @@ Future<void> openHrDelegateAttendanceDetailById(
   }
   return pushHrInnerPage<void>(
     context,
-    title: kHrDelegateDetailMissingTitle,
+    title: AppLocalizations.of(context)!.attendanceLog,
     maxWidth: HrInnerPageWidth.wide,
     urlPath: hrDelegateDetailUrlPath(delegateId),
     builder: (_, inShell) => _HrDelegateDetailMissing(inShell: inShell),
@@ -300,15 +308,16 @@ class _HrDelegateDetailMissing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const body = HrEmptyState(
-      key: ValueKey('hr_delegate_detail_missing'),
+    final l10n = AppLocalizations.of(context)!;
+    final body = HrEmptyState(
+      key: const ValueKey('hr_delegate_detail_missing'),
       icon: Icons.person_off_outlined,
-      title: 'المندوب غير موجود',
-      message: 'لا يوجد مندوب بهذا الرابط في شركتك.',
+      title: l10n.hrDetailDelegateNotFound,
+      message: l10n.hrDetailDelegateNotFoundMessage,
     );
     if (inShell) return body;
     return Scaffold(
-      appBar: AppBar(title: const Text(kHrDelegateDetailMissingTitle)),
+      appBar: AppBar(title: Text(l10n.attendanceLog)),
       body: body,
     );
   }
@@ -425,14 +434,14 @@ class OfflineAttendanceFlag {
   bool get any => checkIn || checkOut;
 }
 
-/// The server's `offlineTimeIssue` values (decideOfflineTime) in Arabic.
-const Map<String, String> kOfflineTimeIssueText = {
-  'device_untrusted': 'ساعة الهاتف غير موثوقة (أُعيد تشغيله أو تغيّرت ساعته)',
-  'no_captured_time': 'لم يُرسل الهاتف وقت التسجيل',
-  'in_future': 'وقت الهاتف كان في المستقبل',
-  'too_old': 'وصل التسجيل بعد أكثر من 24 ساعة',
-  'before_last_sync': 'وقت الهاتف أقدم من آخر مزامنة له',
-  'before_last_session': 'وقت التسجيل يسبق تسجيلًا سابقًا له',
+/// The server's `offlineTimeIssue` values (decideOfflineTime) as texts.
+final Map<String, String Function(AppLocalizations)> kOfflineTimeIssueText = {
+  'device_untrusted': (l) => l.hrDetailIssueDeviceUntrusted,
+  'no_captured_time': (l) => l.hrDetailIssueNoCapturedTime,
+  'in_future': (l) => l.hrDetailIssueInFuture,
+  'too_old': (l) => l.hrDetailIssueTooOld,
+  'before_last_sync': (l) => l.hrDetailIssueBeforeLastSync,
+  'before_last_session': (l) => l.hrDetailIssueBeforeLastSession,
 };
 
 /// The issue of one record, only when the server wrote that record.
@@ -478,23 +487,24 @@ OfflineAttendanceFlag offlineAttendanceFlag(
 /// own state and reason. It says where the time came from, never how long
 /// the session is (HR may have changed the time since).
 @visibleForTesting
-String offlineAttendanceTooltip(OfflineAttendanceFlag f) {
+String offlineAttendanceTooltip(OfflineAttendanceFlag f, [AppLocalizations? l10n]) {
+  final l = l10n ?? _arabicL10n();
   // After an HR adjustment the original source of the time is history.
-  final basis = f.adjusted ? 'وكان الوقت المعتمد' : 'والوقت المعتمد';
+  final basis = f.adjusted ? l.hrDetailBasisAdjusted : l.hrDetailBasis;
   String line(String what, bool untrusted, String? issue) {
     if (!untrusted) {
-      return '$what: سُجّل على الهاتف بدون إنترنت وأُرسل لاحقًا، $basis هو وقت التسجيل على الهاتف.';
+      return l.hrDetailOfflineTrustedLine(what, basis);
     }
-    final why = issue == null ? null : kOfflineTimeIssueText[issue];
-    final reason = why == null ? '' : ' (السبب: $why)';
-    return '$what: سُجّل على الهاتف بدون إنترنت، ووقت الهاتف غير مؤكد$reason، $basis هو وقت وصوله إلى الخادم.';
+    final why = issue == null ? null : kOfflineTimeIssueText[issue]?.call(l);
+    final reason = why == null ? '' : l.hrDetailOfflineReason(why);
+    return l.hrDetailOfflineUntrustedLine(what, reason, basis);
   }
 
   return [
-    if (f.checkIn) line('الحضور', f.checkInUntrusted, f.checkInIssue),
-    if (f.checkOut) line('الانصراف', f.checkOutUntrusted, f.checkOutIssue),
-    if (f.adjusted) 'ثم عدّل الـ HR الوقت، والوقت المعتمد الآن هو تعديل الـ HR.',
-    if (f.timeUntrusted && !f.adjusted) 'يمكنك تعديل الوقت.',
+    if (f.checkIn) line(l.hrDetailCheckInWord, f.checkInUntrusted, f.checkInIssue),
+    if (f.checkOut) line(l.hrDetailCheckOutWord, f.checkOutUntrusted, f.checkOutIssue),
+    if (f.adjusted) l.hrDetailOfflineAdjusted,
+    if (f.timeUntrusted && !f.adjusted) l.hrDetailOfflineCanEdit,
   ].join('\n');
 }
 
@@ -504,7 +514,8 @@ String offlineAttendanceTooltip(OfflineAttendanceFlag f) {
 /// value proves nothing. Any other text is shown as unknown, never as a
 /// failed QR.
 @visibleForTesting
-String? qrReviewNote(Map<String, dynamic> checkIn) {
+String? qrReviewNote(Map<String, dynamic> checkIn, [AppLocalizations? l10n]) {
+  final l = l10n ?? _arabicL10n();
   final v = checkIn['qrCheck'];
   if (v is! String || v.isEmpty) return null;
   switch (v) {
@@ -513,18 +524,18 @@ String? qrReviewNote(Map<String, dynamic> checkIn) {
     case 'none':
       return null;
     case 'none_on_qr_branch':
-      return 'لا يحتوي السجل على قراءة QR، والفرع لديه QR.';
+      return l.hrDetailQrNoneOnQrBranch;
     case 'none_offline_qr_mode':
       // TAS-458: an offline check-in without a QR in a QR-mode chain.
-      return 'سُجّل بدون إنترنت بدون قراءة QR، والحضور في هذه السلسلة بالـ QR.';
+      return l.hrDetailQrNoneOfflineQrMode;
     case 'signed_stale':
-      return 'سُجّل بدون إنترنت برمز QR مُسح قبل أن يُصدر للفرع رمز جديد.';
+      return l.hrDetailQrSignedStale;
     case 'qr_old_offline':
-      return 'سُجّل بدون إنترنت برمز QR قديم.';
+      return l.hrDetailQrOldOffline;
     case 'qr_invalid_offline':
-      return 'سُجّل بدون إنترنت برمز QR غير صالح لهذا الفرع.';
+      return l.hrDetailQrInvalidOffline;
     default:
-      return 'قيمة QR غير معروفة.';
+      return l.hrDetailQrUnknown;
   }
 }
 
@@ -537,14 +548,15 @@ class AttendanceOfflineLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final what = flag.checkIn && flag.checkOut
-        ? 'حضور وانصراف بدون إنترنت'
-        : (flag.checkIn ? 'حضور بدون إنترنت' : 'انصراف بدون إنترنت');
-    final label = flag.timeUntrusted ? '$what (الوقت غير مؤكد)' : what;
+        ? l10n.hrDetailOfflineBoth
+        : (flag.checkIn ? l10n.hrDetailOfflineIn : l10n.hrDetailOfflineOut);
+    final label = flag.timeUntrusted ? l10n.hrDetailTimeUnconfirmed(what) : what;
     return HrAttendanceWarningLabel(
       icon: Icons.cloud_off_rounded,
       label: label,
-      tooltip: offlineAttendanceTooltip(flag),
+      tooltip: offlineAttendanceTooltip(flag, l10n),
     );
   }
 }
@@ -558,11 +570,14 @@ class AttendanceOutsideCheckOutLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final meters = distanceMeters == null ? '' : ' (${distanceMeters!.round()} م)';
+    final l10n = AppLocalizations.of(context)!;
+    final meters = distanceMeters == null
+        ? ''
+        : l10n.hrDetailMetersSuffix(distanceMeters!.round());
     return HrAttendanceWarningLabel(
       icon: Icons.wrong_location_rounded,
-      label: 'انصراف من برّه الفرع$meters',
-      tooltip: 'السيرفر حسب مكان الانصراف بعيد عن الفرع أكتر من النطاق + 50 م',
+      label: l10n.hrDetailOutsideCheckOut(meters),
+      tooltip: l10n.hrDetailOutsideCheckOutTooltip,
     );
   }
 }
@@ -577,7 +592,7 @@ class AttendanceQrReviewLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return HrAttendanceWarningLabel(
       icon: Icons.qr_code_rounded,
-      label: 'QR للمراجعة',
+      label: AppLocalizations.of(context)!.hrDetailQrReview,
       tooltip: note,
     );
   }
@@ -636,24 +651,26 @@ class HrAttendanceWarningLabel extends StatelessWidget {
 /// Clear Arabic message for a failed attendance load. Never shows the raw
 /// Firebase text (TAS-120).
 @visibleForTesting
-String hrAttendanceLoadErrorMessage(Object error) {
+String hrAttendanceLoadErrorMessage(Object error, [AppLocalizations? l10n]) {
+  final l = l10n ?? _arabicL10n();
   if (error is FirebaseException) {
     switch (error.code) {
       case 'permission-denied':
-        return 'ليس لديك صلاحية لعرض سجل حضور هذا المندوب.';
+        return l.hrDetailErrPermission;
       case 'unavailable':
       case 'deadline-exceeded':
-        return 'تعذر الاتصال بالخادم. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.';
+        return l.hrDetailErrNetwork;
     }
   }
-  return 'حدث خطأ أثناء تحميل سجل الحضور. يرجى المحاولة مرة أخرى.';
+  return l.hrDetailErrGeneric;
 }
 
 class _HRDelegateAttendanceDetailScreenState
     extends State<HRDelegateAttendanceDetailScreen> {
   late DateTime _selectedMonth;
   bool _isLoading = true;
-  String? _errorMessage;
+  /// The failed load, turned into a message in the app language at build.
+  Object? _loadError;
 
   List<DelegateAttendanceSession> _allSessions = [];
   Map<String, Branch> _branchesByName = {};
@@ -696,6 +713,11 @@ class _HRDelegateAttendanceDetailScreenState
     _loadBranchesAndAttendance();
   }
 
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
+  /// Language code for dates shown to the user.
+  String get _lang => Localizations.localeOf(context).languageCode;
+
   FirebaseFirestore get _db =>
       HRDelegateAttendanceDetailScreen.debugFirestore?.call() ??
       FirebaseFirestore.instance;
@@ -713,7 +735,7 @@ class _HRDelegateAttendanceDetailScreenState
     debugPrint('HRDelegateAttendanceDetailScreen load failed: $e');
     if (!mounted) return;
     setState(() {
-      _errorMessage = hrAttendanceLoadErrorMessage(e);
+      _loadError = e;
       _isLoading = false;
     });
   }
@@ -729,7 +751,7 @@ class _HRDelegateAttendanceDetailScreenState
   Future<void> _loadBranchesAndAttendance() async {
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _loadError = null;
     });
 
     try {
@@ -774,6 +796,8 @@ class _HRDelegateAttendanceDetailScreenState
       identifiers: identifiers.toList(),
       companyId: _scopeCompanyId,
     );
+    if (!mounted) return;
+    final l10n = _l10n;
 
     // Separate check-ins and check-outs
     final Map<String, MapEntry<String, Map<String, dynamic>>> checkOutsByRelatedId = {};
@@ -1009,7 +1033,7 @@ class _HRDelegateAttendanceDetailScreenState
           checkOutDistanceMeters: serverOut.distanceMeters,
           isMissingCheckOut: isMissingCheckOut,
           offline: offlineAttendanceFlag(checkInData, checkOutData),
-          qrReview: qrReviewNote(checkInData),
+          qrReview: qrReviewNote(checkInData, l10n),
           isManualEntry: checkInData['isManualEntry'] == true,
         ),
       );
@@ -1091,16 +1115,23 @@ class _HRDelegateAttendanceDetailScreenState
     final d = _totalMonthlyWorkedDuration;
     final hours = d.inHours;
     final mins = d.inMinutes.remainder(60);
-    return '$hours ساعة و $mins دقيقة';
+    return _l10n.hrDetailTotalHours(hours, mins);
   }
 
-  String get _formattedAverageDailyHours {
-    final days = _uniquePresentDaysCount;
-    if (days == 0) return '0.0 ساعة/يوم';
-    final totalHours = _totalMonthlyWorkedDuration.inMinutes / 60.0;
-    final avg = totalHours / days;
-    return '${avg.toStringAsFixed(1)} ساعة/يوم';
+  String get _formattedTotalWorkedHoursShort {
+    final d = _totalMonthlyWorkedDuration;
+    return _l10n.hrDetailTotalHoursShort(d.inHours, d.inMinutes.remainder(60));
   }
+
+  String get _averageDailyHoursValue {
+    final days = _uniquePresentDaysCount;
+    if (days == 0) return '0.0';
+    final totalHours = _totalMonthlyWorkedDuration.inMinutes / 60.0;
+    return (totalHours / days).toStringAsFixed(1);
+  }
+
+  String get _formattedAverageDailyHours =>
+      _l10n.hrDetailAvgPerDay(_averageDailyHoursValue);
 
   // --- Month Navigation Actions ---
   void _goToPreviousMonth() {
@@ -1141,7 +1172,7 @@ class _HRDelegateAttendanceDetailScreenState
   Future<void> _exportMonthlyReportToCSV() async {
     final sessions = _filteredMonthlySessions;
     if (sessions.isEmpty) {
-      showTashilSnackBar(context, 'لا توجد سجلات حضور لتصديرها في هذا الشهر');
+      showTashilSnackBar(context, _l10n.hrDetailNoRecordsToExport);
       return;
     }
 
@@ -1149,46 +1180,51 @@ class _HRDelegateAttendanceDetailScreenState
     final safeName = widget.delegate.fullName
         .replaceAll(RegExp(r'[\/\\?%*:|"<> ]'), '_')
         .trim();
-    final fileName = 'تقرير_حضور_${safeName}_$monthStr.csv';
+    final l10n = _l10n;
+    final lang = _lang;
+    final fileName = l10n.hrDetailCsvFileName(safeName, monthStr);
 
     final buffer = StringBuffer();
     // UTF-8 BOM for Arabic support in Microsoft Excel
     buffer.write('\uFEFF');
 
     // Header metadata
-    buffer.writeln('تقرير الحضور والانصراف التفصيلي');
-    buffer.writeln('المندوب:,"${widget.delegate.fullName}"');
-    buffer.writeln('الهاتف:,"${widget.delegate.phoneNumber}"');
-    buffer.writeln('الرقم القومي:,"${widget.delegate.nationalityID}"');
-    buffer.writeln('الشهر:,"${DateFormat('MMMM yyyy', 'ar').format(_selectedMonth)}"');
-    buffer.writeln('أيام الحضور:,$_uniquePresentDaysCount');
-    buffer.writeln('إجمالي ساعات العمل:,"$_formattedTotalWorkedHours"');
-    buffer.writeln('متوسط ساعات العمل اليومي:,"$_formattedAverageDailyHours"');
+    buffer.writeln(l10n.hrDetailCsvTitle);
+    buffer.writeln('${l10n.hrDetailCsvDelegate},"${widget.delegate.fullName}"');
+    buffer.writeln('${l10n.hrDetailCsvPhone},"${widget.delegate.phoneNumber}"');
+    buffer.writeln('${l10n.hrDetailCsvNationalId},"${widget.delegate.nationalityID}"');
+    buffer.writeln('${l10n.hrDetailCsvMonth},"${DateFormat('MMMM yyyy', lang).format(_selectedMonth)}"');
+    buffer.writeln('${l10n.hrDetailCsvPresentDays},$_uniquePresentDaysCount');
+    buffer.writeln('${l10n.hrDetailCsvTotalHours},"$_formattedTotalWorkedHours"');
+    buffer.writeln('${l10n.hrDetailCsvAvgHours},"$_formattedAverageDailyHours"');
     buffer.writeln('');
 
     // Table Headers
-    buffer.writeln('التاريخ,اليوم,الفرع,وقت الحضور,وقت الانصراف,ساعات العمل,الحالة,الجهاز المستخدم,المسافة من الفرع');
+    buffer.writeln(l10n.hrDetailCsvHeader);
 
     for (final s in sessions) {
       final dateStr = DateFormat('yyyy-MM-dd', 'en').format(s.checkInTime);
-      final dayStr = DateFormat('EEEE', 'ar').format(s.checkInTime);
+      final dayStr = DateFormat('EEEE', lang).format(s.checkInTime);
       final branchStr = s.branchName;
-      final checkInStr = DateFormat('hh:mm a', 'ar').format(s.checkInTime);
+      final checkInStr = DateFormat('hh:mm a', lang).format(s.checkInTime);
       final checkOutStr = s.checkOutTime != null
           ? (s.isAutoCheckOut
-              ? '${DateFormat('hh:mm a', 'ar').format(s.checkOutTime!)} (إغلاق تلقائي)'
-              : DateFormat('hh:mm a', 'ar').format(s.checkOutTime!))
-          : 'لم يسجل انصراف';
-      final durationStr = s.formattedDuration;
+              ? l10n.hrDetailAutoClosedSuffix(DateFormat('hh:mm a', lang).format(s.checkOutTime!))
+              : DateFormat('hh:mm a', lang).format(s.checkOutTime!))
+          : l10n.hrDetailNoCheckOut;
+      final durationStr = s.formattedDurationOf(l10n);
       final statusStr = s.isAutoCheckOut
-          ? 'مكتمل (تلقائي)'
+          ? l10n.hrDetailStatusCompletedAuto
           : (s.checkOutTime != null
-              ? 'مكتمل'
-              : (s.isOngoing ? 'حاضر الآن' : 'غير مكتمل'));
-      final deviceStr = s.deviceInfo ?? 'غير مسجل';
+              ? l10n.hrDetailStatusCompleted
+              : (s.isOngoing ? l10n.hrDetailStatusPresentNow : l10n.hrDetailStatusIncomplete));
+      final deviceStr = s.deviceInfo ?? l10n.hrDetailNotRecorded;
       final distanceStr = s.distanceMeters != null
-          ? '${s.distanceMeters!.round()} م (${s.isInsideGeofence == true ? 'داخل النطاق' : 'خارج النطاق'})'
-          : 'غير محدد';
+          ? l10n.hrDetailDistance(
+              s.distanceMeters!.round(),
+              s.isInsideGeofence == true ? l10n.hrDetailInsideRange : l10n.hrDetailOutsideRange,
+            )
+          : l10n.unspecifiedBranch;
 
       buffer.writeln(
         '"$dateStr","$dayStr","$branchStr","$checkInStr","$checkOutStr","$durationStr","$statusStr","$deviceStr","$distanceStr"',
@@ -1199,11 +1235,14 @@ class _HRDelegateAttendanceDetailScreenState
       content: buffer.toString(),
       fileName: fileName,
       mimeType: 'text/csv;charset=utf-8',
-      shareText: 'تقرير حضور ${widget.delegate.fullName} لشهر ${DateFormat('MMMM yyyy', 'ar').format(_selectedMonth)}',
+      shareText: l10n.hrDetailCsvShareText(
+        widget.delegate.fullName,
+        DateFormat('MMMM yyyy', lang).format(_selectedMonth),
+      ),
     );
 
     if (mounted) {
-      showTashilSnackBar(context, 'تم تصدير التقرير الشهري بنجاح: $fileName');
+      showTashilSnackBar(context, _l10n.hrDetailExportSuccess(fileName));
     }
   }
 
@@ -1526,7 +1565,7 @@ class _HRDelegateAttendanceDetailScreenState
     await _fetchDelegateLogs();
 
     if (mounted) {
-      showTashilSnackBar(context, 'تم تعديل توقيت جلسة الحضور بنجاح وتسجيل العملية في سجل التدقيق.');
+      showTashilSnackBar(context, _l10n.hrDetailAdjustSuccess);
     }
   }
 
@@ -1559,15 +1598,15 @@ class _HRDelegateAttendanceDetailScreenState
 
     final body = _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
+          : _loadError != null
               ? HrEmptyState(
                   key: const Key('hr_attendance_detail_error'),
                   icon: Icons.error_outline_rounded,
-                  title: 'تعذر تحميل سجل الحضور',
-                  message: _errorMessage,
+                  title: _l10n.hrDetailLoadErrorTitle,
+                  message: hrAttendanceLoadErrorMessage(_loadError!, _l10n),
                   action: FilledButton.tonal(
                     onPressed: _loadBranchesAndAttendance,
-                    child: const Text('إعادة المحاولة'),
+                    child: Text(_l10n.retry),
                   ),
                 )
               : RefreshIndicator(
@@ -1660,7 +1699,7 @@ class _HRDelegateAttendanceDetailScreenState
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              isWide ? 'سجل الحضور والانصراف التفصيلي' : 'سجل حضور المندوب',
+              isWide ? _l10n.hrDetailTitleWide : _l10n.hrDetailTitleNarrow,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -1685,17 +1724,17 @@ class _HRDelegateAttendanceDetailScreenState
           if (mayAddManualAttendance(widget.hrDelegate))
             IconButton(
               key: const Key('hr_attendance_add_manual'),
-              tooltip: HrManualAttendanceTexts.button,
+              tooltip: AppLocalizations.of(context)!.hrAttManualTitle,
               onPressed: _addManualAttendance,
               icon: const Icon(Icons.edit_calendar_rounded),
             ),
           IconButton(
-            tooltip: 'سجل التعديلات الإدارية',
+            tooltip: _l10n.hrDetailAdminEditsLog,
             onPressed: _navigateToAdjustments,
             icon: const Icon(Icons.history_edu_rounded),
           ),
           IconButton(
-            tooltip: 'تصدير التقرير الشهري (CSV)',
+            tooltip: _l10n.hrDetailExportCsvTooltip,
             onPressed: _exportMonthlyReportToCSV,
             icon: const Icon(Icons.download_rounded),
           ),
@@ -1726,7 +1765,7 @@ class _HRDelegateAttendanceDetailScreenState
       branches: _delegateBranches,
     );
     if (!added || !mounted) return;
-    showTashilSnackBar(context, HrManualAttendanceTexts.added);
+    showTashilSnackBar(context, AppLocalizations.of(context)!.hrAttManualAdded);
     await _refreshLogs();
   }
 
@@ -1745,19 +1784,19 @@ class _HRDelegateAttendanceDetailScreenState
               key: const Key('hr_attendance_add_manual'),
               onPressed: _addManualAttendance,
               icon: const Icon(Icons.edit_calendar_rounded, size: 18),
-              label: const Text(HrManualAttendanceTexts.button),
+              label: Text(AppLocalizations.of(context)!.hrAttManualTitle),
             ),
           OutlinedButton.icon(
             key: const Key('hr_attendance_detail_open_edits'),
             onPressed: _navigateToAdjustments,
             icon: const Icon(Icons.history_edu_rounded, size: 18),
-            label: const Text('سجل تعديلات الحضور'),
+            label: Text(_l10n.hrDetailAttendanceEdits),
           ),
           OutlinedButton.icon(
             key: const Key('hr_attendance_detail_export'),
             onPressed: _exportMonthlyReportToCSV,
             icon: const Icon(Icons.download_rounded, size: 18),
-            label: const Text('تصدير التقرير الشهري'),
+            label: Text(_l10n.hrDetailExportMonthly),
           ),
         ],
       ),
@@ -1828,7 +1867,7 @@ class _HRDelegateAttendanceDetailScreenState
                       icon: Icons.call_rounded,
                       size: isWide ? 36 : 32,
                       iconSize: isWide ? 18 : 16,
-                      tooltip: 'اتصال هاتفي بالمندوب',
+                      tooltip: _l10n.hrDetailCallDelegate,
                       onPressed: () => _makePhoneCall(widget.delegate.phoneNumber),
                     ),
                     const SizedBox(width: 6),
@@ -1836,7 +1875,7 @@ class _HRDelegateAttendanceDetailScreenState
                       icon: Icons.chat_bubble_outline_rounded,
                       size: isWide ? 36 : 32,
                       iconSize: isWide ? 18 : 16,
-                      tooltip: 'مراسلة عبر واتساب',
+                      tooltip: _l10n.hrDetailWhatsApp,
                       onPressed: () => _openWhatsApp(widget.delegate.phoneNumber),
                     ),
                   ],
@@ -1849,7 +1888,9 @@ class _HRDelegateAttendanceDetailScreenState
                     borderRadius: BorderRadius.circular(HrRadius.chip),
                   ),
                   child: Text(
-                    widget.delegate.role == UserRole.delegate ? 'مندوب / مروج' : 'مشرف',
+                    widget.delegate.role == UserRole.delegate
+                        ? _l10n.hrDetailRoleDelegatePromoter
+                        : _l10n.supervisor,
                     style: HrFont.labelSmallOf(context)?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colorScheme.onPrimaryContainer,
@@ -1880,7 +1921,7 @@ class _HRDelegateAttendanceDetailScreenState
 
   // --- 2. Month Selector Navigation Bar ---
   Widget _buildMonthSelectorBar(ColorScheme colorScheme, bool isWide) {
-    final monthDisplay = DateFormat('MMMM yyyy', 'ar').format(_selectedMonth);
+    final monthDisplay = DateFormat('MMMM yyyy', _lang).format(_selectedMonth);
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: isWide ? 16 : 8, vertical: isWide ? 10 : 6),
@@ -1907,11 +1948,11 @@ class _HRDelegateAttendanceDetailScreenState
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
               ),
               icon: const Icon(Icons.chevron_right_rounded, size: 18, textDirection: TextDirection.ltr),
-              label: const Text('الشهر السابق'),
+              label: Text(_l10n.previousMonth),
             )
           else
             IconButton.filledTonal(
-              tooltip: 'الشهر السابق',
+              tooltip: _l10n.previousMonth,
               onPressed: _goToPreviousMonth,
               icon: const Icon(Icons.chevron_right_rounded, textDirection: TextDirection.ltr),
             ),
@@ -1946,12 +1987,12 @@ class _HRDelegateAttendanceDetailScreenState
                     ActionChip(
                       visualDensity: VisualDensity.compact,
                       avatar: const Icon(Icons.today_rounded, size: 16),
-                      label: Text('الشهر الحالي', style: HrFont.labelSmallOf(context)?.copyWith()),
+                      label: Text(_l10n.currentMonth, style: HrFont.labelSmallOf(context)?.copyWith()),
                       onPressed: _goToCurrentMonth,
                     )
                   else
                     IconButton(
-                      tooltip: 'الشهر الحالي',
+                      tooltip: _l10n.currentMonth,
                       visualDensity: VisualDensity.compact,
                       color: colorScheme.primary,
                       onPressed: _goToCurrentMonth,
@@ -1970,12 +2011,12 @@ class _HRDelegateAttendanceDetailScreenState
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
               ),
-              label: const Text('الشهر التالي'),
+              label: Text(_l10n.nextMonth),
               icon: const Icon(Icons.chevron_left_rounded, size: 18, textDirection: TextDirection.ltr),
             )
           else
             IconButton.filledTonal(
-              tooltip: 'الشهر التالي',
+              tooltip: _l10n.nextMonth,
               onPressed: _goToNextMonth,
               icon: const Icon(Icons.chevron_left_rounded, textDirection: TextDirection.ltr),
             ),
@@ -1986,39 +2027,40 @@ class _HRDelegateAttendanceDetailScreenState
 
   // --- 3. Monthly Analytics KPI Cards (No horizontal scroll, 2x2 responsive grid on mobile) ---
   Widget _buildMonthlyKpiCards(ColorScheme colorScheme, bool isWide) {
+    final l10n = _l10n;
     final kpis = [
       _KpiItem(
-        title: 'أيام الحضور',
-        value: '$_uniquePresentDaysCount يوم',
-        subtitle: 'خلال هذا الشهر',
+        title: l10n.hrDetailKpiPresentDays,
+        value: l10n.hrDetailDaysCount(_uniquePresentDaysCount),
+        subtitle: l10n.hrDetailKpiThisMonth,
         icon: Icons.how_to_reg_rounded,
         color: HrStatusColors.of(context).success,
       ),
       _KpiItem(
-        title: 'مرات الانصراف',
-        value: '$_completedCheckOutsCount مرة',
-        subtitle: 'جلسات مكتملة',
+        title: l10n.hrDetailKpiCheckOuts,
+        value: l10n.hrDetailTimesCount(_completedCheckOutsCount),
+        subtitle: l10n.hrDetailKpiCompletedSessions,
         icon: Icons.logout_rounded,
         color: HrStatusColors.of(context).info,
       ),
       _KpiItem(
-        title: 'إجمالي الساعات',
-        value: _formattedTotalWorkedHours,
-        subtitle: 'وقت العمل الفعلي',
+        title: l10n.hrDetailKpiTotalHours,
+        value: _formattedTotalWorkedHoursShort,
+        subtitle: l10n.hrDetailKpiActualWork,
         icon: Icons.access_time_filled_rounded,
         color: colorScheme.primary,
       ),
       _KpiItem(
-        title: 'متوسط الساعات',
-        value: _formattedAverageDailyHours,
-        subtitle: 'لكل يوم عمل',
+        title: l10n.hrDetailKpiAvgHours,
+        value: l10n.hrDetailAvgPerDayShort(_averageDailyHoursValue),
+        subtitle: l10n.hrDetailKpiPerWorkDay,
         icon: Icons.speed_rounded,
         color: Theme.of(context).colorScheme.tertiary,
       ),
       _KpiItem(
-        title: 'الفروع المزارة',
-        value: '${_branchesInCurrentMonth.length} فرع',
-        subtitle: _branchesInCurrentMonth.isEmpty ? 'لا فروع' : _branchesInCurrentMonth.take(2).map((b) => BranchDisplayCache.instance.displayName(b)).join(', '),
+        title: l10n.hrDetailKpiVisitedBranches,
+        value: l10n.hrDetailBranchesCount(_branchesInCurrentMonth.length),
+        subtitle: _branchesInCurrentMonth.isEmpty ? l10n.hrDetailNoBranches : _branchesInCurrentMonth.take(2).map((b) => BranchDisplayCache.instance.displayName(b)).join(', '),
         icon: Icons.store_rounded,
         color: Theme.of(context).colorScheme.primary,
       ),
@@ -2047,7 +2089,7 @@ class _HRDelegateAttendanceDetailScreenState
                 collapsedShape: const Border(),
                 leading: Icon(Icons.storefront_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                 title: Text(
-                  'الفروع المزارة (${_branchesInCurrentMonth.length})',
+                  l10n.hrDetailVisitedBranchesCount(_branchesInCurrentMonth.length),
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onSurface),
                 ),
                 children: [
@@ -2113,13 +2155,6 @@ class _HRDelegateAttendanceDetailScreenState
     );
   }
 
-  /// Shortens the existing value strings for the compact row (display only).
-  String _compactKpiValue(String v) => v
-      .replaceAll(' ساعة و ', 'س ')
-      .replaceAll(' دقيقة', 'د')
-      .replaceAll(' ساعة/يوم', ' س/يوم')
-      .replaceAll(' ساعة', 'س');
-
   Widget _buildCompactStatsRow(List<_KpiItem> items, ColorScheme colorScheme) {
     final textTheme = Theme.of(context).textTheme;
     return Card.outlined(
@@ -2149,7 +2184,7 @@ class _HRDelegateAttendanceDetailScreenState
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                _compactKpiValue(items[i].value),
+                                items[i].value,
                                 maxLines: 1,
                                 style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.onSurface),
                               ),
@@ -2215,7 +2250,7 @@ class _HRDelegateAttendanceDetailScreenState
   Widget _buildBranchFilterControl(List<String> branches, ColorScheme colorScheme) {
     final selectedBranch = branches.contains(_selectedBranchFilter) ? _selectedBranchFilter : 'all';
     final label = selectedBranch == 'all'
-        ? 'جميع الفروع (${_branchesInCurrentMonth.length})'
+        ? _l10n.hrDetailAllBranchesCount(_branchesInCurrentMonth.length)
         : BranchDisplayCache.instance.displayName(selectedBranch);
 
     return Container(
@@ -2229,7 +2264,7 @@ class _HRDelegateAttendanceDetailScreenState
         ),
       ),
       child: PopupMenuButton<String>(
-        tooltip: 'تصفية حسب الفرع',
+        tooltip: _l10n.filterByBranch,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
         initialValue: selectedBranch,
         onSelected: (val) {
@@ -2249,7 +2284,7 @@ class _HRDelegateAttendanceDetailScreenState
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    b == 'all' ? 'جميع الفروع (${_branchesInCurrentMonth.length})' : BranchDisplayCache.instance.displayName(b),
+                    b == 'all' ? _l10n.hrDetailAllBranchesCount(_branchesInCurrentMonth.length) : BranchDisplayCache.instance.displayName(b),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                       color: isSelected ? colorScheme.primary : colorScheme.onSurface,
@@ -2298,9 +2333,9 @@ class _HRDelegateAttendanceDetailScreenState
     // Red only for truly unfinished sessions (present-now is not an error).
     final hasAlert = base.any(_isIncompleteSession);
     final options = <(String, String, int)>[
-      ('all', 'الكل', base.length),
-      ('completed', 'مكتمل', completed),
-      ('incomplete', 'غير مكتمل', base.length - completed),
+      ('all', _l10n.all, base.length),
+      ('completed', _l10n.hrDetailStatusCompleted, completed),
+      ('incomplete', _l10n.hrDetailStatusIncomplete, base.length - completed),
     ];
     // Wrap, not Row: on a 360 px phone with a wide fallback font the three
     // chips do not fit on one line (TAS-187). In the wide layout the parent
@@ -2356,7 +2391,7 @@ class _HRDelegateAttendanceDetailScreenState
               Icon(Icons.event_busy_rounded, size: 56, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
               const SizedBox(height: 16),
               Text(
-                'لا توجد سجلات حضور مسجلة لهذا المندوب في شهر ${DateFormat('MMMM yyyy', 'ar').format(_selectedMonth)}',
+                _l10n.hrDetailNoRecordsForMonth(DateFormat('MMMM yyyy', _lang).format(_selectedMonth)),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: colorScheme.onSurfaceVariant,
@@ -2365,7 +2400,7 @@ class _HRDelegateAttendanceDetailScreenState
               ),
               const SizedBox(height: 8),
               Text(
-                'يمكنك التنقل للأشهر السابقة أو التالية باستخدام أزرار التنقل أعلاه.',
+                _l10n.hrDetailNoRecordsHint,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                 ),
@@ -2415,9 +2450,10 @@ class _HRDelegateAttendanceDetailScreenState
 
   Widget _buildAttendanceDayCard(DelegateAttendanceSession s, ColorScheme colorScheme) {
     final dateStr = DateFormat('yyyy/MM/dd', 'en').format(s.checkInTime);
-    final dayStr = DateFormat('EEEE', 'ar').format(s.checkInTime);
-    final inTimeStr = DateFormat('hh:mm a', 'ar').format(s.checkInTime);
-    final outTimeStr = s.checkOutTime != null ? DateFormat('hh:mm a', 'ar').format(s.checkOutTime!) : '-';
+    final l10n = _l10n;
+    final dayStr = DateFormat('EEEE', _lang).format(s.checkInTime);
+    final inTimeStr = DateFormat('hh:mm a', _lang).format(s.checkInTime);
+    final outTimeStr = s.checkOutTime != null ? DateFormat('hh:mm a', _lang).format(s.checkOutTime!) : '-';
     final outColor = s.isAutoCheckOut
         ? Theme.of(context).colorScheme.onSecondaryContainer
         : (s.checkOutTime != null ? HrStatusColors.of(context).info : colorScheme.onSurfaceVariant);
@@ -2474,15 +2510,23 @@ class _HRDelegateAttendanceDetailScreenState
                 children: [
                   Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.primary),
                   const SizedBox(width: 8),
-                  Text(dayStr, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,)),
-                  const SizedBox(width: 8),
-                  Text(dateStr, style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant)),
-                  const Spacer(),
+                  // TAS-678: on a 360 px phone with a wider font the date
+                  // moves under the weekday instead of overflowing the row.
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(dayStr, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,)),
+                        Text(dateStr, style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
                   TashilIconButton.filled(
                     icon: Icons.edit_calendar_rounded,
                     size: 32,
                     iconSize: 16,
-                    tooltip: 'تعديل توقيت الجلسة',
+                    tooltip: _l10n.hrDetailEditSessionTime,
                     onPressed: () => _showEditAttendanceDialog(s),
                   ),
                   const SizedBox(width: 4),
@@ -2490,7 +2534,7 @@ class _HRDelegateAttendanceDetailScreenState
                     icon: Icons.info_outline_rounded,
                     size: 32,
                     iconSize: 16,
-                    tooltip: 'عرض تفاصيل الجلسة',
+                    tooltip: _l10n.hrDetailViewSessionDetails,
                     onPressed: () => _showSessionDetailsDialog(s),
                   ),
                 ],
@@ -2554,19 +2598,19 @@ class _HRDelegateAttendanceDetailScreenState
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    metric(Icons.login_rounded, HrStatusColors.of(context).success, 'الحضور', inTimeStr, HrStatusColors.of(context).success),
+                    metric(Icons.login_rounded, HrStatusColors.of(context).success, l10n.hrDetailCheckInWord, inTimeStr, HrStatusColors.of(context).success),
                     metric(
                       s.isAutoCheckOut ? Icons.auto_mode_rounded : Icons.logout_rounded,
                       outIconColor,
-                      s.isAutoCheckOut ? 'الانصراف (تلقائي)' : 'الانصراف',
+                      s.isAutoCheckOut ? l10n.hrDetailCheckOutAuto : l10n.hrDetailCheckOutWord,
                       outTimeStr,
                       outColor,
                     ),
                     metric(
                       Icons.schedule_rounded,
                       colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                      'مدة العمل',
-                      s.formattedDuration,
+                      l10n.hrDetailWorkDuration,
+                      s.formattedDurationOf(l10n),
                       colorScheme.onSurface,
                     ),
                   ],
@@ -2607,13 +2651,13 @@ class _HRDelegateAttendanceDetailScreenState
                   color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                   child: Row(
                     children: [
-                      _buildHeaderCell('التاريخ واليوم', flex: _colFlexDate),
-                      _buildHeaderCell('الفرع', flex: _colFlexBranch),
-                      _buildHeaderCell('تسجيل الحضور', flex: _colFlexInTime),
-                      _buildHeaderCell('تسجيل الانصراف', flex: _colFlexOutTime),
-                      _buildHeaderCell('مدة العمل', flex: _colFlexDuration),
-                      _buildHeaderCell('الحالة', flex: _colFlexStatus),
-                      _buildHeaderCell('الإجراءات', flex: _colFlexActions, alignment: AlignmentDirectional.center),
+                      _buildHeaderCell(_l10n.hrDetailColDateDay, flex: _colFlexDate),
+                      _buildHeaderCell(_l10n.attBranchLabel, flex: _colFlexBranch),
+                      _buildHeaderCell(_l10n.checkIn2, flex: _colFlexInTime),
+                      _buildHeaderCell(_l10n.checkOut2, flex: _colFlexOutTime),
+                      _buildHeaderCell(_l10n.hrDetailWorkDuration, flex: _colFlexDuration),
+                      _buildHeaderCell(_l10n.hrDetailColStatus, flex: _colFlexStatus),
+                      _buildHeaderCell(_l10n.hrDetailColActions, flex: _colFlexActions, alignment: AlignmentDirectional.center),
                     ],
                   ),
                 ),
@@ -2632,10 +2676,10 @@ class _HRDelegateAttendanceDetailScreenState
                     final s = sessions[index];
                     final isEven = index % 2 == 0;
                     final dateStr = DateFormat('yyyy/MM/dd', 'en').format(s.checkInTime);
-                    final dayStr = DateFormat('EEEE', 'ar').format(s.checkInTime);
-                    final inTimeStr = DateFormat('hh:mm a', 'ar').format(s.checkInTime);
+                    final dayStr = DateFormat('EEEE', _lang).format(s.checkInTime);
+                    final inTimeStr = DateFormat('hh:mm a', _lang).format(s.checkInTime);
                     final outTimeStr = s.checkOutTime != null
-                        ? DateFormat('hh:mm a', 'ar').format(s.checkOutTime!)
+                        ? DateFormat('hh:mm a', _lang).format(s.checkOutTime!)
                         : '-';
 
                     final bool isAlert = _isIncompleteSession(s);
@@ -2786,7 +2830,7 @@ class _HRDelegateAttendanceDetailScreenState
                                         ),
                                         if (s.isAutoCheckOut)
                                           Tooltip(
-                                            message: 'تم إغلاق الانصراف تلقائياً بعد مرور 11.5 ساعة على بداية الوردية لعدم تسجيل الانصراف يدوياً',
+                                            message: _l10n.hrDetailAutoClosedTooltip,
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
                                               decoration: BoxDecoration(
@@ -2795,7 +2839,7 @@ class _HRDelegateAttendanceDetailScreenState
                                                 border: Border.all(color: Theme.of(context).colorScheme.secondaryContainer),
                                               ),
                                               child: Text(
-                                                'تلقائي (11.5 س)',
+                                                _l10n.hrDetailAutoBadge,
                                                 style: HrFont.labelSmallOf(context)?.copyWith(
                                                   fontWeight: FontWeight.bold,
                                                   color: Theme.of(context).colorScheme.onSecondaryContainer,
@@ -2827,7 +2871,7 @@ class _HRDelegateAttendanceDetailScreenState
                                         const SizedBox(width: 6),
                                         Flexible(
                                           child: Text(
-                                            s.formattedDuration,
+                                            s.formattedDurationOf(_l10n),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -2892,7 +2936,7 @@ class _HRDelegateAttendanceDetailScreenState
                                         icon: Icons.edit_calendar_rounded,
                                         size: 32,
                                         iconSize: 16,
-                                        tooltip: 'تعديل توقيت الجلسة',
+                                        tooltip: _l10n.hrDetailEditSessionTime,
                                         onPressed: () => _showEditAttendanceDialog(s),
                                       ),
                                       const SizedBox(width: 4),
@@ -2900,7 +2944,7 @@ class _HRDelegateAttendanceDetailScreenState
                                         icon: Icons.info_outline_rounded,
                                         size: 32,
                                         iconSize: 16,
-                                        tooltip: 'عرض تفاصيل الجلسة',
+                                        tooltip: _l10n.hrDetailViewSessionDetails,
                                         onPressed: () => _showSessionDetailsDialog(s),
                                       ),
                                     ],
@@ -2978,53 +3022,53 @@ class _HRDelegateAttendanceDetailScreenState
       borderColor = status.warning.withValues(alpha: 0.5);
       textColor = status.onWarningContainer;
       icon = Icons.schedule_rounded;
-      label = 'انصراف غير مسجل (صفر ساعات)';
+      label = _l10n.hrDetailStatusMissingZero;
     } else if (isWeb && s.isAutoCheckOut) {
       // Web, approved status colors: auto check-out = warning.
       bgColor = status.warningContainer;
       borderColor = status.warning.withValues(alpha: 0.5);
       textColor = status.onWarningContainer;
       icon = Icons.auto_mode_rounded;
-      label = 'مكتمل (تلقائي)';
+      label = _l10n.hrDetailStatusCompletedAuto;
     } else if (isWeb && isCompleted) {
       // Web, approved status colors: normal check-out = info.
       bgColor = status.infoContainer;
       borderColor = status.info.withValues(alpha: 0.5);
       textColor = status.onInfoContainer;
       icon = Icons.check_circle_rounded;
-      label = 'مكتمل الانصراف';
+      label = _l10n.hrDetailStatusCheckedOut;
     } else if (isWeb && isOngoing) {
       // Web, approved status colors: present = success.
       bgColor = status.successContainer;
       borderColor = status.success.withValues(alpha: 0.5);
       textColor = status.onSuccessContainer;
       icon = Icons.timelapse_rounded;
-      label = 'حاضر الآن';
+      label = _l10n.hrDetailStatusPresentNow;
     } else if (s.isAutoCheckOut) {
       // Closed by the system: counted as complete, shown neutral (not an error).
       bgColor = colorScheme.secondaryContainer;
       borderColor = colorScheme.outlineVariant;
       textColor = colorScheme.onSecondaryContainer;
       icon = Icons.auto_mode_rounded;
-      label = 'مكتمل (تلقائي)';
+      label = _l10n.hrDetailStatusCompletedAuto;
     } else if (isCompleted) {
       bgColor = HrStatusColors.of(context).successContainer;
       borderColor = HrStatusColors.of(context).successContainer;
       textColor = HrStatusColors.of(context).success;
       icon = Icons.check_circle_rounded;
-      label = 'مكتمل الانصراف';
+      label = _l10n.hrDetailStatusCheckedOut;
     } else if (isOngoing) {
       bgColor = colorScheme.primaryContainer;
       borderColor = colorScheme.primary.withValues(alpha: 0.4);
       textColor = colorScheme.onPrimaryContainer;
       icon = Icons.timelapse_rounded;
-      label = 'حاضر الآن';
+      label = _l10n.hrDetailStatusPresentNow;
     } else {
       bgColor = colorScheme.errorContainer;
       borderColor = colorScheme.error.withValues(alpha: 0.5);
       textColor = colorScheme.onErrorContainer;
       icon = Icons.warning_amber_rounded;
-      label = 'غير مكتمل - لم يسجل انصراف';
+      label = _l10n.hrDetailStatusIncompleteNoCheckOut;
     }
 
     final badgeWidget = Tooltip(
@@ -3098,7 +3142,7 @@ class _HRDelegateAttendanceDetailScreenState
               const SizedBox(width: 3),
               Flexible(
                 child: Text(
-                  'مُعدّل إدارياً',
+                  _l10n.hrDetailAdjustedByAdmin,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: HrFont.labelSmallOf(context)?.copyWith(
@@ -3200,8 +3244,33 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
   String _formatTime(TimeOfDay t) {
     final h = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
     final m = t.minute.toString().padLeft(2, '0');
-    final period = t.period == DayPeriod.am ? 'ص' : 'م';
+    final period = t.period == DayPeriod.am ? _l10n.hrDetailAm : _l10n.hrDetailPm;
     return '$h:$m $period';
+  }
+
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
+  /// The reason in the app language. The stored value stays the Arabic
+  /// text of [_adjustmentReasons] (audit log, notification, filters).
+  String _reasonLabel(String reason) {
+    final l10n = _l10n;
+    switch (_adjustmentReasons.indexOf(reason)) {
+      case 0:
+        return l10n.hrDetailReasonForgot;
+      case 1:
+        return l10n.hrDetailReasonPhone;
+      case 2:
+        return l10n.hrDetailReasonTech;
+      case 3:
+        return l10n.hrDetailReasonDirective;
+      case 4:
+        return l10n.hrDetailReasonPriorPermission;
+      case 5:
+        return l10n.hrDetailReasonCorrection;
+      case 6:
+        return l10n.hrDetailReasonOther;
+    }
+    return reason;
   }
 
   IconData _getReasonIcon(String reason) {
@@ -3242,14 +3311,14 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
 
     if (!checkInChanged && !checkOutChanged) {
       setState(() {
-        _localValidationError = 'لم تقم بتغيير وقت الحضور أو الانصراف.';
+        _localValidationError = _l10n.hrDetailNoTimeChange;
       });
       return;
     }
 
     if (_selectedReason.startsWith('أخرى') && _notesController.text.trim().isEmpty) {
       setState(() {
-        _localValidationError = 'يرجى كتابة الملاحظات الإدارية عند اختيار سبب أخرى.';
+        _localValidationError = _l10n.hrDetailNotesRequiredForOther;
       });
       return;
     }
@@ -3274,7 +3343,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _localValidationError = 'حدث خطأ أثناء حفظ التعديل: $e';
+          _localValidationError = _l10n.hrDetailSaveError('$e');
         });
       }
     }
@@ -3283,7 +3352,12 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final dateStr = DateFormat('EEEE، d MMMM yyyy', 'ar').format(widget.session.checkInTime);
+    final l10n = _l10n;
+    final lang = Localizations.localeOf(context).languageCode;
+    final dateStr = DateFormat(
+      lang == 'ar' ? 'EEEE، d MMMM yyyy' : 'EEEE, d MMMM yyyy',
+      lang,
+    ).format(widget.session.checkInTime);
     final mediaQuery = MediaQuery.of(context);
 
     final newInDateTime = DateTime(
@@ -3323,11 +3397,13 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
         final absMins = diffMins.abs();
         final h = absMins ~/ 60;
         final m = absMins % 60;
-        final formattedDiff = h > 0 ? '$h س ${m > 0 ? "و $m د" : ""}' : '$m دقيقة';
+        final formattedDiff = h > 0
+            ? (m > 0 ? l10n.hrDetailDurationHm(h, m) : l10n.hrDetailDiffHours(h))
+            : l10n.hrDetailDurationMinutes(m);
         durationDiffText = '${isPositive ? "+" : "-"}$formattedDiff';
         durationDiffColor = isPositive ? HrStatusColors.of(context).success : HrStatusColors.of(context).danger;
       } else {
-        durationDiffText = 'بدون تغيير في المدة';
+        durationDiffText = l10n.hrDetailNoDurationChange;
         durationDiffColor = colorScheme.onSurfaceVariant;
       }
     }
@@ -3372,7 +3448,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'تعديل توقيت جلسة الحضور',
+                      l10n.hrDetailEditDialogTitle,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold),
                     ),
                     Text(
@@ -3384,7 +3460,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
               ),
               IconButton(
                 icon: const Icon(Icons.close_rounded),
-                tooltip: 'إغلاق',
+                tooltip: l10n.closeAction,
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -3414,7 +3490,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                       Expanded(
                         child: BranchNameLabel(
                           branchName: widget.session.branchName,
-                          prefix: 'الفرع: ',
+                          prefix: l10n.hrDetailBranchPrefix,
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -3443,7 +3519,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                               Icon(Icons.schedule_rounded, size: 18, color: colorScheme.primary),
                               const SizedBox(width: 6),
                               Text(
-                                'ضبط الأوقات',
+                                l10n.hrDetailSetTimes,
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,),
                               ),
                             ],
@@ -3452,7 +3528,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                _hasCheckOut ? 'تسجيل الانصراف' : 'بدون انصراف',
+                                _hasCheckOut ? l10n.checkOut2 : l10n.hrDetailWithoutCheckOut,
                                 style: HrFont.labelSmallOf(context)?.copyWith(
                                   fontWeight: FontWeight.w600,
                                   color: _hasCheckOut
@@ -3528,7 +3604,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
-                                              'وقت الحضور',
+                                              l10n.hrDetailCheckInTime,
                                               style: HrFont.labelSmallOf(context)?.copyWith(
                                                 fontWeight: FontWeight.bold,
                                                 color: HrStatusColors.of(context).success,
@@ -3570,7 +3646,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          'انقر للتعديل',
+                                          l10n.hrDetailTapToEdit,
                                           style: HrFont.labelSmallOf(context)?.copyWith(
                                             color: HrStatusColors.of(context).success.withValues(alpha: 0.8),
                                           ),
@@ -3627,7 +3703,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
-                                              'وقت الانصراف',
+                                              l10n.hrDetailCheckOutTime,
                                               style: HrFont.labelSmallOf(context)?.copyWith(
                                                 fontWeight: FontWeight.bold,
                                                 color: _hasCheckOut
@@ -3672,7 +3748,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                               Text(
                                                 _hasCheckOut
                                                     ? _formatTime(_selectedCheckOutTime)
-                                                    : 'غير مسجل',
+                                                    : l10n.hrDetailNotRecorded,
                                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                                   fontWeight: FontWeight.bold,
                                                   color: _hasCheckOut
@@ -3685,7 +3761,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          _hasCheckOut ? 'انقر للتعديل' : 'تفعيل من المفتاح',
+                                          _hasCheckOut ? l10n.hrDetailTapToEdit : l10n.hrDetailEnableFromSwitch,
                                           style: HrFont.labelSmallOf(context)?.copyWith(
                                             color: _hasCheckOut
                                                 ? HrStatusColors.of(context).info
@@ -3721,7 +3797,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'تنبيه: وقت الانصراف يجب أن يكون بعد وقت الحضور!',
+                            l10n.hrDetailCheckOutBeforeCheckIn,
                             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                               color: HrStatusColors.of(context).danger,
                               fontWeight: FontWeight.bold,
@@ -3751,13 +3827,13 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                               Row(
                                 children: [
                                   Text(
-                                    'المدة الجديدة: ',
+                                    l10n.hrDetailNewDuration,
                                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                       color: colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                   Text(
-                                    '${newDuration.inHours} س و ${newDuration.inMinutes.remainder(60)} د',
+                                    l10n.hrDetailDurationHm(newDuration.inHours, newDuration.inMinutes.remainder(60)),
                                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                       fontWeight: FontWeight.bold,
                                       color: colorScheme.primary,
@@ -3767,7 +3843,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                               ),
                               if (durationDiffText != null)
                                 Text(
-                                  'الفارق عن السابق: $durationDiffText (سابقاً: ${widget.session.formattedDuration})',
+                                  l10n.hrDetailDiffFromPrevious(durationDiffText, widget.session.formattedDurationOf(l10n)),
                                   style: HrFont.labelSmallOf(context)?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: durationDiffColor,
@@ -3783,7 +3859,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
 
                 // Reason Dropdown (Material 3 Animated Popup Menu)
                 Text(
-                  'سبب التعديل الإداري (إلزامي للتدقيق):',
+                  l10n.hrDetailReasonLabel,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
@@ -3797,7 +3873,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                     ),
                   ),
                   child: PopupMenuButton<String>(
-                    tooltip: 'تحديد سبب التعديل',
+                    tooltip: l10n.hrDetailSelectReason,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
                     elevation: 4,
                     color: colorScheme.surfaceContainerHigh,
@@ -3824,7 +3900,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                r,
+                                _reasonLabel(r),
                                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                                   color: isSelected ? colorScheme.primary : colorScheme.onSurface,
@@ -3847,7 +3923,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              _selectedReason,
+                              _reasonLabel(_selectedReason),
                               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: colorScheme.onSurface,
@@ -3869,7 +3945,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
 
                 // Additional Notes (Optional)
                 Text(
-                  'ملاحظات إضافية (اختياري):',
+                  l10n.hrDetailNotesLabel,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
@@ -3878,7 +3954,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                   enabled: !_isSaving,
                   maxLines: 2,
                   decoration: InputDecoration(
-                    hintText: 'أدخل أي تفاصيل إدارية توضيحية لتسجيلها في ملف التدقيق...',
+                    hintText: l10n.hrDetailNotesHint,
                     hintStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                     ),
@@ -3948,7 +4024,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                             Icon(Icons.close_rounded, size: 18, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
                             Text(
-                              'إلغاء',
+                              l10n.cancel,
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.onSurfaceVariant,
@@ -4000,7 +4076,7 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
                               ),
                             const SizedBox(width: 6),
                             Text(
-                              _isSaving ? 'جارٍ الحفظ...' : 'حفظ التعديل',
+                              _isSaving ? l10n.hrDetailSaving : l10n.hrDetailSaveEdit,
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: canSave
@@ -4091,13 +4167,18 @@ class _SessionDetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final dateStr = DateFormat('EEEE، d MMMM yyyy', 'ar').format(session.checkInTime);
-    final inTimeStr = DateFormat('hh:mm:ss a', 'ar').format(session.checkInTime);
+    final l10n = AppLocalizations.of(context)!;
+    final lang = Localizations.localeOf(context).languageCode;
+    final dateStr = DateFormat(
+      lang == 'ar' ? 'EEEE، d MMMM yyyy' : 'EEEE, d MMMM yyyy',
+      lang,
+    ).format(session.checkInTime);
+    final inTimeStr = DateFormat('hh:mm:ss a', lang).format(session.checkInTime);
     final outTimeStr = session.checkOutTime != null
         ? (session.isAutoCheckOut
-            ? '${DateFormat('hh:mm:ss a', 'ar').format(session.checkOutTime!)} (إغلاق تلقائي)'
-            : DateFormat('hh:mm:ss a', 'ar').format(session.checkOutTime!))
-        : 'لم يتم تسجيل انصراف';
+            ? l10n.hrDetailAutoClosedSuffix(DateFormat('hh:mm:ss a', lang).format(session.checkOutTime!))
+            : DateFormat('hh:mm:ss a', lang).format(session.checkOutTime!))
+        : l10n.hrDetailNoCheckOutRecorded;
 
     final mediaQuery = MediaQuery.of(context);
 
@@ -4136,7 +4217,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'تفاصيل جلسة الحضور',
+                      l10n.hrDetailSessionDetailsTitle,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold),
                     ),
                     Text(
@@ -4148,7 +4229,7 @@ class _SessionDetailsSheet extends StatelessWidget {
               ),
               IconButton(
                 icon: const Icon(Icons.close_rounded),
-                tooltip: 'إغلاق',
+                tooltip: l10n.closeAction,
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -4181,7 +4262,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                             Icon(Icons.auto_mode_rounded, size: 18, color: Theme.of(context).colorScheme.onSecondaryContainer),
                             const SizedBox(width: 8),
                             Text(
-                              'تم إغلاق الانصراف تلقائياً (نظام الـ 11.5 ساعة)',
+                              l10n.hrDetailAutoClosedTitle,
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: Theme.of(context).colorScheme.onSecondaryContainer,
@@ -4192,7 +4273,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           session.autoCheckOutReason ??
-                              'تم إغلاق الجلسة تلقائياً لاكتمال مدة الوردية (11.5 ساعة) دون تسجيل انصراف يدوي من المندوب.',
+                              l10n.hrDetailAutoClosedBody,
                           style: Theme.of(context).textTheme.labelMedium?.copyWith( color: Theme.of(context).colorScheme.onSecondaryContainer),
                         ),
                       ],
@@ -4217,7 +4298,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                             Icon(Icons.edit_note_rounded, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             const SizedBox(width: 8),
                             Text(
-                              'تم تعديل هذه الجلسة إدارياً',
+                              l10n.hrDetailAdjustedTitle,
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -4227,29 +4308,29 @@ class _SessionDetailsSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'المسؤول: ${session.lastAdjustedBy ?? "إدارة الموارد البشرية"}',
+                          l10n.hrDetailAdjustedBy(session.lastAdjustedBy ?? l10n.hrDetailHrManagement),
                           style: Theme.of(context).textTheme.labelMedium?.copyWith( color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         if (session.adjustmentReason != null && session.adjustmentReason!.isNotEmpty)
                           Text(
-                            'السبب: ${session.adjustmentReason}',
+                            l10n.hrDetailAdjustReason(session.adjustmentReason!),
                             style: Theme.of(context).textTheme.labelMedium?.copyWith( color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         if (session.lastAdjustedAt != null)
                           Text(
-                            'تاريخ التعديل: ${DateFormat('yyyy/MM/dd hh:mm a', 'ar').format(session.lastAdjustedAt!)}',
+                            l10n.hrDetailAdjustDate(DateFormat('yyyy/MM/dd hh:mm a', lang).format(session.lastAdjustedAt!)),
                             style: HrFont.labelSmallOf(context)?.copyWith( color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                       ],
                     ),
                   ),
                 ],
-                _buildDetailRow(context, Icons.store_rounded, 'الفرع', BranchDisplayCache.instance.displayName(session.branchName)),
+                _buildDetailRow(context, Icons.store_rounded, l10n.attBranchLabel, BranchDisplayCache.instance.displayName(session.branchName)),
                 const Divider(height: 16),
                 _buildDetailRow(
                   context,
                   Icons.login_rounded,
-                  'وقت الحضور الدقيق',
+                  l10n.hrDetailExactCheckInTime,
                   inTimeStr,
                   valueColor: HrStatusColors.of(context).success,
                 ),
@@ -4257,16 +4338,16 @@ class _SessionDetailsSheet extends StatelessWidget {
                   _buildDetailRow(
                     context,
                     Icons.location_on_outlined,
-                    'إحداثيات الحضور',
+                    l10n.hrDetailCheckInCoords,
                     '${session.latitude!.toStringAsFixed(6)}, ${session.longitude!.toStringAsFixed(6)}',
                   ),
                 if (session.deviceInfo != null)
-                  _buildDetailRow(context, Icons.smartphone_rounded, 'جهاز الحضور', session.deviceInfo!),
+                  _buildDetailRow(context, Icons.smartphone_rounded, l10n.hrDetailCheckInDevice, session.deviceInfo!),
                 const Divider(height: 16),
                 _buildDetailRow(
                   context,
                   Icons.logout_rounded,
-                  'وقت الانصراف الدقيق',
+                  l10n.hrDetailExactCheckOutTime,
                   outTimeStr,
                   valueColor: session.checkOutTime != null ? HrStatusColors.of(context).info : colorScheme.error,
                 ),
@@ -4274,25 +4355,28 @@ class _SessionDetailsSheet extends StatelessWidget {
                   _buildDetailRow(
                     context,
                     Icons.location_on_outlined,
-                    'إحداثيات الانصراف',
+                    l10n.hrDetailCheckOutCoords,
                     '${session.checkOutLatitude!.toStringAsFixed(6)}, ${session.checkOutLongitude!.toStringAsFixed(6)}',
                   ),
                 if (session.checkOutDeviceInfo != null)
-                  _buildDetailRow(context, Icons.smartphone_rounded, 'جهاز الانصراف', session.checkOutDeviceInfo!),
+                  _buildDetailRow(context, Icons.smartphone_rounded, l10n.hrDetailCheckOutDevice, session.checkOutDeviceInfo!),
                 const Divider(height: 16),
                 _buildDetailRow(
                   context,
                   Icons.timer_outlined,
-                  'إجمالي مدة العمل',
-                  session.formattedDuration,
+                  l10n.hrDetailTotalWorkDuration,
+                  session.formattedDurationOf(l10n),
                   valueColor: colorScheme.primary,
                 ),
                 if (session.distanceMeters != null)
                   _buildDetailRow(
                     context,
                     Icons.radar_rounded,
-                    'المسافة من الفرع',
-                    '${session.distanceMeters!.round()} متر (${session.isInsideGeofence == true ? 'داخل النطاق الجغرافي' : 'خارج النطاق الجغرافي'})',
+                    l10n.hrDetailDistanceFromBranch,
+                    l10n.hrDetailDistanceMetersValue(
+                      session.distanceMeters!.round(),
+                      session.isInsideGeofence == true ? l10n.hrDetailInsideGeofence : l10n.hrDetailOutsideGeofence,
+                    ),
                     valueColor: session.isInsideGeofence == true ? HrStatusColors.of(context).success : HrStatusColors.of(context).danger,
                   ),
               ],
@@ -4330,7 +4414,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                             Icon(Icons.close_rounded, size: 18, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
                             Text(
-                              'إغلاق',
+                              l10n.closeAction,
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.onSurfaceVariant,
@@ -4367,7 +4451,7 @@ class _SessionDetailsSheet extends StatelessWidget {
                             Icon(Icons.edit_calendar_rounded, size: 18, color: colorScheme.onPrimary),
                             const SizedBox(width: 6),
                             Text(
-                              'تعديل التوقيت',
+                              l10n.hrDetailEditTime,
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.onPrimary,

@@ -34,12 +34,11 @@ class HrWebAccountButton extends StatelessWidget {
     this.onOpenProfile,
   });
 
+  /// The person's name, or '' when the profile has none.
   String get _name {
     final full = delegate.fullName.trim();
     if (full.isNotEmpty) return full;
-    final first = delegate.firstName.trim();
-    if (first.isNotEmpty) return first;
-    return 'مستخدم';
+    return delegate.firstName.trim();
   }
 
   @override
@@ -47,7 +46,8 @@ class HrWebAccountButton extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isLight = cs.brightness == Brightness.light;
     final l10n = AppLocalizations.of(context)!;
-    final name = _name;
+    final hasName = _name.isNotEmpty;
+    final name = hasName ? _name : l10n.defaultUserName;
     final role = UniversalAppHeader.roleLabelFor(
       delegate.role,
       position: delegate.position,
@@ -98,7 +98,7 @@ class HrWebAccountButton extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      isSupervisor ? 'مشرف الشركة' : 'HR',
+                      isSupervisor ? l10n.companySupervisor : l10n.roleHr,
                       style: textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: cs.onSecondaryContainer,
@@ -122,7 +122,7 @@ class HrWebAccountButton extends StatelessWidget {
           ),
           child: AppAvatar(
             imageUrl: delegate.personalPhotoUrl,
-            fallbackText: name == 'مستخدم' ? 'H' : name,
+            fallbackText: hasName ? name : 'H',
             radius: 16,
           ),
         ),
@@ -195,7 +195,7 @@ class HrWebAccountButton extends StatelessWidget {
                           children: [
                             AppAvatar(
                               imageUrl: delegate.personalPhotoUrl,
-                              fallbackText: name == 'مستخدم' ? 'H' : name,
+                              fallbackText: hasName ? name : 'H',
                               radius: 22,
                             ),
                             const SizedBox(width: 12),
@@ -398,13 +398,15 @@ class HrThemeModeChooser extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Nullable: also pumped without app localizations (tests).
+    final l10n = AppLocalizations.of(context);
     return Column(
       key: const ValueKey('hr_web_profile_theme'),
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'المظهر',
+          l10n?.themeModeTitle ?? 'المظهر',
           style: theme.textTheme.labelLarge?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -413,21 +415,21 @@ class HrThemeModeChooser extends StatelessWidget {
         BlocBuilder<ThemeCubit, ThemeState>(
           builder: (context, state) => SegmentedButton<ThemeMode>(
             showSelectedIcon: false,
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: ThemeMode.system,
-                label: Text('تلقائي'),
-                icon: Icon(Icons.brightness_auto_outlined),
+                label: Text(l10n?.settingsAuto ?? 'تلقائي'),
+                icon: const Icon(Icons.brightness_auto_outlined),
               ),
               ButtonSegment(
                 value: ThemeMode.light,
-                label: Text('فاتح'),
-                icon: Icon(Icons.light_mode_outlined),
+                label: Text(l10n?.themeModeLight ?? 'فاتح'),
+                icon: const Icon(Icons.light_mode_outlined),
               ),
               ButtonSegment(
                 value: ThemeMode.dark,
-                label: Text('داكن'),
-                icon: Icon(Icons.dark_mode_outlined),
+                label: Text(l10n?.themeModeDark ?? 'داكن'),
+                icon: const Icon(Icons.dark_mode_outlined),
               ),
             ],
             selected: {state.themeMode},

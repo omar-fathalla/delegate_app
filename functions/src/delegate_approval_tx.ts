@@ -10,6 +10,16 @@
  * - paymob: checkRequestState only (no caller to check). Every other check
  *   (orgAllowed, planActivation, subscriptionBound, document URLs, company
  *   in chain) is the same for both.
+ * - company_deduction (TAS-711): the super admin's approval of a
+ *   company_deduction request (approveCompanyDeductionRequest). The caller
+ *   check (own_request) + checkRequestState: checkRequest refuses an unpaid
+ *   company_deduction for every staff role (company_deduction_needs_decision),
+ *   since this callable is the only way to approve one.
+ *
+ * beforeWrites (TAS-711): runs after every read and check above, before the
+ * first write, in the same transaction. It may read (all its reads first) and
+ * returns the extra writes plus fields for the request and the activated
+ * delegate docs (the billing of a company_deduction approval).
  */
 import * as admin from "firebase-admin";
 import {FieldValue} from "firebase-admin/firestore";
@@ -20,6 +30,7 @@ import {
   boundProfileFields,
   checkRequest,
   checkRequestState,
+  checkStaffCaller,
   liveNationalId,
   orgAllowed,
   planActivation,
@@ -35,7 +46,15 @@ type Db = admin.firestore.Firestore;
 
 export type ApprovalActor =
   | {kind: "staff"; role: ApproverRole; uid: string}
-  | {kind: "paymob"};
+  | {kind: "paymob"}
+  | {kind: "company_deduction"; uid: string};
+
+/** TAS-711: what beforeWrites adds to the approval (see the file header). */
+export interface ApprovalExtras {
+  write: () => void;
+  requestFields: admin.firestore.UpdateData<admin.firestore.DocumentData>;
+  delegateFields: admin.firestore.UpdateData<admin.firestore.DocumentData>;
+}
 
 /** A refused approval: reason (approve_delegate_documents_logic reasons) + context. */
 export class ApprovalError extends Error {
@@ -66,7 +85,13 @@ function fail(reason: string, extra: Record<string, unknown> = {}): never {
 export async function approveRequestTx(
   db: Db,
   tx: admin.firestore.Transaction,
-  input: {requestId: string; organizationUIDs: string[]; reviewerName: string; actor: ApprovalActor},
+  input: {
+    requestId: string;
+    organizationUIDs: string[];
+    reviewerName: string;
+    actor: ApprovalActor;
+    beforeWrites?: (tx: admin.firestore.Transaction, req: admin.firestore.DocumentData) => Promise<ApprovalExtras>;
+  },
 ): Promise<ApprovalResult> {
   const {requestId, organizationUIDs, reviewerName, actor} = input;
   const reqRef = db.collection("delegate_requests").doc(requestId);
@@ -106,9 +131,13 @@ export async function approveRequestTx(
   if (alreadyApplied(requestId, req, docs)) {
     return {ok: true, alreadyApproved: true, activated: 0, flipped: 0, stamped: 0, adminsCreated: 0};
   }
+  if (actor.kind === "company_deduction") {
+    const caller = checkStaffCaller("super_admin", actor.uid, requestId, req);
+    if (!caller.ok) fail(caller.reason);
+  }
   const reqOk = actor.kind === "staff"
     ? checkRequest(actor.role, actor.uid, requestId, req)
-    : checkRequestState(requestId, req);
+    : checkRequestState(requestId, req, {companyDeductionBilling: actor.kind === "company_deduction"});
   if (!reqOk.ok) fail(reqOk.reason);
   for (const c of chainSnaps) {
     if (!c.companyExists) fail("company_not_in_chain", {organizationUID: c.org});
@@ -127,6 +156,7 @@ export async function approveRequestTx(
   const updates: Array<[admin.firestore.DocumentReference, admin.firestore.UpdateData<admin.firestore.DocumentData>]> = [];
   let flipped = 0;
   let stamped = 0;
+  const stampPaths = new Set<string>();
   for (let i = 0; i < refs.length; i++) {
     const org = organizationUIDs[i];
     if (!orgAllowed(org, req, supOrg)) fail("org_not_in_request", {organizationUID: org});
@@ -137,6 +167,7 @@ export async function approveRequestTx(
     if (!plan.ok) fail(plan.reason, {organizationUID: org, documentKey: plan.documentKey ?? null});
     if ("skip" in plan) continue;
     if ("stamp" in plan) {
+      stampPaths.add(refs[i].path);
       updates.push([refs[i], {...plan.stamp, updatedAt: FieldValue.serverTimestamp()}]);
       stamped++;
       continue;
@@ -160,7 +191,13 @@ export async function approveRequestTx(
     ? supervisorAdminSkip(supUid, supSnap?.exists ? (supSnap.data() || {}) : null, companyUID)
     : "";
   const adminsCreated = adminSkipped ? 0 : missingAdmins.length;
-  for (const [ref, u] of updates) tx.update(ref, u);
+  // TAS-711: the last reads (billing, coverage) happen here, before any write.
+  const extras = input.beforeWrites ? await input.beforeWrites(tx, req) : null;
+  for (const [ref, u] of updates) {
+    // Activated docs only: a stamp-only (autoLinked) target is not activated.
+    tx.update(ref, extras && !stampPaths.has(ref.path) ? {...u, ...extras.delegateFields} : u);
+  }
+  extras?.write();
   if (!adminSkipped) {
     for (const org of missingAdmins) {
       tx.set(companyRef(org).collection("admins").doc(supUid), {
@@ -178,6 +215,11 @@ export async function approveRequestTx(
     // Grok review 3 point 4: any approval takes the request out of the
     // Paymob auto-approval queue (a manual one too).
     autoApproveQueue: FieldValue.delete(),
+    ...(actor.kind === "company_deduction" ? {
+      autoApprovedBy: "company_deduction",
+      autoApproveFollowUps: "pending",
+    } : {}),
+    ...(extras ? extras.requestFields : {}),
     ...(actor.kind === "paymob" ? {
       autoApprovedBy: "paymob",
       // The server follow-ups (users/{uid}, profile merge, notifications)

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -46,13 +45,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enterPassword => 'Please enter password';
 
   @override
-  String get nationalIdNumber => 'National ID number';
+  String get nationalIdNumber => 'National ID / Emirates ID';
 
   @override
   String get enterNationalId => 'Please enter the national ID number';
 
   @override
-  String get invalidNationalId => 'National ID must be 14 digits';
+  String get invalidNationalId =>
+      'Enter a 14-digit national ID or a 15-digit Emirates ID starting with 784';
 
   @override
   String get invalidMobileNumber => 'Enter a valid mobile number';
@@ -1295,6 +1295,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callAction => 'Call';
+
+  @override
+  String get supervisorNoPhone => 'No phone number';
 
   @override
   String get offerPhotosTitle => 'Offer photos';
@@ -2765,7 +2768,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneHelper => 'The phone number registered with your company';
 
   @override
-  String get nationalIdHelper => '14 digits';
+  String get nationalIdHelper =>
+      'National ID (14 digits) or Emirates ID (15 digits)';
 
   @override
   String get showAction => 'Show';
@@ -3329,6 +3333,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceLockSendUnbindButton => 'Send an unbind request';
+
+  @override
+  String get deviceLockRetryButton => 'Try again';
+
+  @override
+  String get deviceLockRetryHint =>
+      'Once your supervisor approves the request, tap «Try again» to sign in on this device.';
 
   @override
   String get deviceLockSubmitting => 'Sending request...';
@@ -3903,4 +3914,3702 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get changePasswordMfaUnsupported =>
       'Two-step verification on this account uses a method the app does not support. Contact support.';
+
+  @override
+  String get attMsgCheckInOffline =>
+      'No internet connection, so your check-in was not recorded. Check your connection and try again.';
+
+  @override
+  String get attMsgCheckOutOffline =>
+      'No internet connection, so your check-out was not recorded. Check your connection and try again.';
+
+  @override
+  String get attMsgCheckInUnknown =>
+      'The connection is weak and we couldn\'t confirm your check-in. Try again; it won\'t be recorded twice.';
+
+  @override
+  String get attMsgCheckOutUnknown =>
+      'The connection is weak and we couldn\'t confirm your check-out. Try again; it won\'t be recorded twice.';
+
+  @override
+  String get attMsgAlreadyCheckedOut => 'You have already checked out.';
+
+  @override
+  String get attMsgOfflineBranchUnknown =>
+      'No internet, and this location isn\'t saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you.';
+
+  @override
+  String get attMsgOfflineOpenSession =>
+      'You have an open check-in saved on the phone. Check out first.';
+
+  @override
+  String get attMsgOfflineSyncRetry =>
+      'Your saved attendance hasn\'t been sent yet because the connection is weak. We\'ll retry automatically.';
+
+  @override
+  String attMsgOfflineCheckInSaved(String time) {
+    return 'Check-in saved on the phone: there\'s no internet right now, so we saved your check-in at $time. It will be sent as soon as you\'re back online. Don\'t uninstall the app.';
+  }
+
+  @override
+  String attMsgOfflineCheckOutSaved(String time) {
+    return 'Check-out saved on the phone: there\'s no internet right now, so we saved your check-out at $time. It will be sent as soon as you\'re back online. Don\'t uninstall the app.';
+  }
+
+  @override
+  String attMsgOfflineRecordRejected(String reason) {
+    return 'Attendance saved offline was not recorded: $reason';
+  }
+
+  @override
+  String get attSrvNotDelegate => 'Only delegates can check in.';
+
+  @override
+  String get attSrvBadRequest =>
+      'Some data is missing. Update the app and try again.';
+
+  @override
+  String get attSrvNoBranch => 'Choose a location first.';
+
+  @override
+  String get attSrvBranchNotFound =>
+      'This location doesn\'t exist. Check the code or contact your supervisor.';
+
+  @override
+  String get attSrvBranchWithoutLocation =>
+      'This location has no coordinates in the system. Tell your supervisor.';
+
+  @override
+  String get attSrvBranchOtherChain =>
+      'This location belongs to an organization you\'re not part of.';
+
+  @override
+  String get attSrvNotMember =>
+      'You\'re not registered in this company. Contact your supervisor.';
+
+  @override
+  String get attSrvNoPosition =>
+      'We can\'t determine your location. Turn on GPS and try again.';
+
+  @override
+  String get attSrvOutsideBranch => 'You\'re outside the work zone.';
+
+  @override
+  String attSrvOutsideBranchDistance(String distance, String allowed) {
+    return 'You\'re outside the work zone ($distance m away). Allowed: $allowed m.';
+  }
+
+  @override
+  String get attSrvOpenSessionSameBranch =>
+      'You\'re already checked in at this location and the session is still open.';
+
+  @override
+  String get attSrvOpenSessionOtherBranch =>
+      'You have an open check-in at another location. Check out first.';
+
+  @override
+  String get attSrvSameBranchToday =>
+      'You can\'t check in at the same location twice in one day.';
+
+  @override
+  String get attSrvRecordNotFound => 'Attendance record not found.';
+
+  @override
+  String get attSrvNotOwner => 'This attendance record isn\'t yours.';
+
+  @override
+  String get attSrvAlreadyCheckedOut => 'You have already checked out.';
+
+  @override
+  String get attSrvQrInvalid =>
+      'This isn\'t a valid attendance code for this location. Scan the code posted at the location.';
+
+  @override
+  String get attSrvQrOld =>
+      'This code is out of date; a new one was issued for this location. Scan the code posted there now.';
+
+  @override
+  String get attSrvQrMissing =>
+      'This location uses QR check-in. Scan the code posted at the location.';
+
+  @override
+  String get attSrvGenericFailure =>
+      'Couldn\'t complete the action. Please try again.';
+
+  @override
+  String get attCliAlreadyCheckedInHere =>
+      'You\'re already checked in at this location and the session is still open.';
+
+  @override
+  String attCliActiveSessionAt(String branch) {
+    return 'You have an active check-in at $branch. Please check out first.';
+  }
+
+  @override
+  String attCliOutsideZone(String distance, String allowed, String action) {
+    return 'You\'re outside the work zone ($distance m away). Allowed range for $action: $allowed m.';
+  }
+
+  @override
+  String get attCliActionCheckIn => 'check-in';
+
+  @override
+  String get attCliActionCheckOut => 'check-out';
+
+  @override
+  String get attCliBranchNotFound =>
+      'Location details not found. Please check the code.';
+
+  @override
+  String attCliBranchCoordsMissing(String branch) {
+    return 'The coordinates for $branch are incomplete in the system. Please tell the admin.';
+  }
+
+  @override
+  String get attCliSameBranchSameDay =>
+      'You can\'t check in at the same location twice in one day';
+
+  @override
+  String get attCliCheckInFailed => 'Check-in failed. Please try again.';
+
+  @override
+  String get attCliCheckOutFailed => 'Check-out failed. Please try again.';
+
+  @override
+  String get attCliCheckInUnexpected =>
+      'An unexpected error occurred during check-in.';
+
+  @override
+  String get attCliCheckOutUnexpected =>
+      'An unexpected error occurred during check-out.';
+
+  @override
+  String get attCliRecordNotFound => 'Attendance record not found.';
+
+  @override
+  String get attCliTimeout => 'The server took too long to respond.';
+
+  @override
+  String get attCliNoInternet => 'No internet connection (offline mode)';
+
+  @override
+  String get attCliLoadHistoryFailed => 'Couldn\'t load attendance history.';
+
+  @override
+  String get attCliOtherBranch => 'another location';
+
+  @override
+  String hrAttFromYesterday(String time) {
+    return 'Yesterday $time';
+  }
+
+  @override
+  String get hrAttExcuseAbsence => 'Absence excuse';
+
+  @override
+  String get hrAttLeaveApproved => 'Approved leave';
+
+  @override
+  String get hrAttCheckOutNotRecorded => 'Check-out not recorded';
+
+  @override
+  String hrAttDurationHm(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String hrAttDurationH(int hours) {
+    return '${hours}h';
+  }
+
+  @override
+  String hrAttDurationM(int minutes) {
+    return '${minutes}m';
+  }
+
+  @override
+  String get hrAttNoCheckOut => 'No check-out';
+
+  @override
+  String hrAttDurationHours(int hours) {
+    return '${hours}h';
+  }
+
+  @override
+  String hrAttDurationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String hrAttLoadError(String error) {
+    return 'Couldn\'t load the data: $error';
+  }
+
+  @override
+  String get hrAttReasonFakeGpsApp => 'Location spoofing app used (Fake GPS)';
+
+  @override
+  String get hrAttReasonMockLocation =>
+      'Location spoofing detected (Mock Location / Fake GPS)';
+
+  @override
+  String get hrAttReasonVpn => 'Suspicious VPN/Proxy connection detected';
+
+  @override
+  String hrAttReasonFarAway(String distance) {
+    return 'Checked in very far from the branch ($distance m)';
+  }
+
+  @override
+  String hrAttReasonOutsideRadius(String distance, int radius) {
+    return 'Checked in outside the branch zone ($distance m, allowed: $radius m)';
+  }
+
+  @override
+  String get hrAttReasonOutsideGeofence =>
+      'Checked in outside the branch geofence';
+
+  @override
+  String hrAttReasonInsideClean(String distance) {
+    return 'Inside the branch geofence ($distance m), no fraud alerts';
+  }
+
+  @override
+  String get hrAttReasonClean => 'Clean, no fraud alerts';
+
+  @override
+  String hrAttRefreshError(String error) {
+    return 'Couldn\'t refresh attendance data: $error';
+  }
+
+  @override
+  String get hrAttNoRecordsToExport => 'No records to export.';
+
+  @override
+  String get hrAttDailyCsvHeader =>
+      'Delegate name,Phone number,Date,Check-in time,Check-out time,Net working hours,Branch,Integrity score (%),Digital integrity status,Fake GPS check,VPN check,Geofence status,Estimated distance (m),Attendance status,Device info,Device UUID';
+
+  @override
+  String get hrAttNotRecorded => 'Not recorded';
+
+  @override
+  String get hrAttNotCheckedOut => 'Not checked out';
+
+  @override
+  String get hrAttIntegrityTrusted => 'Fully trusted';
+
+  @override
+  String get hrAttIntegrityWarning => 'Suspicious security alert';
+
+  @override
+  String get hrAttIntegrityViolation => 'Serious security violation';
+
+  @override
+  String get hrAttFakeGpsDetected => 'Fake GPS detected';
+
+  @override
+  String get hrAttClean => 'Clean';
+
+  @override
+  String get hrAttVpnDetected => 'VPN detected';
+
+  @override
+  String get hrAttNotAvailable => 'Not available';
+
+  @override
+  String get hrAttInsideZone => 'Inside zone';
+
+  @override
+  String get hrAttOutsideZone => 'Outside zone';
+
+  @override
+  String hrAttMetersShort(String distance) {
+    return '$distance m';
+  }
+
+  @override
+  String get hrAttAbsent => 'Absent';
+
+  @override
+  String get hrAttPresentNow => 'Present now';
+
+  @override
+  String get hrAttDeparted => 'Checked out';
+
+  @override
+  String hrAttOnLeaveType(String type) {
+    return 'Leave ($type)';
+  }
+
+  @override
+  String hrAttDailyShareText(String company, String date) {
+    return '$company attendance report ($date)';
+  }
+
+  @override
+  String get hrAttDailyExported => 'Daily attendance sheet exported';
+
+  @override
+  String hrAttDailyExportFailed(String error) {
+    return 'Couldn\'t export the daily report: $error';
+  }
+
+  @override
+  String get hrAttMonthlyPreparing =>
+      'Preparing the company\'s monthly report...';
+
+  @override
+  String get hrAttMonthlyCsvHeader =>
+      'Delegate name,Phone number,Job title,Month,Days attended,Approx. days absent,Total working hours,Average daily hours,Approved check-ins inside zone,Out-of-zone violations,Missed check-outs';
+
+  @override
+  String get hrAttDelegatePromoter => 'Delegate / Promoter';
+
+  @override
+  String hrAttMonthlyShareText(String company, String month) {
+    return '$company monthly summary report ($month)';
+  }
+
+  @override
+  String get hrAttMonthlyExported => 'Monthly summary report exported';
+
+  @override
+  String hrAttMonthlyExportFailed(String error) {
+    return 'Couldn\'t export the monthly report: $error';
+  }
+
+  @override
+  String hrAttBadgeViolation(int score) {
+    return '$score% violation';
+  }
+
+  @override
+  String hrAttBadgeViolationTooltip(int score, String reason) {
+    return 'Serious security violation ($score%): $reason. Tap for the security check details';
+  }
+
+  @override
+  String hrAttBadgeWarning(int score) {
+    return '$score% alert';
+  }
+
+  @override
+  String hrAttBadgeWarningTooltip(int score, String reason) {
+    return 'Suspicious security alert ($score%): $reason. Tap for the security check details';
+  }
+
+  @override
+  String get hrAttOutsideSafeZone => 'Outside the safe zone';
+
+  @override
+  String get hrAttBadgeTrusted => '100% trusted';
+
+  @override
+  String get hrAttBadgeTrustedTooltip =>
+      'Fully trusted (100%): no fraud alerts and checked in within 50 m. Tap for the security check details';
+
+  @override
+  String get hrAttTrustViolationTitle =>
+      'Serious security violation (Fake GPS)';
+
+  @override
+  String get hrAttTrustViolationSubtitle =>
+      'An attempt to tamper with or spoof the location was detected';
+
+  @override
+  String get hrAttTrustWarningTitle => 'Security alert (suspicious record)';
+
+  @override
+  String get hrAttTrustWarningSubtitle =>
+      'Suspicious signs or a check-in outside the safe zone were detected';
+
+  @override
+  String get hrAttTrustTrustedTitle => '100% trusted';
+
+  @override
+  String get hrAttTrustTrustedSubtitle =>
+      'Clean attendance record, fully inside the approved geofence';
+
+  @override
+  String get hrAttTrustDialogTitle => 'Digital integrity and anti-fraud score';
+
+  @override
+  String hrAttDelegateName(String name) {
+    return 'Delegate: $name';
+  }
+
+  @override
+  String get hrAttSecurityCheckDetails => 'Security check details at check-in';
+
+  @override
+  String get hrAttFakeGpsAppsTitle => 'Location spoofing apps (Fake GPS)';
+
+  @override
+  String get hrAttFakeGpsDetectedWarn => 'Fake GPS / Mock Location detected ⚠️';
+
+  @override
+  String get hrAttFakeGpsClean => 'Clean: no location spoofing detected ✅';
+
+  @override
+  String get hrAttVpnTitle => 'Anonymizers and proxies (VPN)';
+
+  @override
+  String get hrAttVpnDetectedWarn => 'VPN / Proxy use detected ⚠️';
+
+  @override
+  String get hrAttVpnClean => 'Clean: direct local connection, no VPN ✅';
+
+  @override
+  String get hrAttDistanceTitle => 'Distance from the pharmacy / branch';
+
+  @override
+  String hrAttDistanceMetersWithZone(String distance, String zone) {
+    return '$distance m ($zone)';
+  }
+
+  @override
+  String get hrAttPreciseZone => 'Precise zone < 50 m';
+
+  @override
+  String get hrAttOutsidePreciseZone => 'Outside the precise zone';
+
+  @override
+  String get hrAttNotAvailableF => 'Not available';
+
+  @override
+  String hrAttTargetBranchSubtitle(String branch) {
+    return 'Target branch: $branch';
+  }
+
+  @override
+  String get hrAttDeviceUuidTitle => 'Device info and UUID';
+
+  @override
+  String get hrAttUnknown => 'Unknown';
+
+  @override
+  String get hrAttNotRegistered => 'Not registered';
+
+  @override
+  String get hrAttNetworkTitle => 'Network and IP address';
+
+  @override
+  String get hrAttLocalConnection => 'Approved local connection';
+
+  @override
+  String hrAttIsp(String isp) {
+    return 'ISP: $isp';
+  }
+
+  @override
+  String get hrAttExactCheckInTime => 'Exact check-in time';
+
+  @override
+  String get hrAttNoCheckIn => 'No check-in';
+
+  @override
+  String get hrAttAntiFraudCenter => 'Anti-fraud center';
+
+  @override
+  String get hrAttGeoInsideTitle => 'Inside the approved geofence ✅';
+
+  @override
+  String hrAttGeoInsideBody(String distance, int radius) {
+    return 'The delegate checked in $distance m from the branch point, inside the allowed zone ($radius m).';
+  }
+
+  @override
+  String get hrAttGeoOutsideTitle => 'Outside the set geofence ⚠️';
+
+  @override
+  String hrAttGeoOutsideBody(String distance, int radius) {
+    return 'The delegate checked in $distance m from the branch, beyond the set zone ($radius m).';
+  }
+
+  @override
+  String get hrAttGeoCoordsTitle => 'Location coordinates recorded 📍';
+
+  @override
+  String get hrAttGeoCoordsBody =>
+      'GPS coordinates were recorded, but no matching branch coordinates were found to compare the distance.';
+
+  @override
+  String get hrAttGeoNoCoordsTitle => 'No location coordinates recorded';
+
+  @override
+  String get hrAttGeoNoCoordsCheckedIn =>
+      'The delegate checked in, but no GPS coordinates were available at check-in.';
+
+  @override
+  String get hrAttGeoNotCheckedIn =>
+      'The delegate hasn\'t checked in today yet.';
+
+  @override
+  String get hrAttGeoDialogTitle => 'Geofence and location check';
+
+  @override
+  String get hrAttGeoDetails => 'Location and geofence details';
+
+  @override
+  String get hrAttTargetBranch => 'Target branch';
+
+  @override
+  String hrAttBranchCoords(String lat, String lng, int radius) {
+    return 'Branch coordinates: $lat, $lng\nApproved radius: $radius m';
+  }
+
+  @override
+  String get hrAttNoBranchCoords => 'No saved coordinates found for the branch';
+
+  @override
+  String get hrAttDelegateLocationTitle => 'Delegate location at check-in';
+
+  @override
+  String hrAttDistanceFromBranch(String distance) {
+    return 'Calculated distance from the branch: $distance m';
+  }
+
+  @override
+  String get hrAttCheckInTimeTitle => 'Check-in time';
+
+  @override
+  String get hrAttDeviceInfo => 'Device info';
+
+  @override
+  String hrAttDeviceId(String id) {
+    return 'Device ID: $id';
+  }
+
+  @override
+  String get hrAttWalkingRoute => 'Directions to the branch';
+
+  @override
+  String get hrAttViewOnGoogleMaps => 'View on Google Maps';
+
+  @override
+  String get hrAttTotal => 'Total';
+
+  @override
+  String get hrAttNotAttended => 'Absent';
+
+  @override
+  String get hrAttSecurityViolations => 'Security violations';
+
+  @override
+  String get hrAttLeaves => 'Leaves';
+
+  @override
+  String get hrAttViolations => 'Violations';
+
+  @override
+  String get hrAttNoMatchingRecords =>
+      'No attendance records match your search on this day';
+
+  @override
+  String get hrAttPickAnotherDate => 'Tap to pick another date';
+
+  @override
+  String get hrAttSearchHint => 'Search by delegate name, phone or branch...';
+
+  @override
+  String get hrAttAllChains => 'All chains';
+
+  @override
+  String get hrAttFilterByChain => 'Filter by chain';
+
+  @override
+  String get hrAttAllBranches => 'All branches';
+
+  @override
+  String get hrAttViewTable => 'Table';
+
+  @override
+  String get hrAttViewCards => 'Cards';
+
+  @override
+  String get hrAttCheckedOutAuto => 'Checked out (auto)';
+
+  @override
+  String get hrAttCheckedOutToday => 'Checked out today';
+
+  @override
+  String get hrAttStatusNoCheckIn => 'Not checked in';
+
+  @override
+  String get hrAttAutoClosedTooltip =>
+      'Check-out was closed automatically 11.5 hours after the shift started because no check-out was recorded';
+
+  @override
+  String hrAttAutoClosedTooltipWithTime(String time) {
+    return 'Check-out was closed automatically 11.5 hours after the shift started because no check-out was recorded ($time)';
+  }
+
+  @override
+  String get hrAttAutoCloseBadge => 'Auto-closed (11.5h)';
+
+  @override
+  String get hrAttNetHoursLabel => 'Net hours: ';
+
+  @override
+  String hrAttCardGeoInside(String distance) {
+    return 'Geofence OK (inside the branch: $distance m)';
+  }
+
+  @override
+  String hrAttCardGeoOutside(String distance) {
+    return 'Alert: $distance m outside the branch';
+  }
+
+  @override
+  String get hrAttCheckInCoordsRecorded => 'Check-in coordinates recorded';
+
+  @override
+  String get hrAttShowCoordsOnMap => 'Show coordinates on the map';
+
+  @override
+  String get hrAttCallDelegate => 'Call delegate';
+
+  @override
+  String get hrAttWhatsAppMessage => 'Message on WhatsApp';
+
+  @override
+  String get hrAttMonthlyLog => 'Monthly and detailed log';
+
+  @override
+  String get hrAttColStatus => 'Status';
+
+  @override
+  String get hrAttColTimes => 'Check in • Check out • Hours';
+
+  @override
+  String get hrAttColGeofence => 'Geofence';
+
+  @override
+  String get hrAttColActions => 'Actions';
+
+  @override
+  String get hrAttGeoDetailsTooltip => 'Click for geofence details and the map';
+
+  @override
+  String hrAttInsideZoneDist(String distance) {
+    return 'Inside zone ($distance m)';
+  }
+
+  @override
+  String hrAttOutsideZoneDist(String distance) {
+    return 'Outside zone ($distance m)';
+  }
+
+  @override
+  String get hrAttLocationRecorded => 'Location recorded 📍';
+
+  @override
+  String get hrAttPhoneCall => 'Phone call';
+
+  @override
+  String get hrAttWhatsAppChat => 'WhatsApp chat';
+
+  @override
+  String hrAttCheckInTimeTooltip(String time) {
+    return 'Check-in time: $time';
+  }
+
+  @override
+  String hrAttCheckOutTimeTooltip(String time) {
+    return 'Check-out time: $time';
+  }
+
+  @override
+  String get hrAttNoCheckOutYet => 'No check-out yet';
+
+  @override
+  String get hrAttAutoBadge => 'Auto (11.5h)';
+
+  @override
+  String hrAttNetWorkingHours(String duration) {
+    return 'Net working hours: $duration';
+  }
+
+  @override
+  String hrAttTotalWorkingHours(String duration) {
+    return 'Total working hours: $duration';
+  }
+
+  @override
+  String get hrAttExportOptions => 'Excel export options';
+
+  @override
+  String get hrAttDailySheet => 'Daily sheet';
+
+  @override
+  String get hrAttMonthlyReport => 'Monthly report';
+
+  @override
+  String get hrAttScreenTitle => 'Attendance log';
+
+  @override
+  String get hrAttAdjustmentsLogTooltip => 'Attendance adjustments log';
+
+  @override
+  String get hrAttManualTitle => 'Add manual attendance';
+
+  @override
+  String get hrAttManualSave => 'Add attendance';
+
+  @override
+  String get hrAttManualDay => 'Day';
+
+  @override
+  String get hrAttManualCheckIn => 'Check-in time';
+
+  @override
+  String get hrAttManualCheckOut => 'Check-out time';
+
+  @override
+  String get hrAttManualNoBranch => 'No branch';
+
+  @override
+  String get hrAttManualNotes => 'Note (optional)';
+
+  @override
+  String get hrAttManualPickTime => 'Pick a time';
+
+  @override
+  String get hrAttManualHint =>
+      'Times are in Cairo time. The session counts as normal attendance in payroll and shows a «Manual» tag with the reason. If the delegate already has attendance on this day, edit that session instead of adding a new one. Manual attendance for today stops the delegate from checking in again at the same branch today.';
+
+  @override
+  String get hrAttManualNeedDate => 'Pick the day';
+
+  @override
+  String get hrAttManualNeedTimes => 'Pick the check-in and check-out times';
+
+  @override
+  String get hrAttManualOutBeforeIn =>
+      'Check-out time must be after check-in time';
+
+  @override
+  String get hrAttManualFuture =>
+      'You can\'t add attendance for a time that hasn\'t come yet';
+
+  @override
+  String get hrAttManualNeedReason => 'Pick a reason';
+
+  @override
+  String get hrAttManualAdded => 'Manual attendance added';
+
+  @override
+  String get hrAttManualFailed => 'Couldn\'t add attendance. Try again.';
+
+  @override
+  String get hrAttManualLabel => 'Manual';
+
+  @override
+  String get hrAttManualReasonNewDevice => 'New device awaiting approval';
+
+  @override
+  String get hrAttManualReasonAppProblem => 'App or phone problem';
+
+  @override
+  String get hrAttManualReasonOffsite => 'Assigned work outside the branch';
+
+  @override
+  String get hrAttManualReasonOther => 'Other reason';
+
+  @override
+  String get hrAttManualAddedByHr => 'Attendance added manually by HR';
+
+  @override
+  String hrAttManualAddedByHrReason(String reason) {
+    return 'Attendance added by HR: $reason';
+  }
+
+  @override
+  String get hrDetailMissingCheckOut => 'Check-out not recorded';
+
+  @override
+  String get hrDetailWorkingNow => 'Working now';
+
+  @override
+  String get hrDetailNotRecorded => 'Not recorded';
+
+  @override
+  String hrDetailDurationHm(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String hrDetailDurationHours(int hours) {
+    return '${hours}h';
+  }
+
+  @override
+  String hrDetailDurationMinutes(int minutes) {
+    return '${minutes}m';
+  }
+
+  @override
+  String hrDetailDiffHours(int hours) {
+    return '${hours}h ';
+  }
+
+  @override
+  String get hrDetailDelegateNotFound => 'Delegate not found';
+
+  @override
+  String get hrDetailDelegateNotFoundMessage =>
+      'There is no delegate with this link in your company.';
+
+  @override
+  String get hrDetailIssueDeviceUntrusted =>
+      'The phone clock is not trusted (the phone restarted or its clock changed)';
+
+  @override
+  String get hrDetailIssueNoCapturedTime =>
+      'The phone did not send the record time';
+
+  @override
+  String get hrDetailIssueInFuture => 'The phone time was in the future';
+
+  @override
+  String get hrDetailIssueTooOld =>
+      'The record arrived more than 24 hours later';
+
+  @override
+  String get hrDetailIssueBeforeLastSync =>
+      'The phone time is older than its last sync';
+
+  @override
+  String get hrDetailIssueBeforeLastSession =>
+      'The record time is before an earlier record';
+
+  @override
+  String get hrDetailBasisAdjusted => 'the time used was';
+
+  @override
+  String get hrDetailBasis => 'the time used is';
+
+  @override
+  String hrDetailOfflineTrustedLine(String what, String basis) {
+    return '$what: recorded on the phone offline and sent later; $basis the time recorded on the phone.';
+  }
+
+  @override
+  String hrDetailOfflineUntrustedLine(
+    String what,
+    String reason,
+    String basis,
+  ) {
+    return '$what: recorded on the phone offline and the phone time is not confirmed$reason; $basis the time it reached the server.';
+  }
+
+  @override
+  String hrDetailOfflineReason(String why) {
+    return ' (reason: $why)';
+  }
+
+  @override
+  String get hrDetailCheckInWord => 'Check-in';
+
+  @override
+  String get hrDetailCheckOutWord => 'Check-out';
+
+  @override
+  String get hrDetailOfflineAdjusted =>
+      'HR then changed the time; the time used now is the HR change.';
+
+  @override
+  String get hrDetailOfflineCanEdit => 'You can edit the time.';
+
+  @override
+  String get hrDetailQrNoneOnQrBranch =>
+      'The record has no QR scan, and the branch has a QR.';
+
+  @override
+  String get hrDetailQrNoneOfflineQrMode =>
+      'Recorded offline without a QR scan, and this chain checks in by QR.';
+
+  @override
+  String get hrDetailQrSignedStale =>
+      'Recorded offline with a QR scanned before the branch got a new code.';
+
+  @override
+  String get hrDetailQrOldOffline => 'Recorded offline with an old QR code.';
+
+  @override
+  String get hrDetailQrInvalidOffline =>
+      'Recorded offline with a QR code that is not valid for this branch.';
+
+  @override
+  String get hrDetailQrUnknown => 'Unknown QR value.';
+
+  @override
+  String get hrDetailOfflineBoth => 'Offline check-in and check-out';
+
+  @override
+  String get hrDetailOfflineIn => 'Offline check-in';
+
+  @override
+  String get hrDetailOfflineOut => 'Offline check-out';
+
+  @override
+  String hrDetailTimeUnconfirmed(String what) {
+    return '$what (time not confirmed)';
+  }
+
+  @override
+  String hrDetailMetersSuffix(int meters) {
+    return ' ($meters m)';
+  }
+
+  @override
+  String hrDetailOutsideCheckOut(String meters) {
+    return 'Check-out outside the branch$meters';
+  }
+
+  @override
+  String get hrDetailOutsideCheckOutTooltip =>
+      'The server found the check-out location farther from the branch than its range + 50 m';
+
+  @override
+  String get hrDetailQrReview => 'QR to review';
+
+  @override
+  String get hrDetailErrPermission =>
+      'You do not have permission to view this delegate\'s attendance.';
+
+  @override
+  String get hrDetailErrNetwork =>
+      'Could not reach the server. Check your internet connection and try again.';
+
+  @override
+  String get hrDetailErrGeneric =>
+      'Something went wrong while loading the attendance. Please try again.';
+
+  @override
+  String hrDetailTotalHours(int hours, int minutes) {
+    return '$hours hours $minutes minutes';
+  }
+
+  @override
+  String hrDetailAvgPerDay(String avg) {
+    return '$avg hours/day';
+  }
+
+  @override
+  String hrDetailTotalHoursShort(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String hrDetailAvgPerDayShort(String avg) {
+    return '$avg h/day';
+  }
+
+  @override
+  String get hrDetailNoRecordsToExport =>
+      'No attendance records to export this month';
+
+  @override
+  String hrDetailCsvFileName(String name, String month) {
+    return 'attendance_report_${name}_$month.csv';
+  }
+
+  @override
+  String get hrDetailCsvTitle => 'Detailed attendance report';
+
+  @override
+  String get hrDetailCsvDelegate => 'Delegate:';
+
+  @override
+  String get hrDetailCsvPhone => 'Phone:';
+
+  @override
+  String get hrDetailCsvNationalId => 'National ID:';
+
+  @override
+  String get hrDetailCsvMonth => 'Month:';
+
+  @override
+  String get hrDetailCsvPresentDays => 'Present days:';
+
+  @override
+  String get hrDetailCsvTotalHours => 'Total work hours:';
+
+  @override
+  String get hrDetailCsvAvgHours => 'Average daily work hours:';
+
+  @override
+  String get hrDetailCsvHeader =>
+      'Date,Day,Branch,Check-in time,Check-out time,Work hours,Status,Device used,Distance from branch';
+
+  @override
+  String hrDetailAutoClosedSuffix(String time) {
+    return '$time (auto-closed)';
+  }
+
+  @override
+  String get hrDetailNoCheckOut => 'No check-out';
+
+  @override
+  String get hrDetailStatusCompletedAuto => 'Completed (auto)';
+
+  @override
+  String get hrDetailStatusCompleted => 'Completed';
+
+  @override
+  String get hrDetailStatusPresentNow => 'Present now';
+
+  @override
+  String get hrDetailStatusIncomplete => 'Incomplete';
+
+  @override
+  String hrDetailDistance(int meters, String zone) {
+    return '$meters m ($zone)';
+  }
+
+  @override
+  String get hrDetailInsideRange => 'Inside range';
+
+  @override
+  String get hrDetailOutsideRange => 'Outside range';
+
+  @override
+  String hrDetailCsvShareText(String name, String month) {
+    return 'Attendance report for $name, $month';
+  }
+
+  @override
+  String hrDetailExportSuccess(String fileName) {
+    return 'Monthly report exported: $fileName';
+  }
+
+  @override
+  String get hrDetailAdjustSuccess =>
+      'Session time updated and logged in the audit log.';
+
+  @override
+  String get hrDetailLoadErrorTitle => 'Could not load the attendance';
+
+  @override
+  String get hrDetailTitleWide => 'Detailed attendance history';
+
+  @override
+  String get hrDetailTitleNarrow => 'Delegate attendance';
+
+  @override
+  String get hrDetailAdminEditsLog => 'Admin edits log';
+
+  @override
+  String get hrDetailExportCsvTooltip => 'Export monthly report (CSV)';
+
+  @override
+  String get hrDetailAttendanceEdits => 'Attendance edits';
+
+  @override
+  String get hrDetailExportMonthly => 'Export monthly report';
+
+  @override
+  String get hrDetailCallDelegate => 'Call the delegate';
+
+  @override
+  String get hrDetailWhatsApp => 'Message on WhatsApp';
+
+  @override
+  String get hrDetailRoleDelegatePromoter => 'Delegate / Promoter';
+
+  @override
+  String get hrDetailKpiPresentDays => 'Present days';
+
+  @override
+  String hrDetailDaysCount(int count) {
+    return '$count days';
+  }
+
+  @override
+  String get hrDetailKpiThisMonth => 'This month';
+
+  @override
+  String get hrDetailKpiCheckOuts => 'Check-outs';
+
+  @override
+  String hrDetailTimesCount(int count) {
+    return '$count times';
+  }
+
+  @override
+  String get hrDetailKpiCompletedSessions => 'Completed sessions';
+
+  @override
+  String get hrDetailKpiTotalHours => 'Total hours';
+
+  @override
+  String get hrDetailKpiActualWork => 'Actual work time';
+
+  @override
+  String get hrDetailKpiAvgHours => 'Average hours';
+
+  @override
+  String get hrDetailKpiPerWorkDay => 'Per work day';
+
+  @override
+  String get hrDetailKpiVisitedBranches => 'Visited branches';
+
+  @override
+  String hrDetailBranchesCount(int count) {
+    return '$count branches';
+  }
+
+  @override
+  String get hrDetailNoBranches => 'No branches';
+
+  @override
+  String hrDetailVisitedBranchesCount(int count) {
+    return 'Visited branches ($count)';
+  }
+
+  @override
+  String hrDetailAllBranchesCount(int count) {
+    return 'All branches ($count)';
+  }
+
+  @override
+  String hrDetailNoRecordsForMonth(String month) {
+    return 'No attendance records for this delegate in $month';
+  }
+
+  @override
+  String get hrDetailNoRecordsHint =>
+      'Use the buttons above to move to earlier or later months.';
+
+  @override
+  String get hrDetailEditSessionTime => 'Edit session time';
+
+  @override
+  String get hrDetailViewSessionDetails => 'View session details';
+
+  @override
+  String get hrDetailCheckOutAuto => 'Check-out (auto)';
+
+  @override
+  String get hrDetailWorkDuration => 'Work duration';
+
+  @override
+  String get hrDetailColDateDay => 'Date and day';
+
+  @override
+  String get hrDetailColStatus => 'Status';
+
+  @override
+  String get hrDetailColActions => 'Actions';
+
+  @override
+  String get hrDetailAutoClosedTooltip =>
+      'Check-out was closed automatically 11.5 hours after the shift started because no check-out was recorded';
+
+  @override
+  String get hrDetailAutoBadge => 'Auto (11.5h)';
+
+  @override
+  String get hrDetailStatusMissingZero => 'Check-out not recorded (zero hours)';
+
+  @override
+  String get hrDetailStatusCheckedOut => 'Checked out';
+
+  @override
+  String get hrDetailStatusIncompleteNoCheckOut => 'Incomplete - no check-out';
+
+  @override
+  String get hrDetailAdjustedByAdmin => 'Adjusted by admin';
+
+  @override
+  String get hrDetailReasonForgot => 'Delegate forgot to check out';
+
+  @override
+  String get hrDetailReasonPhone =>
+      'Delegate\'s phone failed or ran out of battery';
+
+  @override
+  String get hrDetailReasonTech =>
+      'Technical problem in the delegate\'s app or connection';
+
+  @override
+  String get hrDetailReasonDirective =>
+      'Management directive to extend or change the work period';
+
+  @override
+  String get hrDetailReasonPriorPermission =>
+      'Prior permission approved by the field supervisor';
+
+  @override
+  String get hrDetailReasonCorrection =>
+      'Check-in time correction (approved early/late arrival)';
+
+  @override
+  String get hrDetailReasonOther => 'Other (please explain in the admin notes)';
+
+  @override
+  String get hrDetailAm => 'AM';
+
+  @override
+  String get hrDetailPm => 'PM';
+
+  @override
+  String get hrDetailNoTimeChange =>
+      'You did not change the check-in or check-out time.';
+
+  @override
+  String get hrDetailNotesRequiredForOther =>
+      'Please write the admin notes when you choose Other.';
+
+  @override
+  String hrDetailSaveError(String error) {
+    return 'Could not save the change: $error';
+  }
+
+  @override
+  String get hrDetailNoDurationChange => 'No change in duration';
+
+  @override
+  String get hrDetailEditDialogTitle => 'Edit attendance session time';
+
+  @override
+  String get hrDetailBranchPrefix => 'Branch: ';
+
+  @override
+  String get hrDetailSetTimes => 'Set times';
+
+  @override
+  String get hrDetailWithoutCheckOut => 'No check-out';
+
+  @override
+  String get hrDetailCheckInTime => 'Check-in time';
+
+  @override
+  String get hrDetailCheckOutTime => 'Check-out time';
+
+  @override
+  String get hrDetailTapToEdit => 'Tap to edit';
+
+  @override
+  String get hrDetailEnableFromSwitch => 'Turn on with the switch';
+
+  @override
+  String get hrDetailCheckOutBeforeCheckIn =>
+      'Warning: check-out time must be after check-in time!';
+
+  @override
+  String get hrDetailNewDuration => 'New duration: ';
+
+  @override
+  String hrDetailDiffFromPrevious(String diff, String previous) {
+    return 'Difference: $diff (before: $previous)';
+  }
+
+  @override
+  String get hrDetailReasonLabel =>
+      'Admin reason for the change (required for audit):';
+
+  @override
+  String get hrDetailSelectReason => 'Choose the reason for the change';
+
+  @override
+  String get hrDetailNotesLabel => 'Additional notes (optional):';
+
+  @override
+  String get hrDetailNotesHint =>
+      'Enter any admin details to record in the audit log...';
+
+  @override
+  String get hrDetailSaving => 'Saving...';
+
+  @override
+  String get hrDetailSaveEdit => 'Save change';
+
+  @override
+  String get hrDetailNoCheckOutRecorded => 'No check-out recorded';
+
+  @override
+  String get hrDetailSessionDetailsTitle => 'Attendance session details';
+
+  @override
+  String get hrDetailAutoClosedTitle =>
+      'Check-out closed automatically (11.5-hour rule)';
+
+  @override
+  String get hrDetailAutoClosedBody =>
+      'The session was closed automatically when the shift length (11.5 hours) ended without a manual check-out by the delegate.';
+
+  @override
+  String get hrDetailAdjustedTitle => 'This session was adjusted by admin';
+
+  @override
+  String hrDetailAdjustedBy(String name) {
+    return 'By: $name';
+  }
+
+  @override
+  String get hrDetailHrManagement => 'HR management';
+
+  @override
+  String hrDetailAdjustReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String hrDetailAdjustDate(String date) {
+    return 'Changed on: $date';
+  }
+
+  @override
+  String get hrDetailExactCheckInTime => 'Exact check-in time';
+
+  @override
+  String get hrDetailCheckInCoords => 'Check-in coordinates';
+
+  @override
+  String get hrDetailCheckInDevice => 'Check-in device';
+
+  @override
+  String get hrDetailExactCheckOutTime => 'Exact check-out time';
+
+  @override
+  String get hrDetailCheckOutCoords => 'Check-out coordinates';
+
+  @override
+  String get hrDetailCheckOutDevice => 'Check-out device';
+
+  @override
+  String get hrDetailTotalWorkDuration => 'Total work duration';
+
+  @override
+  String get hrDetailDistanceFromBranch => 'Distance from branch';
+
+  @override
+  String hrDetailDistanceMetersValue(int meters, String zone) {
+    return '$meters meters ($zone)';
+  }
+
+  @override
+  String get hrDetailInsideGeofence => 'Inside the geofence';
+
+  @override
+  String get hrDetailOutsideGeofence => 'Outside the geofence';
+
+  @override
+  String get hrDetailEditTime => 'Edit time';
+
+  @override
+  String get hrLeaveBalanceSheetTitle => 'Delegates\' annual leave balance';
+
+  @override
+  String get hrLeaveBalanceSheetSubtitle =>
+      'Turn the annual leave balance (21 days) on or off for new delegates and probation';
+
+  @override
+  String get hrLeaveNoDelegates => 'No delegates registered in the company';
+
+  @override
+  String hrLeaveAnnualEnabled(int days) {
+    return 'Annual balance on ($days days)';
+  }
+
+  @override
+  String get hrLeaveWeeklyOnly => 'Weekly days off only (probation)';
+
+  @override
+  String hrLeaveSaveFailed(String error) {
+    return 'Couldn\'t save the change: $error';
+  }
+
+  @override
+  String get hrLeaveManageBalances => 'Manage balances';
+
+  @override
+  String get hrLeaveManageTooltip => 'Manage delegates\' leaves and balances';
+
+  @override
+  String get hrLeaveTitle => 'Leaves';
+
+  @override
+  String get hrLeaveRecord => 'Record';
+
+  @override
+  String get hrLeaveKpiTotal => 'Total requests';
+
+  @override
+  String get hrLeaveKpiTotalSub => 'Recorded requests';
+
+  @override
+  String get hrLeaveKpiPendingSub => 'Need management action';
+
+  @override
+  String get hrLeaveKpiApproved => 'Approved leaves';
+
+  @override
+  String get hrLeaveKpiApprovedSub => 'Accepted leaves';
+
+  @override
+  String get hrLeaveKpiRejected => 'Rejected requests';
+
+  @override
+  String get hrLeaveKpiRejectedSub => 'Leave rejected';
+
+  @override
+  String get hrLeaveSearchHint => 'Search by delegate name, phone or excuse...';
+
+  @override
+  String hrLeaveTabPending(int count) {
+    return 'Pending ($count)';
+  }
+
+  @override
+  String hrLeaveTabApproved(int count) {
+    return 'Approved ($count)';
+  }
+
+  @override
+  String hrLeaveTabRejected(int count) {
+    return 'Rejected ($count)';
+  }
+
+  @override
+  String hrLeaveTabAll(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String get hrLeaveRecordLeave => 'Record leave';
+
+  @override
+  String get hrLeaveNoSearchResults => 'No results match your search';
+
+  @override
+  String get hrLeaveEmptyTab => 'No leave requests in this tab';
+
+  @override
+  String hrLeaveTimeRange(String date, String from, String to) {
+    return '$date ($from to $to)';
+  }
+
+  @override
+  String hrLeaveDateHours(String date, String hours) {
+    return '$date ($hours h)';
+  }
+
+  @override
+  String hrLeaveDateRange(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String get hrLeaveStatusApproved => 'Approved';
+
+  @override
+  String get hrLeaveExcuseAbsence => 'Absence excuse';
+
+  @override
+  String hrLeaveHours(String hours) {
+    return '$hours h';
+  }
+
+  @override
+  String hrLeaveDays(int days) {
+    return '$days days';
+  }
+
+  @override
+  String hrLeaveReasonLine(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String hrLeaveRejectReasonLine(String reason) {
+    return 'Rejection reason: $reason';
+  }
+
+  @override
+  String get hrLeaveViewAttachment => 'View attachment (report / document)';
+
+  @override
+  String get hrLeaveApprove => 'Approve leave';
+
+  @override
+  String get hrLeaveCreateTitle => 'Record new leave / absence excuse';
+
+  @override
+  String get hrLeaveDelegateLabel => 'Delegate:';
+
+  @override
+  String get hrLeaveTypeLabel => 'Request type:';
+
+  @override
+  String get hrLeavePeriodDays => 'Period (days):';
+
+  @override
+  String hrLeaveDurationDay(int days) {
+    return 'Duration: $days day';
+  }
+
+  @override
+  String hrLeaveDurationDays(int days) {
+    return 'Duration: $days days';
+  }
+
+  @override
+  String get hrLeaveFromDate => 'From';
+
+  @override
+  String get hrLeaveToDate => 'To';
+
+  @override
+  String get hrLeaveReasonLabel => 'Reason:';
+
+  @override
+  String get hrLeaveReasonHint => 'Write the reason briefly...';
+
+  @override
+  String get hrLeaveRecordedApproved => 'Leave recorded and approved';
+
+  @override
+  String get hrLeaveSaveApprove => 'Save and approve';
+
+  @override
+  String hrLeaveOverlapBlocked(String label, String from, String to) {
+    return 'Can\'t approve: an approved $label already exists for this delegate from $from to $to.';
+  }
+
+  @override
+  String get hrLeaveOverlapTitle => 'Another request covers the same days';
+
+  @override
+  String hrLeaveOverlapPending(String label, String from, String to) {
+    return 'A pending $label request exists for this delegate from $from to $to. Approve anyway?';
+  }
+
+  @override
+  String hrLeaveApprovedSnack(String name) {
+    return 'Leave request for \"$name\" approved';
+  }
+
+  @override
+  String hrLeaveApproveFailed(String error) {
+    return 'Couldn\'t approve the leave: $error';
+  }
+
+  @override
+  String get hrLeaveRejectTitle => 'Reject leave / excuse request';
+
+  @override
+  String hrLeaveRejectConfirm(String name) {
+    return 'Reject the request of \"$name\"?';
+  }
+
+  @override
+  String hrLeaveRejectedSnack(String name) {
+    return 'Leave request of \"$name\" rejected';
+  }
+
+  @override
+  String hrLeaveRejectFailed(String error) {
+    return 'Couldn\'t reject the request: $error';
+  }
+
+  @override
+  String get hrLeaveAttachmentTitle => 'Request attachment';
+
+  @override
+  String get hrLeaveAttachmentLoadFailed =>
+      'Couldn\'t load the attachment image';
+
+  @override
+  String get hrLeaveAdjNoChange => 'No change';
+
+  @override
+  String hrLeaveAdjDiffHm(String sign, int hours, int minutes) {
+    return '$sign${hours}h ${minutes}m';
+  }
+
+  @override
+  String hrLeaveAdjDiffH(String sign, int hours) {
+    return '$sign${hours}h';
+  }
+
+  @override
+  String hrLeaveAdjDiffM(String sign, int minutes) {
+    return '$sign${minutes}m';
+  }
+
+  @override
+  String get hrLeaveAdjErrPermission =>
+      'You don\'t have permission to view the adjustments log.';
+
+  @override
+  String get hrLeaveAdjErrNetwork =>
+      'Couldn\'t reach the server. Check your internet connection and try again.';
+
+  @override
+  String get hrLeaveAdjErrGeneric =>
+      'Something went wrong while loading the adjustments log. Please try again.';
+
+  @override
+  String get hrLeaveAdjNoExport => 'No adjustment records to export';
+
+  @override
+  String hrLeaveAdjCsvFileName(String date) {
+    return 'attendance_adjustments_log_$date.csv';
+  }
+
+  @override
+  String get hrLeaveAdjCsvTitle => 'Administrative attendance adjustments log';
+
+  @override
+  String get hrLeaveAdjCsvCompany => 'Company:';
+
+  @override
+  String get hrLeaveAdjCsvExportDate => 'Export date:';
+
+  @override
+  String get hrLeaveAdjCsvTotal => 'Total exported records:';
+
+  @override
+  String get hrLeaveAdjCsvHeader =>
+      'Date,Delegate name,Phone,Branch,Original check-in,Adjusted check-in,Original check-out,Adjusted check-out,Hours difference,Adjustment reason,Notes,Performed by,Adjusted at';
+
+  @override
+  String get hrLeaveAdjNotRecorded => 'Not recorded';
+
+  @override
+  String hrLeaveAdjExported(String fileName) {
+    return '$fileName exported';
+  }
+
+  @override
+  String get hrLeaveAdjTitle => 'Attendance adjustments log';
+
+  @override
+  String get hrLeaveAdjSubtitleFallback =>
+      'Administrative oversight and compliance';
+
+  @override
+  String get hrLeaveAdjLoadFailed => 'Couldn\'t load the adjustments log';
+
+  @override
+  String get hrLeaveAdjKpiTotal => 'Total adjustments';
+
+  @override
+  String hrLeaveAdjKpiTotalValue(int count) {
+    return '$count records';
+  }
+
+  @override
+  String get hrLeaveAdjKpiTotalSub => 'Recorded in the system';
+
+  @override
+  String get hrLeaveAdjKpiMonth => 'This month\'s adjustments';
+
+  @override
+  String hrLeaveAdjKpiMonthValue(int count) {
+    return '$count adjustments';
+  }
+
+  @override
+  String get hrLeaveAdjKpiToday => 'Today\'s adjustments';
+
+  @override
+  String hrLeaveAdjKpiTodayValue(int count) {
+    return '$count today';
+  }
+
+  @override
+  String get hrLeaveAdjKpiDelegates => 'Adjusted delegates';
+
+  @override
+  String hrLeaveAdjKpiDelegatesValue(int count) {
+    return '$count delegates';
+  }
+
+  @override
+  String get hrLeaveAdjKpiDelegatesSub => 'Affected by adjustments';
+
+  @override
+  String get hrLeaveAdjPeriodWeek => 'Week';
+
+  @override
+  String get hrLeaveAdjPeriodMonth => 'Month';
+
+  @override
+  String get hrLeaveAdjSearchHint => 'Search by delegate name or phone...';
+
+  @override
+  String get hrLeaveAdjClearSearch => 'Clear search';
+
+  @override
+  String hrLeaveAdjDelegateChip(String name) {
+    return 'Delegate: $name';
+  }
+
+  @override
+  String get hrLeaveAdjSelectedDelegate => 'Selected delegate';
+
+  @override
+  String get hrLeaveAdjShowAllDelegates => 'Show all delegates';
+
+  @override
+  String get hrLeaveAdjAllReasons => 'All reasons';
+
+  @override
+  String get hrLeaveAdjFilterByReason => 'Filter by reason';
+
+  @override
+  String hrLeaveAdjCount(int count) {
+    return 'Count: $count';
+  }
+
+  @override
+  String get hrLeaveAdjExportCsv => 'Export CSV file';
+
+  @override
+  String get hrLeaveAdjColDelegateBranch => 'Delegate & branch';
+
+  @override
+  String get hrLeaveAdjColSessionDate => 'Session date';
+
+  @override
+  String get hrLeaveAdjCheckInTime => 'Check-in time';
+
+  @override
+  String get hrLeaveAdjCheckOutTime => 'Check-out time';
+
+  @override
+  String get hrLeaveAdjColHoursDiff => 'Hours difference';
+
+  @override
+  String get hrLeaveAdjReason => 'Adjustment reason';
+
+  @override
+  String get hrLeaveAdjPerformedBy => 'Performed by';
+
+  @override
+  String get hrLeaveAdjViewDetails => 'View full adjustment details';
+
+  @override
+  String get hrLeaveAdjNewCheckIn => 'Adjusted check-in';
+
+  @override
+  String get hrLeaveAdjNewCheckOut => 'Adjusted check-out';
+
+  @override
+  String get hrLeaveAdjEmptyTitle => 'No administrative adjustments recorded';
+
+  @override
+  String get hrLeaveAdjEmptyBody =>
+      'All attendance sessions were recorded automatically with no manual change, or no results match the selected filters.';
+
+  @override
+  String get hrLeaveAdjDetailsTitle => 'Administrative adjustment details';
+
+  @override
+  String get hrLeaveAdjSessionDate => 'Attendance session date';
+
+  @override
+  String hrLeaveAdjOrigToNew(String original, String updated) {
+    return 'Original: $original ➔ New: $updated';
+  }
+
+  @override
+  String get hrLeaveAdjWorkDiff => 'Work duration difference';
+
+  @override
+  String get hrLeaveAdjNotes => 'Administrative notes';
+
+  @override
+  String get hrLeaveAdjRecordedAt => 'Recorded at';
+
+  @override
+  String hrPayLoadError(String error) {
+    return 'Error calculating payroll: $error';
+  }
+
+  @override
+  String get hrPayCsvHeader =>
+      'Delegate name,Phone number,Job title,Attendance days,Paid leave days,Unpaid leave,Absence days,Actual work hours,Target hours,Base salary (EGP),Hourly rate (EGP),Actual earnings (EGP),Absence/shortfall deduction (EGP),Penalty deductions (EGP),Net payout (EGP)';
+
+  @override
+  String get hrPayPositionDelegatePromoter => 'Delegate / Promoter';
+
+  @override
+  String hrPayExportShareText(String company, String month) {
+    return 'Payroll sheet for $company ($month)';
+  }
+
+  @override
+  String get hrPayExportSuccess => 'Payroll sheet exported successfully';
+
+  @override
+  String hrPayExportFailed(String error) {
+    return 'Failed to export payroll: $error';
+  }
+
+  @override
+  String get hrPayPolicySaved =>
+      'Payroll policy saved and applied to all delegates';
+
+  @override
+  String hrPayPolicySaveFailed(String error) {
+    return 'Failed to save payroll policy: $error';
+  }
+
+  @override
+  String hrPayDelegateSalaryUpdated(String name) {
+    return 'Salary settings updated for $name';
+  }
+
+  @override
+  String hrPaySalarySaveFailed(String error) {
+    return 'Failed to save salary changes: $error';
+  }
+
+  @override
+  String get hrPayTitle => 'Monthly payroll';
+
+  @override
+  String get hrPayPolicyTooltip => 'Company payroll rules and policy';
+
+  @override
+  String get hrPayExportTooltip => 'Export payroll to Excel';
+
+  @override
+  String get hrPayRecalculateTooltip => 'Recalculate and refresh';
+
+  @override
+  String get hrPayRulesButton => 'Payroll rules';
+
+  @override
+  String get hrPayExportExcel => 'Export Excel';
+
+  @override
+  String get hrPayTotalPayroll => 'Total payroll';
+
+  @override
+  String hrPayWorkedHoursSubtitle(int hours, int minutes) {
+    return '${hours}h ${minutes}m worked';
+  }
+
+  @override
+  String get hrPayPenaltyDeductions => 'Penalty deductions';
+
+  @override
+  String hrPayAbsenceDeductionSubtitle(String amount) {
+    return 'Absence deduction: $amount';
+  }
+
+  @override
+  String get hrPayNetPayable => 'Net payable';
+
+  @override
+  String hrPayForDelegatesCount(int count) {
+    return 'For $count delegates and promoters';
+  }
+
+  @override
+  String get hrPaySearchHintEllipsis => 'Search by delegate name or phone...';
+
+  @override
+  String get hrPaySearchHint => 'Search by delegate name or phone';
+
+  @override
+  String get hrPayColLeaves => 'Leave';
+
+  @override
+  String get hrPayColAbsence => 'Absence';
+
+  @override
+  String get hrPayColWorkHours => 'Work hours';
+
+  @override
+  String get hrPayColBaseHourly => 'Base / hourly';
+
+  @override
+  String get hrPayColEarned => 'Earned';
+
+  @override
+  String get hrPayColTotalDeductions => 'Total deductions';
+
+  @override
+  String get hrPayColNetPayout => 'Net payout';
+
+  @override
+  String get hrPayColAction => 'Action';
+
+  @override
+  String hrPayDaysCount(int count) {
+    return '$count days';
+  }
+
+  @override
+  String hrPayOfTargetHours(String hours) {
+    return 'of ${hours}h required';
+  }
+
+  @override
+  String hrPayHourlyRateValue(String rate) {
+    return '$rate EGP/h';
+  }
+
+  @override
+  String hrPayAbsenceShort(String amount) {
+    return 'Absence: $amount';
+  }
+
+  @override
+  String hrPayPenaltyShort(String amount) {
+    return ' | Penalty: $amount';
+  }
+
+  @override
+  String hrPayPenaltiesShort(String amount) {
+    return ' | Penalties: $amount';
+  }
+
+  @override
+  String get hrPayEditDelegateSalaryTooltip => 'Edit delegate salary and hours';
+
+  @override
+  String get hrPayColBase => 'Base';
+
+  @override
+  String get hrPayColDeductions => 'Deductions';
+
+  @override
+  String get hrPayColNet => 'Net';
+
+  @override
+  String get hrPayClearSearch => 'Clear search';
+
+  @override
+  String get hrPayDelegatesCount => 'Delegates';
+
+  @override
+  String get hrPayTotalEarned => 'Total earned';
+
+  @override
+  String get hrPayActions => 'Actions';
+
+  @override
+  String get hrPayEditSalary => 'Edit salary';
+
+  @override
+  String get hrPayViewDetails => 'View details';
+
+  @override
+  String get hrPayNoDataForMonth => 'No payroll data for this month.';
+
+  @override
+  String get hrPayNoSearchResults => 'No results match your search.';
+
+  @override
+  String get hrPayDateMonth => 'Date / month';
+
+  @override
+  String get hrPayCurrentShort => 'Current';
+
+  @override
+  String get hrPayPickMonthTooltip => 'Tap to pick another month';
+
+  @override
+  String get hrPayPolicyTitle => 'Payroll rules and policy';
+
+  @override
+  String get hrPayPolicySubtitle => 'Set the company\'s shift and hour rules';
+
+  @override
+  String get hrPayCalcMethodLabel => 'Payroll calculation method:';
+
+  @override
+  String get hrPayModeMonthlyLabel =>
+      'Monthly base salary minus absence and hour shortfall';
+
+  @override
+  String get hrPayModeMonthlyDesc =>
+      'A fixed base salary is set, minus the equivalent of absence hours or the shortfall against each employee\'s set shift hours';
+
+  @override
+  String get hrPayModeHourlyOption =>
+      'Pay by hours worked (work hours × hourly rate)';
+
+  @override
+  String get hrPayModeHourlyLabel =>
+      'Dynamic pay by hours worked (work hours × hourly rate)';
+
+  @override
+  String get hrPayModeHourlyDesc =>
+      'The delegate is paid directly for every hour worked, plus approved official leave';
+
+  @override
+  String get hrPayModeMonthlyShort => 'Monthly with deductions';
+
+  @override
+  String get hrPayModeHourlyShort => 'By hours worked';
+
+  @override
+  String get hrPayDailyShiftHours => 'Daily shift hours';
+
+  @override
+  String get hrPayHoursSuffix => 'hours';
+
+  @override
+  String get hrPayMonthlyWorkingDays => 'Official working days per month';
+
+  @override
+  String get hrPayDaysSuffix => 'days';
+
+  @override
+  String get hrPayDefaultBaseSalary => 'Default base salary';
+
+  @override
+  String get hrPayCurrencySuffix => 'EGP';
+
+  @override
+  String get hrPayCustomHourlyRateOptional => 'Custom hourly rate (optional)';
+
+  @override
+  String get hrPayPerHourSuffix => 'EGP/h';
+
+  @override
+  String get hrPayEffectiveHourlyRateLabel => 'Effective hourly rate:';
+
+  @override
+  String hrPayRatePerHour(String rate) {
+    return '$rate EGP / hour';
+  }
+
+  @override
+  String hrPayFullShiftWage(String hours) {
+    return 'Full shift wage ($hours hours):';
+  }
+
+  @override
+  String hrPayRatePerDay(String rate) {
+    return '$rate EGP / day';
+  }
+
+  @override
+  String get hrPayMonthlyTargetHoursLabel => 'Target hours for the month:';
+
+  @override
+  String hrPayWorkHoursValue(String hours) {
+    return '$hours work hours';
+  }
+
+  @override
+  String get hrPayDelegateSalaryTitle =>
+      'Edit the delegate\'s salary and shift hours';
+
+  @override
+  String get hrPayDelegateBaseSalary => 'Delegate base salary';
+
+  @override
+  String get hrPayCustomHourlyRate => 'Custom hourly rate';
+
+  @override
+  String get hrPayDelegateModeLabel => 'Calculation method for this delegate:';
+
+  @override
+  String get hrPayResultingHourlyRate => 'Resulting hourly rate:';
+
+  @override
+  String hrPayRatePerHourCompact(String rate) {
+    return '$rate EGP/hour';
+  }
+
+  @override
+  String get hrPayClose => 'Close';
+
+  @override
+  String get hrPayCalcRuleSection => 'Calculation rule and shift hours';
+
+  @override
+  String get hrPayCalcMethodShort => 'Calculation method:';
+
+  @override
+  String get hrPayDailyShiftHoursColon => 'Daily shift hours:';
+
+  @override
+  String hrPayHoursPerDay(String hours) {
+    return '$hours hours / day';
+  }
+
+  @override
+  String get hrPayMonthlyBaseSalaryColon => 'Monthly base salary:';
+
+  @override
+  String get hrPayApprovedHourlyRateColon => 'Approved hourly rate:';
+
+  @override
+  String get hrPayFullDayWageColon => 'Full working day wage:';
+
+  @override
+  String get hrPayAttendanceSection => 'Attendance and work hours this month';
+
+  @override
+  String get hrPayElapsedWorkingDays => 'Working days elapsed this month:';
+
+  @override
+  String get hrPayActualAttendanceDays => 'Actual attendance days:';
+
+  @override
+  String get hrPayPaidLeaveColon => 'Approved leave (paid):';
+
+  @override
+  String hrPayDaysWithAmount(int days, String amount) {
+    return '$days days ($amount EGP)';
+  }
+
+  @override
+  String get hrPayUnpaidLeaveColon =>
+      'Unpaid leave (sick / emergency / unpaid):';
+
+  @override
+  String get hrPayAbsenceDaysColon => 'Absence days:';
+
+  @override
+  String get hrPayPayableDaysColon => 'Payable days:';
+
+  @override
+  String get hrPayTotalWorkHoursColon => 'Total actual work hours:';
+
+  @override
+  String hrPayHoursWithAmount(String hours, String amount) {
+    return '$hours ($amount EGP)';
+  }
+
+  @override
+  String hrPayAbsenceDeductionDetail(
+    String unpaidPart,
+    int days,
+    String rate,
+    String amount,
+  ) {
+    return 'Deduction for absence days$unpaidPart ($days days × $rate EGP): $amount';
+  }
+
+  @override
+  String get hrPayAndUnpaidLeave => ' and unpaid leave';
+
+  @override
+  String hrPayPenaltiesSection(int count) {
+    return 'Penalties and deductions ($count)';
+  }
+
+  @override
+  String get hrPayNoPenalties =>
+      'No penalties recorded for this delegate this month';
+
+  @override
+  String get hrPayPenaltyFallback => 'Penalty';
+
+  @override
+  String hrPayPayableForDays(int days) {
+    return 'Payable for $days working days (after deductions and penalties)';
+  }
+
+  @override
+  String hrPayHoursMinutes(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String get hrShellOverviewSubtitle => 'Today\'s attendance and chains';
+
+  @override
+  String get hrShellProfileSubtitle => 'Account details';
+
+  @override
+  String get hrShellSubscriptionsTitle =>
+      'Delegate subscription and approval requests';
+
+  @override
+  String get hrShellSubscriptionsSubtitle =>
+      'Approve delegate sign-ups and subscriptions';
+
+  @override
+  String get hrShellSectionStaff => 'Staff and subscriptions';
+
+  @override
+  String get hrShellRenewalTitle => 'Delegate renewal';
+
+  @override
+  String get hrShellRenewalSubtitle => 'Renew company delegate subscriptions';
+
+  @override
+  String get hrShellAttendanceTitle => 'Attendance log';
+
+  @override
+  String get hrShellAttendanceWebTitle => 'Attendance';
+
+  @override
+  String get hrShellAttendanceSubtitle =>
+      'Track company delegates\' check-ins and check-outs';
+
+  @override
+  String get hrShellSectionField => 'Attendance and field';
+
+  @override
+  String get hrShellDelegatesTitle => 'Company delegates';
+
+  @override
+  String get hrShellDelegatesSubtitle => 'Company delegate directory';
+
+  @override
+  String get hrShellLiveMap => 'Live map';
+
+  @override
+  String get hrShellTrackingSubtitle => 'Real-time field locations';
+
+  @override
+  String get hrShellPhotosTitle => 'Photos and field visits';
+
+  @override
+  String get hrShellPhotosSubtitle => 'Visit photos and photo permissions';
+
+  @override
+  String get hrShellAdjustmentsTitle => 'Attendance edits log';
+
+  @override
+  String get hrShellAdjustmentsWebTitle => 'Attendance edits';
+
+  @override
+  String get hrShellAdjustmentsSubtitle => 'Manual edits to check-ins';
+
+  @override
+  String get hrShellLeavesTitle => 'Leave and excuse requests';
+
+  @override
+  String get hrShellLeavesWebTitle => 'Leave requests';
+
+  @override
+  String get hrShellLeavesSubtitle => 'Approve leaves and excuses';
+
+  @override
+  String get hrShellSectionRequests => 'Requests and finance';
+
+  @override
+  String get hrShellPayrollTitle => 'Payroll and commissions';
+
+  @override
+  String get hrShellPayrollWebTitle => 'Payroll';
+
+  @override
+  String get hrShellPayrollSubtitle => 'Payslips and allowances';
+
+  @override
+  String get hrShellFraudTitle => 'Security audit and anti-fraud';
+
+  @override
+  String get hrShellFraudWebTitle => 'Security audit';
+
+  @override
+  String get hrShellFraudSubtitle => 'Location and device tampering attempts';
+
+  @override
+  String get hrShellSectionControl => 'Oversight and tools';
+
+  @override
+  String get hrShellDevicesTitle => 'Device unlink and link requests';
+
+  @override
+  String get hrShellDevicesWebTitle => 'Device unlinks';
+
+  @override
+  String get hrShellDevicesSubtitle => 'Delegate phone change requests';
+
+  @override
+  String get hrShellBranchReportsTitle => 'Branch location reports';
+
+  @override
+  String get hrShellBranchReportsWebTitle => 'Branch locations';
+
+  @override
+  String get hrShellBranchReportsSubtitle =>
+      'Delegate reports of a wrong branch location';
+
+  @override
+  String get hrShellTasksSubtitle => 'Delegate tasks and follow-up';
+
+  @override
+  String get hrShellPenaltyCatalogTitle => 'Penalty and sanction rules';
+
+  @override
+  String get hrShellPenaltyCatalogWebTitle => 'Penalty rules';
+
+  @override
+  String get hrShellPenaltyCatalogSubtitle => 'Approved sanctions list';
+
+  @override
+  String get hrShellPenaltiesTitle => 'Penalties and violations';
+
+  @override
+  String get hrShellPenaltiesWebTitle => 'Penalties';
+
+  @override
+  String get hrShellPenaltiesSubtitle => 'Issue and track penalties';
+
+  @override
+  String get hrShellSettingsSubtitle => 'Account settings';
+
+  @override
+  String get hrShellPortalTitle => 'HR Portal';
+
+  @override
+  String get hrShellNavMap => 'Map';
+
+  @override
+  String get hrShellNavRequests => 'Requests';
+
+  @override
+  String get hrShellNavMore => 'More';
+
+  @override
+  String get hrShellRefreshData => 'Refresh data';
+
+  @override
+  String get hrShellTopAttendanceTitle => 'Attendance dashboard';
+
+  @override
+  String get hrShellTopTrackingTitle => 'Live map and tracking';
+
+  @override
+  String get hrShellTopDevicesTitle => 'Device unlink requests';
+
+  @override
+  String get hrShellTopLeavesTitle => 'Leaves and permissions';
+
+  @override
+  String get hrShellTopPayrollTitle => 'Monthly payroll';
+
+  @override
+  String get hrShellTopFraudTitle => 'Oversight and anti-fraud';
+
+  @override
+  String get hrShellTopPhotosTitle => 'Photos and field coverage';
+
+  @override
+  String get hrShellTopDelegatesTitle => 'Company staff and delegate directory';
+
+  @override
+  String hrShellTopAttendanceSubtitle(String company) {
+    return 'Live, automated attendance tracking for $company delegates';
+  }
+
+  @override
+  String get hrShellTopTrackingSubtitle =>
+      'Real-time field locations and visit routes';
+
+  @override
+  String get hrShellTopDevicesSubtitle =>
+      'Review smart device unlink and link requests to keep accounts secure';
+
+  @override
+  String get hrShellTopLeavesSubtitle =>
+      'Manage and approve excuses, leaves and field absences';
+
+  @override
+  String get hrShellTopPayrollSubtitle =>
+      'Calculate and review monthly hours and payroll';
+
+  @override
+  String get hrShellTopFraudSubtitle =>
+      'Audit geo check-ins and VPN or Mock GPS use';
+
+  @override
+  String get hrShellTopPhotosSubtitle =>
+      'Archive and audit of visit photos, shelves and photo permissions';
+
+  @override
+  String hrShellTopDelegatesSubtitle(String company) {
+    return '$company delegates and promoters registered in the system';
+  }
+
+  @override
+  String get hrShellTopAdjustmentsSubtitle =>
+      'Archive and audit of all admin edits to attendance times and working hours';
+
+  @override
+  String get hrShellLive => 'Live';
+
+  @override
+  String get hrShellLightMode => 'Light mode';
+
+  @override
+  String get hrShellDarkMode => 'Dark mode';
+
+  @override
+  String get hrShellSideSectionOperations => 'Operations and field';
+
+  @override
+  String get hrShellSidePhotos => 'Photos and field';
+
+  @override
+  String get hrShellSideSectionStaff => 'Staff management';
+
+  @override
+  String get hrShellSideDevices => 'Device unlink requests';
+
+  @override
+  String get hrShellSideSectionFinance => 'Finance and requests';
+
+  @override
+  String get hrShellSideLeaves => 'Leaves and excuses';
+
+  @override
+  String get hrShellSidePayroll => 'Payroll runs';
+
+  @override
+  String get hrShellSideSectionCompliance => 'Oversight and compliance';
+
+  @override
+  String get hrShellSideFraud => 'Fraud log';
+
+  @override
+  String get hrShellCollapseSidebar => 'Collapse sidebar';
+
+  @override
+  String get hrShellExpandSidebar => 'Expand sidebar';
+
+  @override
+  String get hrShellHrOfficer => 'HR officer';
+
+  @override
+  String get hrShellMoreTitle => 'More sections and services';
+
+  @override
+  String get hrShellMoreSubtitle =>
+      'Choose a section to continue and manage operations';
+
+  @override
+  String get hrShellMorePayrollSubtitle =>
+      'Monthly statements, allowances, advances and bonuses';
+
+  @override
+  String get hrShellMoreDevicesSubtitle =>
+      'Approve and review delegates\' locked phone change requests';
+
+  @override
+  String get hrShellMoreFraudSubtitle =>
+      'Detect location spoofing, root and emulator attempts';
+
+  @override
+  String get hrShellMorePhotosSubtitle =>
+      'Gallery of attendance and visit proof photos and branch records';
+
+  @override
+  String get hrShellMoreAdjustmentsSubtitle =>
+      'Review and audit approved manual edits to check-ins';
+
+  @override
+  String hrShellCloseNamed(String title) {
+    return 'Close $title';
+  }
+
+  @override
+  String get hrShellLoginPortalBadge => 'HR Portal';
+
+  @override
+  String get hrShellLoginAppSubtitle => 'Delegate & Operations App';
+
+  @override
+  String get hrShellSelectOrganization => 'Select organization';
+
+  @override
+  String get hrShellMultipleOrganizations =>
+      'You are registered in more than one organization. Choose one to continue.';
+
+  @override
+  String get hrShellTimeAm => 'AM';
+
+  @override
+  String get hrShellTimePm => 'PM';
+
+  @override
+  String get hrShellTodayAttendance => 'Today\'s attendance';
+
+  @override
+  String get hrShellFullAttendanceLog => 'Full attendance log';
+
+  @override
+  String get hrShellAttended => 'Checked in';
+
+  @override
+  String hrShellOfTotal(int total) {
+    return 'of $total';
+  }
+
+  @override
+  String get hrShellNotCheckedInYet => 'Not checked in yet';
+
+  @override
+  String get hrShellAbsent => 'Absent';
+
+  @override
+  String get hrShellStillCheckedIn => 'Not checked out yet';
+
+  @override
+  String get hrShellCheckedOut => 'Checked out';
+
+  @override
+  String get hrShellFilterByChain => 'Filter by chain';
+
+  @override
+  String get hrShellSearchNameOrCode => 'Search by name or code';
+
+  @override
+  String get hrShellClearSearch => 'Clear search';
+
+  @override
+  String get hrShellChainAndBranch => 'Chain and branch';
+
+  @override
+  String get hrShellPreviousPage => 'Previous page';
+
+  @override
+  String get hrShellNextPage => 'Next page';
+
+  @override
+  String hrShellPageRange(int start, int end, int total) {
+    return '$start–$end of $total';
+  }
+
+  @override
+  String get hrShellShowLess => 'Show less';
+
+  @override
+  String hrShellShowAllPresent(int count) {
+    return 'Show all checked in ($count)';
+  }
+
+  @override
+  String get hrShellNoCheckInsToday => 'No one has checked in today yet';
+
+  @override
+  String get hrShellViewDelegates => 'View delegates';
+
+  @override
+  String get hrShellTodayAttendanceLoadFailed =>
+      'Couldn\'t load today\'s attendance';
+
+  @override
+  String hrShellErrorCode(String code) {
+    return 'Error code: $code';
+  }
+
+  @override
+  String get hrShellNoFilterMatches => 'No results match the filter or search';
+
+  @override
+  String get hrShellChainsTitle => 'Your delegates\' chains';
+
+  @override
+  String get hrShellAddChain => 'Add chain';
+
+  @override
+  String hrShellPendingRequests(int count) {
+    return 'Requests under review ($count)';
+  }
+
+  @override
+  String hrShellMoreRequests(int count) {
+    return '+$count more requests';
+  }
+
+  @override
+  String get hrShellNoChainsYet => 'No chains linked to your delegates yet';
+
+  @override
+  String get hrShellAddFirstChain => 'Add your first chain';
+
+  @override
+  String get hrShellExclusiveBadge => 'Exclusive for companies';
+
+  @override
+  String get hrShellExclusiveFreeUntil => 'Free until 31/12';
+
+  @override
+  String get hrShellExclusiveTitle =>
+      'Track your delegates across all chains from one place';
+
+  @override
+  String get hrShellExclusiveBodyFree =>
+      'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until 31/12, with no subscription fees.';
+
+  @override
+  String get hrShellExclusiveBody =>
+      'Your company can now add and track attendance of its delegates at branches of retail chains and other organizations, with unified, real-time field discipline reports.';
+
+  @override
+  String get hrShellHowToLink => 'How linking works';
+
+  @override
+  String get hrShellDutiesGuide => 'Tasks and responsibilities guide';
+
+  @override
+  String hrShellChainRequestSent(int count) {
+    return 'Request sent to add $count chains to the company. Once approved, their branches appear for all active, paid delegates.';
+  }
+
+  @override
+  String hrShellAbsentToday(int count) {
+    return 'Absent today ($count)';
+  }
+
+  @override
+  String get hrShellCloseNotifications => 'Close notifications';
+
+  @override
+  String get hrShellNoUnreadNotifications => 'No unread notifications';
+
+  @override
+  String get hrShellShowOlder => 'Show older';
+
+  @override
+  String get hrShellUnread => 'Unread';
+
+  @override
+  String get hrShellOlder => 'Older';
+
+  @override
+  String hrShellMinutesAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes ago',
+      one: '1 minute ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hrShellHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours ago',
+      one: '1 hour ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hrTabsNationalIdCopied => 'National ID copied';
+
+  @override
+  String get hrTabsPhoneCopied => 'Phone number copied';
+
+  @override
+  String hrTabsLinkedToChains(int count) {
+    return 'Linked to $count chains';
+  }
+
+  @override
+  String hrTabsChainsList(String names) {
+    return 'Chains: $names';
+  }
+
+  @override
+  String get hrTabsListSeparator => ', ';
+
+  @override
+  String get hrTabsDelegateActions => 'Delegate actions';
+
+  @override
+  String get hrTabsViewProfile => 'View profile';
+
+  @override
+  String get hrTabsAttendanceLog => 'Check-in & check-out log';
+
+  @override
+  String get hrTabsLeaveSystemAnnual => 'Leave system: Annual';
+
+  @override
+  String get hrTabsLeaveSystemWeekly => 'Leave system: Weekly';
+
+  @override
+  String get hrTabsManageLeaveSystem => 'Manage leave system';
+
+  @override
+  String hrTabsAnnualLeaveEnabledQuota(int quota) {
+    return 'Annual leave balance enabled ($quota days)';
+  }
+
+  @override
+  String get hrTabsWeeklyLeaveOnly => 'Weekly leave only';
+
+  @override
+  String get hrTabsAnnualLeaveNote =>
+      'The delegate is permanent and can apply for regular leave deducted from their annual balance.';
+
+  @override
+  String get hrTabsWeeklyLeaveNote =>
+      'The delegate is new or on probation and gets regular weekly leave only (one day a week, 4 days a month). The 21-day annual balance is not shown.';
+
+  @override
+  String get hrTabsEnableAnnualLeave => 'Enable annual leave';
+
+  @override
+  String get hrTabsAnnualLeaveSubtitleOn =>
+      'Annual leave balance and regular requests available';
+
+  @override
+  String get hrTabsAnnualLeaveSubtitleOff =>
+      'Limit the delegate to weekly leave only';
+
+  @override
+  String get hrTabsAnnualLeaveQuotaLabel =>
+      'Total annual leave balance (days):';
+
+  @override
+  String get hrTabsDaysSuffix => 'days';
+
+  @override
+  String get hrTabsSaving => 'Saving...';
+
+  @override
+  String get hrTabsSaveChanges => 'Save changes';
+
+  @override
+  String hrTabsAnnualLeaveEnabledSnack(int quota) {
+    return 'Annual leave balance enabled for the delegate ($quota days)';
+  }
+
+  @override
+  String get hrTabsWeeklyLeaveSetSnack =>
+      'The delegate is now on weekly leave only';
+
+  @override
+  String hrTabsSaveSettingsError(String error) {
+    return 'Could not save the settings: $error';
+  }
+
+  @override
+  String get hrTabsSearchHintLong =>
+      'Search by name, phone number or national ID...';
+
+  @override
+  String hrTabsAllDelegatesCount(int count) {
+    return 'All Delegates ($count)';
+  }
+
+  @override
+  String hrTabsActiveCount(int count) {
+    return 'Active ($count)';
+  }
+
+  @override
+  String hrTabsSuspendedCount(int count) {
+    return 'Suspended ($count)';
+  }
+
+  @override
+  String get hrTabsSuspended => 'Suspended';
+
+  @override
+  String get hrTabsTable => 'Table';
+
+  @override
+  String get hrTabsCards => 'Cards';
+
+  @override
+  String get hrTabsRefreshList => 'Refresh list';
+
+  @override
+  String get hrTabsNoDelegatesMatchSearch =>
+      'No registered delegates match the search';
+
+  @override
+  String get hrTabsSearchHint => 'Search by name, phone number or national ID';
+
+  @override
+  String get hrTabsClearSearch => 'Clear search';
+
+  @override
+  String get hrTabsNoDelegates => 'No delegates';
+
+  @override
+  String get hrTabsNoDelegatesMessage =>
+      'Delegates will appear here once they are added.';
+
+  @override
+  String get hrTabsNoDelegatesMatchFilter =>
+      'No delegates match the current search or filter.';
+
+  @override
+  String get hrTabsClearSearchAndFilter => 'Clear search and filter';
+
+  @override
+  String get hrTabsColDelegatePromoter => 'Delegate / Promoter';
+
+  @override
+  String get hrTabsColNationalIdPhone => 'National ID / Phone';
+
+  @override
+  String get hrTabsColStatus => 'Status';
+
+  @override
+  String get hrTabsColActions => 'Actions';
+
+  @override
+  String hrTabsAnnualQuotaChip(int quota) {
+    return 'Annual ($quota days)';
+  }
+
+  @override
+  String get hrTabsWeeklyOnly => 'Weekly only';
+
+  @override
+  String get hrTabsColCityGovernorate => 'City / Governorate';
+
+  @override
+  String get hrTabsColActionsProfile => 'Actions & profile';
+
+  @override
+  String get hrTabsDelegatePromoter => 'Delegate / Promoter';
+
+  @override
+  String get hrTabsCopyNationalId => 'Copy national ID';
+
+  @override
+  String get hrTabsCopyPhone => 'Copy phone number';
+
+  @override
+  String hrTabsAnnualQuotaShort(int quota) {
+    return 'Annual ($quota days)';
+  }
+
+  @override
+  String get hrTabsWeeklyOnlyTrial => 'Weekly only (probation)';
+
+  @override
+  String hrTabsCallPhone(String phone) {
+    return 'Call ($phone)';
+  }
+
+  @override
+  String hrTabsWhatsApp(String phone) {
+    return 'Message on WhatsApp ($phone)';
+  }
+
+  @override
+  String hrTabsAnnualLeaveOnTooltip(int quota) {
+    return 'Annual leave: enabled ($quota days) - tap to edit';
+  }
+
+  @override
+  String get hrTabsAnnualLeaveOffTooltip =>
+      'Annual leave: not enabled (weekly only) - tap to enable';
+
+  @override
+  String get hrTabsAnnual => 'Annual';
+
+  @override
+  String get hrTabsWeekly => 'Weekly';
+
+  @override
+  String get hrTabsProfileAndDocuments => 'Profile and official documents';
+
+  @override
+  String get hrTabsProfile => 'Profile';
+
+  @override
+  String get hrTabsFieldPhotosAndVisits => 'Field Photos & Visits';
+
+  @override
+  String get hrTabsRefreshData => 'Refresh';
+
+  @override
+  String get hrTabsPhotoPermissionExists =>
+      '⚠️ This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.';
+
+  @override
+  String get hrTabsRequestPhotoPermission => 'Request photo permission';
+
+  @override
+  String get hrTabsConfirmDeletePhoto => 'Delete this photo?';
+
+  @override
+  String hrTabsDeletePhotoBody(String delegate, String branch) {
+    return 'Are you sure you want to delete this photo sent by delegate \"$delegate\" at branch \"$branch\"?\n\nThe photo will be permanently deleted from the database and storage.';
+  }
+
+  @override
+  String get hrTabsCancelPhotoRequestTitle => 'Cancel photo permission request';
+
+  @override
+  String get hrTabsCancelPhotoRequestBody =>
+      'Are you sure you want to cancel this pending request?';
+
+  @override
+  String get hrTabsGoBack => 'Go back';
+
+  @override
+  String get hrTabsConfirmCancel => 'Confirm cancellation';
+
+  @override
+  String get hrTabsFieldPhotoPreview => 'Field photo preview';
+
+  @override
+  String get hrTabsBranchUnspecified => 'Branch not specified';
+
+  @override
+  String hrTabsNotes(String comment) {
+    return 'Notes: $comment';
+  }
+
+  @override
+  String get hrTabsPhotoSavedToPhone => 'Photo saved to the phone';
+
+  @override
+  String get hrTabsGrantPhotosAccess =>
+      'Please allow photo access in Settings.';
+
+  @override
+  String hrTabsPhotoSaveFailed(String error) {
+    return 'Could not save the photo: $error';
+  }
+
+  @override
+  String get hrTabsSavingPhoto => 'Saving photo...';
+
+  @override
+  String get hrTabsSavedToPhone => 'Saved to phone';
+
+  @override
+  String get hrTabsFieldPhotos => 'Field photos';
+
+  @override
+  String get hrTabsPhotoPermissions => 'Photo permissions';
+
+  @override
+  String get hrTabsNoFieldPhotos => 'No field photos';
+
+  @override
+  String get hrTabsNoPhotosMatchFilter => 'No photos match the filter';
+
+  @override
+  String get hrTabsFieldPhotosEmptyMessage =>
+      'Photos taken by delegates during visits will appear here.';
+
+  @override
+  String get hrTabsShowAll => 'Show all';
+
+  @override
+  String get hrTabsNoFieldPhotosYet => 'No field preview photos yet';
+
+  @override
+  String get hrTabsNoFieldPhotosMatchFilter =>
+      'No field preview photos match the filter';
+
+  @override
+  String get hrTabsClearFiltersShowAll => 'Clear filters and show all';
+
+  @override
+  String get hrTabsMonthlyReport => 'Monthly report';
+
+  @override
+  String hrTabsAllCount(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String hrTabsActivePluralCount(int count) {
+    return 'Active ($count)';
+  }
+
+  @override
+  String hrTabsPendingCount(int count) {
+    return 'Pending ($count)';
+  }
+
+  @override
+  String hrTabsExpiredCount(int count) {
+    return 'Expired ($count)';
+  }
+
+  @override
+  String get hrTabsAllBranches => 'All branches';
+
+  @override
+  String get hrTabsFilterByBranch => 'Filter by branch';
+
+  @override
+  String get hrTabsFilterByDelegate => 'Filter by delegate';
+
+  @override
+  String get hrTabsNoPhotoPermissions => 'No photo permissions';
+
+  @override
+  String get hrTabsNoPermissionsMatchFilter =>
+      'No permissions match the filter';
+
+  @override
+  String get hrTabsPermissionsEmptyMessage =>
+      'To request a new permission, use the «Request photo permission» button at the top of the page.';
+
+  @override
+  String hrTabsResultsShown(int shown, int total) {
+    return 'Showing $shown of $total';
+  }
+
+  @override
+  String get hrTabsClearFilters => 'Clear filters';
+
+  @override
+  String get hrTabsNoCompanyPermissions =>
+      'The company has no photo permissions yet';
+
+  @override
+  String get hrTabsNoPermissionsMatchSelectedFilter =>
+      'No permissions match the selected filter';
+
+  @override
+  String get hrTabsSendNewPhotoRequest => 'Send a new photo permission request';
+
+  @override
+  String get hrTabsPhotoPermission => 'Photo permission';
+
+  @override
+  String hrTabsAuthorizedPeriod(int days, String start, String end) {
+    return 'Authorized period ($days days): from $start to $end';
+  }
+
+  @override
+  String get hrTabsActiveAuthorized => 'Active and authorized';
+
+  @override
+  String get hrTabsExpired => 'Expired';
+
+  @override
+  String hrTabsDepartment(String department) {
+    return 'Department: $department';
+  }
+
+  @override
+  String hrTabsApprovedBranches(int count) {
+    return 'Approved branches ($count):';
+  }
+
+  @override
+  String get hrTabsCancelRequest => 'Cancel request';
+
+  @override
+  String get hrTabsViewPermissionPhotos => 'View this permission\'s photos';
+
+  @override
+  String get hrTabsAllCompanyBranches => 'All company branches';
+
+  @override
+  String get hrTabsShowLess => 'Show less';
+
+  @override
+  String hrTabsShowMoreBranches(int count) {
+    return 'Show more ($count branches)';
+  }
+
+  @override
+  String get hrTabsDepartmentToPhotograph => 'Department to photograph:';
+
+  @override
+  String get hrTabsPermissionDuration => 'Permission duration:';
+
+  @override
+  String get hrTabsOneMonth => 'One month (30 days)';
+
+  @override
+  String hrTabsStartDate(String date) {
+    return 'Start date: $date';
+  }
+
+  @override
+  String hrTabsEndDate(String date) {
+    return 'End date: $date';
+  }
+
+  @override
+  String get hrTabsBranchScope => 'Branch scope:';
+
+  @override
+  String hrTabsAllBranchesCount(int count) {
+    return 'All branches ($count)';
+  }
+
+  @override
+  String get hrTabsPermissionAppliesAllBranches =>
+      'The photo permission will apply automatically to all approved company branches.';
+
+  @override
+  String get hrTabsSubmitForApproval => 'Submit for approval (all branches)';
+
+  @override
+  String get hrTabsChainsLoadError =>
+      'Could not load the chains right now. Check your connection and try again.';
+
+  @override
+  String get hrTabsChainsSubmitError =>
+      'Could not send the request right now. Please try again.';
+
+  @override
+  String get hrTabsAddCompanyChains => 'Add chains to the company';
+
+  @override
+  String get hrTabsChainJoinRequest => 'Chain join request';
+
+  @override
+  String get hrTabsLoadingChains => 'Loading chains…';
+
+  @override
+  String hrTabsRegisteredInChains(int count) {
+    return 'Registered in $count chains';
+  }
+
+  @override
+  String get hrTabsSearchChainName => 'Search by chain name';
+
+  @override
+  String get hrTabsCompanyChains => 'Company chains';
+
+  @override
+  String get hrTabsCompanyAlreadyJoined =>
+      'The company is already registered in these.';
+
+  @override
+  String get hrTabsNoJoinedChains => 'No registered chains yet.';
+
+  @override
+  String get hrTabsNoResultsDot => 'No results.';
+
+  @override
+  String get hrTabsJoined => 'Registered';
+
+  @override
+  String get hrTabsOtherChains => 'Other chains (need approval)';
+
+  @override
+  String get hrTabsOtherChainsSubtitle =>
+      'The company is registered after the chain admin approves.';
+
+  @override
+  String hrTabsSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get hrTabsDeselectAll => 'Deselect all';
+
+  @override
+  String get hrTabsAllChainsJoined =>
+      'The company is registered in all available chains.';
+
+  @override
+  String get hrTabsNoChainsMatchSearch => 'No chains match the search';
+
+  @override
+  String get hrTabsRequestUnderReview => 'Request under review';
+
+  @override
+  String get hrTabsPendingCheckFailed =>
+      'Could not check earlier requests right now. You can still send; the admin will review any duplicate request.';
+
+  @override
+  String get hrTabsChainApprovalNote =>
+      'After approval, the chain\'s branches appear automatically for all the company\'s active, paid-up delegates. No extra fee per chain.';
+
+  @override
+  String get hrTabsSendingRequest => 'Sending request...';
+
+  @override
+  String hrTabsSendJoinRequest(int count) {
+    return 'Send join request ($count)';
+  }
+
+  @override
+  String get penSelectBranchesToPin =>
+      'Select one or more branches in the branch picker to pin them as the default.';
+
+  @override
+  String get penBranchPinnedOne =>
+      'Selected branch pinned as the default for the penalties log.';
+
+  @override
+  String penBranchPinnedMany(int count) {
+    return '$count branches pinned as the default for the penalties log.';
+  }
+
+  @override
+  String get penSelectViolationToPin =>
+      'Choose a violation type from the list to pin it as the default.';
+
+  @override
+  String get penViolationPinRemoved => 'Default penalty type unpinned.';
+
+  @override
+  String penViolationPinned(String title) {
+    return '\"$title\" pinned as the default for the penalties log.';
+  }
+
+  @override
+  String get penSelectPenaltyType => 'Choose penalty type / item';
+
+  @override
+  String penShowingAllItems(int count) {
+    return 'Showing all items ($count penalties)';
+  }
+
+  @override
+  String penSelectedItem(String title) {
+    return 'Selected item: $title';
+  }
+
+  @override
+  String get penSearchViolationHint => 'Search by penalty or item name...';
+
+  @override
+  String penAllItemsCount(int count) {
+    return 'All items ($count)';
+  }
+
+  @override
+  String get penNoMatchingItems => 'No penalty items match your search';
+
+  @override
+  String get penPinned => 'Pinned';
+
+  @override
+  String penRecordedCount(int count) {
+    return '$count recorded';
+  }
+
+  @override
+  String get penNotRecorded => 'None recorded';
+
+  @override
+  String get penShowingAllBranchesLog => 'Showing all branches';
+
+  @override
+  String get penSearchBranchHint => 'Search by branch name...';
+
+  @override
+  String get penInDefault => 'In default';
+
+  @override
+  String get penConfirmDeleteTitle => 'Delete penalty?';
+
+  @override
+  String penConfirmDeleteBody(String title) {
+    return 'Permanently delete the penalty \"$title\"?';
+  }
+
+  @override
+  String get penMyPenalties => 'My penalties';
+
+  @override
+  String get penSettingsTooltip => 'Penalty settings';
+
+  @override
+  String get penRefreshData => 'Refresh data';
+
+  @override
+  String get penNewPenalty => 'New penalty';
+
+  @override
+  String get penPinnedDefaultBranches => 'Pinned default branches';
+
+  @override
+  String get penPinBranchesTooltip =>
+      'Pin the selected branches as the default on open';
+
+  @override
+  String get penRefreshPenalties => 'Refresh penalties';
+
+  @override
+  String get penPenaltiesRefreshed => 'Penalties refreshed';
+
+  @override
+  String get penTypeAllItems => 'Penalty type: all items';
+
+  @override
+  String penItemLabel(String title) {
+    return 'Item: $title';
+  }
+
+  @override
+  String get penPinnedDefaultItem => 'Pinned default item';
+
+  @override
+  String get penUnpinDefaultItem => 'Unpin default item';
+
+  @override
+  String get penPinItemTooltip =>
+      'Pin the selected item as the default when the log opens';
+
+  @override
+  String get penSearchHint => 'Search by delegate, company or penalty...';
+
+  @override
+  String get penStatusAll => 'Penalty status: all';
+
+  @override
+  String get penStatusPending => 'Penalty status: pending approval';
+
+  @override
+  String get penStatusIssued => 'Penalty status: approved and issued';
+
+  @override
+  String get penStatusDeducted => 'Penalty status: deducted';
+
+  @override
+  String get penStatusRejected => 'Penalty status: rejected / cancelled';
+
+  @override
+  String get penCount => 'Count';
+
+  @override
+  String get penAwaitingAction => 'Awaiting action';
+
+  @override
+  String get penNoMatchingPenalties => 'No penalties match the current filters';
+
+  @override
+  String get penNoMatchingHint =>
+      'Try changing the selected branches or clearing the search to see more records';
+
+  @override
+  String get penRepeated => 'Repeated';
+
+  @override
+  String get penIncidentDetailsNotes => 'Incident details / notes:';
+
+  @override
+  String penAttachmentsCount(int count) {
+    return 'Attachments ($count)';
+  }
+
+  @override
+  String get penNoAttachments =>
+      'No documents or photos attached to this penalty';
+
+  @override
+  String get penChangeStatus => 'Change penalty status';
+
+  @override
+  String penCallIssuer(String name) {
+    return 'Call the issuer ($name)';
+  }
+
+  @override
+  String get penEditPenalty => 'Edit penalty and documents';
+
+  @override
+  String get penDeletePenalty => 'Delete penalty';
+
+  @override
+  String get penRejectReasonTitle => 'Rejection reason';
+
+  @override
+  String get penRejectReasonHint => 'Enter the rejection reason...';
+
+  @override
+  String get penAttachReceipt => 'Attach a receipt / penalty document';
+
+  @override
+  String get penTakePhoto => 'Take a photo';
+
+  @override
+  String get penTakePhotoSubtitle => 'Photograph the receipt or incident now';
+
+  @override
+  String get penGallerySubtitle =>
+      'Pick a photo or receipt saved on the device';
+
+  @override
+  String get penSelectCompanyError => 'Please choose the company';
+
+  @override
+  String get penSelectBranchError =>
+      'Please choose the branch where the incident happened';
+
+  @override
+  String get penSelectViolationError =>
+      'Please choose the violation from the official schedule';
+
+  @override
+  String get penNewPenaltyTitle => 'Record a new penalty';
+
+  @override
+  String get penTargetCompany => 'Company';
+
+  @override
+  String get penChooseCompanyHint => 'Choose a company...';
+
+  @override
+  String get penTargetDelegate => 'Delegate (optional)';
+
+  @override
+  String get penNoDelegateHint => 'No delegate (company only)';
+
+  @override
+  String get penNoDelegateOption =>
+      'No delegate (the penalty applies to the whole company)';
+
+  @override
+  String get penIncidentBranch => 'Branch where the incident happened';
+
+  @override
+  String get penYourPinnedBranches => 'Your pinned branches';
+
+  @override
+  String get penChooseBranchHint => 'Choose a branch...';
+
+  @override
+  String get penChooseBranchError => 'Please choose the branch';
+
+  @override
+  String get penChooseViolation => 'Violation from the official schedule';
+
+  @override
+  String penChooseViolationHint(int count) {
+    return 'Choose a violation from the schedule (1 - $count)...';
+  }
+
+  @override
+  String get penConfidentialNotice =>
+      'This penalty is confidential (visible only to 4 roles: super admin, technical support, company supervisor and the delegate concerned).';
+
+  @override
+  String get penRestrictConfidential => 'Mark as confidential (4 roles only)';
+
+  @override
+  String get penOccurrence => 'Occurrence';
+
+  @override
+  String get penFirstOccurrence => 'First time';
+
+  @override
+  String get penRepeatOccurrence => 'Repeated (second time)';
+
+  @override
+  String get penFineAmount => 'Penalty amount';
+
+  @override
+  String get penEgpBySchedule => 'EGP (set by the schedule)';
+
+  @override
+  String get penChooseViolationForAmount =>
+      'Choose the violation to set the amount';
+
+  @override
+  String get penInvalidAmount => 'Invalid amount';
+
+  @override
+  String get penIncidentDetails => 'Incident details';
+
+  @override
+  String get penEnterIncidentDetails => 'Please enter the incident details';
+
+  @override
+  String get penEvidence => 'Documents and evidence';
+
+  @override
+  String get penAddFiles => 'Add files';
+
+  @override
+  String penExistingDocs(int count) {
+    return 'Saved documents ($count):';
+  }
+
+  @override
+  String get penDocPreview => 'Document preview';
+
+  @override
+  String penNewFiles(int count) {
+    return 'Newly added files ($count):';
+  }
+
+  @override
+  String get penNoFilesYet => 'No photos or documents attached yet';
+
+  @override
+  String get penSavingChanges => 'Saving changes...';
+
+  @override
+  String get penRecording => 'Recording penalty...';
+
+  @override
+  String get penSaveChanges => 'Save changes';
+
+  @override
+  String get penRecordAndIssue => 'Record and issue penalty';
+
+  @override
+  String penChooseCompanyCount(int count) {
+    return 'Choose a company ($count)';
+  }
+
+  @override
+  String get penSearchCompanyHint => 'Search by company name...';
+
+  @override
+  String get penNoCompanyFound => 'No company found with this name';
+
+  @override
+  String penDisputeMine(String reason) {
+    return 'You disputed this penalty: $reason. Waiting for management\'s reply; it won\'t be deducted until they reply.';
+  }
+
+  @override
+  String penDisputeOther(String reason) {
+    return 'The delegate disputed the penalty: $reason';
+  }
+
+  @override
+  String penDisputeUpheldMine(String reason, String month) {
+    return 'Your dispute was rejected. Reason: $reason. It will be deducted from the decision month\'s salary$month.';
+  }
+
+  @override
+  String penDisputeUpheldOther(String reason, String month) {
+    return 'Dispute rejected: $reason. It will be deducted in the decision month$month.';
+  }
+
+  @override
+  String penDisputeCancelledMine(String reason) {
+    return 'Your dispute was accepted and the penalty was cancelled. Reason: $reason';
+  }
+
+  @override
+  String penDisputeCancelledOther(String reason) {
+    return 'Dispute accepted and penalty cancelled: $reason';
+  }
+
+  @override
+  String penDisputeUntil(String date) {
+    return 'If you think this penalty is wrong, you can dispute it until $date.';
+  }
+
+  @override
+  String get penAcknowledge => 'Acknowledge';
+
+  @override
+  String get penDisputeTitle => 'Dispute penalty';
+
+  @override
+  String get penDisputeHint => 'Explain why you think this penalty is wrong';
+
+  @override
+  String get penSendDispute => 'Send dispute';
+
+  @override
+  String get penDispute => 'Dispute';
+
+  @override
+  String get penUphold => 'Keep penalty';
+
+  @override
+  String get penUpholdHint =>
+      'Reason for rejecting the dispute (sent to the delegate)';
+
+  @override
+  String get penRejectDispute => 'Reject dispute';
+
+  @override
+  String get penCancelPenalty => 'Cancel penalty';
+
+  @override
+  String get penCancelHint =>
+      'Reason for accepting the dispute (sent to the delegate)';
+
+  @override
+  String get penSupFailed => 'Could not record the penalty.';
+
+  @override
+  String get penSupSessionExpired =>
+      'Your session has expired. Sign out and sign in again.';
+
+  @override
+  String get penSupNoInternet =>
+      'No internet connection. Check your connection and try again.';
+
+  @override
+  String get penSupUnsure =>
+      'We\'re not sure the penalty was recorded. Check the delegate\'s penalties before recording it again.';
+
+  @override
+  String get penSupRecorded =>
+      'Penalty recorded. It will be deducted from this month\'s salary.';
+
+  @override
+  String get penSupRetry =>
+      'Could not record the penalty. Try again without closing the screen.';
+
+  @override
+  String penSupAddTitle(String name) {
+    return 'Add penalty: $name';
+  }
+
+  @override
+  String get penSupInfo =>
+      'The penalty is recorded immediately and deducted from the current month\'s salary.';
+
+  @override
+  String get penSupCategory => 'Violation type';
+
+  @override
+  String get penSupReason => 'Penalty reason';
+
+  @override
+  String get penSupReasonRequired => 'Enter the penalty reason';
+
+  @override
+  String get penSupReasonTooLong => 'Reason is too long (max 120 characters)';
+
+  @override
+  String get penSupAmount => 'Penalty amount (EGP)';
+
+  @override
+  String get penSupAmountPositive => 'Enter an amount greater than zero';
+
+  @override
+  String penSupAmountMax(String max) {
+    return 'Maximum amount is $max EGP';
+  }
+
+  @override
+  String get penSupDetails => 'Details (optional)';
+
+  @override
+  String get penSupSubmit => 'Record penalty';
+
+  @override
+  String penNoIssuerPhone(String name) {
+    return 'No phone number found for the issuer ($name)';
+  }
+
+  @override
+  String get supervisorPaymentHistoryTitle => 'Payment history';
+
+  @override
+  String get payrollCurrencyAed => 'AED';
+
+  @override
+  String payrollAmount(String amount, String currency) {
+    return '$amount $currency';
+  }
+
+  @override
+  String payrollPerHour(String currency) {
+    return '$currency/h';
+  }
+
+  @override
+  String payrollHourlyRate(String rate, String currency) {
+    return '$rate $currency/h';
+  }
 }

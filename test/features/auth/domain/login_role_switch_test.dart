@@ -18,6 +18,16 @@ void main() {
       expect(nid('290010112345678'), 'invalid');
       expect(nid('abcd1234567890'), 'invalid');
     });
+    // TAS-724: Emirates ID is 15 digits starting with 784.
+    test('accepts an Emirates ID with or without dashes', () {
+      expect(nid('784199012345671'), isNull);
+      expect(nid('784-1990-1234567-1'), isNull);
+      expect(nid('٧٨٤١٩٩٠١٢٣٤٥٦٧١'), isNull);
+    });
+    test('rejects 15 digits that do not start with 784', () {
+      expect(nid('785199012345671'), 'invalid');
+      expect(nid('7841990123456712'), 'invalid');
+    });
   });
 
   group('validateStaffPassword', () {

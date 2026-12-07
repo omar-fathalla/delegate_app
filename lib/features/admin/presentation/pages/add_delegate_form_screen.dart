@@ -30,6 +30,8 @@ import 'package:delegate_app/features/admin/domain/repositories/delegate_subscri
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/features/admin/data/services/company_subscription_terms.dart';
+import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
 
 class AddDelegateFormScreen extends StatefulWidget {
   final Delegate supervisor;
@@ -38,6 +40,10 @@ class AddDelegateFormScreen extends StatefulWidget {
   /// with fake chains. Production never passes it.
   @visibleForTesting
   final Future<List<Map<String, dynamic>>> Function()? debugOrganizationsLoader;
+
+  /// Tests only: replaces the getCompanySubscriptionTerms call (TAS-727).
+  @visibleForTesting
+  final Future<bool> Function()? debugFreeChainOnlyLoader;
 
   /// True when the page is opened inside the web HR shell with
   /// [pushHrInnerPage] (TAS-140). The shell already shows the side
@@ -49,6 +55,7 @@ class AddDelegateFormScreen extends StatefulWidget {
     super.key,
     required this.supervisor,
     this.debugOrganizationsLoader,
+    this.debugFreeChainOnlyLoader,
     this.inShell = false,
   });
 
@@ -84,6 +91,17 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   SubscriptionPaymentMethod _paymentMethod =
       SubscriptionPaymentMethod.companyDeduction;
 
+  /// TAS-711: the paid method the supervisor picked (from 2027).
+  SubscriptionPaymentMethod _paidMethod = SubscriptionPaymentMethod.paymob;
+
+  /// TAS-727: the company is only in free chains, so the delegate is free.
+  /// From the server (getCompanySubscriptionTerms); false until it answers.
+  bool _freeChainOnly = false;
+
+  /// Sending waits for the answer, so a free company never lands on Paymob
+  /// because the supervisor pressed send first (Grok review 2 point 2).
+  bool _termsLoaded = false;
+
   // Receipt code validation state
   bool? _isReceiptCodeValid;
 
@@ -96,6 +114,20 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     super.initState();
     _syncPaymentMethod();
     _fetchOrganizations();
+    _loadSubscriptionTerms();
+  }
+
+  Future<void> _loadSubscriptionTerms() async {
+    final loader = widget.debugFreeChainOnlyLoader;
+    final freeChainOnly = loader != null
+        ? await loader()
+        : await CompanySubscriptionTerms().freeChainOnly(_companyUID ?? '');
+    if (!mounted) return;
+    setState(() {
+      _freeChainOnly = freeChainOnly;
+      _termsLoaded = true;
+      _syncPaymentMethod();
+    });
   }
 
   @override
@@ -176,11 +208,22 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   bool get _isFreePromotion =>
       SubscriptionCycleHelper.isFreePromotionActive(null, _companyUID);
 
+  /// Free chain only applies after the free promotion (TAS-727).
+  bool get _isFreeChain => !_isFreePromotion && _freeChainOnly;
+
+  /// No payment at all: the free promotion or a free-chain-only company.
+  bool get _isFree => _isFreePromotion || _isFreeChain;
+
   void _syncPaymentMethod() {
     _paymentMethod = _isFreePromotion
         ? SubscriptionPaymentMethod.freePromotion
-        : SubscriptionPaymentMethod.paymob;
+        : _isFreeChain
+        ? SubscriptionPaymentMethod.freeChain
+        : _paidMethod;
   }
+
+  bool get _byCompany =>
+      _paymentMethod == SubscriptionPaymentMethod.companyDeduction;
 
   @override
   void onPromoClockTick() {
@@ -189,7 +232,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   }
 
   Future<void> _submit() async {
-    if (_isSubmitting || _submitSucceeded) return;
+    if (_isSubmitting || _submitSucceeded || !_termsLoaded) return;
     if (!_formKey.currentState!.validate()) {
       AppSnackBar.showError(
         context,
@@ -223,6 +266,15 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       return;
     }
     if (!mounted) return;
+    // TAS-700: never a per-delegate «ربط بسلسلة إضافية» request (retired in
+    // TAS-254, refused by the rules). A pending request or a delegate already
+    // in the company stops here with a clear message.
+    final blocked = addDelegateBlockMessage(lookup);
+    if (blocked != null) {
+      setState(() => _duplicateOrgUIDs = lookup.duplicateOrgUids);
+      AppSnackBar.showError(context, blocked);
+      return;
+    }
     final duplicates = lookup.duplicateOrgUids;
     final selection = partitionSelectedChains(
       all: chainOptions,
@@ -246,95 +298,6 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     final selectedOrgUID = selection.primaryUid!;
     final selectedOrgName = selection.primaryName!;
 
-    // Partial duplicate: attach remaining chains to the existing uid, no new fee.
-    if (selection.skippedUids.isNotEmpty &&
-        lookup.existingDelegateUid != null &&
-        lookup.existingDelegateUid!.trim().isNotEmpty &&
-        selection.keptUids.isNotEmpty) {
-      setState(() => _isSubmitting = true);
-      final repo = sl<DelegateSubscriptionRepository>();
-      final existing = await repo.loadCompanyDelegate(
-        companyUID: widget.supervisor.companyUID,
-        organizationUID:
-            lookup.existingDelegateOrganizationUID ??
-            selection.skippedUids.first,
-        uid: lookup.existingDelegateUid!,
-      );
-      if (!mounted) return;
-      final loaded = existing.fold<Delegate?>((f) {
-        setState(() => _isSubmitting = false);
-        AppSnackBar.showError(context, f.message);
-        return null;
-      }, (d) => d);
-      if (loaded == null) return;
-      final result = await repo.submitAddOrganizationRequest(
-        supervisorUid: widget.supervisor.uid,
-        supervisorName: widget.supervisor.fullName,
-        supervisorPhone: widget.supervisor.phoneNumber,
-        companyUID: widget.supervisor.companyUID,
-        companyName: widget.supervisor.companyName,
-        targetOrganizationUID: selectedOrgUID,
-        targetOrganizationName: selectedOrgName,
-        organizationUIDs: selection.keptUids,
-        organizationNames: selection.keptNames,
-        existingDelegate: loaded,
-        paymentMethod: SubscriptionPaymentMethod.notRequired,
-      );
-      if (!mounted) return;
-      await result.fold(
-        (failure) async {
-          setState(() => _isSubmitting = false);
-          AppSnackBar.showError(context, failure.message);
-        },
-        (requestId) async {
-          setState(() {
-            _submitSucceeded = true;
-            _resetFormAfterSuccessfulSubmit();
-          });
-          AppSnackBar.showSuccess(
-            context,
-            'تم إرسال طلب ربط المندوب الحالي بالسلاسل المتبقية بدون رسوم إضافية. بانتظار اعتماد الإدارة.',
-          );
-          final goToApprovals = await showTashilDialog<bool>(
-            context: context,
-            barrierDismissible: false,
-            builder: (ctx) => AlertDialog(
-              title: Row(
-                children: [
-                  Icon(
-                    Icons.check_circle_rounded,
-                    color: Theme.of(ctx).colorScheme.primary,
-                    size: 26,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'تم إرسال الطلب بنجاح',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              content: const Text(
-                'سيتم ربط المندوب الحالي بالسلاسل المتبقية بدون إنشاء هوية أو رسم جديد.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('حسناً'),
-                ),
-              ],
-            ),
-          );
-          if (!mounted) return;
-          if (goToApprovals == true) {
-            // left for consistency with the new-delegate path; default is just close.
-          }
-          if (mounted) Navigator.of(context).pop();
-        },
-      );
-      return;
-    }
     if (_profileImage == null) {
       AppSnackBar.showError(context, 'يرجى رفع الصورة الشخصية للمندوب.');
       return;
@@ -456,12 +419,16 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       (requestId) async {
         final isFree =
             _paymentMethod == SubscriptionPaymentMethod.freePromotion;
+        final isFreeChain =
+            _paymentMethod == SubscriptionPaymentMethod.freeChain;
+        // TAS-711: no checkout; the super admin approves, the company pays.
+        final byCompany = _byCompany;
         setState(() {
           _submitSucceeded = true;
           _resetFormAfterSuccessfulSubmit();
         });
         String? checkoutError;
-        if (!isFree) {
+        if (!isFree && !isFreeChain && !byCompany) {
           // Paymob checkout: the server creates the order and computes the amount.
           final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(
             requestId: requestId,
@@ -534,6 +501,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           context,
           isFree
               ? 'تم إرسال طلب تسجيل المندوب بنجاح (مجاناً ضمن العرض الترويجي)! بانتظار اعتماد الإدارة.'
+              : isFreeChain
+              ? 'الطلب اتبعت مجاناً (السلسلة الأساسية)، ومستني اعتماد الإدارة.'
+              : byCompany
+              ? 'الطلب اتبعت للإدارة، وهيتفعّل المندوب بعد الموافقة، والمبلغ يتضاف على حساب الشركة.'
               : 'تم إرسال طلب التسجيل بانتظار الدفع الإلكتروني، ثم اعتماد الدعم الفني.',
         );
 
@@ -679,22 +650,26 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                       _buildSectionHeader(
                         _isFreePromotion
                             ? 'الاشتراك والربط (مجاناً حتى 31/12)'
-                            : 'الاشتراك والدفع الإلكتروني (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
-                        _isFreePromotion
+                            : _isFreeChain
+                            ? 'الاشتراك (مجاني: السلسلة الأساسية)'
+                            : 'الاشتراك والدفع (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
+                        _isFree
                             ? Icons.card_giftcard_rounded
                             : Symbols.payments_rounded,
                       ),
                       const SizedBox(height: 8),
                       _isFreePromotion
                           ? _buildFreePromotionCard(colorScheme)
+                          : _isFreeChain
+                          ? const AddDelegateFreeChainCard()
                           : _buildPaymobCard(colorScheme),
                       const SizedBox(height: 24),
 
                       // 6. Submit Button
                       AddDelegateSubmitButton(
-                        isFree: _isFreePromotion,
+                        isFree: _isFree,
                         isBusy: _isSubmitting || _submitSucceeded,
-                        onSubmit: _submit,
+                        onSubmit: _termsLoaded ? _submit : null,
                       ),
                       const SizedBox(height: 48),
                     ],
@@ -894,14 +869,13 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       keyboardType: TextInputType.number,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(14),
+        LengthLimitingTextInputFormatter(delegateIdMaxDigits),
       ],
       style: Theme.of(context).textTheme.bodyLarge,
       decoration: _buildM3InputDecoration(
         context: context,
-        labelText: 'الرقم القومي (14 رقم) للباسورد *',
-        helperText:
-            'يُعتمد الرقم القومي ككلمة مرور افتراضية لتسجيل دخول المندوب',
+        labelText: 'الرقم القومي (14) أو الهوية الإماراتية (15) للباسورد *',
+        helperText: 'يُعتمد رقم الهوية ككلمة مرور افتراضية لتسجيل دخول المندوب',
         desktop: desktop,
         prefixIcon: Icon(
           Symbols.credit_card_rounded,
@@ -911,8 +885,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       ),
       validator: (v) {
         if (v == null || v.trim().isEmpty) return 'يرجى إدخال الرقم القومي';
-        if (v.trim().length != 14)
-          return 'الرقم القومي يجب أن يتكون من 14 رقماً';
+        if (!isValidDelegateId(v)) {
+          return 'الرقم القومي 14 رقماً، أو الهوية الإماراتية 15 رقماً تبدأ بـ 784';
+        }
         return null;
       },
     );
@@ -1075,6 +1050,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     return AddDelegatePaymobCard(
       companyUID: _companyUID,
       colorScheme: colorScheme,
+      method: _paidMethod,
+      onMethodChanged: (m) => setState(() {
+        _paidMethod = m;
+        _syncPaymentMethod();
+      }),
     );
   }
 
@@ -1345,13 +1325,16 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       // The free offer is announced once, by the cycle banner (in the
       // summary column when there are two columns). Only a paid plan needs
       // its own section here (TAS-140).
-      if (!_isFreePromotion) ...[
+      if (_isFreeChain) ...[
+        const SizedBox(height: 16),
+        const AddDelegateFreeChainCard(),
+      ] else if (!_isFreePromotion) ...[
         const SizedBox(height: 16),
         AddDelegateSectionCard(
           key: const ValueKey('add_delegate_payment_section'),
           icon: Symbols.payments_rounded,
           title:
-              'الاشتراك والدفع الإلكتروني (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
+              'الاشتراك والدفع (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
           child: _buildPaymobCard(colorScheme),
         ),
       ],
@@ -1437,9 +1420,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                   SizedBox(
                     width: 340,
                     child: AddDelegateSubmitButton(
-                      isFree: _isFreePromotion,
+                      isFree: _isFree,
                       isBusy: _isSubmitting || _submitSucceeded,
-                      onSubmit: _submit,
+                      onSubmit: _termsLoaded ? _submit : null,
                     ),
                   ),
                 ],
@@ -1528,16 +1511,16 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                 const Divider(height: 20),
                 AddDelegateSummaryLine(
                   label: 'تكلفة الاشتراك',
-                  value: _isFreePromotion
+                  value: _isFree
                       ? 'مجاناً 0 ج.م'
                       : '${SubscriptionCycleHelper.formatEgp(fee)} ج.م',
                   emphasize: true,
                 ),
                 const SizedBox(height: 16),
                 AddDelegateSubmitButton(
-                  isFree: _isFreePromotion,
+                  isFree: _isFree,
                   isBusy: _isSubmitting || _submitSucceeded,
-                  onSubmit: _submit,
+                  onSubmit: _termsLoaded ? _submit : null,
                 ),
                 const SizedBox(height: 8),
                 TextButton(

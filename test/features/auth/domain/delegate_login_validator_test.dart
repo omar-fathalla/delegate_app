@@ -58,6 +58,27 @@ void main() {
         ),
         isNull,
       );
+      // TAS-724: a 15-digit Emirates ID passes, other 15-digit numbers fail.
+      expect(
+        validateLoginSecret(
+          '784199012345671',
+          emptyMessage: 'empty',
+          invalidMessage: 'bad',
+        ),
+        isNull,
+      );
+      expect(
+        validateLoginSecret(
+          '123456789012345',
+          emptyMessage: 'empty',
+          invalidMessage: 'bad',
+        ),
+        'bad',
+      );
+      expect(isValidDelegateId('29712200201981'), isTrue);
+      expect(isValidDelegateId('784-1990-1234567-1'), isTrue);
+      expect(isValidDelegateId('2971220020198'), isFalse);
+      expect(delegateIdMaxDigits, 15);
       expect(
         validateLoginSecret(
           'StaffPass1',

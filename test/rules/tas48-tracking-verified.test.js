@@ -102,8 +102,11 @@ describe("update (doc already carries the server verdict)", () => {
   });
 
   test("delegate check-out is allowed", async () => {
+    // TAS-364 shape (e00c88a2+): no isTrackingEnabled. The old shape that
+    // also wrote isTrackingEnabled: false is denied since TAS-529.
     await assertSucceeds(updateDoc(doc(fs(DEL), PATH), {
-      currentStatus: "checked_out", isTrackingEnabled: false, checkOutTime: serverTimestamp(),
+      currentStatus: "checked_out", isOnline: false, checkOutTime: serverTimestamp(),
+      lastUpdated: serverTimestamp(),
     }));
   });
 

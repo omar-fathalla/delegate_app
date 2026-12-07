@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/services/browser_history_stub.dart'
     if (dart.library.js_interop) 'package:delegate_app/core/services/browser_history_web.dart';
@@ -577,11 +578,11 @@ class _HRMainScreenState extends State<HRMainScreen> {
     final companyUID = widget.delegate.companyUID;
     return KeyedStreamBuilder<QuerySnapshot>(
       streamKey: ('device_unbind_requests', companyUID),
-      create: () => FirebaseFirestore.instance
-          .collection('device_unbind_requests')
-          .where('companyUID', isEqualTo: companyUID)
-          .where('status', isEqualTo: 'pending')
-          .snapshots(),
+      create: () => companyPendingBadgeQuery(
+        FirebaseFirestore.instance,
+        deviceUnbindRequestsCollection,
+        companyUID,
+      ).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) return icon;
         final count = snapshot.data?.docs.length ?? 0;
@@ -761,12 +762,12 @@ class _HRMainScreenState extends State<HRMainScreen> {
           color: colorScheme.primary,
           size: 20,
         ),
-        title: 'الحضور والانصراف',
+        title: l10n.hrShellAttendanceWebTitle,
       ),
       buildMenuItem(
         value: 'delegates',
         icon: Icon(Icons.badge_rounded, color: colorScheme.primary, size: 20),
-        title: 'مناديب الشركة',
+        title: l10n.hrShellDelegatesTitle,
       ),
       buildMenuItem(
         value: 'delegate_tracking',
@@ -779,7 +780,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
           Icon(Icons.event_note_rounded, color: colorScheme.primary, size: 20),
           colorScheme,
         ),
-        title: 'طلبات الإجازات والأعذار',
+        title: l10n.hrShellLeavesTitle,
       ),
       buildMenuItem(
         value: 'monthly_payroll',
@@ -788,7 +789,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
           color: colorScheme.primary,
           size: 20,
         ),
-        title: 'مسير الرواتب والعمولات',
+        title: l10n.hrShellPayrollTitle,
       ),
       buildMenuItem(
         value: 'device_unbind_requests',
@@ -800,7 +801,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
           ),
           colorScheme,
         ),
-        title: 'طلبات فك وربط الأجهزة',
+        title: l10n.hrShellDevicesTitle,
       ),
       buildMenuItem(
         value: 'anti_fraud',
@@ -809,7 +810,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
           color: colorScheme.primary,
           size: 20,
         ),
-        title: 'تدقيق الأمان ومكافحة الاحتيال',
+        title: l10n.hrShellFraudTitle,
       ),
       buildMenuItem(
         value: 'field_photos',
@@ -818,7 +819,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
           color: colorScheme.primary,
           size: 20,
         ),
-        title: 'الصور والزيارات الميدانية',
+        title: l10n.hrShellPhotosTitle,
       ),
       buildMenuItem(
         value: 'attendance_adjustments',
@@ -827,7 +828,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
           color: colorScheme.primary,
           size: 20,
         ),
-        title: 'سجل تعديلات الحضور والانصراف',
+        title: l10n.hrShellAdjustmentsTitle,
       ),
       if (canCreateSubscriptionRenewal(
         role: widget.delegate.role,
@@ -997,26 +998,26 @@ class _HRMainScreenState extends State<HRMainScreen> {
                     onDestinationSelected: _onBottomNavSelected,
                     destinations: [
                       if (WebRuntimePolicy.isWeb)
-                        const NavigationDestination(
-                          icon: Icon(Icons.home_outlined),
-                          selectedIcon: Icon(Icons.home_rounded),
-                          label: 'الرئيسية',
+                        NavigationDestination(
+                          icon: const Icon(Icons.home_outlined),
+                          selectedIcon: const Icon(Icons.home_rounded),
+                          label: l10n.home,
                         )
                       else
-                        const NavigationDestination(
-                          icon: Icon(Icons.how_to_reg_outlined),
-                          selectedIcon: Icon(Icons.how_to_reg_rounded),
-                          label: 'الحضور',
+                        NavigationDestination(
+                          icon: const Icon(Icons.how_to_reg_outlined),
+                          selectedIcon: const Icon(Icons.how_to_reg_rounded),
+                          label: l10n.attendance,
                         ),
-                      const NavigationDestination(
-                        icon: Icon(Icons.badge_outlined),
-                        selectedIcon: Icon(Icons.badge_rounded),
-                        label: 'المناديب',
+                      NavigationDestination(
+                        icon: const Icon(Icons.badge_outlined),
+                        selectedIcon: const Icon(Icons.badge_rounded),
+                        label: l10n.companyDelegates,
                       ),
-                      const NavigationDestination(
-                        icon: Icon(Icons.radar_outlined),
-                        selectedIcon: Icon(Icons.radar_rounded),
-                        label: 'الخريطة',
+                      NavigationDestination(
+                        icon: const Icon(Icons.radar_outlined),
+                        selectedIcon: const Icon(Icons.radar_rounded),
+                        label: l10n.hrShellNavMap,
                       ),
                       NavigationDestination(
                         icon: _buildLeaveRequestsBadge(
@@ -1027,7 +1028,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
                           const Icon(Icons.event_note_rounded),
                           colorScheme,
                         ),
-                        label: 'الطلبات',
+                        label: l10n.hrShellNavRequests,
                       ),
                       NavigationDestination(
                         icon: _buildDeviceRequestsBadge(
@@ -1038,7 +1039,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
                           const Icon(Icons.grid_view_rounded),
                           colorScheme,
                         ),
-                        label: 'المزيد',
+                        label: l10n.hrShellNavMore,
                       ),
                     ],
                   ),
@@ -1068,7 +1069,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
     ),
     IconButton(
       key: const ValueKey('hr_web_header_refresh'),
-      tooltip: 'تحديث البيانات',
+      tooltip: AppLocalizations.of(context)!.hrShellRefreshData,
       onPressed: _refreshHome,
       icon: const Icon(Icons.refresh_rounded),
     ),
@@ -1081,7 +1082,11 @@ class _HRMainScreenState extends State<HRMainScreen> {
       onPopWithResult: (_) => _innerNavigator.currentState?.maybePop(),
       child: HrInnerPageHost(
         navigatorKey: _innerNavigator,
-        parentTitle: hrShellPageLabel(_currentIndex, isWeb: true),
+        parentTitle: hrShellPageLabel(
+          _currentIndex,
+          isWeb: true,
+          l10n: AppLocalizations.of(context)!,
+        ),
         child: Navigator(
           key: _innerNavigator,
           observers: _innerObservers,

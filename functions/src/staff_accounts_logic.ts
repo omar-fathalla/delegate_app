@@ -5,6 +5,7 @@
  * through delegateLoginV2; nothing here creates or changes delegates.
  */
 import {isStaffRole, normalizeRoleKey} from "./staff_phone_lookup_logic";
+import {canonicalStaffRole} from "./staff_claims_sync_logic";
 
 const SUPER = new Set(["super_admin", "superadmin"]);
 const ORG_ADMIN = new Set(["organization_admin", "organizationadmin", "org_admin"]);
@@ -200,7 +201,8 @@ export const INVITE_PASSWORD_MAX = 128;
  * the server, so Identity Platform sign-up (disabledUserSignup) can be
  * closed for browsers. Same invite checks as decideClaim, minus the email
  * match: the account is created for the invite's own email and nothing
- * else. An existing account is never touched (no password reset here).
+ * else. An existing account is never touched, except an orphan left by a
+ * failed claim, which is replaced (TAS-686, isOrphanInviteAccount).
  */
 export function decideInviteRegistration(
   invite: InviteData | undefined,
@@ -225,6 +227,37 @@ export function decideInviteRegistration(
   return {ok: true};
 }
 
+/**
+ * TAS-686: an Auth account left behind by a failed invite claim: it has
+ * only a password sign-in (the old browser sign-up), no role claims and no users/{uid}
+ * profile, and is not disabled. registerInvitedAdmin replaces such an
+ * account (delete, then create with a new uid) for a valid pending invite of
+ * the same email, so the invitee can finish instead of being stuck on "email already
+ * registered". Any account with a role, a profile, another provider (phone,
+ * Google) or disabled is never touched.
+ * Prod (12-05) also has working admins from the old web flow with no claims
+ * and no users/{uid}: their invite was claimed and they have a members doc,
+ * or a users doc under another id carries their email. Any such sign of a
+ * real account (hasMembership, emailHasProfile) means it is not an orphan.
+ */
+export function isOrphanInviteAccount(account: {
+  customClaims?: Record<string, unknown> | null;
+  providerIds?: readonly string[];
+  disabled?: boolean;
+  hasProfile: boolean;
+  hasMembership: boolean;
+  emailHasProfile: boolean;
+}): boolean {
+  if (account.hasProfile || account.disabled) return false;
+  if (account.hasMembership || account.emailHasProfile) return false;
+  const claims = account.customClaims ?? {};
+  if (Object.keys(claims).length > 0) return false;
+  const providers = account.providerIds ?? [];
+  // Only a password sign-in: a delegate account (custom token, no provider)
+  // or a phone / Google account is never an orphan here.
+  return providers.length > 0 && providers.every((p) => p === "password");
+}
+
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => (
     {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[ch] as string));
@@ -241,4 +274,15 @@ export function setupEmail(displayName: string, link: string): {subject: string;
 <p style="color:#999;font-size:12px">الرابط صالح لفترة محدودة. لو انتهى اطلب من المسؤول إعادة الإرسال.</p>
 </div>`,
   };
+}
+
+/**
+ * TAS-723: the users.role a new staff account is stored with. The claim
+ * spelling (canonicalStaffRole, the shape the claims sync and the rules use),
+ * so an old client sending "company_supervisor" or "Company_HR" no longer
+ * stores an old spelling. A role the table does not know keeps its trimmed
+ * input (decideStaffCreate has already refused anything that is not staff).
+ */
+export function storedStaffRole(role: string): string {
+  return canonicalStaffRole(role) || role.trim();
 }

@@ -14,6 +14,7 @@ import 'package:delegate_app/features/admin/presentation/pages/company_payment_h
 import 'package:delegate_app/features/admin/presentation/pages/subscription_renewal_receipt_page.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -71,6 +72,9 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
   RenewalListFilter _filter = RenewalListFilter.all;
   String? _activeRequestId;
   SubscriptionPaymentStatus? _activeStatus;
+
+  /// TAS-711: the active request is «يخصم من الشركة» (no Paymob checkout).
+  bool _activeByCompany = false;
   StreamSubscription<SubscriptionPaymentStatus>? _statusSub;
 
   DateTime get _now =>
@@ -162,13 +166,15 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
         : SubscriptionCycleHelper.getCycleTitleArabic(
             SubscriptionCycleHelper.getCycleStartDateForCode(period),
           );
+    var method = SubscriptionPaymentMethod.paymob;
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) {
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        final byCompany = method == SubscriptionPaymentMethod.companyDeduction;
         return Directionality(
           textDirection: TextDirection.rtl,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: Column(
               key: const Key('renewal_confirm_sheet'),
@@ -176,7 +182,7 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'ملخص التجديد قبل الدفع',
+                  'ملخص التجديد',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -187,16 +193,41 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
                   'عدد المناديب: ${chosen.length} × ${SubscriptionCycleHelper.formatEgp(fee)} ج.م = ${SubscriptionCycleHelper.formatEgp(total)} ج.م',
                   key: const Key('renewal_confirm_summary'),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 12),
+                ButtonGroup<SubscriptionPaymentMethod>(
+                  key: const Key('renewal_payment_method'),
+                  variant: ButtonGroupVariant.connected,
+                  expand: true,
+                  selected: {method},
+                  onSelectionChanged: (v) => setSheet(() => method = v.first),
+                  items: const [
+                    ButtonGroupItem(
+                      key: Key('renewal_payment_paymob'),
+                      value: SubscriptionPaymentMethod.paymob,
+                      label: 'دفع إلكتروني',
+                      icon: Symbols.credit_card_rounded,
+                    ),
+                    ButtonGroupItem(
+                      key: Key('renewal_payment_company'),
+                      value: SubscriptionPaymentMethod.companyDeduction,
+                      label: 'يخصم من الشركة',
+                      icon: Symbols.domain_rounded,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Text(
-                  'دفعة واحدة عبر Paymob. المبلغ يحسبه الخادم، ولن يُجدَّد أي مندوب إن فشل الدفع.',
+                  byCompany
+                      ? 'الطلب يروح للإدارة، ويتجدد المناديب بعد موافقتها، والمبلغ يتضاف على حساب الشركة. لو ماتوافقش عليه قبل يوم 16 من أول شهر في الفترة، المناديب بيتوقفوا لحد الموافقة.'
+                      : 'دفعة واحدة عبر Paymob. المبلغ يحسبه الخادم، ولن يُجدَّد أي مندوب إن فشل الدفع.',
+                  key: const Key('renewal_confirm_note'),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
                   key: const Key('renewal_confirm_pay'),
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('تأكيد الدفع'),
+                  child: Text(byCompany ? 'إرسال للإدارة' : 'تأكيد الدفع'),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
@@ -206,7 +237,7 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
             ),
           ),
         );
-      },
+      }),
     );
     if (confirmed != true || !mounted) return;
     setState(() => _submitting = true);
@@ -220,6 +251,7 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
       organizationUID: s.organizationUID,
       organizationName: s.organizationName,
       delegates: chosen,
+      paymentMethod: method,
     );
     if (!mounted) return;
     await created.fold(
@@ -229,6 +261,19 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
       },
       (requestId) async {
         _watch(requestId);
+        if (method == SubscriptionPaymentMethod.companyDeduction) {
+          setState(() {
+            _activeByCompany = true;
+            _submitting = false;
+            _selection = _selection.clear();
+          });
+          AppSnackBar.showSuccess(
+            context,
+            'طلب التجديد اتبعت للإدارة، والمناديب هيتجددوا بعد الموافقة.',
+          );
+          await _load();
+          return;
+        }
         final checkout = await _gateway.startCheckout(requestId: requestId);
         if (!mounted) return;
         setState(() {
@@ -250,6 +295,7 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
     setState(() {
       _activeRequestId = requestId;
       _activeStatus = SubscriptionPaymentStatus.pending;
+      _activeByCompany = false;
     });
     _statusSub = _repo.watchPaymentStatus(requestId).listen((status) {
       if (!mounted) return;
@@ -530,9 +576,11 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
             if (_activeRequestId != null && _activeStatus != null)
               _PaymentStatusBanner(
                 status: _activeStatus!,
+                byCompany: _activeByCompany,
                 onRetry:
-                    (_activeStatus == SubscriptionPaymentStatus.failed ||
-                        _activeStatus == SubscriptionPaymentStatus.expired)
+                    !_activeByCompany &&
+                        (_activeStatus == SubscriptionPaymentStatus.failed ||
+                            _activeStatus == SubscriptionPaymentStatus.expired)
                     ? _retryActiveCheckout
                     : null,
               ),
@@ -715,7 +763,11 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
         key: key,
         leading: const Icon(Icons.hourglass_top_rounded),
         title: Text(d.fullName),
-        subtitle: Text('$subtitle\nبانتظار الدفع في طلب تجديد سابق'),
+        subtitle: Text(
+          d.pendingByCompany
+              ? '$subtitle\nبانتظار موافقة الإدارة (يخصم من الشركة)'
+              : '$subtitle\nبانتظار الدفع في طلب تجديد سابق',
+        ),
         isThreeLine: true,
         trailing: TextButton(
           onPressed: () => _cancelPending(d.pendingRenewalRequestId!),
@@ -949,12 +1001,32 @@ class _PeriodBanner extends StatelessWidget {
 class _PaymentStatusBanner extends StatelessWidget {
   final SubscriptionPaymentStatus status;
   final VoidCallback? onRetry;
-  const _PaymentStatusBanner({required this.status, this.onRetry});
+  final bool byCompany;
+  const _PaymentStatusBanner({
+    required this.status,
+    this.onRetry,
+    this.byCompany = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final (icon, color, text) = switch (status) {
+      SubscriptionPaymentStatus.paid when byCompany => (
+        Icons.check_circle_rounded,
+        cs.primary,
+        'الإدارة وافقت على التجديد، والمبلغ اتضاف على حساب الشركة.',
+      ),
+      SubscriptionPaymentStatus.pending when byCompany => (
+        Icons.hourglass_top_rounded,
+        cs.tertiary,
+        'طلب التجديد عند الإدارة (يخصم من الشركة)، والمناديب هيتجددوا بعد الموافقة.',
+      ),
+      SubscriptionPaymentStatus.expired when byCompany => (
+        Icons.timer_off_rounded,
+        TashilSemanticColors.of(context).warning,
+        'فترة الطلب خلصت قبل موافقة الإدارة. اعمل طلب تجديد جديد.',
+      ),
       SubscriptionPaymentStatus.paid => (
         Icons.check_circle_rounded,
         cs.primary,

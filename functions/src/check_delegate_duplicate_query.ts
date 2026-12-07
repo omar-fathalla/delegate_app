@@ -6,11 +6,11 @@ import {
   DuplicateHit,
   duplicateHitFromDoc,
   isExistingDelegateStatus,
-  isOpenRequestStatus,
   isExcludableDelegateRecord,
   normalizeEgyptianPhone,
   phoneQueryVariants,
   publicDuplicateResult,
+  requestHoldsIdentity,
 } from "./check_delegate_duplicate_logic";
 
 export interface FindDuplicateOpts {
@@ -59,7 +59,7 @@ export async function findDuplicateDecision(
     for (const snap of results) {
       for (const doc of snap.docs) {
         if (isExcludableDelegateRecord(doc.data(), doc.id, opts.excludeDelegateUid, opts.companyUID)) continue;
-        if (!isOpenRequestStatus(doc.data().status)) continue;
+        if (!requestHoldsIdentity(doc.data())) continue;
         addHit(doc.data(), kind);
       }
     }

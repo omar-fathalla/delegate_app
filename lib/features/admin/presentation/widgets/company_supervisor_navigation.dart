@@ -1,9 +1,6 @@
 import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
-import 'package:delegate_app/features/admin/presentation/pages/company_payment_history_page.dart';
-import 'package:delegate_app/features/admin/presentation/pages/subscription_renewal_screen.dart';
 import 'package:delegate_app/features/branch_reports/data/branch_location_report_repository.dart';
-import 'package:delegate_app/features/branch_reports/presentation/branch_location_reports_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +48,6 @@ List<TashilDestination> companySupervisorTabs(
   AppLocalizations l10n, {
   int pendingLeaves = 0,
 }) {
-  final isArabic = l10n.localeName.startsWith('ar');
   return [
     TashilDestination(
       icon: Icons.home_outlined,
@@ -66,12 +62,12 @@ List<TashilDestination> companySupervisorTabs(
     TashilDestination(
       icon: Icons.event_available_outlined,
       selectedIcon: Icons.event_available_rounded,
-      label: isArabic ? 'الحضور' : 'Attendance',
+      label: l10n.attendance,
     ),
     TashilDestination(
       icon: Icons.inbox_outlined,
       selectedIcon: Icons.inbox_rounded,
-      label: isArabic ? 'الطلبات' : 'Requests',
+      label: l10n.hrShellNavRequests,
       badge: _badge(pendingLeaves),
     ),
   ];
@@ -99,24 +95,24 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
       selectedIcon: Icons.person_rounded,
       label: l10n.profile,
     ),
-    const SupervisorMenuEntry(
+    SupervisorMenuEntry(
       value: 'delegate_subscriptions',
       icon: Icons.how_to_reg_outlined,
       selectedIcon: Icons.how_to_reg_rounded,
-      label: 'طلبات اشتراك واعتماد المناديب',
+      label: l10n.hrShellSubscriptionsTitle,
     ),
     if (canRenew) ...[
-      const SupervisorMenuEntry(
+      SupervisorMenuEntry(
         value: 'delegate_renewal',
         icon: Icons.autorenew_rounded,
         selectedIcon: Icons.autorenew_rounded,
-        label: SubscriptionRenewalScreen.title,
+        label: l10n.hrShellRenewalTitle,
       ),
-      const SupervisorMenuEntry(
+      SupervisorMenuEntry(
         value: 'company_payment_history',
         icon: Icons.history_rounded,
         selectedIcon: Icons.history_rounded,
-        label: CompanyPaymentHistoryPage.title,
+        label: l10n.supervisorPaymentHistoryTitle,
       ),
     ],
     SupervisorMenuEntry(
@@ -125,43 +121,43 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
       selectedIcon: Icons.radar_rounded,
       label: l10n.liveTrackingTitle,
     ),
-    const SupervisorMenuEntry(
+    SupervisorMenuEntry(
       value: 'monthly_payroll',
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet_rounded,
-      label: 'مسير الرواتب والعمولات',
+      label: l10n.hrShellPayrollTitle,
     ),
     SupervisorMenuEntry(
       value: 'device_unbind_requests',
       icon: Icons.phonelink_lock_outlined,
       selectedIcon: Icons.phonelink_lock_rounded,
-      label: 'طلبات فك وربط الأجهزة',
+      label: l10n.hrShellDevicesTitle,
       badge: _badge(pendingUnbinds),
     ),
     if (BranchReportViewer.of(delegate) != BranchReportViewer.none)
-      const SupervisorMenuEntry(
+      SupervisorMenuEntry(
         value: 'branch_location_reports',
         icon: Icons.wrong_location_outlined,
         selectedIcon: Icons.wrong_location_rounded,
-        label: BranchReportsScreenTexts.title,
+        label: l10n.hrShellBranchReportsTitle,
       ),
-    const SupervisorMenuEntry(
+    SupervisorMenuEntry(
       value: 'anti_fraud',
       icon: Icons.security_outlined,
       selectedIcon: Icons.security_rounded,
-      label: 'تدقيق الأمان ومكافحة الاحتيال',
+      label: l10n.hrShellFraudTitle,
     ),
-    const SupervisorMenuEntry(
+    SupervisorMenuEntry(
       value: 'field_photos',
       icon: Icons.photo_library_outlined,
       selectedIcon: Icons.photo_library_rounded,
-      label: 'الصور والزيارات الميدانية',
+      label: l10n.hrShellPhotosTitle,
     ),
-    const SupervisorMenuEntry(
+    SupervisorMenuEntry(
       value: 'attendance_adjustments',
       icon: Icons.history_edu_outlined,
       selectedIcon: Icons.history_edu_rounded,
-      label: 'سجل تعديلات الحضور والانصراف',
+      label: l10n.hrShellAdjustmentsTitle,
     ),
     SupervisorMenuEntry(
       value: 'tasks',
@@ -169,24 +165,24 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
       selectedIcon: Icons.task_alt_rounded,
       label: l10n.tasks,
     ),
-    const SupervisorMenuEntry(
+    SupervisorMenuEntry(
       value: 'supervisor_photo_permissions',
       icon: Icons.collections_outlined,
       selectedIcon: Icons.collections_rounded,
-      label: 'أذونات التصوير',
+      label: l10n.photoPermissions2,
     ),
-    const SupervisorMenuEntry(
+    SupervisorMenuEntry(
       value: 'penalty_rules_catalog',
       icon: Icons.menu_book_outlined,
       selectedIcon: Icons.menu_book_rounded,
-      label: 'لائحة الغرامات والجزاءات',
+      label: l10n.hrShellPenaltyCatalogTitle,
     ),
     // TAS-600 / TAS-387: plain destinations, not errors.
-    const SupervisorMenuEntry(
+    SupervisorMenuEntry(
       value: 'penalties_management',
       icon: Icons.gavel_outlined,
       selectedIcon: Icons.gavel_rounded,
-      label: 'نظام الغرامات والمخالفات',
+      label: l10n.hrShellPenaltiesTitle,
     ),
     SupervisorMenuEntry(
       value: 'logout',

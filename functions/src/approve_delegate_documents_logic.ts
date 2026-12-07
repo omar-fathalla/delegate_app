@@ -96,6 +96,13 @@ export function checkRequest(
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
   const caller = checkStaffCaller(role, callerUid, requestId, req);
   if (!caller.ok) return caller;
+  // TAS-711 (Grok point 5): a company_deduction request is approved only by
+  // the super admin's approveCompanyDeductionRequest (it bills the company).
+  // This staff path never approves an unsettled one, for any role.
+  if (str(req.paymentMethod) === "company_deduction"
+    && !["paid", "waived", "not_required"].includes(str(req.paymentStatus))) {
+    return {ok: false, reason: "company_deduction_needs_decision"};
+  }
   return checkRequestState(requestId, req);
 }
 
@@ -120,16 +127,27 @@ export function checkStaffCaller(
 }
 
 /** TAS-586: request checks that hold for every approver, staff or Paymob. */
-export function checkRequestState(requestId: string, req: Record<string, unknown>): Decision {
+export function checkRequestState(
+  requestId: string, req: Record<string, unknown>,
+  opts: {companyDeductionBilling?: boolean} = {},
+): Decision {
   const ty = str(req.requestType) || "new_delegate";
   if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
   if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
+  // TAS-749: the delegate's last copy was deleted (onDelegateLinkDeleted);
+  // approving would bring a deleted delegate back.
+  if (req.delegateDeletedAt != null) return {ok: false, reason: "delegate_deleted"};
   const method = str(req.paymentMethod);
   const pay = str(req.paymentStatus);
-  if (ty === "new_delegate" && method === "paymob"
-    && !["paid", "waived", "not_required"].includes(pay)) {
-    return {ok: false, reason: "payment_not_settled"};
+  // TAS-727 (Grok point 3): an allowlist. Any new_delegate with a payment
+  // method (paymob, company_deduction, free_chain, legacy ones...) must be
+  // settled; only a legacy request with no method is not checked here.
+  // The one exception: approveCompanyDeductionRequest marks a company_deduction
+  // request paid in the same transaction that approves it (TAS-711).
+  const billedNow = opts.companyDeductionBilling === true && method === "company_deduction";
+  if (ty === "new_delegate" && method !== "" && !billedNow && !["paid", "waived", "not_required"].includes(pay)) {
+    return {ok: false, reason: method === "free_chain" ? "free_chain_unverified" : "payment_not_settled"};
   }
   if (req.orgCompanyCheck !== "ok") return {ok: false, reason: "org_company_check_not_ok"};
   if (!boundDelegateId(requestId, req)) return {ok: false, reason: "no_bound_delegate"};
@@ -511,6 +529,9 @@ export function reasonMessage(reason: string): string {
     case "request_not_pending": return "الطلب لم يعد قيد المراجعة.";
     case "unsupported_request_type": return "نوع الطلب لا يُعتمد بهذه الطريقة.";
     case "payment_not_settled": return "لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).";
+    case "free_chain_unverified": return "الطلب المجاني لسه السيرفر ماأكدش إن الشركة على السلسلة الأساسية بس. استنى شوية وجرّب تاني.";
+    case "company_deduction_needs_decision":
+      return "طلب «يخصم من الشركة» يعتمده السوبر أدمن من زر «اعتماد الخصم من الشركة».";
     case "org_company_check_not_ok": return "السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.";
     case "org_not_in_request": return "إحدى السلاسل ليست ضمن هذا الطلب.";
     case "delegate_not_found": return "لم يتم العثور على سجل المندوب المعلق في إحدى السلاسل.";
@@ -520,6 +541,7 @@ export function reasonMessage(reason: string): string {
       return "اشتراك المندوب في إحدى السلاسل مسجّل على طلب آخر. يعتمده السوبر أدمن.";
     case "delegate_active_other_request": return "المندوب نشط بالفعل في إحدى السلاسل من طلب آخر.";
     case "delegate_marked_for_delete": return "سجل المندوب عليه طلب حذف.";
+    case "delegate_deleted": return "المندوب اتحذف قبل اعتماد الطلب، فمايتعتمدش. لو كان دافع، الطلب محتاج قرار استرداد.";
     case "delegate_out_of_scope": return "سجل المندوب لا يخص شركة أو سلسلة هذا الطلب.";
     case "too_many_documents": return "عدد مستندات المندوب أكبر من المسموح.";
     case "document_url_mismatch": return "أحد المستندات قيد المراجعة لا يطابق ملفات الطلب.";

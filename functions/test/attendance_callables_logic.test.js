@@ -39,7 +39,8 @@ test("branch missing, at 0,0, of another chain, no position", () => {
   assert.equal(decide({branch: null}).reason, "branch_not_found");
   assert.equal(decide({branch: {location: {latitude: 0, longitude: 0}}}).reason, "branch_without_location");
   assert.equal(decide({input: input({branchOrganizationUID: "o9"})}).reason, "branch_other_chain");
-  assert.equal(decide({input: input({organizationId: "o9"})}).reason, "branch_other_chain");
+  // TAS-674: no delegate doc under o9 and o9 not in the claims.
+  assert.equal(decide({input: input({organizationId: "o9"}), membership: null}).reason, "branch_other_chain");
   assert.equal(decide({input: input({lat: 0, lng: 0})}).reason, "no_position");
   assert.equal(decide({input: input({lat: null})}).reason, "no_position");
 });
@@ -193,4 +194,31 @@ test("TAS-444: attendanceServerKeys() in firestore.rules covers every server-wri
   const missing = written.filter((k) => !reserved.has(k));
   assert.deepEqual(missing, [], `add to attendanceServerKeys(): ${missing.join(", ")}`);
   assert.equal(written.length, 18);
+});
+
+// TAS-674: compact claims (primary chain only) and tokens with no claims.
+test("TAS-674: a chain outside the claims passes with its delegate doc", () => {
+  const compact = {role: "delegate", delegateId: "d1", orgId: "o1", companyId: "c1"};
+  const d = decide({token: compact, input: input({organizationId: "o7", companyId: "c7"})});
+  assert.equal(d.ok, true);
+  // The branch's chain must be one of the delegate's chains.
+  assert.equal(decide({token: compact, input: input({organizationId: "o7", branchOrganizationUID: "o8"})}).reason,
+    "branch_other_chain");
+  assert.equal(decide({token: compact, chainOrgIds: ["o7", "o8"],
+    input: input({organizationId: "o7", branchOrganizationUID: "o8"})}).ok, true);
+});
+
+test("TAS-674: a token with no claims acts as a delegate only with its delegate doc", () => {
+  assert.equal(decide({token: {}}).ok, true);
+  assert.equal(decide({token: {}, membership: null}).reason, "branch_other_chain");
+  assert.equal(decide({token: {role: "hr"}}).reason, "not_delegate");
+  assert.equal(L.isDelegateOrUnclaimedToken({}), true);
+  assert.equal(L.isDelegateOrUnclaimedToken({role: "delegate"}), true);
+  assert.equal(L.isDelegateOrUnclaimedToken({role: "admin"}), false);
+});
+
+test("TAS-674: check-out with no claims needs ownership", () => {
+  const rec = {type: "check_in", delegateId: "u1"};
+  assert.equal(L.decideCheckOut({attendanceId: "a", record: rec, selfIds: ["u1"], token: {}}).ok, true);
+  assert.equal(L.decideCheckOut({attendanceId: "a", record: rec, selfIds: ["u2"], token: {}}).reason, "not_owner");
 });

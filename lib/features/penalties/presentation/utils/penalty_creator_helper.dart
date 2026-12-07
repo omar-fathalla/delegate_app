@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -176,7 +177,7 @@ class PenaltyCreatorHelper {
     }
 
     if (context.mounted) {
-      showTashilSnackBar(context, 'لم يتم العثور على رقم هاتف متاح لمحرر المخالفة (${penalty.createdByName})');
+      showTashilSnackBar(context, AppLocalizations.of(context)!.penNoIssuerPhone(penalty.createdByName));
     }
   }
 }

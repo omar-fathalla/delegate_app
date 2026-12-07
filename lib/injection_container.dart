@@ -325,6 +325,8 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   sl.registerLazySingleton<AttendanceRemoteDataSource>(
     () => AttendanceRemoteDataSourceImpl(
       firestore: sl(),
+      // TAS-689: the viewer's role decides the history query's scope.
+      auth: sl(),
       // TAS-361: check-in / check-out through the server.
       serverApi: FirebaseAttendanceServerApi(
         FirebaseFunctions.instanceFor(region: 'us-central1'),
@@ -723,6 +725,13 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   };
   // Best-effort; demo mode or a missing doc keeps the compiled fallback date.
   await sl<SubscriptionPromoConfig>().refresh();
+  // TAS-745: the doc is readable only after sign-in; re-read it on each login.
+  try {
+    sl<SubscriptionPromoConfig>()
+        .refreshOnSignIn(sl<FirebaseAuth>().authStateChanges());
+  } catch (_) {
+    // Demo mode without Firebase: keep the compiled fallback date.
+  }
 }
 
 /// Minimal dependency initialization specifically for background isolates (e.g. WorkManager photo sync).

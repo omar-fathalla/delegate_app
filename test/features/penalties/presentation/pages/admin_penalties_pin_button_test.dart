@@ -1,5 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
@@ -69,7 +71,7 @@ void main() {
       ),
     );
     await tester.pumpWidget(
-      MaterialApp(
+      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: BlocProvider<PenaltyBloc>.value(

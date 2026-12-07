@@ -22,6 +22,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:delegate_app/features/profile/presentation/pages/profile_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 
@@ -73,6 +74,8 @@ class HRDelegatesTab extends StatefulWidget {
 }
 
 class _HRDelegatesTabState extends State<HRDelegatesTab> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _hScrollCtrl = ScrollController();
   final ScrollController _vScrollCtrl = ScrollController();
@@ -130,13 +133,13 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
   void _copyNationalId(String nationalId) {
     if (nationalId.isEmpty) return;
     Clipboard.setData(ClipboardData(text: nationalId));
-    AppSnackBar.showSuccess(context, 'تم نسخ الرقم القومي بنجاح');
+    AppSnackBar.showSuccess(context, _l10n.hrTabsNationalIdCopied);
   }
 
   void _copyPhoneNumber(String phone) {
     if (phone.isEmpty) return;
     Clipboard.setData(ClipboardData(text: phone));
-    AppSnackBar.showSuccess(context, 'تم نسخ رقم الهاتف بنجاح');
+    AppSnackBar.showSuccess(context, _l10n.hrTabsPhoneCopied);
   }
 
   void _openProfile(Delegate delegate, {int initialTabIndex = 0}) {
@@ -183,8 +186,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
     final names = _chainNames(delegate);
     return Tooltip(
       message: names.isEmpty
-          ? 'مرتبط بـ $count سلسلة'
-          : 'السلاسل: ${names.join('، ')}',
+          ? _l10n.hrTabsLinkedToChains(count)
+          : _l10n.hrTabsChainsList(names.join(_l10n.hrTabsListSeparator)),
       child: Row(
         key: Key('hr_delegate_chains_${delegate.uid}'),
         mainAxisSize: MainAxisSize.min,
@@ -221,7 +224,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
 
     return PopupMenuButton<_DelegateAction>(
       key: Key('hr_delegate_actions_${delegate.uid}'),
-      tooltip: 'إجراءات المندوب',
+      tooltip: _l10n.hrTabsDelegateActions,
       icon: const Icon(Icons.more_vert_rounded),
       position: PopupMenuPosition.under,
       shape: RoundedRectangleBorder(
@@ -238,11 +241,11 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
         }
       },
       itemBuilder: (_) => [
-        item(_DelegateAction.profile, Icons.person_rounded, 'عرض الملف'),
+        item(_DelegateAction.profile, Icons.person_rounded, _l10n.hrTabsViewProfile),
         item(
           _DelegateAction.attendance,
           Symbols.fact_check_rounded,
-          'سجل الحضور والانصراف',
+          _l10n.hrTabsAttendanceLog,
         ),
         item(
           _DelegateAction.leaves,
@@ -250,8 +253,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
               ? Symbols.beach_access_rounded
               : Symbols.event_repeat_rounded,
           delegate.isAnnualLeaveEnabled
-              ? 'نظام الإجازات: سنوية'
-              : 'نظام الإجازات: أسبوعية',
+              ? _l10n.hrTabsLeaveSystemAnnual
+              : _l10n.hrTabsLeaveSystemWeekly,
         ),
       ],
     );
@@ -321,9 +324,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'إدارة نظام الإجازات',
-                        style: TextStyle(
+                      Text(
+                        _l10n.hrTabsManageLeaveSystem,
+                        style: const TextStyle(
                           fontSize: HrFont.titleMedium,
                           fontWeight: FontWeight.bold,
                         ),
@@ -388,8 +391,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                               children: [
                                 Text(
                                   isEnabled
-                                      ? 'مفعّل له رصيد الإجازات السنوية ($quota يوم)'
-                                      : 'نظام الإجازات الأسبوعية فقط',
+                                      ? _l10n.hrTabsAnnualLeaveEnabledQuota(quota)
+                                      : _l10n.hrTabsWeeklyLeaveOnly,
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: HrFont.body,
@@ -401,8 +404,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                 const SizedBox(height: 4),
                                 Text(
                                   isEnabled
-                                      ? 'المندوب مثبت ويحق له التقديم على إجازات اعتيادية تُخصم من رصيده السنوي.'
-                                      : 'المندوب جديد أو في فترة اختبار؛ يحصل على الإجازات الأسبوعية الاعتيادية فقط (يوم أسبوعياً بمعدل 4 أيام شهرياً). لا يظهر له رصيد الـ 21 يوماً السنوي.',
+                                      ? _l10n.hrTabsAnnualLeaveNote
+                                      : _l10n.hrTabsWeeklyLeaveNote,
                                   key: const Key('hr_leave_dialog_note'),
                                   style: TextStyle(
                                     fontSize: _dialogNoteSize,
@@ -442,17 +445,17 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                         ),
                         activeTrackColor: colorScheme.primary,
                         activeThumbColor: colorScheme.onPrimary,
-                        title: const Text(
-                          'تفعيل الإجازات السنوية',
-                          style: TextStyle(
+                        title: Text(
+                          _l10n.hrTabsEnableAnnualLeave,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: HrFont.body,
                           ),
                         ),
                         subtitle: Text(
                           isEnabled
-                              ? 'إتاحة رصيد الإجازات السنوي والتقديم الاعتيادي'
-                              : 'اقتصار المندوب على الإجازات الأسبوعية فقط',
+                              ? _l10n.hrTabsAnnualLeaveSubtitleOn
+                              : _l10n.hrTabsAnnualLeaveSubtitleOff,
                           style: TextStyle(
                             fontSize: _dialogNoteSize,
                             color: colorScheme.onSurfaceVariant,
@@ -467,7 +470,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                     if (isEnabled) ...[
                       const SizedBox(height: 14),
                       Text(
-                        'إجمالي رصيد الإجازات السنوية (أيام):',
+                        _l10n.hrTabsAnnualLeaveQuotaLabel,
                         style: TextStyle(
                           fontSize: HrFont.labelMedium,
                           fontWeight: FontWeight.w600,
@@ -480,7 +483,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
                           hintText: '21',
-                          suffixText: 'يوم',
+                          suffixText: _l10n.hrTabsDaysSuffix,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 10,
@@ -504,7 +507,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
             actions: [
               TextButton(
                 onPressed: isSaving ? null : () => Navigator.pop(dialogContext),
-                child: const Text('إلغاء'),
+                child: Text(_l10n.cancel),
               ),
               FilledButton.icon(
                 icon: isSaving
@@ -517,7 +520,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                         ),
                       )
                     : const Icon(Icons.check_rounded, size: 18),
-                label: Text(isSaving ? 'جارٍ الحفظ...' : 'حفظ التغييرات'),
+                label: Text(isSaving ? _l10n.hrTabsSaving : _l10n.hrTabsSaveChanges),
                 onPressed: isSaving
                     ? null
                     : () async {
@@ -551,8 +554,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             AppSnackBar.showSuccess(
                               context,
                               isEnabled
-                                  ? 'تم تفعيل رصيد الإجازات السنوية للمندوب ($quota يوم)'
-                                  : 'تم ضبط المندوب على نظام الإجازات الأسبوعية فقط',
+                                  ? _l10n.hrTabsAnnualLeaveEnabledSnack(quota)
+                                  : _l10n.hrTabsWeeklyLeaveSetSnack,
                             );
                             _loadDelegates();
                           }
@@ -561,7 +564,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                           if (mounted) {
                             AppSnackBar.showError(
                               context,
-                              'حدث خطأ أثناء حفظ الإعدادات: $e',
+                              _l10n.hrTabsSaveSettingsError('$e'),
                             );
                           }
                         }
@@ -622,7 +625,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
 
                 final searchBar = SearchBar(
                   controller: _searchController,
-                  hintText: 'بحث بالاسم، رقم الهاتف، أو الرقم القومي...',
+                  hintText: _l10n.hrTabsSearchHintLong,
                   elevation: const WidgetStatePropertyAll(0),
                   constraints: const BoxConstraints(
                     minHeight: 44,
@@ -671,21 +674,21 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                         TashilConnectedButtonItem<DelegateStatus?>(
                           value: null,
                           label: total > 0
-                              ? 'جميع المناديب ($total)'
-                              : 'جميع المناديب',
+                              ? _l10n.hrTabsAllDelegatesCount(total)
+                              : _l10n.allDelegates,
                           icon: Icons.people_alt_rounded,
                         ),
                         TashilConnectedButtonItem<DelegateStatus?>(
                           value: DelegateStatus.active,
-                          label: activeCount > 0 ? 'نشط ($activeCount)' : 'نشط',
+                          label: activeCount > 0 ? _l10n.hrTabsActiveCount(activeCount) : _l10n.active,
                           icon: Icons.check_circle_outline_rounded,
                           activeColor: HrStatusColors.of(context).success,
                         ),
                         TashilConnectedButtonItem<DelegateStatus?>(
                           value: DelegateStatus.suspended,
                           label: suspendedCount > 0
-                              ? 'متوقف ($suspendedCount)'
-                              : 'متوقف',
+                              ? _l10n.hrTabsSuspendedCount(suspendedCount)
+                              : _l10n.hrTabsSuspended,
                           icon: Icons.pause_circle_outline_rounded,
                           activeColor: HrStatusColors.of(context).danger,
                         ),
@@ -699,15 +702,15 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                     TashilConnectedButtonGroup<HRDelegatesViewMode>(
                       height: 44,
                       selectedValue: _viewMode,
-                      items: const [
+                      items: [
                         TashilConnectedButtonItem<HRDelegatesViewMode>(
                           value: HRDelegatesViewMode.table,
-                          label: 'جدول',
+                          label: _l10n.hrTabsTable,
                           icon: Icons.table_chart_rounded,
                         ),
                         TashilConnectedButtonItem<HRDelegatesViewMode>(
                           value: HRDelegatesViewMode.cards,
-                          label: 'بطاقات',
+                          label: _l10n.hrTabsCards,
                           icon: Icons.grid_view_rounded,
                         ),
                       ],
@@ -724,7 +727,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                     minimumSize: const Size(44, 44),
                     maximumSize: const Size(44, 44),
                   ),
-                  tooltip: 'تحديث القائمة',
+                  tooltip: _l10n.hrTabsRefreshList,
                   onPressed: _loadDelegates,
                   icon: const Icon(Icons.sync_rounded, size: 20),
                 );
@@ -801,7 +804,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                         const SizedBox(height: 16),
                         FilledButton.tonal(
                           onPressed: _loadDelegates,
-                          child: const Text('إعادة المحاولة'),
+                          child: Text(_l10n.retry),
                         ),
                       ],
                     ),
@@ -845,7 +848,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'لا يوجد مناديب مسجلين يطابقون شروط البحث',
+                            _l10n.hrTabsNoDelegatesMatchSearch,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -885,7 +888,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
     final searchBar = SearchBar(
       key: HRDelegatesTab.searchKey,
       controller: _searchController,
-      hintText: 'بحث بالاسم أو رقم الهاتف أو الرقم القومي',
+      hintText: _l10n.hrTabsSearchHint,
       elevation: const WidgetStatePropertyAll(0),
       constraints: const BoxConstraints(minHeight: 56, maxHeight: 56),
       shape: WidgetStatePropertyAll(
@@ -909,7 +912,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
       trailing: _searchController.text.isNotEmpty
           ? [
               IconButton(
-                tooltip: 'مسح البحث',
+                tooltip: _l10n.hrTabsClearSearch,
                 icon: const Icon(Icons.clear_rounded),
                 onPressed: () {
                   _searchController.clear();
@@ -942,25 +945,25 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        chip(null, 'الكل', total),
-        chip(DelegateStatus.active, 'نشط', activeCount),
-        chip(DelegateStatus.suspended, 'متوقف', suspendedCount),
+        chip(null, _l10n.all, total),
+        chip(DelegateStatus.active, _l10n.active, activeCount),
+        chip(DelegateStatus.suspended, _l10n.hrTabsSuspended, suspendedCount),
       ],
     );
 
     final viewToggle = SegmentedButton<HRDelegatesViewMode>(
       key: HRDelegatesTab.viewToggleKey,
       showSelectedIcon: false,
-      segments: const [
+      segments: [
         ButtonSegment(
           value: HRDelegatesViewMode.cards,
-          label: Text('بطاقات'),
-          icon: Icon(Icons.grid_view_rounded),
+          label: Text(_l10n.hrTabsCards),
+          icon: const Icon(Icons.grid_view_rounded),
         ),
         ButtonSegment(
           value: HRDelegatesViewMode.table,
-          label: Text('جدول'),
-          icon: Icon(Icons.table_rows_rounded),
+          label: Text(_l10n.hrTabsTable),
+          icon: const Icon(Icons.table_rows_rounded),
         ),
       ],
       selected: {_viewMode},
@@ -971,7 +974,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
       key: HRDelegatesTab.addDelegateKey,
       onPressed: _openAddDelegate,
       icon: const Icon(Icons.person_add_alt_1_rounded),
-      label: const Text('إضافة مندوب'),
+      label: Text(_l10n.addDelegate),
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -1008,7 +1011,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                 if (!forcedCards) ...[viewToggle, const SizedBox(width: 8)],
                 IconButton(
                   key: const Key('hr_delegates_refresh'),
-                  tooltip: 'تحديث القائمة',
+                  tooltip: _l10n.hrTabsRefreshList,
                   onPressed: _loadDelegates,
                   icon: const Icon(Icons.refresh_rounded),
                 ),
@@ -1028,26 +1031,26 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
       return HrEmptyState(
         key: const Key('hr_delegates_empty'),
         icon: Icons.group_off_rounded,
-        title: 'لا يوجد مناديب',
-        message: 'سيظهر المناديب هنا عند إضافتهم.',
+        title: _l10n.hrTabsNoDelegates,
+        message: _l10n.hrTabsNoDelegatesMessage,
         action: FilledButton.icon(
           onPressed: _openAddDelegate,
           icon: const Icon(Icons.person_add_alt_1_rounded),
-          label: const Text('إضافة مندوب'),
+          label: Text(_l10n.addDelegate),
         ),
       );
     }
     return HrEmptyState(
       key: const Key('hr_delegates_no_match'),
       icon: Icons.person_search_rounded,
-      title: 'لا توجد نتائج',
-      message: 'لا يوجد مناديب يطابقون البحث أو الفلتر الحالي.',
+      title: _l10n.noResults,
+      message: _l10n.hrTabsNoDelegatesMatchFilter,
       action: TextButton(
         onPressed: () {
           _searchController.clear();
           setState(() => _selectedStatus = null);
         },
-        child: const Text('مسح البحث والفلتر'),
+        child: Text(_l10n.hrTabsClearSearchAndFilter),
       ),
     );
   }
@@ -1074,22 +1077,22 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
   /// Web table columns (MD3 Model 3). Header and cells use the same list,
   /// the same cell padding and the same alignment, so they always line up.
   List<HrTableColumn> _webColumns(bool merged) => merged
-      ? const [
-          HrTableColumn('المندوب / المروج', 3),
-          HrTableColumn('الرقم القومي / الهاتف', 3),
-          HrTableColumn('السلاسل', 2, center: true),
-          HrTableColumn('الحالة', 2, center: true),
-          HrTableColumn('الإجراءات', 2, center: true),
+      ? [
+          HrTableColumn(_l10n.hrTabsColDelegatePromoter, 3),
+          HrTableColumn(_l10n.hrTabsColNationalIdPhone, 3),
+          HrTableColumn(_l10n.profileChains, 2, center: true),
+          HrTableColumn(_l10n.hrTabsColStatus, 2, center: true),
+          HrTableColumn(_l10n.hrTabsColActions, 2, center: true),
         ]
-      : const [
-          HrTableColumn('#', 1, center: true),
-          HrTableColumn('المندوب / المروج', 4),
-          HrTableColumn('الرقم القومي', 3),
-          HrTableColumn('رقم الهاتف', 3),
-          HrTableColumn('المدينة', 3),
-          HrTableColumn('السلاسل', 2, center: true),
-          HrTableColumn('الحالة', 2, center: true),
-          HrTableColumn('الإجراءات', 2, center: true),
+      : [
+          const HrTableColumn('#', 1, center: true),
+          HrTableColumn(_l10n.hrTabsColDelegatePromoter, 4),
+          HrTableColumn(_l10n.phoneChangeNationalId, 3),
+          HrTableColumn(_l10n.phoneNumber, 3),
+          HrTableColumn(_l10n.cityLabel, 3),
+          HrTableColumn(_l10n.profileChains, 2, center: true),
+          HrTableColumn(_l10n.hrTabsColStatus, 2, center: true),
+          HrTableColumn(_l10n.hrTabsColActions, 2, center: true),
         ];
 
   /// Web table (MD3 Model 3): a row tap opens the delegate's profile, the
@@ -1256,7 +1259,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
   Widget _webStatusChip(Delegate delegate) {
     final isActive = delegate.status == DelegateStatus.active;
     return HrStatusChip(
-      label: isActive ? 'نشط' : 'متوقف',
+      label: isActive ? _l10n.active : _l10n.hrTabsSuspended,
       tone: isActive ? HrStatusTone.success : HrStatusTone.neutral,
       icon: isActive ? Icons.check_circle_rounded : Icons.pause_circle_rounded,
     );
@@ -1377,8 +1380,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                     HrStatusChip(
                       key: Key('hr_delegate_leave_${delegate.uid}'),
                       label: annual
-                          ? 'سنوية (${delegate.annualLeaveQuota} يوم)'
-                          : 'أسبوعية فقط',
+                          ? _l10n.hrTabsAnnualQuotaChip(delegate.annualLeaveQuota)
+                          : _l10n.hrTabsWeeklyOnly,
                       tone: annual ? HrStatusTone.success : HrStatusTone.info,
                       icon: annual
                           ? Icons.beach_access_rounded
@@ -1474,38 +1477,38 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                               isCenter: true,
                             ),
                             _buildHeaderCell(
-                              'المندوب / المروج',
+                              _l10n.hrTabsColDelegatePromoter,
                               flex: 20,
                               theme: theme,
                               colorScheme: colorScheme,
                             ),
                             _buildHeaderCell(
-                              'الرقم القومي',
+                              _l10n.phoneChangeNationalId,
                               flex: 15,
                               theme: theme,
                               colorScheme: colorScheme,
                             ),
                             _buildHeaderCell(
-                              'رقم الهاتف',
+                              _l10n.phoneNumber,
                               flex: 14,
                               theme: theme,
                               colorScheme: colorScheme,
                             ),
                             _buildHeaderCell(
-                              'المدينة / المحافظة',
+                              _l10n.hrTabsColCityGovernorate,
                               flex: 13,
                               theme: theme,
                               colorScheme: colorScheme,
                             ),
                             _buildHeaderCell(
-                              'الحالة',
+                              _l10n.hrTabsColStatus,
                               flex: 10,
                               theme: theme,
                               colorScheme: colorScheme,
                               isCenter: true,
                             ),
                             _buildHeaderCell(
-                              'الإجراءات والملف',
+                              _l10n.hrTabsColActionsProfile,
                               flex: 34,
                               theme: theme,
                               colorScheme: colorScheme,
@@ -1535,10 +1538,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             final statusColor = isActive
                                 ? HrStatusColors.of(context).success
                                 : HrStatusColors.of(context).danger;
-                            final statusText = isActive ? 'نشط' : 'متوقف';
+                            final statusText = isActive ? _l10n.active : _l10n.hrTabsSuspended;
 
-                            final posName =
-                                'مندوب / مروج';
+                            final posName = _l10n.hrTabsDelegatePromoter;
 
                             return InkWell(
                               onTap: () => _openProfile(delegate),
@@ -1657,7 +1659,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                                 Icons.copy_rounded,
                                                 size: 14,
                                               ),
-                                              tooltip: 'نسخ الرقم القومي',
+                                              tooltip: _l10n.hrTabsCopyNationalId,
                                               visualDensity:
                                                   VisualDensity.compact,
                                               padding: EdgeInsets.zero,
@@ -1706,7 +1708,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                                 Icons.copy_rounded,
                                                 size: 14,
                                               ),
-                                              tooltip: 'نسخ رقم الهاتف',
+                                              tooltip: _l10n.hrTabsCopyPhone,
                                               visualDensity:
                                                   VisualDensity.compact,
                                               padding: EdgeInsets.zero,
@@ -1901,9 +1903,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
     final statusColor = isActive
         ? HrStatusColors.of(context).success
         : HrStatusColors.of(context).danger;
-    final statusText = isActive ? 'نشط' : 'متوقف';
+    final statusText = isActive ? _l10n.active : _l10n.hrTabsSuspended;
 
-    final posName = 'مندوب / مروج';
+    final posName = _l10n.hrTabsDelegatePromoter;
 
     return Card(
       elevation: 0,
@@ -1979,8 +1981,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             const SizedBox(width: 4),
                             Text(
                               delegate.isAnnualLeaveEnabled
-                                  ? 'سنوي (${delegate.annualLeaveQuota} يوم)'
-                                  : 'أسبوعي فقط (تجربة)',
+                                  ? _l10n.hrTabsAnnualQuotaShort(delegate.annualLeaveQuota)
+                                  : _l10n.hrTabsWeeklyOnlyTrial,
                               style: TextStyle(
                                 fontSize: HrFont.labelSmall,
                                 fontWeight: FontWeight.bold,
@@ -2088,7 +2090,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
             Material(
               color: Colors.transparent,
               child: Tooltip(
-                message: 'اتصال هاتفي (${delegate.phoneNumber})',
+                message: _l10n.hrTabsCallPhone(delegate.phoneNumber),
                 child: InkWell(
                   onTap: () => _callPhone(delegate.phoneNumber),
                   hoverColor: colorScheme.primary.withValues(alpha: 0.12),
@@ -2113,7 +2115,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
             Material(
               color: Colors.transparent,
               child: Tooltip(
-                message: 'مراسلة عبر واتساب (${delegate.phoneNumber})',
+                message: _l10n.hrTabsWhatsApp(delegate.phoneNumber),
                 child: InkWell(
                   onTap: () => _openWhatsApp(delegate.phoneNumber),
                   hoverColor: const Color(0xFF25D366).withValues(alpha: 0.15),
@@ -2140,8 +2142,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
             color: Colors.transparent,
             child: Tooltip(
               message: delegate.isAnnualLeaveEnabled
-                  ? 'الإجازات السنوية: مفعّلة (${delegate.annualLeaveQuota} يوم) - اضغط للتعديل'
-                  : 'الإجازات السنوية: غير مفعّلة (أسبوعية فقط) - اضغط للتفعيل',
+                  ? _l10n.hrTabsAnnualLeaveOnTooltip(delegate.annualLeaveQuota)
+                  : _l10n.hrTabsAnnualLeaveOffTooltip,
               child: InkWell(
                 onTap: () => _showAnnualLeaveManagementDialog(delegate),
                 hoverColor:
@@ -2165,7 +2167,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        delegate.isAnnualLeaveEnabled ? 'سنوية' : 'أسبوعية',
+                        delegate.isAnnualLeaveEnabled ? _l10n.hrTabsAnnual : _l10n.hrTabsWeekly,
                         style: TextStyle(
                           fontSize: HrFont.labelSmall,
                           fontWeight: FontWeight.bold,
@@ -2188,7 +2190,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
           Material(
             color: Colors.transparent,
             child: Tooltip(
-              message: 'سجل الحضور والانصراف',
+              message: _l10n.hrTabsAttendanceLog,
               child: InkWell(
                 onTap: () => _openAttendance(delegate),
                 hoverColor: colorScheme.primary.withValues(alpha: 0.08),
@@ -2204,7 +2206,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        'سجل الحضور',
+                        _l10n.attendanceLog,
                         style: TextStyle(
                           fontSize: HrFont.labelSmall,
                           fontWeight: FontWeight.w600,
@@ -2226,7 +2228,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
           Material(
             color: Colors.transparent,
             child: Tooltip(
-              message: 'الملف والوثائق الرسمية',
+              message: _l10n.hrTabsProfileAndDocuments,
               child: InkWell(
                 onTap: () => _openProfile(delegate),
                 hoverColor: colorScheme.primary.withValues(alpha: 0.08),
@@ -2242,7 +2244,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        'الملف',
+                        _l10n.hrTabsProfile,
                         style: TextStyle(
                           fontSize: HrFont.labelSmall,
                           fontWeight: FontWeight.w600,

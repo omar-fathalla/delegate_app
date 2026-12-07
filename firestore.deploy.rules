@@ -161,11 +161,24 @@ return signedIn() ? stringOr(userDataRaw().get('organizationUID', ''), rawClaim(
 function callerCompany() {
 return signedIn() ? stringOr(userDataRaw().get('companyUID', ''), rawClaim('companyId')) : '';
 }
+function membershipListHas(key, value) {
+return value is string && value != ''
+&& value in get(/databases/$(database)/documents/delegate_memberships/$(myDelegateId())).data.get(key, []);
+}
 function delegateInOrg(orgId) {
-return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId));
+return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
+|| membershipListHas('orgIds', orgId));
 }
 function delegateInCompany(compId) {
-return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId));
+return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
+|| membershipListHas('companyIds', compId));
+}
+function delegateDocIn(orgId, compId) {
+return orgId is string && orgId != '' && compId is string && compId != ''
+&& exists(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/delegates/$(myDelegateId()));
+}
+function unclaimedDelegateIn(orgId, compId) {
+return signedIn() && rawClaim('role') == '' && delegateOtpOk() && delegateDocIn(orgId, compId);
 }
 function staffToken() {
 return request.auth != null && request.auth.token.get('role', '') != 'delegate';
@@ -361,58 +374,6 @@ return (!ch.hasAny(['nationalIdFrontUrl', 'nationalIdBackUrl', 'nationalIdFrontP
 function delegateStatusLower(st) {
 return st is string ? st.lower().trim() : '';
 }
-function techReqOk(orgId, compId, delegateId) {
-let d = request.resource.data;
-let rid = d.get('approvedRequestId', delegateId);
-let R = /databases/$(database)/documents/delegate_requests/$(rid);
-let a = getAfter(R).data;
-let ex = a.get('existingDelegateUid', null);
-let ty = a.get('requestType', 'new_delegate');
-return get(R).data.get('status', '') == 'pending'
-&& a.get('status', '') == 'approved'
-&& ty in ['new_delegate', 'add_organization']
-&& ((ty == 'add_organization' && ex is string && ex == delegateId)
-|| (ty == 'new_delegate' && rid == delegateId))
-&& compId == a.get('companyUID', '')
-&& d.get('companyUID', '') == compId
-&& d.get('organizationUID', '') == orgId
-&& (orgId == a.get('organizationUID', '')
-|| (ty == 'new_delegate'
-&& (orgId == get(/databases/$(database)/documents/users/$(a.get('supervisorUid', ''))).data.get('organizationUID', '')
-|| a.get('organizationUIDs', []).hasAny([orgId]))));
-}
-function reqAfter(delegateId) {
-return getAfter(/databases/$(database)/documents/delegate_requests/$(request.resource.data.get('approvedRequestId', delegateId))).data;
-}
-function flipAt(n, o, i, m) {
-return i >= n.size() || n[i] == o[i]
-|| (o[i].get('documentStatus', '') == 'pending'
-&& n[i].get('documentStatus', '') == 'approved'
-&& n[i].diff(o[i]).affectedKeys().hasOnly(['documentStatus', 'reviewedBy', 'reviewedAt'])
-&& m.get(n[i].get('documentKey', ''), null) == n[i].get('documentURL', '')
-&& (n[i].get('documentKey', '') != 'nationalityId' || n[i].get('secondaryURL', '') == m['#nidBack']));
-}
-function reqUrlMap(a) {
-return {
-'personalPhoto': a.get('profileImageUrl', ''),
-'nationalityId': a.get('nationalIdFrontUrl', ''),
-'#nidBack': a.get('nationalIdBackUrl', ''),
-'paymentReceipt': a.get('receiptImageUrl', ''),
-'electronicPaymentReceipt': a.get('receiptImageUrl', ''),
-'electronic_payment_receipt': a.get('receiptImageUrl', '')
-};
-}
-function techFlipOk(delegateId) {
-let n = request.resource.data.get('documents', []);
-let o = resource.data.get('documents', []);
-let m = reqUrlMap(reqAfter(delegateId));
-return changedKeys().hasOnly(['status', 'documents', 'updatedAt', 'reviewedBy', 'reviewedAt', 'approvedRequestId'])
-&& resource.data.get('statusReason', '') != 'delete'
-&& (!changedKeys().hasAny(['documents'])
-|| (n is list && o is list && n.size() == o.size() && n.size() <= 8
-&& flipAt(n, o, 0, m) && flipAt(n, o, 1, m) && flipAt(n, o, 2, m) && flipAt(n, o, 3, m)
-&& flipAt(n, o, 4, m) && flipAt(n, o, 5, m) && flipAt(n, o, 6, m) && flipAt(n, o, 7, m)));
-}
 function staffDocsApproveOk(o1, c1, c2, delegateId) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
 let r = u.get('role', '');
@@ -426,13 +387,11 @@ let privGlobalStaffDocsServer = (r in superAdminRoleList() || r in techRoleList(
 let approver = request.auth.uid != delegateId && (
 r in superAdminRoleList()
 || (c != '' && (c == c1 || c == c2) && r in companyAdminRoles()));
-let tech = r in techRoleList();
-let techSignup = tech && (st0 == 'pending' || st0 == 'Pending')
-&& (st1 == 'active' || st1 == 'Active');
+let techSignup = r in techRoleList() && stCh
+&& delegateStatusLower(st0) == 'pending' && delegateStatusLower(st1) == 'active';
 return (stCh && st1 == 'pending' && !approver) ? false
 : (privGlobalStaffDocsServer ? false
-: (techSignup
-? (techFlipOk(delegateId) ? techReqOk(o1, c1, delegateId) : false)
+: (techSignup ? false
 : ((approver ? true : delegateDocsOk(changedKeys(), ''))
 ? (staffDelegateAccountFieldsOk(r, approver) ? sourceStampKeysLocked() : false)
 : false)));
@@ -448,6 +407,22 @@ return n is list && n.size() <= 8
 && (n.size() < 7 || n[6].get('documentStatus', '').lower() != 'approved')
 && (n.size() < 8 || n[7].get('documentStatus', '').lower() != 'approved');
 }
+function webCreateDocOk(x, ded) {
+return x.get('documentStatus', '').lower() != 'approved'
+|| (ded && x.get('documentKey', '') == 'paymentReceipt'
+&& x.get('documentURL', '') == '');
+}
+function webCreateDocsNotApproved(n, ded) {
+return n is list && n.size() <= 8
+&& (n.size() < 1 || webCreateDocOk(n[0], ded))
+&& (n.size() < 2 || webCreateDocOk(n[1], ded))
+&& (n.size() < 3 || webCreateDocOk(n[2], ded))
+&& (n.size() < 4 || webCreateDocOk(n[3], ded))
+&& (n.size() < 5 || webCreateDocOk(n[4], ded))
+&& (n.size() < 6 || webCreateDocOk(n[5], ded))
+&& (n.size() < 7 || webCreateDocOk(n[6], ded))
+&& (n.size() < 8 || webCreateDocOk(n[7], ded));
+}
 function nestedDelegateCreateOk(orgId, compId, delegateId) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
 let r = u.get('role', '');
@@ -458,37 +433,13 @@ let sa = r in superAdminRoleList();
 let scopeOk = sa || r in techRoleList()
 || (r in orgAdminRoleList() && u.get('organizationUID', '') == orgId)
 || (r in companyPlaceholderCreateRoleList() && u.get('companyUID', '') == compId);
-let pendingOk = stl == 'pending' && cheapCreateDocsNotApproved(n);
+let pendingOk = stl == 'pending'
+&& webCreateDocsNotApproved(n, d.get('isDeductedFromCompany', false) == true);
 let pathDataOk = d.get('companyUID', '') == compId
 && d.get('organizationUID', '') == orgId;
 return pathDataOk && scopeOk && (
 sa || ((r in companyPlaceholderCreateRoleList() || r in orgAdminRoleList()) && pendingOk)
-|| (r in techRoleList() && ((stl != 'active' && cheapCreateDocsNotApproved(n))
-|| (techCreateBound(delegateId) && techReqOk(orgId, compId, delegateId)))));
-}
-function techCreateBound(delegateId) {
-let d = request.resource.data;
-let n = d.get('documents', []);
-let a = reqAfter(delegateId);
-let m = reqUrlMap(a);
-return d.get('status', '') == 'active'
-&& [d.get('fullName', ''), d.get('nationalId', ''), d.get('profileImageUrl', ''),
-d.get('phoneNumber', ''), d.get('nationalIdFrontUrl', ''), d.get('nationalIdBackUrl', ''),
-d.get('receiptImageUrl', m['paymentReceipt']), d.get('personalPhotoURL', m['personalPhoto']),
-d.get('photoURL', m['personalPhoto'])]
-== [a.get('fullName', ''), a.get('nationalId', ''), m['personalPhoto'],
-a.get('phoneNumber', ''), m['nationalityId'], m['#nidBack'],
-m['paymentReceipt'], m['personalPhoto'], m['personalPhoto']]
-&& n is list && n.size() <= 8
-&& (n.size() <= 0 || entryOk(n[0], m)) && (n.size() <= 1 || entryOk(n[1], m))
-&& (n.size() <= 2 || entryOk(n[2], m)) && (n.size() <= 3 || entryOk(n[3], m))
-&& (n.size() <= 4 || entryOk(n[4], m)) && (n.size() <= 5 || entryOk(n[5], m))
-&& (n.size() <= 6 || entryOk(n[6], m)) && (n.size() <= 7 || entryOk(n[7], m));
-}
-function entryOk(e, m) {
-return !docIsApproved(e)
-|| (m.get(e.get('documentKey', ''), null) == e.get('documentURL', '')
-&& (e.get('documentKey', '') != 'nationalityId' || e.get('secondaryURL', '') == m['#nidBack']));
+|| (r in techRoleList() && stl == 'pending' && cheapCreateDocsNotApproved(n)));
 }
 function profileEditKeys() {
 return ['fullName', 'firstName', 'secondName', 'thirdName', 'middleName', 'lastName',
@@ -786,10 +737,40 @@ let ch = changedKeys();
 let stCh = ch.hasAny(['status']);
 let actCh = ch.hasAny(['isActive']);
 let globalStaff = r in superAdminRoleList() || r in techRoleList();
-let fromSuspended = delegateStatusLower(resource.data.get('status', '')) == 'suspended';
 let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
 return idClientLock
-&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh)));
+&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh))
+|| (!actCh && orgAdminStatusFlipOk(r)))
+&& (!stCh || !(r in techRoleList()) || techStatusMoveOk(
+delegateStatusLower(resource.data.get('status', '')),
+delegateStatusLower(request.resource.data.get('status', ''))));
+}
+function techStatusMoveOk(s0, s1) {
+return s0 == s1 ? true : s0 in ['pending', ''] ? s1 == 'rejected'
+: (s0 == 'rejected' ? false
+: (s1 != 'active' || s0 in ['suspended', 'inactive']));
+}
+function orgAdminStatusFlipOk(r) {
+let st0 = delegateStatusLower(resource.data.get('status', ''));
+let st1 = request.resource.data.get('status', '');
+let why1 = request.resource.data.get('statusReason', '');
+let why0 = resource.data.get('statusReason', '');
+let holds = resource.data.get('holds', {});
+return r in orgAdminRoleList()
+&& changedKeys().hasOnly(['status', 'statusReason', 'latestRequestId', 'pendingAction',
+'updatedAt', 'updatedBy'])
+&& ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
+|| (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
+&& ((why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
+&& (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))
+|| (why0 == 'billing_cycle_reset'
+&& (!(holds is map) || holds.keys().hasOnly(['admin_suspend', 'billing_cycle_reset']))
+&& freeChainOrg(resource.data.get('organizationUID', ''))))));
+}
+function freeChainOrg(org) {
+let cfg = /databases/$(database)/documents/config/subscriptions;
+return org is string && org != '' && exists(cfg)
+&& org in get(cfg).data.get('freeChainOrgUids', []);
 }
 function orgOf(u) {
 let o = u.get('organizationUID', '');
@@ -855,11 +836,27 @@ in ['Active', 'active', 'ACTIVE', 'Approved', 'approved', 'APPROVED']))
 && r in companyAdminRoles()
 && companyAdminEditOk());
 }
+function companyPrivateFieldsUntouched() {
+let priv = ['documentUrls', 'commercialRegisterNumber', 'taxCardNumber', 'phone', 'email'];
+return request.method == 'delete'
+|| (request.method == 'create' && !request.resource.data.keys().hasAny(priv))
+|| (request.method == 'update'
+&& !request.resource.data.diff(resource.data).affectedKeys().hasAny(priv));
+}
 allow read: if knownIdentity();
-allow create, update, delete: if staffToken() && companyDocWriteOk(orgId, compId);
+allow create, update, delete: if staffToken() && companyPrivateFieldsUntouched()
+&& companyDocWriteOk(orgId, compId);
+match /private/{docId} {
+allow read: if isSuperAdmin() || isTechnicalSupport();
+allow write: if false;
+}
 match /admins/{adminId} {
 allow read: if signedIn() && (
-isGlobalStaff() || callerOrg() == orgId || request.auth.uid == adminId
+request.auth.uid == adminId
+|| (delegateInCompany(compId) && delegateInOrg(orgId))
+|| isGlobalStaff()
+|| (callerOrg() == orgId && (isOrgAdmin()
+|| (isCompanyScopedStaff() && callerCompany() == compId)))
 );
 allow create, update, delete: if isSuperAdmin()
 || (isOrgAdmin() && callerOrg() == orgId)
@@ -1190,9 +1187,6 @@ return !request.resource.data.diff(resource.data).affectedKeys()
 function taskDelegateTarget() {
 return delegateInOrg(orgId) && (
 ownsDelegateId(resource.data.assignedTo)
-|| ((resource.data.get('companyId', '') == claimString('companyId')
-|| claimListHas('companyIds', resource.data.get('companyId', '')))
-&& resource.data.assignedTo in ['all', 'all_marketing_promotion', 'all_branch_marketing'])
 || ownsDelegateId(resource.data.createdBy)
 );
 }
@@ -1420,7 +1414,7 @@ let d = request.resource.data;
 let r = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '');
 let stl = d.get('status', '') is string ? d.get('status', '').lower().trim() : '';
 return r in techRoleList()
-? (stl == 'active' ? true : !cheapCreateDocsNotApproved(d.get('documents', [])))
+? (stl != 'pending' ? true : !cheapCreateDocsNotApproved(d.get('documents', [])))
 : !(r in superAdminRoleList());
 }
 function canReadDelegate() {
@@ -1604,7 +1598,19 @@ allow delete: if isSuperAdmin();
 match /mail/{mailId} {
 allow read, update: if false;
 allow delete: if isSuperAdmin();
-allow create: if isSuperAdmin();
+allow create: if isSuperAdmin() || (staffToken() && inviteMailOk());
+}
+function inviteMailOk() {
+let d = request.resource.data;
+let r = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '');
+let m = d.get('message', {});
+return (r in orgAdminRoleList() || r in companyAdminRoles())
+&& d.keys().hasOnly(['to', 'message'])
+&& d.to is list && d.to.size() == 1 && d.to[0] is string && d.to[0].size() <= 254
+&& m is map && m.keys().hasOnly(['subject', 'html'])
+&& m.get('subject', '') == 'You Are Invited to Tashil SW-Point!'
+&& m.get('html', null) is string && m.html.size() <= 20000
+&& m.html.matches('(?s).*https://tashil[.]sw-point[.]com/finish-signup[?]inviteId=[A-Za-z0-9]{20}.*');
 }
 match /guide_videos/{videoId} {
 allow read: if knownIdentity();
@@ -1653,6 +1659,14 @@ return request.auth != null
 && docOrg == org
 && (co == '' || docCo == co);
 }
+function unbindScopeKeyOk() {
+let keys = resource.data.get('scopeKeys', []);
+let org = callerOrg();
+let co = callerCompany();
+return signedIn() && (
+(isOrgScopedStaff() && org != '' && (co == '' ? 'org:' + org : 'co:' + co) in keys)
+|| (isCompanyScopedStaff() && co != '' && ('co:' + co) in keys));
+}
 function attendanceOwnTimeOk(d) {
 return d.get('timestamp', null) == request.time
 || (d.get('isAutoCheckOut', false) == true
@@ -1699,14 +1713,19 @@ let d = request.resource.data;
 return signedIn() && !d.keys().hasAny(attendanceServerKeys()) && (attendanceOwns(d)
 ? attendanceOwnCreateOk()
 && (staffToken()
-? staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
-: delegateInOrg(attendanceOrgOf(d))
+? (unclaimedDelegateIn(attendanceOrgOf(d), attendanceCoOf(d))
+&& attendanceBranchOrgOk(d))
+|| staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
+: isDelegate()
+&& (delegateDocIn(attendanceOrgOf(d), attendanceCoOf(d)) || delegateInOrg(attendanceOrgOf(d)))
 && attendanceBranchOrgOk(d))
 : staffToken() && staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true));
 }
 function attendanceBranchOrgOk(d) {
 return !d.keys().hasAny(['branchOrganizationUID'])
-|| delegateInOrg(d.branchOrganizationUID);
+|| d.branchOrganizationUID == attendanceOrgOf(d)
+|| delegateInOrg(d.branchOrganizationUID)
+|| (rawClaim('role') == '' && membershipListHas('orgIds', d.branchOrganizationUID));
 }
 function canUpdateAttendance() {
 let d = request.resource.data;
@@ -2305,26 +2324,14 @@ return !signedIn() ? false
 : false;
 }
 function techRequestReviewOk(requestId) {
-let d = request.resource.data;
-let st = d.get('status', '');
-let ty = d.get('requestType', 'new_delegate');
-let created = getAfter(/databases/$(database)/documents/organizations/$(d.get('organizationUID', ''))/companies/$(d.get('companyUID', ''))/delegates/$(ty == 'add_organization' ? d.get('existingDelegateUid', '') : requestId));
-let reviewKeysOnly = changedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt', 'rejectionReason', 'updatedAt']);
-let addOrgLiveIdHeal = ty == 'add_organization'
-&& st == 'approved'
-&& changedKeys().hasOnly([
-'status', 'reviewedBy', 'reviewedAt', 'rejectionReason', 'updatedAt',
-'nationalId', 'nationalityID'])
-&& d.get('nationalId', '') != ''
-&& d.get('nationalId', '') == d.get('nationalityID', '')
-&& d.get('nationalId', '') == created.data.get('nationalId', '');
-return (reviewKeysOnly || addOrgLiveIdHeal)
+let st = request.resource.data.get('status', '');
+let ty = request.resource.data.get('requestType', 'new_delegate');
+return changedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt', 'rejectionReason', 'updatedAt'])
 && resource.data.get('supervisorUid', '') != request.auth.uid
 && resource.data.get('createdBy', '') != request.auth.uid
 && !(changedKeys().hasAny(['status']) && st == 'pending')
 && !(st == 'approved' && resource.data.get('status', '') != 'pending')
-&& (st != 'approved' || !(ty in ['new_delegate', 'add_organization'])
-|| created.data.get('status', '') == 'active');
+&& !(st == 'approved' && ty in ['new_delegate', 'add_organization']);
 }
 function orgCompanyCheckKeys() {
 return ['orgCompanyCheck', 'orgCompanyCheckReason',
@@ -2356,6 +2363,8 @@ return (incoming.get('paymentStatus', '') != 'paid' || wasPaid)
 && incoming.get('paymentError', null) == before.get('paymentError', null)
 && incoming.get('needsReview', false) == before.get('needsReview', false)
 && incoming.get('quotedAt', null) == before.get('quotedAt', null)
+&& (resource == null
+|| incoming.get('paymentMethod', '') == before.get('paymentMethod', ''))
 && (!wasPaid || !incoming.diff(before).affectedKeys().hasAny([
 'paymentStatus', 'paymob', 'paidAt', 'amountPaid', 'amountDue',
 'coveredDelegateUids', 'items', 'periodCode', 'requestType', 'applyState',
@@ -2373,6 +2382,10 @@ return d.get('paymentStatus', '') != 'paid'
 && d.get('needsReview', false) == false
 && d.get('quotedAt', null) == null
 && waivedWriteOk()
+&& d.get('paymentStatus', '') in ['', 'pending', 'waived']
+&& (d.get('paymentMethod', '') != 'free_chain' || d.get('paymentStatus', '') == 'pending')
+&& d.get('paymentMethod', '') in ['', 'paymob', 'company_deduction', 'free_chain',
+'free_promotion', 'branch_receipt', 'instapay', 'insta_pay']
 && d.get('amountPaid', 0) == 0
 && (!d.keys().hasAll(['coveredDelegateUids'])
 || (d.coveredDelegateUids is list
@@ -2396,7 +2409,7 @@ let method = incoming.get('paymentMethod', before.get('paymentMethod', ''));
 let pay = incoming.get('paymentStatus', before.get('paymentStatus', ''));
 return st != 'approved'
 || (ty != 'new_delegate' && ty != 'renewal')
-|| method != 'paymob'
+|| method == ''
 || pay == 'paid'
 || pay == 'waived'
 || pay == 'not_required';
@@ -2462,6 +2475,7 @@ let isCoStaff = r in companyAdminHrRoles()
 && co != ''
 && incomingCo == co;
 return signedIn() && (isSa || isOa || isCoStaff)
+&& d.get('requestType', '') != 'add_organization'
 && !(d.get('requestType', '') in serverOnlyRequestTypes())
 && !(d.get('actionType', '') in serverOnlyRequestTypes())
 && subscriptionPaymentCreateOk()
@@ -2501,6 +2515,8 @@ allow update: if (signedIn()
 && !(resource.data.get('actionType', '') in serverOnlyRequestTypes())
 && !(request.resource.data.get('requestType', '') in serverOnlyRequestTypes())
 && !(request.resource.data.get('actionType', '') in serverOnlyRequestTypes())
+&& (request.resource.data.get('requestType', '') != 'add_organization'
+|| resource.data.get('requestType', '') == 'add_organization')
 && orgCompanyCheckKeysLocked()
 && requestApprovalOrgCheckOk())
 ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])
@@ -2630,6 +2646,7 @@ allow update, delete: if isGlobalStaff();
 }
 match /device_unbind_requests/{requestId} {
 allow read: if canReadOrgAdminRequestInOwnOrg();
+allow read: if unbindScopeKeyOk();
 allow read: if signedIn() && (
 isGlobalStaff()
 || (isCompanyScopedStaff() && companyScoped())
@@ -2637,7 +2654,7 @@ isGlobalStaff()
 || resource.data.delegateUid == request.auth.uid
 || delegateOwns(resource.data.delegateUid)
 );
-allow create: if signedIn() && (
+allow create: if signedIn() && !('scopeKeys' in request.resource.data) && (
 (
 request.resource.data.status == 'pending'
 && (request.resource.data.delegateUid == request.auth.uid || delegateOwns(request.resource.data.delegateUid))
@@ -2652,9 +2669,10 @@ isGlobalStaff()
 )
 )
 );
-allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()))
+allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped())
+|| unbindScopeKeyOk())
 && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-'delegateUid', 'organizationUID', 'companyUID', 'id'
+'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys'
 ]);
 allow delete: if false;
 }
@@ -2667,15 +2685,39 @@ return resource == null
 ? !request.resource.data.keys().hasAny(ks)
 : !changedKeys().hasAny(ks);
 }
+function delegateTrackingWriteOk() {
+let d = request.resource.data;
+return resource == null
+? (d.get('isTrackingEnabled', true) == true
+&& d.get('isMockLocationDetected', true) == true
+&& d.get('mockDetectedAt', request.time) == request.time
+&& d.get('lastUpdated', request.time) == request.time)
+: delegateTrackingUpdateOk(changedKeys(), d);
+}
+function delegateTrackingUpdateOk(ck, d) {
+return !ck.hasAny(['isTrackingEnabled'])
+&& (!ck.hasAny(['isMockLocationDetected', 'mockDetectedAt'])
+|| d.get('isMockLocationDetected', false) == true)
+&& (!ck.hasAny(['mockDetectedAt']) || d.get('mockDetectedAt', null) == request.time)
+&& (!ck.hasAny(['lastUpdated']) || d.get('lastUpdated', null) == request.time);
+}
 allow read: if signedIn() && (
 delegateOwns(delegateId) || isGlobalStaff()
 || (isCompanyScopedStaff() && (companyScoped() || resource.data.companyUID == callerCompany()))
 || (isOrgScopedStaff() && orgScoped())
 );
 allow create, update: if signedIn() && (trackingServerKeysUntouched() ? (
-delegateOwns(delegateId) || isGlobalStaff() || (isHR() && incomingCompanyScoped()) || (isCompanyAdmin() && incomingCompanyScoped())
+delegateOwns(delegateId) ? delegateTrackingWriteOk() : (
+isGlobalStaff() || (isHR() && incomingCompanyScoped()) || (isCompanyAdmin() && incomingCompanyScoped())
+)
 ) : false);
 allow delete: if isGlobalStaff();
+allow update: if signedIn() && (roleIs(orgAdminRoleList()) ? (
+orgScoped()
+&& changedKeys().hasOnly(['pingRequestedAt', 'pingRequestedBy'])
+&& request.resource.data.pingRequestedAt == request.time
+&& request.resource.data.pingRequestedBy == request.auth.uid
+) : false);
 match /breadcrumbs/{breadcrumbId} {
 function breadcrumbStaffOk(delegateId) {
 let r = userRole();
@@ -2761,6 +2803,14 @@ allow read, write: if false;
 match /subscription_coverage/{id} {
 allow read, write: if false;
 }
+match /company_billing/{companyId} {
+allow read: if isSuperAdmin();
+allow create, update, delete: if false;
+match /{sub}/{docId} {
+allow read: if isSuperAdmin();
+allow create, update, delete: if false;
+}
+}
 match /paymob_superseded_payments/{txId} {
 allow read: if isSuperAdmin() || isTechnicalSupport();
 allow create, update, delete: if false;
@@ -2788,6 +2838,11 @@ allow delete: if false;
 }
 match /billing_cycles/{runId} {
 allow read, write: if false;
+}
+match /delegate_memberships/{delegateId} {
+allow get: if signedIn() && delegateOtpOk()
+&& (delegateId == myDelegateId() || delegateId == request.auth.uid);
+allow list, write: if false;
 }
 match /{document=**} {
 allow read, write: if false;

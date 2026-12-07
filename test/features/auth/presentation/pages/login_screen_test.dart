@@ -176,7 +176,12 @@ void main() {
     await tester.tap(loginButton);
     await tester.pump();
 
-    expect(find.text('National ID must be 14 digits'), findsOneWidget);
+    expect(
+      find.text(
+        'Enter a 14-digit national ID or a 15-digit Emirates ID starting with 784',
+      ),
+      findsOneWidget,
+    );
     verifyNever(() => mockAuthBloc.add(any()));
 
     await tester.enterText(find.byType(TextFormField).at(1), '29712200201981');
@@ -344,5 +349,47 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('login_national_id')), '2971');
     await tester.pump();
     expect(find.text('4/14'), findsOneWidget);
+    // TAS-724: an Emirates ID (784…) counts up to 15.
+    await tester.enterText(
+      find.byKey(const ValueKey('login_national_id')),
+      '784199012345671',
+    );
+    await tester.pump();
+    expect(find.text('15/15'), findsOneWidget);
   });
+
+  // TAS-742: the country code sits on the left of the phone field in Arabic
+  // and English, and the digits start right after it.
+  for (final code in ['ar', 'en']) {
+    testWidgets('phone country code is on the left ($code)', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale(code),
+        home: BlocProvider<AuthBloc>.value(
+          value: mockAuthBloc,
+          child: const LoginScreen(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('login_phone'));
+      final dial = find.descendant(
+        of: field,
+        matching: find.byKey(const ValueKey('phone_country_dial_code')),
+      );
+      expect(dial, findsOneWidget);
+      final fieldRect = tester.getRect(field);
+      expect(tester.getCenter(dial).dx, lessThan(fieldRect.left + fieldRect.width / 3));
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(editable.textAlign, TextAlign.left);
+      expect(editable.textDirection, TextDirection.ltr);
+      final idEditable = tester.widget<EditableText>(find.descendant(
+        of: find.byKey(const ValueKey('login_national_id')),
+        matching: find.byType(EditableText),
+      ));
+      expect(idEditable.textAlign, TextAlign.left);
+    });
+  }
 }

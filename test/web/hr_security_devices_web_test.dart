@@ -31,7 +31,11 @@ import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 const _company = 'seed-fake-co-alpha';
 
-Delegate _hr() => Delegate(
+Delegate _hr({
+  UserRole role = UserRole.hr,
+  String companyUID = _company,
+  String companyName = 'Fake Company Alpha',
+}) => Delegate(
   uid: 'seed-fake-hr',
   firstName: 'موظف',
   middleName: '',
@@ -46,8 +50,8 @@ Delegate _hr() => Delegate(
   birthDate: DateTime(1990),
   organizationUID: 'seed-fake-hr-org',
   organizationName: 'Fake Test Organization',
-  companyUID: _company,
-  companyName: 'Fake Company Alpha',
+  companyUID: companyUID,
+  companyName: companyName,
   status: DelegateStatus.approved,
   delegatePublicId: '',
   allReceiptCodes: const [],
@@ -61,7 +65,7 @@ Delegate _hr() => Delegate(
   paymentAmount: 0,
   version: 1,
   documents: const [],
-  role: UserRole.hr,
+  role: role,
   email: 'fake@example.com',
 );
 
@@ -128,6 +132,7 @@ Future<FakeFirebaseFirestore> _unbindDb() async {
   final db = FakeFirebaseFirestore();
   await db.collection('device_unbind_requests').add({
     'companyUID': _company,
+    'scopeKeys': ['co:$_company'],
     'status': 'pending',
     'delegateUid': 'd1',
     'delegateName': 'أحمد سالم',
@@ -138,6 +143,7 @@ Future<FakeFirebaseFirestore> _unbindDb() async {
   });
   await db.collection('device_unbind_requests').add({
     'companyUID': _company,
+    'scopeKeys': ['co:$_company'],
     'status': 'pending',
     'delegateUid': 'd2',
     'delegateName': 'محمود فؤاد',
@@ -170,12 +176,16 @@ Future<void> _pumpAudit(
   await t.pump(const Duration(milliseconds: 300));
 }
 
-Future<void> _pumpUnbind(WidgetTester t, FakeFirebaseFirestore db) async {
+Future<void> _pumpUnbind(
+  WidgetTester t,
+  FakeFirebaseFirestore db, {
+  Delegate? user,
+}) async {
   await t.pumpWidget(
     _app(
       Scaffold(
         body: HRDeviceUnbindRequestsScreen(
-          hrDelegate: _hr(),
+          hrDelegate: user ?? _hr(),
           showAppBar: false,
           firestore: db,
         ),
@@ -511,5 +521,62 @@ void main() {
       );
       expect(find.descendant(of: row, matching: find.byType(Badge)), findsNothing);
     });
+  });
+
+  // TAS-735: the organization admin (no company) used to query
+  // `companyUID == ''` and got permission-denied; it lists its organization.
+  // TAS-738: including a delegate whose primary chain is another one.
+  testWidgets('organization admin without a company sees its organization requests', (
+    t,
+  ) async {
+    // Tall enough for every request card to be built.
+    t.view.physicalSize = const Size(1440, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final db = FakeFirebaseFirestore();
+    final col = db.collection('device_unbind_requests');
+    Future<void> add(
+      String org,
+      String co,
+      String name, {
+      List<String> moreKeys = const [],
+    }) => col.add({
+      'organizationUID': org,
+      'companyUID': co,
+      // TAS-738: written by the server (login / onCreate trigger).
+      'scopeKeys': ['org:$org', 'co:$co', ...moreKeys],
+      'status': 'pending',
+      'delegateUid': name,
+      'delegateName': name,
+      'delegatePhone': '01000000009',
+      'createdAt': Timestamp.fromDate(DateTime(2026, 12, 7)),
+    });
+    await add('seed-fake-hr-org', 'co-a', 'مندوب الشركة الأولى');
+    await add('seed-fake-hr-org', 'co-b', 'مندوب الشركة الثانية');
+    await add('other-org', 'co-c', 'مندوب منظمة أخرى');
+    // TAS-738: a delegate whose primary chain is another one, but who is
+    // also in this organization.
+    await add(
+      'other-org',
+      'co-d',
+      'مندوب في سلسلتين',
+      moreKeys: ['org:seed-fake-hr-org'],
+    );
+
+    await _pumpUnbind(
+      t,
+      db,
+      user: _hr(
+        role: UserRole.organizationAdmin,
+        companyUID: '',
+        companyName: '',
+      ),
+    );
+
+    expect(find.textContaining('مندوب الشركة الأولى'), findsWidgets);
+    expect(find.textContaining('مندوب الشركة الثانية'), findsWidgets);
+    expect(find.textContaining('مندوب منظمة أخرى'), findsNothing);
+    expect(find.textContaining('مندوب في سلسلتين'), findsWidgets);
+    expect(find.textContaining('حدث خطأ'), findsNothing);
   });
 }
