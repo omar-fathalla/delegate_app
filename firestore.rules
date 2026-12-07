@@ -286,12 +286,38 @@ service cloud.firestore {
       return signedIn() ? stringOr(userDataRaw().get('companyUID', ''), rawClaim('companyId')) : '';
     }
 
+    // TAS-674: Firebase caps custom claims at 1000 bytes, so a delegate in
+    // many chains (39 on prod) no longer gets orgIds/companyIds in its
+    // claims. delegateLoginV2 (and scripts/dev/backfill-delegate-claims.js)
+    // write the full list to delegate_memberships/{delegateId}, which no
+    // client reads or writes. Read only after the claims said no.
+    function membershipListHas(key, value) {
+      return value is string && value != ''
+        && value in get(/databases/$(database)/documents/delegate_memberships/$(myDelegateId())).data.get(key, []);
+    }
+
     function delegateInOrg(orgId) {
-      return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId));
+      return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
+        || membershipListHas('orgIds', orgId));
     }
 
     function delegateInCompany(compId) {
-      return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId));
+      return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
+        || membershipListHas('companyIds', compId));
+    }
+
+    // TAS-674: the delegate doc under the chain and company proves the
+    // membership (the source of truth; one exists()). Used where the write
+    // names both, and for a delegate ID token with no claims at all (the
+    // stored Auth user lost them when setCustomUserClaims failed): its uid is
+    // the delegate doc id (legacy uid, v1.14.x).
+    function delegateDocIn(orgId, compId) {
+      return orgId is string && orgId != '' && compId is string && compId != ''
+        && exists(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/delegates/$(myDelegateId()));
+    }
+
+    function unclaimedDelegateIn(orgId, compId) {
+      return signedIn() && rawClaim('role') == '' && delegateOtpOk() && delegateDocIn(orgId, compId);
     }
 
     // Signed in with a staff token (not a delegate custom token).
@@ -2677,8 +2703,12 @@ service cloud.firestore {
       return signedIn() && !d.keys().hasAny(attendanceServerKeys()) && (attendanceOwns(d)
         ? attendanceOwnCreateOk()
           && (staffToken()
-            ? staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
-            : delegateInOrg(attendanceOrgOf(d))
+            // TAS-674: a delegate token with no claims (no role) is not staff.
+            ? (unclaimedDelegateIn(attendanceOrgOf(d), attendanceCoOf(d))
+                && attendanceBranchOrgOk(d))
+              || staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
+            : isDelegate()
+              && (delegateDocIn(attendanceOrgOf(d), attendanceCoOf(d)) || delegateInOrg(attendanceOrgOf(d)))
               && attendanceBranchOrgOk(d))
         : staffToken() && staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true));
     }
@@ -2687,7 +2717,9 @@ service cloud.firestore {
     // (claims only, no reads). Logs without branchOrganizationUID still pass.
     function attendanceBranchOrgOk(d) {
       return !d.keys().hasAny(['branchOrganizationUID'])
-        || delegateInOrg(d.branchOrganizationUID);
+        || d.branchOrganizationUID == attendanceOrgOf(d)
+        || delegateInOrg(d.branchOrganizationUID)
+        || (rawClaim('role') == '' && membershipListHas('orgIds', d.branchOrganizationUID));
     }
 
     // Staff may not move a record to another company or chain (stored and
@@ -3786,7 +3818,13 @@ service cloud.firestore {
           && d.get('supervisorUid', '') == request.auth.uid
           && co != ''
           && incomingCo == co;
+        // TAS-700: add_organization («ربط بسلسلة إضافية») is retired
+        // (TAS-254): chains are added to the company and autoLink links its
+        // delegates. No new one from any client or role; pending ones still
+        // approve / reject through allow update (not serverOnlyRequestTypes,
+        // which would lock those too).
         return signedIn() && (isSa || isOa || isCoStaff)
+          && d.get('requestType', '') != 'add_organization'
           && !(d.get('requestType', '') in serverOnlyRequestTypes())
           && !(d.get('actionType', '') in serverOnlyRequestTypes())
           && subscriptionPaymentCreateOk()
@@ -3877,6 +3915,9 @@ service cloud.firestore {
           && !(resource.data.get('actionType', '') in serverOnlyRequestTypes())
           && !(request.resource.data.get('requestType', '') in serverOnlyRequestTypes())
           && !(request.resource.data.get('actionType', '') in serverOnlyRequestTypes())
+          // TAS-700: no request can be turned into an add_organization one.
+          && (request.resource.data.get('requestType', '') != 'add_organization'
+            || resource.data.get('requestType', '') == 'add_organization')
           && orgCompanyCheckKeysLocked()
           && requestApprovalOrgCheckOk())
         ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])
@@ -4308,6 +4349,17 @@ service cloud.firestore {
     // this path; the named match documents the contract for the web.
     match /billing_cycles/{runId} {
       allow read, write: if false;
+    }
+
+    // TAS-674: every chain / company / id of a delegate, written by
+    // delegateLoginV2 and the claims backfill (Admin SDK). Rules read it with
+    // get() (membershipListHas). The delegate may get its own doc (its own
+    // chain list, by the delegateId claim or the legacy uid == doc id) for
+    // storage.rules' firestore.get(). No list, no write.
+    match /delegate_memberships/{delegateId} {
+      allow get: if signedIn() && delegateOtpOk()
+        && (delegateId == myDelegateId() || delegateId == request.auth.uid);
+      allow list, write: if false;
     }
 
     // ==================== DEFAULT DENY ====================

@@ -325,6 +325,8 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   sl.registerLazySingleton<AttendanceRemoteDataSource>(
     () => AttendanceRemoteDataSourceImpl(
       firestore: sl(),
+      // TAS-689: the viewer's role decides the history query's scope.
+      auth: sl(),
       // TAS-361: check-in / check-out through the server.
       serverApi: FirebaseAttendanceServerApi(
         FirebaseFunctions.instanceFor(region: 'us-central1'),

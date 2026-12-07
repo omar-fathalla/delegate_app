@@ -43,4 +43,12 @@ void main() {
     expect(n.setOngoing, isTrue);
     expect(n.enableWakeLock, isTrue);
   });
+
+  test('the shift notification names an icon kept in release builds', () {
+    // Without it the geolocator falls back to mipmap/ic_launcher, which
+    // resource shrinking removes, and Android shows "<app> is running".
+    final icon = trackingForegroundNotification().notificationIcon;
+    expect(icon.name, 'launcher_icon');
+    expect(icon.defType, 'mipmap');
+  });
 }
