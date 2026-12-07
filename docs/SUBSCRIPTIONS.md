@@ -78,8 +78,8 @@ request and are never suspended.
   `tashil-mobile-notifications`): from 2027, suspends every app-added delegate (all its
   chain docs + `users/{uid}`) not covered by a paid request for the current period;
   `status: suspended`, `statusReason: subscription_expired`. After each period end,
-  **15 Cairo calendar days of grace** apply (1–14 Jan and 1–14 Jul); suspension for
-  the new half runs from **15 Jan** and **15 Jul**, not the 1st. Idempotent, batched
+  **15 Cairo calendar days of grace** apply (1–15 Jan and 1–15 Jul, TAS-558); suspension for
+  the new half runs from **16 Jan** and **16 Jul**, not the 1st. Idempotent, batched
   (400), logged to `subscription_suspension_runs/{period}_{date}`. Never touches docs
   already suspended for another reason.
 - `remindSupervisorsBeforeSubscriptionPeriodEnd` (00:08 Africa/Cairo daily): on the
@@ -114,8 +114,21 @@ request and are never suspended.
   Skipped when that **next** period is still free (its end day is on or before
   `freePromotionLastDay`), not merely because “today” is inside the promo window —
   so **17 Dec 2026** can remind for **2027_H1** while **16 Jun 2026** still skips
-  for free **2026_H2**. Web-added delegates are excluded. Logged to
-  `subscription_reminder_runs/{period}_{date}`.
+  for free **2026_H2**. Web-added delegates are excluded.
+  **TAS-560:** this first reminder is `reminderKind: pre_end`. Its text names the
+  end of the free promotion (when the ending period was free), the day paying
+  opens (`1 Jan` / `1 Jul`, or "now" when advance renewal is open), the last grace
+  day (15th) and the suspension day (16th); the payload carries `lastGraceDay` and
+  `suspendsOnDay`. A second kind, `reminderKind: grace`, runs on
+  `config/subscriptions.graceReminderDays` (default `[6, 1]` = days before the
+  16th, so **10 and 15 Jan / Jul**, both inside grace and before the 00:05 job of
+  the 16th) and counts coverage for the **current** period. Both kinds count only
+  delegates the suspension job would hold: a delegate whose every chain copy is a
+  free chain (فتح الله) is left out. The `type` stays
+  `subscription_renewal_reminder`, so older app builds keep the icon. Notification
+  ids are fixed (`subrem_{period}_{kind}_{date}_{companyUID}_{recipient}`) and a
+  rerun skips ids that already exist. Logged to
+  `subscription_reminder_runs/{targetPeriod}_{kind}_{date}`.
 - `quoteSubscriptionRequest(db, requestId, at)` → authoritative `amountCents`.
   The request's `periodCode` must be the current period, or the next period
   when advance renewal is open (see below). A future-period quote is computed
@@ -275,11 +288,22 @@ Named functions (codebase `tashil-mobile-notifications`):
    request failed and releases coverage; nobody is activated. Success renews every
    covered uid atomically and idempotently (per Paymob transaction id).
 
-Set test-mode env on the two functions only (never commit values):
-`PAYMOB_SECRET_KEY` (`sk_test_…`), `PAYMOB_PUBLIC_KEY` (`pk_test_…`),
-`PAYMOB_HMAC_SECRET`, `PAYMOB_INTEGRATION_IDS` (on tashil-dev use **5882985**
-only — see `TASHIL_DEV_PAYMOB_INTEGRATION_ID`; never live `6033728`/`6033727`),
+Keys are Secret Manager secrets bound to the two functions (TAS-559, never
+commit values): `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_HMAC_SECRET`.
+They must exist on the project before deploy
+(`firebase functions:secrets:set <NAME> --project <project>`).
+`PAYMOB_MODE` and `PAYMOB_INTEGRATION_IDS` come from `functions/.env.<project>`;
 optional `PAYMOB_BASE_URL` (default `https://accept.paymob.com`).
+
+- **tashil-dev** (and any project that is not production): test only.
+  `PAYMOB_MODE=test`, `sk_test_…`/`pk_test_…`, integration **5882985**
+  (`TASHIL_DEV_PAYMOB_INTEGRATION_ID`). Live keys, `PAYMOB_MODE=live` and the
+  live IDs `6033727`/`6033728` are refused.
+- **production** (`practice-firebase-72df1`): live only. `PAYMOB_MODE=live`,
+  both keys live, and only the live IDs `6033727`/`6033728`. Anything else
+  fails with `paymob_live_required`.
+- Billing data: on production the receipt email is the paying company's
+  `email`, else `support@sw-point.com`; dev placeholders are never sent there.
 The Flutter `PaymobSubscriptionGateway` calls (1) and never holds keys or amounts.
 
 Nothing here is deployed. Before the scheduled function is deployed, the

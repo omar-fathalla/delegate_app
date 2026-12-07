@@ -59,6 +59,7 @@ import 'package:delegate_app/features/marketing_search/domain/usecases/search_de
 import 'package:delegate_app/features/marketing_search/domain/usecases/search_delegate_by_name.dart';
 import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart';
@@ -203,6 +204,11 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       anonymousSessionRestored: sl<FirebaseAuth>().authStateChanges().map(
         (user) => user?.isAnonymous == true,
       ),
+      // TAS-583: a lost user while signed in sends the app back to login.
+      authUserPresent: sl<FirebaseAuth>()
+          .authStateChanges()
+          .map((user) => user != null)
+          .distinct(),
     ),
   );
 
@@ -319,6 +325,8 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   sl.registerLazySingleton<AttendanceRemoteDataSource>(
     () => AttendanceRemoteDataSourceImpl(
       firestore: sl(),
+      // TAS-689: the viewer's role decides the history query's scope.
+      auth: sl(),
       // TAS-361: check-in / check-out through the server.
       serverApi: FirebaseAttendanceServerApi(
         FirebaseFunctions.instanceFor(region: 'us-central1'),
@@ -542,8 +550,12 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       firestore: sl(),
       profileCache: sl(),
       // TAS-484: company-bound marketing stays on its company.
+      // TAS-548: the current session first; the saved copy only exists
+      // with «تذكرني».
       companyScope: () => marketingCompanyScope(
-        sl<AuthLocalDataSource>().getCachedDelegateData(),
+        CurrentSession.orFallback(
+          () => sl<AuthLocalDataSource>().getCachedDelegateData(),
+        ),
       ),
     ),
   );
@@ -573,8 +585,12 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => MarketingSearchRemoteDataSourceImpl(
       firestore: sl(),
       // TAS-484: company-bound marketing stays on its company.
+      // TAS-548: the current session first; the saved copy only exists
+      // with «تذكرني».
       companyScope: () => marketingCompanyScope(
-        sl<AuthLocalDataSource>().getCachedDelegateData(),
+        CurrentSession.orFallback(
+          () => sl<AuthLocalDataSource>().getCachedDelegateData(),
+        ),
       ),
     ),
   );
@@ -665,6 +681,7 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => SyncManager(
       offlineDataSource: sl(),
       remoteDataSource: sl(),
+      watchAppResume: watchAppLifecycleResume,
     ),
   );
 

@@ -179,30 +179,40 @@ void main() {
       },
     );
 
-    test('falls back to users when staffPhoneLookup is not deployed', () async {
-      await fakeFirestore.collection('users').doc('staff-1').set({
-        'role': 'hr',
-        'email': 'hr@example.com',
-        'displayName': 'HR',
-        'phoneNumber': '01000000000',
-        'organizationUID': 'org1',
-        'companyUID': 'comp1',
+    // TAS-655: a failed lookup never falls back to the users query (the
+    // rules deny it; it showed «ضعف الاتصال» for every failure).
+    for (final c in [
+      ('no_network', 'no_network', 'مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.'),
+      ('slow_network', 'slow_network', 'النت بطيء. استنى ثواني وجرّب تاني.'),
+      ('retry', 'unavailable', 'فيه مشكلة عندنا. جرّب تاني.'),
+      ('unavailable', 'unavailable', 'فيه مشكلة عندنا. جرّب تاني.'),
+    ]) {
+      test('TAS-655: lookup ${c.$1} shows its message, no users fallback', () async {
+        // A users doc the old fallback would have found.
+        await fakeFirestore.collection('users').doc('staff-1').set({
+          'role': 'hr',
+          'email': 'hr@example.com',
+          'phoneNumber': '01000000000',
+        });
+        final source = AuthRemoteDataSourceImpl(
+          firestore: fakeFirestore,
+          firebaseAuth: mockFirebaseAuth,
+          staffPhoneLookupApi: _FakeStaffLookup(
+            null,
+            error: StaffPhoneLookupException(c.$1),
+          ),
+        );
+
+        await expectLater(
+          source.getDelegatesByPhone('01000000000'),
+          throwsA(
+            isA<AuthFailure>()
+                .having((f) => f.code, 'code', c.$2)
+                .having((f) => f.message, 'message', c.$3),
+          ),
+        );
       });
-      final source = AuthRemoteDataSourceImpl(
-        firestore: fakeFirestore,
-        firebaseAuth: mockFirebaseAuth,
-        staffPhoneLookupApi: _FakeStaffLookup(
-          null,
-          error: const StaffPhoneLookupException('unavailable'),
-        ),
-      );
-
-      final result = await source.getDelegatesByPhone('01000000000');
-
-      expect(result, hasLength(1));
-      expect(result.first.role, UserRole.hr);
-      expect(result.first.email, 'hr@example.com');
-    });
+    }
 
     test(
       'does not fall back to users when the callable says not found',
@@ -260,6 +270,57 @@ void main() {
       expect(
         await source.lookupStaffEmail('01000000000').catchError((_) => 'threw'),
         'threw',
+      );
+    });
+
+    test('TAS-566: a rate limit is not "no staff account"', () async {
+      final source = AuthRemoteDataSourceImpl(
+        firestore: fakeFirestore,
+        firebaseAuth: mockFirebaseAuth,
+        staffPhoneLookupApi: _FakeStaffLookup(
+          null,
+          error: const StaffPhoneLookupException('rate_limited'),
+        ),
+      );
+
+      await expectLater(
+        source.getDelegatesByPhone('01000000000'),
+        throwsA(
+          isA<DelegateRateLimitFailure>().having(
+            (f) => f.code,
+            'code',
+            'rate_limited',
+          ),
+        ),
+      );
+      await expectLater(
+        source.verifyPhonePassword('01000000000', 'secret'),
+        throwsA(
+          isA<AuthFailure>().having((f) => f.code, 'code', 'rate_limited'),
+        ),
+      );
+      // «نسيت كلمة السر» catches it and goes on without a prefill.
+      expect(
+        await source.lookupStaffEmail('01000000000').catchError((_) => 'threw'),
+        'threw',
+      );
+    });
+
+    test('TAS-566: an invalid phone from the callable is not "no staff account"', () async {
+      final source = AuthRemoteDataSourceImpl(
+        firestore: fakeFirestore,
+        firebaseAuth: mockFirebaseAuth,
+        staffPhoneLookupApi: _FakeStaffLookup(
+          null,
+          error: const StaffPhoneLookupException('invalid_phone'),
+        ),
+      );
+
+      await expectLater(
+        source.getDelegatesByPhone('0100'),
+        throwsA(
+          isA<AuthFailure>().having((f) => f.code, 'code', 'invalid_phone'),
+        ),
       );
     });
 

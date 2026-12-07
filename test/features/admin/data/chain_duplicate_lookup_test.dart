@@ -81,4 +81,43 @@ void main() {
       expect(same.duplicateOrgUids, {'o1'});
     },
   );
+
+  group('addDelegateBlockMessage (TAS-700)', () {
+    test('a new person is not blocked', () {
+      expect(
+        addDelegateBlockMessage(const DuplicateChainLookup(duplicateOrgUids: {})),
+        isNull,
+      );
+    });
+
+    test('a pending request in the company blocks with the pending message', () {
+      expect(
+        addDelegateBlockMessage(const DuplicateChainLookup(
+          duplicateOrgUids: {'o1'},
+          pendingOrgUids: {'o1'},
+          existingDelegateUid: 'd1',
+        )),
+        kDelegateRequestPendingMessage,
+      );
+    });
+
+    test('a delegate already in the company blocks, no add_organization', () {
+      expect(
+        addDelegateBlockMessage(const DuplicateChainLookup(
+          duplicateOrgUids: {'o1'},
+          delegateOrgUids: {'o1'},
+          existingDelegateUid: 'd1',
+        )),
+        kDelegateAlreadyInCompanyMessage,
+      );
+      // Known identity on another chain only (the old partial-duplicate path).
+      expect(
+        addDelegateBlockMessage(const DuplicateChainLookup(
+          duplicateOrgUids: {},
+          existingDelegateUid: 'd1',
+        )),
+        kDelegateAlreadyInCompanyMessage,
+      );
+    });
+  });
 }

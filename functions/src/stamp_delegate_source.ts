@@ -5,7 +5,7 @@
  * Deploy: functions:tashil-mobile-notifications:stampDelegateSource
  * Do not deploy suspendExpiredSubscriptions with this function.
  */
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
 import {FieldValue} from "firebase-admin/firestore";
 import {
@@ -156,6 +156,26 @@ async function stampIfMissing(
     ...payload,
     delegateSourceAt: FieldValue.serverTimestamp(),
   });
+}
+
+/**
+ * TAS-502: the person source of a delegate doc from the same evidence the
+ * stamp uses (for a doc not stamped yet). Read-only.
+ */
+export async function inferPersonSourceNow(
+  path: string,
+  delegateId: string,
+  data: FirebaseFirestore.DocumentData,
+): Promise<{source: string; confidence: string}> {
+  const self = chainFromDoc(path, delegateId, data);
+  const ev = await loadEvidence(self.uid, self);
+  const person = inferPersonSource({
+    uid: self.uid,
+    appRequestById: ev.appRequestById,
+    chainDocs: ev.chainDocs,
+    webCreates: ev.webCreates,
+  });
+  return {source: person.source, confidence: person.confidence};
 }
 
 export const stampDelegateSource = functions.firestore

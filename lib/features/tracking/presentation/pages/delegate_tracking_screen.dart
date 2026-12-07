@@ -6,6 +6,9 @@ import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
@@ -507,7 +510,6 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                       padding: const EdgeInsetsDirectional.fromSTEB(
                           16.0, 12.0, 16.0, 8.0),
                       child: TrackingStatsOverview(
-                        uniformStyle: _hrWeb,
                         totalCount: totalCount,
                         activeTrackingCount: activeTrackingCount,
                         insideCount: insideCount,
@@ -636,56 +638,14 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.all(24.0),
-                        child: Container(
-                          padding: const EdgeInsetsDirectional.all(24.0),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              CircleAvatar(
-                                radius: 36,
-                                backgroundColor: colorScheme.primaryContainer
-                                    .withValues(alpha: 0.35),
-                                child: Icon(
-                                  Icons.radar_rounded,
-                                  size: 40,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                allSessions.isEmpty
-                                    ? 'لا يوجد مناديب مسجلين حضور في الفروع اليوم'
-                                    : 'لا توجد نتائج مطابقة لخيارات الفلترة الحالية',
-                                style: textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onSurface,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                allSessions.isEmpty
-                                    ? 'عند تسجيل أي مندوب لحضوره في الفرع، سيظهر تلقائياً هنا لتتمكن من تفعيل التتبع المباشر.'
-                                    : 'جرّب البحث باسم آخر أو تغيير خيارات الفلترة المحددة.',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
+                      child: EmptyState(
+                        icon: Icons.radar_rounded,
+                        title: allSessions.isEmpty
+                            ? 'لا يوجد مناديب مسجلين حضور في الفروع اليوم'
+                            : 'لا توجد نتائج مطابقة لخيارات الفلترة الحالية',
+                        message: allSessions.isEmpty
+                            ? 'عند تسجيل أي مندوب لحضوره في الفرع، سيظهر تلقائياً هنا لتتمكن من تفعيل التتبع المباشر.'
+                            : 'جرّب البحث باسم آخر أو تغيير خيارات الفلترة المحددة.',
                       ),
                     ),
                   )
@@ -770,8 +730,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         controller: _searchController,
         onChanged: (val) => setState(() => _searchQuery = val.trim()),
         textAlignVertical: TextAlignVertical.center,
-        style: TextStyle(
-          fontSize: 13,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
           color: colorScheme.onSurface,
         ),
         decoration: InputDecoration(
@@ -779,8 +738,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
           hintText: 'بحث باسم المندوب أو الفرع أو الهاتف...',
-          hintStyle: TextStyle(
-            fontSize: 12.5,
+          hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           ),
           prefixIcon: Icon(
@@ -838,12 +796,12 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       case 'inside':
         currentLabel = 'داخل النطاق ($insideCount)';
         currentIcon = Icons.check_circle_outline_rounded;
-        currentIconColor = const Color(0xFF2E7D32);
+        currentIconColor = TashilSemanticColors.of(context).success;
         break;
       case 'outside':
         currentLabel = 'خارج النطاق ($outsideCount)';
         currentIcon = Icons.warning_amber_rounded;
-        currentIconColor = const Color(0xFFEF6C00);
+        currentIconColor = TashilSemanticColors.of(context).warning;
         break;
       case 'offline':
         currentLabel = 'غير متصل ($offlineCount)';
@@ -906,7 +864,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                 icon: Icons.check_circle_outline_rounded,
                 isSelected: _selectedStatusFilter == 'inside',
                 colorScheme: colorScheme,
-                accentColor: const Color(0xFF2E7D32),
+                accentColor: TashilSemanticColors.of(context).success,
               ),
               _buildM3MenuItem(
                 value: 'outside',
@@ -915,7 +873,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                 icon: Icons.warning_amber_rounded,
                 isSelected: _selectedStatusFilter == 'outside',
                 colorScheme: colorScheme,
-                accentColor: const Color(0xFFC65102),
+                accentColor: TashilSemanticColors.of(context).warning,
               ),
               _buildM3MenuItem(
                 value: 'offline',
@@ -944,8 +902,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   Expanded(
                     child: Text(
                       currentLabel,
-                      style: TextStyle(
-                        fontSize: 12.5,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
@@ -1031,8 +988,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   Expanded(
                     child: Text(
                       currentLabel,
-                      style: TextStyle(
-                        fontSize: 12.5,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colorScheme.onSurface,
                       ),
@@ -1093,8 +1049,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               : const Icon(Icons.power_settings_new_rounded, size: 18),
           label: Text(
             'إيقاف التتبع للجميع ($totalCount)',
-            style: const TextStyle(
-              fontSize: 12.5,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -1129,8 +1084,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             : const Icon(Icons.radar_rounded, size: 18),
         label: Text(
           'تفعيل التتبع للجميع ($totalCount)',
-          style: const TextStyle(
-            fontSize: 12.5,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -1164,8 +1118,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: 13,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 color: isSelected ? colorScheme.primary : colorScheme.onSurface,
               ),
@@ -1182,8 +1135,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               ),
               child: Text(
                 '$count',
-                style: TextStyle(
-                  fontSize: 11,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: isSelected
                       ? colorScheme.primary
@@ -1365,37 +1317,17 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           const SizedBox(width: 10),
           // Live status chips
           if (totalCount > 0) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFF2E7D32).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '🟢 $insideCount داخل',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2E7D32),
-                ),
-              ),
+            SummaryLabel(
+              '$insideCount داخل',
+              container: TashilSemanticColors.of(context).successContainer,
+              onContainer: TashilSemanticColors.of(context).onSuccessContainer,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: TashilSpacing.xs),
             if (outsideCount > 0)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFC65102).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '🟠 $outsideCount خارج',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFFC65102),
-                  ),
-                ),
+              SummaryLabel(
+                '$outsideCount خارج',
+                container: TashilSemanticColors.of(context).warningContainer,
+                onContainer: TashilSemanticColors.of(context).onWarningContainer,
               ),
             const SizedBox(width: 10),
           ],

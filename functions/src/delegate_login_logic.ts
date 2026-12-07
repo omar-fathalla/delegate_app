@@ -1,5 +1,5 @@
 import * as crypto from "crypto";
-import {isDeletedDelegateStatus} from "./delegate_identity";
+import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 import {
   canonicalStatus,
   inferHoldsFromStatusReason,
@@ -351,6 +351,69 @@ export function stableDelegateAuthUid(delegateDocId: string): string {
   return crypto.createHash("sha256").update(delegateDocId).digest("hex");
 }
 
+/** TAS-541: the only uid scheme a build can ask for besides the legacy one. */
+export const DLG_UID_SCHEME = "dlg";
+
+/** The uid scheme the login request asked for: "dlg", or "" (legacy builds). */
+export function requestedUidScheme(raw: unknown): string {
+  return typeof raw === "string" && raw.trim().toLowerCase() === DLG_UID_SCHEME ? DLG_UID_SCHEME : "";
+}
+
+/**
+ * TAS-541: Auth uid for a delegate doc. A build that sends uidScheme "dlg"
+ * gets "dlg_" + sha256(doc id) (68 chars, never equal to a doc or staff uid).
+ * Older builds compare the Auth uid to the delegate doc id
+ * (v1.14.2 universal_app_header / profile_screen), so they keep
+ * stableDelegateAuthUid (uid == doc id).
+ */
+export function delegateAuthUid(delegateDocId: string, scheme: string): string {
+  if (scheme === DLG_UID_SCHEME) {
+    return `dlg_${crypto.createHash("sha256").update(delegateDocId).digest("hex")}`;
+  }
+  return stableDelegateAuthUid(delegateDocId);
+}
+
+/** Every Auth uid a delegate doc id may have signed in with (legacy, then dlg). */
+export function delegateAuthUids(delegateDocId: string): string[] {
+  return [stableDelegateAuthUid(delegateDocId), delegateAuthUid(delegateDocId, DLG_UID_SCHEME)];
+}
+
+/**
+ * TAS-541 (Grok note 3): another delegate doc with the same id belongs to the
+ * same person only when its national ID matches the login's, or (when it has
+ * no national ID) its phone does. A company can create a nested doc with any
+ * id, so a doc carrying someone else's id with another identity must not let
+ * the login take that id's claims.
+ */
+export function isSamePersonDoc(
+  data: Record<string, unknown>,
+  login: {phone: string; nationalId: string},
+): boolean {
+  const storedId = extractNationalId(data);
+  if (storedId) return nationalIdsMatch(storedId, login.nationalId);
+  const storedPhone = normalizePhone(extractPhone(data));
+  return storedPhone !== "" && storedPhone === login.phone;
+}
+
+/**
+ * The ids to drop from a login decision: ids that another live delegate doc
+ * (same doc id, different path) holds for a different person.
+ */
+export function collidingDelegateIds(
+  ids: string[],
+  others: Array<{id: string; path: string; data: Record<string, unknown>}>,
+  ownPaths: Set<string>,
+  login: {phone: string; nationalId: string},
+): string[] {
+  const out = new Set<string>();
+  for (const o of others) {
+    if (ids.indexOf(o.id) === -1 || ownPaths.has(o.path)) continue;
+    if (isDeletedDelegateStatus(o.data.status)) continue;
+    if (!isSamePersonDoc(o.data, login)) out.add(o.id);
+  }
+  return Array.from(out);
+}
+
 export function selectPrimaryDelegate(candidates: DelegateCandidate[]): DelegateCandidate {
   const ordered = candidates.slice();
   ordered.sort((a, b) => {
@@ -621,6 +684,12 @@ export function decideDeviceBinding(input: {
   pendingRequestId: string | null;
   /** TAS-261: the app's old Android Build.ID (TAS-409: or the iOS IDFV), sent next to the new id. */
   legacyDeviceId?: string;
+  /**
+   * TAS-520: an approved request exists for another device. With nothing
+   * bound, that device counts as the bound one, so this device gets a
+   * mismatch instead of taking the binding.
+   */
+  otherApprovedDeviceId?: string;
 }): DeviceBindingAction {
   const stored = input.storedDeviceId.trim();
   const requested = input.requestedDeviceId.trim();
@@ -649,6 +718,17 @@ export function decideDeviceBinding(input: {
     return {action: "allow", deviceId: stored};
   }
   if (!stored) {
+    const otherApproved = (input.otherApprovedDeviceId || "").trim();
+    // TAS-520: approveUnbindRequest clears boundDeviceId, so a delegate with
+    // no deviceBindings doc has nothing stored right after an approval. Only
+    // the approved device (or any device after an admin reset) binds then.
+    if (!input.approvedRequestId && otherApproved && otherApproved !== requested) {
+      return {
+        action: "mismatch",
+        boundDeviceId: otherApproved,
+        pendingRequestId: input.pendingRequestId,
+      };
+    }
     return {
       action: "bind",
       deviceId: requested,
@@ -853,7 +933,14 @@ export interface UnbindRequestRef {
   id: string;
   status: string;
   createdAtMs: number | null;
+  /** TAS-520: the device the request is for ("" for an admin reset). */
+  requestedDeviceId: string;
+  /** TAS-520: tells an admin reset apart from other requests. */
+  reason: string;
 }
+
+/** TAS-520: the reason resetDelegateDeviceBinding writes (device_binding_service.dart). */
+export const ADMIN_RESET_REASON = "فك الربط من الإدارة";
 
 /**
  * TAS-507: the fixed id of the unbind request a login makes for (uid,
@@ -866,28 +953,296 @@ export function loginUnbindRequestId(uid: string, deviceId: string): string {
 }
 
 /**
- * TAS-507: merge the open requests the query found (any id, old random ids
- * too) with the fixed-id doc read inside the binding transaction, and say
- * where a mismatch writes its pending request:
- * - "update": an open pending request exists (query or fixed doc);
- * - "create_fixed": no pending request and the fixed doc does not exist;
- * - "create_random": the fixed doc exists but is closed (completed or
- *   rejected): keep its history and make a new doc so onCreate notifies.
+ * TAS-520: an admin reset ("فك الربط من الإدارة") is the only approved
+ * request that lets any device bind. Any other request with no device opens
+ * nothing; the supervisor resets the binding instead.
+ */
+export function isAdminResetRequest(request: UnbindRequestRef): boolean {
+  return request.requestedDeviceId.trim() === "" && request.reason.trim() === ADMIN_RESET_REASON;
+}
+
+/**
+ * TAS-520: is this request for the device logging in? The same id, or an id
+ * from an old build of the same phone under the moves decideDeviceBinding
+ * allows: Build.ID to aid_ (TAS-261), IDFV to ikc_ (TAS-409).
+ */
+export function unbindRequestIsForDevice(
+  requestedDeviceId: string,
+  deviceId: string,
+  legacyDeviceId = "",
+): boolean {
+  const asked = requestedDeviceId.trim();
+  const current = deviceId.trim();
+  const legacy = legacyDeviceId.trim();
+  if (!asked || !current) return false;
+  if (asked === current) return true;
+  if (legacy && asked === legacy && !asked.startsWith(ANDROID_ID_PREFIX) &&
+      current.startsWith(ANDROID_ID_PREFIX)) {
+    return true;
+  }
+  return isIdfv(asked) && current.startsWith(IOS_KEYCHAIN_PREFIX) &&
+    (asked === legacy || current === IOS_KEYCHAIN_PREFIX + asked);
+}
+
+/**
+ * TAS-507 / TAS-520: merge the open requests the query found (any id, old
+ * random ids too) with the fixed-id doc read inside the binding transaction.
+ * - approved: one this device may consume: approved for this device first,
+ *   then an admin reset. An approved request for another device stays open.
+ * - otherApprovedDeviceId: the device of an approved request this device may
+ *   not take (used as the bound device when nothing is bound yet).
+ * - pending: this device's own pending request; another device's pending
+ *   request is never touched.
+ * - write: where a mismatch writes this device's pending request:
+ *   "update" (its pending request exists), "create_fixed" (the fixed doc does
+ *   not exist), or "create_random" (the fixed doc is closed: completed,
+ *   rejected or cancelled. Keep its history and make a new doc so onCreate
+ *   notifies).
  */
 export function resolveUnbindRequests(input: {
   queried: UnbindRequestRef[];
   fixed: UnbindRequestRef | null;
+  deviceId: string;
+  legacyDeviceId?: string;
 }): {
   approved: UnbindRequestRef | null;
+  otherApprovedDeviceId: string;
   pending: UnbindRequestRef | null;
   write: "update" | "create_fixed" | "create_random";
 } {
-  const open = input.queried.filter((r) => r.status === "pending" || r.status === "approved");
   const fixed = input.fixed;
-  const approved = open.find((r) => r.status === "approved") ||
-    (fixed && fixed.status === "approved" ? fixed : null);
-  const pending = open.find((r) => r.status === "pending") ||
-    (fixed && fixed.status === "pending" ? fixed : null);
+  // The fixed doc is read inside the binding transaction, so it is newer than
+  // the same doc from the query: it wins, even when it is now closed.
+  const byId = new Map<string, UnbindRequestRef>();
+  for (const r of [...(fixed ? [fixed] : []), ...input.queried]) {
+    if (!byId.has(r.id)) byId.set(r.id, r);
+  }
+  const open = [...byId.values()].filter((r) => r.status === "pending" || r.status === "approved");
+  const forThisDevice = (r: UnbindRequestRef) =>
+    unbindRequestIsForDevice(r.requestedDeviceId, input.deviceId, input.legacyDeviceId);
+  const approvedAll = open.filter((r) => r.status === "approved");
+  const approved = approvedAll.find(forThisDevice) || approvedAll.find(isAdminResetRequest) || null;
+  const other = approved ? null : approvedAll.find((r) => r.requestedDeviceId.trim() !== "");
+  const pending = open.find((r) => r.status === "pending" && r.requestedDeviceId.trim() === input.deviceId.trim()) || null;
   const write = pending ? "update" : fixed ? "create_random" : "create_fixed";
-  return {approved, pending, write};
+  return {approved, otherApprovedDeviceId: other ? other.requestedDeviceId.trim() : "", pending, write};
+}
+
+/**
+ * TAS-674: Firebase refuses custom claims whose JSON is over 1000 bytes. A
+ * delegate in many chains (39 on prod) overflowed it with orgIds/companyIds,
+ * setCustomUserClaims failed, and the stored user kept no claims at all (not
+ * even role), so every ID token after the first refresh had none. Keep a
+ * margin under the limit.
+ */
+export const DELEGATE_CLAIMS_MAX_BYTES = 900;
+
+/** Collection with the full chain list of a delegate (server-only). */
+export const DELEGATE_MEMBERSHIPS_COLLECTION = "delegate_memberships";
+
+/** Byte size Firebase checks: the JSON of the claims. */
+export function claimsByteSize(claims: Record<string, unknown>): number {
+  return Buffer.byteLength(JSON.stringify(claims), "utf8");
+}
+
+/**
+ * Drops the optional lists until the claims fit: orgIds, then companyIds,
+ * then delegateIds, then phones. role, delegateId, the primary orgId /
+ * companyId, deviceId and the otp_* flags always stay. Rules fall back to
+ * the delegate docs (organizations/{org}/companies/{co}/delegates/{id}) and
+ * to delegate_memberships/{delegateId} for a chain the claims do not list.
+ */
+export function fitDelegateClaims(
+  claims: Record<string, unknown>,
+  maxBytes: number = DELEGATE_CLAIMS_MAX_BYTES,
+): {claims: Record<string, unknown>; dropped: string[]; bytes: number} {
+  const next = {...claims};
+  const dropped: string[] = [];
+  for (const key of ["orgIds", "companyIds", "delegateIds", "phones"]) {
+    if (claimsByteSize(next) <= maxBytes) break;
+    if (Object.prototype.hasOwnProperty.call(next, key)) {
+      delete next[key];
+      dropped.push(key);
+    }
+  }
+  return {claims: next, dropped, bytes: claimsByteSize(next)};
+}
+
+/** delegate_memberships/{primaryId}: every chain / company / id of the login. */
+export function buildDelegateMembership(
+  profiles: DelegateCandidate[],
+  ids: string[],
+): {delegateIds: string[]; orgIds: string[]; companyIds: string[]} {
+  const uniq = (values: string[]) =>
+    Array.from(new Set(values.filter((value) => typeof value === "string" && value !== ""))).sort();
+  return {
+    delegateIds: uniq(ids),
+    orgIds: uniq(profiles.map((profile) => profile.orgId)),
+    companyIds: uniq(profiles.map((profile) => profile.companyId)),
+  };
+}
+
+/**
+ * The compact claims delegateLoginV2 stores and mints (and the backfill
+ * writes): the claims of every profile, OTP flags, then fitted under the
+ * limit.
+ */
+export function buildCompactDelegateClaims(
+  profiles: DelegateCandidate[],
+  primary: DelegateCandidate,
+  ids: string[],
+  deviceId: string | undefined,
+  otpEnforcement: boolean,
+): {claims: Record<string, unknown>; dropped: string[]; bytes: number} {
+  const full = applyOtpEnforcementClaims(
+    buildCustomClaimsForProfiles(profiles, primary, ids, deviceId),
+    otpEnforcement,
+  );
+  return fitDelegateClaims(full);
+}
+
+/**
+ * One delegate doc as a login candidate for {phone, nationalId}, or null when
+ * neither the national ID nor the phone matches. delegateLoginV2's lookup and
+ * the TAS-674 claims backfill both use this, so they decide the same way.
+ */
+export function candidateFromDelegateDoc(
+  path: string,
+  id: string,
+  data: Record<string, unknown>,
+  login: {phone: string; nationalId: string},
+): DelegateCandidate | null {
+  const storedPhone = normalizePhone(extractPhone(data));
+  const nationalIdMatches = nationalIdsMatch(extractNationalId(data), login.nationalId);
+  if (!nationalIdMatches && storedPhone !== login.phone) return null;
+  const pathIds = idsFromDelegatePath(path);
+  const companyId = pathIds.companyId || readString(data, ["companyUID", "companyId", "company_id"]);
+  const orgId = pathIds.orgId || readString(data, ["organizationUID", "organizationId", "orgId", "organization_id"]);
+  return {
+    id,
+    status: data.status,
+    statusReason: readString(data, ["statusReason", "status_reason"]),
+    holds: data.holds,
+    companyId,
+    orgId,
+    phone: storedPhone,
+    path,
+    boundDeviceId: readString(data, ["boundDeviceId"]),
+    boundDeviceModel: readString(data, ["boundDeviceModel"]),
+    fullName: readString(data, ["fullName", "name"]),
+    supervisorName: readString(data, ["supervisorName"]),
+    supervisorPhone: readString(data, ["supervisorPhone"]),
+    hasIdentity: hasDelegateIdentity(data),
+    createdAtMillis: createdAtMillis(data.createdAt ?? data.hiredAt ?? data.startDate),
+    nationalIdMatches,
+    phoneMatchesLogin: storedPhone === login.phone,
+  };
+}
+
+/** A nested delegate doc (organizations/{org}/companies/{co}/delegates/{id}). */
+export interface DelegateDocRow {
+  path: string;
+  id: string;
+  data: Record<string, unknown>;
+}
+
+/** In-memory index of every nested delegate doc, for the claims backfill. */
+export interface DelegateDocIndex {
+  byId: Map<string, DelegateDocRow[]>;
+  byPhone: Map<string, DelegateDocRow[]>;
+  byNationalId: Map<string, DelegateDocRow[]>;
+  /** dlg_<sha256(docId)> -> docId (TAS-541 uid scheme). */
+  byDlgUid: Map<string, string>;
+}
+
+function pushTo(map: Map<string, DelegateDocRow[]>, key: string, row: DelegateDocRow): void {
+  if (!key) return;
+  const list = map.get(key);
+  if (list) list.push(row); else map.set(key, [row]);
+}
+
+export function indexDelegateDocs(rows: DelegateDocRow[]): DelegateDocIndex {
+  const index: DelegateDocIndex = {byId: new Map(), byPhone: new Map(), byNationalId: new Map(), byDlgUid: new Map()};
+  for (const row of rows) {
+    if (row.path.split("/").length !== 6) continue;
+    pushTo(index.byId, row.id, row);
+    pushTo(index.byPhone, normalizePhone(extractPhone(row.data)), row);
+    pushTo(index.byNationalId, normalizeNationalId(extractNationalId(row.data)), row);
+    if (!index.byDlgUid.has(row.id)) {
+      index.byDlgUid.set(delegateAuthUid(row.id, DLG_UID_SCHEME), row.id);
+    }
+  }
+  return index;
+}
+
+export type BackfillPlan =
+  | {action: "set"; delegateId: string; claims: Record<string, unknown>; dropped: string[]; bytes: number;
+     membership: {delegateIds: string[]; orgIds: string[]; companyIds: string[]}}
+  | {action: "skip"; reason: string};
+
+/**
+ * TAS-674: the compact claims delegateLoginV2 would store for this Auth user,
+ * decided from the delegate docs alone (no login request). The person's
+ * phone and national ID come from the delegate doc the uid names; the
+ * candidates, decision, dropped ids and claims follow the login. Differences
+ * on purpose: no device binding (deviceId is left out; no rule reads it), no
+ * OTP flags (these sessions are already signed in; otp_required would lock
+ * them out until an OTP the app never asks for), and an account whose claims
+ * already carry a role is left alone.
+ */
+export function planDelegateClaimsBackfill(input: {
+  uid: string;
+  claims: Record<string, unknown> | null | undefined;
+  disabled?: boolean;
+  isStaff: boolean;
+  index: DelegateDocIndex;
+}): BackfillPlan {
+  const {uid, index} = input;
+  const existingRole = input.claims && typeof input.claims.role === "string" ? input.claims.role : "";
+  if (existingRole) return {action: "skip", reason: "has_role_claim"};
+  if (input.disabled) return {action: "skip", reason: "disabled"};
+  const docId = index.byId.has(uid) ? uid : (index.byDlgUid.get(uid) || "");
+  if (!docId) return {action: "skip", reason: "not_delegate"};
+  if (input.isStaff) return {action: "skip", reason: "staff_account"};
+  const own = index.byId.get(docId) || [];
+  const anchor = own.find((row) => !isDeletedDelegateStatus(row.data.status)) || own[0];
+  if (!anchor) return {action: "skip", reason: "not_delegate"};
+  const phone = normalizePhone(extractPhone(anchor.data));
+  const nationalId = normalizeNationalId(extractNationalId(anchor.data));
+  if (!phone && !nationalId) return {action: "skip", reason: "no_identity"};
+  const login = {phone, nationalId};
+
+  const rows = new Map<string, DelegateDocRow>();
+  for (const variant of phone ? phoneQueryVariants(phone) : []) {
+    for (const row of index.byPhone.get(normalizePhone(variant)) || []) rows.set(row.path, row);
+  }
+  for (const row of (nationalId ? index.byNationalId.get(nationalId) : undefined) || []) rows.set(row.path, row);
+  const candidates: DelegateCandidate[] = [];
+  for (const row of rows.values()) {
+    const candidate = candidateFromDelegateDoc(row.path, row.id, row.data, login);
+    if (candidate) candidates.push(candidate);
+  }
+  const decision = evaluateCandidates(candidates);
+  if (decision.outcome !== "ok") return {action: "skip", reason: `login_${decision.outcome}`};
+  // The login mints for the primary doc id; another id's Auth user is stale.
+  if (decision.primary.id !== docId) return {action: "skip", reason: "not_primary"};
+
+  const others: Array<{id: string; path: string; data: Record<string, unknown>}> = [];
+  for (const id of decision.ids) {
+    for (const row of index.byId.get(id) || []) others.push(row);
+  }
+  const ownPaths = new Set(candidates.map((c) => c.path).filter((p): p is string => !!p));
+  const colliding = collidingDelegateIds(decision.ids, others, ownPaths, login);
+  if (colliding.indexOf(decision.primary.id) !== -1) return {action: "skip", reason: "id_collision"};
+  const ids = decision.ids.filter((id) => colliding.indexOf(id) === -1);
+  const profiles = candidates.filter((candidate) => ids.indexOf(candidate.id) !== -1);
+  const fitted = buildCompactDelegateClaims(profiles, decision.primary, ids, undefined, false);
+  return {
+    action: "set",
+    delegateId: decision.primary.id,
+    claims: fitted.claims,
+    dropped: fitted.dropped,
+    bytes: fitted.bytes,
+    membership: buildDelegateMembership(profiles, ids),
+  };
 }

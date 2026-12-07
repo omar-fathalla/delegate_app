@@ -142,8 +142,8 @@ class _DateFieldState extends State<DateField> {
       onChanged: _typed,
       decoration: InputDecoration(
         labelText: widget.label,
-        hintText: loc.dateHelpText,
-        helperText: loc.dateHelpText,
+        hintText: dateFieldHint(context),
+        helperText: dateFieldHint(context),
         errorText: _error,
         suffixIcon: IconButton(
           tooltip: loc.datePickerHelpText,
@@ -207,6 +207,16 @@ class _DateFieldState extends State<DateField> {
   }
 }
 
+/// The format hint under a [DateField] (TAS-579). Flutter's Arabic
+/// `dateHelpText` is "yyyy/mm/dd", but the Arabic compact date the field
+/// shows (and the picker writes) is day/month/year, so Arabic gets its own
+/// hint. Other languages keep [MaterialLocalizations.dateHelpText], which
+/// matches their compact format (English: mm/dd/yyyy).
+String dateFieldHint(BuildContext context) =>
+    Localizations.localeOf(context).languageCode == 'ar'
+    ? 'يوم/شهر/سنة'
+    : MaterialLocalizations.of(context).dateHelpText;
+
 /// Parses a date typed by a person, more forgiving than
 /// [MaterialLocalizations.parseCompactDate]:
 ///
@@ -224,11 +234,18 @@ DateTime? parseTypedDate(String input, MaterialLocalizations loc) {
       .trim();
   final official = loc.parseCompactDate(s);
   if (official != null) return official;
-  final m = RegExp(r'^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$').firstMatch(s);
-  if (m == null) return null;
-  final day = int.parse(m[1]!);
-  final month = int.parse(m[2]!);
-  final year = int.parse(m[3]!);
+  final dayFirst = RegExp(
+    r'^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$',
+  ).firstMatch(s);
+  // TAS-579: year first too (2026/11/03). Flutter's Arabic help text says
+  // yyyy/mm/dd, and nobody writes year/day/month, so it is not ambiguous.
+  final yearFirst = RegExp(
+    r'^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$',
+  ).firstMatch(s);
+  if (dayFirst == null && yearFirst == null) return null;
+  final day = int.parse(dayFirst != null ? dayFirst[1]! : yearFirst![3]!);
+  final month = int.parse(dayFirst != null ? dayFirst[2]! : yearFirst![2]!);
+  final year = int.parse(dayFirst != null ? dayFirst[3]! : yearFirst![1]!);
   final d = DateTime(year, month, day);
   // Reject 31/2 rolling over into March.
   return d.day == day && d.month == month ? d : null;
@@ -461,8 +478,9 @@ class _ScrollTimePickerState extends State<ScrollTimePicker> {
           ],
           textAlign: TextAlign.center,
           style: digits,
-          decoration: InputDecoration.collapsed(hintText: '00')
-              .copyWith(semanticCounterText: semanticsLabel),
+          decoration: InputDecoration.collapsed(
+            hintText: '00',
+          ).copyWith(semanticCounterText: semanticsLabel),
         ),
       ),
     );

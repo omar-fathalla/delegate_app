@@ -8,6 +8,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 bool _isGlobalReportViewer(Delegate d) =>
     d.role == UserRole.superAdmin || d.role == UserRole.technicalSupport;
 
@@ -121,16 +122,7 @@ class _SuperAdminPermissionsReportScreenState
       }
     } catch (e) {
       if (mounted) {
-        final colorScheme = Theme.of(context).colorScheme;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.',
-              style: TextStyle(color: colorScheme.onError),
-            ),
-            backgroundColor: colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, 'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.');
       }
     }
   }
@@ -329,7 +321,7 @@ class _SuperAdminPermissionsReportScreenState
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              IconButton.filledTonal(
+                              IconButton.filled(
                                 onPressed: () => _exportToCSV(activePermissions),
                                 icon: const Icon(Icons.file_download_rounded),
                                 tooltip: 'تصدير Excel',

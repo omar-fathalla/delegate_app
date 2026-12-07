@@ -172,4 +172,8 @@ test("every send path reads tokens through tokensForUser (no direct fcm_tokens r
   }
   const paymob = fs.readFileSync(path.join(src, "paymob_superseded_alert.ts"), "utf8");
   assert.match(paymob, /tokensForUser\(/);
+  // TAS-565: the Android app has no activity for FLUTTER_NOTIFICATION_CLICK on
+  // installed builds, so a clickAction makes a tap on the push open nothing.
+  assert.doesNotMatch(index, /clickAction|FLUTTER_NOTIFICATION_CLICK/, "index.ts must not set android clickAction");
+  assert.doesNotMatch(paymob, /clickAction|FLUTTER_NOTIFICATION_CLICK/, "paymob alert must not set android clickAction");
 });

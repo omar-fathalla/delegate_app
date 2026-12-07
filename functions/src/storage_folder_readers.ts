@@ -11,7 +11,7 @@
  * ensureStorageUploadIntent). scripts/backfill_storage_folder_readers.js
  * calls syncFolderReaders for the folders that exist today.
  */
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
 import {FieldValue} from "firebase-admin/firestore";
 import {

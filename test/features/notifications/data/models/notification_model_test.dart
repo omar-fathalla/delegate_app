@@ -78,6 +78,7 @@ void main() {
         'type': 'general',
         'taskId': 'task123',
         'penaltyId': null,
+        'permissionId': null,
         'isRead': false,
         'read': false,
         'createdAt': tTimestamp,

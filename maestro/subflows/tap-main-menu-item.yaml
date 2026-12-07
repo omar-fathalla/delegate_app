@@ -1,0 +1,17 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-549: tap one item of the open header menu. The staff popup menu grew
+# (TAS-397 added «بلاغات أماكن الفروع»), so on a short screen the last items,
+# «الإعدادات» first, sit below the fold; Maestro does not scroll before tapOn.
+# Call right after open-main-menu.yaml with -e MENU_ITEM=<regex of the item>.
+# The timeout is short so a missing item fails fast.
+- runFlow:
+    when:
+      notVisible: "${MENU_ITEM}"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "${MENU_ITEM}"
+          direction: DOWN
+          timeout: 10000
+- tapOn: "${MENU_ITEM}"

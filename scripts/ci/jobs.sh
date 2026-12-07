@@ -31,7 +31,7 @@ ci_job_timeout() {
     build-web) echo 30 ;;
     ios-guards | android-guards) echo 5 ;;
     functions) echo 15 ;;
-    rules) echo 25 ;;
+    rules) echo 40 ;;
     android-dev-build) echo 30 ;;
     mac-gate) echo 90 ;;
     *) echo 0 ;;
@@ -57,13 +57,16 @@ ci_rules_scripts() {
   '
 }
 
+# TAS-538: every `test:e2e:*` script in package.json except test:e2e:staff
+# (job_functions runs that one). A hand-written list here and another in
+# ci.yml had drifted: approve-docs, supervisor-reupload, privileged-reupload
+# ran locally only, ghost on GitHub only, and tas492-admins / tas471 /
+# tas511 / claims-sync nowhere (approve-docs broke 14/19 unseen after TAS-492).
 ci_rules_e2e_scripts() {
-  printf '%s\n' \
-    test:e2e:subscriptions \
-    test:e2e:delegate \
-    test:e2e:supervisor-reupload \
-    test:e2e:privileged-reupload \
-    test:e2e:approve-docs
+  node -e '
+    const s = require("./package.json").scripts || {};
+    console.log(Object.keys(s).filter(k => /^test:e2e:/.test(k) && k !== "test:e2e:staff").join("\n"));
+  '
 }
 
 # --- job bodies --------------------------------------------------------------
@@ -84,6 +87,7 @@ job_emulator-ports() {
   npm install --no-audit --no-fund
   npm run test:scripts:emulator-slots
   npm run test:scripts:emulator-ports
+  npm run test:scripts:emulator-cache
 }
 
 job_p0-scripts() {
@@ -201,8 +205,12 @@ job_mac-gate() {
       [[ -d functions/node_modules/firebase-admin ]] \
         || (cd functions && npm ci --no-audit --no-fund --silent) \
         || echo "mac-gate: warning: npm ci in functions failed" >&2
+      # TAS-531: only the alpha delegates the gate logs in with (alpha-5 is
+      # suspended); beta-* bindings of an emulator journey are left alone.
       (cd functions && GOOGLE_CLOUD_PROJECT=tashil-dev \
-        node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --apply) \
+        node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings \
+          --only-uid seed-fake-del-alpha-1 --only-uid seed-fake-del-alpha-2 \
+          --only-uid seed-fake-del-alpha-3 --only-uid seed-fake-del-alpha-4 --apply) \
         || echo "mac-gate: warning: could not reset fake delegates' device bindings" >&2
     }
     # TAS-393: today's fake check-ins on Fake Branch Alpha, so the marketing

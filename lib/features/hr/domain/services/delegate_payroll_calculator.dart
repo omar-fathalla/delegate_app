@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
 import 'package:delegate_app/features/hr/domain/payroll_penalty_policy.dart';
@@ -245,10 +246,44 @@ abstract final class DelegatePayrollCalculator {
       byDay.putIfAbsent(dayKey.format(date), () => []).add(log);
     }
 
+    // TAS-574: sessions (check-in + its own check-out), grouped by check-in day.
+    final ruleStart = MissingCheckOutRule.from;
+    final sessionsByDay = <String, List<AttendanceSession>>{};
+    if (ruleStart != null) {
+      for (final s in pairAttendanceSessions(attendance)) {
+        sessionsByDay.putIfAbsent(dayKey.format(s.checkInTime), () => []).add(s);
+      }
+    }
+
     var attendedDays = 0;
     var totalMins = 0;
     var forgottenDays = 0;
-    for (final logs in byDay.values) {
+    for (final entry in byDay.entries) {
+      final logs = entry.value;
+      final daySessions = sessionsByDay[entry.key] ?? const <AttendanceSession>[];
+      if (ruleStart != null && daySessions.isNotEmpty && !daySessions.first.checkInTime.isBefore(ruleStart)) {
+        // From the rule date: drop the forgotten sessions HR has not fixed,
+        // then pay the old span (first check-in → last check-out) of the paid
+        // ones only, capped by the shift. A day with one fixed and one
+        // forgotten session no longer pays the forgotten one's time.
+        attendedDays++;
+        final paid = daySessions.where((s) => !s.isUnpaid(now)).toList();
+        if (paid.length != daySessions.length) forgottenDays++;
+        if (paid.isEmpty) continue;
+        final inTime = paid.first.checkInTime;
+        DateTime? outTime;
+        for (final s in paid) {
+          final t = s.checkOutTime;
+          if (t != null && (outTime == null || t.isAfter(outTime))) outTime = t;
+        }
+        totalMins += PayrollDayRules.paidMinutesForDay(
+          checkIn: inTime,
+          checkOut: outTime,
+          now: now,
+          shiftHours: shiftHours,
+        );
+        continue;
+      }
       DateTime? inTime;
       DateTime? outTime;
       // TAS-362: a forgotten session counts zero (from the rule date).

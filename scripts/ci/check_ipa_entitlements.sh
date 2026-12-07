@@ -10,7 +10,12 @@
 #
 #   bash scripts/ci/check_ipa_entitlements.sh path/to/entitlements.plist
 #
-# Exit 0 only when aps-environment == production. Prints the value found.
+# TAS-418: the App Attest environment must be production too (App Check on
+# iOS uses App Attest). Each key is checked and reported on its own.
+#
+# Exit 0 only when aps-environment == production AND
+# com.apple.developer.devicecheck.appattest-environment == production.
+# Prints the values found.
 set -euo pipefail
 
 INPUT="${1:?usage: check_ipa_entitlements.sh <app.ipa | entitlements.plist>}"
@@ -35,10 +40,14 @@ case "$INPUT" in
     ;;
 esac
 
-VALUE="$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$PLIST" 2>/dev/null || true)"
-if [[ "$VALUE" == "production" ]]; then
-  echo "check_ipa_entitlements: OK aps-environment=production"
-  exit 0
-fi
-echo "check_ipa_entitlements: FAIL aps-environment='${VALUE:-<missing>}' (must be production for the App Store)" >&2
-exit 1
+STATUS=0
+for KEY in aps-environment com.apple.developer.devicecheck.appattest-environment; do
+  VALUE="$(/usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST" 2>/dev/null || true)"
+  if [[ "$VALUE" == "production" ]]; then
+    echo "check_ipa_entitlements: OK $KEY=production"
+  else
+    echo "check_ipa_entitlements: FAIL $KEY='${VALUE:-<missing>}' (must be production for the App Store)" >&2
+    STATUS=1
+  fi
+done
+exit "$STATUS"

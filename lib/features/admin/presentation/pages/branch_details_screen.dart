@@ -16,6 +16,7 @@ import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/data/services/branch_attendance_qr_service.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class BranchDetailsScreen extends StatelessWidget {
   final BranchModel branch;
 
@@ -198,26 +199,11 @@ class _BranchDetailsViewState extends State<_BranchDetailsView> {
       await Gal.putImageBytes(image, name: 'Tashil_${_branch.branchName}_QR');
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.qrSavedToGallery),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-          ),
-        );
+        showTashilSnackBar(context, l10n.qrSavedToGallery);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${l10n.errorGeneral}: $e'),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, '${l10n.errorGeneral}: $e');
       }
     } finally {
       if (mounted) setState(() => _isDownloading = false);
@@ -259,14 +245,10 @@ class _BranchDetailsViewState extends State<_BranchDetailsView> {
                   );
           });
         } else if (state is BranchDeleteSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.branchDeletedSuccessfully)),
-          );
+          showTashilSnackBar(context, l10n.branchDeletedSuccessfully);
           context.pop();
         } else if (state is BranchError) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.message)));
+          showTashilSnackBar(context, state.message);
         }
       },
       builder: (context, state) {

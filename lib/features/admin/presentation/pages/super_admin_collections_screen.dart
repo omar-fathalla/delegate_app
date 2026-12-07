@@ -13,6 +13,7 @@ import 'package:printing/printing.dart';
 import 'package:delegate_app/features/admin/data/collection_transactions_loader.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// صفحة ومنظومة التحصيلات والفواتير الرسمية المعكوسة على الرصيد المتبقي مع الطباعة والمشاركة
 class SuperAdminCollectionsScreen extends StatefulWidget {
   final Delegate delegate;
@@ -942,12 +943,7 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
                         setAmt;
 
                     if (recQty <= 0 && recAmt <= 0 && adQty <= 0 && adAmt <= 0 && evQty <= 0 && evAmt <= 0 && setAmt <= 0 && totalAmt <= 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: const Text('Please enter at least one collection quantity or amount.'),
-                          backgroundColor: dialogColorScheme.error,
-                        ),
-                      );
+                      showTashilSnackBar(context, 'Please enter at least one collection quantity or amount.');
                       return;
                     }
 
@@ -984,27 +980,16 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
 
                       if (mounted) {
                         nav.pop();
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Recorded collection of ${_formatCurrency(totalAmt)}'
+                        showTashilSnackBarOn(messenger, 'Recorded collection of ${_formatCurrency(totalAmt)}'
                               '${recQty > 0 ? ' ($recQty receipts)' : ''}'
                               '${adQty > 0 ? ' ($adQty ad companies)' : ''}'
                               '${evQty > 0 ? ' ($evQty events analytics)' : ''}'
-                              '${setAmt > 0 ? ' (settlement: ${_formatAmountOnly(setAmt)} EGP)' : ''}.',
-                            ),
-                          ),
-                        );
+                              '${setAmt > 0 ? ' (settlement: ${_formatAmountOnly(setAmt)} EGP)' : ''}.');
                         _fetchBillingAndCollectionsData();
                       }
                     } catch (e) {
                       if (mounted) {
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text('Error saving collection: $e'),
-                            backgroundColor: dialogColorScheme.error,
-                          ),
-                        );
+                        showTashilSnackBarOn(messenger, 'Error saving collection: $e');
                       }
                     }
                   },
@@ -1113,21 +1098,12 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
             .delete();
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Invoice deleted and balances restored.'),
-            ),
-          );
+          showTashilSnackBar(context, 'Invoice deleted and balances restored.');
           _fetchBillingAndCollectionsData();
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error deleting invoice: $e'),
-              backgroundColor: colorScheme.error,
-            ),
-          );
+          showTashilSnackBar(context, 'Error deleting invoice: $e');
         }
       }
     }
@@ -1154,12 +1130,7 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error printing invoice: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, 'Error printing invoice: $e');
       }
     }
   }
@@ -1189,12 +1160,7 @@ class _SuperAdminCollectionsScreenState extends State<SuperAdminCollectionsScree
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error sharing invoice: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, 'Error sharing invoice: $e');
       }
     }
   }

@@ -14,12 +14,10 @@ appId: com.tashil.delegate.dev
 
 # Empty company search explains what is missing.
 - tapOn: "بحث عن الشركة"
-- extendedWaitUntil:
-    visible: "يرجى إدخال كود الشركة"
-    timeout: 15000
-- extendedWaitUntil:
-    notVisible: "يرجى إدخال كود الشركة"
-    timeout: 15000
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: "يرجى إدخال كود الشركة"
 
 - tapOn:
     id: "company_search_code"
