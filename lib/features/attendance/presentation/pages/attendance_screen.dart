@@ -785,6 +785,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             if (!widget.viewOnly && WebRuntimePolicy.liveTrackingEnabled) {
               DelegateTrackingEngine().startTrackingSession(
                 delegateId: widget.delegate.uid,
+                shiftCheckInTime: state.attendance.checkInTime,
               );
             }
             if (state.attendance.isSynced) {
@@ -939,7 +940,21 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           )) {
             DelegateTrackingEngine().startTrackingSession(
               delegateId: widget.delegate.uid,
+              // TAS-710: lets the engine stop if the server already
+              // checked this shift out (a stale cached history).
+              shiftCheckInTime: (state as AttendanceHistoryLoaded)
+                  .activeAttendance
+                  ?.checkInTime,
             );
+          } else if (shouldStopTracking(
+            state,
+            isTracking: () => DelegateTrackingEngine.sharedIsTracking,
+            liveTrackingEnabled: WebRuntimePolicy.liveTrackingEnabled,
+            viewOnly: widget.viewOnly,
+          )) {
+            // TAS-710: a fresh history without an open shift stops a
+            // session that a stale history started.
+            DelegateTrackingEngine().stopTrackingSession();
           }
 
           // TAS-352 (C-04): the extended FAB shrinks to an icon while the

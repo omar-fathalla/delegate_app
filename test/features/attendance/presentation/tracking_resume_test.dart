@@ -65,4 +65,41 @@ void main() {
     expect(resume(loaded, viewOnly: true), isFalse);
     expect(resume(loaded, live: false), isFalse);
   });
+
+  // TAS-710: a stale history started tracking; the fresh one stops it.
+  bool stop(
+    AttendanceState state, {
+    bool isTracking = true,
+    bool live = true,
+    bool viewOnly = false,
+  }) => shouldStopTracking(
+    state,
+    isTracking: () => isTracking,
+    liveTrackingEnabled: live,
+    viewOnly: viewOnly,
+  );
+
+  test('a loaded history without an open shift stops a running engine', () {
+    expect(stop(AttendanceHistoryLoaded(history: [closed])), isTrue);
+    expect(
+      stop(AttendanceHistoryLoaded(history: [closed]), isTracking: false),
+      isFalse,
+    );
+  });
+
+  test('an open shift or a stale state never stops tracking', () {
+    expect(
+      stop(AttendanceHistoryLoaded(history: [open], activeAttendance: open)),
+      isFalse,
+    );
+    expect(stop(AttendanceCheckedOut(attendance: closed)), isFalse);
+    expect(stop(AttendanceLoading()), isFalse);
+    expect(stop(const AttendanceError(message: 'x')), isFalse);
+  });
+
+  test('view-only or live tracking off never stops tracking', () {
+    final none = AttendanceHistoryLoaded(history: [closed]);
+    expect(stop(none, viewOnly: true), isFalse);
+    expect(stop(none, live: false), isFalse);
+  });
 }

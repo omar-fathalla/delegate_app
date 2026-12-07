@@ -23,3 +23,24 @@ bool shouldResumeTracking(
   // Read last: the engine singleton touches Firebase when first created.
   return !isTracking();
 }
+
+/// TAS-710: whether the attendance screen should stop live tracking: a
+/// freshly loaded history has no open shift while the engine still runs (a
+/// stale cached history started it). Every other state changes nothing,
+/// because the screen's last history is stale then.
+///
+/// The history includes check-ins still in the offline queue, so an offline
+/// shift keeps its tracking. `activeAttendance` ends 11.5 hours after the
+/// check-in, so a longer shift stops tracking on purpose.
+bool shouldStopTracking(
+  AttendanceState state, {
+  required bool Function() isTracking,
+  required bool liveTrackingEnabled,
+  bool viewOnly = false,
+}) {
+  if (viewOnly || !liveTrackingEnabled) return false;
+  if (state is! AttendanceHistoryLoaded || state.activeAttendance != null) {
+    return false;
+  }
+  return isTracking();
+}
