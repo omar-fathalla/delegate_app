@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/money.dart';
 import 'package:delegate_app/core/design/tokens.dart';
@@ -6,9 +8,12 @@ import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/data/repositories/company_billing_repository.dart';
+import 'package:delegate_app/features/admin/domain/company_billing_csv.dart';
 import 'package:delegate_app/features/admin/domain/entities/company_billing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 const _arabicMonths = [
   'يناير',
@@ -32,6 +37,26 @@ String companyBillingMonthTitle(String month) {
   final i = int.parse(m.group(2)!);
   if (i < 1 || i > 12) return month;
   return '${_arabicMonths[i - 1]} ${Bidi.ltr(m.group(1)!)}';
+}
+
+/// Writes [csv] to a temporary file and opens the share sheet.
+Future<void> _shareCsv(
+  BuildContext context, {
+  required String fileName,
+  required String csv,
+  required String text,
+}) async {
+  try {
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/$fileName');
+    await file.writeAsString(csv);
+    // ignore: deprecated_member_use
+    await Share.shareXFiles([XFile(file.path)], text: text);
+  } catch (e) {
+    if (context.mounted) {
+      AppSnackBar.showError(context, 'تعذر تصدير الملف: $e');
+    }
+  }
 }
 
 String _date(DateTime? d) {
@@ -104,7 +129,24 @@ class _CompanyBillingPageState extends State<CompanyBillingPage> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text(CompanyBillingPage.title)),
+        appBar: AppBar(
+          title: const Text(CompanyBillingPage.title),
+          actions: [
+            IconButton(
+              key: const Key('company_billing_export_all'),
+              tooltip: 'تصدير كملف إكسل (CSV)',
+              icon: const Icon(Symbols.download_rounded),
+              onPressed: _loading || _balances.isEmpty
+                  ? null
+                  : () => _shareCsv(
+                      context,
+                      fileName: 'company_billing.csv',
+                      csv: companyBalancesCsv(_balances),
+                      text: CompanyBillingPage.title,
+                    ),
+            ),
+          ],
+        ),
         body: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
@@ -269,6 +311,21 @@ class _CompanyBillingDetailPageState extends State<CompanyBillingDetailPage> {
                   ? CompanyBillingPage.title
                   : _b.companyName,
             ),
+            actions: [
+              IconButton(
+                key: const Key('company_billing_export_company'),
+                tooltip: 'تصدير كملف إكسل (CSV)',
+                icon: const Icon(Symbols.download_rounded),
+                onPressed: _loading || _entries.isEmpty
+                    ? null
+                    : () => _shareCsv(
+                        context,
+                        fileName: 'company_billing_${_b.companyUID}.csv',
+                        csv: companyEntriesCsv(_b, _entries),
+                        text: '${CompanyBillingPage.title}: ${_b.companyName}',
+                      ),
+              ),
+            ],
           ),
           bottomNavigationBar: _b.hasBalance
               ? SafeArea(

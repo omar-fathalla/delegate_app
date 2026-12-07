@@ -606,6 +606,16 @@ describe("delegate_requests: payment is server-only", () => {
     // Reject stays a client action.
     await assertSucceeds(as("sa").doc("delegate_requests/cd-ren").update({
       status: "rejected", reviewedBy: "SA", rejectionReason: "r"}));
+    // Technical support may reject (not approve) a pending company deduction;
+    // the supervisor and company staff may not reject it.
+    await assertFails(as("sup").doc("delegate_requests/cd-new").update({
+      status: "rejected", reviewedBy: "SUP", rejectionReason: "r"}));
+    await assertFails(as("admin1").doc("delegate_requests/cd-new").update({
+      status: "rejected", reviewedBy: "ADM", rejectionReason: "r"}));
+    await assertSucceeds(as("tech").doc("delegate_requests/cd-new").update({
+      status: "rejected", reviewedBy: "TECH", rejectionReason: "r"}));
+    // A rejected one is never approved afterwards.
+    await assertFails(as("sa").doc("delegate_requests/cd-new").update({status: "approved", reviewedBy: "SA"}));
     // Nobody switches the method after create (Paymob <-> company_deduction).
     await assertFails(as("sa").doc("delegate_requests/pm-ren").update({paymentMethod: "company_deduction"}));
     await assertFails(as("sup").doc("delegate_requests/pm-ren").update({paymentMethod: "company_deduction"}));

@@ -205,6 +205,39 @@ test("refused: a Paymob request, a delegate already covered, the staff path", as
   assert.equal((await billing()).balanceCents, 3 * CENTS);
 });
 
+// A rejected request is refused before anything is written (the quote says
+// not_payable, the pending check request_not_pending).
+const refusedAsNotPending = (e) => ["not_payable", "request_not_pending"].includes(e.reason);
+
+test("rejected by the super admin: nothing billed, never approvable, the delegate can pay by Paymob", async () => {
+  const before = await billing();
+  // new_delegate: the app's reject button writes status rejected.
+  await seedNewDelegate("tas711-rej-new");
+  await db.doc("delegate_requests/tas711-rej-new").update({status: "rejected", rejectionReason: "fake reason",
+    reviewedBy: "Fake Super Admin"});
+  await assert.rejects(cd.approveCompanyDeduction(db, "tas711-rej-new", SUPER, AT), refusedAsNotPending);
+  // renewal: rejected, then the status trigger runs as on the server.
+  await seedOldDelegate("tas711-old-rej");
+  await seedRenewal("tas711-ren-rej", ["tas711-old-rej"]);
+  const pending = (await db.doc("delegate_requests/tas711-ren-rej").get()).data();
+  await db.doc("delegate_requests/tas711-ren-rej").update({status: "rejected", rejectionReason: "fake reason"});
+  const rejected = (await db.doc("delegate_requests/tas711-ren-rej").get()).data();
+  await jobs.finalizeRenewalOnStatusChange(db, "tas711-ren-rej", pending, rejected);
+  const after = (await db.doc("delegate_requests/tas711-ren-rej").get()).data();
+  assert.equal(after.status, "rejected");
+  assert.notEqual(after.paymentStatus, "paid");
+  await assert.rejects(cd.approveCompanyDeduction(db, "tas711-ren-rej", SUPER, AT), refusedAsNotPending);
+  // Nothing on the company's account.
+  const b = await billing();
+  assert.equal(b.balanceCents, before.balanceCents);
+  assert.equal(b.delegatesCount, before.delegatesCount);
+  assert.equal((await db.doc("company_billing/c1/entries/tas711-ren-rej_tas711-old-rej").get()).exists, false);
+  // The delegate is not covered: the supervisor can renew by Paymob now.
+  await seedRenewal("tas711-ren-paymob", ["tas711-old-rej"], {paymentMethod: "paymob"});
+  const q = await jobs.computeQuote(db, "tas711-ren-paymob", AT);
+  assert.ok(q, "a Paymob quote for the rejected delegate");
+});
+
 test("«تم التحصيل»: refused on a changed balance, then zero and the next cycle", async () => {
   await assert.rejects(cd.settleCompanyBalanceTx(db, {companyUID: "c1", expectedBalanceCents: CENTS, note: ""},
     SUPER), {reason: "balance_changed"});
