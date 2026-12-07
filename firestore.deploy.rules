@@ -2680,6 +2680,12 @@ allow create, update: if signedIn() && (trackingServerKeysUntouched() ? (
 delegateOwns(delegateId) || isGlobalStaff() || (isHR() && incomingCompanyScoped()) || (isCompanyAdmin() && incomingCompanyScoped())
 ) : false);
 allow delete: if isGlobalStaff();
+allow update: if signedIn() && (roleIs(orgAdminRoleList()) ? (
+orgScoped()
+&& changedKeys().hasOnly(['pingRequestedAt', 'pingRequestedBy'])
+&& request.resource.data.pingRequestedAt == request.time
+&& request.resource.data.pingRequestedBy == request.auth.uid
+) : false);
 match /breadcrumbs/{breadcrumbId} {
 function breadcrumbStaffOk(delegateId) {
 let r = userRole();

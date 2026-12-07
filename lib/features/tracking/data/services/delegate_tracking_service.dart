@@ -46,6 +46,16 @@ class DelegateTrackingService {
     }
   }
 
+  /// The signed-in user's uid, or null in tests without Firebase. The rules
+  /// check `pingRequestedBy` against it for chain admins (TAS-716).
+  String? _signedInUid() {
+    try {
+      return (_auth ?? FirebaseAuth.instance).currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Audit log write that can never abort the location update around it.
   /// The rules need `delegateUid` (== auth uid) and company/org ids so the
   /// company's supervisors can read it (TAS-71).
@@ -140,6 +150,62 @@ class DelegateTrackingService {
     } catch (e) {
       debugPrint('Error toggling tracking: $e');
       rethrow;
+    }
+  }
+
+  /// TAS-716: the supervisor's «request location» button. Asks the
+  /// delegate's phone (which listens to this doc during the shift) to send
+  /// its real location now. Writes the request only: never a point, a
+  /// breadcrumb, the status, `lastUpdated`, `isOnline` or the last location,
+  /// so a phone that is off still shows as stale.
+  ///
+  /// An update, so a delegate without a tracking doc gets nothing created;
+  /// the server must confirm within [timeout] (offline the write would only
+  /// be queued).
+  Future<PingRequestResult> requestDelegatePing({
+    required String delegateId,
+    required String requestedBy,
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    try {
+      await _trackingCollection.doc(delegateId).update({
+        'pingRequestedAt': FieldValue.serverTimestamp(),
+        'pingRequestedBy': _signedInUid() ?? requestedBy,
+      }).timeout(timeout);
+      return PingRequestResult.sent;
+    } catch (e) {
+      debugPrint('ping request failed: $e');
+      return pingRequestResultForError(e);
+    }
+  }
+
+  /// TAS-716: true once the server copy of the delegate's doc has a
+  /// `lastUpdated` after its `pingRequestedAt` (the phone sent a point after
+  /// the request), false after [timeout]. Cached snapshots and a request
+  /// still pending its server time never count.
+  Future<bool> waitForPingAnswer({
+    required String delegateId,
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
+    try {
+      await _trackingCollection
+          .doc(delegateId)
+          .snapshots(includeMetadataChanges: true)
+          .firstWhere((snap) {
+            if (snap.metadata.isFromCache || snap.metadata.hasPendingWrites) {
+              return false;
+            }
+            final data = snap.data();
+            final requested = data?['pingRequestedAt'];
+            final updated = data?['lastUpdated'];
+            return requested is Timestamp &&
+                updated is Timestamp &&
+                updated.toDate().isAfter(requested.toDate());
+          })
+          .timeout(timeout);
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -290,7 +356,6 @@ class DelegateTrackingService {
     bool? isMoving,
     bool isMocked = false,
     DateTime? shiftCheckInTime,
-    bool requireOpenShift = false,
   }) async {
     final ref = _trackingCollection.doc(delegateId);
 
@@ -303,11 +368,6 @@ class DelegateTrackingService {
       cached = DelegateTrackingSessionModel.fromFirestore(doc);
     } catch (e) {
       debugPrint('Error updating location and checking geofence: $e');
-      return;
-    }
-    // TAS-714: a request from outside the delegate's shift (the supervisor's
-    // refresh button) never writes over a checked-out session.
-    if (requireOpenShift && cached.currentStatus == TrackingStatus.checkedOut) {
       return;
     }
     final cachedDistance = Geolocator.distanceBetween(
@@ -331,12 +391,6 @@ class DelegateTrackingService {
         final data = fresh.data();
         if (!fresh.exists || data == null) return null;
         final session = DelegateTrackingSessionModel.fromFirestore(fresh);
-        // TAS-714: the supervisor's refresh has no shift of its own, and a
-        // checked-out session gets neither a status nor a breadcrumb.
-        if (requireOpenShift &&
-            session.currentStatus == TrackingStatus.checkedOut) {
-          return _PointStatusWrite.shiftClosed(trackingEnabled: false);
-        }
         // TAS-714: this shift is already checked out on the server, so the
         // point was taken before the check-out and arrived after it. It is
         // still kept as a breadcrumb unless tracking is turned off.
@@ -1207,4 +1261,40 @@ class _PointStatusWrite {
   final int elapsedSeconds;
   final bool returned;
   final String timeStr;
+}
+
+/// TAS-716: what became of a supervisor's ping request.
+enum PingRequestResult {
+  /// The server has the request.
+  sent,
+
+  /// The delegate has no tracking doc (tracking never started).
+  noTrackingDoc,
+
+  /// The rules refused it: no tracking doc yet, or a delegate outside the
+  /// caller's scope.
+  notAllowed,
+
+  /// No server confirmation in time (the supervisor is offline or the
+  /// network is slow). The write stays queued and is sent later.
+  notConfirmed,
+
+  /// Any other failure (network, unavailable, …).
+  failed,
+}
+
+/// TAS-716: how a failed ping request reads in the app. A missing doc is
+/// refused by the rules (resource == null) before not-found for every staff
+/// role but the global ones, so a refusal reads «no tracking or not yours»,
+/// not «try again».
+PingRequestResult pingRequestResultForError(Object error) {
+  if (error is TimeoutException) return PingRequestResult.notConfirmed;
+  if (error is FirebaseException) {
+    return switch (error.code) {
+      'not-found' => PingRequestResult.noTrackingDoc,
+      'permission-denied' => PingRequestResult.notAllowed,
+      _ => PingRequestResult.failed,
+    };
+  }
+  return PingRequestResult.failed;
 }

@@ -188,6 +188,75 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     }
   }
 
+  /// TAS-716: asks the delegate's phone for its real location. Nothing is
+  /// written for the delegate: the card keeps the real `lastUpdated` until
+  /// the phone answers, and says so when it does not.
+  Future<void> _requestPing(DelegateTrackingSession session) async {
+    if (session.currentStatus == TrackingStatus.checkedOut) {
+      AppSnackBar.showInfo(
+        context,
+        'المندوب ${session.delegateName} سجّل انصرافه، ولا يوجد تتبع حالياً.',
+      );
+      return;
+    }
+    final result = await _trackingService.requestDelegatePing(
+      delegateId: session.delegateId,
+      requestedBy: widget.adminDelegate.uid,
+    );
+    if (!mounted) return;
+    switch (result) {
+      case PingRequestResult.sent:
+        break;
+      case PingRequestResult.noTrackingDoc:
+        AppSnackBar.showError(
+          context,
+          'المندوب ${session.delegateName} لم يبدأ التتبع اليوم.',
+        );
+        return;
+      case PingRequestResult.notAllowed:
+        AppSnackBar.showError(
+          context,
+          'لا يمكن طلب موقع ${session.delegateName}: لم يبدأ التتبع اليوم، '
+          'أو المندوب خارج نطاق صلاحياتك.',
+        );
+        return;
+      case PingRequestResult.notConfirmed:
+        AppSnackBar.showInfo(
+          context,
+          'طلب الموقع لم يصل للخادم بعد، وسيُرسل تلقائياً عند عودة الاتصال.',
+        );
+        return;
+      case PingRequestResult.failed:
+        AppSnackBar.showError(
+          context,
+          'تعذّر إرسال طلب الموقع. حاول مرة أخرى.',
+        );
+        return;
+    }
+    AppSnackBar.showInfo(
+      context,
+      'تم إرسال طلب الموقع إلى هاتف ${session.delegateName}، '
+      'وسيتحدث موقعه عندما يرد الهاتف.',
+    );
+    final answered = await _trackingService.waitForPingAnswer(
+      delegateId: session.delegateId,
+    );
+    if (!mounted) return;
+    if (answered) {
+      AppSnackBar.showSuccess(
+        context,
+        'تم تحديث موقع ${session.delegateName}.',
+      );
+    } else {
+      AppSnackBar.showError(
+        context,
+        'لم يرد هاتف ${session.delegateName}. قد يكون التطبيق مغلقاً، '
+        'أو التتبع متوقفاً على هاتفه، أو نسخة التطبيق عنده قديمة. '
+        'ويظهر آخر تحديث حقيقي له.',
+      );
+    }
+  }
+
   Future<void> _handleToggleTracking(
       DelegateTrackingSession session, bool newValue) async {
     try {
@@ -492,6 +561,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                 _handleToggleTracking(session, !session.isTrackingEnabled);
               },
               onRefresh: _populateInitialData,
+              onRequestPing: _requestPing,
               showRefreshControls: !_hrWeb,
               branches: mapBranches,
               emptyMapTitle: _hrWeb ? _emptyMapTitle(allSessions) : null,
@@ -664,20 +734,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                         },
                         onToggleTracking: (session, val) =>
                             _handleToggleTracking(session, val),
-                        onRefreshPing: (session) async {
-                          AppSnackBar.showInfo(
-                            context,
-                            'جاري إرسال إشارة استعلام لموقع المندوب...',
-                          );
-                          await _trackingService.updateLocationAndCheckGeofence(
-                            delegateId: session.delegateId,
-                            currentLat: session.lastLatitude ??
-                                session.branchLat,
-                            currentLng: session.lastLongitude ??
-                                session.branchLng,
-                            requireOpenShift: true,
-                          );
-                        },
+                        onRefreshPing: _requestPing,
                       ),
                     ),
                   ),
