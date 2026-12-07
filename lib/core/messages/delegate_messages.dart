@@ -85,6 +85,13 @@ enum DelegateMessage {
   /// 3.14: the branch (`branch`) has no location saved.
   branchLocationMissing,
 
+  /// TAS-589: no network, and this branch's location is not saved on the
+  /// phone yet (open the attendance screen once online).
+  offlineBranchUnknown,
+
+  /// TAS-589: a check-in saved on the phone (no network) is still open.
+  offlineOpenSession,
+
   /// 3.19: attendance failed for an unknown reason (`code`: problem number).
   attendanceFailed,
 
@@ -96,6 +103,9 @@ enum DelegateMessage {
 
   /// 9.2: storage refused the document (our side).
   docStorageDenied,
+
+  /// 5.4 (TAS-467): the camera's photos were neither uploaded nor saved.
+  photoUploadFailed,
 }
 
 enum DelegateMessageAction {
@@ -282,6 +292,18 @@ DelegateMessageText delegateMessageText(
         body: l.delegateMsgBranchLocationMissingBody(args['branch'] ?? ''),
         actions: const [supervisor],
       );
+    case DelegateMessage.offlineBranchUnknown:
+      return DelegateMessageText(
+        title: l.delegateMsgOfflineBranchUnknownTitle,
+        body: l.delegateMsgOfflineBranchUnknownBody,
+        actions: const [supervisor],
+      );
+    case DelegateMessage.offlineOpenSession:
+      return DelegateMessageText(
+        title: l.delegateMsgOfflineOpenSessionTitle,
+        body: l.delegateMsgOfflineOpenSessionBody,
+        actions: const [DelegateMessageAction.ok],
+      );
     case DelegateMessage.attendanceFailed:
       return DelegateMessageText(
         title: l.delegateMsgAttendanceFailedTitle,
@@ -307,6 +329,14 @@ DelegateMessageText delegateMessageText(
         title: l.delegateMsgDocStorageDeniedTitle,
         body: l.delegateMsgDocStorageDeniedBody,
         actions: const [support],
+      );
+    case DelegateMessage.photoUploadFailed:
+      return DelegateMessageText(
+        title: l.delegateMsgPhotoUploadFailedTitle,
+        body: l.delegateMsgPhotoUploadFailedBody(
+          problemCode ?? args['code'] ?? '-',
+        ),
+        actions: const [support, retry],
       );
   }
 }
@@ -360,9 +390,13 @@ DelegateMessage? delegateMessageForAuthCode(String? code) {
 /// decides whether the delegate is held, the holds or the legacy
 /// `statusReason` only pick the message).
 DelegateMessage heldDelegateMessage(Map<String, dynamic>? data) {
-  // TAS-450 review: the same order as the server (delegateLoginV2
-  // INACTIVE_REASON_PRIORITY / holds.ts HOLD_PRIORITY), so a delegate sees
-  // one reason when signed out and when signing in again.
+  // TAS-450 review: the same decision as the server (delegateLoginV2
+  // inactiveReasonForCandidate): rejected first; holds / statusReason only
+  // for a suspended document; a suspended one with no known reason is an
+  // admin suspension.
+  final status = (data?['status'] ?? '').toString().trim().toLowerCase();
+  if (status == 'rejected') return DelegateMessage.rejected;
+  if (status != 'suspended') return DelegateMessage.accountStopped;
   final holds = data?['holds'];
   final keys = holds is Map ? holds.keys.map((k) => '$k').toSet() : <String>{};
   final reason = (data?['statusReason'] ?? '')
@@ -370,8 +404,7 @@ DelegateMessage heldDelegateMessage(Map<String, dynamic>? data) {
       .trim()
       .toLowerCase()
       .replaceAll('-', '_');
-  // Like the server: the holds decide when there are any, otherwise the
-  // legacy statusReason.
+  // The holds decide when there are any, otherwise the legacy statusReason.
   final known = {
     'admin_suspend',
     'subscription_expired',
@@ -381,8 +414,6 @@ DelegateMessage heldDelegateMessage(Map<String, dynamic>? data) {
   final picks = fromHolds.isNotEmpty
       ? fromHolds
       : {
-          if (const {'suspend', 'admin_suspend', 'manual'}.contains(reason))
-            'admin_suspend',
           if (reason == 'subscription_expired') 'subscription_expired',
           if (reason == 'billing_cycle_reset') 'billing_cycle_reset',
         };
@@ -393,10 +424,7 @@ DelegateMessage heldDelegateMessage(Map<String, dynamic>? data) {
   if (picks.contains('billing_cycle_reset')) {
     return DelegateMessage.billingCycleReset;
   }
-  if ((data?['status'] ?? '').toString().trim().toLowerCase() == 'rejected') {
-    return DelegateMessage.rejected;
-  }
-  return DelegateMessage.accountStopped;
+  return DelegateMessage.suspended;
 }
 
 /// A short problem number for [DelegateMessage.unexpected]: six characters

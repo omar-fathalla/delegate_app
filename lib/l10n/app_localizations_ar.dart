@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1440,8 +1441,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String logoutFailed(Object error) {
-    return 'تعذّر تسجيل الخروج: $error';
+  String logoutFailed(String code) {
+    return 'تعذّر تسجيل الخروج. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2021,16 +2022,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profilePhotoUpdated => 'تم تحديث الصورة الشخصية';
 
   @override
-  String photoUploadFailed(Object error) {
-    return 'تعذّر رفع الصورة: $error';
+  String photoUploadFailed(String code) {
+    return 'تعذّر رفع الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
   String get profilePhotoDeleted => 'تم حذف الصورة الشخصية';
 
   @override
-  String photoDeleteFailed(Object error) {
-    return 'تعذّر حذف الصورة: $error';
+  String photoDeleteFailed(String code) {
+    return 'تعذّر حذف الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2271,6 +2272,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationDeleted => 'تم حذف الإشعار';
 
   @override
+  String get notificationDeleteFailed => 'تعذّر حذف الإشعار. حاول مرة أخرى.';
+
+  @override
+  String get allNotificationsDeleteFailed =>
+      'تعذّر حذف الإشعارات. حاول مرة أخرى.';
+
+  @override
   String get systemAdministration => 'إدارة النظام';
 
   @override
@@ -2283,6 +2291,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get viewTask => 'عرض المهمة';
+
+  @override
+  String get viewPhotoRequest => 'عرض الطلب';
+
+  @override
+  String get photoRequestNotLoaded =>
+      'لم نتمكن من تحميل الطلب الآن. اختره من القائمة.';
+
+  @override
+  String get photoRequestNotOpen => 'لا يمكن فتح هذا الطلب للتصوير الآن.';
 
   @override
   String get updateAppNow => 'حدّث الآن';
@@ -2306,8 +2324,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get taskDeleted => 'تم حذف المهمة';
 
   @override
-  String taskDeleteFailed(Object error) {
-    return 'تعذّر حذف المهمة: $error';
+  String taskDeleteFailed(String code) {
+    return 'تعذّر حذف المهمة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2453,8 +2471,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'اسمح بالوصول إلى الصور من إعدادات الهاتف.';
 
   @override
-  String photoSaveFailed(Object error) {
-    return 'تعذّر حفظ الصورة: $error';
+  String photoSaveFailed(String code) {
+    return 'تعذّر حفظ الصورة. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2479,8 +2497,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delegateCommentField => 'تعليق المندوب';
 
   @override
-  String cameraOpenFailed(Object error) {
-    return 'تعذّر فتح الكاميرا: $error';
+  String cameraOpenFailed(String code) {
+    return 'تعذّر فتح الكاميرا. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2815,8 +2833,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String cancelRequestFailed(Object error) {
-    return 'تعذّر إلغاء الطلب: $error';
+  String cancelRequestFailed(String code) {
+    return 'تعذّر إلغاء الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -2889,8 +2907,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get requestSent => 'أُرسل طلبك إلى المشرف وهو قيد المراجعة.';
 
   @override
-  String sendRequestFailed(Object error) {
-    return 'تعذّر إرسال الطلب: $error';
+  String sendRequestFailed(String code) {
+    return 'تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -3293,6 +3311,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deviceLockTitle => 'تنبيه أمان: الحساب مقترن بجهاز آخر';
 
   @override
+  String deviceLockSupervisorName(String name) {
+    return 'المشرف: $name';
+  }
+
+  @override
+  String deviceLockSupervisorPhone(String phone) {
+    return 'رقمه: $phone';
+  }
+
+  @override
+  String deviceLockWaitingHours(int hours) {
+    return 'الطلب مستني بقاله $hours ساعة';
+  }
+
+  @override
+  String get deviceLockCallSupervisor => 'كلّم المشرف';
+
+  @override
+  String get deviceLockCallSupport => 'كلّم الدعم الفني';
+
+  @override
   String get deviceLockPendingUnbindButton => 'طلب فك ارتباط قيد المراجعة';
 
   @override
@@ -3309,8 +3348,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر تحديد بيانات المندوب لإرسال الطلب';
 
   @override
-  String deviceLockSendError(String error) {
-    return 'حدث خطأ أثناء إرسال الطلب: $error';
+  String deviceLockSendError(String code) {
+    return 'تعذّر إرسال الطلب. لو فضلت، كلّم الدعم وقولّه الرقم $code';
   }
 
   @override
@@ -3682,6 +3721,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delegateMsgActionOk => 'تمام';
 
   @override
+  String get delegateMsgPhotoUploadFailedTitle => 'الصور ماتحفظتش';
+
+  @override
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'مقدرناش نحفظها على الموبايل. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صور ماتحفظتش',
+      one: 'صورة ماتحفظتش',
+    );
+    return '$_temp0، ولسه قدامك. اتأكد إن فيه مساحة وجرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
   String get delegateMsgLocationOffTitle => 'الموقع مقفول';
 
   @override
@@ -3742,6 +3800,22 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get delegateMsgOfflineBranchUnknownTitle =>
+      'مكان الفرع مش متحفظ على الموبايل';
+
+  @override
+  String get delegateMsgOfflineBranchUnknownBody =>
+      'مفيش نت، ومكان الفرع ده مش متحفظ على الموبايل. افتح شاشة الحضور مرة وإنت على النت، أو كلّم المشرف يسجلك';
+
+  @override
+  String get delegateMsgOfflineOpenSessionTitle =>
+      'عندك حضور مفتوح على الموبايل';
+
+  @override
+  String get delegateMsgOfflineOpenSessionBody =>
+      'فيه حضور متحفظ على الموبايل لسه مفتوح. سجّل انصراف الأول، والاتنين هيتبعتوا لما النت يرجع';
+
+  @override
   String get delegateMsgAttendanceFailedTitle => 'الحضور ماتسجلش';
 
   @override
@@ -3770,4 +3844,56 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get delegateMsgActionOpenSettings => 'افتح الإعدادات';
+
+  @override
+  String get staffContactPhoneTaken => 'الرقم ده مسجل على حساب تاني.';
+
+  @override
+  String get staffContactBadPhone => 'اكتب رقم موبايل مصري صحيح.';
+
+  @override
+  String get staffContactStaffOnly => 'تغيير الرقم من هنا للموظفين بس.';
+
+  @override
+  String get staffContactNoConnection => 'مفيش اتصال بالسيرفر، جرّب تاني.';
+
+  @override
+  String get staffContactUpdateFailed => 'حصل خطأ أثناء التحديث، جرّب تاني.';
+
+  @override
+  String get staffEmailLinkSentIfFree =>
+      'لو الإيميل ده مش مستعمل في حساب تاني، هيوصلك عليه رابط تأكيد. الإيميل هيتغيّر بعد ما تفتح الرابط.';
+
+  @override
+  String get staffSignInAgain =>
+      'لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.';
+
+  @override
+  String get staffEmailTooManyRequests =>
+      'محاولات كتير. استنى شوية وجرّب تاني.';
+
+  @override
+  String get staffEmailAlreadyInUse => 'الإيميل ده مستعمل في حساب تاني.';
+
+  @override
+  String get staffContactRateLimited => 'محاولات كتير. جرّب تاني بعد ساعة.';
+
+  @override
+  String get changePasswordWrongCurrent => 'كلمة السر الحالية غلط.';
+
+  @override
+  String get changePasswordTooMany =>
+      'محاولات غلط كتير. استنى شوية وجرّب تاني.';
+
+  @override
+  String get changePasswordSignInAgain =>
+      'لأمان حسابك، اخرج وادخل من جديد، وبعدين جرّب تاني.';
+
+  @override
+  String get changePasswordNoEmail =>
+      'الحساب ده مالوش إيميل، فمش هينفع تغيّر كلمة السر من هنا. كلّم الدعم.';
+
+  @override
+  String get changePasswordMfaUnsupported =>
+      'هذا الحساب مفعّل عليه تحقق بخطوتين بطريقة غير مدعومة في التطبيق. يرجى التواصل مع الدعم الفني.';
 }

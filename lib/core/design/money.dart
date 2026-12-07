@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/design/bidi.dart';
+
 /// Display helpers for money stored as integer piastres (1 EGP = 100).
 ///
 /// Rule: amounts are shown with Western digits and two decimals, followed by
@@ -25,6 +27,33 @@ abstract final class Money {
   /// pounds (penalties). Rounded to piastres once, after any sums, then
   /// shown like [format]. Never write the result back.
   static String formatEgp(double egp) => format((egp * 100).round());
+
+  /// A deduction (penalty, payroll cut) as a value, not an error (TAS-599 /
+  /// TAS-605): a minus sign (U+2212) before the amount, the number kept
+  /// left-to-right inside Arabic text, and no colour of its own (callers
+  /// show it neutral). Zero has no sign. `5000` -> `\u2066−50.00\u2069 ج.م`.
+  static String deduction(int piastres) {
+    final abs = piastres.abs();
+    if (abs == 0) return format(0);
+    return '${Bidi.ltr('\u2212${amount(abs)}')} $currency';
+  }
+
+  /// [deduction] for amounts still stored as double pounds (penalties,
+  /// payroll); rounded to piastres once, like [formatEgp].
+  static String deductionEgp(double egp) => deduction((egp * 100).round());
+
+  /// [deductionEgp] in whole pounds, for screens that show every other
+  /// amount without piastres (payroll, TAS-605): one money format per
+  /// screen. `50.4` -> `\u2066−50\u2069 ج.م`, `1234` -> `−1,234`.
+  static String deductionWholeEgp(double egp) {
+    final pounds = egp.abs().round();
+    if (pounds == 0) return '0 $currency';
+    final grouped = pounds.toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => ',',
+    );
+    return '${Bidi.ltr('\u2212$grouped')} $currency';
+  }
 
   /// Quantities are reals (weighed goods). Drop a trailing `.0`.
   static String qty(double q) => q == q.roundToDouble()

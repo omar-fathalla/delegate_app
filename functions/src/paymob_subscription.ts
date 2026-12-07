@@ -1,18 +1,27 @@
 /**
- * Paymob test-mode checkout and webhook for one subscription renewal
- * (or registration) payment. The amount comes from quoteSubscriptionRequest;
- * the client never sends an amount or holds Paymob keys.
+ * Paymob checkout and webhook for one subscription renewal (or registration)
+ * payment. The amount comes from quoteSubscriptionRequest; the client never
+ * sends an amount or holds Paymob keys.
  *
- * Deploy (tashil-dev only, named):
+ * Deploy (named):
  *   functions:tashil-mobile-notifications:createSubscriptionCheckout
  *   functions:tashil-mobile-notifications:paymobSubscriptionWebhook
- * Never deploy suspendExpiredSubscriptions with these. Test-mode keys only:
- * classic sk_test_ / pk_test_, or the same prefix after a 2-5 letter region
- * (egy_sk_test_ / egy_pk_test_). Live keys are refused, including regional
- * ones (sk_live_, pk_live_, egy_sk_live_, egy_pk_live_).
+ *
+ * Keys live in Secret Manager (PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY,
+ * PAYMOB_HMAC_SECRET) and must exist on the project before deploy:
+ *   firebase functions:secrets:set PAYMOB_SECRET_KEY --project <project>
+ * Non-secret params (PAYMOB_MODE, PAYMOB_INTEGRATION_IDS) come from
+ * functions/.env.<project>.
+ *
+ * TAS-559 mode rules (readPaymobEnv):
+ * - production (practice-firebase-72df1): live only. PAYMOB_MODE=live, both
+ *   keys live, integration IDs from the known live list. Anything else fails.
+ * - any other project (tashil-dev, emulator, unknown): test only. Live keys,
+ *   PAYMOB_MODE=live and the live integration IDs are refused.
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
+import {defineSecret} from "firebase-functions/params";
 import {
   QuoteError,
   applyVerifiedSubscriptionPayment,
@@ -24,6 +33,7 @@ import {CHECKOUT_IN_PROGRESS_SECONDS, isAwaitingPaymentExpired, payScopeDecision
 import {verifyTransactionPostHmac} from "./paymob_hmac";
 import {notifyPaymobSupersededPaymentRefund, PaymobMessaging} from "./paymob_superseded_alert";
 import {claimBackedCaller} from "./staff_claims";
+import {recordCheckoutAttempt, recordStaleAttemptTransaction} from "./payment_history";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
@@ -91,17 +101,40 @@ export function paymobReferenceFromObj(obj: Record<string, unknown>): string {
 }
 
 /**
- * Paymob Accept **test** integration for tashil-dev User Test (Task H / Phase 3).
- * Set `PAYMOB_INTEGRATION_IDS=5882985` on deployed functions (never commit keys).
- * Do not use live integration IDs (`6033728` / `6033727`).
+ * Paymob Accept **test** integration for tashil-dev (functions/.env.tashil-dev).
  */
 export const TASHIL_DEV_PAYMOB_INTEGRATION_ID = 5882985;
 
-/** Live Accept integration IDs — must never be used on Cloud Functions (test keys only). */
+/** The only project allowed to take real (live) Paymob payments. */
+export const PAYMOB_LIVE_PROJECT_ID = "practice-firebase-72df1";
+
+/**
+ * Live Accept integration IDs. Allowed on PAYMOB_LIVE_PROJECT_ID only, and
+ * refused everywhere else.
+ */
 export const PAYMOB_FORBIDDEN_LIVE_INTEGRATION_IDS = new Set([
   6033727,
   6033728,
 ]);
+export const PAYMOB_LIVE_INTEGRATION_IDS = PAYMOB_FORBIDDEN_LIVE_INTEGRATION_IDS;
+
+/** Receipt email when the paying company has no email (user decision 29 Nov). */
+export const PAYMOB_BILLING_FALLBACK_EMAIL = "support@sw-point.com";
+
+/**
+ * Secret Manager keys (TAS-559). Same names already bound on tashil-dev; the
+ * user sets the live values on production himself.
+ */
+export const PAYMOB_SECRET_KEY = defineSecret("PAYMOB_SECRET_KEY");
+export const PAYMOB_PUBLIC_KEY = defineSecret("PAYMOB_PUBLIC_KEY");
+export const PAYMOB_HMAC_SECRET = defineSecret("PAYMOB_HMAC_SECRET");
+const PAYMOB_SECRETS = [PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_HMAC_SECRET];
+
+/** Project id with no fallback: an empty id never becomes tashil-dev. */
+export function currentProjectId(): string {
+  return str(admin.app().options.projectId) ||
+    str(process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT);
+}
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -133,7 +166,10 @@ const PAYMOB_TEST_PUBLIC_KEY = /^(?:[a-z]{2,5}_)?pk_test_/;
 const PAYMOB_LIVE_SECRET_KEY = /(?:^|_)sk_live_/;
 const PAYMOB_LIVE_PUBLIC_KEY = /(?:^|_)pk_live_/;
 
-export function readPaymobEnv(env: NodeJS.ProcessEnv = process.env): PaymobEnv | {error: string} {
+export function readPaymobEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  projectId = "",
+): PaymobEnv | {error: string} {
   const secretKey = str(env.PAYMOB_SECRET_KEY);
   const publicKey = str(env.PAYMOB_PUBLIC_KEY);
   const hmacSecret = str(env.PAYMOB_HMAC_SECRET);
@@ -145,6 +181,17 @@ export function readPaymobEnv(env: NodeJS.ProcessEnv = process.env): PaymobEnv |
     .filter((n) => Number.isInteger(n) && n > 0);
   if (!secretKey || !publicKey || !hmacSecret || integrationIds.length === 0) {
     return {error: "paymob_not_configured"};
+  }
+  if (projectId === PAYMOB_LIVE_PROJECT_ID) {
+    // Production takes real money only, and only when every switch agrees.
+    if (str(env.PAYMOB_MODE).toLowerCase() !== "live") return {error: "paymob_live_required"};
+    if (!PAYMOB_LIVE_SECRET_KEY.test(secretKey) || !PAYMOB_LIVE_PUBLIC_KEY.test(publicKey)) {
+      return {error: "paymob_live_required"};
+    }
+    if (integrationIds.some((id) => !PAYMOB_LIVE_INTEGRATION_IDS.has(id))) {
+      return {error: "paymob_live_required"};
+    }
+    return baseUrlOrError(baseUrl, {secretKey, publicKey, hmacSecret, integrationIds});
   }
   if (str(env.PAYMOB_LIVE).toLowerCase() === "true" || str(env.PAYMOB_MODE).toLowerCase() === "live") {
     return {error: "paymob_live_forbidden"};
@@ -158,13 +205,20 @@ export function readPaymobEnv(env: NodeJS.ProcessEnv = process.env): PaymobEnv |
   if (!PAYMOB_TEST_SECRET_KEY.test(secretKey) || !PAYMOB_TEST_PUBLIC_KEY.test(publicKey)) {
     return {error: "paymob_test_keys_required"};
   }
+  return baseUrlOrError(baseUrl, {secretKey, publicKey, hmacSecret, integrationIds});
+}
+
+function baseUrlOrError(
+  baseUrl: string,
+  keys: Omit<PaymobEnv, "baseUrl">,
+): PaymobEnv | {error: string} {
   if (!baseUrl.startsWith("https://accept.paymob.com") &&
       !baseUrl.startsWith("https://uae.paymob.com") &&
       !baseUrl.startsWith("https://ksa.paymob.com") &&
       !baseUrl.startsWith("https://oman.paymob.com")) {
     return {error: "paymob_bad_base_url"};
   }
-  return {baseUrl: baseUrl.replace(/\/$/, ""), secretKey, publicKey, hmacSecret, integrationIds};
+  return {baseUrl: baseUrl.replace(/\/$/, ""), ...keys};
 }
 
 export function checkoutUrl(baseUrl: string, publicKey: string, clientSecret: string): string {
@@ -246,16 +300,50 @@ async function assertCallerMayPay(
   }
 }
 
-function billingFromRequest(data: Record<string, unknown>, uid: string): {
+export interface PaymobBilling {
   first_name: string; last_name: string; email: string; phone_number: string;
-} {
+}
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Billing data sent to Paymob. On production (TAS-559, user decision 29 Nov)
+ * the receipt goes to the paying company's email, else support@sw-point.com,
+ * and nothing dev-only (`@tashil-dev.test`, `01000000000`) is ever sent.
+ * Other projects keep the dev placeholders. Never logged.
+ */
+export function billingFromRequest(
+  data: Record<string, unknown>,
+  uid: string,
+  projectId = "",
+  company: Record<string, unknown> = {},
+): PaymobBilling {
   const name = str(data.supervisorName) || str(data.fullName) || "Tashil";
   const parts = name.split(/\s+/).filter(Boolean);
   const first = parts[0] || "Tashil";
   const last = parts.slice(1).join(" ") || "Staff";
-  const phone = str(data.supervisorPhone) || str(data.phoneNumber) || "01000000000";
+  const givenPhone = str(data.supervisorPhone) || str(data.phoneNumber);
+  if (projectId === PAYMOB_LIVE_PROJECT_ID) {
+    const companyEmail = str(company.email) || str(company.emailAddress);
+    const email = EMAIL_SHAPE.test(companyEmail) ? companyEmail : PAYMOB_BILLING_FALLBACK_EMAIL;
+    const phone = givenPhone || str(company.phone) || str(company.phoneNumber) || "NA";
+    return {first_name: first, last_name: last, email, phone_number: phone};
+  }
+  const phone = givenPhone || "01000000000";
   const email = `${uid.replace(/[^a-zA-Z0-9]/g, "_")}@tashil-dev.test`;
   return {first_name: first, last_name: last, email, phone_number: phone};
+}
+
+/** The paying company's document, or {} when it cannot be found. */
+async function payingCompany(
+  db: admin.firestore.Firestore,
+  request: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const org = str(request.organizationUID || request.organizationId);
+  const company = str(request.companyUID || request.companyId);
+  if (!org || !company) return {};
+  const snap = await db.doc(`organizations/${org}/companies/${company}`).get();
+  return snap.exists ? (snap.data() || {}) : {};
 }
 
 export interface IntentionResult {
@@ -272,7 +360,7 @@ export async function createPaymobIntention(opts: {
   specialReference: string;
   notificationUrl: string;
   redirectionUrl?: string;
-  billing: ReturnType<typeof billingFromRequest>;
+  billing: PaymobBilling;
   itemName: string;
   itemCount: number;
   fetchImpl?: typeof fetch;
@@ -345,7 +433,7 @@ export async function createPaymobIntention(opts: {
 
 export const createSubscriptionCheckout = functions
   .region("us-central1")
-  .runWith(opts)
+  .runWith({...opts, secrets: PAYMOB_SECRETS})
   .https.onCall(async (data: unknown, context) => {
     if (!context.auth || context.auth.token.firebase?.sign_in_provider === "anonymous") {
       fail("unauthenticated", "sign_in_required");
@@ -366,22 +454,21 @@ export const createSubscriptionCheckout = functions
     if (str(req.paymentStatus) === "pending" && isAwaitingPaymentExpired(req, now)) {
       await expireAbandonedRenewals(db, now);
     }
-    const env = readPaymobEnv();
-    if ("error" in env) {
-      const msg = env.error === "paymob_live_forbidden" || env.error === "paymob_test_keys_required"
-        ? "دفع Paymob على بيئة الاختبار فقط. مفاتيح الإنتاج مرفوضة."
-        : "تم حفظ الطلب بانتظار الدفع، لكن دفع Paymob غير مضبوط على الخادم بعد.";
-      fail("failed-precondition", env.error, msg);
+    const projectId = currentProjectId();
+    const env = readPaymobEnv(process.env, projectId);
+    if ("error" in env || !projectId) {
+      const reason = "error" in env ? env.error : "paymob_not_configured";
+      fail("failed-precondition", reason, "تم حفظ الطلب بانتظار الدفع، لكن الدفع غير مضبوط على الخادم بعد.");
     }
     let quote;
     try {
-      quote = await quoteSubscriptionRequest(db, requestId, new Date());
+      // TAS-588: quoted at `now`, stored on the attempt as quotedAt, so the
+      // webhook re-checks the very same quote (not the payment time's).
+      quote = await quoteSubscriptionRequest(db, requestId, now);
     } catch (e) {
       const reason = e instanceof QuoteError ? e.reason : "quote_failed";
       fail("failed-precondition", reason, quoteErrorMessage(reason));
     }
-    const projectId = str(admin.app().options.projectId) ||
-      str(process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT) || "tashil-dev";
     const uids = Array.isArray(req.coveredDelegateUids) ? req.coveredDelegateUids.length : 1;
     const attemptId = newCheckoutAttemptId(now);
     const specialReference = buildPaymobSpecialReference(requestId, attemptId);
@@ -392,7 +479,7 @@ export const createSubscriptionCheckout = functions
         amountCents: quote.amountCents,
         specialReference,
         notificationUrl: webhookUrl(projectId),
-        billing: billingFromRequest(req, context.auth.uid),
+        billing: billingFromRequest(req, context.auth!.uid, projectId, await payingCompany(db, req)),
         itemName: `تجديد ${quote.periodCode}`,
         itemCount: uids || 1,
       });
@@ -414,15 +501,31 @@ export const createSubscriptionCheckout = functions
       specialReference,
       intentionId: intention.id,
       amountCents: intention.amountCents,
+      // TAS-588 (Grok point 3): what this attempt charged for.
+      periodCode: quote.periodCode,
+      remainingMonths: quote.remainingMonths,
+      items: quote.items.map((i) => ({uid: i.uid, fee: i.fee})),
+      quotedAt: admin.firestore.Timestamp.fromDate(now),
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     };
-    await Promise.all([
-      snap.ref.update({
+    // TAS-591: one transaction reads the request, points paymobCheckout at
+    // the new attempt, writes the attempt doc, and writes the company history
+    // (new attempt pending, the previous open one replaced). Two concurrent
+    // checkouts therefore cannot both "replace" the same older attempt.
+    await recordCheckoutAttempt(db, {
+      requestId,
+      attemptId,
+      callerUid: context.auth!.uid,
+      amountCents: intention.amountCents,
+      remainingMonths: quote.remainingMonths,
+      periodCode: quote.periodCode,
+      now,
+      requestUpdate: {
         paymobCheckout: attemptPayload,
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      }),
-      snap.ref.collection(CHECKOUT_ATTEMPTS).doc(attemptId).set(attemptPayload),
-    ]);
+      },
+      attemptDoc: {path: CHECKOUT_ATTEMPTS, data: attemptPayload},
+    });
     return {
       checkoutUrl: intention.checkoutUrl,
       publicKey: intention.publicKey,
@@ -554,24 +657,54 @@ async function recordSupersededPayment(
     organizationUID: string;
     companyName?: string;
     messaging?: PaymobMessaging;
+    /** TAS-588: why the paid money is refused (superseded when absent). */
+    reason?: string;
+    /**
+     * TAS-616 (#725 Grok minor point 3): the record was written inside the
+     * payment transaction; only the alert is sent and the details added,
+     * so a record already closed (needs_refund false) is not reopened.
+     */
+    recordWritten?: boolean;
   },
 ): Promise<void> {
   const companyName = str(p.companyName);
-  await db.collection(SUPERSEDED_PAYMENTS).doc(p.txId).set({
-    requestId: p.requestId,
-    attemptId: p.attemptId,
-    paymobTransactionId: p.txId,
-    paymobOrderId: p.paymobOrderId,
+  const ref = db.collection(SUPERSEDED_PAYMENTS).doc(p.txId);
+  const details = {
     paymobReference: p.paymobRef,
-    amountCents: p.amountCents,
-    currency: p.currency,
-    needs_refund: true,
-    companyUID: p.companyUID,
-    organizationUID: p.organizationUID,
     ...(companyName ? {companyName} : {}),
-    paidAt: admin.firestore.Timestamp.fromDate(p.paidAt),
-    receivedAt: admin.firestore.FieldValue.serverTimestamp(),
-  }, {merge: true});
+  };
+  // TAS-588 (#725 Grok minor point 1, the stale-attempt path): a retried
+  // webhook finds the record already there and only adds its details; it
+  // never sets needs_refund back to true on a record already closed, and a
+  // closed record gets no alert.
+  const closed = await db.runTransaction(async (tx) => {
+    const snap = p.recordWritten ? null : await tx.get(ref);
+    if (p.recordWritten || snap?.exists) {
+      tx.set(ref, details, {merge: true});
+      return p.recordWritten ? false : snap?.get("needs_refund") === false;
+    }
+    tx.set(ref, {
+      requestId: p.requestId,
+      attemptId: p.attemptId,
+      paymobTransactionId: p.txId,
+      paymobOrderId: p.paymobOrderId,
+      amountCents: p.amountCents,
+      currency: p.currency,
+      needs_refund: true,
+      reason: str(p.reason) || "superseded",
+      companyUID: p.companyUID,
+      organizationUID: p.organizationUID,
+      ...details,
+      paidAt: admin.firestore.Timestamp.fromDate(p.paidAt),
+      receivedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return false;
+  });
+  if (closed) {
+    console.log(JSON.stringify({event: "paymob_superseded_payment_closed", requestId: p.requestId,
+      txId: p.txId}));
+    return;
+  }
   await notifyPaymobSupersededPaymentRefund(db, {
     requestId: p.requestId,
     attemptId: p.attemptId,
@@ -582,6 +715,7 @@ async function recordSupersededPayment(
     organizationUID: p.organizationUID,
     companyName: p.companyName,
     messaging: p.messaging,
+    reason: p.reason,
   });
   console.log(JSON.stringify({
     event: "paymob_superseded_payment",
@@ -589,6 +723,7 @@ async function recordSupersededPayment(
     attemptId: p.attemptId,
     txId: p.txId,
     needs_refund: true,
+    ...(p.recordWritten ? {recordWritten: true} : {}),
   }));
 }
 
@@ -690,9 +825,13 @@ export async function handlePaymobWebhook(opts: {
   const order = (opts.obj.order && typeof opts.obj.order === "object")
     ? opts.obj.order as Record<string, unknown>
     : {};
-  const isVoided = boolFlag(opts.obj.is_voided);
-  const isRefunded = boolFlag(opts.obj.is_refunded);
-  const success = boolFlag(opts.obj.success) && !isVoided && !isRefunded;
+  // TAS-586 (Grok review 3): a Paymob refund / void is a NEW child
+  // transaction (is_refund / is_void, has_parent_transaction,
+  // parent_transaction) that reports success: true. It is never a success.
+  const reversal = paymobReversal(opts.obj);
+  const isVoided = reversal?.kind === "void";
+  const isRefunded = reversal?.kind === "refund";
+  const success = boolFlag(opts.obj.success) && !reversal;
   const amountCents = Number(opts.obj.amount_cents);
   const currency = str(opts.obj.currency) || "EGP";
   const paidAt = opts.now || new Date();
@@ -708,9 +847,32 @@ export async function handlePaymobWebhook(opts: {
     paidAt,
     messaging: opts.messaging,
   });
+  // A refund of a superseded payment closes its refund alert instead.
+  if (reversal) await closeSupersededRefund(opts.db, reversal.parentTxId, reversal.kind, txId);
+  if (route === "superseded_needs_refund" || route === "ignored_stale_attempt") {
+    // TAS-591: the outcome belongs to the old attempt's history entry.
+    await recordStaleAttemptTransaction(opts.db, {
+      requestId,
+      attemptId: webhookAttemptId,
+      event: {
+        kind: "transaction",
+        txId,
+        orderId: idStr(order.id),
+        success,
+        superseded: success,
+        isRefunded,
+        isVoided,
+        ...(reversal ? {reversalCents: reversal.cents, cumulativeReversal: reversal.parentTxId === txId} : {}),
+        amountCents: Number.isFinite(amountCents) ? amountCents : 0,
+        currency,
+        at: paidAt,
+      },
+    });
+  }
   if (route !== "apply") return {status: 200, outcome: route};
   const outcome = await applyVerifiedSubscriptionPayment(opts.db, {
     requestId,
+    attemptId: webhookAttemptId,
     paymobTransactionId: txId,
     paymobOrderId: idStr(order.id),
     success,
@@ -719,13 +881,87 @@ export async function handlePaymobWebhook(opts: {
     paidAt,
     isVoided,
     isRefunded,
+    ...(reversal ? {reversalOf: reversal.parentTxId, reversalCents: reversal.cents} : {}),
   });
+  // Money taken that pays nothing gets the superseded refund record and
+  // alert, with its reason:
+  // - TAS-588: refused after the charge (amount / period mismatch, already
+  //   covered, delegates changed). The record itself is written inside the
+  //   payment transaction; a retried webhook ("duplicate") re-sends a missed alert.
+  // - TAS-609: a second payment of a paid request, a payment of a refunded one.
+  //   All three write the record inside the transaction (TAS-616, #725 Grok
+  //   minor point 1); here only the alert goes out, and a retry never reopens
+  //   a record already closed (point 3).
+  const refusedSuccess = success && (outcome === "rejected" || outcome === "duplicate_payment" ||
+    outcome === "ignored_after_reversal");
+  const refundRecord = (refusedSuccess || (outcome === "duplicate" && success))
+    ? await opts.db.collection(SUPERSEDED_PAYMENTS).doc(txId).get() : null;
+  if (refundRecord?.exists && refundRecord.get("needs_refund") !== false) {
+    const reqSnap = await opts.db.collection("delegate_requests").doc(requestId).get();
+    const data = (reqSnap.data() || {}) as Record<string, unknown>;
+    await recordSupersededPayment(opts.db, {
+      txId, requestId, attemptId: webhookAttemptId, paymobRef, paymobOrderId: idStr(order.id),
+      amountCents: Number.isFinite(amountCents) ? amountCents : 0, currency, paidAt,
+      companyUID: str(data.companyUID) || str(data.companyId),
+      organizationUID: str(data.organizationUID) || str(data.organizationId),
+      companyName: await resolveCompanyNameFromRequest(opts.db, data),
+      messaging: opts.messaging,
+      // The reason recorded with the payment (a retried webhook's quote may
+      // have cleared paymentError on the request).
+      reason: str(refundRecord.get("reason")) || str(data.paymentError) || "rejected",
+      recordWritten: true,
+    });
+  }
   return {status: 200, outcome};
+}
+
+/**
+ * TAS-586: the refund / void a verified callback reports, or null.
+ * - child transaction: is_refund / is_void with has_parent_transaction;
+ *   parent_transaction is the reversed payment (an id or {id}).
+ * - callback on the original transaction: is_refunded / is_voided; the
+ *   reversed payment is this one, refunded_amount_cents the amount.
+ */
+export function paymobReversal(obj: Record<string, unknown>):
+  {kind: "refund" | "void"; parentTxId: string; cents: number} | null {
+  const cents = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const isRefundChild = boolFlag(obj.is_refund);
+  const isVoidChild = boolFlag(obj.is_void);
+  if ((isRefundChild || isVoidChild) && boolFlag(obj.has_parent_transaction)) {
+    const parent = obj.parent_transaction;
+    const parentTxId = idStr(parent) ||
+      (parent && typeof parent === "object" ? idStr((parent as Record<string, unknown>).id) : "");
+    return {kind: isVoidChild ? "void" : "refund", parentTxId, cents: cents(obj.amount_cents)};
+  }
+  if (boolFlag(obj.is_voided)) return {kind: "void", parentTxId: idStr(obj.id), cents: cents(obj.amount_cents)};
+  if (boolFlag(obj.is_refunded)) {
+    const refunded = obj.refunded_amount_cents;
+    return {kind: "refund", parentTxId: idStr(obj.id),
+      cents: refunded === undefined || refunded === null ? cents(obj.amount_cents) : cents(refunded)};
+  }
+  return null;
+}
+
+/** A superseded payment that Paymob refunded no longer needs a refund. */
+async function closeSupersededRefund(
+  db: admin.firestore.Firestore, parentTxId: string, kind: string, reversalTxId: string,
+): Promise<void> {
+  if (!parentTxId) return;
+  const ref = db.collection(SUPERSEDED_PAYMENTS).doc(parentTxId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.get("needs_refund") !== true) return;
+  await ref.update({
+    needs_refund: false,
+    refundedBy: {transactionId: reversalTxId, kind, at: admin.firestore.FieldValue.serverTimestamp()},
+  });
 }
 
 export const paymobSubscriptionWebhook = functions
   .region("us-central1")
-  .runWith(opts)
+  .runWith({...opts, secrets: PAYMOB_SECRETS})
   .https.onRequest(async (req, res) => {
     if (req.method === "GET") {
       res.status(200).send("ok");
@@ -735,7 +971,7 @@ export const paymobSubscriptionWebhook = functions
       res.status(405).send("method_not_allowed");
       return;
     }
-    const env = readPaymobEnv();
+    const env = readPaymobEnv(process.env, currentProjectId());
     if ("error" in env) {
       console.error(JSON.stringify({event: "paymob_webhook_misconfigured", reason: env.error}));
       res.status(503).json({error: env.error});

@@ -181,6 +181,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       phoneNumber: phoneNumber,
       companyName: companyName,
       personalPhotoURL: personalPhotoURL,
+      qrProof: qrProof,
     );
     try {
       // TAS-363: without network the check-in is saved on the phone and
@@ -234,7 +235,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     } on Failure catch (e) {
       // The server could not be reached before anything was written: save
       // it on the phone instead (TAS-363).
-      if (e.message == kCheckInOfflineMessage) {
+      // TAS-467: by type, never by text.
+      if (e is AttendanceOfflineFailure) {
         try {
           return Right(await _saveOfflineCheckIn(offlineArgs));
         } on Failure catch (offlineFailure) {
@@ -265,7 +267,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         !loc.hasCoordinates ||
         branchId == null ||
         branchId.isEmpty) {
-      throw const ServerFailure(kOfflineBranchUnknownMessage);
+      // TAS-589: a message that stays until closed (it says what to do).
+      throw const DelegateProblemFailure(
+        kOfflineBranchUnknownMessage,
+        DelegateMessage.offlineBranchUnknown,
+      );
     }
     final distance = Geolocator.distanceBetween(
       a.lat,
@@ -275,9 +281,15 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     );
     final allowed = loc.geofenceRadius + 50.0;
     if (distance > allowed) {
-      throw ServerFailure(
+      // TAS-589: typed like the online refusal, so the screen shows the
+      // same «outside the branch» message instead of a short snackbar.
+      throw GeofenceOutsideFailure(
         'أنت خارج نطاق الفرع (${distance.toInt()} متر). '
         'النطاق المسموح: ${allowed.toInt()} متر لـتسجيل الحضور.',
+        distanceMeters: distance,
+        allowedMeters: allowed,
+        branchId: branchId,
+        branchName: name,
       );
     }
     final pending = offlineQueue.pending(a.userId);
@@ -286,7 +298,10 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         .map((p) => p.attendanceId)
         .toSet();
     if (pending.any((p) => p.isCheckIn && !closed.contains(p.id))) {
-      throw const ServerFailure(kOfflineOpenSessionMessage);
+      throw const DelegateProblemFailure(
+        kOfflineOpenSessionMessage,
+        DelegateMessage.offlineOpenSession,
+      );
     }
 
     final time = _offlineTime();
@@ -315,6 +330,9 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
           'phoneNumber': ?trimmed(a.phoneNumber),
           'companyName': ?trimmed(a.companyName),
           'personalPhotoURL': ?trimmed(a.personalPhotoURL),
+          // TAS-422: the scanned QR goes with the queued check-in, so the
+          // server checks it when it is sent (spread by toCallableData).
+          'qr': ?a.qrProof,
         },
       ),
     );
@@ -518,7 +536,9 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       await localDataSource.updateAttendance(result, organizationId, userId);
       return Right(result);
     } catch (e) {
-      if (e is Failure && e.message == kCheckOutOfflineMessage) {
+      // TAS-467: by type, never by text. `:346` (no user id) stays a plain
+      // ServerFailure, so it never loops back into the queue.
+      if (e is AttendanceOfflineFailure) {
         try {
           return Right(
             await _saveOfflineCheckOut(
@@ -800,6 +820,7 @@ class _OfflineCheckInArgs {
     this.phoneNumber,
     this.companyName,
     this.personalPhotoURL,
+    this.qrProof,
   });
 
   final String userId;
@@ -815,4 +836,7 @@ class _OfflineCheckInArgs {
   final String? phoneNumber;
   final String? companyName;
   final String? personalPhotoURL;
+
+  /// The scanned branch QR (QR mode), null in geofence mode (TAS-422).
+  final Map<String, dynamic>? qrProof;
 }

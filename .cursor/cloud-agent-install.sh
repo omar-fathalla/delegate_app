@@ -41,7 +41,7 @@ read_flutter_version() {
 
 read_firebase_tools_version() {
   local version
-  version="$(sed -n 's/.*firebase-tools@\([0-9][0-9.]*\).*/\1/p' scripts/emulators_exec.sh | head -1)"
+  version="$(sed -n 's/^FIREBASE_TOOLS_PIN="\([0-9][0-9.]*\)".*/\1/p' scripts/emulators_exec.sh | head -1)"
   if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     printf 'Refusing to cache emulators: scripts/emulators_exec.sh has no firebase-tools pin (got %q)\n' "$version" >&2
     exit 1
@@ -138,7 +138,10 @@ ensure_flutter() {
 
 cache_emulators() {
   local tools_version="$1"
-  local cache_dir="${FIREBASE_EMULATORS_PATH:-$HOME/.cache/firebase/emulators}"
+  # TAS-615: the same per-version folder scripts/emulators_exec.sh uses, so the
+  # jars warmed here are the ones the suites find. Any jar in it belongs to
+  # this pin, which is what makes the stamp check below exact.
+  local cache_dir="${FIREBASE_EMULATORS_PATH:-$HOME/.cache/firebase/emulators-${tools_version}}"
   local stamp="${cache_dir}/.tashil-firebase-tools-${tools_version}"
   local firestore=()
   local storage=()
@@ -153,8 +156,8 @@ cache_emulators() {
   fi
   log "downloading Firestore and Storage emulator jars (firebase-tools@${tools_version})"
   # setup:emulators:* only downloads jars. It does not select a project.
-  npx --yes "firebase-tools@${tools_version}" setup:emulators:firestore
-  npx --yes "firebase-tools@${tools_version}" setup:emulators:storage
+  FIREBASE_EMULATORS_PATH="$cache_dir" npx --yes "firebase-tools@${tools_version}" setup:emulators:firestore
+  FIREBASE_EMULATORS_PATH="$cache_dir" npx --yes "firebase-tools@${tools_version}" setup:emulators:storage
   shopt -s nullglob
   firestore=("${cache_dir}"/cloud-firestore-emulator-*.jar)
   storage=("${cache_dir}"/cloud-storage-rules-runtime-*.jar)

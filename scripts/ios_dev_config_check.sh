@@ -88,6 +88,23 @@ PY
   fi
 }
 
+# TAS-418: FirebaseAppCheckPlugin must register (and so set its provider
+# factory) before anything configures the default Firebase app: before
+# FirebaseApp.configure() in AppDelegate and before GeneratedPluginRegistrant,
+# whose FLTFirebaseCorePlugin configures it as soon as it registers. Otherwise
+# iOS silently stays on DeviceCheck and the Dart providerApple is ignored.
+assert_app_check_registers_first() {
+  local f=ios/Runner/AppDelegate.swift
+  python3 - "$f" <<'PY' || fail "AppDelegate.swift: FirebaseAppCheckPlugin.register must come before FirebaseApp.configure() and GeneratedPluginRegistrant.register (TAS-418)"
+import sys
+src = open(sys.argv[1]).read()
+code = "\n".join(l.split("//", 1)[0] for l in src.splitlines())
+early = code.find("FirebaseAppCheckPlugin.register(")
+others = [i for i in (code.find("FirebaseApp.configure("), code.find("GeneratedPluginRegistrant.register(")) if i >= 0]
+sys.exit(0 if early >= 0 and others and all(early < i for i in others) else 1)
+PY
+}
+
 check_built_app() {
   local app="$1"
   local env_label="$2"
@@ -150,6 +167,7 @@ if sed 's|//.*||' ios/Runner/AppDelegate.swift | awk '/case "dev":/,/^    defaul
 fi
 
 assert_no_crashlytics_upload_in_pbxproj
+assert_app_check_registers_first
 
 grep -q 'keychain-access-groups' ios/Runner/Runner-dev.entitlements \
   || fail "Runner-dev.entitlements must declare keychain-access-groups for Firebase Auth"

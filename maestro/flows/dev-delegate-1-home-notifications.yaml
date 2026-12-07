@@ -12,6 +12,7 @@ appId: com.tashil.delegate.dev
 
 # TAS-416: the welcome card shows the open chain only; its chip opens the
 # «chains and branches» sheet (chains, then a chain's branches).
+# TAS-561: the chip needs organizationName; the seed fills it if empty.
 - tapOn:
     id: "home_chain_chip"
 - extendedWaitUntil:
@@ -25,8 +26,11 @@ appId: com.tashil.delegate.dev
 
 - tapOn:
     id: "tashil_notifications_button"
-- extendedWaitUntil:
-    visible: ".*إعلان تجريبي TAS-410.*"
+# TAS-561: other runs on the same account add newer notifications, so the
+# seed announcement (09:00 today) can be below the fold.
+- scrollUntilVisible:
+    element: ".*إعلان تجريبي TAS-410.*"
+    direction: DOWN
     timeout: 30000
 - tapOn: "رجوع|Back"
 - runFlow:

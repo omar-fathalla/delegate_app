@@ -15,6 +15,7 @@ import '../bloc/marketing_search_state.dart';
 import '../widgets/company_search_section.dart';
 import '../widgets/delegate_search_section.dart';
 import '../widgets/search_results_section.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 
 /// صفحة البحث الموحدة للتسويق
 /// Unified marketing search screen for companies and delegates
@@ -64,7 +65,10 @@ class _MarketingSearchViewState extends State<_MarketingSearchView> {
       );
     } else {
       final authLocalDataSource = di.sl<AuthLocalDataSource>();
-      final cachedDelegate = authLocalDataSource.getCachedDelegateData();
+      // TAS-548: the current session first («تذكرني» may be off).
+      final cachedDelegate = CurrentSession.orFallback(
+        authLocalDataSource.getCachedDelegateData,
+      );
       if (cachedDelegate != null) {
         _actualOrganizationUID = cachedDelegate.organizationUID;
         developer.log(

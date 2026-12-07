@@ -24,7 +24,13 @@ class LoadDelegateTasksRequested extends DelegateTasksEvent {
   });
 
   @override
-  List<Object?> get props => [organizationId, delegateId, companyId, delegateRoleName, status];
+  List<Object?> get props => [
+    organizationId,
+    delegateId,
+    companyId,
+    delegateRoleName,
+    status,
+  ];
 }
 
 class LoadMoreDelegateTasksRequested extends DelegateTasksEvent {
@@ -41,7 +47,12 @@ class LoadMoreDelegateTasksRequested extends DelegateTasksEvent {
   });
 
   @override
-  List<Object?> get props => [organizationId, delegateId, companyId, delegateRoleName];
+  List<Object?> get props => [
+    organizationId,
+    delegateId,
+    companyId,
+    delegateRoleName,
+  ];
 }
 
 class StatusFilterChangedDelegate extends DelegateTasksEvent {
@@ -60,7 +71,13 @@ class StatusFilterChangedDelegate extends DelegateTasksEvent {
   });
 
   @override
-  List<Object?> get props => [organizationId, delegateId, companyId, delegateRoleName, status];
+  List<Object?> get props => [
+    organizationId,
+    delegateId,
+    companyId,
+    delegateRoleName,
+    status,
+  ];
 }
 
 class UpdateTaskStatusRequested extends DelegateTasksEvent {
@@ -69,15 +86,21 @@ class UpdateTaskStatusRequested extends DelegateTasksEvent {
   final TaskStatus newStatus;
   final String? notes;
 
+  /// TAS-467 review: the task itself, so «shared or not» (TAS-368) never
+  /// depends on the bloc state. A shared task is never written to the
+  /// shared doc, even right after a failed save.
+  final TaskEntity? task;
+
   const UpdateTaskStatusRequested({
     required this.organizationId,
     required this.taskId,
     required this.newStatus,
     this.notes,
+    this.task,
   });
 
   @override
-  List<Object?> get props => [organizationId, taskId, newStatus, notes];
+  List<Object?> get props => [organizationId, taskId, newStatus, notes, task];
 }
 
 class UpdateTaskRequestedDelegate extends DelegateTasksEvent {

@@ -16,6 +16,8 @@
  * inbox and onNotificationCreated's push work as for any personal alert.
  * Ids carry the trigger's event id, so a retried event writes nothing new.
  */
+import {isActiveStaff} from "./staff_status";
+
 type Doc = Record<string, unknown> | null | undefined;
 
 export type ReportEvent = "opened" | "forwarded" | "rejected" | "fixed";
@@ -68,8 +70,6 @@ export function audiencesFor(event: ReportEvent): Audience[] {
   }
 }
 
-const INACTIVE = new Set(["suspended", "rejected", "deleted", "inactive", "disabled"]);
-
 /**
  * [primary] when it has anyone, else [fallback] (TAS-428). Used for both
  * fallbacks: company supervisors → super admins on a new report, chain
@@ -89,7 +89,7 @@ export function activeStaffUids(
   for (const u of users) {
     if (!u.uid) continue;
     if (!roles.includes(str(u.role))) continue;
-    if (INACTIVE.has(str(u.status).toLowerCase()) || u.isActive === false) continue;
+    if (!isActiveStaff(u)) continue;
     out.add(u.uid);
   }
   return Array.from(out).sort().slice(0, MAX_STAFF_RECIPIENTS);

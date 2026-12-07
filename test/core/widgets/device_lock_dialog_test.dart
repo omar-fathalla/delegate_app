@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/widgets/device_lock_dialog.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -79,5 +80,61 @@ void main() {
     expect(find.text('طلب فك ارتباط قيد المراجعة'), findsOneWidget);
     expect(find.text('إرسال طلب لفك الارتباط'), findsNothing);
     expect(find.text('إغلاق'), findsNothing);
+  });
+
+  // TAS-457: the dialog says who to call and since when, and calls them.
+  Future<List<Uri>> openWith(
+    WidgetTester tester,
+    DeviceMismatchFailure mismatch,
+  ) async {
+    final calls = <Uri>[];
+    await tester.pumpWidget(
+      _app(
+        home: Scaffold(
+          body: DeviceLockDialog(
+            requestAlreadyFiled: true,
+            mismatch: mismatch,
+            launch: (uri) async => calls.add(uri),
+            now: () => DateTime.fromMillisecondsSinceEpoch(5 * 3600 * 1000),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return calls;
+  }
+
+  testWidgets('TAS-457: supervisor name, phone and waiting hours, call button dials the supervisor', (
+    tester,
+  ) async {
+    final calls = await openWith(
+      tester,
+      const DeviceMismatchFailure(
+        'x',
+        supervisorName: 'سارة',
+        supervisorPhone: '0100 222 3333',
+        requestCreatedAtMs: 2 * 3600 * 1000,
+      ),
+    );
+    expect(find.textContaining('سارة'), findsOneWidget);
+    expect(find.textContaining('0100 222 3333'), findsOneWidget);
+    expect(find.text('الطلب مستني بقاله 3 ساعة'), findsOneWidget);
+    expect(find.text('كلّم المشرف'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('device_lock_call')));
+    await tester.pump();
+    expect(calls.single.toString(), 'tel:01002223333');
+  });
+
+  testWidgets('TAS-457: no supervisor phone calls technical support', (
+    tester,
+  ) async {
+    final calls = await openWith(
+      tester,
+      const DeviceMismatchFailure('x', supervisorName: 'سارة'),
+    );
+    expect(find.text('كلّم الدعم الفني'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('device_lock_call')));
+    await tester.pump();
+    expect(calls.single.toString(), 'tel:01211857725');
   });
 }

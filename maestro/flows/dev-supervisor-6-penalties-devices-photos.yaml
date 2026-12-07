@@ -18,7 +18,10 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "نظام الغرامات والمخالفات"
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "نظام الغرامات والمخالفات(\\n.*)?"
 - extendedWaitUntil:
     visible: "سجل المخالفات والغرامات"
     timeout: 60000
@@ -30,7 +33,10 @@ appId: com.tashil.delegate.dev
 - tapOn: "البحث عن مندوب[\\s\\S]*"
 - inputText: "TAS-414"
 - hideKeyboard
-- tapOn: "إضافة جزاء"
+# TAS-601: «إضافة جزاء» is in the card's ⋮ menu.
+- tapOn:
+    id: "delegate_actions_menu"
+- tapOn: "إضافة جزاء(\\n.*)?"
 - extendedWaitUntil:
     visible: "[\\s\\S]*إضافة جزاء: Fake Delegate TAS-414[\\s\\S]*"
     timeout: 30000
@@ -49,7 +55,7 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "لائحة الغرامات والجزاءات"
+- tapOn: "لائحة الغرامات والجزاءات(\\n.*)?"
 - extendedWaitUntil:
     visible: "ابحث في اللائحة"
     timeout: 30000
@@ -59,7 +65,7 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "[\\s\\S]*طلبات فك وربط الأجهزة"
+- tapOn: "[\\s\\S]*طلبات فك وربط الأجهزة(\\n.*)?"
 - extendedWaitUntil:
     visible: "[\\s\\S]*طلبات فك وربط الأجهزة[\\s\\S]*Fake Company Alpha[\\s\\S]*"
     timeout: 60000
@@ -100,7 +106,7 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "أذونات التصوير"
+- tapOn: "أذونات التصوير(\\n.*)?"
 - extendedWaitUntil:
     visible: "منظومة تصوير العروض والتقارير"
     timeout: 60000

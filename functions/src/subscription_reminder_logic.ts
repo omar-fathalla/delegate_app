@@ -1,11 +1,41 @@
 import {
   Period,
   formatCairoDayArabic,
+  lastGraceDay,
   periodShortTitleArabic,
+  suspensionStartDay,
 } from "./subscription_logic";
 
 export const SUBSCRIPTION_REMINDER_TYPE = "subscription_renewal_reminder";
 export const REMINDER_RUNS = "subscription_reminder_runs";
+
+/**
+ * pre_end: before the period ends, coverage is checked on the next period.
+ * grace: during 1–15 Jan / Jul, coverage is checked on the current period.
+ * The notification `type` stays [SUBSCRIPTION_REMINDER_TYPE] so older app
+ * builds keep its icon and category (TAS-560).
+ */
+export type ReminderKind = "pre_end" | "grace";
+
+/** `subscription_reminder_runs/{targetPeriod}_{kind}_{YYYY-MM-DD}`. */
+export function reminderRunId(targetPeriodCode: string, kind: ReminderKind, cairoDay: string): string {
+  return `${targetPeriodCode}_${kind}_${cairoDay}`;
+}
+
+/** Fixed notifications/{id}, so a rerun after a partial failure never sends twice. */
+export function reminderNotificationId(opts: {
+  targetPeriodCode: string;
+  kind: ReminderKind;
+  cairoDay: string;
+  companyUID: string;
+  recipientUid: string;
+}): string {
+  const safe = (v: string) => v.replace(/\//g, "_");
+  return [
+    "subrem", opts.targetPeriodCode, opts.kind, opts.cairoDay,
+    safe(opts.companyUID), safe(opts.recipientUid),
+  ].join("_");
+}
 
 const COMPANY_SUPERVISOR_ROLES = new Set([
   "supervisor",
@@ -191,29 +221,61 @@ export function subscriptionReminderAlertDoc(opts: {
   recipientUid: string;
   organizationUID: string;
   companyUID: string;
+  /** pre_end: the period that ends. grace: the period before [nextPeriod]. */
   endingPeriod: Period;
+  /** The period the delegates must be paid for (coverage target). */
   nextPeriod: Period;
   uncoveredCount: number;
   reminderDays: number;
+  kind?: ReminderKind;
+  /** pre_end: the ending period was the free promotion (e.g. 2026_H2). */
+  endingWasFree?: boolean;
+  /** pre_end: advance renewal is open, so the next period can be paid now. */
+  payableNow?: boolean;
 }): Record<string, unknown> {
+  const kind: ReminderKind = opts.kind || "pre_end";
   const n = Math.max(1, opts.uncoveredCount);
   const delegateWord = n === 1 ? "مندوب واحد" : `${n} مناديب`;
-  const endingTitle = periodShortTitleArabic(opts.endingPeriod);
+  const added = `مضاف${n === 1 ? "" : "ون"} من التطبيق`;
   const nextTitle = periodShortTitleArabic(opts.nextPeriod);
-  const endAr = formatCairoDayArabic(opts.endingPeriod.endDay);
+  const graceDay = lastGraceDay(opts.nextPeriod);
+  const suspendDay = suspensionStartDay(opts.nextPeriod);
+  const graceAr = formatCairoDayArabic(graceDay);
+  const suspendAr = formatCairoDayArabic(suspendDay);
+  let title: string;
+  let body: string;
+  if (kind === "grace") {
+    title = "تذكير: مهلة تجديد اشتراك المناديب";
+    body =
+      `مهلة تجديد اشتراك ${nextTitle} تنتهي في ${graceAr}. ` +
+      `لديك ${delegateWord} ${added} بدون اشتراك، ` +
+      `وسيتم إيقاف${n === 1 ? "ه" : "هم"} يوم ${suspendAr} إن لم يتم الدفع.`;
+  } else {
+    const endAr = formatCairoDayArabic(opts.endingPeriod.endDay);
+    const ends = opts.endingWasFree ?
+      `ينتهي الاشتراك المجاني في ${endAr}.` :
+      `تنتهي فترة ${periodShortTitleArabic(opts.endingPeriod)} في ${endAr}.`;
+    const payFrom = opts.payableNow ?
+      "الدفع متاح الآن" :
+      `الدفع متاح من ${formatCairoDayArabic(opts.nextPeriod.startDay)}`;
+    title = "تذكير بتجديد اشتراك المناديب";
+    body =
+      `${ends} لديك ${delegateWord} ${added} بحاجة لتجديد اشتراك ${nextTitle}. ` +
+      `${payFrom}، وآخر موعد ${graceAr}، ويتم إيقاف من لم يُدفع عنه يوم ${suspendAr}.`;
+  }
   return {
     delegateUid: opts.recipientUid,
-    title: "تذكير بتجديد اشتراك المناديب",
-    body:
-      `تنتهي فترة ${endingTitle} في ${endAr}. ` +
-      `لديك ${delegateWord} مضاف${n === 1 ? "" : "ون"} من التطبيق بحاجة لتجديد اشتراك ${nextTitle} ` +
-      `قبل انتهاء المهلة (خلال ${opts.reminderDays} يوماً من اليوم).`,
+    title,
+    body,
     type: SUBSCRIPTION_REMINDER_TYPE,
+    reminderKind: kind,
     companyUID: opts.companyUID,
     organizationId: opts.organizationUID,
     organizationUID: opts.organizationUID,
     periodCode: opts.nextPeriod.code,
     endingPeriodCode: opts.endingPeriod.code,
+    lastGraceDay: graceDay,
+    suspendsOnDay: suspendDay,
     uncoveredDelegateCount: n,
     isRead: false,
     senderName: "Tashil",

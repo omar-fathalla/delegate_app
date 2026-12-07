@@ -67,10 +67,26 @@ test("ip window allows IP_MAX_LOOKUPS then blocks until the window ends", () => 
   assert.equal(later.count, 1);
 });
 
-test("callerIp takes the first forwarded hop, else the socket ip", () => {
-  assert.equal(callerIp({"x-forwarded-for": "1.2.3.4, 10.0.0.1"}, "9.9.9.9"), "1.2.3.4");
-  assert.equal(callerIp({}, "9.9.9.9"), "9.9.9.9");
-  assert.equal(callerIp(undefined, undefined), "");
+// TAS-571: Google appends the real client IP at the end of X-Forwarded-For;
+// anything before it is client-supplied and must not pick the bucket.
+test("callerIp takes the last forwarded hop, never a spoofed first hop", () => {
+  assert.equal(callerIp({"x-forwarded-for": "203.0.113.77, 198.51.100.9"}), "198.51.100.9");
+  assert.equal(callerIp({"x-forwarded-for": "198.51.100.9"}), "198.51.100.9");
+  assert.equal(callerIp({"x-forwarded-for": "1.1.1.1, 2.2.2.2, 2001:db8::1"}), "2001:db8::1");
+  assert.equal(callerIp({"x-forwarded-for": ["203.0.113.77", "198.51.100.9"]}), "198.51.100.9");
+});
+
+test("callerIp: a missing or malformed header is one shared \"unknown\" bucket, never empty", () => {
+  assert.equal(callerIp({}), "unknown");
+  assert.equal(callerIp(undefined), "unknown");
+  assert.equal(callerIp({"x-forwarded-for": ""}), "unknown");
+  assert.equal(callerIp({"x-forwarded-for": "198.51.100.9, not-an-ip"}), "unknown");
+  assert.equal(callerIp({"x-forwarded-for": " , "}), "unknown");
+});
+
+test("callerIp ignores the socket ip (Express takes it from the first hop)", () => {
+  assert.equal(callerIp.length, 1);
+  assert.equal(callerIp({}, "9.9.9.9"), "unknown");
 });
 
 // TAS-314: a signed-out caller gets the email only.
@@ -124,4 +140,23 @@ test("TAS-314: lookupCallerOf rejects malformed auth", () => {
   assert.equal(lookupCallerOf({}), null);
   assert.equal(lookupCallerOf({uid: ""}), null);
   assert.deepEqual(lookupCallerOf({uid: "u"}), {uid: "u", email: "", anonymous: false});
+});
+
+// TAS-572: only the account's own owner skips the per-IP window.
+test("countsAgainstIpWindow: only the owner of the account is free", () => {
+  const {countsAgainstIpWindow, lookupCallerOf} = require("../lib/staff_phone_lookup_logic");
+  const profile = {uid: "staff-1", email: "hr@example.com", role: "hr", displayName: "", phoneNumber: "01000000000",
+    organizationUID: "", organizationName: "", companyUID: "", companyName: ""};
+  const pw = (uid, email) => lookupCallerOf({uid, token: {email, firebase: {sign_in_provider: "password"}}});
+  // signed out and anonymous count
+  assert.equal(countsAgainstIpWindow(profile, null), true);
+  assert.equal(countsAgainstIpWindow(profile, lookupCallerOf({uid: "anon", token: {firebase: {sign_in_provider: "anonymous"}}})), true);
+  // the owner (uid or email) is free
+  assert.equal(countsAgainstIpWindow(profile, pw("staff-1", "")), false);
+  assert.equal(countsAgainstIpWindow(profile, pw("other-uid", "HR@example.com")), false);
+  // a self-registered email/password account and a delegate custom token count
+  assert.equal(countsAgainstIpWindow(profile, pw("self-reg", "attacker@example.com")), true);
+  assert.equal(countsAgainstIpWindow(profile, lookupCallerOf({uid: "dlg_1", token: {firebase: {sign_in_provider: "custom"}}})), true);
+  // no staff account for the phone counts, even signed in
+  assert.equal(countsAgainstIpWindow(null, pw("staff-1", "hr@example.com")), true);
 });

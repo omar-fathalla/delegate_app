@@ -66,8 +66,12 @@ describe("supervisor delegate profile edit rules", () => {
   test("supervisor can read own-company nested delegate", () =>
     assertSucceeds(getDoc(doc(as("sup"), NESTED))));
 
-  test("other-company supervisor cannot read the delegate", () =>
-    assertFails(getDoc(doc(as("sup2"), NESTED))));
+  // TAS-673 (temporary): company staff read the delegates of their whole
+  // chain (the live HR web checks national IDs chain-wide); no writes.
+  test("other-company supervisor of the same chain reads the delegate, cannot write (TAS-673)", async () => {
+    await assertSucceeds(getDoc(doc(as("sup2"), NESTED)));
+    await assertFails(updateDoc(doc(as("sup2"), NESTED), {updatedAt: "t"}));
+  });
 
   test("supervisor cannot update name, phone, or ID images directly (M-1)", () =>
     assertFails(updateDoc(doc(as("sup"), NESTED), {
@@ -242,6 +246,64 @@ describe("supervisor delegate profile edit rules", () => {
     await assertFails(updateDoc(doc(as("sup"), path), {notes: "retarget"}));
     await assertFails(updateDoc(doc(as("sa"), path), {status: "approved"}));
     await assertFails(updateDoc(doc(as("ts"), path), {status: "rejected"}));
+  });
+
+  // TAS-534: doc_reupload requests and their alerts.
+  const DOC_REUPLOAD = {
+    requestType: "doc_reupload",
+    actionType: "doc_reupload",
+    status: "pending",
+    supervisorUid: "sup",
+    organizationUID: "o1",
+    companyUID: "c1",
+    existingDelegateUid: "d1",
+    docKeys: ["nationalityId"],
+    paymentStatus: "not_required",
+    paymentMethod: "not_required",
+  };
+
+  test("clients cannot create doc_reupload requests (TAS-534)", async () => {
+    await assertFails(setDoc(doc(as("sup"), "delegate_requests/dr1"), DOC_REUPLOAD));
+    await assertFails(setDoc(doc(as("adm"), "delegate_requests/dr2"), DOC_REUPLOAD));
+    await assertFails(setDoc(doc(as("sa"), "delegate_requests/dr3"), DOC_REUPLOAD));
+    await assertFails(setDoc(doc(as("sup"), "delegate_requests/dr4"),
+      {...REQDOC, requestType: "new_delegate", actionType: "doc_reupload"}));
+  });
+
+  test("doc_reupload requests are immutable to clients; only the callable reviews them (TAS-534)", async () => {
+    const path = "delegate_requests/dr-locked";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(path).set(DOC_REUPLOAD);
+    });
+    await assertFails(updateDoc(doc(as("sup"), path), {status: "approved"}));
+    await assertFails(updateDoc(doc(as("adm"), path), {status: "rejected"}));
+    await assertFails(updateDoc(doc(as("sa"), path), {status: "approved"}));
+    await assertFails(updateDoc(doc(as("ts"), path), {existingDelegateUid: "dX"}));
+    await assertFails(updateDoc(doc(as("d1"), path), {docKeys: []}));
+  });
+
+  test("clients cannot turn a request into doc_reupload (TAS-534)", async () => {
+    await assertFails(updateDoc(doc(as("sup"), REQ), {requestType: "doc_reupload"}));
+    await assertFails(updateDoc(doc(as("sa"), REQ), {actionType: "doc_reupload"}));
+  });
+
+  test("company staff cannot read doc_reupload alerts; super admin and tech can (TAS-534)", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("notifications/doc_reupload_r1_sa").set({
+        delegateUid: "sa",
+        type: "delegate_doc_reupload_request",
+        title: "مستندات جديدة مستنية مراجعة",
+        body: "تنبيه",
+        companyUID: "c1",
+        organizationId: "o1",
+        isRead: false,
+        targetRoles: ["superAdmin", "technicalSupport"],
+      });
+    });
+    await assertFails(getDoc(doc(as("sup"), "notifications/doc_reupload_r1_sa")));
+    await assertFails(getDoc(doc(as("adm"), "notifications/doc_reupload_r1_sa")));
+    await assertFails(getDoc(doc(as("oa"), "notifications/doc_reupload_r1_sa")));
+    await assertSucceeds(getDoc(doc(as("sa"), "notifications/doc_reupload_r1_sa")));
   });
 
   test("marketing and org-admin may edit photo-permission dates and branches but not the toggle (N-2)", async () => {

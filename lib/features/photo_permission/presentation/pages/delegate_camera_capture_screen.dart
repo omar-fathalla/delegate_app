@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/messages/delegate_message_view.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
@@ -36,6 +38,43 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
   @override
   State<DelegateCameraCaptureScreen> createState() =>
       _DelegateCameraCaptureScreenState();
+
+  /// TAS-597 / TAS-610: the capture screen the person is looking at, if
+  /// any: its selected permission and whether it holds work not sent yet
+  /// (photos, a photo being stamped, or a typed note), so a push alert never
+  /// throws it away. A route the screen opened itself (the full-screen photo
+  /// viewer) still counts as the capture screen; null when another page is
+  /// on top of it (for example a list page was pushed).
+  static ({String? permissionId, bool hasUnsentWork})? topSnapshot() {
+    for (final state in _open.reversed) {
+      if (!state.mounted) continue;
+      final isCurrent = ModalRoute.of(state.context)?.isCurrent == true;
+      if (!isCurrent && state._ownRoutesOpen == 0) continue;
+      return (
+        permissionId: state._selectedPermission?.uid,
+        hasUnsentWork: state._hasUnsentWork,
+      );
+    }
+    return null;
+  }
+
+  static final List<_DelegateCameraCaptureScreenState> _open = [];
+
+  /// Test hooks (TAS-610): the newest open capture screen.
+  @visibleForTesting
+  static void debugSetUnsentWork({String? note, bool? stamping}) {
+    final state = _open.last;
+    if (note != null) state._commentController.text = note;
+    if (stamping != null) state._isStamping = stamping;
+  }
+
+  /// Opens [route] from the newest capture screen the way the screen opens
+  /// its own routes (the photo viewer).
+  @visibleForTesting
+  static Future<T?> debugPushOwnRoute<T>(Route<T> route) {
+    final state = _open.last;
+    return state._pushOwn(() => Navigator.of(state.context).push(route));
+  }
 }
 
 class _DelegateCameraCaptureScreenState
@@ -49,8 +88,28 @@ class _DelegateCameraCaptureScreenState
   final List<_StampedShot> _shots = [];
   List<File> get _capturedPhotos => [for (final s in _shots) s.stamped];
   bool _isStamping = false;
+
+  /// TAS-610: photos, a photo being stamped, or a typed note not sent yet.
+  bool get _hasUnsentWork =>
+      _shots.isNotEmpty ||
+      _isStamping ||
+      _commentController.text.trim().isNotEmpty;
   int _selectedPhotoIndex = 0;
   final TextEditingController _commentController = TextEditingController();
+
+  /// TAS-610: routes this screen opened itself and that are still open (the
+  /// full-screen photo viewer). The screen is not the current route then,
+  /// but it is still what the person is working on.
+  int _ownRoutesOpen = 0;
+
+  Future<T?> _pushOwn<T>(Future<T?> Function() open) async {
+    _ownRoutesOpen++;
+    try {
+      return await open();
+    } finally {
+      _ownRoutesOpen--;
+    }
+  }
   Map<String, String>? _orgBranchesMap;
 
   /// TAS-387 (user review 27 Nov 2026): the chain is picked first, then a
@@ -103,6 +162,9 @@ class _DelegateCameraCaptureScreenState
     }
     _loadOrganizationBranches();
     _loadOngoingPermissions();
+    // TAS-613: registered last, so a screen whose initState threw (and is
+    // never disposed) is not left in the list.
+    DelegateCameraCaptureScreen._open.add(this);
   }
 
   Future<void> _loadOrganizationBranches() async {
@@ -160,6 +222,7 @@ class _DelegateCameraCaptureScreenState
 
   @override
   void dispose() {
+    DelegateCameraCaptureScreen._open.remove(this);
     _commentController.dispose();
     super.dispose();
   }
@@ -180,11 +243,12 @@ class _DelegateCameraCaptureScreenState
       );
 
       if (photo != null) {
-        // Trusted (server-calibrated) clock, shown as Cairo wall time.
-        final capturedAt = SubscriptionCycleHelper.cairoTime();
+        // Trusted (server-calibrated) clock. TAS-537: the instant is what is
+        // stored; the stamp shows it as Cairo wall time.
+        final takenAt = photoTakenAtNow();
         final original = File(photo.path);
         setState(() => _isStamping = true);
-        final shot = await _stamp(original, capturedAt, branchName);
+        final shot = await _stamp(original, takenAt, branchName);
         if (!mounted) return;
         setState(() {
           _isStamping = false;
@@ -196,9 +260,9 @@ class _DelegateCameraCaptureScreenState
           }
         });
       }
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) setState(() => _isStamping = false);
-      _showErrorSnackBar(l10n.cameraOpenFailed(e));
+      _showErrorSnackBar(l10n.cameraOpenFailed(reportProblemCode(e, st, 'cameraOpen')));
     }
   }
 
@@ -207,10 +271,12 @@ class _DelegateCameraCaptureScreenState
   Future<void> _openFullScreen(String branchName) async {
     if (_shots.isEmpty) return;
     final index = _selectedPhotoIndex;
-    final action = await CapturedPhotoFullScreenViewer.open(
-      context,
-      photo: _shots[index].stamped,
-      photoNumber: index + 1,
+    final action = await _pushOwn(
+      () => CapturedPhotoFullScreenViewer.open(
+        context,
+        photo: _shots[index].stamped,
+        photoNumber: index + 1,
+      ),
     );
     if (!mounted || action == null || index >= _shots.length) return;
     switch (action) {
@@ -222,11 +288,12 @@ class _DelegateCameraCaptureScreenState
     }
   }
 
-  /// Burns [branchName] and [capturedAt] into [original]. If stamping fails
-  /// the original is kept (the visit is still recorded) and the user is told.
+  /// Burns [branchName] and [takenAt] (as Cairo time) into [original]. If
+  /// stamping fails the original is kept (the visit is still recorded), the
+  /// shot is marked `watermarkFailed` and the user is told.
   Future<_StampedShot> _stamp(
     File original,
-    DateTime capturedAt,
+    DateTime takenAt,
     String branchName,
   ) async {
     final display = BranchDisplayCache.instance.displayName(
@@ -237,15 +304,21 @@ class _DelegateCameraCaptureScreenState
       final stamped = await PhotoWatermark.stampFile(
         original,
         branchName: display,
-        capturedAt: capturedAt,
+        capturedAt: SubscriptionCycleHelper.cairoTime(takenAt),
       );
-      return _StampedShot(original, capturedAt, stamped, branchName);
+      return _StampedShot(original, takenAt, stamped, branchName);
     } catch (e) {
       debugPrint('TAS-302: photo stamp failed: $e');
       if (mounted) {
         _showErrorSnackBar(AppLocalizations.of(context)!.photoStampFailed);
       }
-      return _StampedShot(original, capturedAt, original, branchName);
+      return _StampedShot(
+        original,
+        takenAt,
+        original,
+        branchName,
+        watermarkFailed: true,
+      );
     }
   }
 
@@ -257,7 +330,7 @@ class _DelegateCameraCaptureScreenState
     for (var i = 0; i < _shots.length; i++) {
       final shot = _shots[i];
       if (shot.branchName == branchName) continue;
-      final updated = await _stamp(shot.original, shot.capturedAt, branchName);
+      final updated = await _stamp(shot.original, shot.takenAt, branchName);
       if (!mounted) return;
       if (i < _shots.length && identical(_shots[i], shot)) _shots[i] = updated;
     }
@@ -310,14 +383,37 @@ class _DelegateCameraCaptureScreenState
                         : l10n.photosUploaded(state.uploadedCount))
                   : (offline ? l10n.photoSavedOffline : l10n.photoUploaded),
             );
+            // TAS-467 (5.4): photos that were not saved stay on screen.
+            final failed = state is PhotoBatchUploadSuccess
+                ? state.failedFiles.map((f) => f.path).toSet()
+                : const <String>{};
             setState(() {
-              _shots.clear();
+              _shots.removeWhere((s) => !failed.contains(s.stamped.path));
               _selectedPhotoIndex = 0;
-              _commentController.clear();
+              if (failed.isEmpty) _commentController.clear();
             });
+            if (failed.isNotEmpty) {
+              _showErrorSnackBar(
+                l10n.photosNotSaved(
+                  failed.length,
+                  (state as PhotoBatchUploadSuccess).problemCode ?? '-',
+                ),
+              );
+            }
             _loadOngoingPermissions();
           } else if (state is PhotoPermissionError) {
-            _showErrorSnackBar(state.message);
+            final problem = state.problem;
+            if (problem != null) {
+              // TAS-467: the delegate's message, nothing retries here.
+              showDelegateMessage(
+                context,
+                problem.problem,
+                args: problem.args,
+                canRetry: false,
+              );
+            } else {
+              _showErrorSnackBar(state.message);
+            }
           }
         },
         builder: (context, state) {
@@ -841,7 +937,14 @@ class _DelegateCameraCaptureScreenState
         branchName: branch.value,
         delegateUID: _chain.uid,
         delegateName: uploaderName,
-        imageFiles: List<File>.from(_capturedPhotos),
+        shots: [
+          for (final s in _shots)
+            PhotoShot(
+              file: s.stamped,
+              capturedAt: s.takenAt,
+              watermarkFailed: s.watermarkFailed,
+            ),
+        ],
         comment: _commentController.text,
         latitude: 0.0,
         longitude: 0.0,
@@ -850,16 +953,29 @@ class _DelegateCameraCaptureScreenState
   }
 }
 
+/// TAS-537: the instant a photo is taken: the calibrated clock as UTC, not
+/// [SubscriptionCycleHelper.cairoTime] (Cairo wall time as a local DateTime,
+/// which is not the real moment when the phone is set to another zone).
+@visibleForTesting
+DateTime photoTakenAtNow() => SubscriptionCycleHelper.currentTime();
+
 /// TAS-302: one captured photo and its stamped copy.
 class _StampedShot {
   final File original;
-  final DateTime capturedAt;
+
+  /// TAS-537: the instant the photo was taken (calibrated clock, UTC). The
+  /// stamp shows it as Cairo time; the upload stores it as-is.
+  final DateTime takenAt;
   final File stamped;
   final String branchName;
+
+  /// TAS-537: stamping failed, [stamped] is the original.
+  final bool watermarkFailed;
   const _StampedShot(
     this.original,
-    this.capturedAt,
+    this.takenAt,
     this.stamped,
-    this.branchName,
-  );
+    this.branchName, {
+    this.watermarkFailed = false,
+  });
 }

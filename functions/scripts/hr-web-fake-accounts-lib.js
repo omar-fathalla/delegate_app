@@ -253,12 +253,13 @@ async function resolveCredentialProject(sources) {
 
 /**
  * @param {string[]} argv
- * @return {{project: string, apply: boolean, cleanup: boolean, rotatePasswords: boolean, dryRun: boolean, resetDeviceBindings: boolean}}
+ * @return {{project: string, apply: boolean, cleanup: boolean, rotatePasswords: boolean, dryRun: boolean,
+ *   resetDeviceBindings: boolean, onlyUids: string[], onlyPhones: string[]}}
  */
 function parseArgs(argv) {
   const out = {
     project: "", apply: false, cleanup: false, rotatePasswords: false, dryRun: false,
-    resetDeviceBindings: false,
+    resetDeviceBindings: false, onlyUids: [], onlyPhones: [],
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -285,6 +286,17 @@ function parseArgs(argv) {
     if (arg.startsWith("--allow-prod")) {
       throw new Error("Refusing --allow-prod: this script never runs on production.");
     }
+    // TAS-531: --only-uid / --only-phone (repeatable) limit
+    // --reset-device-bindings to the delegates a run is about to log in with.
+    const only = [["--only-uid", "onlyUids"], ["--only-phone", "onlyPhones"]]
+      .find(([flag]) => arg === flag || arg.startsWith(`${flag}=`));
+    if (only) {
+      const [flag, key] = only;
+      const value = arg === flag ? argv[++i] : arg.slice(flag.length + 1);
+      if (value == null || value === "" || value.startsWith("--")) throw new Error(`${flag} needs a value.`);
+      out[key].push(value);
+      continue;
+    }
     if (arg === "--project" || arg.startsWith("--project=")) {
       const value = arg === "--project" ? argv[++i] : arg.slice("--project=".length);
       if (value == null || value.startsWith("--")) throw new Error("--project needs a value.");
@@ -298,6 +310,9 @@ function parseArgs(argv) {
   }
   if (out.resetDeviceBindings && (out.cleanup || out.rotatePasswords)) {
     throw new Error("--reset-device-bindings runs on its own (with or without --apply).");
+  }
+  if ((out.onlyUids.length || out.onlyPhones.length) && !out.resetDeviceBindings) {
+    throw new Error("--only-uid / --only-phone are only valid with --reset-device-bindings.");
   }
   if (out.rotatePasswords && (!out.apply || out.cleanup)) {
     throw new Error("--rotate-passwords is only valid with --apply (not with --cleanup).");
@@ -1101,10 +1116,32 @@ const DEVICE_RESET_FIELDS = Object.freeze({
  * Device-binding docs to clear for the fake delegates, so any simulator or
  * emulator can log in as them (delegateLoginV2 binds the first device and then
  * blocks every other one). Only seed-fake-del-* delegates of this seed.
+ * TAS-531: with onlyUids / onlyPhones, only those delegates; any value that
+ * is not one of them throws before anything is written.
  * @param {ReturnType<typeof buildPlan>} plan
+ * @param {{onlyUids?: string[], onlyPhones?: string[]}} [filter]
  * @return {{uid: string, phone: string, deletes: string[], updates: string[]}[]}
  */
-function deviceResetTargets(plan) {
+function deviceResetTargets(plan, filter = {}) {
+  const all = allDeviceResetTargets(plan);
+  const uids = filter.onlyUids || [];
+  const phones = filter.onlyPhones || [];
+  if (!uids.length && !phones.length) return all;
+  for (const uid of uids) {
+    if (!all.some((t) => t.uid === uid)) {
+      throw new Error(`--only-uid ${uid} is not a seed-fake-del-* delegate of this seed.`);
+    }
+  }
+  for (const phone of phones) {
+    if (!all.some((t) => t.phone === phone)) {
+      throw new Error(`--only-phone ${phone} is not a seed-fake-del-* delegate of this seed.`);
+    }
+  }
+  return all.filter((t) => uids.includes(t.uid) || phones.includes(t.phone));
+}
+
+/** @param {ReturnType<typeof buildPlan>} plan */
+function allDeviceResetTargets(plan) {
   const targets = [];
   for (const account of plan.accounts) {
     if (account.role !== "delegate" || !String(account.uid).startsWith("seed-fake-del-")) continue;
@@ -1120,13 +1157,14 @@ function deviceResetTargets(plan) {
 }
 
 /**
- * @param {{plan: ReturnType<typeof buildPlan>, db: {get: Function, set: Function, delete: Function}, apply: boolean}} input
+ * @param {{plan: ReturnType<typeof buildPlan>, db: {get: Function, set: Function, delete: Function}, apply: boolean,
+ *   onlyUids?: string[], onlyPhones?: string[]}} input
  * @return {Promise<{cleared: string[], planned: string[]}>}
  */
-async function resetDeviceBindings({plan, db, apply}) {
+async function resetDeviceBindings({plan, db, apply, onlyUids, onlyPhones}) {
   const cleared = [];
   const planned = [];
-  for (const target of deviceResetTargets(plan)) {
+  for (const target of deviceResetTargets(plan, {onlyUids, onlyPhones})) {
     planned.push(target.uid);
     if (!apply) continue;
     for (const docPath of target.deletes) {

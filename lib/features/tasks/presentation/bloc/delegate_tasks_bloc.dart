@@ -1,3 +1,6 @@
+import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 import 'package:delegate_app/features/tasks/data/datasources/task_completions.dart';
@@ -27,7 +30,11 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
   }) : _completions = completions,
        _selfId = selfId ?? DelegateIdentity.current,
        super(DelegateTasksInitial()) {
-    on<LoadDelegateTasksRequested>(_onLoadTasks);
+    // TAS-499: a newer load (refresh, reload after a save, back from the
+    // details) cancels an older one still running, so an older list or an
+    // older failure never lands over the newer list. Page loads and saves
+    // stay concurrent on purpose (TAS-496 / TAS-498 guard them).
+    on<LoadDelegateTasksRequested>(_onLoadTasks, transformer: restartable());
     on<LoadMoreDelegateTasksRequested>(_onLoadMoreTasks);
     on<StatusFilterChangedDelegate>(_onStatusFilterChanged);
     on<UpdateTaskStatusRequested>(_onUpdateStatus);
@@ -98,6 +105,21 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       (_) async => null,
       (tasks) => _withMine(event.organizationId, tasks),
     );
+    // TAS-496: the handlers run concurrently. Build on the list as it is
+    // now (a save may have changed a task meanwhile), and drop this page
+    // (or its failure) if a refresh or a filter change replaced the list
+    // while it loaded. TAS-498: also when the list now ends at another
+    // cursor (a refresh, then a newer page load started): this page belongs
+    // after the old end. A refresh that ends at the same cursor keeps this
+    // page on purpose: it was fetched after that same cursor, so nothing is
+    // repeated, and the newer load is then dropped by this same check.
+    final now = state;
+    if (now is! DelegateTasksLoaded ||
+        !now.isLoadingMore ||
+        now.lastDoc != currentState.lastDoc ||
+        now.statusFilter != currentState.statusFilter) {
+      return;
+    }
     result.fold(
       (failure) => emit(
         DelegateTasksError(
@@ -106,11 +128,9 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
         ),
       ),
       (newTasks) => emit(
-        currentState.copyWith(
-          tasks: List.of(currentState.tasks)..addAll(shownMore ?? newTasks),
-          lastDoc: newTasks.isNotEmpty
-              ? newTasks.last.uid
-              : currentState.lastDoc,
+        now.copyWith(
+          tasks: List.of(now.tasks)..addAll(shownMore ?? newTasks),
+          lastDoc: newTasks.isNotEmpty ? newTasks.last.uid : now.lastDoc,
           hasReachedMax: newTasks.length < 20,
           isLoadingMore: false,
         ),
@@ -137,18 +157,22 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
     UpdateTaskStatusRequested event,
     Emitter<DelegateTasksState> emit,
   ) async {
-    // TAS-368: a shared task is marked for this delegate only.
+    // TAS-368: a shared task is marked for this delegate only. The event
+    // carries the task (TAS-467 review), so this holds whatever the state.
     final current = state;
-    final shared = current is DelegateTasksLoaded
-        ? current.tasks.where((t) => t.uid == event.taskId && TaskCompletions.isShared(t.assignedTo))
-        : const <TaskEntity>[];
-    if (shared.isNotEmpty) {
-      final error = await _saveMine(event.organizationId, shared.first, event.newStatus, event.notes);
-      if (error != null) {
-        emit(DelegateTasksError(
-          message: error,
-          statusFilter: (current as DelegateTasksLoaded).statusFilter,
-        ));
+    final fromList = current is DelegateTasksLoaded
+        ? current.tasks.where((t) => t.uid == event.taskId).firstOrNull
+        : null;
+    final task = event.task ?? fromList;
+    if (task != null && TaskCompletions.isShared(task.assignedTo)) {
+      final saveFailure = await _saveMine(
+        event.organizationId,
+        task,
+        event.newStatus,
+        event.notes,
+      );
+      if (saveFailure != null) {
+        _saveFailed(emit, saveFailure, current);
         return;
       }
       emit(TaskStatusUpdateSuccess(newStatus: event.newStatus));
@@ -163,58 +187,44 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       notes: event.notes,
     );
 
-    result.fold(
-      (failure) => emit(
-        DelegateTasksError(
-          message: failure.message,
-          statusFilter: (state is DelegateTasksLoaded)
-              ? (state as DelegateTasksLoaded).statusFilter
-              : (state is DelegateTasksLoading)
-              ? (state as DelegateTasksLoading).statusFilter
-              : null,
-        ),
-      ),
-      (_) {
-        // Emit success and potentially reload
-        emit(TaskStatusUpdateSuccess(newStatus: event.newStatus));
-        // Auto-reload to show the updated status
-        if (state is DelegateTasksLoaded || state is TaskStatusUpdateSuccess) {
-          // We might need to store the last event params or keep them in the state
-          // For now, let's assume the UI will trigger a reload on success if it needs to,
-          // or we could have kept the original Loaded state.
-        }
-      },
-    );
+    result.fold((failure) => _saveFailed(emit, failure, current), (_) {
+      // Emit success and potentially reload
+      emit(TaskStatusUpdateSuccess(newStatus: event.newStatus));
+      // Auto-reload to show the updated status
+      if (state is DelegateTasksLoaded || state is TaskStatusUpdateSuccess) {
+        // We might need to store the last event params or keep them in the state
+        // For now, let's assume the UI will trigger a reload on success if it needs to,
+        // or we could have kept the original Loaded state.
+      }
+    });
   }
 
   Future<void> _onUpdateTask(
     UpdateTaskRequestedDelegate event,
     Emitter<DelegateTasksState> emit,
   ) async {
+    final before = state;
     if (TaskCompletions.isShared(event.task.assignedTo)) {
       // TAS-368: never the shared doc; this delegate's own progress only.
-      final error = await _saveMine(
+      final saveFailure = await _saveMine(
         event.organizationId,
         event.task,
         event.task.status,
         event.task.notes,
       );
-      if (error != null) {
-        emit(DelegateTasksError(
-          message: error,
-          statusFilter: (state is DelegateTasksLoaded)
-              ? (state as DelegateTasksLoaded).statusFilter
-              : null,
-        ));
+      if (saveFailure != null) {
+        _saveFailed(emit, saveFailure, before);
         return;
       }
       if (state is DelegateTasksLoaded) {
         final currentState = state as DelegateTasksLoaded;
-        emit(currentState.copyWith(
-          tasks: currentState.tasks
-              .map((t) => t.uid == event.task.uid ? event.task : t)
-              .toList(),
-        ));
+        emit(
+          currentState.copyWith(
+            tasks: currentState.tasks
+                .map((t) => t.uid == event.task.uid ? event.task : t)
+                .toList(),
+          ),
+        );
       } else {
         // TAS-411: the details screen has its own bloc (no list loaded);
         // it waits for this before saying the task was saved.
@@ -224,29 +234,50 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
     }
     final result = await updateTask(event.organizationId, event.task);
 
-    result.fold(
-      (failure) => emit(
-        DelegateTasksError(
-          message: failure.message,
-          statusFilter: (state is DelegateTasksLoaded)
-              ? (state as DelegateTasksLoaded).statusFilter
-              : (state is DelegateTasksLoading)
-              ? (state as DelegateTasksLoading).statusFilter
-              : null,
-        ),
+    result.fold((failure) => _saveFailed(emit, failure, before), (_) {
+      if (state is DelegateTasksLoaded) {
+        final currentState = state as DelegateTasksLoaded;
+        final updatedTasks = currentState.tasks.map((t) {
+          return t.uid == event.task.uid ? event.task : t;
+        }).toList();
+        emit(currentState.copyWith(tasks: updatedTasks));
+      } else {
+        emit(TaskStatusUpdateSuccess(newStatus: event.task.status));
+      }
+    });
+  }
+
+  /// A failed save: the error (the screen shows its message and keeps the
+  /// list), then the list, so the counter, paging and the shared-task check
+  /// keep working (TAS-467 review). TAS-496: the list as it is now, not the
+  /// one from before the save started:
+  /// - now a list: that list (a page may have loaded meanwhile);
+  /// - now loading (a refresh): nothing, the load brings its own state;
+  /// - now a success or another failed save: the list from before (it can be
+  ///   stale for a moment: the screen reloads the list on every success,
+  ///   so keep that reload, TAS-498);
+  /// - anything else (a failed load): left as it is.
+  void _saveFailed(
+    Emitter<DelegateTasksState> emit,
+    Failure failure,
+    DelegateTasksState before,
+  ) {
+    final now = state;
+    emit(
+      DelegateTasksError(
+        message: failure.message,
+        problem: failure is DelegateProblemFailure ? failure : null,
+        fromSave: true,
+        statusFilter: now.statusFilter ?? before.statusFilter,
       ),
-      (_) {
-        if (state is DelegateTasksLoaded) {
-          final currentState = state as DelegateTasksLoaded;
-          final updatedTasks = currentState.tasks.map((t) {
-            return t.uid == event.task.uid ? event.task : t;
-          }).toList();
-          emit(currentState.copyWith(tasks: updatedTasks));
-        } else {
-          emit(TaskStatusUpdateSuccess(newStatus: event.task.status));
-        }
-      },
     );
+    if (now is DelegateTasksLoaded) {
+      emit(now);
+    } else if (before is DelegateTasksLoaded &&
+        (now is TaskStatusUpdateSuccess ||
+            (now is DelegateTasksError && now.fromSave))) {
+      emit(before);
+    }
   }
 
   TaskCompletions get _comp =>
@@ -255,7 +286,8 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
   /// Shared tasks shown with this delegate's own progress (TAS-368).
   Future<List<TaskEntity>> _withMine(String org, List<TaskEntity> tasks) async {
     final self = _selfId();
-    if (self == null || !tasks.any((t) => TaskCompletions.isShared(t.assignedTo))) {
+    if (self == null ||
+        !tasks.any((t) => TaskCompletions.isShared(t.assignedTo))) {
       return tasks;
     }
     return _comp.overlayMine(organizationId: org, selfId: self, tasks: tasks);
@@ -263,9 +295,16 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
 
   /// Saves the delegate's progress on a shared task to its own completion
   /// doc. Returns an error message, or null on success.
-  Future<String?> _saveMine(String org, TaskEntity task, TaskStatus status, String? notes) async {
+  /// TAS-368 shared task, this delegate's own progress. TAS-467: returns a
+  /// Failure (network → the delegate message, other codes → a number).
+  Future<Failure?> _saveMine(
+    String org,
+    TaskEntity task,
+    TaskStatus status,
+    String? notes,
+  ) async {
     final self = _selfId();
-    if (self == null) return 'سجّل دخول تاني وجرّب.';
+    if (self == null) return const ServerFailure('سجّل دخول تاني وجرّب.');
     try {
       await _comp.save(
         organizationId: org,
@@ -275,12 +314,15 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
         notes: notes,
       );
       return null;
-    } on FirebaseException catch (e) {
-      return e.code == 'permission-denied' && task.proofRequired
-          ? 'محتاج صورة: المهمة دي لازم صورة تثبت إنك عملتها.'
-          : 'تعذّر حفظ حالة المهمة. حاول تاني.';
-    } catch (_) {
-      return 'تعذّر حفظ حالة المهمة. حاول تاني.';
+    } on FirebaseException catch (e, st) {
+      if (e.code == 'permission-denied' && task.proofRequired) {
+        return const ServerFailure(
+          'محتاج صورة: المهمة دي لازم صورة تثبت إنك عملتها.',
+        );
+      }
+      return taskWriteFailure(e, st, 'saveSharedTask');
+    } catch (e, st) {
+      return taskWriteFailure(e, st, 'saveSharedTask');
     }
   }
 }

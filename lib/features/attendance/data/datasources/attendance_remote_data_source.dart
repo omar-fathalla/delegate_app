@@ -22,6 +22,7 @@ import 'package:delegate_app/core/models/pagination_response.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/features/attendance/data/models/attendance_model.dart';
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
@@ -151,6 +152,61 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     String organizationId,
   ) => firestore.collection(kAttendanceCollection);
 
+  /// The signed-in account's scope, cached per Auth uid (TAS-689).
+  String? _viewerScopeUid;
+  AttendanceViewerScope? _viewerScopeCache;
+
+  /// Which filter the history queries for [userId] need so the rules can
+  /// prove them (TAS-689). The delegate reading their own history (own uid
+  /// or delegate claims) keeps the old query. Any other reader without a
+  /// staff `users/{uid}` doc with a role is [AttendanceViewerScope.denied]:
+  /// the rules would refuse its query anyway, and the screen must say so.
+  Future<AttendanceViewerScope> _viewerScope(String userId) async {
+    final user = auth?.currentUser;
+    if (user == null || user.uid == userId) return AttendanceViewerScope.self;
+
+    // TAS-689 review: a failed token read (offline, token refresh) is a
+    // network problem the person can retry, not «no permission».
+    final Map<String, dynamic> claims;
+    try {
+      claims = (await user.getIdTokenResult()).claims ?? const {};
+    } catch (e) {
+      debugPrint('TAS-689 viewer claims read failed: $e');
+      throw const NetworkFailure(kAttendanceViewerClaimsFailedMessage);
+    }
+    if (claims['role'] == 'delegate' ||
+        claims['delegateId'] == userId ||
+        (claims['delegateIds'] is List &&
+            (claims['delegateIds'] as List).contains(userId))) {
+      return AttendanceViewerScope.self;
+    }
+
+    if (_viewerScopeUid == user.uid && _viewerScopeCache != null) {
+      return _viewerScopeCache!;
+    }
+    final doc = await firestore.collection('users').doc(user.uid).get();
+    final data = doc.data();
+    final role = (data?['role'] as String?)?.trim() ?? '';
+    if (data == null || role.isEmpty || role == 'delegate') {
+      return AttendanceViewerScope.denied;
+    }
+    String pick(String field, String claim) {
+      final v = data[field];
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+      final c = claims[claim];
+      return c is String ? c.trim() : '';
+    }
+
+    final scope = resolveAttendanceViewerScope(
+      role: role,
+      companyUID: pick('companyUID', 'companyId'),
+      organizationUID: pick('organizationUID', 'orgId'),
+    );
+    _viewerScopeUid = user.uid;
+    _viewerScopeCache = scope;
+    return scope;
+  }
+
   @override
   Future<AttendanceModel> checkIn(
     String userId,
@@ -183,7 +239,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         ).timeout(const Duration(seconds: 8));
       } catch (e) {
         debugPrint('Active check-in verification failed: $e');
-        throw const ServerFailure(kCheckInOfflineMessage);
+        throw const AttendanceOfflineFailure(kCheckInOfflineMessage);
       }
 
       if (existingActive != null) {
@@ -395,7 +451,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
             .timeout(const Duration(seconds: 8));
       } catch (e) {
         debugPrint('Check-out server read failed: $e');
-        throw const ServerFailure(kCheckOutOfflineMessage);
+        throw const AttendanceOfflineFailure(kCheckOutOfflineMessage);
       }
 
       if (!lastCheckInSnapshot.exists) {
@@ -542,11 +598,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       // TAS-451 review (Codex 2): the check-out is already saved here, so
       // an old log with a missing field must not turn into «attendance
       // failed». Read what is there; fall back for the rest.
-      final checkInLocation = lastData['location'];
-      double coord(String key, double fallback) {
-        final v = checkInLocation is Map ? checkInLocation[key] : null;
-        return v is num ? v.toDouble() : fallback;
-      }
+      double coord(String key, double fallback) =>
+          checkInCoord(lastData, key) ?? fallback;
       final checkInStamp = lastData['timestamp'];
       return AttendanceModel(
         id: attendanceId,
@@ -636,7 +689,17 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   }) async {
     // TAS-362: start date of the «forgotten session = zero» rule.
     await MissingCheckOutRule.ensureLoaded(firestore);
+    // TAS-689: a staff member viewing a delegate needs the company/chain
+    // filter the rules check, and must see a failure, not an empty list.
+    AttendanceViewerScope scope = AttendanceViewerScope.self;
+    // Someone other than the signed-in account's own uid; if the scope
+    // lookup itself fails (users read, network) the failure must surface too.
+    final user = auth?.currentUser;
+    final otherViewer = user != null && user.uid != userId;
+    var scopeResolved = false;
     try {
+      scope = await _viewerScope(userId);
+      scopeResolved = true;
       final queryList = await _resolveHistoryIdentifiers(
         userId,
         nationalityID: nationalityID,
@@ -644,7 +707,19 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       );
       final cleanOrgId = organizationId.trim();
 
-      Query<Map<String, dynamic>> query = _attendanceCollection(organizationId);
+      // The org filter below already scopes a chain viewer to its chain.
+      final sameOrg =
+          scope.kind == AttendanceViewerScopeKind.organization &&
+          cleanOrgId.isNotEmpty;
+      if (sameOrg && scope.value != cleanOrgId) {
+        return PaginationResponse(items: [], lastDoc: null, hasReachedMax: true);
+      }
+      Query<Map<String, dynamic>> scoped(Query<Map<String, dynamic>> q) =>
+          sameOrg ? q : scope.apply(q);
+
+      Query<Map<String, dynamic>> query = scoped(
+        _attendanceCollection(organizationId),
+      );
 
       if (cleanOrgId.isNotEmpty) {
         query = query.where('organizationId', isEqualTo: cleanOrgId);
@@ -669,8 +744,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         debugPrint(
           'Query with organizationId fallback to in-memory filter: $err',
         );
+        // TAS-689: the fallback keeps the viewer's scope (a chain viewer
+        // keeps its chain filter even when [organizationId] is dropped).
         Query<Map<String, dynamic>> fallbackQuery =
-            _attendanceCollection(organizationId)
+            scope.apply(_attendanceCollection(organizationId))
                 .where('delegateId', whereIn: queryList)
                 .orderBy('timestamp', descending: true)
                 .limit(limit * 2);
@@ -704,6 +781,9 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       );
     } catch (e, stack) {
       debugPrint('Error in getHistoryPaginated: $e\n$stack');
+      // TAS-689: a staff viewer gets the failure (error + retry on screen);
+      // the delegate's own history keeps the old empty result.
+      if (scope.isStaffViewer || (otherViewer && !scopeResolved)) rethrow;
       return PaginationResponse(items: [], lastDoc: null, hasReachedMax: true);
     }
   }
@@ -729,6 +809,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   }) async {
     // TAS-362: start date of the «forgotten session = zero» rule.
     await MissingCheckOutRule.ensureLoaded(firestore);
+    // TAS-689: company/chain filter for a staff viewer (rules-provable).
+    final scope = await _viewerScope(userId);
     final queryList = await _resolveHistoryIdentifiers(
       userId,
       nationalityID: nationalityID,
@@ -744,7 +826,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     DocumentSnapshot? cursor;
     const pageSize = 300;
     while (true) {
-      Query<Map<String, dynamic>> query = _attendanceCollection('')
+      Query<Map<String, dynamic>> query = scope
+          .apply(_attendanceCollection(''))
           .where('delegateId', whereIn: queryList)
           .where(
             'timestamp',
@@ -1103,8 +1186,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       organizationId: organizationId,
       checkInTime: inStamp is Timestamp ? inStamp.toDate() : checkOutTime,
       checkOutTime: checkOutTime,
-      latitude: (data['location']?['latitude'] as num?)?.toDouble() ?? 0.0,
-      longitude: (data['location']?['longitude'] as num?)?.toDouble() ?? 0.0,
+      // TAS-467: the same safe read as the normal path (a GeoPoint or any
+      // other shape must not throw after the check-out landed).
+      latitude: checkInCoord(data, 'latitude') ?? 0.0,
+      longitude: checkInCoord(data, 'longitude') ?? 0.0,
       branchName: data['branchName'],
       branchId: data['branchId'] as String?,
       branchOrganizationUID:
@@ -1689,4 +1774,14 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       );
     }
   }
+}
+
+/// A check-in log's `location.latitude` / `.longitude`, or null when the
+/// field is missing or not a map of numbers (old logs, TAS-451 / TAS-467).
+@visibleForTesting
+double? checkInCoord(Map<String, dynamic> log, String key) {
+  final location = log['location'];
+  if (location is! Map) return null;
+  final v = location[key];
+  return v is num ? v.toDouble() : null;
 }

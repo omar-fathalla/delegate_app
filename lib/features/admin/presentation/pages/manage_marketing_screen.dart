@@ -10,6 +10,7 @@ import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employ
 import 'package:delegate_app/features/admin/presentation/bloc/manage_marketing_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/admin_header.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class ManageMarketingScreen extends StatelessWidget {
   /// TAS-73: whose users to list (empty for global staff).
   final MarketingEmployeesScope scope;
@@ -180,12 +181,7 @@ class _ManageMarketingViewState extends State<_ManageMarketingView> {
       body: BlocConsumer<ManageMarketingBloc, ManageMarketingState>(
         listener: (context, state) {
           if (state is ManageMarketingError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: colorScheme.error,
-              ),
-            );
+            showTashilSnackBar(context, state.message);
           }
         },
         builder: (context, state) {
@@ -1189,24 +1185,9 @@ class _EmployeeCard extends StatelessWidget {
                         suspend: !isSuspended,
                       ),
                     );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          isSuspended
+                    showTashilSnackBar(context, isSuspended
                               ? l10n.employeeActivated
-                              : l10n.employeeSuspended,
-                          style: TextStyle(
-                            color: isSuspended
-                                ? colorScheme.onPrimaryContainer
-                                : colorScheme.onTertiaryContainer,
-                          ),
-                        ),
-                        backgroundColor: isSuspended
-                            ? colorScheme.primaryContainer
-                            : colorScheme.tertiaryContainer,
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
+                              : l10n.employeeSuspended);
                   },
                 ),
                 IconButton(
@@ -1340,12 +1321,7 @@ class _EmployeeCard extends StatelessWidget {
                     ),
                   ),
                 );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n.employeeUpdated),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, l10n.employeeUpdated);
               },
               child: Text(l10n.saveChanges),
             ),
@@ -1388,12 +1364,7 @@ class _EmployeeCard extends StatelessWidget {
                     employeeId: employee.uid,
                   ),
                 );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n.employeeDeleted),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                showTashilSnackBar(context, l10n.employeeDeleted);
               },
               child: Text(l10n.deleteMarketingEmployee),
             ),

@@ -76,6 +76,11 @@ class OrganizationSelected extends AuthEvent {
   List<Object> get props => [delegate, rememberMe];
 }
 
+/// TAS-583: Firebase Auth lost its user while the app was signed in.
+class SessionLostDetected extends AuthEvent {
+  const SessionLostDetected();
+}
+
 class HeldSessionDetected extends AuthEvent {
   const HeldSessionDetected({this.message, this.messageKind});
 

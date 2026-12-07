@@ -1,4 +1,4 @@
-import 'package:firebase_core/firebase_core.dart' show FirebaseException;
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
@@ -53,21 +53,8 @@ class TaskRepositoryImpl implements TaskRepository {
     } on ServerException catch (e, st) {
       // TAS-451: no raw or English error text (10.2).
       return Left(unexpectedServerFailure(e, st, 'tasks'));
-    } on FirebaseException catch (e, st) {
-      // TAS-451 (6.3): «check the internet» only for network codes; any
-      // other code (permission-denied…) goes to Crashlytics with a number.
-      if (const {
-        'unavailable',
-        'network-request-failed',
-        'deadline-exceeded',
-      }.contains(e.code)) {
-        return const Left(
-          ServerFailure('التحديث ماتسجلش. اتأكد من النت وجرّب تاني'),
-        );
-      }
-      return Left(unexpectedServerFailure(e, st, 'updateTaskStatus'));
     } catch (e, st) {
-      return Left(unexpectedServerFailure(e, st, 'updateTaskStatus'));
+      return Left(taskWriteFailure(e, st, 'updateTaskStatus'));
     }
   }
 
@@ -141,7 +128,8 @@ class TaskRepositoryImpl implements TaskRepository {
       );
       return const Right(null);
     } catch (e, st) {
-      return Left(unexpectedServerFailure(e, st, 'updateTask'));
+      // TAS-467 review: the same split as updateTaskStatus.
+      return Left(taskWriteFailure(e, st, 'updateTask'));
     }
   }
 

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1438,8 +1439,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String logoutFailed(Object error) {
-    return 'Couldn\'t log out: $error';
+  String logoutFailed(String code) {
+    return 'Couldn\'t log out. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2013,16 +2014,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profilePhotoUpdated => 'Profile photo updated';
 
   @override
-  String photoUploadFailed(Object error) {
-    return 'Couldn\'t upload the photo: $error';
+  String photoUploadFailed(String code) {
+    return 'Couldn\'t upload the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
   String get profilePhotoDeleted => 'Profile photo deleted';
 
   @override
-  String photoDeleteFailed(Object error) {
-    return 'Couldn\'t remove the photo: $error';
+  String photoDeleteFailed(String code) {
+    return 'Couldn\'t remove the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2264,6 +2265,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationDeleted => 'Notification deleted';
 
   @override
+  String get notificationDeleteFailed =>
+      'Couldn\'t delete the notification. Try again.';
+
+  @override
+  String get allNotificationsDeleteFailed =>
+      'Couldn\'t delete the notifications. Try again.';
+
+  @override
   String get systemAdministration => 'System administration';
 
   @override
@@ -2276,6 +2285,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get viewTask => 'View task';
+
+  @override
+  String get viewPhotoRequest => 'View request';
+
+  @override
+  String get photoRequestNotLoaded =>
+      'Could not load the request now. Pick it from the list.';
+
+  @override
+  String get photoRequestNotOpen =>
+      'This request cannot be opened for photos now.';
 
   @override
   String get updateAppNow => 'Update now';
@@ -2300,8 +2320,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskDeleted => 'Task deleted';
 
   @override
-  String taskDeleteFailed(Object error) {
-    return 'Couldn\'t delete the task: $error';
+  String taskDeleteFailed(String code) {
+    return 'Couldn\'t delete the task. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2436,8 +2456,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow photo access in your phone settings.';
 
   @override
-  String photoSaveFailed(Object error) {
-    return 'Couldn\'t save the photo: $error';
+  String photoSaveFailed(String code) {
+    return 'Couldn\'t save the photo. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2462,8 +2482,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delegateCommentField => 'Delegate\'s comment';
 
   @override
-  String cameraOpenFailed(Object error) {
-    return 'Couldn\'t open the camera: $error';
+  String cameraOpenFailed(String code) {
+    return 'Couldn\'t open the camera. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2800,8 +2820,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String cancelRequestFailed(Object error) {
-    return 'Couldn\'t cancel the request: $error';
+  String cancelRequestFailed(String code) {
+    return 'Couldn\'t cancel the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -2876,8 +2896,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your request was sent to your supervisor and is pending review.';
 
   @override
-  String sendRequestFailed(Object error) {
-    return 'Couldn\'t send the request: $error';
+  String sendRequestFailed(String code) {
+    return 'Couldn\'t send the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -3284,6 +3304,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Security alert: this account is bound to another device';
 
   @override
+  String deviceLockSupervisorName(String name) {
+    return 'Supervisor: $name';
+  }
+
+  @override
+  String deviceLockSupervisorPhone(String phone) {
+    return 'Phone: $phone';
+  }
+
+  @override
+  String deviceLockWaitingHours(int hours) {
+    return 'The request has waited $hours hours';
+  }
+
+  @override
+  String get deviceLockCallSupervisor => 'Call the supervisor';
+
+  @override
+  String get deviceLockCallSupport => 'Call technical support';
+
+  @override
   String get deviceLockPendingUnbindButton => 'Unbind request pending review';
 
   @override
@@ -3300,8 +3341,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not identify the delegate to send the request';
 
   @override
-  String deviceLockSendError(String error) {
-    return 'Could not send the request: $error';
+  String deviceLockSendError(String code) {
+    return 'Could not send the request. If it keeps happening, call support and give them the number $code';
   }
 
   @override
@@ -3681,6 +3722,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delegateMsgActionOk => 'OK';
 
   @override
+  String get delegateMsgPhotoUploadFailedTitle => 'Photos not saved';
+
+  @override
+  String delegateMsgPhotoUploadFailedBody(String code) {
+    return 'We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
+  }
+
+  @override
+  String photosNotSaved(int count, String code) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos were not saved',
+      one: '1 photo was not saved',
+    );
+    return '$_temp0 and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number $code';
+  }
+
+  @override
   String get delegateMsgLocationOffTitle => 'Location is off';
 
   @override
@@ -3742,6 +3802,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get delegateMsgOfflineBranchUnknownTitle =>
+      'Branch location not on this phone';
+
+  @override
+  String get delegateMsgOfflineBranchUnknownBody =>
+      'There is no network, and this branch’s location is not saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you';
+
+  @override
+  String get delegateMsgOfflineOpenSessionTitle => 'A saved check-in is open';
+
+  @override
+  String get delegateMsgOfflineOpenSessionBody =>
+      'A check-in saved on the phone is still open. Check out first; both will be sent when the network is back';
+
+  @override
   String get delegateMsgAttendanceFailedTitle => 'Attendance was not saved';
 
   @override
@@ -3772,4 +3847,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delegateMsgActionOpenSettings => 'Open settings';
+
+  @override
+  String get staffContactPhoneTaken =>
+      'This number is registered to another account.';
+
+  @override
+  String get staffContactBadPhone => 'Enter a valid Egyptian mobile number.';
+
+  @override
+  String get staffContactStaffOnly => 'Only staff can change the number here.';
+
+  @override
+  String get staffContactNoConnection =>
+      'No connection to the server, try again.';
+
+  @override
+  String get staffContactUpdateFailed =>
+      'Something went wrong while updating, try again.';
+
+  @override
+  String get staffEmailLinkSentIfFree =>
+      'If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.';
+
+  @override
+  String get staffSignInAgain =>
+      'For your account\'s safety, sign out, sign in again, then try again.';
+
+  @override
+  String get staffEmailTooManyRequests =>
+      'Too many attempts. Wait a little and try again.';
+
+  @override
+  String get staffEmailAlreadyInUse => 'This email is used by another account.';
+
+  @override
+  String get staffContactRateLimited =>
+      'Too many attempts. Try again in an hour.';
+
+  @override
+  String get changePasswordWrongCurrent => 'The current password is wrong.';
+
+  @override
+  String get changePasswordTooMany =>
+      'Too many wrong attempts. Wait a little and try again.';
+
+  @override
+  String get changePasswordSignInAgain =>
+      'For your account\'s safety, sign out, sign in again, then try again.';
+
+  @override
+  String get changePasswordNoEmail =>
+      'This account has no email, so its password cannot be changed here. Contact support.';
+
+  @override
+  String get changePasswordMfaUnsupported =>
+      'Two-step verification on this account uses a method the app does not support. Contact support.';
 }

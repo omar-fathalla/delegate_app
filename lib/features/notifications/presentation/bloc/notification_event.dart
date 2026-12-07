@@ -133,3 +133,14 @@ class DeleteAllNotificationsRequested extends NotificationEvent {
 }
 
 
+
+/// TAS-661: the screen showed [NotificationLoaded.deleteResult] with this
+/// id; the bloc clears it so it is not shown again.
+class NotificationDeleteResultShown extends NotificationEvent {
+  final int resultId;
+
+  const NotificationDeleteResultShown(this.resultId);
+
+  @override
+  List<Object?> get props => [resultId];
+}

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -10,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
+import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
+    show newCapturedPhotoId, kPhotoOnlineClaim;
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/models/photo_permission_model.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
@@ -30,6 +35,11 @@ import 'package:delegate_app/features/photo_permission/domain/usecases/update_ph
 
 part 'photo_permission_event.dart';
 part 'photo_permission_state.dart';
+
+/// TAS-629: the camera waits this long for one photo's online upload, then
+/// says it is saved and will upload later (the try keeps running).
+const Duration kPhotoOnlineTryTimeout = Duration(seconds: 20);
+
 
 class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionState> {
   static final Map<String, List<PhotoPermission>> _permissionsCache = {};
@@ -133,6 +143,12 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
   final UpdatePhotoPermissionBranches updatePhotoPermissionBranches;
   final UpdatePhotoPermissionDates updatePhotoPermissionDates;
 
+  /// TAS-554: makes the fixed id of each photo (uuid v4); tests pass their own.
+  final String Function() _newPhotoId;
+
+  /// TAS-629: how long the screen waits for one photo's online try.
+  final Duration _onlineTryTimeout;
+
   PhotoPermissionBloc({
     required this.requestPhotoPermission,
     required this.approvePhotoPermission,
@@ -147,13 +163,16 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     required this.deletePhotoPermission,
     required this.updatePhotoPermissionBranches,
     required this.updatePhotoPermissionDates,
-  }) : super(PhotoPermissionInitial()) {
+    String Function()? newPhotoId,
+    Duration onlineTryTimeout = kPhotoOnlineTryTimeout,
+  })  : _newPhotoId = newPhotoId ?? newCapturedPhotoId,
+        _onlineTryTimeout = onlineTryTimeout,
+        super(PhotoPermissionInitial()) {
     on<RequestPermissionRequested>(_onRequestPermission);
     on<LoadPermissionsRequested>(_onLoadPermissions);
     on<LoadOngoingPermissionsRequested>(_onLoadOngoingPermissions);
     on<ApprovePermissionRequested>(_onApprovePermission);
     on<TogglePermissionRequested>(_onTogglePermission);
-    on<UploadPhotoRequested>(_onUploadPhoto);
     on<UploadBatchPhotosRequested>(_onUploadBatchPhotos);
     on<LoadCapturedPhotosRequested>(_onLoadCapturedPhotos);
     on<LoadDelegateCapturedPhotosRequested>(_onLoadDelegateCapturedPhotos);
@@ -516,119 +535,16 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     );
   }
 
-  Future<void> _onUploadPhoto(
-    UploadPhotoRequested event,
-    Emitter<PhotoPermissionState> emit,
-  ) async {
-    emit(PhotoPermissionUploadInProgress());
-
-    // 1. Check if device is connected to the internet -> Direct Upload to Cloud
-    bool isConnected = false;
-    try {
-      final connectivityResults = await Connectivity().checkConnectivity();
-      isConnected = connectivityResults.any((r) =>
-          r == ConnectivityResult.mobile ||
-          r == ConnectivityResult.wifi ||
-          r == ConnectivityResult.ethernet);
-    } catch (_) {
-      isConnected = true; // Attempt upload if check fails
-    }
-
-    if (isConnected) {
-      try {
-        final result = await uploadCapturedPhoto(
-          UploadCapturedPhotoParams(
-            organizationUID: event.organizationUID,
-            companyUID: event.companyUID,
-            companyName: event.companyName,
-            companyCode: event.companyCode,
-            permissionId: event.permissionId,
-            branchId: event.branchId,
-            branchName: event.branchName,
-            delegateUID: event.delegateUID,
-            delegateName: event.delegateName,
-            imageFile: event.imageFile,
-            comment: event.comment,
-            latitude: event.latitude,
-            longitude: event.longitude,
-          ),
-        );
-
-        if (result.isRight()) {
-          final uploadedPhoto = result.getOrElse(() => throw Exception());
-          emit(PhotoUploadSuccess(photo: uploadedPhoto, isOffline: false));
-          return;
-        }
-      } catch (_) {
-        // Fall through to offline persistent fallback if network upload fails
-      }
-    }
-
-    // 2. Offline Fallback: Save image to persistent App Documents Directory and SQLite queue
-    try {
-      final offlineDataSource = GetIt.I<PhotoOfflineDataSource>();
-      final persistentImagePath =
-          await offlineDataSource.saveImageToPersistentDirectory(event.imageFile);
-
-      await offlineDataSource.savePendingPhoto({
-        'organizationUID': event.organizationUID,
-        'companyUID': event.companyUID,
-        'companyName': event.companyName,
-        'companyCode': event.companyCode,
-        'permissionId': event.permissionId,
-        'branchId': event.branchId,
-        'branchName': event.branchName,
-        'delegateUID': event.delegateUID,
-        'delegateName': event.delegateName,
-        'imagePath': persistentImagePath,
-        'comment': event.comment,
-        'latitude': event.latitude,
-        'longitude': event.longitude,
-        'timestamp': DateTime.now().millisecondsSinceEpoch,
-      });
-
-      final offlinePhoto = CapturedPhotoModel(
-        uid: 'pending_${DateTime.now().millisecondsSinceEpoch}',
-        permissionId: event.permissionId,
-        organizationUID: event.organizationUID,
-        companyUID: event.companyUID,
-        companyName: event.companyName,
-        companyCode: event.companyCode,
-        branchId: event.branchId,
-        branchName: event.branchName,
-        delegateUID: event.delegateUID,
-        delegateName: event.delegateName,
-        photoUrl: persistentImagePath,
-        comment: event.comment,
-        latitude: event.latitude,
-        longitude: event.longitude,
-        capturedAt: DateTime.now(),
-      );
-
-      emit(PhotoUploadSuccess(photo: offlinePhoto, isOffline: true));
-
-      // Trigger background sync service when connection is restored
-      GetIt.I<SyncManager>().syncPendingPhotos();
-    } catch (e, st) {
-      // TAS-451: no raw error text (10.2).
-      emit(
-        PhotoPermissionError(
-          message: unexpectedProblemText(e, st, 'savePhotoOffline'),
-        ),
-      );
-    }
-  }
-
   Future<void> _onUploadBatchPhotos(
     UploadBatchPhotosRequested event,
     Emitter<PhotoPermissionState> emit,
   ) async {
-    if (event.imageFiles.isEmpty) {
+    if (event.shots.isEmpty) {
       emit(const PhotoPermissionError(message: 'يرجى التقاط صورة واحدة على الأقل قبل الحفظ.'));
       return;
     }
 
-    final total = event.imageFiles.length;
+    final total = event.shots.length;
     emit(PhotoBatchUploadInProgress(current: 0, total: total));
 
     bool isConnected = false;
@@ -644,77 +560,124 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
 
     int processedCount = 0;
     int offlineCount = 0;
+    // TAS-467 (5.4): photos neither uploaded nor saved on the phone.
+    final failedFiles = <File>[];
+    // The last problem number, for the delegate to give support.
+    String? lastProblemCode;
 
+    bool onlineTimedOut = false;
     for (int i = 0; i < total; i++) {
-      final file = event.imageFiles[i];
+      final shot = event.shots[i];
+      final file = shot.file;
+      // TAS-554: one fixed id per photo, made before the first try and kept
+      // in the queue row, so the online try and the queue never make two
+      // files or two docs for the same photo.
+      final photoId = _newPhotoId();
       emit(PhotoBatchUploadInProgress(current: i + 1, total: total));
 
+      final params = UploadCapturedPhotoParams(
+        organizationUID: event.organizationUID,
+        companyUID: event.companyUID,
+        companyName: event.companyName,
+        companyCode: event.companyCode,
+        permissionId: event.permissionId,
+        branchId: event.branchId,
+        branchName: event.branchName,
+        delegateUID: event.delegateUID,
+        delegateName: event.delegateName,
+        imageFile: file,
+        comment: event.comment,
+        latitude: event.latitude,
+        longitude: event.longitude,
+        capturedAt: shot.capturedAt,
+        watermarkFailed: shot.watermarkFailed,
+        photoId: photoId,
+      );
+
+      // TAS-629: the row goes into the queue BEFORE the online try, so a
+      // try that hangs (weak network) or an app closed mid-upload never
+      // loses the photo. The fixed photoId makes a later queue upload of an
+      // already-written photo a no-op. `claimedUntilMs` keeps the
+      // background sync off the row while this try may still be running.
+      final offlineDataSource = GetIt.I<PhotoOfflineDataSource>();
+      int? rowId;
+      String? queuedPath;
+      try {
+        queuedPath = await offlineDataSource.saveImageToPersistentDirectory(file);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        rowId = await offlineDataSource.savePendingPhoto({
+          'organizationUID': event.organizationUID,
+          'companyUID': event.companyUID,
+          'companyName': event.companyName,
+          'companyCode': event.companyCode,
+          'permissionId': event.permissionId,
+          'branchId': event.branchId,
+          'branchName': event.branchName,
+          'delegateUID': event.delegateUID,
+          'delegateName': event.delegateName,
+          'imagePath': queuedPath,
+          'comment': event.comment,
+          'latitude': event.latitude,
+          'longitude': event.longitude,
+          'timestamp': now,
+          // TAS-537: the upload later writes these, not the queue time.
+          'capturedAtMs': shot.capturedAt.millisecondsSinceEpoch,
+          'watermarkFailed': shot.watermarkFailed ? 1 : 0,
+          'photoId': photoId,
+          // TAS-641 review: every row of a connected batch is claimed, also
+          // the ones that skip the online try, so the background sync stays
+          // off them while the foreground uploads them.
+          if (isConnected) 'claimedUntilMs': now + kPhotoOnlineClaim.inMilliseconds,
+          if (isConnected) 'claimedBy': 'fg',
+        });
+      } catch (e, st) {
+        // TAS-467 review: recorded with a problem number. The online try
+        // still runs (TAS-629 review: saving must not block it).
+        lastProblemCode = reportProblemCode(e, st, 'photoBatchSaveOffline');
+      }
+
       bool photoUploaded = false;
-
-      if (isConnected) {
+      // TAS-641: after one photo's try timed out, the network is too weak;
+      // the rest of the batch goes straight to the queue (the foreground
+      // sync uploads them one by one) instead of all uploading at once.
+      if (isConnected && !onlineTimedOut) {
+        // Future.sync: a use case that throws at once lands in the catch.
+        final upload = Future.sync(() => uploadCapturedPhoto(params));
         try {
-          final result = await uploadCapturedPhoto(
-            UploadCapturedPhotoParams(
-              organizationUID: event.organizationUID,
-              companyUID: event.companyUID,
-              companyName: event.companyName,
-              companyCode: event.companyCode,
-              permissionId: event.permissionId,
-              branchId: event.branchId,
-              branchName: event.branchName,
-              delegateUID: event.delegateUID,
-              delegateName: event.delegateName,
-              imageFile: file,
-              comment: event.comment,
-              latitude: event.latitude,
-              longitude: event.longitude,
-            ),
-          );
-
-          if (result.isRight()) {
-            photoUploaded = true;
-            processedCount++;
+          final result = await upload.timeout(_onlineTryTimeout);
+          photoUploaded = result.isRight();
+        } on TimeoutException {
+          onlineTimedOut = true;
+          // TAS-629: stop waiting; the photo is in the queue. If this try
+          // still succeeds later, it removes its own row.
+          final id = rowId;
+          if (id != null) {
+            upload.then((late) {
+              if (late.isRight()) _dropQueuedRow(offlineDataSource, id, queuedPath, file);
+            }, onError: (_) {});
           }
         } catch (_) {
-          // If upload fails mid-batch, fallback to offline persistence for this photo
-          photoUploaded = false;
+          // Left / error: the queued row retries it.
         }
       }
 
-      if (!photoUploaded) {
-        try {
-          final offlineDataSource = GetIt.I<PhotoOfflineDataSource>();
-          final persistentImagePath =
-              await offlineDataSource.saveImageToPersistentDirectory(file);
-
-          await offlineDataSource.savePendingPhoto({
-            'organizationUID': event.organizationUID,
-            'companyUID': event.companyUID,
-            'companyName': event.companyName,
-            'companyCode': event.companyCode,
-            'permissionId': event.permissionId,
-            'branchId': event.branchId,
-            'branchName': event.branchName,
-            'delegateUID': event.delegateUID,
-            'delegateName': event.delegateName,
-            'imagePath': persistentImagePath,
-            'comment': event.comment,
-            'latitude': event.latitude,
-            'longitude': event.longitude,
-            'timestamp': DateTime.now().millisecondsSinceEpoch,
-          });
-
-          offlineCount++;
-          processedCount++;
-        } catch (_) {
-          // Continue to attempt saving remaining photos
-        }
+      if (photoUploaded) {
+        processedCount++;
+        final id = rowId;
+        if (id != null) await _dropQueuedRow(offlineDataSource, id, queuedPath, file);
+      } else if (rowId != null) {
+        offlineCount++;
+        processedCount++;
+      } else {
+        // Neither uploaded nor saved on the phone: the camera keeps it.
+        failedFiles.add(file);
       }
     }
 
     if (offlineCount > 0) {
       try {
-        GetIt.I<SyncManager>().syncPendingPhotos();
+        // TAS-645: not lost when a sync is already running.
+        unawaited(GetIt.I<SyncManager>().requestSync());
       } catch (_) {}
     }
 
@@ -722,13 +685,51 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       emit(PhotoBatchUploadSuccess(
         uploadedCount: processedCount,
         isOffline: offlineCount > 0,
+        failedFiles: failedFiles,
+        problemCode: lastProblemCode,
       ));
       // Camera and reports use separate factory blocs; notify the
       // reports tab so it reloads even if it missed this state.
       PhotoReportsRefresh.request();
     } else {
-      emit(const PhotoPermissionError(message: 'فشل في رفع وحفظ الصور، يرجى المحاولة مرة أخرى.'));
+      // TAS-467 (5.4): the delegate's message; staff keep [message].
+      // Reaching here means saving ON THE PHONE failed (every upload
+      // failure falls back to it): space or files, not the network.
+      emit(
+        PhotoPermissionError(
+          message: 'فشل في رفع وحفظ الصور، يرجى المحاولة مرة أخرى.',
+          problem: DelegateProblemFailure(
+            'فشل في رفع وحفظ الصور، يرجى المحاولة مرة أخرى.',
+            DelegateMessage.photoUploadFailed,
+            args: {'code': lastProblemCode ?? '-'},
+          ),
+        ),
+      );
     }
+  }
+
+  /// TAS-629: the online try uploaded the photo; its queue row and the
+  /// phone copy are not needed. Never deletes the camera's own file.
+  static Future<void> _dropQueuedRow(
+    PhotoOfflineDataSource queue,
+    int rowId,
+    String? queuedPath,
+    File original,
+  ) async {
+    try {
+      await queue.deletePendingPhoto(rowId);
+      // The «محفوظة على الهاتف» banner counts the queue; refresh it, or it
+      // keeps showing a photo that is already uploaded (seen on device).
+      if (GetIt.I.isRegistered<SyncManager>()) {
+        unawaited(GetIt.I<SyncManager>().refreshPendingCount());
+        // TAS-643: the weak link is free again; carry on with the queue.
+        unawaited(GetIt.I<SyncManager>().requestSync());
+      }
+      if (queuedPath != null && queuedPath != original.path) {
+        final copy = File(queuedPath);
+        if (await copy.exists()) await copy.delete();
+      }
+    } catch (_) {}
   }
 
   Future<void> _onLoadCapturedPhotos(
@@ -766,8 +767,12 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     final offlineDataSource = GetIt.I<PhotoOfflineDataSource>();
     final pendingMaps = await offlineDataSource.getPendingPhotos();
     
-    final List<CapturedPhoto> pendingPhotos = pendingMaps
+    final mine = pendingMaps
         .where((map) => map['delegateUID'] == event.delegateUID)
+        .toList();
+    // TAS-629: the fixed id of each queued photo (null for old rows).
+    final pendingIds = [for (final map in mine) map['photoId'] as String?];
+    final List<CapturedPhoto> pendingPhotos = mine
         .map((map) => CapturedPhotoModel(
               uid: 'pending_${map['id']}',
               permissionId: map['permissionId'],
@@ -781,7 +786,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
               comment: map['comment'] ?? '',
               latitude: map['latitude'] ?? 0.0,
               longitude: map['longitude'] ?? 0.0,
-              capturedAt: DateTime.fromMillisecondsSinceEpoch(map['timestamp']),
+              // TAS-537: a queued photo shows when it was taken.
+              capturedAt: pendingPhotoCapturedAt(map).toLocal(),
             ))
         .toList();
 
@@ -794,7 +800,14 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         }
       },
       (photos) {
-        final allPhotos = [...pendingPhotos, ...photos];
+        // TAS-629 review: a queued row whose photo is already written
+        // (the doc id is the photoId) shows once, as the uploaded photo.
+        final written = {for (final p in photos) p.uid};
+        final waiting = [
+          for (var k = 0; k < pendingPhotos.length; k++)
+            if (!written.contains(pendingIds[k])) pendingPhotos[k],
+        ];
+        final allPhotos = [...waiting, ...photos];
         // Sort newest first
         allPhotos.sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
         emit(CapturedPhotosLoaded(photos: allPhotos));

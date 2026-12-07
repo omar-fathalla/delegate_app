@@ -24,9 +24,13 @@ Web / desktop: no flavor.
 
 ## 2. Local build (release)
 
+Store (prod) releases are built only by `.github/workflows/android-release.yml` on `main`,
+which writes `android/key.properties` from secrets and checks the upload key fingerprint.
+Without `key.properties` a prod release fails on purpose (TAS-12). For a local, test-only,
+debug-signed prod APK:
+
 ```bash
-flutter build apk --release --flavor prod
-flutter build appbundle --release --flavor prod
+ORG_GRADLE_PROJECT_allowDebugSignedRelease=true flutter build apk --release --flavor prod --dart-define=ENV=prod
 ```
 
 Dev release (internal QA only):
@@ -60,7 +64,7 @@ Example analyze/test job shape:
 Release Android (from `main` only, prod flavor):
 
 ```yaml
-- run: flutter build appbundle --release --flavor prod
+- run: flutter build appbundle --release --flavor prod --dart-define=ENV=prod
 ```
 
 ## 4. Pre-deploy checklist

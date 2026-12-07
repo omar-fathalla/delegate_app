@@ -1534,12 +1534,8 @@
   "logoutAnyway": "Sign out anyway",
   "photoSyncFailedRetry": "{count} photos failed to upload, tap to retry",
   "@photoSyncFailedRetry": {"placeholders": {"count": {"type": "int"}}},
-  "logoutFailed": "Couldn't log out: {error}",
-  "@logoutFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "logoutFailed": "Couldn't log out. If it keeps happening, call support and give them the number {code}",
+  "@logoutFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "backAction": "Back",
   "sendFeedback": "Send feedback",
   "rateTheApp": "Rate the app",
@@ -1810,19 +1806,11 @@
   "userNotFound": "User not found",
   "accountNotIdentified": "Couldn't identify the account",
   "profilePhotoUpdated": "Profile photo updated",
-  "photoUploadFailed": "Couldn't upload the photo: {error}",
-  "@photoUploadFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoUploadFailed": "Couldn't upload the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoUploadFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "profilePhotoDeleted": "Profile photo deleted",
-  "photoDeleteFailed": "Couldn't remove the photo: {error}",
-  "@photoDeleteFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoDeleteFailed": "Couldn't remove the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "profilePhoto": "Profile photo",
   "takePhotoCamera": "Take a photo",
   "chooseFromGallery": "Choose from gallery",
@@ -1927,6 +1915,8 @@
   "deleteNotification": "Delete notification",
   "deleteNotificationConfirm": "Delete this notification from your list?\n(It stays in the system log.)",
   "notificationDeleted": "Notification deleted",
+  "notificationDeleteFailed": "Couldn't delete the notification. Try again.",
+  "allNotificationsDeleteFailed": "Couldn't delete the notifications. Try again.",
   "systemAdministration": "System administration",
   "senderLine": "From: {name} ({role})",
   "@senderLine": {
@@ -1937,6 +1927,10 @@
   },
   "markAsRead": "Mark as read",
   "viewTask": "View task",
+  "viewPhotoRequest": "View request",
+  "photoRequestNotLoaded": "Could not load the request now. Pick it from the list.",
+  "photoRequestNotOpen": "This request cannot be opened for photos now.",
+  "@viewPhotoRequest": {"description": "Notification list button that opens the photo-permission request (TAS-584)"},
   "updateAppNow": "Update now",
   "justNow": "Just now",
   "taskCompletedConfirmed": "Task marked as completed",
@@ -1944,12 +1938,8 @@
   "noTasksNow": "No tasks right now",
   "tasksAppearHere": "Tasks will appear here as soon as they are assigned to you.",
   "taskDeleted": "Task deleted",
-  "taskDeleteFailed": "Couldn't delete the task: {error}",
-  "@taskDeleteFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "taskDeleteFailed": "Couldn't delete the task. If it keeps happening, call support and give them the number {code}",
+  "@taskDeleteFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "timeAgoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
   "@timeAgoDays": {
     "placeholders": {
@@ -2019,12 +2009,8 @@
   "deletePhoto": "Delete photo",
   "photoSavedToGallery": "Photo saved to your gallery.",
   "grantPhotosPermission": "Allow photo access in your phone settings.",
-  "photoSaveFailed": "Couldn't save the photo: {error}",
-  "@photoSaveFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "photoSaveFailed": "Couldn't save the photo. If it keeps happening, call support and give them the number {code}",
+  "@photoSaveFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "savingPhoto": "Saving photo…",
   "savedToPhone": "Saved to phone",
   "savePhoto": "Save photo",
@@ -2032,12 +2018,8 @@
   "capturedAtField": "Captured at",
   "delegateField": "Delegate",
   "delegateCommentField": "Delegate's comment",
-  "cameraOpenFailed": "Couldn't open the camera: {error}",
-  "@cameraOpenFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "cameraOpenFailed": "Couldn't open the camera. If it keeps happening, call support and give them the number {code}",
+  "@cameraOpenFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "photoRemovedFromSession": "Photo deleted",
   "photoStampFailed": "Couldn't add the date and branch to the photo. It will be uploaded without them.",
   "offerPhotosSupervisor": "Offer photos (supervisor)",
@@ -2242,12 +2224,8 @@
       "count": {}
     }
   },
-  "cancelRequestFailed": "Couldn't cancel the request: {error}",
-  "@cancelRequestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "cancelRequestFailed": "Couldn't cancel the request. If it keeps happening, call support and give them the number {code}",
+  "@cancelRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "requestAttachment": "Attachment",
   "attachmentLoadFailed": "Couldn't load the attachment image",
   "annualLeaveFromBalance": "Annual leave (from annual balance)",
@@ -2276,12 +2254,8 @@
   "enterLeaveReason": "Enter the reason for the leave or excuse",
   "annualNotActive": "Annual leave isn't active on your account yet. Choose another type.",
   "requestSent": "Your request was sent to your supervisor and is pending review.",
-  "sendRequestFailed": "Couldn't send the request: {error}",
-  "@sendRequestFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
+  "sendRequestFailed": "Couldn't send the request. If it keeps happening, call support and give them the number {code}",
+  "@sendRequestFailed": {"description": "TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "sendingEllipsis": "Sending…",
   "durationLabel": "Duration: {duration}",
   "@durationLabel": {
@@ -2513,6 +2487,14 @@
     "description": "Map gate retry button"
   },
   "deviceLockTitle": "Security alert: this account is bound to another device",
+  "deviceLockSupervisorName": "Supervisor: {name}",
+  "@deviceLockSupervisorName": {"placeholders": {"name": {"type": "String"}}},
+  "deviceLockSupervisorPhone": "Phone: {phone}",
+  "@deviceLockSupervisorPhone": {"placeholders": {"phone": {"type": "String"}}},
+  "deviceLockWaitingHours": "The request has waited {hours} hours",
+  "@deviceLockWaitingHours": {"placeholders": {"hours": {"type": "int"}}},
+  "deviceLockCallSupervisor": "Call the supervisor",
+  "deviceLockCallSupport": "Call technical support",
   "@deviceLockTitle": {
     "description": "Title of the device-binding security dialog"
   },
@@ -2536,15 +2518,8 @@
   "@deviceLockCannotIdentifyDelegate": {
     "description": "Error when the dialog has no delegate to attach the unbind request to"
   },
-  "deviceLockSendError": "Could not send the request: {error}",
-  "@deviceLockSendError": {
-    "description": "Error snackbar when sending the unbind request fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "deviceLockSendError": "Could not send the request. If it keeps happening, call support and give them the number {code}",
+  "@deviceLockSendError": {"description": "TAS-467: {code} is the short problem number, never the raw error.", "placeholders": {"code": {"type": "String"}}},
   "chainPickerTitle": "Target organization / retail chain",
   "@chainPickerTitle": {
     "description": "Label for the multi-select chain picker on the add-delegate form"
@@ -2813,6 +2788,11 @@
   "delegateMsgActionContactSupport": "Call support",
   "delegateMsgActionSignInAgain": "Sign in again",
   "delegateMsgActionOk": "OK",
+  "delegateMsgPhotoUploadFailedTitle": "Photos not saved",
+  "delegateMsgPhotoUploadFailedBody": "We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
+  "@delegateMsgPhotoUploadFailedBody": {"placeholders": {"code": {"type": "String"}}},
+  "photosNotSaved": "{count, plural, =1{1 photo was not saved} other{{count} photos were not saved}} and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}",
+  "@photosNotSaved": {"placeholders": {"count": {"type": "int"}, "code": {"type": "String"}}},
   "delegateMsgLocationOffTitle": "Location is off",
   "delegateMsgLocationOffBody": "Turn on Location on your phone so we know you are at the branch",
   "delegateMsgLocationDeniedTitle": "App location access is off",
@@ -2832,6 +2812,10 @@
   "delegateMsgBranchLocationMissingTitle": "The branch location is missing",
   "delegateMsgBranchLocationMissingBody": "We do not have the location of {branch}, so we cannot save your attendance. Ask your supervisor to record it",
   "@delegateMsgBranchLocationMissingBody": {"placeholders": {"branch": {"type": "String"}}},
+  "delegateMsgOfflineBranchUnknownTitle": "Branch location not on this phone",
+  "delegateMsgOfflineBranchUnknownBody": "There is no network, and this branch’s location is not saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you",
+  "delegateMsgOfflineOpenSessionTitle": "A saved check-in is open",
+  "delegateMsgOfflineOpenSessionBody": "A check-in saved on the phone is still open. Check out first; both will be sent when the network is back",
   "delegateMsgAttendanceFailedTitle": "Attendance was not saved",
   "delegateMsgAttendanceFailedBody": "Something went wrong. Try again; if it keeps happening, ask your supervisor to record it. (Problem number: {code})",
   "@delegateMsgAttendanceFailedBody": {"placeholders": {"code": {"type": "String"}}},
@@ -2841,5 +2825,20 @@
   "delegateMsgDocUploadFailedBody": "Check your internet and try again",
   "delegateMsgDocStorageDeniedTitle": "We cannot save the photo",
   "delegateMsgDocStorageDeniedBody": "The problem is on our side, not yours. Call support",
-  "delegateMsgActionOpenSettings": "Open settings"
+  "delegateMsgActionOpenSettings": "Open settings",
+  "staffContactPhoneTaken": "This number is registered to another account.",
+  "staffContactBadPhone": "Enter a valid Egyptian mobile number.",
+  "staffContactStaffOnly": "Only staff can change the number here.",
+  "staffContactNoConnection": "No connection to the server, try again.",
+  "staffContactUpdateFailed": "Something went wrong while updating, try again.",
+  "staffEmailLinkSentIfFree": "If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.",
+  "staffSignInAgain": "For your account's safety, sign out, sign in again, then try again.",
+  "staffEmailTooManyRequests": "Too many attempts. Wait a little and try again.",
+  "staffEmailAlreadyInUse": "This email is used by another account.",
+  "staffContactRateLimited": "Too many attempts. Try again in an hour.",
+  "changePasswordWrongCurrent": "The current password is wrong.",
+  "changePasswordTooMany": "Too many wrong attempts. Wait a little and try again.",
+  "changePasswordSignInAgain": "For your account's safety, sign out, sign in again, then try again.",
+  "changePasswordNoEmail": "This account has no email, so its password cannot be changed here. Contact support.",
+  "changePasswordMfaUnsupported": "Two-step verification on this account uses a method the app does not support. Contact support."
 }

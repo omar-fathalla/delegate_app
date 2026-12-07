@@ -1,6 +1,6 @@
 /**
  * TA-8 rules gaps (Mohamed 14 Nov): emulator-only probes.
- * npm: npx firebase-tools emulators:exec --only firestore --project demo-ta8-gaps "node --test test/rules/company-scoping-gaps.test.js"
+ * npm: bash scripts/emulators_exec.sh --only firestore --project demo-ta8-gaps "node --test test/rules/company-scoping-gaps.test.js"
  */
 const {describe, test, before, after, beforeEach} = require("node:test");
 const {readFileSync} = require("fs");
@@ -384,6 +384,37 @@ describe("TA-8 security rules gaps", () => {
       ));
     });
   }
+
+  // TAS-487: a chain the company is not registered in yet (no company doc).
+  // The placeholder there is denied (the batch used to fail as a whole), so
+  // the app writes the request alone for such chains; approval registers the
+  // company and creates the delegate doc.
+  test("DENY TAS-487: supervisor placeholder in a chain without the company doc", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("organizations/o487").set({name: "O487"});
+    });
+    await assertFails(setDoc(
+      doc(as("sup"), "organizations/o487/companies/c1/delegates/req-487"),
+      pendingForOrg("req-487", "o487", "O487"),
+    ));
+  });
+
+  test("ALLOW TAS-487: supervisor submits the request alone for a chain without the company doc", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("organizations/o487").set({name: "O487"});
+    });
+    const db = as("sup");
+    const b = writeBatch(db);
+    b.set(doc(db, "delegate_requests/req-487b"), {
+      requestType: "new_delegate", status: "pending", organizationUID: "o487",
+      organizationUIDs: ["o487", "o1"], companyUID: "c1",
+      supervisorUid: "sup", createdBy: "sup", paymentStatus: "pending", nationalId: "29001011234487",
+      phoneNumber: "01077777487", fullName: "Ali Hassan Omar",
+    });
+    // The chain the company is in (o1) still gets its placeholder.
+    b.set(doc(db, "organizations/o1/companies/c1/delegates/req-487b"), pendingDelegatePlaceholderPayload("req-487b"));
+    await assertSucceeds(b.commit());
+  });
 
   test("DENY org admin cannot delete delegate_requests in another org", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {

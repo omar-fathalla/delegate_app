@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +18,7 @@ import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Logout confirmation (TAS-350, m3-kit C-27): a basic M3 [AlertDialog]
 /// opened with [showTashilDialog] on every window size and for every role.
 ///
@@ -120,18 +122,13 @@ class _LogoutDialogState extends State<_LogoutDialog> {
       // a black screen (M31 ce97cb3).
       context.go('/login');
       widget.onLoggedOut?.call();
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Logout: Unexpected error: $e');
       if (mounted) {
         setState(() {
           _isLoggingOut = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.logoutFailed(e)),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        showTashilSnackBar(context, AppLocalizations.of(context)!.logoutFailed(reportProblemCode(e, st, 'logout')));
       }
     }
   }

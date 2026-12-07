@@ -119,3 +119,60 @@ test("TAS-17: registerInvitedAdmin only for a pending, unexpired admin invite wi
   assert.equal(L.decideInviteRegistration({...inv, companyId: ""}, pw, 1, 2).reason, "invite_invalid");
   assert.equal(L.decideInviteRegistration({...inv, email: "not-an-email"}, pw, 1, 2).reason, "invite_invalid");
 });
+
+test("TAS-471: adminCounterPath picks the scope of an organization / company admin only", () => {
+  assert.equal(L.adminCounterPath(T("organization-admin")), "organizations/o1");
+  assert.equal(L.adminCounterPath(T("org_admin")), "organizations/o1");
+  assert.equal(L.adminCounterPath(T("organizationAdmin")), "organizations/o1");
+  assert.equal(L.adminCounterPath(T("company-admin")), "organizations/o1/companies/c1");
+  assert.equal(L.adminCounterPath(T("admin")), "organizations/o1/companies/c1");
+  for (const r of ["hr", "supervisor", "technical_support", "super-admin"]) {
+    assert.equal(L.adminCounterPath(T(r)), null, r);
+  }
+  assert.equal(L.adminCounterPath(T("company-admin", "o1", "")), null);
+  assert.equal(L.adminCounterPath(T("organization-admin", "bad/id")), null);
+});
+
+test("TAS-511: scopeBlockReason", () => {
+  assert.equal(L.scopeBlockReason([{exists: true}]), null);
+  assert.equal(L.scopeBlockReason([{exists: true, status: "Active"}, {exists: true}]), null);
+  assert.equal(L.scopeBlockReason([{exists: false}]), "scope_not_found");
+  assert.equal(L.scopeBlockReason([{exists: true, status: "deleting"}, {exists: true}]), "scope_deleting");
+  assert.equal(L.scopeBlockReason([{exists: true}, {exists: true, status: "deleting"}]), "scope_deleting");
+  assert.equal(L.scopeBlockReason([{exists: true}, {exists: false}]), "scope_not_found");
+});
+
+test("TAS-515: invite ids must be usable document ids (no '/', no surrounding spaces)", () => {
+  const pw = "Passw0rd!Passw0rd";
+  const org = {email: "a@tashil-dev.test", roleToAssign: "org-admin", organizationId: "o1", status: "pending"};
+  const co = {...org, roleToAssign: "company-admin", companyId: "c1"};
+  const user = {email: "a@tashil-dev.test", emailVerified: true};
+  for (const bad of [{...org, organizationId: "a/b"}, {...co, companyId: "c/d"}, {...org, organizationId: " o1"}]) {
+    assert.equal(L.decideInviteRegistration(bad, pw, 1, 2).reason, "invite_invalid", JSON.stringify(bad));
+    assert.equal(L.decideClaim(bad, user, 1, 2).reason, "invite_invalid", JSON.stringify(bad));
+  }
+  // An org-admin invite ignores companyId, even a broken one.
+  assert.equal(L.decideInviteRegistration({...org, companyId: "c/d"}, pw, 1, 2).ok, true);
+  assert.equal(L.decideClaim({...org, companyId: "c/d"}, user, 1, 2).ok, true);
+  assert.deepEqual(L.inviteScope({...org, companyId: "c/d"}), {organizationId: "o1", companyId: null});
+  assert.deepEqual(L.inviteScope(co), {organizationId: "o1", companyId: "c1"});
+  assert.equal(L.inviteScope({...co, companyId: ""}), null);
+});
+
+test("TAS-686: orphan invite account = password only, no claims, no profile, enabled", () => {
+  const base = {customClaims: null, providerIds: ["password"], disabled: false, hasProfile: false,
+    hasMembership: false, emailHasProfile: false};
+  assert.equal(L.isOrphanInviteAccount(base), true);
+  assert.equal(L.isOrphanInviteAccount({...base, customClaims: {}}), true);
+  // Never touched: a profile, any claim, disabled, another or no provider.
+  assert.equal(L.isOrphanInviteAccount({...base, hasProfile: true}), false);
+  assert.equal(L.isOrphanInviteAccount({...base, customClaims: {role: "company-admin"}}), false);
+  assert.equal(L.isOrphanInviteAccount({...base, customClaims: {role: "delegate"}}), false);
+  assert.equal(L.isOrphanInviteAccount({...base, disabled: true}), false);
+  assert.equal(L.isOrphanInviteAccount({...base, providerIds: []}), false);
+  assert.equal(L.isOrphanInviteAccount({...base, providerIds: ["phone"]}), false);
+  assert.equal(L.isOrphanInviteAccount({...base, providerIds: ["password", "google.com"]}), false);
+  // An old-flow admin: claimed invite / members doc, or a users doc with its email under another id.
+  assert.equal(L.isOrphanInviteAccount({...base, hasMembership: true}), false);
+  assert.equal(L.isOrphanInviteAccount({...base, emailHasProfile: true}), false);
+});

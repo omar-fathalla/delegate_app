@@ -17,6 +17,7 @@ import 'package:delegate_app/main.dart';
 import 'package:delegate_app/core/widgets/device_lock_dialog.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Dedicated Web HR Portal Login Screen.
 /// Designed specifically for desktop web browsers and HR administration.
 class HrLoginScreen extends StatefulWidget {
@@ -91,24 +92,17 @@ class _HrLoginScreenState extends State<HrLoginScreen>
             );
           } else if (state is AuthError) {
             if (state.code == 'device_mismatch') {
-              DeviceLockDialog.show(context, requestAlreadyFiled: true);
+              DeviceLockDialog.show(
+                context,
+                requestAlreadyFiled: true,
+                mismatch: state.deviceMismatch,
+              );
             } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    localizedAuthError(
+              showTashilSnackBar(context, localizedAuthError(
                       l10n,
                       message: state.message,
                       code: state.code,
-                    ),
-                  ),
-                  backgroundColor: colorScheme.error,
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(HrRadius.card),
-                  ),
-                ),
-              );
+                    ));
             }
           } else if (state is AuthOrganizationSelectionRequired) {
             _showOrganizationSelector(

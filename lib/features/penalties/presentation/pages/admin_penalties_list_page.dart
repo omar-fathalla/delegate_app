@@ -1,6 +1,10 @@
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/money.dart';
+import 'package:delegate_app/features/hr/domain/payroll_penalty_policy.dart';
+import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:intl/intl.dart';
@@ -152,12 +156,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
   Future<void> _togglePinCurrentBranches() async {
     if (_selectedBranchIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يرجى تحديد فرع أو أكثر من نافذة الفروع لتثبيتها كقطاع افتراضي'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'يرجى تحديد فرع أو أكثر من نافذة الفروع لتثبيتها كقطاع افتراضي');
       return;
     }
 
@@ -173,12 +172,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       setState(() {
         _pinnedBranchIds.clear();
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم إلغاء تثبيت القطاع الافتراضي للفروع'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'تم إلغاء تثبيت القطاع الافتراضي للفروع');
     } else {
       // Pin
       final listToSave = _selectedBranchIds.toList();
@@ -196,17 +190,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           ? '📌 تم تثبيت الفرع المختار كفرع افتراضي لسجل المخالفات'
           : '📌 تم تثبيت ($branchCount فروع) كقطاع افتراضي لسجل المخالفات';
 
-      final colorScheme = Theme.of(context).colorScheme;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            msg,
-            style: TextStyle(color: colorScheme.onPrimaryContainer),
-          ),
-          backgroundColor: colorScheme.primaryContainer,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, msg);
     }
   }
 
@@ -232,12 +216,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
   Future<void> _togglePinCurrentViolation() async {
     if (_selectedViolationTitle == null || _selectedViolationTitle == 'all') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('يرجى اختيار نوع مخالفة محدد من القائمة لتثبيته كبند افتراضي'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'يرجى اختيار نوع مخالفة محدد من القائمة لتثبيته كبند افتراضي');
       return;
     }
 
@@ -251,12 +230,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       setState(() {
         _pinnedViolationTitle = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم إلغاء تثبيت نوع الغرامة الافتراضي'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, 'تم إلغاء تثبيت نوع الغرامة الافتراضي');
     } else {
       // Pin
       await prefs.setString(keyPinned, _selectedViolationTitle!);
@@ -265,17 +239,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
         _pinnedViolationTitle = _selectedViolationTitle;
       });
 
-      final colorScheme = Theme.of(context).colorScheme;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '📌 تم تثبيت "$_selectedViolationTitle" كبند افتراضي لسجل المخالفات',
-            style: TextStyle(color: colorScheme.onPrimaryContainer),
-          ),
-          backgroundColor: colorScheme.primaryContainer,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showTashilSnackBar(context, '📌 تم تثبيت "$_selectedViolationTitle" كبند افتراضي لسجل المخالفات');
     }
   }
 
@@ -354,10 +318,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'تحديد نوع الغرامة / البند',
-                                style: TextStyle(
-                                  fontSize: 16,
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -365,8 +328,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                 isAllSelected
                                     ? 'يتم عرض جميع البنود حالياً (${_latestPenalties.length} مخالفة)'
                                     : 'البند المختار: $_selectedViolationTitle',
-                                style: TextStyle(
-                                  fontSize: 12,
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                                 maxLines: 1,
@@ -400,7 +362,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                         TextField(
                           controller: searchController,
                           onChanged: (_) => setSheetState(() {}),
-                          style: const TextStyle(fontSize: 13),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
                           decoration: InputDecoration(
                             hintText: 'بحث باسم المخالفة أو البند...',
                             prefixIcon: const Icon(Icons.search_rounded, size: 20),
@@ -435,7 +397,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                 color: isAllSelected ? colorScheme.primary : null,
                               ),
                               label: Text('جميع البنود (${_latestPenalties.length})',
-                                  style: const TextStyle(fontSize: 12)),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith()),
                               backgroundColor: isAllSelected
                                   ? colorScheme.primaryContainer
                                   : colorScheme.surfaceContainerHigh,
@@ -482,8 +444,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                     Expanded(
                                       child: Text(
                                         title,
-                                        style: TextStyle(
-                                          fontSize: 13.5,
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                                           color: isSelected ? colorScheme.primary : colorScheme.onSurface,
                                         ),
@@ -499,8 +460,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                         ),
                                         child: Text(
                                           'المثبت 📌',
-                                          style: TextStyle(
-                                            fontSize: 10,
+                                          style: HrFont.labelSmallOf(context)?.copyWith(
                                             fontWeight: FontWeight.bold,
                                             color: colorScheme.onSecondaryContainer,
                                           ),
@@ -523,8 +483,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                         ),
                                         child: Text(
                                           count > 0 ? '$count مخالفة مسجلة' : 'غير مسجلة حالياً',
-                                          style: TextStyle(
-                                            fontSize: 11,
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             fontWeight: count > 0 ? FontWeight.bold : FontWeight.normal,
                                             color: count > 0 ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
                                           ),
@@ -608,10 +567,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'تحديد فروع العرض (قطاع الفروع)',
-                                style: TextStyle(
-                                  fontSize: 16,
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -619,8 +577,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                 selectedCount == 0
                                     ? 'يتم عرض جميع الفروع حالياً'
                                     : 'تم تحديد $selectedCount فرع للفلترة',
-                                style: TextStyle(
-                                  fontSize: 12,
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -651,7 +608,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                         TextField(
                           controller: searchController,
                           onChanged: (_) => setSheetState(() {}),
-                          style: const TextStyle(fontSize: 13),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
                           decoration: InputDecoration(
                             hintText: 'بحث باسم الفرع...',
                             prefixIcon: const Icon(Icons.search_rounded, size: 20),
@@ -685,7 +642,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                 size: 16,
                                 color: isAllSelected ? colorScheme.primary : null,
                               ),
-                              label: const Text('جميع الفروع (الكل)', style: TextStyle(fontSize: 12)),
+                              label: Text('جميع الفروع (الكل)', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
                               backgroundColor: isAllSelected
                                   ? colorScheme.primaryContainer
                                   : colorScheme.surfaceContainerHigh,
@@ -698,7 +655,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                             const SizedBox(width: 8),
                             ActionChip(
                               avatar: const Icon(Icons.select_all_rounded, size: 16),
-                              label: const Text('تحديد الكل', style: TextStyle(fontSize: 12)),
+                              label: Text('تحديد الكل', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
                               onPressed: () {
                                 setSheetState(() {
                                   tempSelection.clear();
@@ -740,8 +697,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                     Expanded(
                                       child: Text(
                                         branchName,
-                                        style: TextStyle(
-                                          fontSize: 13.5,
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                           fontWeight:
                                               isChecked ? FontWeight.bold : FontWeight.normal,
                                         ),
@@ -757,8 +713,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                         ),
                                         child: Text(
                                           'ضمن الافتراضي 📌',
-                                          style: TextStyle(
-                                            fontSize: 10,
+                                          style: HrFont.labelSmallOf(context)?.copyWith(
                                             fontWeight: FontWeight.bold,
                                             color: colorScheme.onSecondaryContainer,
                                           ),
@@ -768,8 +723,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                 ),
                                 subtitle: Text(
                                   'كود: $branchId',
-                                  style: TextStyle(
-                                    fontSize: 11,
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                                   ),
                                 ),
@@ -840,48 +794,26 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     BuildContext context,
     PenaltyEntity penalty,
   ) async {
-    final confirmed = await showDialog<bool>(
+    // TAS-605 (m3-kit C-27): showTashilDialog, text buttons.
+    final confirmed = await showTashilDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        final colorScheme = Theme.of(dialogContext).colorScheme;
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: [
-              Icon(Icons.warning_rounded, color: colorScheme.error, size: 28),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'تأكيد حذف المخالفة',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-                ),
-              ),
-            ],
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.delete_forever_rounded),
+        title: const Text('تأكيد حذف المخالفة'),
+        content: Text(
+          'هل أنت متأكد من رغبتك في حذف المخالفة "${penalty.title}" نهائياً؟',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
           ),
-          content: Text(
-            'هل أنت متأكد من رغبتك في حذف المخالفة "${penalty.title}" نهائياً؟',
-            style: const TextStyle(fontSize: 14),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('حذف نهائي'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: colorScheme.error,
-                foregroundColor: colorScheme.onError,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: () => Navigator.pop(dialogContext, true),
-              icon: const Icon(Icons.delete_forever_rounded, size: 18),
-              label: const Text('حذف نهائي'),
-            ),
-          ],
-        );
-      },
+        ],
+      ),
     );
 
     if (confirmed == true && context.mounted) {
@@ -1109,33 +1041,14 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           Expanded(
             child: BlocConsumer<PenaltyBloc, PenaltyState>(
               listener: (context, state) {
-                final colorScheme = Theme.of(context).colorScheme;
                 if (state is PenaltyActionSuccessState) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        state.message,
-                        style: TextStyle(color: colorScheme.onPrimaryContainer),
-                      ),
-                      backgroundColor: colorScheme.primaryContainer,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  showTashilSnackBar(context, state.message);
                   _loadData();
                 } else if (state is PenaltyActionFailedState) {
                   // TAS-365: a refused dispute decision; the list stays.
                   showTashilSnackBar(context, state.message);
                 } else if (state is PenaltyErrorState) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        state.message,
-                        style: TextStyle(color: colorScheme.onError),
-                      ),
-                      backgroundColor: colorScheme.error,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  showTashilSnackBar(context, state.message);
                 }
               },
               buildWhen: (_, state) => state is! PenaltyActionFailedState,
@@ -1312,8 +1225,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                             children: [
                               Text(
                                 branchLabel,
-                                style: TextStyle(
-                                  fontSize: 13.5,
+                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                   fontWeight: FontWeight.w600,
                                   color: colorScheme.onSurface,
                                 ),
@@ -1322,8 +1234,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                               if (isPinned)
                                 Text(
                                   'القطاع الافتراضي المثبت 📌',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
+                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.secondary,
                                   ),
@@ -1342,31 +1253,18 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               ),
               const SizedBox(width: 8),
               // Pin / Default Button
-              IconButton.filledTonal(
+              // TAS-624: pinned = filled (primary), not pinned = outlined; the
+              // state shows in shape and icon too, not only in colour.
+              (isPinned ? IconButton.filled : IconButton.outlined)(
+                // A new key per state: the button is rebuilt instead of keeping
+                // the outlined button's selected state and colours.
+                key: ValueKey('pin-branches-$isPinned'),
+                isSelected: isPinned,
                 tooltip: isPinned
                     ? 'إلغاء تثبيت القطاع الافتراضي'
                     : 'تثبيت الفروع المحددة كقطاع افتراضي عند الفتح',
-                style: IconButton.styleFrom(
-                  backgroundColor: isPinned
-                      ? colorScheme.secondaryContainer
-                      : colorScheme.surfaceContainerHigh,
-                  foregroundColor: isPinned
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: isPinned
-                          ? colorScheme.secondary
-                          : colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-                icon: Icon(
-                  Icons.push_pin_rounded,
-                  size: 20,
-                  color: isPinned ? colorScheme.secondary : null,
-                ),
+                icon: const Icon(Icons.push_pin_outlined, size: 20),
+                selectedIcon: const Icon(Icons.push_pin_rounded, size: 20),
                 onPressed: _togglePinCurrentBranches,
               ),
               const SizedBox(width: 8),
@@ -1390,13 +1288,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                 onPressed: () {
                   _loadData();
                   _loadBranchesAndPinned();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('تم تحديث بيانات وسجلات الغرامات بنجاح 🔄'),
-                      duration: Duration(seconds: 1),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  showTashilSnackBar(context, 'تم تحديث بيانات وسجلات الغرامات بنجاح 🔄');
                 },
               ),
             ],
@@ -1420,7 +1312,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                         avatar: Icon(Icons.location_on_rounded, size: 14, color: colorScheme.primary),
                         label: Text(
                           branchObj['name'] ?? branchId,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold),
                         ),
                         deleteIcon: const Icon(Icons.close_rounded, size: 14),
                         onDeleted: () {
@@ -1442,7 +1334,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 6),
                     child: ActionChip(
-                      label: const Text('عرض الكل', style: TextStyle(fontSize: 11)),
+                      label: Text('عرض الكل', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
                       visualDensity: VisualDensity.compact,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onPressed: () {
@@ -1504,8 +1396,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                 _selectedViolationTitle == null || _selectedViolationTitle == 'all'
                                     ? 'نوع الغرامة: جميع البنود (الكل)'
                                     : 'البند: $_selectedViolationTitle',
-                                style: TextStyle(
-                                  fontSize: 13,
+                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                   fontWeight: FontWeight.w600,
                                   color: colorScheme.onSurface,
                                 ),
@@ -1515,8 +1406,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                               if (_isCurrentViolationPinned)
                                 Text(
                                   'البند الافتراضي المثبت 📌',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
+                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.secondary,
                                   ),
@@ -1547,31 +1437,18 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               ),
               const SizedBox(width: 8),
               // Pin Violation Button
-              IconButton.filledTonal(
+              // TAS-624: pinned = filled (primary), not pinned = outlined; the
+              // state shows in shape and icon too, not only in colour.
+              (_isCurrentViolationPinned ? IconButton.filled : IconButton.outlined)(
+                // A new key per state: the button is rebuilt instead of keeping
+                // the outlined button's selected state and colours.
+                key: ValueKey('pin-violation-$_isCurrentViolationPinned'),
+                isSelected: _isCurrentViolationPinned,
                 tooltip: _isCurrentViolationPinned
                     ? 'إلغاء تثبيت البند الافتراضي'
                     : 'تثبيت البند المحدد كافتراضي عند فتح السجل',
-                style: IconButton.styleFrom(
-                  backgroundColor: _isCurrentViolationPinned
-                      ? colorScheme.secondaryContainer
-                      : colorScheme.surfaceContainerHigh,
-                  foregroundColor: _isCurrentViolationPinned
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: _isCurrentViolationPinned
-                          ? colorScheme.secondary
-                          : colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-                icon: Icon(
-                  Icons.push_pin_rounded,
-                  size: 20,
-                  color: _isCurrentViolationPinned ? colorScheme.secondary : null,
-                ),
+                icon: const Icon(Icons.push_pin_outlined, size: 20),
+                selectedIcon: const Icon(Icons.push_pin_rounded, size: 20),
                 onPressed: _togglePinCurrentViolation,
               ),
             ],
@@ -1583,11 +1460,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           TextFormField(
             controller: _searchController,
             onChanged: (v) => setState(() => _searchQuery = v.trim()),
-            style: const TextStyle(fontSize: 13),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
             decoration: InputDecoration(
               hintText: 'بحث باسم المندوب، الشركة، أو المخالفة...',
-              hintStyle: TextStyle(
-                fontSize: 12.5,
+              hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
               ),
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
@@ -1653,9 +1529,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                 children: [
                   Icon(Icons.filter_list_rounded, size: 18, color: colorScheme.primary),
                   const SizedBox(width: 8),
-                  const Text(
+                  Text(
                     'حالة الغرامة: جميع الحالات (الكل)',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -1664,11 +1540,11 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               value: 'pending',
               child: Row(
                 children: [
-                  const Icon(Icons.hourglass_top_rounded, size: 18, color: Colors.amber),
+                  Icon(Icons.hourglass_top_rounded, size: 18, color: HrStatusColors.of(context).warning),
                   const SizedBox(width: 8),
-                  const Text(
-                    'حالة الغرامة: بانتظار الموافقة ⏳',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  Text(
+                    'حالة الغرامة: بانتظار الموافقة',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -1677,11 +1553,11 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               value: 'issued',
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, size: 18, color: Colors.green),
+                  Icon(Icons.check_circle_rounded, size: 18, color: HrStatusColors.of(context).success),
                   const SizedBox(width: 8),
-                  const Text(
-                    'حالة الغرامة: معتمدة ومحررة ✅',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  Text(
+                    'حالة الغرامة: معتمدة ومحررة',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -1690,11 +1566,11 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               value: 'deducted',
               child: Row(
                 children: [
-                  const Icon(Icons.paid_rounded, size: 18, color: Colors.teal),
+                  Icon(Icons.paid_rounded, size: 18, color: Theme.of(context).colorScheme.tertiary),
                   const SizedBox(width: 8),
-                  const Text(
-                    'حالة الغرامة: تم الخصم 💸',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  Text(
+                    'حالة الغرامة: تم الخصم',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -1703,11 +1579,11 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               value: 'rejected',
               child: Row(
                 children: [
-                  const Icon(Icons.cancel_rounded, size: 18, color: Colors.red),
+                  Icon(Icons.cancel_rounded, size: 18, color: Theme.of(context).colorScheme.error),
                   const SizedBox(width: 8),
-                  const Text(
-                    'حالة الغرامة: مرفوضة / ملغاة ❌',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  Text(
+                    'حالة الغرامة: مرفوضة / ملغاة',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -1752,9 +1628,11 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           ),
           _buildStatItem(
             'الإجمالي',
-            '${totalFines.toStringAsFixed(0)} ج.م',
+            // TAS-605 (Grok note 1): the total sums every filtered penalty,
+            // rejected and cancelled too, so it is a plain sum with no sign.
+            Money.formatEgp(totalFines),
             Icons.monetization_on_rounded,
-            colorScheme.error,
+            colorScheme.onSurface,
           ),
           Container(
             height: 24,
@@ -1785,11 +1663,11 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           children: [
             Text(
               label,
-              style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500),
+              style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500),
             ),
             Text(
               value,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: valueColor),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold, color: valueColor),
             ),
           ],
         ),
@@ -1977,9 +1855,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                           ),
                           child: Text(
                             widget.penalty.status.displayName,
-                            style: TextStyle(
+                            style: HrFont.labelSmallOf(context)?.copyWith(
                               color: statusColor,
-                              fontSize: 10.5,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1995,10 +1872,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             ),
                             child: Text(
                               widget.penalty.companyName,
-                              style: TextStyle(
+                              style: HrFont.labelSmallOf(context)?.copyWith(
                                 color: colorScheme.onPrimaryContainer,
                                 fontWeight: FontWeight.bold,
-                                fontSize: 10.5,
                               ),
                             ),
                           ),
@@ -2023,10 +1899,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                                 const SizedBox(width: 3),
                                 Text(
                                   widget.penalty.branchName!,
-                                  style: TextStyle(
+                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                     color: colorScheme.onSecondaryContainer,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 10.5,
                                   ),
                                 ),
                               ],
@@ -2042,10 +1917,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             ),
                             child: Text(
                               'مكررة',
-                              style: TextStyle(
+                              style: HrFont.labelSmallOf(context)?.copyWith(
                                 color: colorScheme.onErrorContainer,
                                 fontWeight: FontWeight.bold,
-                                fontSize: 10.5,
                               ),
                             ),
                           ),
@@ -2065,10 +1939,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                                 const SizedBox(width: 3),
                                 Text(
                                   'سرية ومقيدة',
-                                  style: TextStyle(
+                                  style: HrFont.labelSmallOf(context)?.copyWith(
                                     color: colorScheme.onTertiaryContainer,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 10.5,
                                   ),
                                 ),
                               ],
@@ -2081,11 +1954,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 
                   // Fine Amount
                   Text(
-                    '${widget.penalty.fineAmount.toStringAsFixed(0)} ج.م',
-                    style: TextStyle(
+                    penaltyAmountLabel(widget.penalty),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.bold,
-                      fontSize: 13.5,
-                      color: colorScheme.error,
+                      color: colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -2110,11 +1982,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                 widget.penalty.title,
                 maxLines: _isExpanded ? null : 2,
                 overflow: _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.5,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: colorScheme.onSurface,
-                  height: 1.35,
                 ),
               ),
 
@@ -2125,8 +1995,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                 children: [
                   Text(
                     widget.penalty.category.displayName,
-                    style: TextStyle(
-                      fontSize: 11.5,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w500,
                     ),
@@ -2148,8 +2017,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                           const SizedBox(width: 3),
                           Text(
                             widget.penalty.targetDelegateName!,
-                            style: TextStyle(
-                              fontSize: 10.5,
+                            style: HrFont.labelSmallOf(context)?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w500,
                             ),
@@ -2183,8 +2051,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       children: [
                         Text(
                           'تفاصيل الواقعة / الملاحظات:',
-                          style: TextStyle(
-                            fontSize: 11.5,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurfaceVariant,
                           ),
@@ -2192,10 +2059,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         const SizedBox(height: 4),
                         Text(
                           widget.penalty.incidentDescription,
-                          style: TextStyle(
-                            fontSize: 12.5,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: colorScheme.onSurface,
-                            height: 1.35,
                           ),
                         ),
                       ],
@@ -2253,8 +2118,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             const SizedBox(width: 4),
                             Text(
                               'المرفقات والمستندات (${widget.penalty.evidenceFiles.length})',
-                              style: TextStyle(
-                                fontSize: 11.5,
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.primary,
                               ),
@@ -2262,8 +2126,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             const Spacer(),
                             Text(
                               'اضغط للمعاينة والتكبير',
-                              style: TextStyle(
-                                fontSize: 10.5,
+                              style: HrFont.labelSmallOf(context)?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
@@ -2353,8 +2216,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                                                     const SizedBox(height: 2),
                                                     Text(
                                                       file.fileType,
-                                                      style: TextStyle(
-                                                        fontSize: 9,
+                                                      style: HrFont.labelSmallOf(context)?.copyWith(
                                                         fontWeight: FontWeight.bold,
                                                         color: colorScheme.primary,
                                                       ),
@@ -2409,8 +2271,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         const SizedBox(width: 4),
                         Text(
                           'لا توجد مستندات أو صور مرفقة بهذه المخالفة',
-                          style: TextStyle(
-                            fontSize: 11,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                           ),
                         ),
@@ -2429,8 +2290,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       child: Text(
                         'المحرر: ${widget.penalty.createdByName}',
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -2453,8 +2313,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             const SizedBox(width: 3),
                             Text(
                               'اتصال',
-                              style: TextStyle(
-                                fontSize: 10,
+                              style: HrFont.labelSmallOf(context)?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.primary,
                               ),
@@ -2468,8 +2327,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                     const SizedBox(width: 4),
                     Text(
                       dateStr,
-                      style: TextStyle(
-                        fontSize: 11,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -2502,7 +2360,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                               .map((st) {
                             return PopupMenuItem(
                               value: st,
-                              child: Text(st.displayName, style: const TextStyle(fontSize: 12.5)),
+                              child: Text(st.displayName, style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
                             );
                           }).toList(),
                           child: Container(
@@ -2520,9 +2378,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                                     widget.penalty.status.displayName,
                                     overflow: TextOverflow.ellipsis,
                                     maxLines: 1,
-                                    style: TextStyle(
+                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                       color: statusColor,
-                                      fontSize: 11.5,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -2538,10 +2395,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                     const SizedBox(width: 6),
 
                     // Call creator action button
-                    IconButton(
+                    // TAS-384 (Grok note 3): every icon button on the card
+                    // is the same filled primary button.
+                    IconButton.filled(
                       style: IconButton.styleFrom(
-                        backgroundColor: colorScheme.primary.withValues(alpha: 0.1),
-                        foregroundColor: colorScheme.primary,
                         visualDensity: VisualDensity.compact,
                       ),
                       icon: const Icon(Icons.phone_forwarded_rounded, size: 18),
@@ -2556,10 +2413,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             widget.currentDelegate.role == UserRole.branchesMarketingManager ||
                             widget.penalty.createdById == widget.currentDelegate.uid)) ...[
                       const SizedBox(width: 4),
-                      IconButton(
+                      IconButton.filled(
                         style: IconButton.styleFrom(
-                          backgroundColor: colorScheme.secondary.withValues(alpha: 0.1),
-                          foregroundColor: colorScheme.secondary,
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.edit_note_rounded, size: 20),
@@ -2570,10 +2425,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 
                     if (!widget.isReadOnly && widget.onDelete != null) ...[
                       const SizedBox(width: 4),
-                      IconButton(
+                      IconButton.filled(
                         style: IconButton.styleFrom(
-                          backgroundColor: colorScheme.error.withValues(alpha: 0.1),
-                          foregroundColor: colorScheme.error,
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.delete_outline_rounded, size: 18),
@@ -2600,7 +2453,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         icon: const Icon(Icons.attach_file_rounded, size: 15),
                         label: Text(
                           'المستندات (${widget.penalty.evidenceFiles.length})',
-                          style: const TextStyle(fontSize: 11.5),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(),
                         ),
                       ),
                   ],
@@ -2657,11 +2510,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                                   : Icons.arrow_forward_rounded,
                               size: 16,
                             ),
-                            label: const Text(
+                            label: Text(
                               'اعتماد',
-                              style: TextStyle(
+                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 13,
                               ),
                             ),
                           ),
@@ -2683,11 +2535,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                               PenaltyStatus.rejectedByBranchesMarketing,
                             ),
                             icon: const Icon(Icons.cancel_rounded, size: 16),
-                            label: const Text(
+                            label: Text(
                               'رفض',
-                              style: TextStyle(
+                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 13,
                               ),
                             ),
                           ),
@@ -2709,11 +2560,11 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('سبب رفض المخالفة', style: TextStyle(fontSize: 16)),
+        title: Text('سبب رفض المخالفة', style: Theme.of(context).textTheme.titleMedium?.copyWith()),
         content: TextField(
           controller: reasonController,
           maxLines: 3,
-          style: const TextStyle(fontSize: 13),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
           decoration: const InputDecoration(
             hintText: 'أدخل سبب رفض المخالفة...',
             border: OutlineInputBorder(),
@@ -2749,3 +2600,11 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
     );
   }
 }
+
+/// TAS-605 (Grok note 1): a penalty's amount with «−» only when payroll
+/// deducts it (the same statuses as [isPayrollDeductiblePenaltyStatus]);
+/// pending, rejected, disputed and cancelled ones show the plain amount.
+String penaltyAmountLabel(PenaltyEntity penalty) =>
+    isPayrollDeductiblePenaltyStatus(penalty.status.toFirestoreString())
+        ? Money.deductionEgp(penalty.fineAmount)
+        : Money.formatEgp(penalty.fineAmount);

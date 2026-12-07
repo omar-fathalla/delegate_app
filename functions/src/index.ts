@@ -1,4 +1,4 @@
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
 import {photoPermissionNotifyUserIds} from "./photo_permission_notify_logic";
 import {pushDataFor} from "./notification_push_logic";
@@ -195,7 +195,6 @@ export const onNotificationCreated = functions.firestore
             notification: {
               channelId: "task_notifications",
               sound: "default",
-              clickAction: "FLUTTER_NOTIFICATION_CLICK",
             },
           },
           apns: {
@@ -227,7 +226,7 @@ export const onNotificationCreated = functions.firestore
             notification: {title, body},
             android: {
               priority: "high",
-              notification: {channelId: "task_notifications", sound: "default", clickAction: "FLUTTER_NOTIFICATION_CLICK"},
+              notification: {channelId: "task_notifications", sound: "default"},
             },
             apns: {payload: {aps: {sound: "default", badge: 1}}},
             data: {
@@ -281,7 +280,6 @@ export const onNotificationCreated = functions.firestore
               notification: {
                 channelId: "task_notifications",
                 sound: "default",
-                clickAction: "FLUTTER_NOTIFICATION_CLICK",
               },
             },
             apns: {
@@ -336,9 +334,14 @@ export {stampDelegateSource} from "./stamp_delegate_source";
 export {setDelegateHold} from "./set_delegate_hold";
 export {supervisorReuploadDelegateDocument} from "./supervisor_delegate_doc_reupload";
 export {privilegedReuploadDelegateDocument} from "./privileged_delegate_doc_reupload";
+export {reviewDocReuploadRequest, remindPendingDocReuploads} from "./doc_reupload_request";
 export {approveDelegateDocuments} from "./approve_delegate_documents";
 export {ensureStorageUploadIntent} from "./storage_upload_intent";
+export {
+  syncDelegateFolderReaders, syncRequestFolderReaders, syncFreeChainFolderReaders, processStorageReaderJob,
+} from "./storage_folder_readers";
 export {startBillingCycle} from "./start_billing_cycle";
+export {countBilledDelegateActivation} from "./billing_counter";
 export {auditDelegateHoldShadow} from "./holds_shadow";
 export {auditDelegateRequestOrgs} from "./request_org_company_check";
 export {auditDelegateCreateOrgs} from "./request_org_company_check";
@@ -348,6 +351,7 @@ export {
   autoLinkOnUserStatus,
   reconcileCompanyChainLinksDaily,
 } from "./company_chain_autolink";
+export {onCompanyChainRequestApproved} from "./company_chain_request_admin";
 export {
   enforceSingleDelegatePublicId,
   enforceSingleDelegatePublicIdOnUser,
@@ -375,5 +379,6 @@ export {remindPendingLeaves} from "./leave_reminders";
 export {onLeaveRequestDecided, onUnbindRequestDecided} from "./request_decision_notify";
 export {onBranchLocationReportWritten} from "./branch_location_report_notify";
 export {delegateCheckIn, delegateCheckOut, branchAttendanceQr} from "./attendance_callables";
+export {hrAddManualAttendance} from "./hr_manual_attendance";
 export {requestDelegatePhoneChange, confirmDelegatePhoneChange} from "./delegate_phone_change";
 export {onDelegateStatsWrite} from "./delegate_stats";

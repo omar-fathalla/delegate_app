@@ -70,3 +70,37 @@ describe("buildPenaltyDoc", () => {
     assert.equal(doc.fineAmount, 50);
   });
 });
+
+// TAS-580: one penalty per request.
+describe("requestId (idempotency)", () => {
+  const {parseRequestId, penaltyDocIdFor, isSameSupervisorPenalty} = require("../lib/supervisor_penalty_logic");
+  test("missing requestId keeps the old random id path", () => {
+    for (const d of [{}, {requestId: null}, {requestId: ""}, null]) {
+      assert.deepEqual(parseRequestId(d), {requestId: null});
+    }
+  });
+  test("a uuid passes and builds sp_<id>", () => {
+    const id = "3b2f8c1e-9d4a-4f6b-8a2e-1c5d7e9f0a1b";
+    assert.deepEqual(parseRequestId({requestId: id}), {requestId: id});
+    assert.equal(penaltyDocIdFor(id), `sp_${id}`);
+  });
+  test("an unsafe or short id is refused", () => {
+    for (const bad of ["a/b/c/d/e", "short", "x".repeat(129), "spaces here!", 123]) {
+      assert.ok("error" in parseRequestId({requestId: bad}), String(bad));
+    }
+  });
+  test("same request only when writer, delegate, amount and text all match", () => {
+    const doc = buildPenaltyDoc({input: {...parsePenaltyInput(good), incidentDescription: ""},
+      organizationUID: "o", companyUID: "c", companyName: "C", supervisorId: "s1",
+      supervisorName: "S", supervisorPhone: "", targetName: "T"});
+    assert.ok(isSameSupervisorPenalty({...doc, status: "ISSUED", penaltyId: "sp_x"}, doc));
+    assert.ok(!isSameSupervisorPenalty({...doc, fineAmount: 100}, doc));
+    assert.ok(!isSameSupervisorPenalty({...doc, title: "غيره"}, doc));
+    assert.ok(!isSameSupervisorPenalty({...doc, createdById: "s2"}, doc));
+    assert.ok(!isSameSupervisorPenalty({...doc, createdVia: "client"}, doc));
+    assert.ok(!isSameSupervisorPenalty({...doc, targetDelegateId: "d9"}, doc));
+    // TAS-580 (Grok on #708): the branch is part of the request too.
+    assert.ok(!isSameSupervisorPenalty({...doc, branchId: "b2", branchName: "فرع تاني"}, doc));
+    assert.ok(!isSameSupervisorPenalty(doc, {...doc, branchId: "b1"}));
+  });
+});

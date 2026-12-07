@@ -12,7 +12,7 @@ appId: com.tashil.delegate.dev
 
 - tapOn:
     id: "tashil_main_menu_button"
-- tapOn: "الملف الشخصي"
+- tapOn: "الملف الشخصي(\\n.*)?"
 
 - extendedWaitUntil:
     visible:
@@ -35,7 +35,7 @@ appId: com.tashil.delegate.dev
 
 - tapOn:
     id: "tashil_main_menu_button"
-- tapOn: "الملف الشخصي"
+- tapOn: "الملف الشخصي(\\n.*)?"
 
 - assertVisible:
     id: "tashil_profile_phone_value"

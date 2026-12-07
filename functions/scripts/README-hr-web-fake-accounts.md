@@ -113,3 +113,20 @@ node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-binding
 
 The first one prints `delegate role claims set: N`; the second one prints
 `"mode": "reset-device-bindings"` and `"seeded": false`.
+
+## Freeing one fake delegate's device (TAS-531)
+
+`--reset-device-bindings` clears the device binding of **every**
+`seed-fake-del-*` delegate. A journey running on another device then loses
+its binding mid-run. Name only the account you are about to log in with:
+
+```bash
+node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --only-uid seed-fake-del-beta-4 --apply
+node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --only-phone 01000000018 --apply
+```
+
+Both flags take `--flag value` or `--flag=value` and can be repeated. A uid or
+phone that is not a seed delegate stops the run before anything is written.
+They are refused without `--reset-device-bindings`. The Maestro runner uses
+`--only-phone` before journey 5 and `--only-uid seed-fake-del-beta-4` before
+the beta-4 journey; the Mac gate frees `alpha-1`..`alpha-4`.

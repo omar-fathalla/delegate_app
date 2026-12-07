@@ -209,12 +209,12 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       }
       // Any company may request any chain; approval registers the company
       // in chains it is not in yet. Only missing/hidden chains are refused.
-      final badOrg = await firstInvalidRequestChain(
+      final chainCheck = await checkRequestChains(
         firestore: _firestore,
         companyUID: companyUID,
         orgIds: resolveOrgs,
       );
-      if (badOrg != null) {
+      if (chainCheck.bad != null) {
         return const Left(ServerFailure(kRequestChainUnavailableMessage));
       }
 
@@ -259,8 +259,12 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       // 6+7. Write the pending request and the pending delegate placeholder
       // in one batch so stampDelegateSource sees delegate_requests/{uid}
       // (pending + supervisorUid → rule 2 app) on the first delegate write.
-      // If the supervisor cannot write the nested delegate (cross-org), fall
-      // back to writing the request alone; staff approval creates the doc.
+      // TAS-487: the placeholder goes only into chains the company is
+      // already in (chainCheck.companyIn); the nested create rule needs the
+      // company record. Chains it is not in get none: approval registers the
+      // company there and creates the delegate doc (tech support: pending
+      // placeholder while the request is still pending → rule 2; super admin:
+      // created with the request approved in the same batch → rule 1, app).
       final city = _extractCityFromNationalId(cleanNationalId);
       final birthDate = _extractBirthDateFromNationalId(cleanNationalId);
       final gender = _extractGenderFromNationalId(cleanNationalId);
@@ -382,6 +386,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         }
         for (var i = 0; i < resolveOrgs.length; i++) {
           final orgId = resolveOrgs[i];
+          if (!chainCheck.companyIn.contains(orgId)) continue;
           final orgName = resolveNames[i];
           final pendingRef = _firestore
               .collection('organizations')
@@ -393,14 +398,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           submitBatch.set(pendingRef, pendingDelegateDataFor(orgId, orgName));
         }
         await submitBatch.commit();
-      } on FirebaseException catch (e) {
-        final chains = resolveNames.join('، ');
-        return Left(ServerFailure(
-          'تعذر حفظ المندوب المعلق في السلاسل ($chains): ${e.message ?? e.code}',
-        ));
       } catch (e) {
-        final chains = resolveNames.join('، ');
-        return Left(ServerFailure('تعذر حفظ المندوب المعلق في السلاسل ($chains): $e'));
+        // TAS-509: the batch (request + receipt code + placeholders) fails
+        // as a whole, so the message names no chain.
+        return Left(ServerFailure(submitRequestBatchErrorMessage(e)));
       }
 
       // 8. Notify Technical Support and Super Admins ONLY (Restricted Targeting)
@@ -498,233 +499,6 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       return Left(ServerFailure('فشل إرسال طلب تسجيل المندوب: $e'));
     }
   }
-
-  @override
-  Future<Either<Failure, String>> submitAddOrganizationRequest({
-    required String supervisorUid,
-    required String supervisorName,
-    required String supervisorPhone,
-    required String companyUID,
-    required String companyName,
-    required String targetOrganizationUID,
-    required String targetOrganizationName,
-    required Delegate existingDelegate,
-    required SubscriptionPaymentMethod paymentMethod,
-    String? receiptCode,
-    File? receiptImage,
-    double? fee,
-    int? remainingMonths,
-    List<String> organizationUIDs = const [],
-    List<String> organizationNames = const [],
-  }) async {
-    try {
-      if (existingDelegate.companyUID.trim() != companyUID.trim()) {
-        return const Left(ServerFailure(
-          'لا يمكن ربط مندوب من شركة أخرى. الاشتراك واحد داخل الشركة نفسها.',
-        ));
-      }
-      if (existingDelegate.status == DelegateStatus.pending ||
-          existingDelegate.status == DelegateStatus.rejected) {
-        return const Left(ServerFailure(
-          'لا يمكن ربط المندوب بسلسلة إضافية إلا إذا كان اشتراكه مدفوعاً. '
-          'المناديب الموقوفون يُجدَّدون مرة واحدة وتسري التغطية على كل السلاسل.',
-        ));
-      }
-      final sourceSnap = await _firestore
-          .collection('organizations')
-          .doc(existingDelegate.organizationUID)
-          .collection('companies')
-          .doc(companyUID)
-          .collection('delegates')
-          .doc(existingDelegate.uid)
-          .get();
-      final sourceData = sourceSnap.data();
-      final sourceSub = sourceData == null ? null : sourceData['subscription'];
-      final sourceNext = sourceData == null ? null : sourceData['nextSubscription'];
-      if (!SubscriptionCycleHelper.hasPaidCoverage(
-        sourceSub is Map ? Map<String, dynamic>.from(sourceSub) : null,
-        companyUID: companyUID,
-        nextSubscription: sourceNext is Map ? Map<String, dynamic>.from(sourceNext) : null,
-      )) {
-        return const Left(ServerFailure(
-          'لا يمكن ربط المندوب بسلسلة إضافية إلا إذا كان اشتراكه مدفوعاً. '
-          'المناديب الموقوفون يُجدَّدون مرة واحدة وتسري التغطية على كل السلاسل.',
-        ));
-      }
-      if (existingDelegate.organizationUID.trim() == targetOrganizationUID.trim()) {
-        return const Left(ServerFailure('المندوب مربوط بهذه السلسلة بالفعل.'));
-      }
-      final alreadyOnTarget = await _firestore
-          .collection('organizations')
-          .doc(targetOrganizationUID)
-          .collection('companies')
-          .doc(companyUID)
-          .collection('delegates')
-          .doc(existingDelegate.uid)
-          .get();
-      if (alreadyOnTarget.exists) {
-        return const Left(ServerFailure('المندوب مربوط بهذه السلسلة بالفعل.'));
-      }
-      final extraOrgs = [
-        for (final id in organizationUIDs)
-          if (id.trim().isNotEmpty && id.trim() != targetOrganizationUID.trim()) id.trim(),
-      ];
-      for (final orgId in extraOrgs) {
-        final already = await _firestore
-            .collection('organizations')
-            .doc(orgId)
-            .collection('companies')
-            .doc(companyUID)
-            .collection('delegates')
-            .doc(existingDelegate.uid)
-            .get();
-        if (already.exists) {
-          return const Left(ServerFailure('المندوب مربوط بهذه السلسلة بالفعل.'));
-        }
-      }
-      final orgsToCheck = <String>{
-        targetOrganizationUID.trim(),
-        ...extraOrgs,
-      };
-      final badOrg = await firstInvalidRequestChain(
-        firestore: _firestore,
-        companyUID: companyUID,
-        orgIds: orgsToCheck.toList(),
-      );
-      if (badOrg != null) {
-        return const Left(ServerFailure(kRequestChainUnavailableMessage));
-      }
-
-      final docRef = _firestore.collection('delegate_requests').doc();
-      final requestId = docRef.id;
-
-      // One subscription per delegate covers every chain: adding a chain is
-      // never charged, whatever the caller passes.
-      paymentMethod = SubscriptionPaymentMethod.notRequired;
-      receiptCode = null;
-      receiptImage = null;
-
-      // 1. Upload Receipt Image (if provided)
-      String? receiptUrl;
-      String receiptPath = '';
-      if (receiptImage != null) {
-        final receiptSnap = await _storage
-            .ref('delegate_subscription_receipts/$requestId/receipt.jpg')
-            .putFile(receiptImage);
-        receiptPath = receiptSnap.ref.fullPath;
-        receiptUrl = await LegacyStorageUrls.urlFor(receiptSnap.ref) ?? '';
-      }
-
-      // 2. Subscription cycle dates and prorated fee
-      final cycleCode = SubscriptionCycleHelper.getCycleCode();
-      final cycleStartDate = SubscriptionCycleHelper.getCycleStartDate();
-      final cycleEndDate = SubscriptionCycleHelper.getCycleEndDate();
-      const calculatedRemainingMonths = 0;
-      const calculatedFee = 0.0;
-
-      // 3. Extract existing document URLs and (TAS-331) Storage paths.
-      final refs = existingDelegateDocumentRefs(existingDelegate);
-      final profileUrl = refs.profileUrl;
-      final frontUrl = refs.frontUrl;
-      final backUrl = refs.backUrl;
-
-      final request = DelegateSubscriptionRequest(
-        id: requestId,
-        supervisorUid: supervisorUid,
-        supervisorName: supervisorName,
-        supervisorPhone: supervisorPhone,
-        companyUID: companyUID,
-        companyName: companyName,
-        organizationUID: targetOrganizationUID,
-        organizationName: targetOrganizationName,
-        organizationUIDs: organizationUIDs.isNotEmpty
-            ? organizationUIDs
-            : [targetOrganizationUID],
-        organizationNames: organizationNames.isNotEmpty
-            ? organizationNames
-            : [targetOrganizationName],
-        firstName: existingDelegate.firstName,
-        secondName: existingDelegate.middleName,
-        thirdName: existingDelegate.lastName,
-        fullName: existingDelegate.fullName,
-        phoneNumber: existingDelegate.phoneNumber,
-        nationalId: existingDelegate.nationalityID,
-        profileImageUrl: profileUrl,
-        nationalIdFrontUrl: frontUrl,
-        nationalIdBackUrl: backUrl,
-        profileImagePath: refs.profilePath,
-        nationalIdFrontPath: refs.frontPath,
-        nationalIdBackPath: refs.backPath,
-        receiptImagePath: receiptPath,
-        paymentMethod: paymentMethod,
-        receiptCode: receiptCode,
-        receiptImageUrl: receiptUrl,
-        subscriptionCycle: cycleCode,
-        cycleStartDate: cycleStartDate,
-        cycleEndDate: cycleEndDate,
-        fee: calculatedFee,
-        remainingMonths: calculatedRemainingMonths,
-        status: SubscriptionRequestStatus.pending,
-        requestType: 'add_organization',
-        existingDelegateUid: existingDelegate.uid,
-        currentOrganizationName: existingDelegate.organizationName,
-        createdAt: DateTime.now(),
-        paymentStatus: SubscriptionPaymentStatus.notRequired,
-      );
-
-      // 4. Write request to Firestore
-      await docRef.set(request.toMap());
-
-      // 5. If branch electronic receipt, record code in used_receipt_codes
-      if (paymentMethod == SubscriptionPaymentMethod.branchReceipt &&
-          receiptCode != null &&
-          receiptCode.trim().isNotEmpty) {
-        try {
-          await _firestore.collection('used_receipt_codes').doc(receiptCode.trim()).set({
-            'receiptCode': receiptCode.trim(),
-            'requestId': requestId,
-            'supervisorUid': supervisorUid,
-            'supervisorName': supervisorName,
-            'companyUID': companyUID,
-            'companyName': companyName,
-            'organizationUID': targetOrganizationUID,
-            'organizationName': targetOrganizationName,
-            'status': 'reserved',
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-        } catch (_) {}
-      }
-
-      // 6. Send notifications to admins
-      final notifTitle = 'طلب إضافة سلسلة جديدة لمندوب';
-      final notifBody =
-          'طلب المشرف $supervisorName ربط المندوب ${existingDelegate.fullName} بسلسلة $targetOrganizationName (بدون رسوم إضافية)';
-
-      for (final roleKey in ['super-admin', 'technicalSupport', 'role_super_admin', 'role_technical_support']) {
-        await _firestore.collection('notifications').add({
-          'delegateUid': roleKey,
-          'title': notifTitle,
-          'body': notifBody,
-          'type': 'delegate_subscription_request',
-          'requestId': requestId,
-          // TAS-51: sender and own company so the rules accept the alert.
-          'createdBy': supervisorUid,
-          'companyUID': companyUID,
-          'senderName': supervisorName,
-          'senderRole': 'supervisor',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'targetRoles': ['superAdmin', 'technicalSupport'],
-        });
-      }
-
-      return Right(requestId);
-    } catch (e) {
-      return Left(ServerFailure('فشل إرسال طلب ربط المندوب بالمنظمة: $e'));
-    }
-  }
-
-  @override
 
   @override
   Future<Either<Failure, Delegate>> loadCompanyDelegate({
@@ -1306,6 +1080,9 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       // as admin, BEFORE the batch: nested delegate creates require the
       // company record, and auditDelegateCreateOrgs deletes delegates
       // under a missing company. Idempotent, never overwrites.
+      // TAS-492: technical support writes the company records only; the
+      // supervisor becomes an admin on the server (approveDelegateDocuments,
+      // in the approval transaction). The rules deny it `admins`.
       if (request.companyUID.trim().isNotEmpty) {
         try {
           await ensureCompanyInChains(
@@ -1322,6 +1099,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               ?supOrg,
             ],
             requestId: request.id,
+            addSupervisorAdmin: !isTechSupportReviewer(reviewerRole),
           );
         } on FirebaseException catch (e) {
           if (e.code == 'permission-denied') {
@@ -1422,6 +1200,17 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           reviewerUid: reviewerUid,
         );
         if (blocked != null) return Left(ServerFailure(blocked));
+        // TAS-491 (Grok review 3): an add_organization target already
+        // active by the server's autoLink only gets the request binding
+        // stamped by the callable; the profile merge below must skip it
+        // (it would rewrite name / subscription / position from the request
+        // and can start an autoLink reconcile).
+        final stampOnly = <String>{
+          for (var i = 0; i < activations.length; i++)
+            if (snaps[i].exists && isAutoLinkedStampTarget(snaps[i].data(), request.id,
+                addOrganization: request.isAddOrganizationRequest))
+              activations[i].$1.path,
+        };
         final creates = <(DocumentReference<Map<String, dynamic>>, Map<String, dynamic>)>[
           for (var i = 0; i < activations.length; i++)
             if (!snaps[i].exists) (activations[i].$1, pendingPlaceholderData(activations[i].$2)),
@@ -1450,8 +1239,12 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
                   }
                   rethrow;
                 }
-              } else if (!techPlaceholderUsable(again.data(), request.id)) {
+              } else if (!techPlaceholderUsable(again.data(), request.id,
+                  addOrganization: request.isAddOrganizationRequest)) {
                 return const Left(ServerFailure(approvalBatchDeniedMessage));
+              } else if (isAutoLinkedStampTarget(again.data(), request.id,
+                  addOrganization: request.isAddOrganizationRequest)) {
+                stampOnly.add(ref.path);
               }
             }
           }
@@ -1470,6 +1263,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           return Left(ServerFailure(approveDocumentsCallableMessage(e)));
         }
         for (final a in activations) {
+          if (stampOnly.contains(a.$1.path)) continue;
           followUps[a.$1] = callableFollowUpFields(a.$2);
         }
       }
@@ -1963,6 +1757,24 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
 
 }
 
+/// TAS-509: message for a failed add-delegate submit batch. A Firestore batch
+/// reports one error for all its writes (request, receipt code, pending
+/// placeholders), so the message names no chain and never shows the raw
+/// English exception text; the Firestore code is kept for support.
+String submitRequestBatchErrorMessage(Object error) {
+  if (error is FirebaseException) {
+    final code = error.code;
+    if (code == 'permission-denied') {
+      return 'تعذر إرسال طلب التسجيل: لا توجد صلاحية لحفظ الطلب. تواصل مع الدعم الفني. ($code)';
+    }
+    if (code == 'unavailable' || code == 'deadline-exceeded') {
+      return 'تعذر إرسال طلب التسجيل: تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى. ($code)';
+    }
+    return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى. ($code)';
+  }
+  return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى.';
+}
+
 String _duplicateCheckErrorMessage(FirebaseFunctionsException e) {
   final code = e.code;
   final message = (e.message ?? '').toLowerCase();
@@ -2103,15 +1915,41 @@ Map<String, dynamic> pendingPlaceholderData(Map<String, dynamic> full) {
   return copy;
 }
 
-/// TAS-446: an existing doc approveDelegateDocuments accepts: 'pending', or
-/// already active from this same request (an interrupted earlier approval).
+/// TAS-446: an existing doc approveDelegateDocuments accepts: 'pending',
+/// already active from this same request (an interrupted earlier approval),
+/// or (add_organization only) active by the server's autoLink.
 @visibleForTesting
-bool techPlaceholderUsable(Map<String, dynamic>? d, String requestId) {
+bool techPlaceholderUsable(
+  Map<String, dynamic>? d,
+  String requestId, {
+  bool addOrganization = false,
+}) {
   if (d == null || d['statusReason'] == 'delete') return false;
   final st = (d['status'] ?? '').toString();
   if (st == 'pending' || st == 'Pending') return true;
-  return st.toLowerCase() == 'active' && d['approvedRequestId'] == requestId;
+  if (st.toLowerCase() != 'active') return false;
+  if (d['approvedRequestId'] == requestId) return true;
+  // TAS-491: an add_organization target made active by the server's
+  // autoLink: the callable only stamps the binding on it. Its
+  // approvedRequestId, if any, was copied from the source chain.
+  return addOrganization && d['autoLinked'] == true;
 }
+
+/// TAS-491: an add_organization target the callable only stamps: active and
+/// made by the server's autoLink. Also when it is already bound to this
+/// request (TAS-493: a retry after a success the app did not see), so the
+/// profile merge never runs on it. The app's own placeholder has no
+/// autoLinked flag.
+@visibleForTesting
+bool isAutoLinkedStampTarget(
+  Map<String, dynamic>? d,
+  String requestId, {
+  required bool addOrganization,
+}) =>
+    addOrganization &&
+    d != null &&
+    d['autoLinked'] == true &&
+    (d['status'] ?? '').toString().toLowerCase() == 'active';
 
 /// TAS-446: N-9 live national ID, the same choice as the server's
 /// liveNationalId: an active doc first, then any doc, then [fallback].
@@ -2166,7 +2004,7 @@ String? techApprovalPrecheck({
   }
   if (request['orgCompanyCheck'] != 'ok') return 'السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.';
   for (final d in existing) {
-    if (d == null || techPlaceholderUsable(d, requestId)) continue;
+    if (d == null || techPlaceholderUsable(d, requestId, addOrganization: type == 'add_organization')) continue;
     if (d['statusReason'] == 'delete') return 'سجل المندوب عليه طلب حذف.';
     if ((d['status'] ?? '').toString().toLowerCase() == 'active') {
       return 'المندوب نشط بالفعل في إحدى السلاسل من طلب آخر.';

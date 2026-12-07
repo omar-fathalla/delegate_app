@@ -237,10 +237,12 @@ describe("firestore tightened rules", () => {
     await assertFails(db.doc("organizations/o2").delete());
   });
 
-  test("company-admin can read own-company delegates and not another company", async () => {
+  test("company-admin can read own-chain delegates (TAS-673, temporary) and not another chain", async () => {
     const db = dbFor("comp");
     await assertSucceeds(db.doc("organizations/o1/companies/c1/delegates/del-1").get());
-    await assertFails(db.doc("organizations/o1/companies/c2/delegates/stranger").get());
+    // TAS-673: the live HR web checks a national ID across the chain before
+    // creating a delegate, so company staff read the chain (read only).
+    await assertSucceeds(db.doc("organizations/o1/companies/c2/delegates/stranger").get());
     await assertFails(db.doc("organizations/o2/companies/c9/delegates/other").get());
   });
 
@@ -263,11 +265,15 @@ describe("firestore tightened rules", () => {
       });
     });
     const companyAdmin = dbFor("comp"); // c1 admin, no delegateId claim
-    await assertFails(companyAdmin.doc("organizations/o1/companies/c2/delegates/no-uid").get());
+    // TAS-673 (temporary): same chain is readable through the chain scope,
+    // never through ownsDelegateId.
+    await assertSucceeds(companyAdmin.doc("organizations/o1/companies/c2/delegates/no-uid").get());
     // Own-company read still works via company scope, not ownsDelegateId.
     await assertSucceeds(companyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").get());
     const otherCompanyAdmin = dbFor("comp2");
-    await assertFails(otherCompanyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").get());
+    await assertSucceeds(otherCompanyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").get());
+    // Read only: a sibling company admin still cannot write the doc.
+    await assertFails(otherCompanyAdmin.doc("organizations/o1/companies/c1/delegates/no-uid-own").update({status: "suspended"}));
   });
 
   test("hr and legacy company_hr can read only their company's attendance", async () => {
@@ -449,7 +455,10 @@ describe("firestore tightened rules", () => {
       companyId: "c1",
       type: "check_in",
     };
-    for (const extra of [{deviceIntegrity: "verified"}, {qrCheck: "signed"}, {qrVersion: 3}]) {
+    // TAS-422: the new review marks are server-only too.
+    for (const extra of [{deviceIntegrity: "verified"}, {qrCheck: "signed"}, {qrVersion: 3},
+      {qrCheck: "signed_stale"}, {qrCheck: "none_on_qr_branch"}, {qrCheck: "qr_old_offline"},
+      {qrCheck: "qr_invalid_offline"}, {qrCheck: "none_offline_qr_mode"}]) {
       await assertFails(delegate.collection("attendance_logs").add({...base, ...extra}));
       await assertFails(delegate.collection("organizations/o1/attendance_logs").add({...base, ...extra}));
     }
@@ -460,6 +469,8 @@ describe("firestore tightened rules", () => {
     const comp = dbFor("comp");
     await assertSucceeds(comp.doc("attendance_logs/a1").update({adjustmentNotes: "ok"}));
     await assertFails(comp.doc("attendance_logs/a1").update({qrCheck: "signed"}));
+    // TAS-422: staff cannot clear a review mark either.
+    await assertFails(comp.doc("attendance_logs/a1").update({qrCheck: "none"}));
     await assertFails(comp.collection("attendance_logs").add({
       delegateId: "del-1", organizationId: "o1", companyId: "c1", deviceIntegrity: "verified",
     }));
@@ -530,6 +541,49 @@ describe("firestore tightened rules", () => {
       offlineTimeIssue: firebase.firestore.FieldValue.delete(),
     }));
     await assertFails(delegate.doc("attendance_logs/off1").update({timeTrusted: true}));
+  });
+
+  test("TAS-395: only hrAddManualAttendance writes isManualEntry", async () => {
+    const base = {
+      timestamp: SERVER_TS(),
+      delegateId: "del-1",
+      userId: "del-1",
+      organizationId: "o1",
+      companyId: "c1",
+      type: "check_in",
+    };
+    const delegate = dbFor("del-1", DELEGATE);
+    const comp = dbFor("comp");
+    for (const db of [delegate, comp]) {
+      await assertFails(db.collection("attendance_logs").add({...base, isManualEntry: true}));
+      await assertFails(db.collection("organizations/o1/attendance_logs").add({...base, isManualEntry: true}));
+    }
+    await assertFails(delegate.doc("attendance_logs/a1").update({isManualEntry: true}));
+    await assertFails(comp.doc("attendance_logs/a1").update({isManualEntry: true}));
+    // The same staff create without the server mark still works.
+    await assertSucceeds(comp.collection("attendance_logs").add(base));
+  });
+
+  test("TAS-395: manual_entry adjustment logs are server-only and immutable", async () => {
+    const hr = dbFor("hr");
+    const delegate = dbFor("del-1", DELEGATE);
+    const log = {companyUID: "c1", organizationUID: "o1", delegateUID: "del-1", reason: "r"};
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc("attendance_adjustment_logs/man1").set({...log, type: "manual_entry"});
+      await ctx.firestore().doc("attendance_adjustment_logs/adj1").set(log);
+    });
+    // A normal HR adjustment log (no type) is still created and edited as before.
+    await assertSucceeds(hr.collection("attendance_adjustment_logs").add(log));
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/adj1").update({notes: "n"}));
+    // Nobody but the server writes a manual_entry log, or turns one into it.
+    await assertFails(hr.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(delegate.collection("attendance_adjustment_logs").add({...log, type: "manual_entry"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/adj1").update({type: "manual_entry"}));
+    // The manual_entry log stays as written.
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({reason: "changed"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").update({type: "edit"}));
+    await assertFails(hr.doc("attendance_adjustment_logs/man1").delete());
+    await assertSucceeds(hr.doc("attendance_adjustment_logs/man1").get());
   });
 
   test("tasks stay inside the delegate organization", async () => {

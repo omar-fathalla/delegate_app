@@ -1,5 +1,5 @@
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {phoneQueryVariants} from "./delegate_login_logic";
 import {
   Denial,
@@ -9,6 +9,7 @@ import {
   parseContactRequest,
   phoneTakenByOther,
 } from "./staff_contact_logic";
+import {takeStaffRate} from "./staff_rate";
 
 function fail(d: Denial): never {
   throw new functions.https.HttpsError(d.code, d.message, {reason: d.reason});
@@ -50,6 +51,11 @@ export const updateOwnStaffContact = functions
       await userRef.set({...patch, updatedAt: admin.firestore.FieldValue.serverTimestamp()}, {merge: true});
       return {ok: true, field: "email", email: patch.email};
     }
+
+    // TAS-504: phone_taken must not be an unmetered oracle. Phone path only
+    // (email reads Auth), after the staff check, own key so it does not share
+    // the createStaffUser / resendStaffSetupLink limit.
+    await takeStaffRate(`contact_${uid}`);
 
     const phone = req.phone as string;
     const holders = await db.collection("users")

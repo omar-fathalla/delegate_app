@@ -2696,11 +2696,11 @@ abstract class AppLocalizations {
   /// **'{count} photos failed to upload, tap to retry'**
   String photoSyncFailedRetry(int count);
 
-  /// No description provided for @logoutFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t log out: {error}'**
-  String logoutFailed(Object error);
+  /// **'Couldn\'t log out. If it keeps happening, call support and give them the number {code}'**
+  String logoutFailed(String code);
 
   /// No description provided for @backAction.
   ///
@@ -3630,11 +3630,11 @@ abstract class AppLocalizations {
   /// **'Profile photo updated'**
   String get profilePhotoUpdated;
 
-  /// No description provided for @photoUploadFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t upload the photo: {error}'**
-  String photoUploadFailed(Object error);
+  /// **'Couldn\'t upload the photo. If it keeps happening, call support and give them the number {code}'**
+  String photoUploadFailed(String code);
 
   /// No description provided for @profilePhotoDeleted.
   ///
@@ -3642,11 +3642,11 @@ abstract class AppLocalizations {
   /// **'Profile photo deleted'**
   String get profilePhotoDeleted;
 
-  /// No description provided for @photoDeleteFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t remove the photo: {error}'**
-  String photoDeleteFailed(Object error);
+  /// **'Couldn\'t remove the photo. If it keeps happening, call support and give them the number {code}'**
+  String photoDeleteFailed(String code);
 
   /// No description provided for @profilePhoto.
   ///
@@ -4092,6 +4092,18 @@ abstract class AppLocalizations {
   /// **'Notification deleted'**
   String get notificationDeleted;
 
+  /// No description provided for @notificationDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the notification. Try again.'**
+  String get notificationDeleteFailed;
+
+  /// No description provided for @allNotificationsDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the notifications. Try again.'**
+  String get allNotificationsDeleteFailed;
+
   /// No description provided for @systemAdministration.
   ///
   /// In en, this message translates to:
@@ -4115,6 +4127,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View task'**
   String get viewTask;
+
+  /// Notification list button that opens the photo-permission request (TAS-584)
+  ///
+  /// In en, this message translates to:
+  /// **'View request'**
+  String get viewPhotoRequest;
+
+  /// No description provided for @photoRequestNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the request now. Pick it from the list.'**
+  String get photoRequestNotLoaded;
+
+  /// No description provided for @photoRequestNotOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'This request cannot be opened for photos now.'**
+  String get photoRequestNotOpen;
 
   /// No description provided for @updateAppNow.
   ///
@@ -4158,11 +4188,11 @@ abstract class AppLocalizations {
   /// **'Task deleted'**
   String get taskDeleted;
 
-  /// No description provided for @taskDeleteFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t delete the task: {error}'**
-  String taskDeleteFailed(Object error);
+  /// **'Couldn\'t delete the task. If it keeps happening, call support and give them the number {code}'**
+  String taskDeleteFailed(String code);
 
   /// No description provided for @timeAgoDays.
   ///
@@ -4344,11 +4374,11 @@ abstract class AppLocalizations {
   /// **'Allow photo access in your phone settings.'**
   String get grantPhotosPermission;
 
-  /// No description provided for @photoSaveFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t save the photo: {error}'**
-  String photoSaveFailed(Object error);
+  /// **'Couldn\'t save the photo. If it keeps happening, call support and give them the number {code}'**
+  String photoSaveFailed(String code);
 
   /// No description provided for @savingPhoto.
   ///
@@ -4392,11 +4422,11 @@ abstract class AppLocalizations {
   /// **'Delegate\'s comment'**
   String get delegateCommentField;
 
-  /// No description provided for @cameraOpenFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t open the camera: {error}'**
-  String cameraOpenFailed(Object error);
+  /// **'Couldn\'t open the camera. If it keeps happening, call support and give them the number {code}'**
+  String cameraOpenFailed(String code);
 
   /// No description provided for @photoRemovedFromSession.
   ///
@@ -4956,11 +4986,11 @@ abstract class AppLocalizations {
   /// **'{count} h'**
   String hoursCount(Object count);
 
-  /// No description provided for @cancelRequestFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t cancel the request: {error}'**
-  String cancelRequestFailed(Object error);
+  /// **'Couldn\'t cancel the request. If it keeps happening, call support and give them the number {code}'**
+  String cancelRequestFailed(String code);
 
   /// No description provided for @requestAttachment.
   ///
@@ -5094,11 +5124,11 @@ abstract class AppLocalizations {
   /// **'Your request was sent to your supervisor and is pending review.'**
   String get requestSent;
 
-  /// No description provided for @sendRequestFailed.
+  /// TAS-467: {code} is the short problem number also sent to Crashlytics, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send the request: {error}'**
-  String sendRequestFailed(Object error);
+  /// **'Couldn\'t send the request. If it keeps happening, call support and give them the number {code}'**
+  String sendRequestFailed(String code);
 
   /// No description provided for @sendingEllipsis.
   ///
@@ -5814,6 +5844,36 @@ abstract class AppLocalizations {
   /// **'Security alert: this account is bound to another device'**
   String get deviceLockTitle;
 
+  /// No description provided for @deviceLockSupervisorName.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor: {name}'**
+  String deviceLockSupervisorName(String name);
+
+  /// No description provided for @deviceLockSupervisorPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone: {phone}'**
+  String deviceLockSupervisorPhone(String phone);
+
+  /// No description provided for @deviceLockWaitingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'The request has waited {hours} hours'**
+  String deviceLockWaitingHours(int hours);
+
+  /// No description provided for @deviceLockCallSupervisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Call the supervisor'**
+  String get deviceLockCallSupervisor;
+
+  /// No description provided for @deviceLockCallSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Call technical support'**
+  String get deviceLockCallSupport;
+
   /// Mandatory button when an unbind request is already pending
   ///
   /// In en, this message translates to:
@@ -5844,11 +5904,11 @@ abstract class AppLocalizations {
   /// **'Could not identify the delegate to send the request'**
   String get deviceLockCannotIdentifyDelegate;
 
-  /// Error snackbar when sending the unbind request fails
+  /// TAS-467: {code} is the short problem number, never the raw error.
   ///
   /// In en, this message translates to:
-  /// **'Could not send the request: {error}'**
-  String deviceLockSendError(String error);
+  /// **'Could not send the request. If it keeps happening, call support and give them the number {code}'**
+  String deviceLockSendError(String code);
 
   /// Label for the multi-select chain picker on the add-delegate form
   ///
@@ -6468,6 +6528,24 @@ abstract class AppLocalizations {
   /// **'OK'**
   String get delegateMsgActionOk;
 
+  /// No description provided for @delegateMsgPhotoUploadFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos not saved'**
+  String get delegateMsgPhotoUploadFailedTitle;
+
+  /// No description provided for @delegateMsgPhotoUploadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not save them on the phone. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}'**
+  String delegateMsgPhotoUploadFailedBody(String code);
+
+  /// No description provided for @photosNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo was not saved} other{{count} photos were not saved}} and still here. Make sure there is free space and try again; if it keeps happening, call support and give them the number {code}'**
+  String photosNotSaved(int count, String code);
+
   /// No description provided for @delegateMsgLocationOffTitle.
   ///
   /// In en, this message translates to:
@@ -6564,6 +6642,30 @@ abstract class AppLocalizations {
   /// **'We do not have the location of {branch}, so we cannot save your attendance. Ask your supervisor to record it'**
   String delegateMsgBranchLocationMissingBody(String branch);
 
+  /// No description provided for @delegateMsgOfflineBranchUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch location not on this phone'**
+  String get delegateMsgOfflineBranchUnknownTitle;
+
+  /// No description provided for @delegateMsgOfflineBranchUnknownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no network, and this branch’s location is not saved on the phone. Open the attendance screen once while online, or ask your supervisor to record you'**
+  String get delegateMsgOfflineBranchUnknownBody;
+
+  /// No description provided for @delegateMsgOfflineOpenSessionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A saved check-in is open'**
+  String get delegateMsgOfflineOpenSessionTitle;
+
+  /// No description provided for @delegateMsgOfflineOpenSessionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A check-in saved on the phone is still open. Check out first; both will be sent when the network is back'**
+  String get delegateMsgOfflineOpenSessionBody;
+
   /// No description provided for @delegateMsgAttendanceFailedTitle.
   ///
   /// In en, this message translates to:
@@ -6617,6 +6719,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open settings'**
   String get delegateMsgActionOpenSettings;
+
+  /// No description provided for @staffContactPhoneTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This number is registered to another account.'**
+  String get staffContactPhoneTaken;
+
+  /// No description provided for @staffContactBadPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Egyptian mobile number.'**
+  String get staffContactBadPhone;
+
+  /// No description provided for @staffContactStaffOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only staff can change the number here.'**
+  String get staffContactStaffOnly;
+
+  /// No description provided for @staffContactNoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the server, try again.'**
+  String get staffContactNoConnection;
+
+  /// No description provided for @staffContactUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while updating, try again.'**
+  String get staffContactUpdateFailed;
+
+  /// No description provided for @staffEmailLinkSentIfFree.
+  ///
+  /// In en, this message translates to:
+  /// **'If this email is not used by another account, a confirmation link will reach it. Your email changes after you open the link.'**
+  String get staffEmailLinkSentIfFree;
+
+  /// No description provided for @staffSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'For your account\'s safety, sign out, sign in again, then try again.'**
+  String get staffSignInAgain;
+
+  /// No description provided for @staffEmailTooManyRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Wait a little and try again.'**
+  String get staffEmailTooManyRequests;
+
+  /// No description provided for @staffEmailAlreadyInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is used by another account.'**
+  String get staffEmailAlreadyInUse;
+
+  /// No description provided for @staffContactRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Try again in an hour.'**
+  String get staffContactRateLimited;
+
+  /// No description provided for @changePasswordWrongCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password is wrong.'**
+  String get changePasswordWrongCurrent;
+
+  /// No description provided for @changePasswordTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong attempts. Wait a little and try again.'**
+  String get changePasswordTooMany;
+
+  /// No description provided for @changePasswordSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'For your account\'s safety, sign out, sign in again, then try again.'**
+  String get changePasswordSignInAgain;
+
+  /// No description provided for @changePasswordNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'This account has no email, so its password cannot be changed here. Contact support.'**
+  String get changePasswordNoEmail;
+
+  /// No description provided for @changePasswordMfaUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification on this account uses a method the app does not support. Contact support.'**
+  String get changePasswordMfaUnsupported;
 }
 
 class _AppLocalizationsDelegate

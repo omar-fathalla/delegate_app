@@ -26,7 +26,7 @@ after(async () => {
 
 async function callLogin(payload) {
   try {
-    const result = await fn.delegateLoginV2.run(payload, {rawRequest: {ip: "127.0.0.1", headers: {}}});
+    const result = await fn.delegateLoginV2.run(payload, {rawRequest: {headers: {"x-forwarded-for": "127.0.0.1"}}});
     return {ok: true, result};
   } catch (e) {
     return {ok: false, code: e.code, reason: e.details && e.details.reason};

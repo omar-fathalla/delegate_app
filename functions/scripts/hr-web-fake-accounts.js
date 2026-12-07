@@ -14,7 +14,10 @@
  *   node scripts/hr-web-fake-accounts.js --project tashil-dev --cleanup
  *   node scripts/hr-web-fake-accounts.js --project tashil-dev --cleanup --apply
  *   node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings --apply
- *     (clears the device lock of the fake delegates; local CI runs it before mac-gate)
+ *     (clears the device lock of every fake delegate)
+ *   node scripts/hr-web-fake-accounts.js --project tashil-dev --reset-device-bindings \
+ *     --only-uid seed-fake-del-beta-4 [--only-phone 01000000018] --apply
+ *     (TAS-531: only those delegates; the Maestro runner and the mac-gate use this)
  */
 
 const fs = require("fs");
@@ -99,7 +102,7 @@ async function main(argv, env = process.env, deps = {}) {
   const plan = lib.buildPlan();
 
   if (args.resetDeviceBindings && !args.apply) {
-    const targets = lib.deviceResetTargets(plan);
+    const targets = lib.deviceResetTargets(plan, {onlyUids: args.onlyUids, onlyPhones: args.onlyPhones});
     console.log(`reset-device-bindings dry-run: ${targets.length} fake delegate(s)\n` +
       targets.map((t) => `  ${t.uid} phone=${t.phone}`).join("\n"));
     return {mode: "reset-device-bindings-dry-run", project};
@@ -130,7 +133,9 @@ async function main(argv, env = process.env, deps = {}) {
 
   const io = adapters(admin);
   if (args.resetDeviceBindings) {
-    const report = await lib.resetDeviceBindings({plan, db: io.db, apply: true});
+    const report = await lib.resetDeviceBindings({
+      plan, db: io.db, apply: true, onlyUids: args.onlyUids, onlyPhones: args.onlyPhones,
+    });
     console.log(JSON.stringify({
       mode: "reset-device-bindings",
       project,

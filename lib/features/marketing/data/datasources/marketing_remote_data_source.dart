@@ -11,6 +11,7 @@ import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/features/marketing/data/datasources/branch_attendance_query.dart';
 import 'package:delegate_app/features/marketing/data/services/delegate_profile_cache.dart';
 import 'package:delegate_app/features/marketing/data/services/real_test_metrics.dart';
+import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 
 abstract class MarketingRemoteDataSource {
@@ -87,10 +88,27 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   final FirebaseFirestore firestore;
   final DelegateProfileCache? profileCache;
 
+  /// TAS-484: [marketingCompanyScope] of the signed-in user (null = chain).
+  final String? Function()? companyScope;
+
   MarketingRemoteDataSourceImpl({
     required this.firestore,
     this.profileCache,
+    this.companyScope,
   });
+
+  /// TAS-484: a company-bound account queries its own company only; another
+  /// company is blocked (empty list) instead of a permission-denied query.
+  String? get _scope {
+    final s = companyScope?.call()?.trim();
+    return s == null || s.isEmpty ? null : s;
+  }
+
+  DelegateQueryTarget _delegateTarget(String? companyUID) =>
+      DelegateQueryTarget.resolve(
+        requested: companyUID,
+        scope: companyScope?.call(),
+      );
 
   /// التطبيع الموحد لأسماء الفروع لمنع أي فقدان في السجلات بسبب الهمزات والمسافات
   /// TAS-335: the favorites' branch ids (from the session branch catalog) and
@@ -143,18 +161,24 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     String organizationUID,
   ) async {
     try {
-      final snapshot = await firestore
+      final companiesRef = firestore
           .collection('organizations')
           .doc(organizationUID)
-          .collection('companies')
-          .getResilient(forceServer: true);
-
-      // Get list of companies with their data, deduplicated by uid
+          .collection('companies');
       final seenIds = <String>{};
       final companies = <Map<String, dynamic>>[];
-      for (final doc in snapshot.docs) {
-        if (seenIds.add(doc.id)) {
-          companies.add({'uid': doc.id, ...doc.data()});
+      // TAS-484: a company-bound account reads its own company doc only.
+      final scope = _scope;
+      if (scope != null) {
+        final own = await companiesRef.doc(scope).get();
+        if (own.exists) companies.add({'uid': own.id, ...?own.data()});
+      } else {
+        final snapshot = await companiesRef.getResilient(forceServer: true);
+        // Get list of companies with their data, deduplicated by uid
+        for (final doc in snapshot.docs) {
+          if (seenIds.add(doc.id)) {
+            companies.add({'uid': doc.id, ...doc.data()});
+          }
         }
       }
 
@@ -198,6 +222,26 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     int limit = 20,
   }) async {
     try {
+      // TAS-484: a company-bound account sees one page with its own company.
+      final scoped = _scope;
+      if (scoped != null) {
+        if (lastDocument != null) {
+          return {'companies': const [], 'hasMore': false, 'lastDocument': null};
+        }
+        final own = await firestore
+            .collection('organizations')
+            .doc(organizationUID)
+            .collection('companies')
+            .doc(scoped)
+            .get();
+        return {
+          'companies': [
+            if (own.exists) {'uid': own.id, ...?own.data()},
+          ],
+          'hasMore': false,
+          'lastDocument': null,
+        };
+      }
       // Build query with pagination
       Query query = firestore
           .collection('organizations')
@@ -269,6 +313,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     String? companyUID,
   ) async {
     try {
+      final target = _delegateTarget(companyUID);
+      if (target.blocked) return const [];
+      companyUID = target.companyUID;
       if (companyUID != null) {
         final snapshot = await firestore
             .collection('organizations')
@@ -303,6 +350,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     String organizationUID,
     String? companyUID,
   ) {
+    final target = _delegateTarget(companyUID);
+    if (target.blocked) return Stream.value(const []);
+    companyUID = target.companyUID;
     final Query<Map<String, dynamic>> query = companyUID != null
         ? firestore
             .collection('organizations')
@@ -799,13 +849,11 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             record['organizationId'] = effectiveRecordOrg;
             record['imageUrl'] = photoUrl;
             record['personalPhotoURL'] = photoUrl;
-            record['supervisorPhone'] =
-                delegateData['supervisorPhone'] ?? rawCheckIn['supervisorPhone'];
-            record['supervisorName'] =
-                delegateData['supervisorName'] ?? rawCheckIn['supervisorName'];
-            record['createdBy'] =
-                delegateData['createdBy'] ?? rawCheckIn['createdBy'];
-            record['delegateData'] = delegateData;
+            // TAS-656: no supervisor phone / name in the branch record;
+            // marketing does not contact the supervisor (TAS-612).
+            record['delegateData'] = Map<String, dynamic>.of(delegateData)
+              ..remove('supervisorPhone')
+              ..remove('supervisorName');
             // Photo optional — incomplete only when name/phone/company missing.
             record['profileIncomplete'] = !hasName ||
                 phone.isEmpty ||

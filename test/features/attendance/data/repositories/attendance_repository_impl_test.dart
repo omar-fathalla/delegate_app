@@ -1,5 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_local_data_source.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
@@ -583,6 +585,8 @@ void main() {
     Future<Either<Failure, Attendance>> checkIn({
       double lat = 30.0449,
       String? branchId = 'b1',
+      String? branchName = 'فرع تجريبي',
+      Map<String, dynamic>? qrProof,
     }) => offlineRepo.checkIn(
       'u1',
       lat,
@@ -590,9 +594,85 @@ void main() {
       companyId: 'c1',
       organizationId: 'org1',
       deviceInfo: 'test',
-      branchName: 'فرع تجريبي',
+      branchName: branchName,
       branchId: branchId,
       branchOrganizationUID: 'org1',
+      qrProof: qrProof,
+    );
+
+    // --- TAS-422: the scanned QR is kept on every offline path ---
+    const qr = {
+      'v': 2,
+      'branchId': 'b1',
+      'organizationUID': 'org1',
+      'qrVersion': 3,
+      'sig': 'fake-sig',
+    };
+
+    test('QR mode, no network: the queued check-in sends the QR', () async {
+      expect((await checkIn(qrProof: qr)).isRight(), isTrue);
+      expect(mockQueue.pending('u1').single.toCallableData()['qr'], qr);
+    });
+
+    test('geofence mode, no network: no qr is sent', () async {
+      expect((await checkIn()).isRight(), isTrue);
+      expect(
+        mockQueue.pending('u1').single.toCallableData().containsKey('qr'),
+        isFalse,
+      );
+    });
+
+    test(
+      'QR mode, network but a check-in still queued: the new one keeps the QR',
+      () async {
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        online = true;
+        mockRemote.sendOfflineActionStub = (a) async =>
+            throw const AttendanceServerUncertain();
+        expect((await checkIn(qrProof: qr)).isRight(), isTrue);
+        final queued = mockQueue.pending('u1');
+        expect(queued.map((a) => a.id), [
+          'key-1-0000',
+          'key-1-0000_out',
+          'key-2-0000',
+        ]);
+        expect(queued.last.toCallableData()['qr'], qr);
+      },
+    );
+
+    test(
+      'QR mode, server not reached (kCheckInOfflineMessage): saved with the QR',
+      () async {
+        online = true;
+        mockRemote.checkInStub =
+            (
+              userId,
+              lat,
+              long, {
+              required companyId,
+              required organizationId,
+              required deviceInfo,
+              branchName,
+              branchId,
+              branchOrganizationUID,
+              delegateName,
+              phoneNumber,
+              companyName,
+              personalPhotoURL,
+            }) async => throw const AttendanceOfflineFailure(kCheckInOfflineMessage);
+        // No branch name: skips the online geofence lookup (QR mode sends
+        // the branch id), so the remote call is what fails.
+        final result = await checkIn(branchName: null, qrProof: qr);
+        expect(result.isRight(), isTrue, reason: '$result');
+        expect(mockQueue.pending('u1').single.toCallableData()['qr'], qr);
+      },
     );
 
     test(
@@ -623,6 +703,10 @@ void main() {
     test('outside the saved branch: refused, nothing queued', () async {
       final result = await checkIn(lat: 30.06);
       expect(result.isLeft(), isTrue);
+      // TAS-589: typed like the online refusal (same screen message).
+      final failure = result.fold((f) => f, (_) => null);
+      expect(failure, isA<GeofenceOutsideFailure>());
+      expect((failure! as GeofenceOutsideFailure).distanceMeters, isNotNull);
       expect(mockQueue.pendingCount('u1'), 0);
     });
 
@@ -640,16 +724,138 @@ void main() {
           branchId: 'b9',
           branchOrganizationUID: 'org1',
         );
-        expect(result, const Left(ServerFailure(kOfflineBranchUnknownMessage)));
+        // TAS-589: a message that stays on screen, not a snackbar.
+        final failure = result.fold((f) => f, (_) => null);
+        expect(failure, isA<DelegateProblemFailure>());
+        expect(
+          (failure! as DelegateProblemFailure).problem,
+          DelegateMessage.offlineBranchUnknown,
+        );
+        expect(failure.message, kOfflineBranchUnknownMessage);
       },
     );
 
     test('a second offline check-in while one is open is refused', () async {
       await checkIn();
+      final failure = (await checkIn()).fold((f) => f, (_) => null);
+      expect(failure, isA<DelegateProblemFailure>());
       expect(
-        await checkIn(),
-        const Left(ServerFailure(kOfflineOpenSessionMessage)),
+        (failure! as DelegateProblemFailure).problem,
+        DelegateMessage.offlineOpenSession,
       );
+      expect(failure.message, kOfflineOpenSessionMessage);
+    });
+
+    // TAS-467: the queue is chosen by the failure type, not its text.
+    group('online but the server is unreachable (TAS-467)', () {
+      setUp(() {
+        mockRemote.resolveBranchStub = ({
+          String? branchId,
+          String? organizationUID,
+          String? branchName,
+        }) async => ResolvedBranchDocument(
+          documentId: 'b1',
+          data: const {
+            'branchName': 'فرع تجريبي',
+            'latitude': 30.0444,
+            'longitude': 31.2357,
+            'geofenceRadius': 100,
+          },
+        );
+      });
+
+      test('AttendanceOfflineFailure from the server -> saved on the phone', () async {
+        online = true;
+        mockRemote.checkInStub = (
+          userId,
+          lat,
+          long, {
+          required companyId,
+          required organizationId,
+          required deviceInfo,
+          branchName,
+          branchId,
+          branchOrganizationUID,
+          delegateName,
+          phoneNumber,
+          companyName,
+          personalPhotoURL,
+        }) async => throw const AttendanceOfflineFailure(kCheckInOfflineMessage);
+        final result = await checkIn();
+        expect(result.isRight(), isTrue, reason: '$result');
+        expect(mockQueue.pending('u1').single.isCheckIn, isTrue);
+      });
+
+      test('the same text as a plain ServerFailure is NOT queued', () async {
+        online = true;
+        mockRemote.checkInStub = (
+          userId,
+          lat,
+          long, {
+          required companyId,
+          required organizationId,
+          required deviceInfo,
+          branchName,
+          branchId,
+          branchOrganizationUID,
+          delegateName,
+          phoneNumber,
+          companyName,
+          personalPhotoURL,
+        }) async => throw const ServerFailure(kCheckInOfflineMessage);
+        final result = await checkIn();
+        expect(result.isLeft(), isTrue);
+        expect(mockQueue.pendingCount('u1'), 0);
+      });
+
+      test('check-out: AttendanceOfflineFailure with a user -> saved on the phone', () async {
+        online = true;
+        mockRemote.checkOutStub = (a, o, lat, long) async =>
+            throw const AttendanceOfflineFailure(kCheckOutOfflineMessage);
+        final out = await offlineRepo.checkOut(
+          'att-x',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        expect(out.isRight(), isTrue, reason: '$out');
+        expect(mockQueue.pending('u1').map((x) => x.id), contains('att-x_out'));
+      });
+
+      test('check-out: the same text as a plain ServerFailure is NOT queued', () async {
+        online = true;
+        mockRemote.checkOutStub = (a, o, lat, long) async =>
+            throw const ServerFailure(kCheckOutOfflineMessage);
+        final out = await offlineRepo.checkOut(
+          'att-x',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        expect(out.isLeft(), isTrue);
+        expect(mockQueue.pendingCount('u1'), 0);
+      });
+
+      test('check-out offline with no user id is refused, not queued', () async {
+        online = true;
+        mockRemote.checkOutStub = (a, o, lat, long) async =>
+            throw const AttendanceOfflineFailure(kCheckOutOfflineMessage);
+        final out = await offlineRepo.checkOut(
+          'att-x',
+          30.0444,
+          31.2357,
+          userId: '',
+          organizationId: 'org1',
+        );
+        expect(out.isLeft(), isTrue);
+        out.fold(
+          (f) => expect(f, isNot(isA<AttendanceOfflineFailure>())),
+          (_) => fail('expected a failure'),
+        );
+        expect(mockQueue.pendingCount(''), 0);
+      });
     });
 
     test(

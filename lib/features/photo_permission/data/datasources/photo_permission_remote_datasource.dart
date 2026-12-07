@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart' show UserRole;
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
@@ -75,6 +79,10 @@ abstract class PhotoPermissionRemoteDataSource {
     required String permissionId,
   });
 
+  /// TAS-643 review: true while this isolate is still uploading [photoId]
+  /// (a sync timed out on it and its put keeps running).
+  bool isUploading(String photoId);
+
   Future<CapturedPhotoModel> uploadPhoto({
     required String organizationUID,
     required String companyUID,
@@ -89,6 +97,9 @@ abstract class PhotoPermissionRemoteDataSource {
     required String comment,
     required double latitude,
     required double longitude,
+    required DateTime capturedAt,
+    required bool watermarkFailed,
+    required String photoId,
   });
 
   Future<List<CapturedPhotoModel>> getCapturedPhotos({
@@ -389,6 +400,23 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     }
   }
 
+  /// TAS-554 review: uploads of the same photo that are still running, by
+  /// photo id. A sync that starts while an earlier try is still uploading
+  /// (its 12 s timeout ended, the upload did not) waits for that try instead
+  /// of starting a second upload of the same object on the same slow
+  /// network. Per isolate; the background sync has its own.
+  static final Map<String, Future<CapturedPhotoModel>> _inFlight = {};
+
+  @visibleForTesting
+  static int get inFlightCount => _inFlight.length;
+
+  @override
+  bool isUploading(String photoId) => _inFlight.containsKey(photoId);
+
+  /// TAS-641: cap of the "already uploaded?" read; tests shorten it.
+  @visibleForTesting
+  static Duration metadataCap = kPhotoMetadataCap;
+
   @override
   Future<CapturedPhotoModel> uploadPhoto({
     required String organizationUID,
@@ -404,22 +432,87 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     required String comment,
     required double latitude,
     required double longitude,
+    required DateTime capturedAt,
+    required bool watermarkFailed,
+    required String photoId,
+  }) async {
+    final running = _inFlight[photoId];
+    if (running != null) return running;
+    final upload = _uploadPhotoOnce(
+      organizationUID: organizationUID,
+      companyUID: companyUID,
+      companyName: companyName,
+      companyCode: companyCode,
+      permissionId: permissionId,
+      branchId: branchId,
+      branchName: branchName,
+      delegateUID: delegateUID,
+      delegateName: delegateName,
+      imageFile: imageFile,
+      comment: comment,
+      latitude: latitude,
+      longitude: longitude,
+      capturedAt: capturedAt,
+      watermarkFailed: watermarkFailed,
+      photoId: photoId,
+    );
+    _inFlight[photoId] = upload;
+    try {
+      return await upload;
+    } finally {
+      if (identical(_inFlight[photoId], upload)) _inFlight.remove(photoId);
+    }
+  }
+
+  Future<CapturedPhotoModel> _uploadPhotoOnce({
+    required String organizationUID,
+    required String companyUID,
+    String companyName = '',
+    int? companyCode,
+    required String permissionId,
+    required String branchId,
+    required String branchName,
+    required String delegateUID,
+    required String delegateName,
+    required File imageFile,
+    required String comment,
+    required double latitude,
+    required double longitude,
+    required DateTime capturedAt,
+    required bool watermarkFailed,
+    required String photoId,
   }) async {
     try {
-      final fileName = 'photo_${delegateUID}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      // TAS-554: the same name on every try (storage.rules wants
+      // photo_<uid>_<token> with no `_` in the token; a uuid has `-` only).
+      final fileName = capturedPhotoFileName(delegateUID, photoId);
       final ref = storage.ref().child(
           'organizations/$organizationUID/companies/$companyUID/permissions/$permissionId/$fileName');
 
-      await ref.putFile(
-        imageFile,
-        SettableMetadata(
-          contentType: 'image/jpeg',
-          customMetadata: {
-            'userId': delegateUID,
-            'delegateUid': delegateUID,
-          },
-        ),
-      );
+      // TAS-554 review: an earlier try (timed out, or the background sync)
+      // may have uploaded this object already. Uploading it again gives it a
+      // new download token, which breaks the legacy photoUrl that try wrote
+      // in the doc (and the doc cannot be updated). So upload only once.
+      if (!await capturedPhotoObjectUploaded(ref, delegateUID, metadataCap: metadataCap)) {
+        final task = ref.putFile(
+          imageFile,
+          SettableMetadata(
+            contentType: 'image/jpeg',
+            customMetadata: {
+              'userId': delegateUID,
+              'delegateUid': delegateUID,
+            },
+          ),
+        );
+        // TAS-629: a task the SDK cancels (weak network) may never complete
+        // its future; watch its state and cap it, so this try ends and
+        // `_inFlight` lets the next one start again.
+        await awaitUploadWithCap(
+          completion: task.then((_) {}),
+          states: task.snapshotEvents.map((s) => s.state),
+          cancel: () => task.cancel(),
+        );
+      }
       // TAS-42: store the object path; the URL only for old app versions.
       final photoPath = ref.fullPath;
       final legacyUrl = await LegacyStorageUrls.urlFor(ref);
@@ -432,7 +525,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
           .collection('photo_permissions')
           .doc(permissionId)
           .collection('captured_photos')
-          .doc();
+          .doc(photoId);
 
       final model = CapturedPhotoModel(
         uid: docRef.id,
@@ -449,13 +542,35 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         comment: comment,
         latitude: latitude,
         longitude: longitude,
-        capturedAt: DateTime.now(),
+        // TAS-537: the moment the photo was taken (camera screen, calibrated
+        // clock), as a local DateTime so monthKey is computed as before.
+        capturedAt: DateTime.fromMillisecondsSinceEpoch(
+          capturedAt.millisecondsSinceEpoch,
+        ),
       );
 
       // TAS-77: the stored capture time is the server's (a device clock is
       // easy to change and the photo is proof of a visit). The device time
       // is kept beside it for reference only.
-      await docRef.set(capturedPhotoWriteData(model, legacyUrl: legacyUrl));
+      try {
+        await docRef.set(capturedPhotoWriteData(
+          model,
+          legacyUrl: legacyUrl,
+          watermarkFailed: watermarkFailed,
+        ));
+      } on FirebaseException catch (e) {
+        // TAS-554: a second write on the same id is an update, which the
+        // rules refuse. If an earlier try (timed out, or a sync running at
+        // the same time) already wrote this photo, that is a success.
+        if (e.code != 'permission-denied' ||
+            !await capturedPhotoAlreadyWritten(
+              docRef,
+              delegateUID: delegateUID,
+              photoPath: photoPath,
+            )) {
+          rethrow;
+        }
+      }
       return model;
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في رفع الصورة وتسجيلها في النظام.');
@@ -517,12 +632,17 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
 
       docs.sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
       return docs;
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
       debugPrint('Firestore Error in getDelegateCapturedPhotos: $e');
-      throw ServerFailure('فشل في جلب تقرير صور المندوب: [${e.code}] ${e.message}');
-    } catch (e) {
+      // TAS-467: a known code gets its message, anything else a problem
+      // number; never the raw `[code] message`.
+      if (isClassifiedFirestoreCode(e.code)) {
+        throwFirestoreFailure(e, 'فشل في جلب تقرير صور المندوب.');
+      }
+      throw unexpectedServerFailure(e, st, 'getDelegateCapturedPhotos');
+    } catch (e, st) {
       debugPrint('Unexpected Error in getDelegateCapturedPhotos: $e');
-      throw ServerFailure('حدث خطأ غير متوقع: $e');
+      throw unexpectedServerFailure(e, st, 'getDelegateCapturedPhotos');
     }
   }
 
@@ -591,12 +711,17 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         }
         rethrow;
       }
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
       debugPrint('Firestore Error in getCompanyCapturedPhotos: $e');
-      throw ServerFailure('فشل في جلب صور الشركة: [${e.code}] ${e.message}');
-    } catch (e) {
+      // TAS-467: a known code gets its message, anything else a problem
+      // number; never the raw `[code] message`.
+      if (isClassifiedFirestoreCode(e.code)) {
+        throwFirestoreFailure(e, 'فشل في جلب صور الشركة.');
+      }
+      throw unexpectedServerFailure(e, st, 'getCompanyCapturedPhotos');
+    } catch (e, st) {
       debugPrint('Unexpected Error in getCompanyCapturedPhotos: $e');
-      throw ServerFailure('حدث خطأ غير متوقع: $e');
+      throw unexpectedServerFailure(e, st, 'getCompanyCapturedPhotos');
     }
   }
 
@@ -697,12 +822,17 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
           }
         }
       }
-    } on FirebaseException catch (e) {
+    } on FirebaseException catch (e, st) {
       debugPrint('Firestore Error in deleteCapturedPhoto: $e');
-      throw ServerFailure('فشل في حذف الصورة: [${e.code}] ${e.message}');
-    } catch (e) {
+      // TAS-467: a known code gets its message, anything else a problem
+      // number; never the raw `[code] message`.
+      if (isClassifiedFirestoreCode(e.code)) {
+        throwFirestoreFailure(e, 'فشل في حذف الصورة.');
+      }
+      throw unexpectedServerFailure(e, st, 'deleteCapturedPhoto');
+    } catch (e, st) {
       debugPrint('Unexpected Error in deleteCapturedPhoto: $e');
-      throw ServerFailure('حدث خطأ غير متوقع: $e');
+      throw unexpectedServerFailure(e, st, 'deleteCapturedPhoto');
     }
   }
 
@@ -769,9 +899,9 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     } on FirebaseException catch (e) {
       debugPrint('Firestore Error in deletePermission: $e');
       throwFirestoreFailure(e, 'فشل في حذف إذن التصوير.');
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Unexpected Error in deletePermission: $e');
-      throw ServerFailure('حدث خطأ غير متوقع أثناء حذف إذن التصوير: $e');
+      throw unexpectedServerFailure(e, st, 'deletePermission');
     }
   }
 
@@ -799,9 +929,9 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       });
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في تعديل فروع إذن التصوير.');
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Unexpected Error in updatePermissionBranches: $e');
-      throw ServerFailure('حدث خطأ غير متوقع أثناء التعديل: $e');
+      throw unexpectedServerFailure(e, st, 'updatePermissionBranches');
     }
   }
 
@@ -846,9 +976,9 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       }
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في تعديل تاريخ صلاحية إذن التصوير.');
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Unexpected Error in updatePermissionDates: $e');
-      throw ServerFailure('حدث خطأ غير متوقع أثناء تعديل التاريخ: $e');
+      throw unexpectedServerFailure(e, st, 'updatePermissionDates');
     }
   }
 }
@@ -904,17 +1034,144 @@ String photoListOrgScope(UserRole role, String organizationUID) {
   return organizationUID;
 }
 
+/// TAS-554: a new fixed id for one photo, made once before its first try.
+/// A uuid v4 is not guessable (a colleague cannot take the id first) and has
+/// no `_`, which `storage.rules` `nameOwnedBySelf` needs after the uid.
+String newCapturedPhotoId() => const Uuid().v4();
+
+/// TAS-554: the Storage object name of a permission photo; the same on
+/// every try of that photo.
+String capturedPhotoFileName(String delegateUID, String photoId) =>
+    'photo_${delegateUID}_$photoId.jpg';
+
+/// TAS-629: the longest one photo's upload may take before it is cancelled
+/// and the try fails (the queue then retries it). Long on purpose: a slow
+/// network still finishes a photo; only a stuck task is cut.
+const Duration kPhotoPutMaxDuration = Duration(minutes: 5);
+
+/// TAS-629: waits for an upload task. Ends with an error (code `canceled`,
+/// which the queue does not count) when the task reports `canceled` or an
+/// error, or when [cap] passes (then the task is cancelled first). Before,
+/// a task the SDK cancelled could leave the future pending for ever.
+@visibleForTesting
+Future<void> awaitUploadWithCap({
+  required Future<void> completion,
+  required Stream<TaskState> states,
+  required Future<bool> Function() cancel,
+  Duration cap = kPhotoPutMaxDuration,
+}) async {
+  final done = Completer<void>();
+  FirebaseException canceled(String why) =>
+      FirebaseException(plugin: 'firebase_storage', code: 'canceled', message: why);
+  final sub = states.listen(
+    (state) {
+      if (state == TaskState.canceled && !done.isCompleted) {
+        done.completeError(canceled('upload task canceled'));
+      }
+    },
+    onError: (Object e) {
+      if (!done.isCompleted) done.completeError(e);
+    },
+  );
+  completion.then(
+    (_) {
+      if (!done.isCompleted) done.complete();
+    },
+    onError: (Object e) {
+      if (!done.isCompleted) done.completeError(e);
+    },
+  );
+  try {
+    await done.future.timeout(cap);
+  } on TimeoutException {
+    try {
+      await cancel();
+    } catch (_) {}
+    throw canceled('upload took longer than ${cap.inSeconds} s');
+  } finally {
+    await sub.cancel();
+  }
+}
+
+/// TAS-641: the longest the "already uploaded?" metadata read may take.
+const Duration kPhotoMetadataCap = Duration(seconds: 30);
+
+/// TAS-629/641/645: how long a queued row stays held by the side uploading
+/// it (`fg`: the camera's online try or the open app's sync; `bg`: the
+/// Workmanager sync), written before the put by both. The other side leaves
+/// the row alone until then. Longer than the slowest try (metadata read +
+/// put + doc).
+final Duration kPhotoOnlineClaim = kPhotoPutMaxDuration + const Duration(minutes: 3);
+
+/// TAS-554 review: true when this photo's object is already in Storage and
+/// was uploaded by [delegateUID] (an earlier try of the same photo);
+/// `object-not-found` / `unauthorized` mean upload as usual. TAS-641: a read
+/// that times out ([metadataCap]) or fails on the network ends the try with
+/// `canceled` (not counted; the queue retries). It is NOT taken as "not
+/// there": uploading over an object that may exist changes its token.
+@visibleForTesting
+Future<bool> capturedPhotoObjectUploaded(
+  Reference ref,
+  String delegateUID, {
+  Duration metadataCap = kPhotoMetadataCap,
+}) async {
+  FirebaseException canceled(String why) =>
+      FirebaseException(plugin: 'firebase_storage', code: 'canceled', message: why);
+  final FullMetadata meta;
+  try {
+    meta = await ref.getMetadata().timeout(metadataCap);
+  } on TimeoutException {
+    throw canceled('metadata read took longer than ${metadataCap.inSeconds} s');
+  } on FirebaseException catch (e) {
+    // TAS-641 review: only a clear "not there" (or "not yours to read")
+    // means upload. A network error (retry-limit-exceeded, unknown, ...)
+    // may hide an existing object: end the try, the queue retries.
+    if (e.code == 'object-not-found' || e.code == 'unauthorized') return false;
+    debugPrint('capturedPhotoObjectUploaded: metadata read failed (${e.code})');
+    throw canceled('metadata read failed');
+  }
+  final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
+  return owner == delegateUID && (meta.size ?? 0) > 0;
+}
+
+/// TAS-554: after a refused write on [docRef], true when this photo was in
+/// fact written before (same delegate, same object). The read comes from the
+/// server; a refused read (the doc does not exist: delegates can only read
+/// existing docs) means not written.
+@visibleForTesting
+Future<bool> capturedPhotoAlreadyWritten(
+  DocumentReference<Map<String, dynamic>> docRef, {
+  required String delegateUID,
+  required String photoPath,
+}) async {
+  try {
+    final snap = await docRef.get(const GetOptions(source: Source.server));
+    final data = snap.data();
+    return snap.exists &&
+        data != null &&
+        data['delegateUID'] == delegateUID &&
+        data['photoPath'] == photoPath;
+  } on FirebaseException {
+    return false;
+  }
+}
+
 /// TAS-77: what [PhotoPermissionRemoteDataSourceImpl.uploadPhoto] stores:
-/// `capturedAt` is the server time, `deviceCapturedAt` the device's.
+/// `capturedAt` is the server time, `deviceCapturedAt` the moment the photo
+/// was taken (TAS-537: the model's `capturedAt`, not the upload time; the
+/// rules accept a late upload only when it falls inside the permission).
+/// `watermarkFailed` is written only when the stamp failed (audit only).
 /// TAS-42: [legacyUrl] is also written as `photoUrl` for app versions that
 /// only read the URL (see [LegacyStorageUrls]).
 Map<String, dynamic> capturedPhotoWriteData(
   CapturedPhotoModel model, {
   String? legacyUrl,
+  bool watermarkFailed = false,
 }) {
   final data = model.toFirestore();
   if (legacyUrl != null && legacyUrl.isNotEmpty) data['photoUrl'] = legacyUrl;
   data['deviceCapturedAt'] = data['capturedAt'];
   data['capturedAt'] = FieldValue.serverTimestamp();
+  if (watermarkFailed) data['watermarkFailed'] = true;
   return data;
 }

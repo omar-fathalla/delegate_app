@@ -7,7 +7,7 @@
  * Do not deploy suspendExpiredSubscriptions with this function.
  */
 import * as admin from "firebase-admin";
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import {
   decideEnsureIntent,
   isInactiveStatus,
@@ -65,6 +65,33 @@ async function loadHits(
     if (value) hits.push({source: "delegate", companyUID: value});
   }
   return hits;
+}
+
+/**
+ * TAS-447: claim storage_upload_intents/{folderId} for one write company in
+ * a transaction. A missing intent and one that only carries the read lists
+ * (syncDelegateFolderReaders) are claimed (the lists are kept); an intent
+ * already claimed returns its company unchanged.
+ */
+export async function claimIntentCompany(
+  db: FirebaseFirestore.Firestore,
+  folderId: string,
+  companyUID: string,
+  extra: Record<string, unknown>,
+): Promise<{created: boolean; companyUID: string}> {
+  const ref = db.collection("storage_upload_intents").doc(folderId);
+  return db.runTransaction(async (tx) => {
+    const cur = await tx.get(ref);
+    const co = companyOf(cur.data());
+    if (co) return {created: false, companyUID: co};
+    tx.set(ref, {
+      ...extra,
+      companyUID,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      source: "ensureStorageUploadIntent",
+    }, {merge: true});
+    return {created: true, companyUID};
+  });
 }
 
 export const ensureStorageUploadIntent = functions
@@ -204,27 +231,19 @@ export const ensureStorageUploadIntent = functions
       fail(code, decision.reason);
     }
 
-    const ref = db.collection("storage_upload_intents").doc(folderId);
     if (decision.action === "reuse") {
       return {ok: true, created: false, companyUID: decision.companyUID, folderId};
     }
-    try {
-      await ref.create({
-        companyUID: decision.companyUID,
-        createdBy: ctx.auth.uid,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        source: "ensureStorageUploadIntent",
-        ...(isTaskImagePurpose(purpose) ? {purpose: "task_image"} : {}),
-        ...(isTaskProofPurpose(purpose) ? {purpose: "task_proof_image"} : {}),
-      });
-    } catch (err: unknown) {
-      const code = typeof err === "object" && err && "code" in err ?
-        String((err as {code?: unknown}).code) : "";
-      if (code !== "already-exists") throw err;
-      const existing = await ref.get();
-      const co = companyOf(existing.data());
-      if (!co || co !== decision.companyUID) fail("permission-denied", "folder_other_company");
-      return {ok: true, created: false, companyUID: co, folderId};
-    }
-    return {ok: true, created: true, companyUID: decision.companyUID, folderId};
+    // TAS-447 (Codex review): claim the write company in ONE transaction for
+    // the three cases (no intent, an intent that only carries the read lists
+    // syncDelegateFolderReaders wrote, an intent already claimed). The old
+    // create()/catch compared err.code with "already-exists", but the Admin
+    // SDK reports the gRPC code 6, so the reader-only case threw.
+    const claim = await claimIntentCompany(db, folderId, decision.companyUID, {
+      createdBy: ctx.auth?.uid ?? "",
+      ...(isTaskImagePurpose(purpose) ? {purpose: "task_image"} : {}),
+      ...(isTaskProofPurpose(purpose) ? {purpose: "task_proof_image"} : {}),
+    });
+    if (claim.companyUID !== decision.companyUID) fail("permission-denied", "folder_other_company");
+    return {ok: true, created: claim.created, companyUID: claim.companyUID, folderId};
   });
