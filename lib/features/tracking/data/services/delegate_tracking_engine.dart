@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'delegate_tracking_service.dart';
+import '../../domain/utils/ping_request.dart';
 import '../../domain/utils/shift_closed_on_server.dart' as shift_rules;
 
 /// محرك البث الميداني الحقيقي بهاتف المندوب (Real-time Field Telemetry & Tracking Engine)
@@ -33,6 +34,11 @@ class DelegateTrackingEngine {
   /// caller knows it. The server's check-out of that shift stops the
   /// session even if the app started it from a stale history.
   DateTime? _shiftCheckInTime;
+
+  /// TAS-716: the newest supervisor ping request this session handled, and
+  /// the device time it last answered one (see [shouldAnswerPingRequest]).
+  DateTime? _lastPingRequestSeen;
+  DateTime? _lastPingRequestAnsweredAt;
 
   // نمط المفرد (Singleton) للوصول الموحد عبر التطبيق
   static final DelegateTrackingEngine _instance =
@@ -165,6 +171,8 @@ class DelegateTrackingEngine {
             unawaited(triggerTelemetryPing());
           }
         }
+
+        _answerPingRequest(data);
       }, onError: (err) {
         debugPrint(
             '⚠️ [DelegateTrackingEngine] Remote config subscription error: $err');
@@ -178,6 +186,31 @@ class DelegateTrackingEngine {
     } catch (e) {
       debugPrint('⚠️ [DelegateTrackingEngine] Failed to listen to remote config: $e');
     }
+  }
+
+  /// TAS-716: the supervisor asked this phone for its location now.
+  void _answerPingRequest(Map<String, dynamic> data) {
+    final requestedAt = pingRequestedAtOf(data);
+    if (requestedAt == null) return;
+    final docCheckIn = data['checkInTime'];
+    final now = DateTime.now();
+    final answer = _remoteTrackingEnabled &&
+        shouldAnswerPingRequest(
+          requestedAt: requestedAt,
+          lastSeen: _lastPingRequestSeen,
+          shiftCheckInTime: _shiftCheckInTime ??
+              (docCheckIn is Timestamp ? docCheckIn.toDate() : null),
+          lastAnsweredAt: _lastPingRequestAnsweredAt,
+          now: now,
+        );
+    if (_lastPingRequestSeen == null ||
+        requestedAt.isAfter(_lastPingRequestSeen!)) {
+      _lastPingRequestSeen = requestedAt;
+    }
+    if (!answer) return;
+    _lastPingRequestAnsweredAt = now;
+    debugPrint('📡 [DelegateTrackingEngine] Supervisor ping request answered');
+    unawaited(triggerTelemetryPing());
   }
 
   /// إعداد وبدء تيار الموقع في الخلفية عبر Foreground Service
@@ -358,6 +391,8 @@ class DelegateTrackingEngine {
     _remoteTrackingEnabled = true;
     _activeDelegateId = null;
     _shiftCheckInTime = null;
+    _lastPingRequestSeen = null;
+    _lastPingRequestAnsweredAt = null;
     _lastRecordedPosition = null;
     _lastPingTime = null;
   }

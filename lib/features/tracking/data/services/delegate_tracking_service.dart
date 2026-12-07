@@ -46,6 +46,16 @@ class DelegateTrackingService {
     }
   }
 
+  /// The signed-in user's uid, or null in tests without Firebase. The rules
+  /// check `pingRequestedBy` against it for chain admins (TAS-716).
+  String? _signedInUid() {
+    try {
+      return (_auth ?? FirebaseAuth.instance).currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Audit log write that can never abort the location update around it.
   /// The rules need `delegateUid` (== auth uid) and company/org ids so the
   /// company's supervisors can read it (TAS-71).
@@ -140,6 +150,42 @@ class DelegateTrackingService {
     } catch (e) {
       debugPrint('Error toggling tracking: $e');
       rethrow;
+    }
+  }
+
+  /// TAS-716: the supervisor's «request location» button. Asks the
+  /// delegate's phone (which listens to this doc during the shift) to send
+  /// its real location now. Writes the request only: never a point, a
+  /// breadcrumb, the status, `lastUpdated`, `isOnline` or the last location,
+  /// so a phone that is off still shows as stale.
+  Future<void> requestDelegatePing({
+    required String delegateId,
+    required String requestedBy,
+  }) =>
+      _trackingCollection.doc(delegateId).update({
+        'pingRequestedAt': FieldValue.serverTimestamp(),
+        'pingRequestedBy': _signedInUid() ?? requestedBy,
+      });
+
+  /// TAS-716: true once the delegate's doc gets a `lastUpdated` newer than
+  /// [previous] (the phone answered), false after [timeout].
+  Future<bool> waitForPingAnswer({
+    required String delegateId,
+    required DateTime previous,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    try {
+      await _trackingCollection
+          .doc(delegateId)
+          .snapshots()
+          .firstWhere((snap) {
+            final value = snap.data()?['lastUpdated'];
+            return value is Timestamp && value.toDate().isAfter(previous);
+          })
+          .timeout(timeout);
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -290,7 +336,6 @@ class DelegateTrackingService {
     bool? isMoving,
     bool isMocked = false,
     DateTime? shiftCheckInTime,
-    bool requireOpenShift = false,
   }) async {
     final ref = _trackingCollection.doc(delegateId);
 
@@ -303,11 +348,6 @@ class DelegateTrackingService {
       cached = DelegateTrackingSessionModel.fromFirestore(doc);
     } catch (e) {
       debugPrint('Error updating location and checking geofence: $e');
-      return;
-    }
-    // TAS-714: a request from outside the delegate's shift (the supervisor's
-    // refresh button) never writes over a checked-out session.
-    if (requireOpenShift && cached.currentStatus == TrackingStatus.checkedOut) {
       return;
     }
     final cachedDistance = Geolocator.distanceBetween(
@@ -331,12 +371,6 @@ class DelegateTrackingService {
         final data = fresh.data();
         if (!fresh.exists || data == null) return null;
         final session = DelegateTrackingSessionModel.fromFirestore(fresh);
-        // TAS-714: the supervisor's refresh has no shift of its own, and a
-        // checked-out session gets neither a status nor a breadcrumb.
-        if (requireOpenShift &&
-            session.currentStatus == TrackingStatus.checkedOut) {
-          return _PointStatusWrite.shiftClosed(trackingEnabled: false);
-        }
         // TAS-714: this shift is already checked out on the server, so the
         // point was taken before the check-out and arrived after it. It is
         // still kept as a breadcrumb unless tracking is turned off.

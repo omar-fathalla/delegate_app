@@ -238,39 +238,86 @@ void main() {
       },
     );
 
-    group('the supervisor refresh (no shift of its own)', () {
-      Future<void> refresh() => service.updateLocationAndCheckGeofence(
-        delegateId: 'del_1',
-        currentLat: 30.0,
-        currentLng: 31.0,
-        requireOpenShift: true,
+    // TAS-716: the supervisor's button asks the phone; it writes nothing
+    // for the delegate.
+    group('TAS-716: the supervisor ping request', () {
+      const delegateFields = [
+        'currentStatus',
+        'lastUpdated',
+        'isOnline',
+        'lastLatitude',
+        'lastLongitude',
+        'currentDistanceMeters',
+        'firstExitedAt',
+        'lastBreachAt',
+      ];
+
+      test('writes the request only: no point, crumb or alert', () async {
+        final before = (await doc().get()).data()!;
+        await service.requestDelegatePing(
+          delegateId: 'del_1',
+          requestedBy: 'sup_1',
+        );
+        final after = (await doc().get()).data()!;
+        expect(after['pingRequestedAt'], isA<Timestamp>());
+        // The signed-in user, which the rules check, not the passed id.
+        expect(after['pingRequestedBy'], 'auth_del_1');
+        for (final field in delegateFields) {
+          expect(after[field], before[field], reason: field);
+        }
+        expect(await crumbs(), 0);
+        expect(await count('notifications'), 0);
+      });
+
+      test(
+        'a delegate without a tracking doc fails, nothing is created',
+        () async {
+          await expectLater(
+            service.requestDelegatePing(
+              delegateId: 'del_none',
+              requestedBy: 'sup_1',
+            ),
+            throwsA(anything),
+          );
+          expect(
+            (await db.collection('delegate_tracking').doc('del_none').get())
+                .exists,
+            isFalse,
+          );
+        },
       );
 
-      test('on a checked-out delegate writes, sends and keeps nothing', () async {
+      test('the phone\'s answer (a newer lastUpdated) is seen', () async {
+        final previous =
+            (await doc().get()).data()!['lastUpdated'] as Timestamp;
+        final answer = service.waitForPingAnswer(
+          delegateId: 'del_1',
+          previous: previous.toDate(),
+          timeout: const Duration(seconds: 5),
+        );
         await doc().update({
-          'currentStatus': 'checked_out',
-          'checkOutTime': Timestamp.fromDate(checkOut),
+          'lastUpdated': Timestamp.fromDate(
+            previous.toDate().add(const Duration(seconds: 20)),
+          ),
         });
-        await refresh();
-        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
-        expect(await count('notifications'), 0);
-        expect(await crumbs(), 0);
+        expect(await answer, isTrue);
       });
 
-      test('a check-out before its transaction still wins', () async {
-        service.debugBeforeStatusTransaction = () => doc().update({
-          'currentStatus': 'checked_out',
-          'checkOutTime': Timestamp.fromDate(checkOut),
-        });
-        await refresh();
-        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
-        expect(await count('notifications'), 0);
-        expect(await crumbs(), 0);
-      });
-
-      test('on an open shift still updates the status', () async {
-        await refresh();
-        expect((await doc().get()).data()!['currentStatus'], 'inside');
+      test('no answer within the timeout reports false', () async {
+        final previous =
+            (await doc().get()).data()!['lastUpdated'] as Timestamp;
+        await service.requestDelegatePing(
+          delegateId: 'del_1',
+          requestedBy: 'sup_1',
+        );
+        expect(
+          await service.waitForPingAnswer(
+            delegateId: 'del_1',
+            previous: previous.toDate(),
+            timeout: const Duration(milliseconds: 200),
+          ),
+          isFalse,
+        );
       });
     });
 
