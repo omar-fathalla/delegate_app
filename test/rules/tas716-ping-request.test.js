@@ -10,6 +10,7 @@
 const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
+const assert = require("node:assert");
 const {initializeTestEnvironment, assertSucceeds, assertFails} = require("./_rules_testing");
 const {doc, setDoc, updateDoc, serverTimestamp, Timestamp} = require("firebase/firestore");
 
@@ -94,4 +95,16 @@ describe("organization (chain) admin: the request only", () => {
   test("org-level marketing gets no write", async () => {
     await assertFails(ping("mkt-a", CO_A1));
   });
+});
+
+// Review 2, note 1: a delegate without a tracking doc. The rules see
+// resource == null and refuse before the server's not-found, so the app
+// gets permission-denied (PingRequestResult.notAllowed).
+describe("a delegate without a tracking doc", () => {
+  for (const uid of ["hr-a1", "cadmin-a1", "orgadmin-a"]) {
+    test(`${uid} gets permission-denied, not not-found`, async () => {
+      const err = await assertFails(ping(uid, "seed-fake-tas716-none"));
+      assert.strictEqual(err.code, "permission-denied");
+    });
+  }
 });

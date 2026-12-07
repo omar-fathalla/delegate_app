@@ -213,10 +213,17 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           'المندوب ${session.delegateName} لم يبدأ التتبع اليوم.',
         );
         return;
-      case PingRequestResult.notConfirmed:
+      case PingRequestResult.notAllowed:
         AppSnackBar.showError(
           context,
-          'لم يصل طلب الموقع للخادم. تأكد من اتصالك بالإنترنت وحاول مرة أخرى.',
+          'لا يمكن طلب موقع ${session.delegateName}: لم يبدأ التتبع اليوم، '
+          'أو المندوب خارج نطاق صلاحياتك.',
+        );
+        return;
+      case PingRequestResult.notConfirmed:
+        AppSnackBar.showInfo(
+          context,
+          'طلب الموقع لم يصل للخادم بعد، وسيُرسل تلقائياً عند عودة الاتصال.',
         );
         return;
       case PingRequestResult.failed:

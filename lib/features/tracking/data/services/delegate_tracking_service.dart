@@ -177,9 +177,14 @@ class DelegateTrackingService {
       return PingRequestResult.notConfirmed;
     } on FirebaseException catch (e) {
       debugPrint('ping request failed: ${e.code}');
-      return e.code == 'not-found'
-          ? PingRequestResult.noTrackingDoc
-          : PingRequestResult.failed;
+      // A missing doc is refused by the rules (resource == null) before
+      // not-found for every staff role but the global ones, so a refusal
+      // reads «no tracking or not yours», not «try again» (review 2, 1).
+      return switch (e.code) {
+        'not-found' => PingRequestResult.noTrackingDoc,
+        'permission-denied' => PingRequestResult.notAllowed,
+        _ => PingRequestResult.failed,
+      };
     } catch (e) {
       debugPrint('ping request failed: $e');
       return PingRequestResult.failed;
@@ -1278,7 +1283,12 @@ enum PingRequestResult {
   /// The delegate has no tracking doc (tracking never started).
   noTrackingDoc,
 
-  /// No server confirmation in time (the supervisor is offline).
+  /// The rules refused it: no tracking doc yet, or a delegate outside the
+  /// caller's scope.
+  notAllowed,
+
+  /// No server confirmation in time (the supervisor is offline or the
+  /// network is slow). The write stays queued and is sent later.
   notConfirmed,
 
   /// Any other failure (for example the rules refused it).
