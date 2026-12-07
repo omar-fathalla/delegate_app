@@ -292,3 +292,13 @@ test("TAS-492: supervisorAdminRecord has the app's fields", () => {
   });
   assert.ok(L.reasonMessage("company_not_in_chain").includes("غير مسجّلة"));
 });
+
+// TAS-749: a request whose delegate was deleted (onDelegateLinkDeleted) is never approved.
+test("checkRequestState refuses a request marked delegateDeletedAt", () => {
+  const ok = {status: "pending", requestType: "new_delegate", companyUID: "c1", orgCompanyCheck: "ok",
+    supervisorUid: "sup", paymentMethod: "paymob", paymentStatus: "paid"};
+  assert.deepEqual(L.checkRequestState("r1", ok), {ok: true});
+  assert.deepEqual(L.checkRequestState("r1", {...ok, delegateDeletedAt: {seconds: 1}}),
+    {ok: false, reason: "delegate_deleted"});
+  assert.match(L.reasonMessage("delegate_deleted"), /اتحذف/);
+});
