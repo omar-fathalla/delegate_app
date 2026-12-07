@@ -3342,6 +3342,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deviceLockSendUnbindButton => 'إرسال طلب لفك الارتباط';
 
   @override
+  String get deviceLockRetryButton => 'حاول مرة أخرى';
+
+  @override
+  String get deviceLockRetryHint =>
+      'بعد موافقة المشرف على الطلب، اضغط «حاول مرة أخرى» لتسجيل الدخول من هذا الجهاز.';
+
+  @override
   String get deviceLockSubmitting => 'جاري إرسال الطلب...';
 
   @override

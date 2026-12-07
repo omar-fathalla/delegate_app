@@ -91,6 +91,7 @@ class _SplashScreenState extends State<SplashScreen>
             });
           });
         } else if (state is AuthDeviceMismatchState) {
+          final authBloc = context.read<AuthBloc>();
           context.go('/login');
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
@@ -100,6 +101,8 @@ class _SplashScreenState extends State<SplashScreen>
                 currentDeviceModel: state.currentDeviceModel,
                 delegateName: state.delegate.fullName,
                 delegate: state.delegate,
+                // TAS-736: the saved session tries again once approved.
+                onRetry: () => authBloc.add(CheckAutoLoginRequested()),
               );
             }
           });

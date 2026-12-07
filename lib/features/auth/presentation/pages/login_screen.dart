@@ -984,6 +984,10 @@ class _LoginScreenState extends State<LoginScreen>
         currentDeviceModel: state.currentDeviceModel,
         delegateName: state.delegate.fullName,
         delegate: state.delegate,
+        // TAS-736: once the supervisor approves, log in again from here.
+        onRetry: () {
+          if (mounted) _submitLogin(this.context);
+        },
       );
     } else if (state is AuthError) {
       final delegateMessage = delegateMessageForAuthCode(state.code);
@@ -992,6 +996,11 @@ class _LoginScreenState extends State<LoginScreen>
           context,
           requestAlreadyFiled: true,
           mismatch: state.deviceMismatch,
+          // TAS-736: the request is filed; once it is approved the same
+          // login goes through, so this is the way out of the dialog.
+          onRetry: () {
+            if (mounted) _submitLogin(this.context);
+          },
         );
       } else if (!WebRuntimePolicy.isWeb &&
           !_isStaff &&

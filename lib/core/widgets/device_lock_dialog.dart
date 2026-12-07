@@ -28,6 +28,11 @@ class DeviceLockDialog extends StatefulWidget {
   /// Clock for "waiting for X hours" (replaced in tests).
   final DateTime Function()? now;
 
+  /// TAS-736: sends the same login again once the supervisor approved the
+  /// request. The dialog closes first; a request still pending opens it
+  /// again from the server's answer. Null hides the button.
+  final VoidCallback? onRetry;
+
   const DeviceLockDialog({
     super.key,
     this.boundDeviceModel,
@@ -38,6 +43,7 @@ class DeviceLockDialog extends StatefulWidget {
     this.mismatch,
     this.launch,
     this.now,
+    this.onRetry,
   });
 
   static Future<void> show(
@@ -48,6 +54,7 @@ class DeviceLockDialog extends StatefulWidget {
     Delegate? delegate,
     bool requestAlreadyFiled = false,
     DeviceMismatchFailure? mismatch,
+    VoidCallback? onRetry,
   }) {
     // TAS-349 (C-27): kit dialog transition.
     return showTashilDialog<void>(
@@ -60,6 +67,7 @@ class DeviceLockDialog extends StatefulWidget {
         delegate: delegate,
         requestAlreadyFiled: requestAlreadyFiled,
         mismatch: mismatch,
+        onRetry: onRetry,
       ),
     );
   }
@@ -118,7 +126,19 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
     showTashilSnackBarOn(scaffoldMessenger, message);
   }
 
+  /// TAS-736: close, then log in again with the same details.
+  void _retryLogin() {
+    final retry = widget.onRetry;
+    Navigator.of(context).pop();
+    retry?.call();
+  }
+
   Future<void> _handleSendUnbindRequest() async {
+    // TAS-736 review 4: a pending request is never filed twice.
+    if (_isPending) {
+      _closeWithSubmittedMessage();
+      return;
+    }
     // Idempotent with delegateLoginV2, which already upserts a pending
     // unbind request on a device mismatch. If a request is already filed
     // (or the dialog was opened from AuthError(device_mismatch) without a
@@ -215,15 +235,45 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
     );
   }
 
+  /// The unbind-request button: the main action alone, a secondary one
+  /// beside «حاول مرة أخرى» (one FilledButton per screen, C-01).
+  Widget _unbindButton() {
+    final icon = _isSubmitting
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(
+            _isPending
+                ? Icons.hourglass_top_rounded
+                : Icons.phonelink_erase_rounded,
+          );
+    final label = Text(
+      _isSubmitting
+          ? _l10n.deviceLockSubmitting
+          : (_isPending
+                ? _l10n.deviceLockPendingUnbindButton
+                : _l10n.deviceLockSendUnbindButton),
+    );
+    final onPressed = _isSubmitting ? null : _handleSendUnbindRequest;
+    if (widget.onRetry != null) {
+      return OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: icon,
+        label: label,
+      );
+    }
+    return FilledButton.icon(onPressed: onPressed, icon: icon, label: label);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final boundModel =
-        (widget.boundDeviceModel != null &&
-            widget.boundDeviceModel!.trim().isNotEmpty)
-        ? widget.boundDeviceModel!
-        : 'جهاز معتمد سابق';
+    // TAS-736 review 5: the server sends no model, so the row is left out
+    // rather than always reading «جهاز معتمد سابق».
+    final boundModel = widget.boundDeviceModel?.trim() ?? '';
+    final currentModel = widget.currentDeviceModel?.trim() ?? '';
 
     final tt = theme.textTheme;
     final sem = theme.extension<TashilSemanticColors>();
@@ -292,36 +342,38 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: TashilSpacing.md),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(TashilSpacing.md),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(TashilRadius.medium),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    deviceRow(
-                      Icons.check_circle_rounded,
-                      colorScheme.primary,
-                      'الجهاز المعتمد للحساب:',
-                      boundModel,
-                    ),
-                    if (widget.currentDeviceModel != null &&
-                        widget.currentDeviceModel!.isNotEmpty) ...[
-                      const Divider(height: TashilSpacing.lg),
-                      deviceRow(
-                        Icons.cancel_rounded,
-                        colorScheme.onSurfaceVariant,
-                        'الجهاز الحالي المستخدم:',
-                        widget.currentDeviceModel!,
-                      ),
+              if (boundModel.isNotEmpty || currentModel.isNotEmpty) ...[
+                const SizedBox(height: TashilSpacing.md),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(TashilSpacing.md),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(TashilRadius.medium),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (boundModel.isNotEmpty)
+                        deviceRow(
+                          Icons.check_circle_rounded,
+                          colorScheme.primary,
+                          'الجهاز المعتمد للحساب:',
+                          boundModel,
+                        ),
+                      if (boundModel.isNotEmpty && currentModel.isNotEmpty)
+                        const Divider(height: TashilSpacing.lg),
+                      if (currentModel.isNotEmpty)
+                        deviceRow(
+                          Icons.cancel_rounded,
+                          colorScheme.onSurfaceVariant,
+                          'الجهاز الحالي المستخدم:',
+                          currentModel,
+                        ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: TashilSpacing.md),
               Text(
                 'إذا قمت بتغيير هاتفك أو استبداله، يمكنك إرسال طلب لفك ارتباط جهازك القديم ليتم اعتماده من قِبل الإدارة.',
@@ -335,6 +387,26 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
                 block,
               ],
               const SizedBox(height: TashilSpacing.lg),
+              if (widget.onRetry != null) ...[
+                Text(
+                  _l10n.deviceLockRetryHint,
+                  key: const Key('device_lock_retry_hint'),
+                  textAlign: TextAlign.center,
+                  style: tt.bodyMedium?.copyWith(color: colorScheme.onSurface),
+                ),
+                const SizedBox(height: TashilSpacing.md),
+                // TAS-736: the main action once a request exists.
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('device_lock_retry'),
+                    onPressed: _isSubmitting ? null : _retryLogin,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(_l10n.deviceLockRetryButton),
+                  ),
+                ),
+                const SizedBox(height: TashilSpacing.sm),
+              ],
               // Mandatory unbind-request button (not dismissible).
               if (_isChecking)
                 const SizedBox(
@@ -344,26 +416,7 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
               else
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _isSubmitting ? null : _handleSendUnbindRequest,
-                    icon: _isSubmitting
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Icon(
-                            _isPending
-                                ? Icons.hourglass_top_rounded
-                                : Icons.phonelink_erase_rounded,
-                          ),
-                    label: Text(
-                      _isSubmitting
-                          ? _l10n.deviceLockSubmitting
-                          : (_isPending
-                                ? _l10n.deviceLockPendingUnbindButton
-                                : _l10n.deviceLockSendUnbindButton),
-                    ),
-                  ),
+                  child: _unbindButton(),
                 ),
             ],
           ),

@@ -2069,6 +2069,14 @@
   "@deviceLockSendUnbindButton": {
     "description": "Mandatory button to submit a device unbind request"
   },
+  "deviceLockRetryButton": "حاول مرة أخرى",
+  "@deviceLockRetryButton": {
+    "description": "TAS-736: closes the device dialog and sends the same login again"
+  },
+  "deviceLockRetryHint": "بعد موافقة المشرف على الطلب، اضغط «حاول مرة أخرى» لتسجيل الدخول من هذا الجهاز.",
+  "@deviceLockRetryHint": {
+    "description": "TAS-736: tells the delegate how to sign in once the unbind request is approved"
+  },
   "deviceLockSubmitting": "جاري إرسال الطلب...",
   "@deviceLockSubmitting": {
     "description": "Busy label while the unbind request is being sent"
