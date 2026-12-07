@@ -81,6 +81,7 @@
     "test:e2e:tas471-staff-admin-count": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only auth,firestore --project demo-tas471 \"node --test functions/test/staff_admin_counter.emulator.test.js\"",
     "test:rules:tas504-staff-contact-rate": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only auth,firestore --project demo-tas504 \"node --test functions/test/staff_contact_rate.emulator.test.js\"",
     "test:rules:tas521-chain-admin": "npm --prefix functions run build && TAS521_REQUIRE_EMULATOR=1 bash scripts/emulators_exec.sh --only firestore --project demo-tas521 \"node --test functions/test/company_chain_request_admin.emulator.test.js\"",
+    "test:e2e:tas676-duplicate-chain": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas676 \"node --test functions/test/check_delegate_duplicate.emulator.test.js\"",
     "test:e2e:tas492-admins": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas492 \"node --test functions/test/approve_delegate_documents_admins.emulator.test.js\"",
     "test:e2e:tas511-claim-scope": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only auth,firestore --project demo-tas511 \"node --test functions/test/claim_invite_scope.emulator.test.js\"",
     "test:e2e:claims-sync": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only auth,firestore --project demo-tas23-claims \"node --test functions/test/staff_claims_sync.emulator.test.js\"",
