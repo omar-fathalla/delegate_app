@@ -52,5 +52,22 @@ void main() {
     expect(text, contains('if-no-files-found: error'));
     expect(text, contains('patrol'));
     expect(text, isNot(contains('ios/build/Runner.ipa')));
+    // Grok review on 6020a3af: Patrol is checked by a script that does not
+    // depend on how the plugins are linked, a TestFlight upload only goes
+    // out from main, and the provisioning profile is removed at the end.
+    expect(
+      text,
+      contains('bash scripts/ci/check_ipa_no_patrol.sh "\$IPA_PATH"'),
+    );
+    expect(
+      text,
+      contains(
+        "if: github.event.inputs.upload_to_app_store == 'true' && "
+        "github.ref == 'refs/heads/main'",
+      ),
+    );
+    expect(text, contains("github.ref != 'refs/heads/main'"));
+    expect(text, contains('PROFILE_UUID=\$UUID'));
+    expect(text, contains('"\$PROFILE_UUID".mobileprovision'));
   });
 }

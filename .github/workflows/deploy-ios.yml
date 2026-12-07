@@ -20,6 +20,14 @@ jobs:
     runs-on: macos-latest
     
     steps:
+      # TAS-675: a TestFlight upload is a prod (ENV=prod) store build, so it
+      # only goes out from main. Fail at once instead of building for nothing.
+      - name: 🛑 Upload only from main
+        if: github.event.inputs.upload_to_app_store == 'true' && github.ref != 'refs/heads/main'
+        run: |
+          echo "❌ upload_to_app_store=true is only allowed on main (this run: $GITHUB_REF)"
+          exit 1
+
       - name: 📥 Checkout code
         uses: actions/checkout@v4
 
@@ -111,6 +119,7 @@ jobs:
           echo "Provisioning profile: name=$NAME uuid=$UUID appattest=${ATTEST:-<missing>}"
           [[ "$NAME" == "Tashil_Delegates" ]] || { echo "❌ profile name is not Tashil_Delegates"; exit 1; }
           [[ "$ATTEST" == *production* ]] || { echo "❌ profile has no App Attest (production) entitlement"; exit 1; }
+          echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
           for DIR in ~/Library/MobileDevice/Provisioning\ Profiles ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles; do
             mkdir -p "$DIR"
             cp "$PROFILE" "$DIR/$UUID.mobileprovision"
@@ -138,10 +147,13 @@ jobs:
           [[ -f "$IPA" ]] || { echo "❌ no ipa in build/ios/ipa"; exit 1; }
           echo "IPA_PATH=$IPA" >> "$GITHUB_ENV"
           echo "IPA: $IPA"
-          # patrol is a dev dependency: it must never ship in the store ipa.
-          if unzip -l "$IPA" | grep -i 'Frameworks/.*patrol'; then
-            echo "❌ a Patrol framework is inside the store ipa"; exit 1
-          fi
+
+      # patrol is a dev dependency: it must never ship in the store ipa,
+      # whether the plugin is a framework or linked into the app binary.
+      - name: 🧪 Check no Patrol in the ipa
+        run: |
+          bash scripts/ci/check_ipa_no_patrol.sh "$IPA_PATH" \
+            ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift
 
       # TAS-21: the App Store build of 2026-10-19 shipped without
       # aps-environment, so iOS got no push. Stop before upload if the
@@ -150,7 +162,7 @@ jobs:
         run: bash scripts/ci/check_ipa_entitlements.sh "$IPA_PATH"
 
       - name: 🚀 Upload to TestFlight
-        if: github.event.inputs.upload_to_app_store == 'true'
+        if: github.event.inputs.upload_to_app_store == 'true' && github.ref == 'refs/heads/main'
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
@@ -177,9 +189,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: 🧹 Remove build keychain
+      - name: 🧹 Remove build keychain and profile
         if: always()
         run: |
           if [[ -n "${BUILD_KEYCHAIN:-}" ]]; then
             security delete-keychain "$BUILD_KEYCHAIN" || true
           fi
+          if [[ -n "${PROFILE_UUID:-}" ]]; then
+            rm -f ~/Library/MobileDevice/Provisioning\ Profiles/"$PROFILE_UUID".mobileprovision \
+                  ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/"$PROFILE_UUID".mobileprovision
+          fi
+          rm -f "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"
