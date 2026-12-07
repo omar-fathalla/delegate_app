@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 
 class CompanyPayrollConfigModel extends CompanyPayrollConfig {
   const CompanyPayrollConfigModel({
@@ -11,6 +12,7 @@ class CompanyPayrollConfigModel extends CompanyPayrollConfig {
     super.defaultHourlyRate,
     super.updatedAt,
     super.updatedBy,
+    super.currency = PayrollCurrency.egp,
   });
 
   factory CompanyPayrollConfigModel.fromFirestore(DocumentSnapshot doc) {
@@ -18,7 +20,10 @@ class CompanyPayrollConfigModel extends CompanyPayrollConfig {
     return CompanyPayrollConfigModel.fromMap(data, doc.id);
   }
 
-  factory CompanyPayrollConfigModel.fromMap(Map<String, dynamic> map, String docId) {
+  factory CompanyPayrollConfigModel.fromMap(
+    Map<String, dynamic> map,
+    String docId,
+  ) {
     DateTime? updated;
     if (map['updatedAt'] != null) {
       if (map['updatedAt'] is Timestamp) {
@@ -30,13 +35,19 @@ class CompanyPayrollConfigModel extends CompanyPayrollConfig {
 
     return CompanyPayrollConfigModel(
       companyUID: map['companyUID']?.toString() ?? docId,
-      calculationMode: PayrollCalculationModeExt.fromCode(map['calculationMode']?.toString()),
-      defaultDailyShiftHours: (map['defaultDailyShiftHours'] as num?)?.toDouble() ?? 9.0,
-      defaultMonthlyBaseSalary: (map['defaultMonthlyBaseSalary'] as num?)?.toDouble() ?? 3500.0,
-      defaultMonthlyWorkingDays: (map['defaultMonthlyWorkingDays'] as num?)?.toInt() ?? 26,
+      calculationMode: PayrollCalculationModeExt.fromCode(
+        map['calculationMode']?.toString(),
+      ),
+      defaultDailyShiftHours:
+          (map['defaultDailyShiftHours'] as num?)?.toDouble() ?? 9.0,
+      defaultMonthlyBaseSalary:
+          (map['defaultMonthlyBaseSalary'] as num?)?.toDouble() ?? 3500.0,
+      defaultMonthlyWorkingDays:
+          (map['defaultMonthlyWorkingDays'] as num?)?.toInt() ?? 26,
       defaultHourlyRate: (map['defaultHourlyRate'] as num?)?.toDouble(),
       updatedAt: updated,
       updatedBy: map['updatedBy']?.toString(),
+      currency: PayrollCurrency.fromCode(map['currency']),
     );
   }
 

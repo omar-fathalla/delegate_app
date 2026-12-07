@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
@@ -629,6 +630,16 @@ class _DesktopScrollBehavior extends MaterialScrollBehavior {
 /// admin menu badges (organization admins by organization, everyone else by
 /// company, nothing without a scope).
 Stream<int> adminPendingCountStream(Delegate delegate, String collection) {
+  if (collection == deviceUnbindRequestsCollection) {
+    // TAS-738: the same scope as the requests screen (any chain / company of
+    // the delegate). Global staff keep no badge, as before.
+    final scope = DeviceUnbindRequestsScope.of(delegate);
+    final q = scope.isGlobal
+        ? null
+        : scope.pending(FirebaseFirestore.instance.collection(collection));
+    if (q == null) return Stream<int>.value(0);
+    return q.snapshots().map((s) => s.docs.length);
+  }
   Query<Map<String, dynamic>> query = FirebaseFirestore.instance
       .collection(collection)
       .where('status', isEqualTo: 'pending');

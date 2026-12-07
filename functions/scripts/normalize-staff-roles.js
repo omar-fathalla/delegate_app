@@ -7,6 +7,10 @@
  *   node scripts/normalize-staff-roles.js --project tashil-dev --apply       # backup, then write
  *   node scripts/normalize-staff-roles.js --project tashil-dev --revert <backup.json>
  *
+ * Fake test data (users docs with fake: true or isFake: true, e.g. the
+ * hr-web seed) is counted "seed-legacy" and left alone; --include-fake
+ * plans and writes it too (TAS-723).
+ *
  * --project is required: tashil-dev, demo-* (emulator), or the production
  * project with --allow-prod-project=practice-firebase-72df1 (dry-run
  * included). --apply on production only with the user's go.
@@ -124,6 +128,7 @@ function parseArgs(argv) {
   return {
     project: get("--project"),
     apply: argv.includes("--apply"),
+    includeFake: argv.includes("--include-fake"),
     revert: get("--revert"),
     allowProd: get("--allow-prod-project"),
     out: get("--out") || path.join(os.homedir(), "tashil-role-normalize"),
@@ -205,22 +210,40 @@ function changeVerified(raw, to, claims, member, doc = {}) {
 }
 
 /**
+ * TAS-723: fake test data (the hr-web seed's seedTag + fake: true, or a
+ * ticket fixture's isFake: true). The seed writes old spellings on purpose,
+ * to test the old read lists, so these docs are counted "seed-legacy" and
+ * never written unless --include-fake is given. Real accounts never carry
+ * these fields.
+ * @param {Record<string, unknown>} doc
+ * @return {boolean}
+ */
+function isFakeDoc(doc) {
+  if (!doc) return false;
+  return doc.fake === true || doc.isFake === true;
+}
+
+/**
  * Read users and plan the changes. Counts only in the summary.
  * claimsOf(uids) -> Map(uid -> custom claims); defaults to Auth.
  */
-async function plan(db, claimsOf, memberRoleOf = memberRole) {
+async function plan(db, claimsOf, memberRoleOf = memberRole, opts = {}) {
   const snap = await db.collection("users")
-    .select("role", "organizationUID", "organizationId", "companyUID", "companyId").get();
+    .select("role", "organizationUID", "organizationId", "companyUID", "companyId",
+      "fake", "isFake", "seedTag").get();
   const rows = [];
   const changes = {};
   const unknown = {};
   const unverified = {};
+  const seedLegacy = {};
   let unchanged = 0;
   const pending = [];
   for (const d of snap.docs) {
     const raw = d.get("role");
     const to = roleChange(raw);
-    if (to) {
+    if (to && !opts.includeFake && isFakeDoc(d.data())) {
+      bump(seedLegacy, `${label(raw)} -> ${to}`);
+    } else if (to) {
       pending.push({d, raw, to});
     } else if (targetRole(raw).kind === "unknown") {
       bump(unknown, label(raw));
@@ -243,7 +266,7 @@ async function plan(db, claimsOf, memberRoleOf = memberRole) {
       bump(unverified, `${label(raw)} -> ${to}`);
     }
   }
-  return {total: snap.size, rows, changes, unknown, unverified, unchanged};
+  return {total: snap.size, rows, changes, unknown, unverified, unchanged, seedLegacy};
 }
 
 async function memberSpellings(db) {
@@ -324,20 +347,23 @@ async function run(argv, deps = {}) {
   log(`project: ${o.project}   mode: ${o.apply ? "APPLY (writes users.role)" : "DRY-RUN (read only)"}`);
   const claimsOf = deps.claimsOf || ((uids) => authClaims(admin, uids));
   const sum = (m) => Object.values(m).reduce((a, b) => a + b, 0);
-  const p = await plan(db, claimsOf);
+  const p = await plan(db, claimsOf, memberRole, {includeFake: o.includeFake});
   log(`users: ${p.total}   to change: ${p.rows.length}   already fine: ${p.unchanged}   unknown: ` +
-    `${sum(p.unknown)}   escalation-unverified: ${sum(p.unverified)}`);
+    `${sum(p.unknown)}   escalation-unverified: ${sum(p.unverified)}   seed-legacy: ${sum(p.seedLegacy)}`);
   for (const [k, v] of Object.entries(p.changes).sort((a, b) => b[1] - a[1])) log(`  ${k}: ${v}`);
   for (const [k, v] of Object.entries(p.unverified).sort((a, b) => b[1] - a[1])) {
     log(`  escalation-unverified ${k}: ${v} (left as is)`);
   }
   for (const [k, v] of Object.entries(p.unknown).sort((a, b) => b[1] - a[1])) log(`  unknown ${k}: ${v}`);
+  for (const [k, v] of Object.entries(p.seedLegacy).sort((a, b) => b[1] - a[1])) {
+    log(`  seed-legacy ${k}: ${v} (fake test data, left as is; --include-fake to write)`);
+  }
   const mem = await memberSpellings(db);
   log(`members (read only, out of scope): ${mem.total}`);
   for (const [k, v] of Object.entries(mem.spellings).sort((a, b) => b[1] - a[1])) log(`  ${k}: ${v}`);
 
   const summary = {project: o.project, total: p.total, toChange: p.rows.length, changes: p.changes,
-    unknown: p.unknown, unverified: p.unverified, unchanged: p.unchanged, members: mem};
+    unknown: p.unknown, unverified: p.unverified, unchanged: p.unchanged, seedLegacy: p.seedLegacy, members: mem};
   if (!o.apply) {
     log("dry run: nothing written");
     return summary;
@@ -363,12 +389,12 @@ async function run(argv, deps = {}) {
     fs.writeFileSync(backup, JSON.stringify({project: o.project, at: stamp,
       rows: done.map((r) => ({path: r.path, role: r.role, to: r.to}))}, null, 2), {mode: 0o600});
   }
-  const left = (await plan(db, claimsOf)).rows.length;
+  const left = (await plan(db, claimsOf, memberRole, {includeFake: o.includeFake})).rows.length;
   log(`updated ${res.updated}, skipped-changed ${res.skippedChanged}; check: ${left} still to change`);
   return {...summary, updated: res.updated, skippedChanged: res.skippedChanged, left, backup};
 }
 
-module.exports = {targetRole, roleChange, changeVerified, claimsMatch, needsMemberRole, memberRole, RULES_EQUAL, parseArgs, checkProject, plan,
+module.exports = {targetRole, roleChange, changeVerified, claimsMatch, needsMemberRole, memberRole, RULES_EQUAL, parseArgs, checkProject, plan, isFakeDoc,
   applyRows, revertRows, run, PROD};
 
 if (require.main === module) {

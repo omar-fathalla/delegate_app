@@ -2634,6 +2634,19 @@ service cloud.firestore {
         && (co == '' || docCo == co);
     }
 
+    // TAS-738: a device-change request lists every chain (`org:<id>`) and
+    // company (`co:<id>`) of the delegate in scopeKeys, written by the server
+    // only. Org staff without a company match their chain, staff with a
+    // company match their company (the app's list query is the same key).
+    function unbindScopeKeyOk() {
+      let keys = resource.data.get('scopeKeys', []);
+      let org = callerOrg();
+      let co = callerCompany();
+      return signedIn() && (
+        (isOrgScopedStaff() && org != '' && (co == '' ? 'org:' + org : 'co:' + co) in keys)
+        || (isCompanyScopedStaff() && co != '' && ('co:' + co) in keys));
+    }
+
     // TAS-48: a person writing their own attendance cannot pick the time.
     // Live check-in / check-out use the server time; the only past time
     // allowed is the app's auto check-out of an expired session.
@@ -4114,6 +4127,7 @@ service cloud.firestore {
 
     match /device_unbind_requests/{requestId} {
       allow read: if canReadOrgAdminRequestInOwnOrg();
+      allow read: if unbindScopeKeyOk();
       allow read: if signedIn() && (
         isGlobalStaff()
         || (isCompanyScopedStaff() && companyScoped())
@@ -4121,7 +4135,8 @@ service cloud.firestore {
         || resource.data.delegateUid == request.auth.uid
         || delegateOwns(resource.data.delegateUid)
       );
-      allow create: if signedIn() && (
+      // TAS-738: scopeKeys come from the server (login or the onCreate trigger).
+      allow create: if signedIn() && !('scopeKeys' in request.resource.data) && (
         (
           request.resource.data.status == 'pending'
           && (request.resource.data.delegateUid == request.auth.uid || delegateOwns(request.resource.data.delegateUid))
@@ -4136,9 +4151,10 @@ service cloud.firestore {
           )
         )
       );
-      allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()))
+      allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped())
+          || unbindScopeKeyOk())
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'delegateUid', 'organizationUID', 'companyUID', 'id'
+          'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys'
         ]);
       allow delete: if false;
     }

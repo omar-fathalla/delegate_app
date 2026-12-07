@@ -4,7 +4,7 @@ import {normalizePhone} from "./delegate_login_logic";
 import {
   Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail,
   normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
-  inviteScope, isOrphanInviteAccount,
+  inviteScope, isOrphanInviteAccount, storedStaffRole,
 } from "./staff_accounts_logic";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
 import {takeStaffRate as takeRate} from "./staff_rate";
@@ -108,7 +108,7 @@ export const createStaffUser = functions.region("us-central1").runWith(opts).htt
       email,
       phoneNumber: phone,
       displayName,
-      role: target.role,
+      role: storedStaffRole(target.role),
       organizationUID: target.organizationUID,
       companyUID: target.companyUID,
       ...(str(p.companyName) ? {companyName: str(p.companyName).slice(0, 200)} : {}),

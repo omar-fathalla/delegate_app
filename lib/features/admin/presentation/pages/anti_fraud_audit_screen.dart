@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -3589,11 +3590,20 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   }
 
   Widget _buildDeviceBindingSection(ColorScheme colorScheme, bool isArabic) {
-    Query requestsQuery = FirebaseFirestore.instance.collection('device_unbind_requests');
-    if (_isCompanyScoped) {
-      requestsQuery = requestsQuery.where('companyUID', isEqualTo: widget.delegate.companyUID);
+    // TAS-738: by `scopeKeys`, so a request of a delegate in several chains
+    // shows for every one of them (same scope as the requests screen).
+    final col = FirebaseFirestore.instance.collection(deviceUnbindRequestsCollection);
+    final scope = DeviceUnbindRequestsScope.of(widget.delegate);
+    Query requestsQuery = col;
+    if (scope.hasScope) {
+      requestsQuery = scope.apply(col)!;
+    } else if (_isCompanyScoped) {
+      requestsQuery = DeviceUnbindRequestsScope.company(widget.delegate.companyUID).apply(col)!;
     } else if (_isOrgScoped) {
-      requestsQuery = requestsQuery.where('organizationUID', isEqualTo: widget.delegate.organizationUID);
+      requestsQuery = col.where(
+        DeviceUnbindRequestsScope.field,
+        arrayContains: DeviceUnbindRequestsScope.orgKey(widget.delegate.organizationUID),
+      );
     }
 
     return StreamBuilder<QuerySnapshot>(

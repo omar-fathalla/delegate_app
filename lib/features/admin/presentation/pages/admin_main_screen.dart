@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
 import 'package:delegate_app/core/design/tokens.dart';
@@ -213,10 +214,13 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   Stream<int> _pendingCount(String collection) {
     final override = AdminMainScreen.debugPendingCounts;
     if (override != null) return override(collection);
-    return FirebaseFirestore.instance
-        .collection(collection)
-        .where('status', isEqualTo: 'pending')
-        .where('companyUID', isEqualTo: widget.delegate.companyUID)
+    // TAS-738: device-change requests by `co:<company>` (any company of the
+    // delegate), the rest by companyUID.
+    return companyPendingBadgeQuery(
+      FirebaseFirestore.instance,
+      collection,
+      widget.delegate.companyUID,
+    )
         .snapshots()
         // TAS-534: doc_reupload requests are not counted for scoped staff.
         .map((s) => s.docs.where((d) => shownToScopedStaff(d.data())).length);
