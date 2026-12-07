@@ -66,11 +66,15 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       final requestId = docRef.id;
 
       // Subscription terms are always computed here (never trusted from the
-      // caller). From 2027 the only paid method is Paymob (online).
+      // caller). From 2027 the paid methods are Paymob (online) and
+      // «يخصم من الشركة» (TAS-711: the super admin approves it through the
+      // approveCompanyDeductionRequest callable and the company is billed).
       final now = SubscriptionCycleHelper.currentTime();
       final isFree = SubscriptionCycleHelper.isFreePromotionActive(now, companyUID);
       if (!isFree) {
-        paymentMethod = SubscriptionPaymentMethod.paymob;
+        if (paymentMethod != SubscriptionPaymentMethod.companyDeduction) {
+          paymentMethod = SubscriptionPaymentMethod.paymob;
+        }
         receiptCode = null;
         receiptImage = null;
       }
@@ -767,6 +771,23 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
     });
   }
 
+  /// TAS-711: calls approveCompanyDeductionRequest (super admin only).
+  Future<Either<Failure, void>> approveCompanyDeduction(String requestId) async {
+    try {
+      await _functions
+          .httpsCallable(CloudCallableNames.approveCompanyDeductionRequest)
+          .call({'requestId': requestId});
+      return const Right(null);
+    } on FirebaseFunctionsException catch (e) {
+      final message = (e.message ?? '').trim();
+      return Left(ServerFailure(
+        message.isNotEmpty ? message : 'تعذر اعتماد طلب الخصم من الشركة.',
+      ));
+    } catch (e) {
+      return Left(ServerFailure('تعذر اعتماد طلب الخصم من الشركة: $e'));
+    }
+  }
+
   @override
   Future<Either<Failure, void>> approveSubscriptionRequest({
     required DelegateSubscriptionRequest request,
@@ -774,6 +795,15 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
     required String reviewerName,
     String? reviewerRole,
   }) async {
+    // TAS-711: «يخصم من الشركة» is approved by the server only (super
+    // admin): it computes the amount, marks the request paid, activates or
+    // renews the delegates and adds them to the company's balance. The
+    // rules refuse a client approval of an unpaid company_deduction request.
+    if (request.paymentMethod == SubscriptionPaymentMethod.companyDeduction &&
+        !request.isPaymentSettled &&
+        (request.isRenewalRequest || request.isNewDelegateRequest)) {
+      return approveCompanyDeduction(request.id);
+    }
     try {
       final now = DateTime.now();
 

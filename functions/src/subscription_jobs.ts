@@ -30,6 +30,9 @@ import {
   resolvePayablePeriod,
   toCents,
   requestCoversPeriod,
+  isPaymobPayableMethod,
+  isCompanyDeduction,
+  PAYMENT_METHOD_COMPANY_DEDUCTION,
   MAX_DELEGATES_PER_RENEWAL,
   type AdvanceRenewalConfig,
 } from "./subscription_logic";
@@ -420,6 +423,27 @@ export async function previewRenewalQuote(
 }
 
 export async function quoteSubscriptionRequest(db: Db, requestId: string, at: Date): Promise<Quote> {
+  const {data, uids, quote} = await computeQuote(db, requestId, at);
+  // TAS-711 (Grok point 1): a company_deduction request is approved by the
+  // super admin, never paid online: no checkout, and a Paymob payment on it
+  // is refused by the webhook (then refunded like any not_payable one).
+  if (!isPaymobPayableMethod(data.paymentMethod)) throw new QuoteError("not_payable");
+  await db.runTransaction(async (tx) => {
+    await assertNotAlreadyCovered(tx, db, requestId, quote.periodCode, uids, at);
+    await persistRecomputedQuote(tx, db, requestId, data, quote, at);
+    claimCoverage(tx, db, requestId, quote.periodCode, uids, "pending");
+  });
+  return quote;
+}
+
+/**
+ * TAS-711 (Grok point 7): the checks and the authoritative amount of a
+ * payable request, with no write. quoteSubscriptionRequest (Paymob) and the
+ * company_deduction approval share it.
+ */
+export async function computeQuote(
+  db: Db, requestId: string, at: Date,
+): Promise<{data: Data; uids: string[]; type: string; quote: Quote}> {
   const snap = await db.collection(REQUESTS).doc(requestId).get();
   if (!snap.exists) throw new QuoteError("not_found");
   const data = snap.data() as Data;
@@ -450,12 +474,7 @@ export async function quoteSubscriptionRequest(db: Db, requestId: string, at: Da
     freePromotionLastDay: publicCfg.freePromotionLastDay,
   });
   if (quote.amountCents <= 0) throw new QuoteError("free_period");
-  await db.runTransaction(async (tx) => {
-    await assertNotAlreadyCovered(tx, db, requestId, quote.periodCode, uids, at);
-    await persistRecomputedQuote(tx, db, requestId, data, quote, at);
-    claimCoverage(tx, db, requestId, quote.periodCode, uids, "pending");
-  });
-  return quote;
+  return {data, uids, type, quote};
 }
 
 function projectIdOf(): string {
@@ -993,6 +1012,7 @@ export async function expireAbandonedRenewals(db: Db, now: Date): Promise<{scann
     .get();
   let expired = 0;
   let finalized = 0;
+  let advance: AdvanceRenewalConfig | undefined;
   for (const doc of snap.docs) {
     const data = doc.data() as Data;
     const payment = str(data.paymentStatus);
@@ -1009,6 +1029,17 @@ export async function expireAbandonedRenewals(db: Db, now: Date): Promise<{scann
       continue;
     }
     if (payment !== "pending") continue;
+    // TAS-711 (Grok point 6): a company_deduction renewal waits for the super
+    // admin, not for a checkout. It expires only once its period can no
+    // longer be paid, never after the checkout TTL or at the month end.
+    if (isCompanyDeduction(data)) {
+      advance ??= (await loadPublicSubscriptionConfig(db)).advance;
+      if (!resolvePayablePeriod(now, str(data.periodCode), advance)) {
+        await finalizeTerminalRenewal(db, doc.id, "expired");
+        expired++;
+      }
+      continue;
+    }
     if (isAwaitingPaymentExpired(data, now)) {
       await finalizeTerminalRenewal(db, doc.id, "expired");
       expired++;
@@ -1088,6 +1119,7 @@ function claimCoverage(
   periodCode: string,
   uids: string[],
   status: "pending" | "paid" | "failed",
+  method?: string,
 ): void {
   for (const uid of uids) {
     tx.set(coverageRef(db, periodCode, uid), {
@@ -1095,9 +1127,34 @@ function claimCoverage(
       uid,
       periodCode,
       status,
+      ...(method ? {method} : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
   }
+}
+
+/**
+ * TAS-711 (Grok point 3): the coverage part of a company_deduction approval,
+ * inside the approval transaction. A pending company_deduction request
+ * never claims coverage, so the approval checks it here (another paid or
+ * live Paymob request for the same delegate wins: already_covered) and
+ * claims it "paid" with method company_deduction: every reader of a paid
+ * coverage (billing_counter, id_review_restore, doc re-upload) keeps working.
+ *
+ * assertNotAlreadyCovered may write (it finalizes an abandoned request), so
+ * the caller does all its other reads BEFORE this call. The claim itself is
+ * returned, to run with the caller's writes.
+ */
+export async function planCompanyDeductionCoverageTx(
+  tx: admin.firestore.Transaction,
+  db: Db,
+  requestId: string,
+  periodCode: string,
+  uids: string[],
+  now: Date,
+): Promise<() => void> {
+  await assertNotAlreadyCovered(tx, db, requestId, periodCode, uids, now);
+  return () => claimCoverage(tx, db, requestId, periodCode, uids, "paid", PAYMENT_METHOD_COMPANY_DEDUCTION);
 }
 
 /**
@@ -1710,6 +1767,7 @@ export async function applyPaidRequest(db: Db, requestId: string, asOf?: Date): 
   if (!period) return 0;
   const now = resolveApplyAsOf(asOf, data);
   const isRenewal = str(data.requestType) === REQUEST_TYPE_RENEWAL;
+  const byCompany = isCompanyDeduction(data);
   // Only drop the expiry hold when the payment is for the current period.
   // An advance payment for the next period must not reactivate early.
   const clearsExpiryHold = isRenewal && period.code === periodOf(now).code;
@@ -1730,6 +1788,10 @@ export async function applyPaidRequest(db: Db, requestId: string, asOf?: Date): 
     renewalRequestId: isRenewal ? requestId : null,
     registrationRequestId: isRenewal ? null : requestId,
     paidAt: data.paidAt ?? null,
+    // TAS-711 (Grok point 4): a company_deduction approval is "paid" for
+    // every reader (mapCoversPeriod in TS and Dart, app 1.15.x included);
+    // the method says who pays (the company's balance, company_billing).
+    ...(byCompany ? {paymentMethod: PAYMENT_METHOD_COMPANY_DEDUCTION} : {}),
   });
   const at = now.toISOString();
   const mode = holdsMode();
@@ -1759,7 +1821,7 @@ export async function applyPaidRequest(db: Db, requestId: string, asOf?: Date): 
         data: (doc.data() || {}) as Data,
         op: "remove",
         at,
-        actor: "paymob",
+        actor: byCompany ? PAYMENT_METHOD_COMPANY_DEDUCTION : "paymob",
         source: M2_SOURCE,
         requestId: requestId,
         periodCode: period.code,

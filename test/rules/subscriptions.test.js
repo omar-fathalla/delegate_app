@@ -581,4 +581,60 @@ describe("delegate_requests: payment is server-only", () => {
     await assertSucceeds(as("sa").doc("delegate_requests/ren-unpaid").update({status: "rejected", reviewedBy: "SA", rejectionReason: "r"}));
   });
 
+  test("TAS-711: «يخصم من الشركة» is approved by the server only, its method is fixed", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (const [id, ty] of [["cd-new", "new_delegate"], ["cd-ren", "renewal"]]) {
+        await db.doc(`delegate_requests/${id}`).set({
+          requestType: ty, status: "pending", organizationUID: "o1", companyUID: "c1", supervisorUid: "sup",
+          orgCompanyCheck: "ok", paymentStatus: "pending", paymentMethod: "company_deduction",
+          fee: 500, periodCode: "2027_H1",
+        });
+      }
+      await db.doc("delegate_requests/pm-ren").set({
+        requestType: "renewal", status: "pending", organizationUID: "o1", companyUID: "c1", supervisorUid: "sup",
+        orgCompanyCheck: "ok", paymentStatus: "pending", paymentMethod: "paymob", fee: 500, periodCode: "2027_H1",
+      });
+      await db.doc("company_billing/c1").set({companyUID: "c1", balanceCents: 41667, cycle: 1});
+      await db.doc("company_billing/c1/entries/r1_u1").set({companyUID: "c1", amountCents: 41667, cycle: 1});
+    });
+    for (const id of ["cd-new", "cd-ren"]) {
+      await assertFails(as("sa").doc(`delegate_requests/${id}`).update({status: "approved", reviewedBy: "SA"}));
+      await assertFails(as("tech").doc(`delegate_requests/${id}`).update({status: "approved", reviewedBy: "TECH"}));
+      await assertFails(as("sa").doc(`delegate_requests/${id}`).update({paymentStatus: "paid"}));
+    }
+    // Reject stays a client action.
+    await assertSucceeds(as("sa").doc("delegate_requests/cd-ren").update({
+      status: "rejected", reviewedBy: "SA", rejectionReason: "r"}));
+    // Technical support may reject (not approve) a pending company deduction;
+    // the supervisor and company staff may not reject it.
+    await assertFails(as("sup").doc("delegate_requests/cd-new").update({
+      status: "rejected", reviewedBy: "SUP", rejectionReason: "r"}));
+    await assertFails(as("admin1").doc("delegate_requests/cd-new").update({
+      status: "rejected", reviewedBy: "ADM", rejectionReason: "r"}));
+    await assertSucceeds(as("tech").doc("delegate_requests/cd-new").update({
+      status: "rejected", reviewedBy: "TECH", rejectionReason: "r"}));
+    // A rejected one is never approved afterwards.
+    await assertFails(as("sa").doc("delegate_requests/cd-new").update({status: "approved", reviewedBy: "SA"}));
+    // Nobody switches the method after create (Paymob <-> company_deduction).
+    await assertFails(as("sa").doc("delegate_requests/pm-ren").update({paymentMethod: "company_deduction"}));
+    await assertFails(as("sup").doc("delegate_requests/pm-ren").update({paymentMethod: "company_deduction"}));
+    await assertFails(as("sa").doc("delegate_requests/cd-new").update({paymentMethod: "paymob"}));
+    // The supervisor may create one (pending, unpaid).
+    await assertSucceeds(as("sup").doc("delegate_requests/cd-created").set({
+      requestType: "renewal", status: "pending", supervisorUid: "sup", createdBy: "sup",
+      companyUID: "c1", organizationUID: "o1", paymentStatus: "pending", paymentMethod: "company_deduction",
+      coveredDelegateUids: ["a"], periodCode: "2027_H1",
+    }));
+    // The company balance: super admin reads, nobody writes.
+    await assertSucceeds(as("sa").doc("company_billing/c1").get());
+    await assertSucceeds(as("sa").doc("company_billing/c1/entries/r1_u1").get());
+    for (const u of ["tech", "sup", "hr1", "admin1", "oa1"]) {
+      await assertFails(as(u).doc("company_billing/c1").get());
+      await assertFails(as(u).doc("company_billing/c1/entries/r1_u1").get());
+    }
+    await assertFails(as("sa").doc("company_billing/c1").update({balanceCents: 0}));
+    await assertFails(as("sa").doc("company_billing/c1/settlements/s1").set({amountCents: 1}));
+  });
+
 });

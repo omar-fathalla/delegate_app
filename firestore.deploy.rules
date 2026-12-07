@@ -2416,6 +2416,8 @@ return (incoming.get('paymentStatus', '') != 'paid' || wasPaid)
 && incoming.get('paymentError', null) == before.get('paymentError', null)
 && incoming.get('needsReview', false) == before.get('needsReview', false)
 && incoming.get('quotedAt', null) == before.get('quotedAt', null)
+&& (resource == null
+|| incoming.get('paymentMethod', '') == before.get('paymentMethod', ''))
 && (!wasPaid || !incoming.diff(before).affectedKeys().hasAny([
 'paymentStatus', 'paymob', 'paidAt', 'amountPaid', 'amountDue',
 'coveredDelegateUids', 'items', 'periodCode', 'requestType', 'applyState',
@@ -2456,7 +2458,7 @@ let method = incoming.get('paymentMethod', before.get('paymentMethod', ''));
 let pay = incoming.get('paymentStatus', before.get('paymentStatus', ''));
 return st != 'approved'
 || (ty != 'new_delegate' && ty != 'renewal')
-|| method != 'paymob'
+|| !(method in ['paymob', 'company_deduction'])
 || pay == 'paid'
 || pay == 'waived'
 || pay == 'not_required';
@@ -2823,6 +2825,14 @@ allow read, write: if false;
 }
 match /subscription_coverage/{id} {
 allow read, write: if false;
+}
+match /company_billing/{companyId} {
+allow read: if isSuperAdmin();
+allow create, update, delete: if false;
+match /{sub}/{docId} {
+allow read: if isSuperAdmin();
+allow create, update, delete: if false;
+}
 }
 match /paymob_superseded_payments/{txId} {
 allow read: if isSuperAdmin() || isTechnicalSupport();

@@ -386,8 +386,13 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
 
   /// Hide approve while a Paymob new-delegate is unpaid, and for renewals
   /// (those are approved by the Paymob webhook — F9). Reject stays available.
-  bool get _showApprove =>
-      _isStaff &&
+  bool get _byCompany => request.isAwaitingCompanyDeductionApproval;
+
+  /// TAS-711: «يخصم من الشركة» (registration or renewal) is approved by
+  /// the super admin only; technical support only rejects or waits.
+  bool get _showApprove => _byCompany
+      ? role == UserRole.superAdmin
+      : _isStaff &&
       !request.isAwaitingPaymobPayment &&
       !request.isRenewalRequest &&
       request.docReuploadApprovable;
@@ -427,6 +432,8 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
             child: Text(
               request.isAwaitingPaymobPayment
                   ? 'بانتظار الدفع الإلكتروني. لا يمكن الاعتماد قبل تأكيد الدفع.'
+                  : _byCompany
+                  ? 'يخصم من الشركة: بانتظار موافقة السوبر أدمن، والمبلغ يتضاف على حساب الشركة بعد الموافقة.'
                   : request.isRenewalRequest
                   ? 'طلب التجديد يُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني.'
                   : 'الطلب قيد الانتظار وبانتظار المراجعة والاعتماد.',
@@ -484,6 +491,8 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
                     ? 'اعتماد تعديل الرقم القومي'
                     : request.isDocReuploadRequest
                     ? 'اعتماد المستندات'
+                    : _byCompany
+                    ? 'اعتماد الخصم من الشركة'
                     : 'اعتماد وتفعيل',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
