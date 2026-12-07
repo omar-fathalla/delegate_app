@@ -158,3 +158,14 @@ test("planRequestOnDelegateDeleted: cancel unpaid open, mark paid open and appro
   assert.strictEqual(P({status: "rejected", requestType: "new_delegate"}), "skip");
   assert.strictEqual(P({status: "pending", requestType: "new_delegate", delegateDeletedAt: {seconds: 1}}), "skip");
 });
+
+test("isValidDelegateNationalId accepts Egyptian and Emirates IDs (TAS-724)", () => {
+  assert.ok(L.isValidDelegateNationalId("29001010100011"));
+  assert.ok(L.isValidDelegateNationalId("784199012345671"));
+  assert.ok(L.isValidEmiratesId(L.normalizeIdDigits("٧٨٤١٩٩٠١٢٣٤٥٦٧١")));
+  assert.ok(!L.isValidDelegateNationalId("785199012345671"));
+  assert.ok(!L.isValidEmiratesId("78419901234567"));
+  assert.ok(!L.isValidDelegateNationalId("7841990123456712"));
+  assert.ok(!L.isValidDelegateNationalId("784-1990-1234567-1"));
+  assert.ok(!L.isValidEgyptianNationalId("784199012345671"));
+});

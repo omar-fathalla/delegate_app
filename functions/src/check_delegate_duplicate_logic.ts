@@ -25,6 +25,16 @@ export function isValidEgyptianNationalId(nationalId: string): boolean {
   return /^\d{14}$/.test(nationalId);
 }
 
+/** TAS-724: Emirates ID is 15 digits starting with the UAE code 784. */
+export function isValidEmiratesId(id: string): boolean {
+  return /^784\d{12}$/.test(id);
+}
+
+/** A delegate ID: Egyptian national ID or Emirates ID (normalized digits). */
+export function isValidDelegateNationalId(id: string): boolean {
+  return isValidEgyptianNationalId(id) || isValidEmiratesId(id);
+}
+
 export function normalizeIdDigits(raw: string): string {
   return raw
     .trim()
