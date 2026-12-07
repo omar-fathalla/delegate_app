@@ -5,6 +5,7 @@
  * through delegateLoginV2; nothing here creates or changes delegates.
  */
 import {isStaffRole, normalizeRoleKey} from "./staff_phone_lookup_logic";
+import {canonicalStaffRole} from "./staff_claims_sync_logic";
 
 const SUPER = new Set(["super_admin", "superadmin"]);
 const ORG_ADMIN = new Set(["organization_admin", "organizationadmin", "org_admin"]);
@@ -273,4 +274,15 @@ export function setupEmail(displayName: string, link: string): {subject: string;
 <p style="color:#999;font-size:12px">الرابط صالح لفترة محدودة. لو انتهى اطلب من المسؤول إعادة الإرسال.</p>
 </div>`,
   };
+}
+
+/**
+ * TAS-723: the users.role a new staff account is stored with. The claim
+ * spelling (canonicalStaffRole, the shape the claims sync and the rules use),
+ * so an old client sending "company_supervisor" or "Company_HR" no longer
+ * stores an old spelling. A role the table does not know keeps its trimmed
+ * input (decideStaffCreate has already refused anything that is not staff).
+ */
+export function storedStaffRole(role: string): string {
+  return canonicalStaffRole(role) || role.trim();
 }
