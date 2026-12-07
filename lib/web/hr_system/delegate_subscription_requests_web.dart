@@ -24,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// Two panes from this content width up. 600–839 stays a single pane.
 const double kSubscriptionTwoPaneMinWidth = 840;
 
@@ -52,70 +53,18 @@ TextStyle subscriptionNumberStyle(TextStyle? base) =>
 bool subscriptionRequestReviewerCanDecide(UserRole role) =>
     role == UserRole.superAdmin || role == UserRole.technicalSupport;
 
-/// Web-only failed approve/reject. M3 snackbar: inverse surface, floating,
-/// at most 560 wide, 24 inset. The extra bottom inset clears the decision bar
-/// (about 72 tall) so the bar is not covered. No outline — the shape has no side.
+/// Web-only failed approve/reject: the app snackbar with a retry action.
 void showSubscriptionDecisionFailure(
   BuildContext context,
   String message,
   VoidCallback retry,
 ) {
-  final cs = Theme.of(context).colorScheme;
-  final width = MediaQuery.sizeOf(context).width;
-  const maxWidth = 560.0;
-  const inset = 24.0;
-  final horizontal = width > maxWidth + inset * 2
-      ? (width - maxWidth) / 2
-      : inset;
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
-    SnackBar(
-      backgroundColor: cs.inverseSurface,
-      // Elevation paints a hard black shelf under the bar in this renderer.
-      // The inverse surface already separates it; no border, no shadow.
-      elevation: 0,
-      behavior: SnackBarBehavior.floating,
-      margin: EdgeInsets.fromLTRB(horizontal, 0, horizontal, inset + 72),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(4)),
-      ),
-      content: Row(
-        children: [
-          Expanded(
-            child: Text(
-              message,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: cs.onInverseSurface,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          TextButton(
-            style: ButtonStyle(
-              animationDuration: Duration.zero,
-              foregroundColor: WidgetStatePropertyAll(cs.inversePrimary),
-              overlayColor: WidgetStatePropertyAll(
-                cs.inversePrimary.withValues(alpha: 0.08),
-              ),
-              padding: const WidgetStatePropertyAll(
-                EdgeInsets.symmetric(horizontal: 12),
-              ),
-              minimumSize: const WidgetStatePropertyAll(Size(48, 40)),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            onPressed: retry,
-            child: Text(
-              'إعادة المحاولة',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: cs.inversePrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
+  // TAS-593: through the one helper (stays until closed, × button).
+  showTashilSnackBar(
+    context,
+    message,
+    actionLabel: 'إعادة المحاولة',
+    onAction: retry,
   );
 }
 
@@ -154,6 +103,9 @@ String subscriptionRequestTypeLabel(DelegateSubscriptionRequest request) {
   if (request.isAddOrganizationRequest) return 'طلب ربط بسلسلة إضافية';
   if (request.isRenewalRequest) return 'طلب تجديد اشتراك';
   if (request.isNationalIdUpdateRequest) return 'طلب تعديل الرقم القومي';
+  if (request.isDocReuploadRequest) {
+    return 'مراجعة ${request.docReuploadLabel} بعد تغيير المشرف';
+  }
   if (request.isDeleteRequest) return 'طلب حذف مندوب';
   return 'طلب اشتراك مندوب جديد';
 }
@@ -256,6 +208,8 @@ Widget subscriptionLtrText(String value, TextStyle? style) {
         ? 'تم تنفيذ الحذف'
         : request.isNationalIdUpdateRequest
         ? 'تم اعتماد تعديل الرقم القومي'
+        : request.isDocReuploadRequest
+        ? 'تم اعتماد المستندات'
         : 'تم الاعتماد';
     return (
       before: [
@@ -455,6 +409,12 @@ class _DelegateSubscriptionRequestsWebState
     List<DelegateSubscriptionRequest> raw,
   ) {
     final admin = widget.currentAdmin;
+    // TAS-534: doc_reupload requests are reviewed by the super admin and
+    // the technical support only.
+    if (admin.role != UserRole.superAdmin &&
+        admin.role != UserRole.technicalSupport) {
+      raw = raw.where((r) => !r.isDocReuploadRequest).toList();
+    }
     if (admin.role == UserRole.admin && admin.companyUID.isNotEmpty) {
       return raw.where((r) => r.companyUID == admin.companyUID).toList();
     }
@@ -1841,8 +1801,12 @@ class _DetailContent extends StatelessWidget {
     final front = request.nationalIdFrontDisplay.trim();
     final back = request.nationalIdBackDisplay.trim();
     final photo = request.profileImageDisplay.trim();
+    // TAS-534 review (1): a doc_reupload request may carry only a receipt.
+    final receipt = request.isDocReuploadRequest
+        ? request.receiptImageDisplay.trim()
+        : '';
     final hasId = front.isNotEmpty || back.isNotEmpty;
-    if (!hasId && photo.isEmpty) {
+    if (!hasId && photo.isEmpty && receipt.isEmpty) {
       return Text(
         'لا توجد مستندات مرفقة',
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -1862,6 +1826,17 @@ class _DetailContent extends StatelessWidget {
             icon: Icons.badge_rounded,
             onPressed: () => _openId(context, front, back),
           ),
+        if (receipt.isNotEmpty)
+          _documentButton(
+            context,
+            label: 'إيصال الدفع',
+            icon: Icons.receipt_long_rounded,
+            onPressed: () => _showImage(
+              context,
+              'إيصال الدفع - ${request.fullName}',
+              receipt,
+            ),
+          ),
         if (photo.isNotEmpty)
           _documentButton(
             context,
@@ -1873,7 +1848,7 @@ class _DetailContent extends StatelessWidget {
               photo,
             ),
           )
-        else
+        else if (!request.isDocReuploadRequest)
           Text(
             'لا توجد صور',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -2144,7 +2119,9 @@ Widget? decisionBarFor(
   if (request.status != SubscriptionRequestStatus.pending) return null;
   if (!subscriptionRequestReviewerCanDecide(role)) return null;
   final showApprove =
-      !request.isAwaitingPaymobPayment && !request.isRenewalRequest;
+      !request.isAwaitingPaymobPayment &&
+      !request.isRenewalRequest &&
+      request.docReuploadApprovable;
   const showReject = true;
   return _DecisionBar(
     showApprove: showApprove,
@@ -2164,6 +2141,9 @@ String? _noteFor(DelegateSubscriptionRequest request, UserRole role) {
   }
   if (request.isRenewalRequest) {
     return 'طلب التجديد يُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني.';
+  }
+  if (!request.docReuploadApprovable) {
+    return 'الطلب مفيهوش صورة المستند. راجعه من بروفايل المندوب.';
   }
   if (!subscriptionRequestReviewerCanDecide(role)) {
     return 'الطلب قيد الانتظار وبانتظار المراجعة والاعتماد.';

@@ -126,34 +126,48 @@ class SummaryCard extends StatelessWidget {
         ),
         if (trailingValue != null) ...[
           const SizedBox(width: TashilSpacing.md),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                trailingValue!,
-                key: const Key('summary_card_trailing_value'),
-                style: tt.headlineSmall?.copyWith(
-                  color: trailingMuted ? cs.onSurfaceVariant : cs.primary,
-                  fontWeight: FontWeight.w700,
+          // TAS-575: the value never takes more than its share of the row,
+          // so a long value cannot squeeze the title and labels to one letter.
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  trailingValue!,
+                  key: const Key('summary_card_trailing_value'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.headlineSmall?.copyWith(
+                    color: trailingMuted ? cs.onSurfaceVariant : cs.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              if (trailingCaption != null)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (trailingIcon != null) ...[
-                      Icon(trailingIcon, size: 14, color: cs.onSurfaceVariant),
-                      const SizedBox(width: TashilSpacing.xs),
-                    ],
-                    Text(
-                      trailingCaption!,
-                      style: tt.labelSmall?.copyWith(
-                        color: cs.onSurfaceVariant,
+                if (trailingCaption != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (trailingIcon != null) ...[
+                        Icon(
+                          trailingIcon,
+                          size: 14,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: TashilSpacing.xs),
+                      ],
+                      Flexible(
+                        child: Text(
+                          trailingCaption!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-            ],
+                    ],
+                  ),
+              ],
+            ),
           ),
         ],
         ?action,
@@ -240,6 +254,8 @@ class SummaryLabel extends StatelessWidget {
       ),
       child: Text(
         text,
+        maxLines: 1, // TAS-575: never one letter per line on a narrow card
+        overflow: TextOverflow.ellipsis,
         style: Theme.of(
           context,
         ).textTheme.labelSmall?.copyWith(color: onContainer),

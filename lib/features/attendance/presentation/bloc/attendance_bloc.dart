@@ -416,7 +416,18 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
         checkInResult.fold(
           (failure) {
             emit(AttendanceError.fromFailure(failure));
-            if (previousLoadedState != null) emit(previousLoadedState);
+            // TAS-710: the old shift is already checked out here. Putting
+            // back the state from before would show it open again and
+            // restart live tracking, so show it closed.
+            if (previousLoadedState != null) {
+              emit(
+                AttendanceHistoryLoaded(
+                  history: historyAfterCheckOut ?? previousLoadedState.history,
+                  lastDoc: previousLoadedState.lastDoc,
+                  hasReachedMax: previousLoadedState.hasReachedMax,
+                ),
+              );
+            }
           },
           (newAttendance) =>
               emit(AttendanceCheckedIn(attendance: newAttendance)),

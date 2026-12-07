@@ -7,6 +7,7 @@ import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/totp_code_form.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// TOTP two-step verification enrollment from the profile (TAS-207).
 
 const String twoStepTitle = 'التحقق بخطوتين';
@@ -268,12 +269,10 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
                         ClipboardData(text: start.secretKey),
                       );
                       if (!context.mounted) return;
-                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                        const SnackBar(
-                          content: Text('تم نسخ المفتاح'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      final messenger = ScaffoldMessenger.maybeOf(context);
+                      if (messenger != null) {
+                        showTashilSnackBarOn(messenger, 'تم نسخ المفتاح');
+                      }
                     },
                   ),
                 ],

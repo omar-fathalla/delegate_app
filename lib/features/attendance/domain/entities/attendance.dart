@@ -62,6 +62,10 @@ class Attendance extends Equatable {
         (isEffectiveAutoCheckOut ? checkInTime.add(kAttendanceAutoCloseAfter) : null);
   }
 
+  /// TAS-575: «أُغلق تلقائيًا (11.5 س)» (label وأيقونة) للجلسة اللي اتقفلت
+  /// فعلاً بعد 11.5 ساعة بس، مش للجلسة المنسية اللي محسوبة صفر.
+  bool get showsAutoClosedBadge => isEffectiveAutoCheckOut && !isMissingCheckOut;
+
   /// ما إذا كانت الجلسة نشطة حالياً (حاضر الآن ولم تنته وردية الـ 11.5 ساعة بعد)
   bool get isActive =>
       checkOutTime == null && !isEffectiveAutoCheckOut && !isMissingCheckOut;

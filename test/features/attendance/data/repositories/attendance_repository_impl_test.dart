@@ -1,5 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_local_data_source.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
@@ -701,6 +703,10 @@ void main() {
     test('outside the saved branch: refused, nothing queued', () async {
       final result = await checkIn(lat: 30.06);
       expect(result.isLeft(), isTrue);
+      // TAS-589: typed like the online refusal (same screen message).
+      final failure = result.fold((f) => f, (_) => null);
+      expect(failure, isA<GeofenceOutsideFailure>());
+      expect((failure! as GeofenceOutsideFailure).distanceMeters, isNotNull);
       expect(mockQueue.pendingCount('u1'), 0);
     });
 
@@ -718,16 +724,26 @@ void main() {
           branchId: 'b9',
           branchOrganizationUID: 'org1',
         );
-        expect(result, const Left(ServerFailure(kOfflineBranchUnknownMessage)));
+        // TAS-589: a message that stays on screen, not a snackbar.
+        final failure = result.fold((f) => f, (_) => null);
+        expect(failure, isA<DelegateProblemFailure>());
+        expect(
+          (failure! as DelegateProblemFailure).problem,
+          DelegateMessage.offlineBranchUnknown,
+        );
+        expect(failure.message, kOfflineBranchUnknownMessage);
       },
     );
 
     test('a second offline check-in while one is open is refused', () async {
       await checkIn();
+      final failure = (await checkIn()).fold((f) => f, (_) => null);
+      expect(failure, isA<DelegateProblemFailure>());
       expect(
-        await checkIn(),
-        const Left(ServerFailure(kOfflineOpenSessionMessage)),
+        (failure! as DelegateProblemFailure).problem,
+        DelegateMessage.offlineOpenSession,
       );
+      expect(failure.message, kOfflineOpenSessionMessage);
     });
 
     // TAS-467: the queue is chosen by the failure type, not its text.

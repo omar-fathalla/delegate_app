@@ -132,6 +132,75 @@ void main() {
       MissingCheckOutRule.debugSet(null);
       expect(session().effectiveCheckOutTime, isNotNull);
     });
+
+    // TAS-575: «أُغلق تلقائيًا (11.5 س)» only where the session really closed
+    // after 11.5 h, never next to «انصراف مش متسجل».
+    test('auto-closed badge: hidden for a forgotten session, shown when the rule is off', () {
+      MissingCheckOutRule.debugSet(DateTime(2020));
+      expect(session().showsAutoClosedBadge, isFalse);
+      MissingCheckOutRule.debugSet(null);
+      expect(session().showsAutoClosedBadge, isTrue);
+      MissingCheckOutRule.debugSet(DateTime.now().add(const Duration(days: 1)));
+      expect(session().showsAutoClosedBadge, isTrue); // before the rule date
+    });
+  });
+
+  // TAS-530: a shift crossing midnight stays «running» (no auto check-out)
+  // from the rule date, like payroll.
+  group('isRunning', () {
+    final checkIn = DateTime(2026, 12, 1, 20);
+    final at2am = DateTime(2026, 12, 2, 2);
+
+    test('after the rule date: running at 02:00 (6 h, across midnight)', () {
+      expect(MissingCheckOutRule.isRunning(checkIn: checkIn, now: at2am, ruleFrom: ruleFrom), isTrue);
+      expect(
+        MissingCheckOutRule.isUnpaid(checkIn: checkIn, flagged: false, now: at2am, ruleFrom: ruleFrom),
+        isFalse,
+      );
+    });
+
+    test('reads the loaded rule date when none is passed', () {
+      MissingCheckOutRule.debugSet(ruleFrom);
+      expect(MissingCheckOutRule.isRunning(checkIn: checkIn, now: at2am), isTrue);
+    });
+
+    test('before the rule date or rule off: the old same-day rule', () {
+      final oldCheckIn = DateTime(2026, 11, 27, 20);
+      expect(
+        MissingCheckOutRule.isRunning(
+          checkIn: oldCheckIn,
+          now: DateTime(2026, 11, 28, 2),
+          ruleFrom: ruleFrom,
+        ),
+        isFalse,
+      );
+      expect(MissingCheckOutRule.isRunning(checkIn: checkIn, now: at2am), isFalse);
+      expect(
+        MissingCheckOutRule.isRunning(checkIn: checkIn, now: DateTime(2026, 12, 1, 23)),
+        isTrue,
+      );
+    });
+
+    test('at exactly 11.5 h: not running, forgotten instead', () {
+      final at = checkIn.add(const Duration(hours: 11, minutes: 30));
+      expect(MissingCheckOutRule.isRunning(checkIn: checkIn, now: at, ruleFrom: ruleFrom), isFalse);
+      expect(
+        MissingCheckOutRule.isUnpaid(checkIn: checkIn, flagged: false, now: at, ruleFrom: ruleFrom),
+        isTrue,
+      );
+    });
+
+    test('a session with a check-out is never running', () {
+      expect(
+        MissingCheckOutRule.isRunning(
+          checkIn: checkIn,
+          checkOut: DateTime(2026, 12, 1, 23),
+          now: at2am,
+          ruleFrom: ruleFrom,
+        ),
+        isFalse,
+      );
+    });
   });
 
   test('ensureLoaded reads system_config/attendance_rules once; missing doc = off', () async {

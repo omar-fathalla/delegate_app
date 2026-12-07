@@ -51,27 +51,10 @@ appId: com.tashil.delegate.dev
 - tapOn: "إعادة تعيين.*"
 - assertNotVisible: "غير متواجد"
 
-# Call the delegate's supervisor: the sheet, copy the number, close.
-- tapOn: "اتصال بمشرف المندوب"
-- extendedWaitUntil:
-    visible: "الاتصال بمشرف المندوب|لا يوجد رقم هاتف مسجل لمشرف هذا المندوب"
-    timeout: 30000
-# TAS-551: both sheets close with «إغلاق»: the X of the sheet with a phone
-# (tooltip, branch_home_screen.dart) or the text button of the no-phone sheet
-# (that one has both; either closes it). No back (TAS-431: it could leave the
-# app) and no point tap (iOS: 50%,6% fell in the status bar and was dropped).
-- runFlow:
-    when:
-      visible: "نسخ الرقم"
-    commands:
-      - tapOn: "نسخ الرقم"
-- tapOn:
-    text: "إغلاق"
-    index: 0
-- extendedWaitUntil:
-    notVisible: "الاتصال بمشرف المندوب|لا يوجد رقم هاتف مسجل لمشرف هذا المندوب"
-    timeout: 10000
-- waitForAnimationToEnd
+# TAS-612: «اتصال بمشرف المندوب» was removed from the marketing branch
+# screen (user decision, 30 Nov 2026); marketing no longer reads the
+# supervisor's phone (companies/{co}/admins stays closed, TAS-523).
+- assertNotVisible: "اتصال بمشرف المندوب"
 
 # Delegate row opens the read-only attendance history. TAS-410: a seeded
 # delegate (seed-marketing-journey-data.js checks in alpha-1, alpha-2 and

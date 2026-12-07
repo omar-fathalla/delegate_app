@@ -447,6 +447,19 @@ class ModalNavigationRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // TAS-657: with Android predictive back the system back left the app
+    // while the rail was open (the root route reported it could not pop).
+    // While the rail is mounted, back closes it and stays in the app.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Scaffold.maybeOf(context)?.closeDrawer();
+      },
+      child: _buildDrawer(context),
+    );
+  }
+
+  Widget _buildDrawer(BuildContext context) {
     return Drawer(
       width: 280,
       child: SafeArea(

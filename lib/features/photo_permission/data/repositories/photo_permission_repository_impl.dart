@@ -190,6 +190,7 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     required double longitude,
     required DateTime capturedAt,
     required bool watermarkFailed,
+    required String photoId,
   }) async {
     try {
       final result = await remoteDataSource.uploadPhoto(
@@ -208,6 +209,7 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
         longitude: longitude,
         capturedAt: capturedAt,
         watermarkFailed: watermarkFailed,
+        photoId: photoId,
       );
       return Right(result);
     } on Failure catch (f) {

@@ -218,13 +218,20 @@ test("expires an awaiting request after the 60-minute checkout TTL", () => {
   assert.equal(L.isAwaitingPaymentExpired(withCheckout, new Date("2027-02-10T11:30:00.000Z")), true);
 });
 
-test("subscription grace blocks suspension 1–14 Jan and 1–14 Jul (Cairo)", () => {
+test("subscription grace blocks suspension 1–15 Jan and 1–15 Jul (Cairo, TAS-558)", () => {
   assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 1)), true);
   assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 14)), true);
-  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 15)), false);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 15)), true);
+  // Last grace minute and the job's run time on the 15th / 16th.
+  assert.equal(L.isWithinSubscriptionGrace(new Date(L.cairoMidnight(2027, 1, 16).getTime() - 1000)), true);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 1, 16)), false);
+  assert.equal(L.isWithinSubscriptionGrace(new Date(L.cairoMidnight(2027, 1, 16).getTime() + 5 * 60 * 1000)), false);
   assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 1)), true);
-  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 14)), true);
-  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 15)), false);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 15)), true);
+  // July is summer time in Cairo (UTC+3).
+  assert.equal(L.isWithinSubscriptionGrace(new Date(L.cairoMidnight(2027, 7, 16).getTime() - 1000)), true);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 7, 16)), false);
+  assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 2, 1)), false);
   assert.equal(L.isWithinSubscriptionGrace(L.cairoMidnight(2027, 3, 1)), false);
 });
 
@@ -264,3 +271,29 @@ test("does not expire a paid request even after the checkout TTL", () => {
   };
   assert.equal(L.isAwaitingPaymentExpired(data, new Date("2027-02-10T12:00:00.000Z")), false);
 });
+
+test("grace reminder days fall inside grace, before the first suspension day (TAS-560)", () => {
+  for (const half of [1, 2]) {
+    const p = L.periodFor(2027, half);
+    const m = half === 1 ? "01" : "07";
+    assert.equal(L.lastGraceDay(p), `2027-${m}-15`);
+    assert.equal(L.suspensionStartDay(p), `2027-${m}-16`);
+    const days = L.parseGraceReminderDays(null).map((n) => L.graceReminderCairoDay(p, n));
+    assert.deepEqual(days, [`2027-${m}-10`, `2027-${m}-15`]);
+    for (const day of days) {
+      const [y, mm, d] = day.split("-").map(Number);
+      // The reminder job runs at 00:08 Cairo; the suspension job at 00:05.
+      const at = new Date(L.cairoMidnight(y, mm, d).getTime() + 8 * 60 * 1000);
+      assert.equal(L.isWithinSubscriptionGrace(at), true, day);
+      assert.equal(L.isGraceReminderDay(at, L.parseGraceReminderDays(null)), true, day);
+      assert.ok(day < L.suspensionStartDay(p));
+    }
+  }
+  assert.equal(L.isGraceReminderDay(L.cairoMidnight(2027, 1, 16), [6, 1]), false);
+  assert.equal(L.isGraceReminderDay(L.cairoMidnight(2027, 3, 10), [6, 1]), false);
+  assert.deepEqual(L.parseGraceReminderDays({graceReminderDays: [3, 3, 99, 0, "x", 10]}), [10, 3]);
+  assert.deepEqual(L.parseGraceReminderDays({graceReminderDays: []}), [6, 1]);
+  assert.equal(L.previousPeriod(L.periodFor(2027, 1)).code, "2026_H2");
+  assert.equal(L.previousPeriod(L.periodFor(2027, 2)).code, "2027_H1");
+});
+

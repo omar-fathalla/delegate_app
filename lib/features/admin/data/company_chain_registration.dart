@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 /// Chains hidden from every picker (Fathalla has its own website signup).
 bool isHiddenChain({required String uid, required String name}) {
@@ -9,6 +10,25 @@ bool isHiddenChain({required String uid, required String name}) {
       n.contains('فتح_الله') ||
       u.contains('fathalla') ||
       u.contains('فتح_الله');
+}
+
+/// Organization id of the Fathalla chain, checked on its own because the id
+/// does not contain the name. It came with the delete-request workflow in
+/// d8096ea7; which Firebase project it belongs to is not recorded there.
+const fathallaChainUid = 'piiobfgxahaeurdjldgj';
+
+/// True when [delegate] belongs to the Fathalla chain directly or through
+/// a linked chain (`allOrganizationNames`, TAS-254). Its delete requests go
+/// through another path, so neither the card nor the profile offers
+/// «طلب حذف» (TAS-634, TAS-659). The one definition for both screens.
+bool isFathallaDelegate(Delegate delegate) {
+  final orgUid = delegate.organizationUID.toLowerCase().trim();
+  return isHiddenChain(uid: orgUid, name: delegate.organizationName) ||
+      orgUid.contains('فتح الله') ||
+      orgUid == fathallaChainUid ||
+      delegate.allOrganizationNames.any(
+        (name) => isHiddenChain(uid: '', name: name),
+      );
 }
 
 /// Fields that belong to one chain's record and are never copied from the

@@ -55,10 +55,12 @@ test("who: HR / company admin / supervisor of the company, or a super admin", ()
   for (const role of ["hr", "company-admin", "supervisor"]) {
     assert.equal(mayAddManual(role, mine, "o1", "c1"), true, role);
     assert.equal(mayAddManual(role, {companyUID: "c9", organizationUID: "o1"}, "o1", "c1"), false, role);
-    assert.equal(mayAddManual(role, {companyUID: "c1", organizationUID: "o9"}, "o1", "c1"), false, role);
+    // TAS-578: the same company in another chain (a delegate's other copy) is
+    // allowed; the membership check in the callable keeps the chain honest.
+    assert.equal(mayAddManual(role, {companyUID: "c1", organizationUID: "o9"}, "o1", "c1"), true, role);
+    assert.equal(mayAddManual(role, {companyUID: "c1"}, "o1", "c1"), true, role);
     assert.equal(mayAddManual(role, {}, "o1", "c1"), false, role);
-    // A users doc without its organization does not take the request's one.
-    assert.equal(mayAddManual(role, {companyUID: "c1"}, "o1", "c1"), false, role);
+    assert.equal(mayAddManual(role, {companyUID: "c1"}, "", "c1"), false, `${role}: no organization sent`);
     assert.equal(mayAddManual(role, {companyId: "c1", organizationId: "o1"}, "o1", "c1"), true, role);
   }
   assert.equal(mayAddManual("super-admin", {}, "o1", "c1"), true);

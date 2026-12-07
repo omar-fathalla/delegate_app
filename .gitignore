@@ -65,6 +65,7 @@ package-lock.json
 # loads functions/.env then functions/.env.<project>.
 !functions/.env
 !functions/.env.tashil-dev
+!functions/.env.practice-firebase-72df1
 
 # Keystore and credentials files
 android/key.properties

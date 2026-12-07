@@ -84,10 +84,10 @@ class PaymobSubscriptionGateway implements SubscriptionPaymentGateway {
         e.code;
     switch (reason) {
       case 'paymob_not_configured':
-        return 'تم حفظ الطلب بانتظار الدفع، لكن دفع Paymob غير مضبوط على الخادم بعد.';
       case 'paymob_live_forbidden':
+      case 'paymob_live_required':
       case 'paymob_test_keys_required':
-        return 'دفع Paymob على بيئة الاختبار فقط. مفاتيح الإنتاج مرفوضة.';
+        return 'تم حفظ الطلب بانتظار الدفع، لكن الدفع غير مضبوط على الخادم بعد.';
       case 'sign_in_required':
       case 'unauthenticated':
         return 'يجب تسجيل الدخول أولاً.';

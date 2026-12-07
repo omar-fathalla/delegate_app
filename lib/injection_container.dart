@@ -204,6 +204,11 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       anonymousSessionRestored: sl<FirebaseAuth>().authStateChanges().map(
         (user) => user?.isAnonymous == true,
       ),
+      // TAS-583: a lost user while signed in sends the app back to login.
+      authUserPresent: sl<FirebaseAuth>()
+          .authStateChanges()
+          .map((user) => user != null)
+          .distinct(),
     ),
   );
 
@@ -320,6 +325,8 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   sl.registerLazySingleton<AttendanceRemoteDataSource>(
     () => AttendanceRemoteDataSourceImpl(
       firestore: sl(),
+      // TAS-689: the viewer's role decides the history query's scope.
+      auth: sl(),
       // TAS-361: check-in / check-out through the server.
       serverApi: FirebaseAttendanceServerApi(
         FirebaseFunctions.instanceFor(region: 'us-central1'),
@@ -674,6 +681,7 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => SyncManager(
       offlineDataSource: sl(),
       remoteDataSource: sl(),
+      watchAppResume: watchAppLifecycleResume,
     ),
   );
 

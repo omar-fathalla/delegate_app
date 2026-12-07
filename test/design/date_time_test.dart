@@ -82,6 +82,16 @@ void main() {
     await tester.pump();
     expect(find.text(loc.invalidDateFormatLabel), findsOneWidget);
 
+    // TAS-579: year first, as Flutter's Arabic help text used to suggest.
+    expect(parseTypedDate('2026/11/03', loc), DateTime(2026, 11, 3));
+    expect(parseTypedDate('2026-11-3', loc), DateTime(2026, 11, 3));
+    expect(parseTypedDate('٢٠٢٦/١١/٠٣', loc), DateTime(2026, 11, 3));
+    expect(parseTypedDate('2027/02/31', loc), isNull);
+    await tester.enterText(find.byType(TextField), '2026/11/03');
+    await tester.pump();
+    expect(value, DateTime(2026, 11, 3));
+    expect(find.text(loc.invalidDateFormatLabel), findsNothing);
+
     await tester.enterText(find.byType(TextField), '1/1/2040');
     await tester.pump();
     expect(find.text(loc.dateOutOfRangeLabel), findsOneWidget);
@@ -172,5 +182,33 @@ void main() {
     await tester.pump();
     expect(find.text('ص'), findsNothing);
     expect(find.text('م'), findsNothing);
+  });
+
+  testWidgets('DateField hint matches the shown format (TAS-579)', (
+    tester,
+  ) async {
+    Widget field() => DateField(
+      label: 'تاريخ',
+      value: null,
+      docked: false,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(2030),
+      onChanged: (_) {},
+    );
+    await tester.pumpWidget(_app(field()));
+    expect(find.text('يوم/شهر/سنة'), findsWidgets);
+    expect(find.text('yyyy/mm/dd'), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: TashilLocale.supported,
+        localizationsDelegates: TashilLocale.delegates,
+        home: Scaffold(body: field()),
+      ),
+    );
+    final en = MaterialLocalizations.of(tester.element(find.byType(DateField)));
+    expect(find.text(en.dateHelpText), findsWidgets);
+    expect(find.text('يوم/شهر/سنة'), findsNothing);
   });
 }

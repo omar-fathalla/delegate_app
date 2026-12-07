@@ -10,20 +10,40 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/resume-staff-journey.yaml
 
-- runFlow:
-    file: ../subflows/open-main-menu.yaml
-- tapOn: "[\\s\\S]*طلبات الإجازات والأعذار"
+# TAS-657: the leave requests are the «الطلبات» tab (no menu item).
+# The tab starts with its pending count when there is one.
+- tapOn: "([0-9]+\\n)?الطلبات(\\n.*)?|([0-9]+ )?الطلبات \\| علامة التبويب[\\s\\S]*"
 - extendedWaitUntil:
-    visible: "[\\s\\S]*الإجازات[\\s\\S]*Fake Company Alpha[\\s\\S]*"
+    visible: "بحث باسم المندوب أو رقم الهاتف أو العذر.*"
     timeout: 60000
 
+# TAS-634: the search box also matches the request reason. Both journey
+# requests say «Maestro TAS-414 …», so one search leaves only them: other
+# leaves on the journey delegate (sweeps) or a long «قيد المراجعة» list no
+# longer get in the way, and no erase is needed (eraseText after a tap lands
+# in the middle of RTL text). The two cards differ by their length.
+- tapOn: "بحث باسم المندوب أو رقم الهاتف أو العذر.*"
+- inputText: "Maestro TAS-414"
+- hideKeyboard
 - tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*\\s1 يوم[\\s\\S]*"
+- scrollUntilVisible:
+    element: "اعتماد الإجازة"
+    direction: DOWN
+    timeout: 20000
 - tapOn: "اعتماد الإجازة"
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: "تم اعتماد طلب الإجازة[\\s\\S]*"
 - extendedWaitUntil:
     visible: "المعتمدة \\([1-9]\\d*\\)"
     timeout: 30000
 
-- tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*قيد المراجعة[\\s\\S]*"
+- tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*\\s2 يوم[\\s\\S]*"
+- scrollUntilVisible:
+    element: "رفض"
+    direction: DOWN
+    timeout: 20000
 - tapOn: "رفض"
 - extendedWaitUntil:
     visible: "تأكيد الرفض"
@@ -32,12 +52,19 @@ appId: com.tashil.delegate.dev
 - inputText: "Maestro TAS-414"
 - hideKeyboard
 - tapOn: "تأكيد الرفض"
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: "تم رفض طلب إجازة[\\s\\S]*"
 - extendedWaitUntil:
     visible: "المرفوضة \\([1-9]\\d*\\)"
     timeout: 30000
 
+# The search still says «Maestro TAS-414», so the approved tab shows the
+# journey's own approved request.
 - tapOn: "المعتمدة[\\s\\S]*"
 - assertVisible: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*"
-- tapOn: "رجوع|Back"
+# TAS-657: back to the home tab (the leaves are a tab now, nothing to pop).
+- tapOn: "الرئيسية(\\n.*)?|الرئيسية \\| علامة التبويب[\\s\\S]*"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml

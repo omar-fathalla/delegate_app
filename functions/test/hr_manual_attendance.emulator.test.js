@@ -27,7 +27,7 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
     acc1: {role: "accountant", companyUID: CO, organizationUID: ORG},
     bm1: {role: "branches_marketing", companyUID: CO, organizationUID: ORG},
     hr9: {role: "hr", companyUID: "seed-fake-other-co", organizationUID: ORG},
-    hr0: {role: "hr", companyUID: CO}, // legacy doc without its organization
+    hr0: {role: "hr", companyUID: CO}, // legacy doc without its organization (TAS-578: company is enough)
     sa1: {role: "super_admin"},
     d1: {role: "delegate", companyUID: CO, organizationUID: ORG, fullName: "مندوب تجريبي", phoneNumber: "01000000009"},
   };
@@ -48,7 +48,7 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
     return "accepted";
   };
 
-  for (const uid of ["acc1", "bm1", "hr9", "hr0", "d1"]) {
+  for (const uid of ["acc1", "bm1", "hr9", "d1"]) {
     assert.equal(await reasonOf(hrAddManualAttendance.run(req(), ctx(uid))), "not_allowed", uid);
   }
   assert.equal(await reasonOf(hrAddManualAttendance.run(req(), {})), "unauthenticated");
@@ -138,4 +138,35 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
   assert.equal((await db.collection("attendance_logs").where("delegateId", "==", "d1").get()).size, 14);
   const logs = await db.collection("attendance_adjustment_logs").where("delegateUID", "==", "d1").get();
   assert.equal(logs.size, 5);
+
+  // TAS-578: a delegate linked to two chains (the HR's chain and the base
+  // chain, TAS-254). The HR screen may hold the base-chain copy and send its
+  // organization: the company HR is allowed, scoped by the membership check.
+  const ORG2 = "seed-fake-tas578-base-chain";
+  await db.doc(`organizations/${ORG2}/branches/b2`).set({name: "Fake Base Branch", organizationUID: ORG2});
+  await db.doc(`organizations/${ORG}/companies/${CO}/delegates/d3`).set({status: "active"});
+  await db.doc(`organizations/${ORG2}/companies/${CO}/delegates/d3`).set({status: "active"});
+  await db.doc(`organizations/${ORG}/companies/${CO}/delegates/d4`).set({status: "active"}); // HR chain only
+  await db.doc("users/d3").set({role: "delegate", companyUID: CO, organizationUID: ORG, fullName: "مندوب سلسلتين"});
+  const req2 = (extra = {}) => req({delegateId: "d3", organizationId: ORG2, branchId: "b2",
+    day: "2026-11-03", ...extra});
+  // Another company is still refused, whatever chain is sent.
+  assert.equal(await reasonOf(hrAddManualAttendance.run(req2(), ctx("hr9"))), "not_allowed");
+  // The base chain does not hold d4: refused, nothing widened.
+  assert.equal(await reasonOf(hrAddManualAttendance.run(req2({delegateId: "d4"}), ctx("hr1"))), "not_member");
+  // A branch of the HR's chain sent with the base chain: refused.
+  assert.equal(await reasonOf(hrAddManualAttendance.run(req2({branchId: "b1"}), ctx("hr1"))), "branch_not_found");
+  // The base-chain copy, by the company HR: accepted, written under that chain.
+  const r3 = await hrAddManualAttendance.run(req2(), ctx("hr1"));
+  assert.equal(r3.ok, true);
+  const c3 = (await db.doc(`attendance_logs/${r3.attendanceId}`).get()).data();
+  assert.equal(c3.organizationId, ORG2);
+  assert.equal(c3.companyId, CO);
+  assert.equal(c3.branchName, "Fake Base Branch");
+  assert.equal(r3.attendanceId, `manual_${CO}_d3_2026-11-03`);
+  // The same day sent with the HR's own chain: one session per company and day.
+  assert.equal(await reasonOf(hrAddManualAttendance.run(req2({organizationId: ORG, branchId: "b1"}),
+    ctx("adm1"))), "day_has_session");
+  // A users doc without its organization (company only) is enough too.
+  assert.equal((await hrAddManualAttendance.run(req2({day: "2026-11-04"}), ctx("hr0"))).ok, true);
 });

@@ -89,14 +89,22 @@ Future<void> _fonts() async {
     ..addFont(rootBundle.load('assets/fonts/Cairo/Cairo-Bold.ttf'));
   await cairo.load();
   final root = Platform.environment['FLUTTER_ROOT'];
-  final mi = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  final mi = File(
+    '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  );
   if (root != null && mi.existsSync()) {
     final loader = FontLoader('MaterialIcons')
       ..addFont(Future.value(ByteData.sublistView(mi.readAsBytesSync())));
     await loader.load();
   }
-  final sym = FontLoader('packages/material_symbols_icons/MaterialSymbolsRounded')
-    ..addFont(rootBundle.load('packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf'));
+  final sym =
+      FontLoader(
+        'packages/material_symbols_icons/MaterialSymbolsRounded',
+      )..addFont(
+        rootBundle.load(
+          'packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf',
+        ),
+      );
   await sym.load();
 }
 
@@ -187,12 +195,23 @@ void main() {
   }
 
   test('desktop layout is web-only and wider than the shell breakpoint', () {
-    expect(AddDelegateDesktopBreakpoints.useDesktop(isWeb: false, width: 1440), isFalse);
-    expect(AddDelegateDesktopBreakpoints.useDesktop(isWeb: true, width: 768), isFalse);
-    expect(AddDelegateDesktopBreakpoints.useDesktop(isWeb: true, width: 800), isTrue);
+    expect(
+      AddDelegateDesktopBreakpoints.useDesktop(isWeb: false, width: 1440),
+      isFalse,
+    );
+    expect(
+      AddDelegateDesktopBreakpoints.useDesktop(isWeb: true, width: 768),
+      isFalse,
+    );
+    expect(
+      AddDelegateDesktopBreakpoints.useDesktop(isWeb: true, width: 800),
+      isTrue,
+    );
   });
 
-  testWidgets('mobile keeps the original page (no summary, no sidebar)', (t) async {
+  testWidgets('mobile keeps the original page (no summary, no sidebar)', (
+    t,
+  ) async {
     WebRuntimePolicy.debugIsWebOverride = false;
     await _pump(t, const Size(1440, 900));
     expect(find.byKey(const ValueKey('add_delegate_summary')), findsNothing);
@@ -204,7 +223,10 @@ void main() {
     WebRuntimePolicy.debugIsWebOverride = true;
     attachFakeShell([]);
     await _pump(t, const Size(1440, 1000));
-    expect(find.byKey(const ValueKey('hr_web_header_notifications')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('hr_web_header_notifications')),
+      findsOneWidget,
+    );
     expect(find.byType(HRDesktopSidebar), findsOneWidget);
     expect(find.text('إضافة مندوب لمنظمة جديدة'), findsOneWidget);
     expect(find.text('ملخص الطلب'), findsOneWidget);
@@ -212,8 +234,14 @@ void main() {
     await _fill(t);
     expect(find.text('أحمد محمود السيد'), findsOneWidget);
     // TAS-254: no chain picker; the base chain is chosen automatically.
-    expect(find.byKey(const ValueKey('add_delegate_base_chain_note')), findsOneWidget);
-    expect(find.byKey(AddDelegateChainGrid.optionKey('fake-org-0')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('add_delegate_base_chain_note')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(AddDelegateChainGrid.optionKey('fake-org-0')),
+      findsNothing,
+    );
     expect(find.text('السلسلة الأساسية'), findsOneWidget);
     expect(find.text(_fakeChains[0]), findsWidgets);
     await _shot(t, 'add-delegate-1440');
@@ -234,13 +262,21 @@ void main() {
     attachFakeShell([]);
     await _pump(t, const Size(800, 900));
     expect(find.byKey(const ValueKey('add_delegate_summary')), findsNothing);
-    expect(find.byKey(const ValueKey('add_delegate_bottom_bar')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('add_delegate_bottom_bar')),
+      findsOneWidget,
+    );
     await _fill(t);
-    expect(find.byKey(const ValueKey('add_delegate_base_chain_note')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('add_delegate_base_chain_note')),
+      findsOneWidget,
+    );
     await _shot(t, 'add-delegate-800');
   });
 
-  testWidgets('side navigation pops the page and switches the shell tab', (t) async {
+  testWidgets('side navigation pops the page and switches the shell tab', (
+    t,
+  ) async {
     WebRuntimePolicy.debugIsWebOverride = true;
     final tabs = <int>[];
     attachFakeShell(tabs);
@@ -265,7 +301,9 @@ void main() {
         key: _shotKey,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: 'Cairo')),
+          theme: theme.copyWith(
+            textTheme: theme.textTheme.apply(fontFamily: 'Cairo'),
+          ),
           locale: const Locale('ar'),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -288,15 +326,57 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    final dup = t.widget<Checkbox>(find.descendant(
-      of: find.byKey(AddDelegateChainGrid.optionKey('c0')),
-      matching: find.byType(Checkbox),
-    ));
+    final dup = t.widget<Checkbox>(
+      find.descendant(
+        of: find.byKey(AddDelegateChainGrid.optionKey('c0')),
+        matching: find.byType(Checkbox),
+      ),
+    );
     expect(dup.onChanged, isNull);
     final note = t.widget<Text>(find.byKey(AddDelegateChainGrid.warningKey));
     final cs = theme.colorScheme;
     expect(note.style?.color, cs.onSurfaceVariant);
     expect(find.text('2 مختارة'), findsOneWidget);
     await _shot(t, 'add-delegate-duplicate');
+  });
+
+  // TAS-601 review: the mobile form after the text-style cleanup, on a
+  // 360dp phone with a large system font and every validation error shown.
+  testWidgets('mobile 360dp, text scale 1.3, errors shown: no overflow', (
+    t,
+  ) async {
+    WebRuntimePolicy.debugIsWebOverride = false;
+    t.view.physicalSize = const Size(360, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final theme = AppTheme.lightTheme(const Color(0xFF6750A4));
+    await t.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(360, 2400),
+          textScaler: TextScaler.linear(1.3),
+        ),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: theme.copyWith(
+            textTheme: theme.textTheme.apply(fontFamily: 'Cairo'),
+          ),
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AddDelegateFormScreen(
+            supervisor: _supervisor(),
+            debugOrganizationsLoader: _loader,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull, reason: 'overflow before validation');
+    t.state<FormState>(find.byType(Form).first).validate();
+    await t.pumpAndSettle();
+    expect(find.text('مطلوب'), findsWidgets);
+    expect(t.takeException(), isNull, reason: 'no RenderFlex overflow');
   });
 }

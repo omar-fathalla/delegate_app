@@ -9,7 +9,7 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "مسير الرواتب والعمولات"
+- tapOn: "مسير الرواتب والعمولات(\\n.*)?"
 - extendedWaitUntil:
     visible: "[\\s\\S]*مسيرات الرواتب الشهرية[\\s\\S]*Fake Company Alpha[\\s\\S]*"
     timeout: 60000
@@ -22,15 +22,19 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "تجديد المناديب"
+- tapOn: "تجديد المناديب(\\n.*)?"
+# TAS-634: wait on text every banner branch has, not on the dated advance
+# window (and its diacritics, which the app orders shadda-then-fatha):
+# advance and normal both say «الحد الأقصى … مندوبًا في طلب واحد», the free
+# period says «الاشتراك مجاني», and an empty list «لا يوجد مناديب …».
 - extendedWaitUntil:
-    visible: "[\\s\\S]*التجديد المقدَّم[\\s\\S]*|[\\s\\S]*لا يوجد مناديب بحاجة للتجديد[\\s\\S]*"
+    visible: "[\\s\\S]*الحد الأقصى[\\s\\S]*في طلب واحد[\\s\\S]*|[\\s\\S]*الاشتراك مجاني[\\s\\S]*|[\\s\\S]*لا يوجد مناديب بحاجة للتجديد[\\s\\S]*"
     timeout: 60000
 - tapOn: "رجوع|Back"
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "الصور والزيارات الميدانية"
+- tapOn: "الصور والزيارات الميدانية(\\n.*)?"
 - extendedWaitUntil:
     visible: "الصور الميدانية"
     timeout: 60000

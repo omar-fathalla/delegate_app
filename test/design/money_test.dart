@@ -24,4 +24,20 @@ void main() {
     expect(Money.formatEgp(0.1 + 0.2), '0.30 ج.م');
     expect(Money.formatEgp(-75), '-75.00 ج.م');
   });
+
+  // TAS-605: deductions are values with a minus sign, LTR-isolated.
+  test('deduction shows a minus sign inside an LTR isolate', () {
+    expect(Money.deduction(5000), '\u2066\u221250.00\u2069 ج.م');
+    expect(Money.deduction(-5000), '\u2066\u221250.00\u2069 ج.م');
+    expect(Money.deduction(0), '0.00 ج.م');
+    expect(Money.deductionEgp(1250.5), '\u2066\u22121,250.50\u2069 ج.م');
+    expect(Money.deductionEgp(0.1 + 0.2), '\u2066\u22120.30\u2069 ج.م');
+  });
+
+  // TAS-605 (Grok note 2): payroll shows whole pounds everywhere.
+  test('deductionWholeEgp rounds to whole pounds with a minus sign', () {
+    expect(Money.deductionWholeEgp(50.4), '\u2066\u221250\u2069 ج.م');
+    expect(Money.deductionWholeEgp(-1234.6), '\u2066\u22121,235\u2069 ج.م');
+    expect(Money.deductionWholeEgp(0.4), '0 ج.م');
+  });
 }
