@@ -137,7 +137,7 @@ export async function approveRequestTx(
   }
   const reqOk = actor.kind === "staff"
     ? checkRequest(actor.role, actor.uid, requestId, req)
-    : checkRequestState(requestId, req);
+    : checkRequestState(requestId, req, {companyDeductionBilling: actor.kind === "company_deduction"});
   if (!reqOk.ok) fail(reqOk.reason);
   for (const c of chainSnaps) {
     if (!c.companyExists) fail("company_not_in_chain", {organizationUID: c.org});

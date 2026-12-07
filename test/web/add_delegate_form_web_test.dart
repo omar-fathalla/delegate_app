@@ -13,6 +13,8 @@ import 'package:delegate_app/core/providers/locale_provider.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/presentation/pages/add_delegate_form_screen.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_desktop_layout.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_subscription_section.dart';
+import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_desktop_sidebar.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart';
@@ -110,7 +112,11 @@ Future<void> _fonts() async {
 
 final _shotKey = GlobalKey();
 
-Future<void> _pump(WidgetTester t, Size size) async {
+Future<void> _pump(
+  WidgetTester t,
+  Size size, {
+  bool freeChainOnly = false,
+}) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.resetPhysicalSize);
@@ -130,6 +136,7 @@ Future<void> _pump(WidgetTester t, Size size) async {
         home: AddDelegateFormScreen(
           supervisor: _supervisor(),
           debugOrganizationsLoader: _loader,
+          debugFreeChainOnlyLoader: () async => freeChainOnly,
         ),
       ),
     ),
@@ -178,6 +185,7 @@ void main() {
   });
 
   tearDown(() {
+    SubscriptionCycleHelper.nowOverride = null;
     WebRuntimePolicy.debugReset();
     HrShellLink.debugReset();
   });
@@ -207,6 +215,45 @@ void main() {
       AddDelegateDesktopBreakpoints.useDesktop(isWeb: true, width: 800),
       isTrue,
     );
+  });
+
+  group('TAS-727 free chain (after the free promotion)', () {
+    setUp(
+      () => SubscriptionCycleHelper.nowOverride = () => DateTime(2027, 2, 10),
+    );
+
+    testWidgets('mobile: free-chain company sees «مجاني», no Paymob', (
+      t,
+    ) async {
+      WebRuntimePolicy.debugIsWebOverride = false;
+      await _pump(t, const Size(1440, 900), freeChainOnly: true);
+      expect(find.byType(AddDelegateFreeChainCard), findsOneWidget);
+      expect(find.byType(AddDelegatePaymobCard), findsNothing);
+      expect(find.text('الاشتراك (مجاني: السلسلة الأساسية)'), findsOneWidget);
+      expect(find.text('إرسال طلب التسجيل (مجاناً)'), findsOneWidget);
+    });
+
+    testWidgets('mobile: a company in a paid chain still pays', (t) async {
+      WebRuntimePolicy.debugIsWebOverride = false;
+      await _pump(t, const Size(1440, 900));
+      expect(find.byType(AddDelegateFreeChainCard), findsNothing);
+      expect(find.byType(AddDelegatePaymobCard), findsOneWidget);
+      expect(find.text('إرسال طلب التسجيل'), findsOneWidget);
+    });
+
+    testWidgets('desktop 1440: free card instead of the payment section', (
+      t,
+    ) async {
+      WebRuntimePolicy.debugIsWebOverride = true;
+      attachFakeShell([]);
+      await _pump(t, const Size(1440, 1000), freeChainOnly: true);
+      expect(find.byType(AddDelegateFreeChainCard), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('add_delegate_payment_section')),
+        findsNothing,
+      );
+      expect(find.text('مجاناً 0 ج.م'), findsOneWidget);
+    });
   });
 
   testWidgets('mobile keeps the original page (no summary, no sidebar)', (

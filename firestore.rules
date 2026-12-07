@@ -3681,6 +3681,10 @@ service cloud.firestore {
           && d.get('needsReview', false) == false
           && d.get('quotedAt', null) == null
           && waivedWriteOk()
+          // TAS-727 (Grok point 3): known payment methods only (the last three
+          // are what the old 1.14 app writes; approving them still needs paid/waived).
+          && d.get('paymentMethod', '') in ['', 'paymob', 'company_deduction', 'free_chain',
+            'free_promotion', 'branch_receipt', 'instapay', 'insta_pay']
           && d.get('amountPaid', 0) == 0
           && (!d.keys().hasAll(['coveredDelegateUids'])
             || (d.coveredDelegateUids is list
@@ -3714,9 +3718,11 @@ service cloud.firestore {
         let st = incoming.get('status', '');
         let method = incoming.get('paymentMethod', before.get('paymentMethod', ''));
         let pay = incoming.get('paymentStatus', before.get('paymentStatus', ''));
+        // TAS-727 (Grok point 3): an allowlist. Any payment method must be settled;
+        // only a legacy request with no method is approvable as before.
         return st != 'approved'
           || (ty != 'new_delegate' && ty != 'renewal')
-          || !(method in ['paymob', 'company_deduction'])
+          || method == ''
           || pay == 'paid'
           || pay == 'waived'
           || pay == 'not_required';

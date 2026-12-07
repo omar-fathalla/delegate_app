@@ -9,4 +9,8 @@ abstract final class CloudCallableNames {
   /// the company) and records a collection («تم التحصيل»).
   static const approveCompanyDeductionRequest = 'approveCompanyDeductionRequest';
   static const settleCompanyBalance = 'settleCompanyBalance';
+
+  /// TAS-727: {freeChainOnly}: is the company only in free chains (its new
+  /// delegates are free)?
+  static const getCompanySubscriptionTerms = 'getCompanySubscriptionTerms';
 }
