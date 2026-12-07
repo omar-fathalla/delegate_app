@@ -36,9 +36,11 @@ class DelegateTrackingEngine {
   DateTime? _shiftCheckInTime;
 
   /// TAS-716: the newest supervisor ping request this session handled, and
-  /// the device time it last answered one (see [shouldAnswerPingRequest]).
+  /// the device time it last answered one (see [decidePingRequest]).
   DateTime? _lastPingRequestSeen;
   DateTime? _lastPingRequestAnsweredAt;
+  Timer? _deferredPingTimer;
+  Map<String, dynamic>? _deferredPingData;
 
   // نمط المفرد (Singleton) للوصول الموحد عبر التطبيق
   static final DelegateTrackingEngine _instance =
@@ -92,6 +94,10 @@ class DelegateTrackingEngine {
 
   @visibleForTesting
   bool get hasPeriodicTimer => _periodicTimer != null;
+
+  /// TAS-716: a ping request waits for the throttle to end.
+  @visibleForTesting
+  bool get hasDeferredPing => _deferredPingTimer != null;
 
   /// 1. بدء جلسة التتبع الميداني في هاتف المندوب
   Future<void> startTrackingSession({
@@ -194,23 +200,43 @@ class DelegateTrackingEngine {
     if (requestedAt == null) return;
     final docCheckIn = data['checkInTime'];
     final now = DateTime.now();
-    final answer = _remoteTrackingEnabled &&
-        shouldAnswerPingRequest(
-          requestedAt: requestedAt,
-          lastSeen: _lastPingRequestSeen,
-          shiftCheckInTime: _shiftCheckInTime ??
-              (docCheckIn is Timestamp ? docCheckIn.toDate() : null),
-          lastAnsweredAt: _lastPingRequestAnsweredAt,
-          now: now,
-        );
-    if (_lastPingRequestSeen == null ||
-        requestedAt.isAfter(_lastPingRequestSeen!)) {
-      _lastPingRequestSeen = requestedAt;
+    // Tracking turned off by the supervisor: the request is seen, not
+    // answered, so turning it back on does not answer an old one.
+    final decision = !_remoteTrackingEnabled
+        ? const SkipPingRequest()
+        : decidePingRequest(
+      requestedAt: requestedAt,
+      lastSeen: _lastPingRequestSeen,
+      shiftCheckInTime: _shiftCheckInTime ??
+          (docCheckIn is Timestamp ? docCheckIn.toDate() : null),
+      lastAnsweredAt: _lastPingRequestAnsweredAt,
+      now: now,
+    );
+    switch (decision) {
+      case SkipPingRequest():
+        if (_lastPingRequestSeen == null ||
+            requestedAt.isAfter(_lastPingRequestSeen!)) {
+          _lastPingRequestSeen = requestedAt;
+        }
+      case DeferPingRequest(:final wait):
+        // Not marked as seen: the newest data is checked again once the
+        // throttle ends, so this request still gets its point.
+        _deferredPingData = data;
+        _deferredPingTimer ??= Timer(wait, () {
+          _deferredPingTimer = null;
+          final pending = _deferredPingData;
+          _deferredPingData = null;
+          // The timer ran for the rest of the throttle, so it is over.
+          _lastPingRequestAnsweredAt = null;
+          if (pending != null && _isTracking) _answerPingRequest(pending);
+        });
+      case AnswerPingNow():
+        _lastPingRequestSeen = requestedAt;
+        _lastPingRequestAnsweredAt = now;
+        debugPrint(
+            '📡 [DelegateTrackingEngine] Supervisor ping request answered');
+        unawaited(triggerTelemetryPing());
     }
-    if (!answer) return;
-    _lastPingRequestAnsweredAt = now;
-    debugPrint('📡 [DelegateTrackingEngine] Supervisor ping request answered');
-    unawaited(triggerTelemetryPing());
   }
 
   /// إعداد وبدء تيار الموقع في الخلفية عبر Foreground Service
@@ -393,6 +419,9 @@ class DelegateTrackingEngine {
     _shiftCheckInTime = null;
     _lastPingRequestSeen = null;
     _lastPingRequestAnsweredAt = null;
+    _deferredPingTimer?.cancel();
+    _deferredPingTimer = null;
+    _deferredPingData = null;
     _lastRecordedPosition = null;
     _lastPingTime = null;
   }

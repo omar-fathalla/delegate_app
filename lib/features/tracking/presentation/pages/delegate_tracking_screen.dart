@@ -199,22 +199,33 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       );
       return;
     }
-    try {
-      await _trackingService.requestDelegatePing(
-        delegateId: session.delegateId,
-        requestedBy: widget.adminDelegate.uid,
-      );
-    } catch (e) {
-      debugPrint('LiveTracking: ping request failed: $e');
-      if (mounted) {
+    final result = await _trackingService.requestDelegatePing(
+      delegateId: session.delegateId,
+      requestedBy: widget.adminDelegate.uid,
+    );
+    if (!mounted) return;
+    switch (result) {
+      case PingRequestResult.sent:
+        break;
+      case PingRequestResult.noTrackingDoc:
         AppSnackBar.showError(
           context,
-          'تعذّر إرسال طلب الموقع. تأكد من الاتصال وحاول مرة أخرى.',
+          'المندوب ${session.delegateName} لم يبدأ التتبع اليوم.',
         );
-      }
-      return;
+        return;
+      case PingRequestResult.notConfirmed:
+        AppSnackBar.showError(
+          context,
+          'لم يصل طلب الموقع للخادم. تأكد من اتصالك بالإنترنت وحاول مرة أخرى.',
+        );
+        return;
+      case PingRequestResult.failed:
+        AppSnackBar.showError(
+          context,
+          'تعذّر إرسال طلب الموقع. حاول مرة أخرى.',
+        );
+        return;
     }
-    if (!mounted) return;
     AppSnackBar.showInfo(
       context,
       'تم إرسال طلب الموقع إلى هاتف ${session.delegateName}، '
@@ -222,7 +233,6 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     );
     final answered = await _trackingService.waitForPingAnswer(
       delegateId: session.delegateId,
-      previous: session.lastUpdated,
     );
     if (!mounted) return;
     if (answered) {
@@ -233,8 +243,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     } else {
       AppSnackBar.showError(
         context,
-        'لم يرد هاتف ${session.delegateName}. قد يكون التطبيق مغلقاً '
-        'أو التتبع متوقفاً على هاتفه، ويظهر آخر تحديث حقيقي له.',
+        'لم يرد هاتف ${session.delegateName}. قد يكون التطبيق مغلقاً، '
+        'أو التتبع متوقفاً على هاتفه، أو نسخة التطبيق عنده قديمة. '
+        'ويظهر آخر تحديث حقيقي له.',
       );
     }
   }

@@ -158,29 +158,56 @@ class DelegateTrackingService {
   /// its real location now. Writes the request only: never a point, a
   /// breadcrumb, the status, `lastUpdated`, `isOnline` or the last location,
   /// so a phone that is off still shows as stale.
-  Future<void> requestDelegatePing({
+  ///
+  /// An update, so a delegate without a tracking doc gets nothing created;
+  /// the server must confirm within [timeout] (offline the write would only
+  /// be queued).
+  Future<PingRequestResult> requestDelegatePing({
     required String delegateId,
     required String requestedBy,
-  }) =>
-      _trackingCollection.doc(delegateId).update({
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    try {
+      await _trackingCollection.doc(delegateId).update({
         'pingRequestedAt': FieldValue.serverTimestamp(),
         'pingRequestedBy': _signedInUid() ?? requestedBy,
-      });
+      }).timeout(timeout);
+      return PingRequestResult.sent;
+    } on TimeoutException {
+      return PingRequestResult.notConfirmed;
+    } on FirebaseException catch (e) {
+      debugPrint('ping request failed: ${e.code}');
+      return e.code == 'not-found'
+          ? PingRequestResult.noTrackingDoc
+          : PingRequestResult.failed;
+    } catch (e) {
+      debugPrint('ping request failed: $e');
+      return PingRequestResult.failed;
+    }
+  }
 
-  /// TAS-716: true once the delegate's doc gets a `lastUpdated` newer than
-  /// [previous] (the phone answered), false after [timeout].
+  /// TAS-716: true once the server copy of the delegate's doc has a
+  /// `lastUpdated` after its `pingRequestedAt` (the phone sent a point after
+  /// the request), false after [timeout]. Cached snapshots and a request
+  /// still pending its server time never count.
   Future<bool> waitForPingAnswer({
     required String delegateId,
-    required DateTime previous,
-    Duration timeout = const Duration(seconds: 30),
+    Duration timeout = const Duration(seconds: 60),
   }) async {
     try {
       await _trackingCollection
           .doc(delegateId)
-          .snapshots()
+          .snapshots(includeMetadataChanges: true)
           .firstWhere((snap) {
-            final value = snap.data()?['lastUpdated'];
-            return value is Timestamp && value.toDate().isAfter(previous);
+            if (snap.metadata.isFromCache || snap.metadata.hasPendingWrites) {
+              return false;
+            }
+            final data = snap.data();
+            final requested = data?['pingRequestedAt'];
+            final updated = data?['lastUpdated'];
+            return requested is Timestamp &&
+                updated is Timestamp &&
+                updated.toDate().isAfter(requested.toDate());
           })
           .timeout(timeout);
       return true;
@@ -1241,4 +1268,19 @@ class _PointStatusWrite {
   final int elapsedSeconds;
   final bool returned;
   final String timeStr;
+}
+
+/// TAS-716: what became of a supervisor's ping request.
+enum PingRequestResult {
+  /// The server has the request.
+  sent,
+
+  /// The delegate has no tracking doc (tracking never started).
+  noTrackingDoc,
+
+  /// No server confirmation in time (the supervisor is offline).
+  notConfirmed,
+
+  /// Any other failure (for example the rules refused it).
+  failed,
 }

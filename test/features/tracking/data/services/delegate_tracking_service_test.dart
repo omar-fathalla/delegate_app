@@ -254,10 +254,11 @@ void main() {
 
       test('writes the request only: no point, crumb or alert', () async {
         final before = (await doc().get()).data()!;
-        await service.requestDelegatePing(
+        final result = await service.requestDelegatePing(
           delegateId: 'del_1',
           requestedBy: 'sup_1',
         );
+        expect(result, PingRequestResult.sent);
         final after = (await doc().get()).data()!;
         expect(after['pingRequestedAt'], isA<Timestamp>());
         // The signed-in user, which the rules check, not the passed id.
@@ -269,43 +270,62 @@ void main() {
         expect(await count('notifications'), 0);
       });
 
-      test(
-        'a delegate without a tracking doc fails, nothing is created',
-        () async {
-          await expectLater(
-            service.requestDelegatePing(
-              delegateId: 'del_none',
-              requestedBy: 'sup_1',
-            ),
-            throwsA(anything),
-          );
-          expect(
-            (await db.collection('delegate_tracking').doc('del_none').get())
-                .exists,
-            isFalse,
-          );
-        },
-      );
+      test('a delegate without a tracking doc: noTrackingDoc, nothing created',
+          () async {
+        final result = await service.requestDelegatePing(
+          delegateId: 'del_none',
+          requestedBy: 'sup_1',
+        );
+        expect(result, PingRequestResult.noTrackingDoc);
+        expect(
+          (await db.collection('delegate_tracking').doc('del_none').get())
+              .exists,
+          isFalse,
+        );
+      });
 
-      test('the phone\'s answer (a newer lastUpdated) is seen', () async {
-        final previous =
-            (await doc().get()).data()!['lastUpdated'] as Timestamp;
+      test('a point after the request is the answer', () async {
+        await service.requestDelegatePing(
+          delegateId: 'del_1',
+          requestedBy: 'sup_1',
+        );
+        final requested =
+            (await doc().get()).data()!['pingRequestedAt'] as Timestamp;
         final answer = service.waitForPingAnswer(
           delegateId: 'del_1',
-          previous: previous.toDate(),
           timeout: const Duration(seconds: 5),
         );
         await doc().update({
           'lastUpdated': Timestamp.fromDate(
-            previous.toDate().add(const Duration(seconds: 20)),
+            requested.toDate().add(const Duration(seconds: 3)),
           ),
         });
         expect(await answer, isTrue);
       });
 
+      test('a lastUpdated from before the request is not an answer',
+          () async {
+        await service.requestDelegatePing(
+          delegateId: 'del_1',
+          requestedBy: 'sup_1',
+        );
+        final requested =
+            (await doc().get()).data()!['pingRequestedAt'] as Timestamp;
+        await doc().update({
+          'lastUpdated': Timestamp.fromDate(
+            requested.toDate().subtract(const Duration(seconds: 3)),
+          ),
+        });
+        expect(
+          await service.waitForPingAnswer(
+            delegateId: 'del_1',
+            timeout: const Duration(milliseconds: 300),
+          ),
+          isFalse,
+        );
+      });
+
       test('no answer within the timeout reports false', () async {
-        final previous =
-            (await doc().get()).data()!['lastUpdated'] as Timestamp;
         await service.requestDelegatePing(
           delegateId: 'del_1',
           requestedBy: 'sup_1',
@@ -313,7 +333,6 @@ void main() {
         expect(
           await service.waitForPingAnswer(
             delegateId: 'del_1',
-            previous: previous.toDate(),
             timeout: const Duration(milliseconds: 200),
           ),
           isFalse,

@@ -18,26 +18,53 @@ DateTime? pingRequestedAtOf(Map<String, dynamic> data) {
   return value is Timestamp ? value.toDate() : null;
 }
 
-/// Whether the phone should send a location point for [requestedAt].
+/// What the phone does with a ping request (see [decidePingRequest]).
+sealed class PingRequestDecision {
+  const PingRequestDecision();
+}
+
+/// Send a location point now.
+class AnswerPingNow extends PingRequestDecision {
+  const AnswerPingNow();
+}
+
+/// Never answer this request (none, already handled, or an earlier shift).
+class SkipPingRequest extends PingRequestDecision {
+  const SkipPingRequest();
+}
+
+/// A new request inside the throttle: answer it after [wait], so a second
+/// tap (or a second supervisor) is answered late rather than never
+/// (TAS-716 review 1).
+class DeferPingRequest extends PingRequestDecision {
+  final Duration wait;
+  const DeferPingRequest(this.wait);
+}
+
+/// What the phone does with [requestedAt].
 ///
-/// [lastSeen] is the newest request the phone already handled (answered or
-/// skipped), [shiftCheckInTime] the check-in of the shift it tracks, and
+/// [lastSeen] is the newest request the phone already answered or skipped,
+/// [shiftCheckInTime] the check-in of the shift it tracks, and
 /// [lastAnsweredAt] the device time of its last answer.
-bool shouldAnswerPingRequest({
+PingRequestDecision decidePingRequest({
   required DateTime? requestedAt,
   required DateTime? lastSeen,
   required DateTime? shiftCheckInTime,
   required DateTime? lastAnsweredAt,
   required DateTime now,
 }) {
-  if (requestedAt == null) return false;
-  if (lastSeen != null && !requestedAt.isAfter(lastSeen)) return false;
+  if (requestedAt == null) return const SkipPingRequest();
+  if (lastSeen != null && !requestedAt.isAfter(lastSeen)) {
+    return const SkipPingRequest();
+  }
   if (shiftCheckInTime != null && requestedAt.isBefore(shiftCheckInTime)) {
-    return false;
+    return const SkipPingRequest();
   }
-  if (lastAnsweredAt != null &&
-      now.difference(lastAnsweredAt) < pingRequestThrottle) {
-    return false;
+  if (lastAnsweredAt != null) {
+    final since = now.difference(lastAnsweredAt);
+    if (since < pingRequestThrottle) {
+      return DeferPingRequest(pingRequestThrottle - since);
+    }
   }
-  return true;
+  return const AnswerPingNow();
 }
