@@ -23,6 +23,63 @@ List<TrackingBreadcrumb> latestBreadcrumbsInOrder(
 ) =>
     newestFirst.reversed.toList(growable: false);
 
+/// TAS-529: what the staff screen does with a delegate's tracking doc when
+/// it fills sessions for today's check-ins.
+enum TrackingSessionSeed {
+  /// No doc yet: create it (tracking on, no fake-GPS flag).
+  create,
+
+  /// The doc is from an older shift: new session fields, but the supervisor's
+  /// switch and the fake-GPS flag stay as they are.
+  refresh,
+
+  /// The doc already holds this check-in: names and photo only.
+  keep,
+}
+
+@visibleForTesting
+TrackingSessionSeed trackingSessionSeedFor(
+  Map<String, dynamic>? existing,
+  DateTime checkInTime,
+) {
+  if (existing == null) return TrackingSessionSeed.create;
+  DateTime? read(dynamic v) => v is Timestamp
+      ? v.toDate()
+      : (v is DateTime ? v : (v is String ? DateTime.tryParse(v) : null));
+  final docCheckIn = read(existing['checkInTime']);
+  final docCheckOut = read(existing['checkOutTime']);
+  if (docCheckIn == null) return TrackingSessionSeed.refresh;
+  // A minute of slack: the attendance log and the tracking doc are written
+  // a moment apart on check-in.
+  final sameOrNewer = !docCheckIn.isBefore(
+    checkInTime.subtract(const Duration(minutes: 1)),
+  );
+  final open = docCheckOut == null || docCheckOut.isBefore(docCheckIn);
+  return sameOrNewer && open ? TrackingSessionSeed.keep : TrackingSessionSeed.refresh;
+}
+
+/// TAS-529: mark fake GPS when the doc has no flag, or the flag is from
+/// before this shift's check-in (or has no time, old docs).
+@visibleForTesting
+bool shouldMarkMockLocation(DelegateTrackingSession session) {
+  if (!session.isMockLocationDetected) return true;
+  final at = session.mockDetectedAt;
+  final checkIn = session.checkInTime;
+  if (at == null) return true;
+  if (checkIn == null) return false;
+  // `checkInTime` can come from the phone's clock (no trusted time), so it
+  // is not enough on its own: a phone clock ahead of the server would keep
+  // the flag "before the check-in" and alert on every point. The flag must
+  // also be old in server time: `lastUpdated` and `mockDetectedAt` are both
+  // server times (rules: `request.time`).
+  final beforeShift = at.isBefore(checkIn.subtract(const Duration(minutes: 1)));
+  final serverAge = session.lastUpdated.difference(at);
+  return beforeShift && serverAge >= mockRealertAfter;
+}
+
+/// TAS-529: the fake-GPS alert is sent again at most once in this time.
+const mockRealertAfter = Duration(hours: 6);
+
 class DelegateTrackingService {
   final FirebaseFirestore _firestore;
 
@@ -246,6 +303,39 @@ class DelegateTrackingService {
     }
   }
 
+  /// 2.2 TAS-529: المشرف بيشيل علامة الموقع الوهمي بعد ما يراجعها
+  /// (super admin, HR, company admin; the rules deny the delegate and an
+  /// organization admin). The flag comes back on the next fake reading.
+  Future<void> clearMockLocationFlag({
+    required String delegateId,
+    required String supervisorId,
+    required String supervisorName,
+  }) async {
+    try {
+      // update(), never a merge-set: a deleted doc is not made again with
+      // only these fields (it fails with not-found instead).
+      await _trackingCollection.doc(delegateId).update({
+        'isMockLocationDetected': false,
+        'mockClearedBy': supervisorId,
+        'mockClearedByName': supervisorName,
+        'mockClearedAt': FieldValue.serverTimestamp(),
+      });
+
+      await _auditLogsCollection.add({
+        'action': 'clear_mock_location_flag',
+        'type': 'mock_location_review',
+        'delegateId': delegateId,
+        'supervisorId': supervisorId,
+        'supervisorName': supervisorName,
+        'timestamp': FieldValue.serverTimestamp(),
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      debugPrint('Error clearing mock location flag: $e');
+      rethrow;
+    }
+  }
+
   /// 3. تهيئة أو تحديث جلسة التتبع عند تسجيل الحضور
   Future<void> initializeTrackingSession({
     required String delegateId,
@@ -276,51 +366,85 @@ class DelegateTrackingService {
 
       final isInside = distance <= (geofenceRadius + 50.0);
 
-      final sessionDoc = await _trackingCollection.doc(delegateId).get();
-      // TAS-364: a new shift always starts enabled. The supervisor's switch
-      // (toggleTracking) pauses one shift; a check-out never turns it off,
-      // so an old `false` from the previous shift no longer stops tracking.
-      const bool previousEnabled = true;
-      final existingAvatar = sessionDoc.data()?['avatarUrl']?.toString();
-      final effectiveAvatar = (avatarUrl != null && avatarUrl.isNotEmpty)
-          ? avatarUrl
-          : (existingAvatar != null && existingAvatar.isNotEmpty ? existingAvatar : null);
+      final docRef = _trackingCollection.doc(delegateId);
+      final effectiveCheckIn = checkInTime ?? DateTime.now();
+      // TAS-529: the staff screen fills sessions for today's check-ins. It
+      // creates a missing doc (tracking on, no fake-GPS flag), refreshes a
+      // doc left from an older shift, and leaves today's session alone. It
+      // never writes the supervisor's switch or the fake-GPS flag of an
+      // existing doc, so opening the screen cannot undo a pause or clear the
+      // flag. A transaction so a delegate check-in in between is not lost.
+      final outcome = await _firestore.runTransaction<TrackingSessionSeed>((tx) async {
+        final snap = await tx.get(docRef);
+        final existing = snap.data();
+        final seed = trackingSessionSeedFor(existing, effectiveCheckIn);
+        final existingAvatar = existing?['avatarUrl']?.toString();
+        final effectiveAvatar = (avatarUrl != null && avatarUrl.isNotEmpty)
+            ? avatarUrl
+            : (existingAvatar != null && existingAvatar.isNotEmpty ? existingAvatar : null);
+        final display = <String, dynamic>{
+          'delegateName': delegateName,
+          'delegatePhone': delegatePhone,
+          'avatarUrl': ?effectiveAvatar,
+        };
+        // An existing doc is changed with update(), never a set: only the
+        // listed keys change, whatever the backend does with merge options.
+        if (seed == TrackingSessionSeed.keep) {
+          tx.update(docRef, display);
+          return seed;
+        }
 
-      final session = DelegateTrackingSessionModel(
-        delegateId: delegateId,
-        delegateName: delegateName,
-        delegatePhone: delegatePhone,
-        avatarUrl: effectiveAvatar,
-        companyId: companyId,
-        organizationId: organizationId,
-        branchId: branchId,
-        branchName: branchName,
-        branchLat: branchLat,
-        branchLng: branchLng,
-        geofenceRadius: geofenceRadius,
-        isTrackingEnabled: previousEnabled,
-        currentStatus: isInside ? TrackingStatus.insideZone : TrackingStatus.outsideZone,
-        currentDistanceMeters: distance,
-        lastLatitude: currentLat,
-        lastLongitude: currentLng,
-        lastUpdated: DateTime.now(),
-        checkInTime: checkInTime ?? DateTime.now(),
-        isOnline: true,
-        isMockLocationDetected: false,
-        offlineBreadcrumbsCount: 0,
-        speed: speed ?? 0.0,
-        batteryLevel: batteryLevel,
-        isMoving: isMoving ?? false,
-      );
-
-      await _trackingCollection.doc(delegateId).set({
-        ...session.toJson(),
-        'companyId': companyId,
-        'companyUID': companyId,
-        'organizationId': organizationId,
-        'organizationUID': organizationId,
-        'checkOutTime': FieldValue.delete(),
-      }, SetOptions(merge: true));
+        final session = DelegateTrackingSessionModel(
+          delegateId: delegateId,
+          delegateName: delegateName,
+          delegatePhone: delegatePhone,
+          avatarUrl: effectiveAvatar,
+          companyId: companyId,
+          organizationId: organizationId,
+          branchId: branchId,
+          branchName: branchName,
+          branchLat: branchLat,
+          branchLng: branchLng,
+          geofenceRadius: geofenceRadius,
+          isTrackingEnabled: true,
+          currentStatus: isInside ? TrackingStatus.insideZone : TrackingStatus.outsideZone,
+          currentDistanceMeters: distance,
+          lastLatitude: currentLat,
+          lastLongitude: currentLng,
+          lastUpdated: DateTime.now(),
+          checkInTime: effectiveCheckIn,
+          isOnline: true,
+          isMockLocationDetected: false,
+          offlineBreadcrumbsCount: 0,
+          speed: speed ?? 0.0,
+          batteryLevel: batteryLevel,
+          isMoving: isMoving ?? false,
+        );
+        final fields = <String, dynamic>{
+          ...session.toJson(),
+          'companyId': companyId,
+          'companyUID': companyId,
+          'organizationId': organizationId,
+          'organizationUID': organizationId,
+          'checkOutTime': FieldValue.delete(),
+        };
+        if (seed == TrackingSessionSeed.refresh) {
+          // The supervisor's pause lasts until the supervisor resumes it
+          // (user decision 6 Dec 2026, TAS-707), and the fake-GPS flag stays
+          // until a supervisor clears it.
+          fields
+            ..remove('isTrackingEnabled')
+            ..remove('isMockLocationDetected');
+        }
+        if (snap.exists) {
+          tx.update(docRef, fields);
+        } else {
+          fields.remove('checkOutTime');
+          tx.set(docRef, fields);
+        }
+        return seed;
+      });
+      if (outcome == TrackingSessionSeed.keep) return;
 
       // تسجيل أول نقطة مسار (First Breadcrumb)
       try {
@@ -465,7 +589,11 @@ class DelegateTrackingService {
     required bool isMocked,
   }) {
     // رصد مكافحة برامج الـ Fake GPS والمواقع الوهمية
-    final mockAlert = isMocked && !session.isMockLocationDetected;
+    // TAS-529: a flag left from an older shift is marked again, so the
+    // supervisor is told once per shift. The delegate can raise it only.
+    // The session is read inside the transaction (server, never the offline
+    // cache), so a pending `mockDetectedAt` is never seen as missing.
+    final mockAlert = isMocked && shouldMarkMockLocation(session);
     final Map<String, dynamic> mockFields = {
       if (mockAlert) 'isMockLocationDetected': true,
       if (mockAlert) 'mockDetectedAt': FieldValue.serverTimestamp(),

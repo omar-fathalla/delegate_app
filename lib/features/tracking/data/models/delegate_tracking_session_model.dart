@@ -25,6 +25,7 @@ class DelegateTrackingSessionModel extends DelegateTrackingSession {
     super.checkOutTime,
     super.isOnline = true,
     super.isMockLocationDetected = false,
+    super.mockDetectedAt,
     super.offlineBreadcrumbsCount = 0,
     super.speed,
     super.batteryLevel,
@@ -143,6 +144,7 @@ class DelegateTrackingSessionModel extends DelegateTrackingSession {
       checkOutTime: parseNullableDate(json['checkOutTime']),
       isOnline: json['isOnline'] != false,
       isMockLocationDetected: json['isMockLocationDetected'] == true,
+      mockDetectedAt: parseNullableDate(json['mockDetectedAt']),
       offlineBreadcrumbsCount:
           (json['offlineBreadcrumbsCount'] as num?)?.toInt() ?? 0,
       speed: speed,

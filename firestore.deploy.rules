@@ -2685,13 +2685,31 @@ return resource == null
 ? !request.resource.data.keys().hasAny(ks)
 : !changedKeys().hasAny(ks);
 }
+function delegateTrackingWriteOk() {
+let d = request.resource.data;
+return resource == null
+? (d.get('isTrackingEnabled', true) == true
+&& d.get('isMockLocationDetected', true) == true
+&& d.get('mockDetectedAt', request.time) == request.time
+&& d.get('lastUpdated', request.time) == request.time)
+: delegateTrackingUpdateOk(changedKeys(), d);
+}
+function delegateTrackingUpdateOk(ck, d) {
+return !ck.hasAny(['isTrackingEnabled'])
+&& (!ck.hasAny(['isMockLocationDetected', 'mockDetectedAt'])
+|| d.get('isMockLocationDetected', false) == true)
+&& (!ck.hasAny(['mockDetectedAt']) || d.get('mockDetectedAt', null) == request.time)
+&& (!ck.hasAny(['lastUpdated']) || d.get('lastUpdated', null) == request.time);
+}
 allow read: if signedIn() && (
 delegateOwns(delegateId) || isGlobalStaff()
 || (isCompanyScopedStaff() && (companyScoped() || resource.data.companyUID == callerCompany()))
 || (isOrgScopedStaff() && orgScoped())
 );
 allow create, update: if signedIn() && (trackingServerKeysUntouched() ? (
-delegateOwns(delegateId) || isGlobalStaff() || (isHR() && incomingCompanyScoped()) || (isCompanyAdmin() && incomingCompanyScoped())
+delegateOwns(delegateId) ? delegateTrackingWriteOk() : (
+isGlobalStaff() || (isHR() && incomingCompanyScoped()) || (isCompanyAdmin() && incomingCompanyScoped())
+)
 ) : false);
 allow delete: if isGlobalStaff();
 allow update: if signedIn() && (roleIs(orgAdminRoleList()) ? (
