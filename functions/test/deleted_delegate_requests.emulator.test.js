@@ -1,5 +1,5 @@
 /**
- * Emulator test (TAS-743, TAS-749): when a delegate's last copy is deleted,
+ * Emulator test (TAS-743, TAS-749, TAS-750): when a delegate's last copy is deleted,
  * onDelegateLinkDeleted closes its requests, and checkDelegateDuplicate stops
  * reporting the national ID as taken. A copy left in another chain keeps it.
  *
@@ -53,6 +53,8 @@ test("deleting the last copy frees the national ID; paid and approved requests k
       paymentMethod: "paymob", paymentStatus: "paid", autoApproveQueue: "pending", orgCompanyCheck: "ok",
       supervisorUid: "sup743"});
     await req("r-del", {requestType: "delete_delegate", status: "approved", existingDelegateUid: "d743"});
+    // TAS-750: a delete request still pending (deleted from the HR web meanwhile).
+    await req("r-del-open", {requestType: "delete_delegate", status: "pending", existingDelegateUid: "d743"});
 
     assert.equal((await call(NID)).duplicate, true, "taken while the delegate exists");
     await deleteAndFire(ORG, "d743");
@@ -80,6 +82,9 @@ test("deleting the last copy frees the national ID; paid and approved requests k
     const del = await get("r-del");
     assert.equal(del.status, "approved");
     assert.equal(del.delegateDeletedAt, undefined, "delete_delegate is left alone");
+    const delOpen = await get("r-del-open");
+    assert.equal(delOpen.status, "cancelled", "TAS-750: an open delete request is closed");
+    assert.ok(delOpen.delegateDeletedAt);
 
     assert.deepEqual(await call(NID), {duplicate: false}, "free after the last copy is deleted");
 
@@ -105,4 +110,17 @@ test("deleting the last copy frees the national ID; paid and approved requests k
     assert.equal(marked.status, "approved");
     assert.ok(marked.delegateDeletedAt);
     assert.deepEqual(await call(NID2), {duplicate: false});
+
+    // TAS-750: an older copy with no uid and another phone, same national ID,
+    // is still the same person: nothing is closed.
+    const NID3 = "29001010107503";
+    await delRef(ORG, "d750").set({uid: "d750", organizationUID: ORG, companyUID: CO, status: "active",
+      nationalityID: NID3, fullName: "مندوب وهمي", phoneNumber: "01500075001"});
+    await delRef(ORG2, "d750").set({organizationUID: ORG2, companyUID: CO, status: "active",
+      nationalityID: NID3, fullName: "مندوب وهمي", phoneNumber: "01500075002"});
+    await req("d750", {requestType: "new_delegate", status: "pending", nationalId: NID3, paymentStatus: "waived"});
+    await deleteAndFire(ORG, "d750");
+    const stillOpen = await get("d750");
+    assert.equal(stillOpen.status, "pending", "a copy found by national ID keeps the request open");
+    assert.equal(stillOpen.delegateDeletedAt, undefined);
   });
