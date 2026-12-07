@@ -127,16 +127,24 @@ export function checkStaffCaller(
 }
 
 /** TAS-586: request checks that hold for every approver, staff or Paymob. */
-export function checkRequestState(requestId: string, req: Record<string, unknown>): Decision {
+export function checkRequestState(
+  requestId: string, req: Record<string, unknown>,
+  opts: {companyDeductionBilling?: boolean} = {},
+): Decision {
   const ty = str(req.requestType) || "new_delegate";
   if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
   if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
   const method = str(req.paymentMethod);
   const pay = str(req.paymentStatus);
-  if (ty === "new_delegate" && method === "paymob"
-    && !["paid", "waived", "not_required"].includes(pay)) {
-    return {ok: false, reason: "payment_not_settled"};
+  // TAS-727 (Grok point 3): an allowlist. Any new_delegate with a payment
+  // method (paymob, company_deduction, free_chain, legacy ones...) must be
+  // settled; only a legacy request with no method is not checked here.
+  // The one exception: approveCompanyDeductionRequest marks a company_deduction
+  // request paid in the same transaction that approves it (TAS-711).
+  const billedNow = opts.companyDeductionBilling === true && method === "company_deduction";
+  if (ty === "new_delegate" && method !== "" && !billedNow && !["paid", "waived", "not_required"].includes(pay)) {
+    return {ok: false, reason: method === "free_chain" ? "free_chain_unverified" : "payment_not_settled"};
   }
   if (req.orgCompanyCheck !== "ok") return {ok: false, reason: "org_company_check_not_ok"};
   if (!boundDelegateId(requestId, req)) return {ok: false, reason: "no_bound_delegate"};
@@ -518,6 +526,7 @@ export function reasonMessage(reason: string): string {
     case "request_not_pending": return "الطلب لم يعد قيد المراجعة.";
     case "unsupported_request_type": return "نوع الطلب لا يُعتمد بهذه الطريقة.";
     case "payment_not_settled": return "لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).";
+    case "free_chain_unverified": return "الطلب المجاني لسه السيرفر ماأكدش إن الشركة على السلسلة الأساسية بس. استنى شوية وجرّب تاني.";
     case "company_deduction_needs_decision":
       return "طلب «يخصم من الشركة» يعتمده السوبر أدمن من زر «اعتماد الخصم من الشركة».";
     case "org_company_check_not_ok": return "السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.";

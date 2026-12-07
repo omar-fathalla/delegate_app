@@ -154,7 +154,9 @@ class AddDelegatePaymobCard extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  _byCompany ? Symbols.domain_rounded : Symbols.credit_card_rounded,
+                  _byCompany
+                      ? Symbols.domain_rounded
+                      : Symbols.credit_card_rounded,
                   color: cs.primary,
                 ),
                 const SizedBox(width: 8),
@@ -632,6 +634,53 @@ class _AddDelegatePromotionBenefitItem extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// TAS-727: the company is only in free chains (e.g. the base chain), so a
+/// new delegate costs nothing. The server checks it again when the request
+/// arrives and rejects it if the company joined a paid chain.
+class AddDelegateFreeChainCard extends StatelessWidget {
+  const AddDelegateFreeChainCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Card.filled(
+      key: const ValueKey('add_delegate_free_chain_card'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(TashilSpacing.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              backgroundColor: cs.primary,
+              foregroundColor: cs.onPrimary,
+              child: const Icon(Icons.storefront_rounded),
+            ),
+            const SizedBox(width: TashilSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('مجاني (السلسلة الأساسية)', style: text.titleMedium),
+                  const SizedBox(height: TashilSpacing.xs),
+                  Text(
+                    'الشركة مسجّلة في سلاسل مجانية بس، فالمندوب الجديد مش هيدفع حاجة. '
+                    'لو الشركة دخلت سلسلة مدفوعة قبل الاعتماد، الطلب هيترفض وتعمل طلب جديد بالدفع.',
+                    style: text.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -248,6 +248,28 @@ void main() {
   });
 
   group('SubscriptionRenewalRepository', () {
+    test('TAS-727: a free-chain-only company has nothing to renew', () async {
+      final asked = <String>[];
+      final repo = SubscriptionRenewalRepository(
+        firestore: await seed(),
+        clock: () => feb2027,
+        freeChainOnly: (company) async {
+          asked.add(company);
+          return true;
+        },
+      );
+      final list = (await repo.loadRenewableDelegates(
+        companyUID: 'c1',
+      )).getOrElse(() => []);
+      expect(asked, ['c1']);
+      expect(list, isNotEmpty);
+      expect(list.every((d) => d.isCovered), isTrue);
+      expect(list.where((d) => d.isSelectable), isEmpty);
+      expect(list.map((d) => d.exclusionReason).toSet(), {
+        kFreeChainCoveredReason,
+      });
+    });
+
     test(
       'lists only this company\'s app-added delegates suspended for expiry',
       () async {
@@ -487,7 +509,8 @@ void main() {
           paymentMethod: SubscriptionPaymentMethod.instaPay,
         )).getOrElse(() => '');
         expect(
-          (await db.doc('delegate_requests/$other').get()).data()!['paymentMethod'],
+          (await db.doc('delegate_requests/$other').get())
+              .data()!['paymentMethod'],
           'paymob',
         );
       },

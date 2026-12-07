@@ -291,6 +291,7 @@ class _SuperAdminSubscriptionFinancialReportScreenState
         case SubscriptionPaymentMethod.freePromotion:
         case SubscriptionPaymentMethod.paymob:
         case SubscriptionPaymentMethod.notRequired:
+        case SubscriptionPaymentMethod.freeChain:
           break;
       }
     }
@@ -324,6 +325,7 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           case SubscriptionPaymentMethod.freePromotion:
           case SubscriptionPaymentMethod.paymob:
           case SubscriptionPaymentMethod.notRequired:
+          case SubscriptionPaymentMethod.freeChain:
             break;
         }
       }
@@ -1345,6 +1347,12 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           colorScheme.onSurfaceVariant,
           colorScheme.surfaceContainerHigh,
         ),
+      SubscriptionPaymentMethod.freeChain => (
+          'مجاني (سلسلة)',
+          Icons.store_rounded,
+          colorScheme.onSurfaceVariant,
+          colorScheme.surfaceContainerHigh,
+        ),
     };
 
     return Container(
@@ -1548,6 +1556,7 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           SubscriptionPaymentMethod.freePromotion => 'مجاني (سجل 2026)',
           SubscriptionPaymentMethod.paymob => 'دفع إلكتروني Paymob',
           SubscriptionPaymentMethod.notRequired => 'بدون رسوم',
+          SubscriptionPaymentMethod.freeChain => 'مجاني (السلسلة الأساسية)',
         };
 
         final statusText = switch (req.status) {

@@ -637,4 +637,49 @@ describe("delegate_requests: payment is server-only", () => {
     await assertFails(as("sa").doc("company_billing/c1/settlements/s1").set({amountCents: 1}));
   });
 
+
+  test("TAS-727: known payment methods only, and any method must be settled before approval", async () => {
+    const base = {requestType: "new_delegate", status: "pending", supervisorUid: "sup", createdBy: "sup",
+      companyUID: "c1", organizationUID: "o1", paymentStatus: "pending"};
+    // Create: unknown method refused; the known ones (and none) pass.
+    await assertFails(as("sup").doc("delegate_requests/m-bad").set({...base, paymentMethod: "cash_on_hand"}));
+    await assertFails(as("sup").doc("delegate_requests/m-bad2").set({...base, paymentMethod: "not_required"}));
+    for (const m of ["paymob", "company_deduction", "free_chain", "free_promotion", "branch_receipt", "instapay"]) {
+      await assertSucceeds(as("sup").doc(`delegate_requests/m-${m}`).set({...base, paymentMethod: m}));
+    }
+    await assertSucceeds(as("sup").doc("delegate_requests/m-none").set(base));
+    // Approval: a free_chain (or legacy) request not yet waived/paid is refused for every role.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (const m of ["free_chain", "branch_receipt", "free_promotion"]) {
+        await db.doc(`delegate_requests/ap-${m}`).set({...base, orgCompanyCheck: "ok", paymentMethod: m});
+      }
+      await db.doc("delegate_requests/ap-waived").set({...base, orgCompanyCheck: "ok",
+        paymentMethod: "free_chain", paymentStatus: "waived", waivedReason: "free_chain"});
+    });
+    for (const id of ["ap-free_chain", "ap-branch_receipt", "ap-free_promotion"]) {
+      for (const u of ["sa", "tech"]) {
+        await assertFails(as(u).doc(`delegate_requests/${id}`).update({status: "approved", reviewedBy: u}));
+      }
+    }
+    // Nobody flips a free_chain request to waived or to another method from a client after create.
+    await assertFails(as("sup").doc("delegate_requests/ap-free_chain").update({paymentMethod: "paymob"}));
+    // Waived by the server: approvable.
+    await assertSucceeds(as("sa").doc("delegate_requests/ap-waived").update({status: "approved", reviewedBy: "SA"}));
+  });
+
+  test("TAS-727 (Grok review 2): a client creates a request unpaid only; free_chain starts pending", async () => {
+    const base = {requestType: "new_delegate", status: "pending", supervisorUid: "sup", createdBy: "sup",
+      companyUID: "c1", organizationUID: "o1"};
+    // The bypass: free_chain (or paymob) with not_required would skip the trigger and pass approval.
+    for (const [m, ps] of [["free_chain", "not_required"], ["paymob", "not_required"], ["free_chain", "failed"],
+      ["company_deduction", "expired"]]) {
+      await assertFails(as("sup").doc(`delegate_requests/ps-${m}-${ps}`).set({...base, paymentMethod: m, paymentStatus: ps}));
+    }
+    // free_chain must say pending (with no status it would stay open forever).
+    await assertFails(as("sup").doc("delegate_requests/ps-fc-none").set({...base, paymentMethod: "free_chain"}));
+    await assertSucceeds(as("sup").doc("delegate_requests/ps-fc-pending").set({...base, paymentMethod: "free_chain", paymentStatus: "pending"}));
+    await assertSucceeds(as("sup").doc("delegate_requests/ps-paymob-none").set({...base, paymentMethod: "paymob"}));
+  });
+
 });

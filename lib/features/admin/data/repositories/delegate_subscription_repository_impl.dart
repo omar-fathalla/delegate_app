@@ -72,7 +72,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       final now = SubscriptionCycleHelper.currentTime();
       final isFree = SubscriptionCycleHelper.isFreePromotionActive(now, companyUID);
       if (!isFree) {
-        if (paymentMethod != SubscriptionPaymentMethod.companyDeduction) {
+        // TAS-727: freeChain is kept; the server (verifyFreeChainRequest)
+        // waives it, or rejects it when the company is in a paid chain.
+        if (paymentMethod != SubscriptionPaymentMethod.companyDeduction &&
+            paymentMethod != SubscriptionPaymentMethod.freeChain) {
           paymentMethod = SubscriptionPaymentMethod.paymob;
         }
         receiptCode = null;
@@ -191,7 +194,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       final cycleStartDate = SubscriptionCycleHelper.getCycleStartDate(now);
       final cycleEndDate = SubscriptionCycleHelper.getCycleEndDate(now);
       final calculatedRemainingMonths = SubscriptionCycleHelper.getRemainingMonthsInCycle(now);
-      final calculatedFee = SubscriptionCycleHelper.getProratedSubscriptionFee(now, companyUID);
+      // TAS-727: nothing is due for a free-chain-only company.
+      final calculatedFee = paymentMethod == SubscriptionPaymentMethod.freeChain
+          ? 0.0
+          : SubscriptionCycleHelper.getProratedSubscriptionFee(now, companyUID);
 
       final fullName = '$firstName $secondName $thirdName'.trim();
 
@@ -2028,8 +2034,13 @@ String? techApprovalPrecheck({
   if (request['status'] != 'pending') return 'الطلب لم يعد قيد المراجعة.';
   final method = (request['paymentMethod'] ?? '').toString().trim();
   final pay = (request['paymentStatus'] ?? '').toString().trim();
-  if (type != 'add_organization' && method == 'paymob' &&
+  // Same allowlist as checkRequestState on the server (TAS-727): any payment
+  // method must be settled first. free_chain waits for verifyFreeChainRequest.
+  if (type != 'add_organization' && method.isNotEmpty &&
       !const ['paid', 'waived', 'not_required'].contains(pay)) {
+    if (method == 'free_chain') {
+      return 'السيرفر لسه ما أكّدش إن الشركة في سلسلة مجانية بس. استنى شوية وجرّب تاني.';
+    }
     return 'لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).';
   }
   if (request['orgCompanyCheck'] != 'ok') return 'السلسلة المطلوبة غير متاحة لهذه الشركة حالياً.';

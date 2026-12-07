@@ -338,6 +338,7 @@ export {reviewDocReuploadRequest, remindPendingDocReuploads} from "./doc_reuploa
 export {approveDelegateDocuments} from "./approve_delegate_documents";
 // TAS-711: «يخصم من الشركة» (super admin approval + the company balance).
 export {approveCompanyDeductionRequest, settleCompanyBalance} from "./company_deduction";
+export {getCompanySubscriptionTerms, verifyFreeChainRequest} from "./free_chain";
 export {ensureStorageUploadIntent} from "./storage_upload_intent";
 export {
   syncDelegateFolderReaders, syncRequestFolderReaders, syncFreeChainFolderReaders, processStorageReaderJob,

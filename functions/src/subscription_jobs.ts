@@ -1,3 +1,4 @@
+import {COMPANY_ADMIN_HR_ROLES, isFreeChainMethod} from "./free_chain_logic";
 import * as admin from "firebase-admin";
 import {autoApprovePaidNewDelegate} from "./paymob_auto_approve";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
@@ -459,6 +460,8 @@ export async function computeQuote(
   if (!["pending", "failed", "expired", "refunded", "voided"].includes(status)) throw new QuoteError("not_payable");
   const type = str(data.requestType || REQUEST_TYPE_NEW);
   if (type !== REQUEST_TYPE_NEW && type !== REQUEST_TYPE_RENEWAL) throw new QuoteError("not_payable");
+  // TAS-727: a free_chain request is never priced (waived by verifyFreeChainRequest).
+  if (isFreeChainMethod(data)) throw new QuoteError("not_payable");
   const publicCfg = await loadPublicSubscriptionConfig(db);
   const payable = resolvePayablePeriod(at, str(data.periodCode), publicCfg.advance);
   if (!payable) throw new QuoteError("period_mismatch");
@@ -818,10 +821,6 @@ export async function loadCompanySupervisorCandidates(
     partialLookupCompanyUids,
   };
 }
-
-// Same list as firestore.rules companyAdminHrRoles().
-const COMPANY_ADMIN_HR_ROLES = new Set(["company-admin", "company_admin", "companyadmin", "admin",
-  "supervisor", "company_supervisor", "hr", "company-hr", "company_hr", "human_resources"]);
 
 /**
  * The request creator (users/{supervisorUid}) must belong to the request's
