@@ -25,8 +25,10 @@
  *     users roles that holds the new one, and the app's parseRole reads both
  *     the same (test/normalize_staff_roles.test.js checks this against the
  *     files; notification target and invitation lists are not users roles), or
- *   - the account's Auth custom claim "role" already is the new spelling
- *     (the backend granted it after checking a members record), and, for a
+ *   - the account's Auth custom claims already are exactly the staff claims
+ *     the new spelling asks for (role, orgId and companyId, compared with
+ *     sameStaffClaims as the claims sync does; the backend granted them after
+ *     checking a members record), and, for a
  *     company-scope target (company-admin, supervisor, hr, marketing,
  *     marketing_promotion, branches_marketing), the members doc the claims
  *     sync reads (organizations/{org}/companies/{co}/members/{uid}, else
@@ -34,7 +36,11 @@
  *     company roles a claim from users.role with any active members doc, so
  *     the claim alone proves nothing there (Grok review, 29 Nov). Global
  *     roles never get a claim from a users doc, and organization-admin's
- *     members role is checked by the sync, so the claim is enough for them.
+ *     members role is checked by the sync, so the claims are enough for them.
+ *     The chain and company in the claims must match the users doc: a claim
+ *     for organization-admin of chain X does not prove an "Organization Admin"
+ *     users doc on chain Y, which the rules read the chain from (Grok review,
+ *     7 Dec).
  * Anything else ("Tech Support", "org-admin", "Company Admin" without the claim
  * or with a members doc of another role, ...) is counted "escalation-unverified" and left for a manual check.
  *
@@ -139,17 +145,34 @@ function checkProject(o) {
 const bump = (m, k) => { m[k] = (m[k] || 0) + 1; };
 const label = (v) => (v === undefined ? "<missing>" : JSON.stringify(v));
 
-/** Auth custom claim "role" per uid (missing account or claim: absent). */
-async function authClaimRoles(admin, uids) {
+/** Auth custom claims per uid (missing account or no claims: absent). */
+async function authClaims(admin, uids) {
   const out = new Map();
   for (let i = 0; i < uids.length; i += 100) {
     const res = await admin.auth().getUsers(uids.slice(i, i + 100).map((uid) => ({uid})));
     for (const u of res.users) {
-      const r = u.customClaims && u.customClaims.role;
-      if (typeof r === "string") out.set(u.uid, r);
+      if (u.customClaims && typeof u.customClaims === "object") out.set(u.uid, u.customClaims);
     }
   }
   return out;
+}
+
+/** The chain / company a users doc names (same fields the claims sync reads). */
+function docOrg(doc) {
+  return (doc && (doc.organizationUID || doc.organizationId)) || "";
+}
+function docCompany(doc) {
+  return (doc && (doc.companyUID || doc.companyId)) || "";
+}
+
+/**
+ * True when the account's claims already are what the users doc would ask for
+ * with the new spelling: role, chain and company (sameStaffClaims).
+ */
+function claimsMatch(to, claims, doc) {
+  const want = sync().claimsForRole(to, docOrg(doc), docCompany(doc)).claims;
+  if (!want) return false;
+  return sync().sameStaffClaims(sync().currentStaffClaims(claims), want);
 }
 
 /**
@@ -158,8 +181,7 @@ async function authClaimRoles(admin, uids) {
  * An inactive members doc counts as none.
  */
 async function memberRole(db, uid, doc, to) {
-  const want = sync().claimsForRole(to, doc.organizationUID || doc.organizationId,
-    doc.companyUID || doc.companyId).claims;
+  const want = sync().claimsForRole(to, docOrg(doc), docCompany(doc)).claims;
   if (!want) return undefined;
   for (const p of sync().membershipPaths(uid, want)) {
     const s = await db.doc(p).get();
@@ -171,19 +193,22 @@ async function memberRole(db, uid, doc, to) {
   return undefined;
 }
 
-/** True when changing raw -> to cannot widen access (see the header). */
-function changeVerified(raw, to, claimRole, member) {
+/**
+ * True when changing raw -> to cannot widen access (see the header).
+ * claims: the account's Auth custom claims; doc: the users doc (chain / company).
+ */
+function changeVerified(raw, to, claims, member, doc = {}) {
   if (targetRole(raw).kind !== "staff") return true;
   if (RULES_EQUAL.has(raw)) return true;
-  if (claimRole !== to) return false;
+  if (!claimsMatch(to, claims, doc)) return false;
   return !needsMemberRole(to) || canonicalStaffRole(member) === to;
 }
 
 /**
  * Read users and plan the changes. Counts only in the summary.
- * claimRoles(uids) -> Map(uid -> claim role); defaults to Auth.
+ * claimsOf(uids) -> Map(uid -> custom claims); defaults to Auth.
  */
-async function plan(db, claimRoles, memberRoleOf = memberRole) {
+async function plan(db, claimsOf, memberRoleOf = memberRole) {
   const snap = await db.collection("users")
     .select("role", "organizationUID", "organizationId", "companyUID", "companyId").get();
   const rows = [];
@@ -205,12 +230,13 @@ async function plan(db, claimRoles, memberRoleOf = memberRole) {
   }
   const need = pending.filter((x) => targetRole(x.raw).kind === "staff" && !RULES_EQUAL.has(x.raw))
     .map((x) => x.d.id);
-  const claims = need.length ? await claimRoles(need) : new Map();
+  const claims = need.length ? await claimsOf(need) : new Map();
   for (const {d, raw, to} of pending) {
     const claim = claims.get(d.id);
-    const member = !RULES_EQUAL.has(raw) && claim === to && needsMemberRole(to) ?
-      await memberRoleOf(db, d.id, d.data(), to) : undefined;
-    if (changeVerified(raw, to, claim, member)) {
+    const doc = d.data();
+    const member = !RULES_EQUAL.has(raw) && needsMemberRole(to) && claimsMatch(to, claim, doc) ?
+      await memberRoleOf(db, d.id, doc, to) : undefined;
+    if (changeVerified(raw, to, claim, member, doc)) {
       rows.push({path: d.ref.path, role: raw, to, updateTime: d.updateTime});
       bump(changes, `${label(raw)} -> ${to}`);
     } else {
@@ -296,9 +322,9 @@ async function run(argv, deps = {}) {
   }
 
   log(`project: ${o.project}   mode: ${o.apply ? "APPLY (writes users.role)" : "DRY-RUN (read only)"}`);
-  const claimRoles = deps.claimRoles || ((uids) => authClaimRoles(admin, uids));
+  const claimsOf = deps.claimsOf || ((uids) => authClaims(admin, uids));
   const sum = (m) => Object.values(m).reduce((a, b) => a + b, 0);
-  const p = await plan(db, claimRoles);
+  const p = await plan(db, claimsOf);
   log(`users: ${p.total}   to change: ${p.rows.length}   already fine: ${p.unchanged}   unknown: ` +
     `${sum(p.unknown)}   escalation-unverified: ${sum(p.unverified)}`);
   for (const [k, v] of Object.entries(p.changes).sort((a, b) => b[1] - a[1])) log(`  ${k}: ${v}`);
@@ -337,12 +363,12 @@ async function run(argv, deps = {}) {
     fs.writeFileSync(backup, JSON.stringify({project: o.project, at: stamp,
       rows: done.map((r) => ({path: r.path, role: r.role, to: r.to}))}, null, 2), {mode: 0o600});
   }
-  const left = (await plan(db, claimRoles)).rows.length;
+  const left = (await plan(db, claimsOf)).rows.length;
   log(`updated ${res.updated}, skipped-changed ${res.skippedChanged}; check: ${left} still to change`);
   return {...summary, updated: res.updated, skippedChanged: res.skippedChanged, left, backup};
 }
 
-module.exports = {targetRole, roleChange, changeVerified, needsMemberRole, memberRole, RULES_EQUAL, parseArgs, checkProject, plan,
+module.exports = {targetRole, roleChange, changeVerified, claimsMatch, needsMemberRole, memberRole, RULES_EQUAL, parseArgs, checkProject, plan,
   applyRows, revertRows, run, PROD};
 
 if (require.main === module) {
