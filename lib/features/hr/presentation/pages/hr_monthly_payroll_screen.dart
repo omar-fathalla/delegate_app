@@ -19,6 +19,7 @@ import 'package:delegate_app/features/admin/domain/usecases/get_company_delegate
 import 'package:delegate_app/features/hr/data/models/company_payroll_config_model.dart';
 import 'package:delegate_app/features/hr/domain/services/delegate_payroll_calculator.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
@@ -49,6 +50,9 @@ class HRMonthlyPayrollScreen extends StatefulWidget {
 
 class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
   AppLocalizations get l10n => AppLocalizations.of(context)!;
+
+  /// TAS-733: the company's payroll currency (labels only).
+  PayrollCurrency get _currency => _companyPayrollConfig.currency;
 
   DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
   bool _isLoading = true;
@@ -259,7 +263,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     try {
       final monthStr = DateFormat('yyyy-MM').format(_selectedMonth);
       final csvHeader =
-          '\uFEFF${l10n.hrPayCsvHeader}\n';
+          '\uFEFF${_currency.csvHeader(l10n)}\n';
 
       final csvRows = list.map((item) {
         final name = item.delegate.fullName.replaceAll(',', ' ');
@@ -382,6 +386,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
         ),
         builder: (ctx) => _DelegateSalarySheet(
+          currency: _currency,
           item: item,
           hrDelegate: widget.hrDelegate,
           isBottomSheet: true,
@@ -398,6 +403,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520, maxHeight: 720),
             child: _DelegateSalarySheet(
+          currency: _currency,
               item: item,
               hrDelegate: widget.hrDelegate,
               isBottomSheet: false,
@@ -574,7 +580,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                           final dateCard = _buildDateCard(colorScheme: colorScheme, theme: theme);
                           final totalCard = _buildKpiCard(
                             title: l10n.hrPayTotalPayroll,
-                            value: l10n.amountEgp(totalGross.toStringAsFixed(0)),
+                            value: _currency.amount(l10n, totalGross.toStringAsFixed(0)),
                             icon: Icons.account_balance_wallet_rounded,
                             color: colorScheme.primary,
                             colorScheme: colorScheme,
@@ -583,15 +589,15 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                           final penaltiesCard = _buildKpiCard(
                             title: l10n.hrPayPenaltyDeductions,
                             // TAS-605: deductions are values, not errors.
-                            value: Money.deductionWholeEgp(totalPenalties, currency: l10n.hrPayCurrencySuffix),
+                            value: Money.deductionWholeEgp(totalPenalties, currency: _currency.label(l10n)),
                             icon: Icons.gavel_rounded,
                             color: totalPenalties > 0 ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
                             colorScheme: colorScheme,
-                            subtitle: totalAbsenceDeductions > 0 ? l10n.hrPayAbsenceDeductionSubtitle(Money.deductionWholeEgp(totalAbsenceDeductions, currency: l10n.hrPayCurrencySuffix)) : null,
+                            subtitle: totalAbsenceDeductions > 0 ? l10n.hrPayAbsenceDeductionSubtitle(Money.deductionWholeEgp(totalAbsenceDeductions, currency: _currency.label(l10n))) : null,
                           );
                           final netCard = _buildKpiCard(
                             title: l10n.hrPayNetPayable,
-                            value: l10n.amountEgp(totalNetPayout.toStringAsFixed(0)),
+                            value: _currency.amount(l10n, totalNetPayout.toStringAsFixed(0)),
                             icon: Icons.payments_rounded,
                             color: HrStatusColors.of(context).success,
                             colorScheme: colorScheme,
@@ -847,11 +853,11 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                                                     mainAxisAlignment: MainAxisAlignment.center,
                                                     children: [
                                                       Text(
-                                                        l10n.amountEgp(item.baseSalary.toStringAsFixed(0)),
+                                                        _currency.amount(l10n, item.baseSalary.toStringAsFixed(0)),
                                                         style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600,),
                                                       ),
                                                       Text(
-                                                        l10n.hrPayHourlyRateValue(item.effectiveHourlyRate.toStringAsFixed(1)),
+                                                        _currency.hourlyRate(l10n, item.effectiveHourlyRate.toStringAsFixed(1)),
                                                         style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.primary),
                                                       ),
                                                     ],
@@ -862,7 +868,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                                                 Expanded(
                                                   flex: 12,
                                                   child: Text(
-                                                    l10n.amountEgp(item.grossEarned.toStringAsFixed(0)),
+                                                    _currency.amount(l10n, item.grossEarned.toStringAsFixed(0)),
                                                     style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600,),
                                                   ),
                                                 ),
@@ -875,7 +881,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                                                     mainAxisAlignment: MainAxisAlignment.center,
                                                     children: [
                                                       Text(
-                                                        Money.deductionWholeEgp(item.totalDeductions, currency: l10n.hrPayCurrencySuffix),
+                                                        Money.deductionWholeEgp(item.totalDeductions, currency: _currency.label(l10n)),
                                                         style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                                           color: item.totalDeductions > 0 ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
                                                           fontWeight: FontWeight.bold,
@@ -900,7 +906,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                                                       borderRadius: BorderRadius.circular(HrRadius.chip),
                                                     ),
                                                     child: Text(
-                                                      l10n.amountEgp(item.netSalary.toStringAsFixed(0)),
+                                                      _currency.amount(l10n, item.netSalary.toStringAsFixed(0)),
                                                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                                         color: HrStatusColors.of(context).onSuccessContainer,
                                                         fontWeight: FontWeight.bold,
@@ -946,11 +952,11 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
 
   static final NumberFormat _webMoneyFormat = NumberFormat('#,##0', 'en');
 
-  String _webMoney(double value) => l10n.amountEgp(_webMoneyFormat.format(value.round()));
+  String _webMoney(double value) => _currency.amount(l10n, _webMoneyFormat.format(value.round()));
 
   /// A web deduction in whole pounds like [_webMoney]: minus sign (U+2212),
   /// the number LTR-isolated, neutral colour (TAS-605, see Money.deduction).
-  String _webDeduction(double value) => Money.deductionWholeEgp(value, currency: l10n.hrPayCurrencySuffix);
+  String _webDeduction(double value) => Money.deductionWholeEgp(value, currency: _currency.label(l10n));
 
   /// Table columns for the web payroll table. The last one holds the «⋮» menu.
   List<HrTableColumn> get _webColumns => [
@@ -1560,6 +1566,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
         ),
         builder: (ctx) => _EmployeePayrollDetailSheet(
+          currency: _currency,
           item: item,
           isBottomSheet: true,
           onEditSalary: () {
@@ -1577,6 +1584,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540, maxHeight: 780),
             child: _EmployeePayrollDetailSheet(
+          currency: _currency,
               item: item,
               isBottomSheet: false,
               onEditSalary: () {
@@ -1941,7 +1949,7 @@ class _CompanyPayrollPolicySheetState
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText: l10n.hrPayDefaultBaseSalary,
-                          suffixText: l10n.hrPayCurrencySuffix,
+                          suffixText: widget.config.currency.label(l10n),
                           filled: true,
                           fillColor: colorScheme.surface,
                           border: OutlineInputBorder(
@@ -1963,7 +1971,7 @@ class _CompanyPayrollPolicySheetState
                         decoration: InputDecoration(
                           labelText: l10n.hrPayCustomHourlyRateOptional,
                           hintText: derivedRate.toStringAsFixed(1),
-                          suffixText: l10n.hrPayPerHourSuffix,
+                          suffixText: widget.config.currency.perHour(l10n),
                           filled: true,
                           fillColor: colorScheme.surface,
                           border: OutlineInputBorder(
@@ -2174,7 +2182,11 @@ class _DelegateSalarySheet extends StatefulWidget {
     PayrollCalculationMode selectedMode,
   ) onSave;
 
+  /// TAS-733.
+  final PayrollCurrency currency;
+
   const _DelegateSalarySheet({
+    this.currency = PayrollCurrency.egp,
     required this.item,
     required this.hrDelegate,
     required this.isBottomSheet,
@@ -2327,7 +2339,7 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     labelText: l10n.hrPayDelegateBaseSalary,
-                    suffixText: l10n.hrPayCurrencySuffix,
+                    suffixText: widget.currency.label(l10n),
                     filled: true,
                     fillColor: colorScheme.surface,
                     border: OutlineInputBorder(
@@ -2371,7 +2383,7 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                         decoration: InputDecoration(
                           labelText: l10n.hrPayCustomHourlyRate,
                           hintText: derivedRate.toStringAsFixed(1),
-                          suffixText: l10n.hrPayPerHourSuffix,
+                          suffixText: widget.currency.perHour(l10n),
                           filled: true,
                           fillColor: colorScheme.surface,
                           border: OutlineInputBorder(
@@ -2563,7 +2575,11 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
   final bool isBottomSheet;
   final VoidCallback onEditSalary;
 
+  /// TAS-733.
+  final PayrollCurrency currency;
+
   const _EmployeePayrollDetailSheet({
+    this.currency = PayrollCurrency.egp,
     required this.item,
     required this.isBottomSheet,
     required this.onEditSalary,
@@ -2780,7 +2796,7 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                       context: context,
                       icon: Icons.payments_outlined,
                       label: l10n.hrPayMonthlyBaseSalaryColon,
-                      value: l10n.amountEgp(item.baseSalary.toStringAsFixed(0)),
+                      value: currency.amount(l10n, item.baseSalary.toStringAsFixed(0)),
                       valueColor: colorScheme.primary,
                       isBold: true,
                     ),
@@ -2874,7 +2890,7 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                l10n.hrPayAbsenceDeductionDetail(item.unpaidLeaveDays > 0 ? l10n.hrPayAndUnpaidLeave : '', item.deductibleDays, item.effectiveDailyRate.toStringAsFixed(1), Money.deductionWholeEgp(item.absenceDeductionAmount, currency: l10n.hrPayCurrencySuffix)),
+                                l10n.hrPayAbsenceDeductionDetail(item.unpaidLeaveDays > 0 ? l10n.hrPayAndUnpaidLeave : '', item.deductibleDays, item.effectiveDailyRate.toStringAsFixed(1), Money.deductionWholeEgp(item.absenceDeductionAmount, currency: currency.label(l10n))),
                                 style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: colorScheme.onSurface,
                                   fontWeight: FontWeight.bold,
@@ -2917,7 +2933,7 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                           context: context,
                           icon: Icons.remove_circle_rounded,
                           label: p['title']?.toString() ?? l10n.hrPayPenaltyFallback,
-                          value: Money.deductionWholeEgp(((p['fineAmount'] as num?) ?? 0).toDouble(), currency: l10n.hrPayCurrencySuffix),
+                          value: Money.deductionWholeEgp(((p['fineAmount'] as num?) ?? 0).toDouble(), currency: currency.label(l10n)),
                           isBold: true,
                         ),
                       ),
@@ -2972,7 +2988,7 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        l10n.amountEgp(item.netSalary.toStringAsFixed(0)),
+                        currency.amount(l10n, item.netSalary.toStringAsFixed(0)),
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w900,
                           color: HrStatusColors.of(context).onSuccessContainer,

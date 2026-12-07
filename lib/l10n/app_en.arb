@@ -5813,5 +5813,42 @@
   "supervisorPaymentHistoryTitle": "Payment history",
   "@supervisorPaymentHistoryTitle": {
     "description": "Company supervisor menu: company payment history (TAS-731)"
+  },
+  "payrollCurrencyAed": "AED",
+  "@payrollCurrencyAed": {
+    "description": "TAS-733: UAE dirham label in payroll"
+  },
+  "payrollAmount": "{amount} {currency}",
+  "@payrollAmount": {
+    "description": "TAS-733 payroll currency",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "payrollPerHour": "{currency}/h",
+  "@payrollPerHour": {
+    "description": "TAS-733 payroll currency",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "payrollHourlyRate": "{rate} {currency}/h",
+  "@payrollHourlyRate": {
+    "description": "TAS-733 payroll currency",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
   }
 }

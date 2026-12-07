@@ -7557,4 +7557,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get supervisorPaymentHistoryTitle => 'سجل المدفوعات';
+
+  @override
+  String get payrollCurrencyAed => 'د.إ';
+
+  @override
+  String payrollAmount(String amount, String currency) {
+    return '$amount $currency';
+  }
+
+  @override
+  String payrollPerHour(String currency) {
+    return '$currency/س';
+  }
+
+  @override
+  String payrollHourlyRate(String rate, String currency) {
+    return '$rate $currency/س';
+  }
 }

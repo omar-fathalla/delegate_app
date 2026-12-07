@@ -3575,5 +3575,9 @@
   "penSupDetails": "تفاصيل (اختياري)",
   "penSupSubmit": "تسجيل الجزاء",
   "penNoIssuerPhone": "لم يتم العثور على رقم هاتف متاح لمحرر المخالفة ({name})",
-  "supervisorPaymentHistoryTitle": "سجل المدفوعات"
+  "supervisorPaymentHistoryTitle": "سجل المدفوعات",
+  "payrollCurrencyAed": "د.إ",
+  "payrollAmount": "{amount} {currency}",
+  "payrollPerHour": "{currency}/س",
+  "payrollHourlyRate": "{rate} {currency}/س"
 }

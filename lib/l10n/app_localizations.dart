@@ -12982,6 +12982,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Payment history'**
   String get supervisorPaymentHistoryTitle;
+
+  /// TAS-733: UAE dirham label in payroll
+  ///
+  /// In en, this message translates to:
+  /// **'AED'**
+  String get payrollCurrencyAed;
+
+  /// TAS-733 payroll currency
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} {currency}'**
+  String payrollAmount(String amount, String currency);
+
+  /// TAS-733 payroll currency
+  ///
+  /// In en, this message translates to:
+  /// **'{currency}/h'**
+  String payrollPerHour(String currency);
+
+  /// TAS-733 payroll currency
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} {currency}/h'**
+  String payrollHourlyRate(String rate, String currency);
 }
 
 class _AppLocalizationsDelegate
