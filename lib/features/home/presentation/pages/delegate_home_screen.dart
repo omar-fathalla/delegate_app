@@ -11,6 +11,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/home/presentation/widgets/supervisor_contact_card.dart';
 import 'package:delegate_app/features/photo_permission/presentation/widgets/sync_status_banner.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
@@ -230,19 +231,12 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         if (compDoc.exists) {
           final compData = compDoc.data();
           if (compData != null) {
-            // TAS-524: phone / email are legacy values on the company doc.
-            // The move script takes them to private/profile, so after it
-            // runs these reads find nothing and the supervisor values stay.
-            // Whether the delegate keeps a company contact is the user's
-            // decision (TAS-524, Grok review point 1).
-            companyPhone =
-                (compData['phone'] as String?)?.trim() ??
-                (compData['phoneNumber'] as String?)?.trim() ??
-                companyPhone;
-            companyEmail =
-                (compData['email'] as String?)?.trim() ??
-                (compData['emailAddress'] as String?)?.trim() ??
-                '';
+            // TAS-524 (user decision 2026-12-07, «أيوه، رقم المشرف»): the
+            // delegate's company contact is the supervisor's number only.
+            // The phone / email on the company doc are never read here
+            // (the move script takes them to private/profile), so
+            // companyPhone stays the supervisor's number and companyEmail
+            // stays empty.
             final cName =
                 (compData['name'] as String?)?.trim() ??
                 (compData['displayName'] as String?)?.trim() ??
@@ -855,8 +849,6 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     BuildContext context,
     Map<String, dynamic> supervisorData,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     final rawName = (supervisorData['displayName'] as String?)?.trim() ??
         (supervisorData['fullName'] as String?)?.trim() ??
         (supervisorData['name'] as String?)?.trim() ??
@@ -873,68 +865,12 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         ? AppLocalizations.of(context)!.supervisorOfCompany(companyName)
         : AppLocalizations.of(context)!.assignedCompanySupervisor;
 
-    return Card.filled(
-      margin: const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
-      child: Padding(
-        padding: const EdgeInsets.all(TashilSpacing.lg),
-        child: Row(
-          children: [
-            // TAS-384: primary fill, readable on the filled card.
-            CircleAvatar(
-              backgroundColor: colorScheme.primary,
-              foregroundColor: colorScheme.onPrimary,
-              child: const Icon(Symbols.person_rounded),
-            ),
-            const SizedBox(width: TashilSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    displayName,
-                    style: textTheme.titleSmall?.copyWith(
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: TashilSpacing.xs),
-                  Text(
-                    subtitleText,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (phone.isNotEmpty) ...[
-                    const SizedBox(height: TashilSpacing.xs),
-                    Text(
-                      phone,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.start,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (phone.isNotEmpty) ...[
-              // TAS-384: icons on cards are primary with onPrimary.
-              IconButton.filled(
-                onPressed: () => _callNumber(phone),
-                icon: const Icon(Symbols.phone_rounded),
-                tooltip: AppLocalizations.of(context)!.callAction,
-              ),
-              const SizedBox(width: TashilSpacing.sm),
-              // TAS-384: icons on cards are primary with onPrimary.
-              IconButton.filled(
-                onPressed: () => _openWhatsApp(phone),
-                icon: const Icon(Symbols.chat_rounded),
-                tooltip: AppLocalizations.of(context)!.whatsapp,
-              ),
-            ],
-          ],
-        ),
-      ),
+    return SupervisorContactCard(
+      displayName: displayName,
+      subtitle: subtitleText,
+      phone: phone,
+      onCall: _callNumber,
+      onWhatsApp: _openWhatsApp,
     );
   }
 

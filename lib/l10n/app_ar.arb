@@ -1368,6 +1368,7 @@
   "supervisorOfCompany": "مشرف – {companyName}",
   "assignedCompanySupervisor": "مشرف الشركة المنتدبة",
   "callAction": "اتصال",
+  "supervisorNoPhone": "لا يوجد رقم",
   "offerPhotosTitle": "تصوير العروض",
   "offerPhotosSubtitle": "صوّر العروض من داخل الهايبر ماركت",
   "homeAttendanceSummary": "الحضور والغياب – {monthName}",

@@ -1297,6 +1297,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callAction => 'Call';
 
   @override
+  String get supervisorNoPhone => 'No phone number';
+
+  @override
   String get offerPhotosTitle => 'Offer photos';
 
   @override
