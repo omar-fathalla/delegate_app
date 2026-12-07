@@ -209,8 +209,16 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
         'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
       );
     }
-    if (snap.docs.isNotEmpty) pendingInCompany = true;
-    for (final doc in snap.docs) {
+    // TAS-750: a request whose delegate was deleted (marked by the server,
+    // TAS-743) and a delete_delegate request never hold the national ID.
+    final holding = snap.docs.where((doc) {
+      final data = doc.data();
+      if (data['delegateDeletedAt'] != null) return false;
+      final type = (data['requestType'] ?? '').toString().trim().toLowerCase();
+      return type != 'delete_delegate';
+    }).toList();
+    if (holding.isNotEmpty) pendingInCompany = true;
+    for (final doc in holding) {
       final data = doc.data();
       final primary = (data['organizationUID'] ?? '').toString().trim();
       final list = data['organizationUIDs'];

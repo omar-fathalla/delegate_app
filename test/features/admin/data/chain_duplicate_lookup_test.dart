@@ -169,6 +169,20 @@ void main() {
 
     test('any pending request type blocks, not only new_delegate', () async {
       final db = FakeFirebaseFirestore();
+      await db.doc('delegate_requests/r-ren').set({
+        'status': 'pending',
+        'requestType': 'renewal',
+        'companyUID': 'c1',
+        'nationalId': '29901010071700',
+        'organizationUID': 'o3',
+      });
+      expect(addDelegateBlockMessage(await lookup(db)),
+          kDelegateRequestPendingMessage);
+    });
+
+    test('a pending delete_delegate request does not block (TAS-750)',
+        () async {
+      final db = FakeFirebaseFirestore();
       await db.doc('delegate_requests/r-del').set({
         'status': 'pending',
         'requestType': 'delete_delegate',
@@ -176,8 +190,27 @@ void main() {
         'nationalId': '29901010071700',
         'organizationUID': 'o3',
       });
-      expect(addDelegateBlockMessage(await lookup(db)),
-          kDelegateRequestPendingMessage);
+      final r = await lookup(db);
+      expect(r.hasPendingRequestInCompany, isFalse);
+      expect(addDelegateBlockMessage(r), isNull);
+    });
+
+    test('a request of a deleted delegate does not block (TAS-750)',
+        () async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('delegate_requests/r-paid').set({
+        'status': 'pending',
+        'requestType': 'renewal',
+        'paymentStatus': 'paid',
+        'companyUID': 'c1',
+        'nationalId': '29901010071700',
+        'organizationUID': 'o1',
+        'delegateDeletedAt': DateTime(2026, 12, 7),
+      });
+      final r = await lookup(db);
+      expect(r.hasPendingRequestInCompany, isFalse);
+      expect(r.pendingOrgUids, isEmpty);
+      expect(addDelegateBlockMessage(r), isNull);
     });
 
     test('a pending request in another company does not block', () async {
