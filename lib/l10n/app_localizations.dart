@@ -13018,6 +13018,1086 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{rate} {currency}/h'**
   String payrollHourlyRate(String rate, String currency);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get ltJustNow;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min ago'**
+  String ltMinutesAgo(int minutes);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'AM'**
+  String get ltTimeAm;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'PM'**
+  String get ltTimePm;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get ltStatusSuspended;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Missed sign-out'**
+  String get ltStatusForgotSignature;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Checked out'**
+  String get ltStatusCheckedOut;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get ltStatusOffline;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Grace ({seconds}s)'**
+  String ltStatusGrace(int seconds);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Outside (+{meters} m)'**
+  String ltStatusOutsideBy(int meters);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Inside ({meters} m)'**
+  String ltStatusInsideAt(int meters);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get ltPresent;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'D'**
+  String get ltAvatarFallback;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking on'**
+  String get ltTrackingOn;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get ltStopped;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Moving'**
+  String get ltMoving;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the phone call.'**
+  String get ltCallFailed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open WhatsApp.'**
+  String get ltWhatsAppFailed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the maps app.'**
+  String get ltMapsFailed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the phone call'**
+  String get ltCallFailedShort;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open WhatsApp'**
+  String get ltWhatsAppFailedShort;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the maps app'**
+  String get ltMapsFailedShort;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No phone number'**
+  String get ltNoPhone;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No location coordinates for this delegate'**
+  String get ltNoCoordinates;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has checked out, so there is no tracking now.'**
+  String ltPingCheckedOut(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{name} hasn\'t started tracking today.'**
+  String ltPingNoTracking(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t request {name}\'s location: tracking hasn\'t started today, or the delegate is outside your scope.'**
+  String ltPingNotAllowed(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'The location request hasn\'t reached the server yet. It will be sent when the connection is back.'**
+  String get ltPingNotConfirmed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the location request. Try again.'**
+  String get ltPingFailed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Location request sent to {name}\'s phone. The location updates when the phone answers.'**
+  String ltPingSent(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s location is updated.'**
+  String ltPingAnswered(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s phone didn\'t answer. The app may be closed, tracking may be off on the phone, or the app version is old. The last real update is shown.'**
+  String ltPingNoAnswer(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Field tracking turned on for {name}'**
+  String ltTrackingEnabledFor(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Field tracking turned off for {name}'**
+  String ltTrackingDisabledFor(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the delegate\'s tracking. Please try later.'**
+  String get ltToggleFailed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'You aren\'t allowed to change tracking for this delegate.'**
+  String get ltTrackingNotAllowed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Fake location mark removed from {name}'**
+  String ltMockFlagCleared(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t remove the mark. Try again.'**
+  String get ltMockFlagClearFailed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on tracking for all'**
+  String get ltEnableAllTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Stop tracking for all'**
+  String get ltDisableAllTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on live field tracking for all delegates present today ({count})?'**
+  String ltEnableAllConfirm(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Stop field tracking for all present delegates ({count})?'**
+  String ltDisableAllConfirm(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get ltConfirmEnable;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Stop tracking'**
+  String get ltConfirmDisable;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Field tracking turned on for {count} delegates.'**
+  String ltBulkEnabled(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Field tracking stopped for all delegates.'**
+  String get ltBulkDisabled;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong with the bulk action. Try again.'**
+  String get ltBulkFailed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Show list'**
+  String get ltShowList;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Show live map'**
+  String get ltShowLiveMap;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh present delegates'**
+  String get ltRefreshPresent;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh present delegates\' data'**
+  String get ltRefreshPresentData;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No delegates checked in at the branches today'**
+  String get ltEmptyNoneTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No results match the current filters'**
+  String get ltEmptyNoMatchTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'When a delegate checks in at a branch, they appear here so you can turn on live tracking.'**
+  String get ltEmptyNoneMessage;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Try another name or change the selected filters.'**
+  String get ltEmptyNoMatchMessage;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate, branch or phone...'**
+  String get ltSearchHint;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'All statuses'**
+  String get ltFilterAllStatuses;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking on'**
+  String get ltFilterTrackingActive;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Inside zone'**
+  String get ltFilterInside;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Outside zone'**
+  String get ltFilterOutside;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Offline / not checked in'**
+  String get ltFilterOfflineOrNotCheckedIn;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{label} ({count})'**
+  String ltLabelWithCount(String label, int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by status'**
+  String get ltFilterByStatus;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by branch'**
+  String get ltFilterByBranch;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Stop tracking for all ({count})'**
+  String ltDisableAllCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on tracking for all ({count})'**
+  String ltEnableAllCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No delegates present now'**
+  String get ltEmptyMapNoneTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No results match the current filter'**
+  String get ltEmptyMapNoMatchTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Change the search or filter to show delegates on the map.'**
+  String get ltEmptyMapNoMatchMessage;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates appear on the map when they check in.'**
+  String get ltEmptyMapNoBranches;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'The company\'s branches are on the map. Delegates appear when they check in.'**
+  String get ltEmptyMapWithBranches;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed list ({count})'**
+  String ltDetailedList(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{count} inside zone'**
+  String ltInsideZoneCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{count} outside zone'**
+  String ltOutsideZoneCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{count} inside'**
+  String ltInsideShortCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{count} outside'**
+  String ltOutsideShortCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking'**
+  String get ltStatTracking;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Inside'**
+  String get ltStatInside;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load live tracking'**
+  String get ltLoadErrorTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while loading delegates. Check the connection and try again.'**
+  String get ltLoadErrorMessage;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Location mismatch'**
+  String get ltMismatchLabel;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'The location status sent by the delegate\'s phone doesn\'t match the server\'s check against the branch location'**
+  String get ltMismatchTooltip;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Fake location app detected!'**
+  String get ltMockDetected;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to remove the mark after review'**
+  String get ltMockClearHint;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the fake location mark?'**
+  String get ltMockClearTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Did you review {name}\'s case? The mark goes away, and comes back if the app sees a fake location again.'**
+  String ltMockClearBody(String name);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Remove mark'**
+  String get ltMockClearAction;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Battery level: {level}'**
+  String ltBatteryTooltip(String level);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get ltNotAvailable;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Current speed'**
+  String get ltSpeedTooltip;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{speed} km'**
+  String ltSpeedKm(String speed);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Motion: moving'**
+  String get ltMotionMoving;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Motion: stopped'**
+  String get ltMotionStopped;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Last signal: {time}'**
+  String ltLastSignalTooltip(String time);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking stopped • {time}'**
+  String ltTrackingStale(String time);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Phone call'**
+  String get ltCall;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp'**
+  String get ltWhatsApp;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Center the route on the map'**
+  String get ltCenterRoute;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Show on map'**
+  String get ltShowOnMap;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh signal'**
+  String get ltRefreshSignal;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe sideways to see all table columns'**
+  String get ltSwipeHint;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate'**
+  String get ltColDelegate;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Branch'**
+  String get ltColBranch;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance'**
+  String get ltColAttendance;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Zone'**
+  String get ltColZone;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking'**
+  String get ltColTracking;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Live readings'**
+  String get ltColLive;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get ltColActions;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Show the delegate\'s live tracking on the map'**
+  String get ltShowDelegateOnMap;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get ltUnspecified;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{speed} km/h'**
+  String ltSpeedKmh(String speed);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get ltCallPhone;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Message on WhatsApp'**
+  String get ltMessageWhatsApp;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Show live tracking on the map'**
+  String get ltShowLiveOnMap;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Request a location update'**
+  String get ltRequestLocation;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s route'**
+  String get ltRouteToday;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{count} points'**
+  String ltPointsCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} km'**
+  String ltDistanceKm(String distance);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Center the route and delegate'**
+  String get ltCenterRouteAndDelegate;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Close route'**
+  String get ltCloseRoute;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Live tracking data refreshed'**
+  String get ltLiveDataRefreshed;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates ({count})'**
+  String ltDelegatesCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Present delegates ({count})'**
+  String ltPresentDelegatesCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Branch: {branch}'**
+  String ltMarkerBranch(String branch);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Safe radius: {meters} m'**
+  String ltMarkerRadius(int meters);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Starting point'**
+  String get ltMarkerStart;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Outside the zone by {meters} m'**
+  String ltMarkerOutside(int meters);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Offline / not checked in'**
+  String get ltMarkerOffline;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Inside the zone ({meters} m)'**
+  String ltMarkerInside(int meters);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Center the local area'**
+  String get ltCenterLocal;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh now'**
+  String get ltRefreshNow;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Present delegates'**
+  String get ltPresentDelegates;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'{count} delegates checked in today'**
+  String ltCheckedInToday(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or branch...'**
+  String get ltPanelSearchHint;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String ltAllCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Inside ({count})'**
+  String ltInsideCountShort(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Outside ({count})'**
+  String ltOutsideCountShort(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Offline ({count})'**
+  String ltOfflineCount(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate has checked in today yet'**
+  String get ltNoCheckInsYet;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No results match the search'**
+  String get ltNoSearchResults;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh list'**
+  String get ltRefreshList;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Outside zone ({meters} m)'**
+  String ltOutsideZoneMeters(int meters);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Inside zone ({meters} m)'**
+  String ltInsideZoneMeters(int meters);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Call the delegate ({phone})'**
+  String ltCallDelegate(String phone);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Locate on the map'**
+  String get ltLocateOnMap;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Color guide'**
+  String get ltColorGuide;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Delete photo permission?'**
+  String get sppDeleteTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the photo permission for \"{company}\" for good?\n\nThis permission and every field photo uploaded under it will be deleted permanently. This can\'t be undone.'**
+  String sppDeleteBody(String company);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get sppDeleteForever;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Company\'s monthly photo archive'**
+  String get sppMonthlyArchiveTooltip;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Display photos and reports'**
+  String get sppHeaderTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Document field displays and follow delegates\' reports'**
+  String get sppHeaderSubtitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get sppTakePhoto;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly archive'**
+  String get sppMonthlyArchive;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String sppFilterAll(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Active ({count})'**
+  String sppFilterActive(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Pending ({count})'**
+  String sppFilterPending(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Expired ({count})'**
+  String sppFilterExpired(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Tap refresh to load the data.'**
+  String get sppPullToLoad;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Request photo permission'**
+  String get sppRequestPermission;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No permissions match this filter'**
+  String get sppNoMatch;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No photo permissions yet'**
+  String get sppEmptyTitle;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the button below to request a new permission for your company.'**
+  String get sppEmptyMessage;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get sppStatusApproved;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get sppStatusRejected;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get sppStatusPending;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get sppEnabled;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get sppDisabled;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed period ({days} days):'**
+  String sppAllowedPeriod(int days);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'From: {start}  -  To: {end}'**
+  String sppDateRange(String start, String end);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Section: {department}'**
+  String sppDepartment(String department);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permission permanently'**
+  String get sppDeleteTooltip;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Permission actions:'**
+  String get sppActions;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'View photos'**
+  String get sppViewPhotos;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'This company already has an active or pending photo permission. You can\'t send a new request until the current one ends.'**
+  String get sppAlreadyActive;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Approved branches ({count})'**
+  String sppApprovedBranches(int count);
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'No approved branches'**
+  String get sppNoApprovedBranches;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get sppShowLess;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get sppShowMore;
+
+  /// TAS-730 live tracking / photo permissions
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get listSeparator;
 }
 
 class _AppLocalizationsDelegate

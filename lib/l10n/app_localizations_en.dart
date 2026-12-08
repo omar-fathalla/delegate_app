@@ -7612,4 +7612,670 @@ class AppLocalizationsEn extends AppLocalizations {
   String payrollHourlyRate(String rate, String currency) {
     return '$rate $currency/h';
   }
+
+  @override
+  String get ltJustNow => 'Just now';
+
+  @override
+  String ltMinutesAgo(int minutes) {
+    return '$minutes min ago';
+  }
+
+  @override
+  String get ltTimeAm => 'AM';
+
+  @override
+  String get ltTimePm => 'PM';
+
+  @override
+  String get ltStatusSuspended => 'Suspended';
+
+  @override
+  String get ltStatusForgotSignature => 'Missed sign-out';
+
+  @override
+  String get ltStatusCheckedOut => 'Checked out';
+
+  @override
+  String get ltStatusOffline => 'Offline';
+
+  @override
+  String ltStatusGrace(int seconds) {
+    return 'Grace (${seconds}s)';
+  }
+
+  @override
+  String ltStatusOutsideBy(int meters) {
+    return 'Outside (+$meters m)';
+  }
+
+  @override
+  String ltStatusInsideAt(int meters) {
+    return 'Inside ($meters m)';
+  }
+
+  @override
+  String get ltPresent => 'Present';
+
+  @override
+  String get ltAvatarFallback => 'D';
+
+  @override
+  String get ltTrackingOn => 'Tracking on';
+
+  @override
+  String get ltStopped => 'Stopped';
+
+  @override
+  String get ltMoving => 'Moving';
+
+  @override
+  String get ltCallFailed => 'Couldn\'t start the phone call.';
+
+  @override
+  String get ltWhatsAppFailed => 'Couldn\'t open WhatsApp.';
+
+  @override
+  String get ltMapsFailed => 'Couldn\'t open the maps app.';
+
+  @override
+  String get ltCallFailedShort => 'Couldn\'t start the phone call';
+
+  @override
+  String get ltWhatsAppFailedShort => 'Couldn\'t open WhatsApp';
+
+  @override
+  String get ltMapsFailedShort => 'Couldn\'t open the maps app';
+
+  @override
+  String get ltNoPhone => 'No phone number';
+
+  @override
+  String get ltNoCoordinates => 'No location coordinates for this delegate';
+
+  @override
+  String ltPingCheckedOut(String name) {
+    return '$name has checked out, so there is no tracking now.';
+  }
+
+  @override
+  String ltPingNoTracking(String name) {
+    return '$name hasn\'t started tracking today.';
+  }
+
+  @override
+  String ltPingNotAllowed(String name) {
+    return 'Can\'t request $name\'s location: tracking hasn\'t started today, or the delegate is outside your scope.';
+  }
+
+  @override
+  String get ltPingNotConfirmed =>
+      'The location request hasn\'t reached the server yet. It will be sent when the connection is back.';
+
+  @override
+  String get ltPingFailed => 'Couldn\'t send the location request. Try again.';
+
+  @override
+  String ltPingSent(String name) {
+    return 'Location request sent to $name\'s phone. The location updates when the phone answers.';
+  }
+
+  @override
+  String ltPingAnswered(String name) {
+    return '$name\'s location is updated.';
+  }
+
+  @override
+  String ltPingNoAnswer(String name) {
+    return '$name\'s phone didn\'t answer. The app may be closed, tracking may be off on the phone, or the app version is old. The last real update is shown.';
+  }
+
+  @override
+  String ltTrackingEnabledFor(String name) {
+    return 'Field tracking turned on for $name';
+  }
+
+  @override
+  String ltTrackingDisabledFor(String name) {
+    return 'Field tracking turned off for $name';
+  }
+
+  @override
+  String get ltToggleFailed =>
+      'Couldn\'t update the delegate\'s tracking. Please try later.';
+
+  @override
+  String get ltTrackingNotAllowed =>
+      'You aren\'t allowed to change tracking for this delegate.';
+
+  @override
+  String ltMockFlagCleared(String name) {
+    return 'Fake location mark removed from $name';
+  }
+
+  @override
+  String get ltMockFlagClearFailed => 'Couldn\'t remove the mark. Try again.';
+
+  @override
+  String get ltEnableAllTitle => 'Turn on tracking for all';
+
+  @override
+  String get ltDisableAllTitle => 'Stop tracking for all';
+
+  @override
+  String ltEnableAllConfirm(int count) {
+    return 'Turn on live field tracking for all delegates present today ($count)?';
+  }
+
+  @override
+  String ltDisableAllConfirm(int count) {
+    return 'Stop field tracking for all present delegates ($count)?';
+  }
+
+  @override
+  String get ltConfirmEnable => 'Turn on';
+
+  @override
+  String get ltConfirmDisable => 'Stop tracking';
+
+  @override
+  String ltBulkEnabled(int count) {
+    return 'Field tracking turned on for $count delegates.';
+  }
+
+  @override
+  String get ltBulkDisabled => 'Field tracking stopped for all delegates.';
+
+  @override
+  String get ltBulkFailed =>
+      'Something went wrong with the bulk action. Try again.';
+
+  @override
+  String get ltShowList => 'Show list';
+
+  @override
+  String get ltShowLiveMap => 'Show live map';
+
+  @override
+  String get ltRefreshPresent => 'Refresh present delegates';
+
+  @override
+  String get ltRefreshPresentData => 'Refresh present delegates\' data';
+
+  @override
+  String get ltEmptyNoneTitle =>
+      'No delegates checked in at the branches today';
+
+  @override
+  String get ltEmptyNoMatchTitle => 'No results match the current filters';
+
+  @override
+  String get ltEmptyNoneMessage =>
+      'When a delegate checks in at a branch, they appear here so you can turn on live tracking.';
+
+  @override
+  String get ltEmptyNoMatchMessage =>
+      'Try another name or change the selected filters.';
+
+  @override
+  String get ltSearchHint => 'Search by delegate, branch or phone...';
+
+  @override
+  String get ltFilterAllStatuses => 'All statuses';
+
+  @override
+  String get ltFilterTrackingActive => 'Tracking on';
+
+  @override
+  String get ltFilterInside => 'Inside zone';
+
+  @override
+  String get ltFilterOutside => 'Outside zone';
+
+  @override
+  String get ltFilterOfflineOrNotCheckedIn => 'Offline / not checked in';
+
+  @override
+  String ltLabelWithCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String get ltFilterByStatus => 'Filter by status';
+
+  @override
+  String get ltFilterByBranch => 'Filter by branch';
+
+  @override
+  String ltDisableAllCount(int count) {
+    return 'Stop tracking for all ($count)';
+  }
+
+  @override
+  String ltEnableAllCount(int count) {
+    return 'Turn on tracking for all ($count)';
+  }
+
+  @override
+  String get ltEmptyMapNoneTitle => 'No delegates present now';
+
+  @override
+  String get ltEmptyMapNoMatchTitle => 'No results match the current filter';
+
+  @override
+  String get ltEmptyMapNoMatchMessage =>
+      'Change the search or filter to show delegates on the map.';
+
+  @override
+  String get ltEmptyMapNoBranches =>
+      'Delegates appear on the map when they check in.';
+
+  @override
+  String get ltEmptyMapWithBranches =>
+      'The company\'s branches are on the map. Delegates appear when they check in.';
+
+  @override
+  String ltDetailedList(int count) {
+    return 'Detailed list ($count)';
+  }
+
+  @override
+  String ltInsideZoneCount(int count) {
+    return '$count inside zone';
+  }
+
+  @override
+  String ltOutsideZoneCount(int count) {
+    return '$count outside zone';
+  }
+
+  @override
+  String ltInsideShortCount(int count) {
+    return '$count inside';
+  }
+
+  @override
+  String ltOutsideShortCount(int count) {
+    return '$count outside';
+  }
+
+  @override
+  String get ltStatTracking => 'Tracking';
+
+  @override
+  String get ltStatInside => 'Inside';
+
+  @override
+  String get ltLoadErrorTitle => 'Couldn\'t load live tracking';
+
+  @override
+  String get ltLoadErrorMessage =>
+      'Something went wrong while loading delegates. Check the connection and try again.';
+
+  @override
+  String get ltMismatchLabel => 'Location mismatch';
+
+  @override
+  String get ltMismatchTooltip =>
+      'The location status sent by the delegate\'s phone doesn\'t match the server\'s check against the branch location';
+
+  @override
+  String get ltMockDetected => 'Fake location app detected!';
+
+  @override
+  String get ltMockClearHint => 'Tap to remove the mark after review';
+
+  @override
+  String get ltMockClearTitle => 'Remove the fake location mark?';
+
+  @override
+  String ltMockClearBody(String name) {
+    return 'Did you review $name\'s case? The mark goes away, and comes back if the app sees a fake location again.';
+  }
+
+  @override
+  String get ltMockClearAction => 'Remove mark';
+
+  @override
+  String ltBatteryTooltip(String level) {
+    return 'Battery level: $level';
+  }
+
+  @override
+  String get ltNotAvailable => 'Not available';
+
+  @override
+  String get ltSpeedTooltip => 'Current speed';
+
+  @override
+  String ltSpeedKm(String speed) {
+    return '$speed km';
+  }
+
+  @override
+  String get ltMotionMoving => 'Motion: moving';
+
+  @override
+  String get ltMotionStopped => 'Motion: stopped';
+
+  @override
+  String ltLastSignalTooltip(String time) {
+    return 'Last signal: $time';
+  }
+
+  @override
+  String ltTrackingStale(String time) {
+    return 'Tracking stopped • $time';
+  }
+
+  @override
+  String get ltCall => 'Phone call';
+
+  @override
+  String get ltWhatsApp => 'WhatsApp';
+
+  @override
+  String get ltCenterRoute => 'Center the route on the map';
+
+  @override
+  String get ltShowOnMap => 'Show on map';
+
+  @override
+  String get ltRefreshSignal => 'Refresh signal';
+
+  @override
+  String get ltSwipeHint => 'Swipe sideways to see all table columns';
+
+  @override
+  String get ltColDelegate => 'Delegate';
+
+  @override
+  String get ltColBranch => 'Branch';
+
+  @override
+  String get ltColAttendance => 'Attendance';
+
+  @override
+  String get ltColZone => 'Zone';
+
+  @override
+  String get ltColTracking => 'Tracking';
+
+  @override
+  String get ltColLive => 'Live readings';
+
+  @override
+  String get ltColActions => 'Actions';
+
+  @override
+  String get ltShowDelegateOnMap =>
+      'Show the delegate\'s live tracking on the map';
+
+  @override
+  String get ltUnspecified => 'Not set';
+
+  @override
+  String ltSpeedKmh(String speed) {
+    return '$speed km/h';
+  }
+
+  @override
+  String get ltCallPhone => 'Call';
+
+  @override
+  String get ltMessageWhatsApp => 'Message on WhatsApp';
+
+  @override
+  String get ltShowLiveOnMap => 'Show live tracking on the map';
+
+  @override
+  String get ltRequestLocation => 'Request a location update';
+
+  @override
+  String get ltRouteToday => 'Today\'s route';
+
+  @override
+  String ltPointsCount(int count) {
+    return '$count points';
+  }
+
+  @override
+  String ltDistanceKm(String distance) {
+    return '$distance km';
+  }
+
+  @override
+  String get ltCenterRouteAndDelegate => 'Center the route and delegate';
+
+  @override
+  String get ltCloseRoute => 'Close route';
+
+  @override
+  String get ltLiveDataRefreshed => 'Live tracking data refreshed';
+
+  @override
+  String ltDelegatesCount(int count) {
+    return 'Delegates ($count)';
+  }
+
+  @override
+  String ltPresentDelegatesCount(int count) {
+    return 'Present delegates ($count)';
+  }
+
+  @override
+  String ltMarkerBranch(String branch) {
+    return 'Branch: $branch';
+  }
+
+  @override
+  String ltMarkerRadius(int meters) {
+    return 'Safe radius: $meters m';
+  }
+
+  @override
+  String get ltMarkerStart => 'Starting point';
+
+  @override
+  String ltMarkerOutside(int meters) {
+    return 'Outside the zone by $meters m';
+  }
+
+  @override
+  String get ltMarkerOffline => 'Offline / not checked in';
+
+  @override
+  String ltMarkerInside(int meters) {
+    return 'Inside the zone ($meters m)';
+  }
+
+  @override
+  String get ltCenterLocal => 'Center the local area';
+
+  @override
+  String get ltRefreshNow => 'Refresh now';
+
+  @override
+  String get ltPresentDelegates => 'Present delegates';
+
+  @override
+  String ltCheckedInToday(int count) {
+    return '$count delegates checked in today';
+  }
+
+  @override
+  String get ltPanelSearchHint => 'Search by name or branch...';
+
+  @override
+  String ltAllCount(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String ltInsideCountShort(int count) {
+    return 'Inside ($count)';
+  }
+
+  @override
+  String ltOutsideCountShort(int count) {
+    return 'Outside ($count)';
+  }
+
+  @override
+  String ltOfflineCount(int count) {
+    return 'Offline ($count)';
+  }
+
+  @override
+  String get ltNoCheckInsYet => 'No delegate has checked in today yet';
+
+  @override
+  String get ltNoSearchResults => 'No results match the search';
+
+  @override
+  String get ltRefreshList => 'Refresh list';
+
+  @override
+  String ltOutsideZoneMeters(int meters) {
+    return 'Outside zone ($meters m)';
+  }
+
+  @override
+  String ltInsideZoneMeters(int meters) {
+    return 'Inside zone ($meters m)';
+  }
+
+  @override
+  String ltCallDelegate(String phone) {
+    return 'Call the delegate ($phone)';
+  }
+
+  @override
+  String get ltLocateOnMap => 'Locate on the map';
+
+  @override
+  String get ltColorGuide => 'Color guide';
+
+  @override
+  String get sppDeleteTitle => 'Delete photo permission?';
+
+  @override
+  String sppDeleteBody(String company) {
+    return 'Delete the photo permission for \"$company\" for good?\n\nThis permission and every field photo uploaded under it will be deleted permanently. This can\'t be undone.';
+  }
+
+  @override
+  String get sppDeleteForever => 'Delete permanently';
+
+  @override
+  String get sppMonthlyArchiveTooltip => 'Company\'s monthly photo archive';
+
+  @override
+  String get sppHeaderTitle => 'Display photos and reports';
+
+  @override
+  String get sppHeaderSubtitle =>
+      'Document field displays and follow delegates\' reports';
+
+  @override
+  String get sppTakePhoto => 'Take photo';
+
+  @override
+  String get sppMonthlyArchive => 'Monthly archive';
+
+  @override
+  String sppFilterAll(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String sppFilterActive(int count) {
+    return 'Active ($count)';
+  }
+
+  @override
+  String sppFilterPending(int count) {
+    return 'Pending ($count)';
+  }
+
+  @override
+  String sppFilterExpired(int count) {
+    return 'Expired ($count)';
+  }
+
+  @override
+  String get sppPullToLoad => 'Tap refresh to load the data.';
+
+  @override
+  String get sppRequestPermission => 'Request photo permission';
+
+  @override
+  String get sppNoMatch => 'No permissions match this filter';
+
+  @override
+  String get sppEmptyTitle => 'No photo permissions yet';
+
+  @override
+  String get sppEmptyMessage =>
+      'Tap the button below to request a new permission for your company.';
+
+  @override
+  String get sppStatusApproved => 'Approved';
+
+  @override
+  String get sppStatusRejected => 'Rejected';
+
+  @override
+  String get sppStatusPending => 'Pending';
+
+  @override
+  String get sppEnabled => 'On';
+
+  @override
+  String get sppDisabled => 'Off';
+
+  @override
+  String sppAllowedPeriod(int days) {
+    return 'Allowed period ($days days):';
+  }
+
+  @override
+  String sppDateRange(String start, String end) {
+    return 'From: $start  -  To: $end';
+  }
+
+  @override
+  String sppDepartment(String department) {
+    return 'Section: $department';
+  }
+
+  @override
+  String get sppDeleteTooltip => 'Delete permission permanently';
+
+  @override
+  String get sppActions => 'Permission actions:';
+
+  @override
+  String get sppViewPhotos => 'View photos';
+
+  @override
+  String get sppAlreadyActive =>
+      'This company already has an active or pending photo permission. You can\'t send a new request until the current one ends.';
+
+  @override
+  String sppApprovedBranches(int count) {
+    return 'Approved branches ($count)';
+  }
+
+  @override
+  String get sppNoApprovedBranches => 'No approved branches';
+
+  @override
+  String get sppShowLess => 'Show less';
+
+  @override
+  String get sppShowMore => 'Show more';
+
+  @override
+  String get listSeparator => ', ';
 }

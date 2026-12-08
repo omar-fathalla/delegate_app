@@ -7582,4 +7582,668 @@ class AppLocalizationsAr extends AppLocalizations {
   String payrollHourlyRate(String rate, String currency) {
     return '$rate $currency/س';
   }
+
+  @override
+  String get ltJustNow => 'الآن';
+
+  @override
+  String ltMinutesAgo(int minutes) {
+    return 'منذ $minutes د';
+  }
+
+  @override
+  String get ltTimeAm => 'ص';
+
+  @override
+  String get ltTimePm => 'م';
+
+  @override
+  String get ltStatusSuspended => 'موقوف';
+
+  @override
+  String get ltStatusForgotSignature => 'نسيان توقيع';
+
+  @override
+  String get ltStatusCheckedOut => 'منصرف';
+
+  @override
+  String get ltStatusOffline => 'غير متصل';
+
+  @override
+  String ltStatusGrace(int seconds) {
+    return 'سماح ($secondsث)';
+  }
+
+  @override
+  String ltStatusOutsideBy(int meters) {
+    return 'خارج (+$metersم)';
+  }
+
+  @override
+  String ltStatusInsideAt(int meters) {
+    return 'داخل ($metersم)';
+  }
+
+  @override
+  String get ltPresent => 'حاضر';
+
+  @override
+  String get ltAvatarFallback => 'م';
+
+  @override
+  String get ltTrackingOn => 'تتبع نشط';
+
+  @override
+  String get ltStopped => 'متوقف';
+
+  @override
+  String get ltMoving => 'متحرك';
+
+  @override
+  String get ltCallFailed => 'تعذر بدء المكالمة الهاتفية.';
+
+  @override
+  String get ltWhatsAppFailed => 'تعذر فتح تطبيق واتساب.';
+
+  @override
+  String get ltMapsFailed => 'تعذر فتح تطبيق الخرائط.';
+
+  @override
+  String get ltCallFailedShort => 'تعذر بدء المكالمة الهاتفية';
+
+  @override
+  String get ltWhatsAppFailedShort => 'تعذر فتح تطبيق واتساب';
+
+  @override
+  String get ltMapsFailedShort => 'تعذر فتح تطبيق الخرائط';
+
+  @override
+  String get ltNoPhone => 'رقم الهاتف غير متوفر';
+
+  @override
+  String get ltNoCoordinates => 'إحداثيات الموقع غير متوفرة لهذا المندوب';
+
+  @override
+  String ltPingCheckedOut(String name) {
+    return 'المندوب $name سجّل انصرافه، ولا يوجد تتبع حالياً.';
+  }
+
+  @override
+  String ltPingNoTracking(String name) {
+    return 'المندوب $name لم يبدأ التتبع اليوم.';
+  }
+
+  @override
+  String ltPingNotAllowed(String name) {
+    return 'لا يمكن طلب موقع $name: لم يبدأ التتبع اليوم، أو المندوب خارج نطاق صلاحياتك.';
+  }
+
+  @override
+  String get ltPingNotConfirmed =>
+      'طلب الموقع لم يصل للخادم بعد، وسيُرسل تلقائياً عند عودة الاتصال.';
+
+  @override
+  String get ltPingFailed => 'تعذّر إرسال طلب الموقع. حاول مرة أخرى.';
+
+  @override
+  String ltPingSent(String name) {
+    return 'تم إرسال طلب الموقع إلى هاتف $name، وسيتحدث موقعه عندما يرد الهاتف.';
+  }
+
+  @override
+  String ltPingAnswered(String name) {
+    return 'تم تحديث موقع $name.';
+  }
+
+  @override
+  String ltPingNoAnswer(String name) {
+    return 'لم يرد هاتف $name. قد يكون التطبيق مغلقاً، أو التتبع متوقفاً على هاتفه، أو نسخة التطبيق عنده قديمة. ويظهر آخر تحديث حقيقي له.';
+  }
+
+  @override
+  String ltTrackingEnabledFor(String name) {
+    return 'تم تفعيل التتبع الميداني للمندوب $name';
+  }
+
+  @override
+  String ltTrackingDisabledFor(String name) {
+    return 'تم إيقاف التتبع الميداني للمندوب $name';
+  }
+
+  @override
+  String get ltToggleFailed =>
+      'فشل تحديث حالة التتبع للمندوب. يرجى المحاولة لاحقاً.';
+
+  @override
+  String get ltTrackingNotAllowed =>
+      'غير مسموح لك بتغيير حالة التتبع لهذا المندوب.';
+
+  @override
+  String ltMockFlagCleared(String name) {
+    return 'اتشالت علامة الموقع الوهمي من $name';
+  }
+
+  @override
+  String get ltMockFlagClearFailed => 'ماقدرناش نشيل العلامة. جرّب تاني.';
+
+  @override
+  String get ltEnableAllTitle => 'تفعيل التتبع للجميع';
+
+  @override
+  String get ltDisableAllTitle => 'إيقاف التتبع للجميع';
+
+  @override
+  String ltEnableAllConfirm(int count) {
+    return 'هل ترغب في تفعيل التتبع الميداني الحي لجميع المناديب الحاضرين اليوم ($count مندوب)؟';
+  }
+
+  @override
+  String ltDisableAllConfirm(int count) {
+    return 'هل ترغب في إيقاف التتبع الميداني لجميع المناديب الحاضرين ($count مندوب)؟';
+  }
+
+  @override
+  String get ltConfirmEnable => 'تأكيد التفعيل';
+
+  @override
+  String get ltConfirmDisable => 'تأكيد الإيقاف';
+
+  @override
+  String ltBulkEnabled(int count) {
+    return 'تم تفعيل التتبع الميداني لـ $count مندوب بنجاح.';
+  }
+
+  @override
+  String get ltBulkDisabled => 'تم إيقاف التتبع الميداني لجميع المناديب بنجاح.';
+
+  @override
+  String get ltBulkFailed =>
+      'حدث خطأ أثناء تنفيذ الإجراء الجماعي. حاول مرة أخرى.';
+
+  @override
+  String get ltShowList => 'عرض القائمة';
+
+  @override
+  String get ltShowLiveMap => 'عرض الخريطة الحية';
+
+  @override
+  String get ltRefreshPresent => 'تحديث الحاضرين';
+
+  @override
+  String get ltRefreshPresentData => 'تحديث بيانات الحاضرين';
+
+  @override
+  String get ltEmptyNoneTitle => 'لا يوجد مناديب مسجلين حضور في الفروع اليوم';
+
+  @override
+  String get ltEmptyNoMatchTitle =>
+      'لا توجد نتائج مطابقة لخيارات الفلترة الحالية';
+
+  @override
+  String get ltEmptyNoneMessage =>
+      'عند تسجيل أي مندوب لحضوره في الفرع، سيظهر تلقائياً هنا لتتمكن من تفعيل التتبع المباشر.';
+
+  @override
+  String get ltEmptyNoMatchMessage =>
+      'جرّب البحث باسم آخر أو تغيير خيارات الفلترة المحددة.';
+
+  @override
+  String get ltSearchHint => 'بحث باسم المندوب أو الفرع أو الهاتف...';
+
+  @override
+  String get ltFilterAllStatuses => 'جميع الحالات';
+
+  @override
+  String get ltFilterTrackingActive => 'التتبع مفعّل';
+
+  @override
+  String get ltFilterInside => 'داخل النطاق';
+
+  @override
+  String get ltFilterOutside => 'خارج النطاق';
+
+  @override
+  String get ltFilterOfflineOrNotCheckedIn => 'غير متصل / لم يسجل';
+
+  @override
+  String ltLabelWithCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String get ltFilterByStatus => 'فلترة حسب الحالة';
+
+  @override
+  String get ltFilterByBranch => 'فلترة حسب الفرع';
+
+  @override
+  String ltDisableAllCount(int count) {
+    return 'إيقاف التتبع للجميع ($count)';
+  }
+
+  @override
+  String ltEnableAllCount(int count) {
+    return 'تفعيل التتبع للجميع ($count)';
+  }
+
+  @override
+  String get ltEmptyMapNoneTitle => 'لا يوجد مناديب حاضرون الآن';
+
+  @override
+  String get ltEmptyMapNoMatchTitle => 'لا توجد نتائج مطابقة للفلترة الحالية';
+
+  @override
+  String get ltEmptyMapNoMatchMessage =>
+      'غيّر البحث أو الفلترة لعرض المناديب على الخريطة.';
+
+  @override
+  String get ltEmptyMapNoBranches =>
+      'سيظهر المناديب على الخريطة عند تسجيل حضورهم.';
+
+  @override
+  String get ltEmptyMapWithBranches =>
+      'تظهر فروع الشركة على الخريطة، وسيظهر المناديب عند تسجيل حضورهم.';
+
+  @override
+  String ltDetailedList(int count) {
+    return 'قائمة تفصيلية ($count)';
+  }
+
+  @override
+  String ltInsideZoneCount(int count) {
+    return '$count داخل النطاق';
+  }
+
+  @override
+  String ltOutsideZoneCount(int count) {
+    return '$count خارج النطاق';
+  }
+
+  @override
+  String ltInsideShortCount(int count) {
+    return '$count داخل';
+  }
+
+  @override
+  String ltOutsideShortCount(int count) {
+    return '$count خارج';
+  }
+
+  @override
+  String get ltStatTracking => 'التتبع';
+
+  @override
+  String get ltStatInside => 'داخل';
+
+  @override
+  String get ltLoadErrorTitle => 'تعذّر تحميل التتبع المباشر';
+
+  @override
+  String get ltLoadErrorMessage =>
+      'حدث خطأ أثناء جلب بيانات المناديب. تأكد من الاتصال ثم أعد المحاولة.';
+
+  @override
+  String get ltMismatchLabel => 'موقع غير مطابق';
+
+  @override
+  String get ltMismatchTooltip =>
+      'حالة الموقع المرسلة من جهاز المندوب لا تطابق حساب الخادم من موقع الفرع';
+
+  @override
+  String get ltMockDetected => 'تم رصد استخدام تطبيق موقع وهمي!';
+
+  @override
+  String get ltMockClearHint => 'دوس عشان تشيل العلامة بعد المراجعة';
+
+  @override
+  String get ltMockClearTitle => 'تشيل علامة الموقع الوهمي؟';
+
+  @override
+  String ltMockClearBody(String name) {
+    return 'راجعت موقف $name؟ العلامة هتختفي، وهترجع تاني لو التطبيق شاف موقع وهمي.';
+  }
+
+  @override
+  String get ltMockClearAction => 'شيل العلامة';
+
+  @override
+  String ltBatteryTooltip(String level) {
+    return 'نسبة شحن البطارية: $level';
+  }
+
+  @override
+  String get ltNotAvailable => 'غير متوفر';
+
+  @override
+  String get ltSpeedTooltip => 'سرعة التحرك الحالية';
+
+  @override
+  String ltSpeedKm(String speed) {
+    return '$speed كم';
+  }
+
+  @override
+  String get ltMotionMoving => 'حالة الحركة: متحرك';
+
+  @override
+  String get ltMotionStopped => 'حالة الحركة: متوقف';
+
+  @override
+  String ltLastSignalTooltip(String time) {
+    return 'توقيت آخر إشارة: $time';
+  }
+
+  @override
+  String ltTrackingStale(String time) {
+    return 'التتبع واقف • $time';
+  }
+
+  @override
+  String get ltCall => 'اتصال هاتفي';
+
+  @override
+  String get ltWhatsApp => 'واتساب';
+
+  @override
+  String get ltCenterRoute => 'توسيط المسار على الخريطة';
+
+  @override
+  String get ltShowOnMap => 'عرض على الخريطة';
+
+  @override
+  String get ltRefreshSignal => 'تحديث الإشارة';
+
+  @override
+  String get ltSwipeHint => 'اسحب أفقياً لعرض كافة بيانات الجدول';
+
+  @override
+  String get ltColDelegate => 'المندوب';
+
+  @override
+  String get ltColBranch => 'الفرع';
+
+  @override
+  String get ltColAttendance => 'الحضور';
+
+  @override
+  String get ltColZone => 'نطاق التواجد';
+
+  @override
+  String get ltColTracking => 'حالة التتبع';
+
+  @override
+  String get ltColLive => 'القياسات الحية';
+
+  @override
+  String get ltColActions => 'إجراءات';
+
+  @override
+  String get ltShowDelegateOnMap => 'عرض التتبع المباشر للمندوب على الخريطة';
+
+  @override
+  String get ltUnspecified => 'غير محدد';
+
+  @override
+  String ltSpeedKmh(String speed) {
+    return '$speed كم/س';
+  }
+
+  @override
+  String get ltCallPhone => 'اتصال هاتفياً';
+
+  @override
+  String get ltMessageWhatsApp => 'مراسلة عبر واتساب';
+
+  @override
+  String get ltShowLiveOnMap => 'عرض التتبع المباشر على الخريطة';
+
+  @override
+  String get ltRequestLocation => 'طلب تحديث الموقع';
+
+  @override
+  String get ltRouteToday => 'مسار اليوم';
+
+  @override
+  String ltPointsCount(int count) {
+    return '$count نقطة';
+  }
+
+  @override
+  String ltDistanceKm(String distance) {
+    return '$distance كم';
+  }
+
+  @override
+  String get ltCenterRouteAndDelegate => 'توسيط نطاق المسار والمندوب';
+
+  @override
+  String get ltCloseRoute => 'إغلاق المسار';
+
+  @override
+  String get ltLiveDataRefreshed => 'تم تحديث بيانات التتبع الحية';
+
+  @override
+  String ltDelegatesCount(int count) {
+    return 'المناديب ($count)';
+  }
+
+  @override
+  String ltPresentDelegatesCount(int count) {
+    return 'المناديب الحاضرين ($count)';
+  }
+
+  @override
+  String ltMarkerBranch(String branch) {
+    return 'فرع: $branch';
+  }
+
+  @override
+  String ltMarkerRadius(int meters) {
+    return 'نطاق الأمان: $meters متر';
+  }
+
+  @override
+  String get ltMarkerStart => 'نقطة الانطلاق (البداية)';
+
+  @override
+  String ltMarkerOutside(int meters) {
+    return 'خارج النطاق بـ $meters متر';
+  }
+
+  @override
+  String get ltMarkerOffline => 'غير متصل بالشبكة / لم يسجل';
+
+  @override
+  String ltMarkerInside(int meters) {
+    return 'داخل النطاق ($metersم)';
+  }
+
+  @override
+  String get ltCenterLocal => 'توسيط النطاق المحلي (المحافظة/المندوب)';
+
+  @override
+  String get ltRefreshNow => 'تحديث فوري';
+
+  @override
+  String get ltPresentDelegates => 'المناديب الحاضرين';
+
+  @override
+  String ltCheckedInToday(int count) {
+    return '$count مندوب مسجل حضور اليوم';
+  }
+
+  @override
+  String get ltPanelSearchHint => 'بحث بالاسم أو الفرع...';
+
+  @override
+  String ltAllCount(int count) {
+    return 'الكل ($count)';
+  }
+
+  @override
+  String ltInsideCountShort(int count) {
+    return 'داخل ($count)';
+  }
+
+  @override
+  String ltOutsideCountShort(int count) {
+    return 'خارج ($count)';
+  }
+
+  @override
+  String ltOfflineCount(int count) {
+    return 'غير متصل ($count)';
+  }
+
+  @override
+  String get ltNoCheckInsYet => 'لم يتم تسجيل حضور أي مندوب اليوم بعد';
+
+  @override
+  String get ltNoSearchResults => 'لا توجد نتائج مطابقة للبحث';
+
+  @override
+  String get ltRefreshList => 'تحديث القائمة';
+
+  @override
+  String ltOutsideZoneMeters(int meters) {
+    return 'خارج النطاق ($metersم)';
+  }
+
+  @override
+  String ltInsideZoneMeters(int meters) {
+    return 'داخل النطاق ($metersم)';
+  }
+
+  @override
+  String ltCallDelegate(String phone) {
+    return 'اتصال هاتفي بالمندوب ($phone)';
+  }
+
+  @override
+  String get ltLocateOnMap => 'تحديد الموقع على الخريطة';
+
+  @override
+  String get ltColorGuide => 'دليل الألوان';
+
+  @override
+  String get sppDeleteTitle => 'تأكيد حذف إذن التصوير';
+
+  @override
+  String sppDeleteBody(String company) {
+    return 'هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة \"$company\" نهائياً؟\n\nسيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.';
+  }
+
+  @override
+  String get sppDeleteForever => 'حذف نهائي';
+
+  @override
+  String get sppMonthlyArchiveTooltip => 'الأرشيف الشهري لصور الشركة';
+
+  @override
+  String get sppHeaderTitle => 'منظومة تصوير العروض والتقارير';
+
+  @override
+  String get sppHeaderSubtitle =>
+      'توثيق العروض الميدانية للمشرف ومتابعة تقارير المناديب';
+
+  @override
+  String get sppTakePhoto => 'التقاط صورة';
+
+  @override
+  String get sppMonthlyArchive => 'الأرشيف الشهري';
+
+  @override
+  String sppFilterAll(int count) {
+    return 'الكل ($count)';
+  }
+
+  @override
+  String sppFilterActive(int count) {
+    return 'النشطة ($count)';
+  }
+
+  @override
+  String sppFilterPending(int count) {
+    return 'المعلقة ($count)';
+  }
+
+  @override
+  String sppFilterExpired(int count) {
+    return 'المنتهية ($count)';
+  }
+
+  @override
+  String get sppPullToLoad => 'اضغط على تحديث لجلب البيانات.';
+
+  @override
+  String get sppRequestPermission => 'طلب إذن تصوير';
+
+  @override
+  String get sppNoMatch => 'لا توجد أذونات تطابق هذا الفلتر';
+
+  @override
+  String get sppEmptyTitle => 'لا توجد أذونات تصوير مسجلة';
+
+  @override
+  String get sppEmptyMessage => 'اضغط على الزر بالأسفل لطلب إذن جديد لشركتك.';
+
+  @override
+  String get sppStatusApproved => 'مقبول';
+
+  @override
+  String get sppStatusRejected => 'مرفوض';
+
+  @override
+  String get sppStatusPending => 'معلق';
+
+  @override
+  String get sppEnabled => 'مفعّل';
+
+  @override
+  String get sppDisabled => 'معطّل';
+
+  @override
+  String sppAllowedPeriod(int days) {
+    return 'الفترة المصرحة ($days يوم):';
+  }
+
+  @override
+  String sppDateRange(String start, String end) {
+    return 'من: $start  -  إلى: $end';
+  }
+
+  @override
+  String sppDepartment(String department) {
+    return 'القسم: $department';
+  }
+
+  @override
+  String get sppDeleteTooltip => 'حذف الإذن نهائياً';
+
+  @override
+  String get sppActions => 'إجراءات الإذن:';
+
+  @override
+  String get sppViewPhotos => 'عرض الصور';
+
+  @override
+  String get sppAlreadyActive =>
+      'يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.';
+
+  @override
+  String sppApprovedBranches(int count) {
+    return 'الفروع المعتمدة ($count)';
+  }
+
+  @override
+  String get sppNoApprovedBranches => 'لا توجد فروع معتمدة';
+
+  @override
+  String get sppShowLess => 'عرض أقل';
+
+  @override
+  String get sppShowMore => 'عرض المزيد';
+
+  @override
+  String get listSeparator => '، ';
 }

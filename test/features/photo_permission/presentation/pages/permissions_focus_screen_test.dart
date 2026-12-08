@@ -231,7 +231,12 @@ void main() {
   });
 
   group('supervisor list (company admin)', () {
-    Future<void> pumpSupervisor(WidgetTester t, String? focus) async {
+    Future<void> pumpSupervisor(
+      WidgetTester t,
+      String? focus, {
+      Locale locale = const Locale('ar'),
+      UserRole role = UserRole.admin,
+    }) async {
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 3;
       addTearDown(t.view.reset);
@@ -249,7 +254,7 @@ void main() {
       await t.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme(),
-          locale: const Locale('ar'),
+          locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: appLocalizationsDelegates,
           home: MultiBlocProvider(
@@ -258,7 +263,7 @@ void main() {
               BlocProvider<BranchBloc>.value(value: branches),
             ],
             child: SupervisorPermissionsScreen(
-              supervisorDelegate: _viewer(UserRole.admin),
+              supervisorDelegate: _viewer(role),
               focusPermissionId: focus,
             ),
           ),
@@ -316,6 +321,37 @@ void main() {
         expect(DelegateCameraCaptureScreen.topSnapshot(), isNull);
       },
     );
+
+    // TAS-730: the supervisor list follows the app language; only the
+    // fake data (company and branch names) is left as typed.
+    testWidgets('English: no Arabic letter on the supervisor list', (t) async {
+      await pumpSupervisor(
+        t,
+        null,
+        locale: const Locale('en'),
+        role: UserRole.superAdmin,
+      );
+      expect(find.text('Photo permissions'), findsOneWidget);
+      expect(find.text('All (2)'), findsOneWidget);
+      expect(find.text('Approved'), findsOneWidget);
+      expect(find.text('Approved branches (1)'), findsWidgets);
+      final arabic = RegExp('[\u0600-\u06FF]');
+      final texts = [
+        for (final r in t.widgetList<RichText>(find.byType(RichText)))
+          r.text.toPlainText(),
+        for (final tip in t.widgetList<Tooltip>(find.byType(Tooltip)))
+          ?tip.message,
+      ].where(arabic.hasMatch).toList();
+      expect(texts, isEmpty, reason: 'Arabic left in English: $texts');
+
+      // The delete confirm (super admin only).
+      await t.tap(find.byTooltip('Delete permission permanently').first);
+      await t.pumpAndSettle();
+      expect(find.text('Delete photo permission?'), findsOneWidget);
+      expect(find.text('Delete permanently'), findsOneWidget);
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+    });
 
     testWidgets('without a focus the order is unchanged', (t) async {
       await pumpSupervisor(t, null);

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:intl/intl.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../config/theme/app_motion.dart';
@@ -66,50 +67,54 @@ class DelegateTrackingTable extends StatelessWidget {
     return const Color(0xFFD32F2F); // 🔴 Red
   }
 
-  String _formatLastUpdated(DateTime? time) {
-    if (time == null) return 'غير متصل';
+  String _formatLastUpdated(BuildContext context, DateTime? time) {
+    final l10n = AppLocalizations.of(context)!;
+    if (time == null) return l10n.ltStatusOffline;
     final now = DateTime.now();
     final diff = now.difference(time);
     if (diff.inSeconds < 45) {
-      return 'الآن';
+      return l10n.ltJustNow;
     } else if (diff.inMinutes < 60) {
-      return 'منذ ${diff.inMinutes} د';
+      return l10n.ltMinutesAgo(diff.inMinutes);
     } else {
-      return DateFormat('hh:mm a', 'ar').format(time);
+      return DateFormat(
+        'hh:mm a',
+        Localizations.localeOf(context).languageCode,
+      ).format(time);
     }
   }
 
   Future<void> _makeCall(BuildContext context, String phone) async {
     final clean = _cleanPhoneNumber(phone);
     if (clean.isEmpty) {
-      AppSnackBar.showError(context, 'رقم الهاتف غير متوفر');
+      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltNoPhone);
       return;
     }
     final uri = Uri.parse('tel:$clean');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (context.mounted) {
-      AppSnackBar.showError(context, 'تعذر بدء المكالمة الهاتفية');
+      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltCallFailedShort);
     }
   }
 
   Future<void> _openWhatsApp(BuildContext context, String phone) async {
     var clean = _cleanPhoneNumber(phone).replaceAll('+', '');
     if (clean.isEmpty) {
-      AppSnackBar.showError(context, 'رقم الهاتف غير متوفر');
+      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltNoPhone);
       return;
     }
     final uri = Uri.parse('https://wa.me/$clean');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      AppSnackBar.showError(context, 'تعذر فتح تطبيق واتساب');
+      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltWhatsAppFailedShort);
     }
   }
 
   Future<void> _openMap(BuildContext context, double lat, double lng) async {
     if (lat == 0.0 && lng == 0.0) {
-      AppSnackBar.showError(context, 'إحداثيات الموقع غير متوفرة لهذا المندوب');
+      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltNoCoordinates);
       return;
     }
     final uri =
@@ -117,7 +122,7 @@ class DelegateTrackingTable extends StatelessWidget {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      AppSnackBar.showError(context, 'تعذر فتح تطبيق الخرائط');
+      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltMapsFailedShort);
     }
   }
 
@@ -148,6 +153,7 @@ class DelegateTrackingTable extends StatelessWidget {
             children: [
               // Header Row
               _buildHeaderRow(
+                l10n: AppLocalizations.of(context)!,
                 colorScheme: colorScheme,
                 isNarrow: isNarrow,
               ),
@@ -177,7 +183,7 @@ class DelegateTrackingTable extends StatelessWidget {
                       ? () => onSelectDelegate!(session)
                       : null,
                   onRefreshPing: () => onRefreshPing(session),
-                  formatLastUpdated: _formatLastUpdated,
+                  formatLastUpdated: (time) => _formatLastUpdated(context, time),
                   getBatteryColor: _getBatteryColor,
                 );
               }),
@@ -202,12 +208,16 @@ class DelegateTrackingTable extends StatelessWidget {
                       color: colorScheme.primary,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      'اسحب أفقياً لعرض كافة بيانات الجدول',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurfaceVariant,
+                    Flexible(
+                      child: Text(
+                        AppLocalizations.of(context)!.ltSwipeHint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
@@ -228,6 +238,7 @@ class DelegateTrackingTable extends StatelessWidget {
   }
 
   Widget _buildHeaderRow({
+    required AppLocalizations l10n,
     required ColorScheme colorScheme,
     required bool isNarrow,
   }) {
@@ -257,7 +268,7 @@ class DelegateTrackingTable extends StatelessWidget {
             isNarrow: isNarrow,
             child: _headerTitle(
               icon: Icons.person_outline_rounded,
-              title: 'المندوب',
+              title: l10n.ltColDelegate,
               colorScheme: colorScheme,
             ),
           ),
@@ -267,7 +278,7 @@ class DelegateTrackingTable extends StatelessWidget {
             isNarrow: isNarrow,
             child: _headerTitle(
               icon: Icons.storefront_rounded,
-              title: 'الفرع',
+              title: l10n.ltColBranch,
               colorScheme: colorScheme,
             ),
           ),
@@ -277,7 +288,7 @@ class DelegateTrackingTable extends StatelessWidget {
             isNarrow: isNarrow,
             child: _headerTitle(
               icon: Icons.access_time_rounded,
-              title: 'الحضور',
+              title: l10n.ltColAttendance,
               colorScheme: colorScheme,
             ),
           ),
@@ -287,7 +298,7 @@ class DelegateTrackingTable extends StatelessWidget {
             isNarrow: isNarrow,
             child: _headerTitle(
               icon: Icons.radar_rounded,
-              title: 'نطاق التواجد',
+              title: l10n.ltColZone,
               colorScheme: colorScheme,
             ),
           ),
@@ -297,7 +308,7 @@ class DelegateTrackingTable extends StatelessWidget {
             isNarrow: isNarrow,
             child: _headerTitle(
               icon: Icons.toggle_on_rounded,
-              title: 'حالة التتبع',
+              title: l10n.ltColTracking,
               colorScheme: colorScheme,
             ),
           ),
@@ -307,7 +318,7 @@ class DelegateTrackingTable extends StatelessWidget {
             isNarrow: isNarrow,
             child: _headerTitle(
               icon: Icons.speed_rounded,
-              title: 'القياسات الحية',
+              title: l10n.ltColLive,
               colorScheme: colorScheme,
             ),
           ),
@@ -317,7 +328,7 @@ class DelegateTrackingTable extends StatelessWidget {
             isNarrow: isNarrow,
             child: _headerTitle(
               icon: Icons.handyman_rounded,
-              title: 'إجراءات',
+              title: l10n.ltColActions,
               colorScheme: colorScheme,
             ),
           ),
@@ -422,16 +433,18 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
   Widget build(BuildContext context) {
     final session = widget.session;
     final colorScheme = widget.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final geofenceStatus =
-        TrackingGeofenceStatus.resolve(session, colorScheme);
+        TrackingGeofenceStatus.resolve(session, colorScheme, l10n);
     final statusColor = geofenceStatus.color;
     final statusBgColor = geofenceStatus.backgroundColor;
     final statusTitle = geofenceStatus.title;
     final statusIcon = geofenceStatus.icon;
 
     final checkInStr = session.checkInTime != null
-        ? DateFormat('hh:mm a', 'ar').format(session.checkInTime!)
-        : 'حاضر';
+        ? DateFormat('hh:mm a', Localizations.localeOf(context).languageCode)
+            .format(session.checkInTime!)
+        : l10n.ltPresent;
 
     final rowBgColor = _isHovered
         ? colorScheme.primary.withValues(alpha: 0.05)
@@ -494,7 +507,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
               flex: DelegateTrackingTable._flexDelegate,
               isNarrow: widget.isNarrow,
               child: Tooltip(
-                message: 'عرض التتبع المباشر للمندوب على الخريطة',
+                message: l10n.ltShowDelegateOnMap,
                 child: InkWell(
                   onTap: widget.onSelectDelegate ?? widget.onOpenMap,
                   borderRadius: BorderRadius.circular(10),
@@ -510,7 +523,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                           imageUrl: session.avatarUrl,
                           fallbackText: session.delegateName.isNotEmpty
                               ? session.delegateName
-                              : 'م',
+                              : l10n.ltAvatarFallback,
                           radius: 17,
                           backgroundColor: colorScheme.primaryContainer,
                           foregroundColor: colorScheme.onPrimaryContainer,
@@ -570,7 +583,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                     child: Text(
                       session.branchName.isNotEmpty
                           ? BranchDisplayCache.instance.displayName(session.branchName)
-                          : 'غير محدد',
+                          : l10n.ltUnspecified,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -713,7 +726,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          session.isTrackingEnabled ? 'تتبع نشط' : 'متوقف',
+                          session.isTrackingEnabled ? l10n.ltTrackingOn : l10n.ltStopped,
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.bold,
@@ -772,7 +785,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                       ),
                       const SizedBox(width: 2),
                       Text(
-                        isMoving ? '${speed.toInt()} كم/س' : 'متوقف',
+                        isMoving ? l10n.ltSpeedKmh('${speed.toInt()}') : l10n.ltStopped,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
@@ -822,7 +835,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                     _buildMiniAction(
                       icon: Icons.phone_rounded,
                       color: const Color(0xFF2E7D32),
-                      tooltip: 'اتصال هاتفياً',
+                      tooltip: l10n.ltCallPhone,
                       onTap: widget.onMakeCall,
                     ),
                     const SizedBox(width: 4),
@@ -830,7 +843,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                     _buildMiniAction(
                       icon: Icons.chat_bubble_rounded,
                       color: const Color(0xFF00897B),
-                      tooltip: 'مراسلة عبر واتساب',
+                      tooltip: l10n.ltMessageWhatsApp,
                       onTap: widget.onOpenWhatsApp,
                     ),
                     const SizedBox(width: 4),
@@ -838,7 +851,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                     _buildMiniAction(
                       icon: Icons.map_rounded,
                       color: colorScheme.primary,
-                      tooltip: 'عرض التتبع المباشر على الخريطة',
+                      tooltip: l10n.ltShowLiveOnMap,
                       onTap: widget.onSelectDelegate ?? widget.onOpenMap,
                     ),
                     const SizedBox(width: 4),
@@ -846,7 +859,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                     _buildMiniAction(
                       icon: Icons.refresh_rounded,
                       color: colorScheme.primary,
-                      tooltip: 'طلب تحديث الموقع',
+                      tooltip: l10n.ltRequestLocation,
                       onTap: widget.onRefreshPing,
                     ),
                   ],

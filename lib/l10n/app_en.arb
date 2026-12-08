@@ -5858,5 +5858,1006 @@
         "type": "String"
       }
     }
+  },
+  "ltJustNow": "Just now",
+  "@ltJustNow": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMinutesAgo": "{minutes} min ago",
+  "@ltMinutesAgo": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "ltTimeAm": "AM",
+  "@ltTimeAm": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltTimePm": "PM",
+  "@ltTimePm": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltStatusSuspended": "Suspended",
+  "@ltStatusSuspended": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltStatusForgotSignature": "Missed sign-out",
+  "@ltStatusForgotSignature": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltStatusCheckedOut": "Checked out",
+  "@ltStatusCheckedOut": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltStatusOffline": "Offline",
+  "@ltStatusOffline": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltStatusGrace": "Grace ({seconds}s)",
+  "@ltStatusGrace": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "ltStatusOutsideBy": "Outside (+{meters} m)",
+  "@ltStatusOutsideBy": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "ltStatusInsideAt": "Inside ({meters} m)",
+  "@ltStatusInsideAt": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "ltPresent": "Present",
+  "@ltPresent": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltAvatarFallback": "D",
+  "@ltAvatarFallback": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltTrackingOn": "Tracking on",
+  "@ltTrackingOn": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltStopped": "Stopped",
+  "@ltStopped": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMoving": "Moving",
+  "@ltMoving": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltCallFailed": "Couldn't start the phone call.",
+  "@ltCallFailed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltWhatsAppFailed": "Couldn't open WhatsApp.",
+  "@ltWhatsAppFailed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMapsFailed": "Couldn't open the maps app.",
+  "@ltMapsFailed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltCallFailedShort": "Couldn't start the phone call",
+  "@ltCallFailedShort": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltWhatsAppFailedShort": "Couldn't open WhatsApp",
+  "@ltWhatsAppFailedShort": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMapsFailedShort": "Couldn't open the maps app",
+  "@ltMapsFailedShort": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltNoPhone": "No phone number",
+  "@ltNoPhone": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltNoCoordinates": "No location coordinates for this delegate",
+  "@ltNoCoordinates": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltPingCheckedOut": "{name} has checked out, so there is no tracking now.",
+  "@ltPingCheckedOut": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltPingNoTracking": "{name} hasn't started tracking today.",
+  "@ltPingNoTracking": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltPingNotAllowed": "Can't request {name}'s location: tracking hasn't started today, or the delegate is outside your scope.",
+  "@ltPingNotAllowed": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltPingNotConfirmed": "The location request hasn't reached the server yet. It will be sent when the connection is back.",
+  "@ltPingNotConfirmed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltPingFailed": "Couldn't send the location request. Try again.",
+  "@ltPingFailed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltPingSent": "Location request sent to {name}'s phone. The location updates when the phone answers.",
+  "@ltPingSent": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltPingAnswered": "{name}'s location is updated.",
+  "@ltPingAnswered": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltPingNoAnswer": "{name}'s phone didn't answer. The app may be closed, tracking may be off on the phone, or the app version is old. The last real update is shown.",
+  "@ltPingNoAnswer": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltTrackingEnabledFor": "Field tracking turned on for {name}",
+  "@ltTrackingEnabledFor": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltTrackingDisabledFor": "Field tracking turned off for {name}",
+  "@ltTrackingDisabledFor": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltToggleFailed": "Couldn't update the delegate's tracking. Please try later.",
+  "@ltToggleFailed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltTrackingNotAllowed": "You aren't allowed to change tracking for this delegate.",
+  "@ltTrackingNotAllowed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMockFlagCleared": "Fake location mark removed from {name}",
+  "@ltMockFlagCleared": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltMockFlagClearFailed": "Couldn't remove the mark. Try again.",
+  "@ltMockFlagClearFailed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEnableAllTitle": "Turn on tracking for all",
+  "@ltEnableAllTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltDisableAllTitle": "Stop tracking for all",
+  "@ltDisableAllTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEnableAllConfirm": "Turn on live field tracking for all delegates present today ({count})?",
+  "@ltEnableAllConfirm": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltDisableAllConfirm": "Stop field tracking for all present delegates ({count})?",
+  "@ltDisableAllConfirm": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltConfirmEnable": "Turn on",
+  "@ltConfirmEnable": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltConfirmDisable": "Stop tracking",
+  "@ltConfirmDisable": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltBulkEnabled": "Field tracking turned on for {count} delegates.",
+  "@ltBulkEnabled": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltBulkDisabled": "Field tracking stopped for all delegates.",
+  "@ltBulkDisabled": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltBulkFailed": "Something went wrong with the bulk action. Try again.",
+  "@ltBulkFailed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltShowList": "Show list",
+  "@ltShowList": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltShowLiveMap": "Show live map",
+  "@ltShowLiveMap": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltRefreshPresent": "Refresh present delegates",
+  "@ltRefreshPresent": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltRefreshPresentData": "Refresh present delegates' data",
+  "@ltRefreshPresentData": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEmptyNoneTitle": "No delegates checked in at the branches today",
+  "@ltEmptyNoneTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEmptyNoMatchTitle": "No results match the current filters",
+  "@ltEmptyNoMatchTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEmptyNoneMessage": "When a delegate checks in at a branch, they appear here so you can turn on live tracking.",
+  "@ltEmptyNoneMessage": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEmptyNoMatchMessage": "Try another name or change the selected filters.",
+  "@ltEmptyNoMatchMessage": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltSearchHint": "Search by delegate, branch or phone...",
+  "@ltSearchHint": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltFilterAllStatuses": "All statuses",
+  "@ltFilterAllStatuses": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltFilterTrackingActive": "Tracking on",
+  "@ltFilterTrackingActive": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltFilterInside": "Inside zone",
+  "@ltFilterInside": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltFilterOutside": "Outside zone",
+  "@ltFilterOutside": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltFilterOfflineOrNotCheckedIn": "Offline / not checked in",
+  "@ltFilterOfflineOrNotCheckedIn": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltLabelWithCount": "{label} ({count})",
+  "@ltLabelWithCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltFilterByStatus": "Filter by status",
+  "@ltFilterByStatus": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltFilterByBranch": "Filter by branch",
+  "@ltFilterByBranch": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltDisableAllCount": "Stop tracking for all ({count})",
+  "@ltDisableAllCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltEnableAllCount": "Turn on tracking for all ({count})",
+  "@ltEnableAllCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltEmptyMapNoneTitle": "No delegates present now",
+  "@ltEmptyMapNoneTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEmptyMapNoMatchTitle": "No results match the current filter",
+  "@ltEmptyMapNoMatchTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEmptyMapNoMatchMessage": "Change the search or filter to show delegates on the map.",
+  "@ltEmptyMapNoMatchMessage": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEmptyMapNoBranches": "Delegates appear on the map when they check in.",
+  "@ltEmptyMapNoBranches": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltEmptyMapWithBranches": "The company's branches are on the map. Delegates appear when they check in.",
+  "@ltEmptyMapWithBranches": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltDetailedList": "Detailed list ({count})",
+  "@ltDetailedList": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltInsideZoneCount": "{count} inside zone",
+  "@ltInsideZoneCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltOutsideZoneCount": "{count} outside zone",
+  "@ltOutsideZoneCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltInsideShortCount": "{count} inside",
+  "@ltInsideShortCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltOutsideShortCount": "{count} outside",
+  "@ltOutsideShortCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltStatTracking": "Tracking",
+  "@ltStatTracking": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltStatInside": "Inside",
+  "@ltStatInside": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltLoadErrorTitle": "Couldn't load live tracking",
+  "@ltLoadErrorTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltLoadErrorMessage": "Something went wrong while loading delegates. Check the connection and try again.",
+  "@ltLoadErrorMessage": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMismatchLabel": "Location mismatch",
+  "@ltMismatchLabel": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMismatchTooltip": "The location status sent by the delegate's phone doesn't match the server's check against the branch location",
+  "@ltMismatchTooltip": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMockDetected": "Fake location app detected!",
+  "@ltMockDetected": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMockClearHint": "Tap to remove the mark after review",
+  "@ltMockClearHint": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMockClearTitle": "Remove the fake location mark?",
+  "@ltMockClearTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMockClearBody": "Did you review {name}'s case? The mark goes away, and comes back if the app sees a fake location again.",
+  "@ltMockClearBody": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ltMockClearAction": "Remove mark",
+  "@ltMockClearAction": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltBatteryTooltip": "Battery level: {level}",
+  "@ltBatteryTooltip": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "ltNotAvailable": "Not available",
+  "@ltNotAvailable": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltSpeedTooltip": "Current speed",
+  "@ltSpeedTooltip": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltSpeedKm": "{speed} km",
+  "@ltSpeedKm": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "ltMotionMoving": "Motion: moving",
+  "@ltMotionMoving": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMotionStopped": "Motion: stopped",
+  "@ltMotionStopped": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltLastSignalTooltip": "Last signal: {time}",
+  "@ltLastSignalTooltip": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ltTrackingStale": "Tracking stopped • {time}",
+  "@ltTrackingStale": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ltCall": "Phone call",
+  "@ltCall": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltWhatsApp": "WhatsApp",
+  "@ltWhatsApp": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltCenterRoute": "Center the route on the map",
+  "@ltCenterRoute": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltShowOnMap": "Show on map",
+  "@ltShowOnMap": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltRefreshSignal": "Refresh signal",
+  "@ltRefreshSignal": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltSwipeHint": "Swipe sideways to see all table columns",
+  "@ltSwipeHint": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltColDelegate": "Delegate",
+  "@ltColDelegate": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltColBranch": "Branch",
+  "@ltColBranch": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltColAttendance": "Attendance",
+  "@ltColAttendance": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltColZone": "Zone",
+  "@ltColZone": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltColTracking": "Tracking",
+  "@ltColTracking": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltColLive": "Live readings",
+  "@ltColLive": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltColActions": "Actions",
+  "@ltColActions": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltShowDelegateOnMap": "Show the delegate's live tracking on the map",
+  "@ltShowDelegateOnMap": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltUnspecified": "Not set",
+  "@ltUnspecified": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltSpeedKmh": "{speed} km/h",
+  "@ltSpeedKmh": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "ltCallPhone": "Call",
+  "@ltCallPhone": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMessageWhatsApp": "Message on WhatsApp",
+  "@ltMessageWhatsApp": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltShowLiveOnMap": "Show live tracking on the map",
+  "@ltShowLiveOnMap": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltRequestLocation": "Request a location update",
+  "@ltRequestLocation": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltRouteToday": "Today's route",
+  "@ltRouteToday": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltPointsCount": "{count} points",
+  "@ltPointsCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltDistanceKm": "{distance} km",
+  "@ltDistanceKm": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ltCenterRouteAndDelegate": "Center the route and delegate",
+  "@ltCenterRouteAndDelegate": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltCloseRoute": "Close route",
+  "@ltCloseRoute": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltLiveDataRefreshed": "Live tracking data refreshed",
+  "@ltLiveDataRefreshed": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltDelegatesCount": "Delegates ({count})",
+  "@ltDelegatesCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltPresentDelegatesCount": "Present delegates ({count})",
+  "@ltPresentDelegatesCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltMarkerBranch": "Branch: {branch}",
+  "@ltMarkerBranch": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "ltMarkerRadius": "Safe radius: {meters} m",
+  "@ltMarkerRadius": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "ltMarkerStart": "Starting point",
+  "@ltMarkerStart": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMarkerOutside": "Outside the zone by {meters} m",
+  "@ltMarkerOutside": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "ltMarkerOffline": "Offline / not checked in",
+  "@ltMarkerOffline": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltMarkerInside": "Inside the zone ({meters} m)",
+  "@ltMarkerInside": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "ltCenterLocal": "Center the local area",
+  "@ltCenterLocal": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltRefreshNow": "Refresh now",
+  "@ltRefreshNow": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltPresentDelegates": "Present delegates",
+  "@ltPresentDelegates": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltCheckedInToday": "{count} delegates checked in today",
+  "@ltCheckedInToday": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltPanelSearchHint": "Search by name or branch...",
+  "@ltPanelSearchHint": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltAllCount": "All ({count})",
+  "@ltAllCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltInsideCountShort": "Inside ({count})",
+  "@ltInsideCountShort": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltOutsideCountShort": "Outside ({count})",
+  "@ltOutsideCountShort": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltOfflineCount": "Offline ({count})",
+  "@ltOfflineCount": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ltNoCheckInsYet": "No delegate has checked in today yet",
+  "@ltNoCheckInsYet": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltNoSearchResults": "No results match the search",
+  "@ltNoSearchResults": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltRefreshList": "Refresh list",
+  "@ltRefreshList": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltOutsideZoneMeters": "Outside zone ({meters} m)",
+  "@ltOutsideZoneMeters": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "ltInsideZoneMeters": "Inside zone ({meters} m)",
+  "@ltInsideZoneMeters": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "ltCallDelegate": "Call the delegate ({phone})",
+  "@ltCallDelegate": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "ltLocateOnMap": "Locate on the map",
+  "@ltLocateOnMap": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "ltColorGuide": "Color guide",
+  "@ltColorGuide": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppDeleteTitle": "Delete photo permission?",
+  "@sppDeleteTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppDeleteBody": "Delete the photo permission for \"{company}\" for good?\n\nThis permission and every field photo uploaded under it will be deleted permanently. This can't be undone.",
+  "@sppDeleteBody": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "sppDeleteForever": "Delete permanently",
+  "@sppDeleteForever": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppMonthlyArchiveTooltip": "Company's monthly photo archive",
+  "@sppMonthlyArchiveTooltip": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppHeaderTitle": "Display photos and reports",
+  "@sppHeaderTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppHeaderSubtitle": "Document field displays and follow delegates' reports",
+  "@sppHeaderSubtitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppTakePhoto": "Take photo",
+  "@sppTakePhoto": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppMonthlyArchive": "Monthly archive",
+  "@sppMonthlyArchive": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppFilterAll": "All ({count})",
+  "@sppFilterAll": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sppFilterActive": "Active ({count})",
+  "@sppFilterActive": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sppFilterPending": "Pending ({count})",
+  "@sppFilterPending": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sppFilterExpired": "Expired ({count})",
+  "@sppFilterExpired": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sppPullToLoad": "Tap refresh to load the data.",
+  "@sppPullToLoad": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppRequestPermission": "Request photo permission",
+  "@sppRequestPermission": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppNoMatch": "No permissions match this filter",
+  "@sppNoMatch": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppEmptyTitle": "No photo permissions yet",
+  "@sppEmptyTitle": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppEmptyMessage": "Tap the button below to request a new permission for your company.",
+  "@sppEmptyMessage": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppStatusApproved": "Approved",
+  "@sppStatusApproved": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppStatusRejected": "Rejected",
+  "@sppStatusRejected": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppStatusPending": "Pending",
+  "@sppStatusPending": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppEnabled": "On",
+  "@sppEnabled": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppDisabled": "Off",
+  "@sppDisabled": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppAllowedPeriod": "Allowed period ({days} days):",
+  "@sppAllowedPeriod": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sppDateRange": "From: {start}  -  To: {end}",
+  "@sppDateRange": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "sppDepartment": "Section: {department}",
+  "@sppDepartment": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "department": {
+        "type": "String"
+      }
+    }
+  },
+  "sppDeleteTooltip": "Delete permission permanently",
+  "@sppDeleteTooltip": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppActions": "Permission actions:",
+  "@sppActions": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppViewPhotos": "View photos",
+  "@sppViewPhotos": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppAlreadyActive": "This company already has an active or pending photo permission. You can't send a new request until the current one ends.",
+  "@sppAlreadyActive": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppApprovedBranches": "Approved branches ({count})",
+  "@sppApprovedBranches": {
+    "description": "TAS-730 live tracking / photo permissions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sppNoApprovedBranches": "No approved branches",
+  "@sppNoApprovedBranches": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppShowLess": "Show less",
+  "@sppShowLess": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "sppShowMore": "Show more",
+  "@sppShowMore": {
+    "description": "TAS-730 live tracking / photo permissions"
+  },
+  "listSeparator": ", ",
+  "@listSeparator": {
+    "description": "TAS-730 live tracking / photo permissions"
   }
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:intl/intl.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../config/theme/app_motion.dart';
@@ -37,33 +38,35 @@ class DelegateTrackingCard extends StatefulWidget {
 }
 
 class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
+  /// TAS-730: text and times follow the app language.
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+  String get _locale => Localizations.localeOf(context).languageCode;
+
   /// TAS-529: when the fake GPS was seen, and how to clear the mark.
   String _mockTooltip(DelegateTrackingSession session) {
     final at = session.mockDetectedAt;
     final when = at == null
         ? ''
-        : ' (${DateFormat('d/M hh:mm a', 'ar').format(at.toLocal())})';
-    final action = widget.onClearMockFlag == null ? '' : '\nدوس عشان تشيل العلامة بعد المراجعة';
-    return 'تم رصد استخدام تطبيق موقع وهمي!$when$action';
+        : ' (${DateFormat('d/M hh:mm a', _locale).format(at.toLocal())})';
+    final action =
+        widget.onClearMockFlag == null ? '' : '\n${_l10n.ltMockClearHint}';
+    return '${_l10n.ltMockDetected}$when$action';
   }
 
   Future<void> _confirmClearMock() async {
     final ok = await showTashilDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('تشيل علامة الموقع الوهمي؟'),
-        content: Text(
-          'راجعت موقف ${widget.session.delegateName}؟ العلامة هتختفي، '
-          'وهترجع تاني لو التطبيق شاف موقع وهمي.',
-        ),
+        title: Text(_l10n.ltMockClearTitle),
+        content: Text(_l10n.ltMockClearBody(widget.session.delegateName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('إلغاء'),
+            child: Text(_l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('شيل العلامة'),
+            child: Text(_l10n.ltMockClearAction),
           ),
         ],
       ),
@@ -92,11 +95,11 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     final now = DateTime.now();
     final diff = now.difference(time);
     if (diff.inSeconds < 45) {
-      return 'الآن';
+      return _l10n.ltJustNow;
     } else if (diff.inMinutes < 60) {
-      return 'منذ ${diff.inMinutes} د';
+      return _l10n.ltMinutesAgo(diff.inMinutes);
     } else {
-      return DateFormat('hh:mm a', 'ar').format(time);
+      return DateFormat('hh:mm a', _locale).format(time);
     }
   }
 
@@ -106,7 +109,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (context.mounted) {
-      showTashilSnackBar(context, 'تعذر بدء المكالمة الهاتفية.');
+      showTashilSnackBar(context, _l10n.ltCallFailed);
     }
   }
 
@@ -116,7 +119,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      showTashilSnackBar(context, 'تعذر فتح تطبيق واتساب.');
+      showTashilSnackBar(context, _l10n.ltWhatsAppFailed);
     }
   }
 
@@ -129,7 +132,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     if (await canLaunchUrl(googleMapsUrl)) {
       await launchUrl(googleMapsUrl, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      showTashilSnackBar(context, 'تعذر فتح تطبيق الخرائط.');
+      showTashilSnackBar(context, _l10n.ltMapsFailed);
     }
   }
 
@@ -141,15 +144,15 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
 
     final session = widget.session;
     final geofenceStatus =
-        TrackingGeofenceStatus.resolve(session, colorScheme);
+        TrackingGeofenceStatus.resolve(session, colorScheme, _l10n);
     final statusColor = geofenceStatus.color;
     final statusBgColor = geofenceStatus.backgroundColor;
     final statusTitle = geofenceStatus.title;
     final statusIcon = geofenceStatus.icon;
 
     final checkInStr = session.checkInTime != null
-        ? DateFormat('hh:mm a', 'ar').format(session.checkInTime!)
-        : 'حاضر';
+        ? DateFormat('hh:mm a', _locale).format(session.checkInTime!)
+        : _l10n.ltPresent;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -361,7 +364,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
       children: [
         AppAvatar(
           imageUrl: session.avatarUrl,
-          fallbackText: session.delegateName.isNotEmpty ? session.delegateName : 'م',
+          fallbackText: session.delegateName.isNotEmpty ? session.delegateName : _l10n.ltAvatarFallback,
           radius: 19,
           backgroundColor: colorScheme.primaryContainer,
           foregroundColor: colorScheme.onPrimaryContainer,
@@ -553,7 +556,9 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           children: [
           // Battery
           Tooltip(
-            message: 'نسبة شحن البطارية: ${batteryLvl != null ? "$batteryLvl%" : "غير متوفر"}',
+            message: _l10n.ltBatteryTooltip(
+              batteryLvl != null ? '$batteryLvl%' : _l10n.ltNotAvailable,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -578,14 +583,16 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           ),
           // Speed
           Tooltip(
-            message: 'سرعة التحرك الحالية',
+            message: _l10n.ltSpeedTooltip,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.speed_rounded, size: 13, color: colorScheme.primary),
                 const SizedBox(width: 3),
                 Text(
-                  speed != null ? '${speed.toStringAsFixed(0)} كم' : '0',
+                  speed != null
+                      ? _l10n.ltSpeedKm(speed.toStringAsFixed(0))
+                      : '0',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.bold,
@@ -597,7 +604,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           ),
           // Motion
           Tooltip(
-            message: isMoving ? 'حالة الحركة: متحرك' : 'حالة الحركة: متوقف',
+            message: isMoving ? _l10n.ltMotionMoving : _l10n.ltMotionStopped,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -608,7 +615,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                 ),
                 const SizedBox(width: 3),
                 Text(
-                  isMoving ? 'متحرك' : 'متوقف',
+                  isMoving ? _l10n.ltMoving : _l10n.ltStopped,
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -621,7 +628,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           // Last update. TAS-364: «التتبع واقف» after 15 min without a signal
           // while the delegate is still checked in.
           Tooltip(
-            message: 'توقيت آخر إشارة: $timeStr',
+            message: _l10n.ltLastSignalTooltip(timeStr),
             child: Row(
               key: Key('tracking_last_signal_${session.delegateId}'),
               mainAxisSize: MainAxisSize.min,
@@ -633,7 +640,9 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                 ),
                 const SizedBox(width: 3),
                 Text(
-                  session.isTrackingStale ? 'التتبع واقف • $timeStr' : timeStr,
+                  session.isTrackingStale
+                      ? _l10n.ltTrackingStale(timeStr)
+                      : timeStr,
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -689,7 +698,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           ),
           const SizedBox(width: 6),
           Text(
-            session.isTrackingEnabled ? 'تتبع نشط' : 'متوقف',
+            session.isTrackingEnabled ? _l10n.ltTrackingOn : _l10n.ltStopped,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -718,7 +727,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           IconButton.filled(
             onPressed: () => _makeCall(context),
             icon: const Icon(Icons.call_rounded, size: 15),
-            tooltip: 'اتصال هاتفي',
+            tooltip: _l10n.ltCall,
             style: IconButton.styleFrom(
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
@@ -728,7 +737,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           IconButton.filled(
             onPressed: () => _openWhatsApp(context),
             icon: const Icon(Icons.chat_rounded, size: 15),
-            tooltip: 'واتساب',
+            tooltip: _l10n.ltWhatsApp,
             style: IconButton.styleFrom(
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
@@ -751,8 +760,8 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
             size: 15,
           ),
           tooltip: widget.onFocusOnMap != null
-              ? 'توسيط المسار على الخريطة'
-              : 'عرض على الخريطة',
+              ? _l10n.ltCenterRoute
+              : _l10n.ltShowOnMap,
           style: IconButton.styleFrom(
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.all(6),
@@ -763,7 +772,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           IconButton.filled(
             onPressed: widget.onRefreshPing,
             icon: const Icon(Icons.refresh_rounded, size: 15),
-            tooltip: 'تحديث الإشارة',
+            tooltip: _l10n.ltRefreshSignal,
             style: IconButton.styleFrom(
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
@@ -775,7 +784,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           IconButton(
             onPressed: widget.onClose,
             icon: const Icon(Icons.close_rounded, size: 16),
-            tooltip: 'إغلاق',
+            tooltip: _l10n.closeAction,
             style: IconButton.styleFrom(
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(4),
