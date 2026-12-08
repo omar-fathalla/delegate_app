@@ -250,10 +250,11 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                     Row(
                       children: [
                         Expanded(
+                          // TAS-764: the check-in time moves to row 2 on a
+                          // phone, so the branch name keeps this whole line.
                           child: _buildDelegateIdentity(
                             colorScheme: colorScheme,
                             textTheme: textTheme,
-                            checkInStr: checkInStr,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -264,7 +265,10 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    // Row 2: Status Pill + Actions (Call, WhatsApp, Map, Ping, Close)
+                    // Row 2: Status pill + check-in time (TAS-764). Next to
+                    // up to five fixed-width actions a phone left the pill
+                    // 0-30px, so the status text vanished and the shield
+                    // overflowed; the actions now get row 3.
                     Row(
                       children: [
                         Flexible(
@@ -274,14 +278,24 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                             statusTitle: statusTitle,
                             statusIcon: statusIcon,
                             colorScheme: colorScheme,
+                            compact: true,
                           ),
                         ),
-                        const Spacer(),
-                        _buildActions(context: context, colorScheme: colorScheme),
+                        const SizedBox(width: 8),
+                        _buildCheckInChip(
+                          colorScheme: colorScheme,
+                          checkInStr: checkInStr,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 6),
-                    // Row 3: Telemetry bar spanning cleanly across the card
+                    // Row 3: Actions (Call, WhatsApp, Map, Ping, Close)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: _buildActions(context: context, colorScheme: colorScheme),
+                    ),
+                    const SizedBox(height: 6),
+                    // Row 4: Telemetry bar spanning cleanly across the card
                     _buildTelemetryBar(colorScheme: colorScheme),
                   ],
                 );
@@ -310,12 +324,16 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      _buildGeofencePill(
-                        statusColor: statusColor,
-                        statusBgColor: statusBgColor,
-                        statusTitle: statusTitle,
-                        statusIcon: statusIcon,
-                        colorScheme: colorScheme,
+                      // TAS-764: shrinks with the telemetry instead of
+                      // overflowing when the shield and mismatch chip show.
+                      Flexible(
+                        child: _buildGeofencePill(
+                          statusColor: statusColor,
+                          statusBgColor: statusBgColor,
+                          statusTitle: statusTitle,
+                          statusIcon: statusIcon,
+                          colorScheme: colorScheme,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(child: _buildTelemetryBar(colorScheme: colorScheme)),
@@ -335,7 +353,7 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
   Widget _buildDelegateIdentity({
     required ColorScheme colorScheme,
     required TextTheme textTheme,
-    required String checkInStr,
+    String? checkInStr,
   }) {
     final session = widget.session;
     return Row(
@@ -387,29 +405,13 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
+                  if (checkInStr != null) ...[
+                    const SizedBox(width: 6),
+                    _buildCheckInChip(
+                      colorScheme: colorScheme,
+                      checkInStr: checkInStr,
                     ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: Text(
-                      checkInStr,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ],
@@ -419,12 +421,43 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     );
   }
 
+  Widget _buildCheckInChip({
+    required ColorScheme colorScheme,
+    required String checkInStr,
+  }) {
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 6,
+        vertical: 2,
+      ),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+          width: 0.8,
+        ),
+      ),
+      child: Text(
+        checkInStr,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
   Widget _buildGeofencePill({
     required Color statusColor,
     required Color statusBgColor,
     required String statusTitle,
     required IconData statusIcon,
     required ColorScheme colorScheme,
+    // TAS-764: on a phone the mismatch chip is icon only (its tooltip and
+    // semantics label keep the words), so the status text keeps its room.
+    bool compact = false,
   }) {
     final session = widget.session;
     return Row(
@@ -464,7 +497,10 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
         ),
         if (session.statusMismatch) ...[
           const SizedBox(width: 4),
-          Flexible(child: TrackingMismatchChip(session: session)),
+          if (compact)
+            TrackingMismatchChip(session: session, compact: true)
+          else
+            Flexible(child: TrackingMismatchChip(session: session)),
         ],
         if (session.isMockLocationDetected) ...[
           const SizedBox(width: 4),
