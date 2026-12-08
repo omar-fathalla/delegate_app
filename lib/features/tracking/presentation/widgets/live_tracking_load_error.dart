@@ -1,6 +1,7 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Clear Arabic error + retry for Live Tracking stream failures.
+/// Clear error + retry for Live Tracking stream failures.
 class LiveTrackingLoadError extends StatelessWidget {
   final Object? error;
   final VoidCallback onRetry;
@@ -44,7 +45,7 @@ class LiveTrackingLoadError extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'تعذّر تحميل التتبع المباشر',
+                AppLocalizations.of(context)!.ltLoadErrorTitle,
                 style: textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: colorScheme.onSurface,
@@ -53,7 +54,7 @@ class LiveTrackingLoadError extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'حدث خطأ أثناء جلب بيانات المناديب. تأكد من الاتصال ثم أعد المحاولة.',
+                AppLocalizations.of(context)!.ltLoadErrorMessage,
                 style: textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -64,7 +65,7 @@ class LiveTrackingLoadError extends StatelessWidget {
                 key: const Key('live_tracking_retry'),
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('إعادة المحاولة'),
+                label: Text(AppLocalizations.of(context)!.retry),
               ),
             ],
           ),

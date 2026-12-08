@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/delegate_tracking_session.dart';
@@ -15,17 +16,15 @@ class TrackingMismatchChip extends StatelessWidget {
   final DelegateTrackingSession session;
   final bool compact;
 
-  static const String label = 'موقع غير مطابق';
-  static const String tooltip =
-      'حالة الموقع المرسلة من جهاز المندوب لا تطابق حساب الخادم من موقع الفرع';
-
   @override
   Widget build(BuildContext context) {
     if (!session.statusMismatch) return const SizedBox.shrink();
     final colorScheme = Theme.of(context).colorScheme;
     final color = colorScheme.error;
+    final l10n = AppLocalizations.of(context)!;
+    final label = l10n.ltMismatchLabel;
     return Tooltip(
-      message: tooltip,
+      message: l10n.ltMismatchTooltip,
       child: Semantics(
         label: label,
         child: Container(

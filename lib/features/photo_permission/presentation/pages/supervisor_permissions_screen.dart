@@ -8,6 +8,7 @@ import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import '../widgets/company_name_with_code.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
@@ -41,6 +42,9 @@ class SupervisorPermissionsScreen extends StatefulWidget {
 }
 
 class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScreen> {
+  /// TAS-730: text follows the app language.
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   String _selectedFilter = 'all'; // Options: 'all', 'active', 'pending', 'expired'
 
   @override
@@ -68,19 +72,16 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.delete_forever_rounded),
-        title: const Text('تأكيد حذف إذن التصوير'),
-        content: Text(
-          'هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة "${permission.companyName}" نهائياً؟\n\n'
-          'سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.',
-        ),
+        title: Text(_l10n.sppDeleteTitle),
+        content: Text(_l10n.sppDeleteBody(permission.companyName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
+            child: Text(_l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف نهائي'),
+            child: Text(_l10n.sppDeleteForever),
           ),
         ],
       ),
@@ -105,14 +106,14 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
     return Scaffold(
       appBar: widget.showAppBar
           ? AppBar(
-              title: const Text(
-                'أذونات التصوير',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              title: Text(
+                _l10n.photoPermissions2,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               actions: [
                 IconButton(
                   icon: const Icon(Icons.photo_library_rounded),
-                  tooltip: 'الأرشيف الشهري لصور الشركة',
+                  tooltip: _l10n.sppMonthlyArchiveTooltip,
                   onPressed: () {
                     Navigator.push(
                       context,
@@ -233,7 +234,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'منظومة تصوير العروض والتقارير',
+                                  _l10n.sppHeaderTitle,
                                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.onPrimaryContainer,
@@ -241,7 +242,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'توثيق العروض الميدانية للمشرف ومتابعة تقارير المناديب',
+                                  _l10n.sppHeaderSubtitle,
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
                                   ),
@@ -278,7 +279,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                 },
                                 icon: const Icon(Icons.camera_alt_rounded, size: 18),
                                 label: Text(
-                                  'التقاط صورة',
+                                  _l10n.sppTakePhoto,
                                   style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,),
                                 ),
                               ),
@@ -309,7 +310,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                               },
                               icon: const Icon(Icons.photo_library_rounded, size: 18),
                               label: Text(
-                                'الأرشيف الشهري',
+                                _l10n.sppMonthlyArchive,
                                 style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,),
                               ),
                             ),
@@ -328,13 +329,13 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _buildFilterChip('all', 'الكل (${permissions.length})', theme),
+                        _buildFilterChip('all', _l10n.sppFilterAll(permissions.length), theme),
                         const SizedBox(width: 8),
-                        _buildFilterChip('active', 'النشطة (${activeList.length})', theme),
+                        _buildFilterChip('active', _l10n.sppFilterActive(activeList.length), theme),
                         const SizedBox(width: 8),
-                        _buildFilterChip('pending', 'المعلقة (${pendingList.length})', theme),
+                        _buildFilterChip('pending', _l10n.sppFilterPending(pendingList.length), theme),
                         const SizedBox(width: 8),
-                        _buildFilterChip('expired', 'المنتهية (${expiredList.length})', theme),
+                        _buildFilterChip('expired', _l10n.sppFilterExpired(expiredList.length), theme),
                       ],
                     ),
                   ),
@@ -384,7 +385,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                     const SizedBox(height: 16),
                     FilledButton.tonal(
                       onPressed: _loadData,
-                      child: const Text('إعادة المحاولة'),
+                      child: Text(_l10n.retry),
                     ),
                   ],
                 ),
@@ -399,7 +400,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
               children: [
                 SizedBox(
                   height: MediaQuery.of(context).size.height * 0.7,
-                  child: const Center(child: Text('اضغط على تحديث لجلب البيانات.')),
+                  child: Center(child: Text(_l10n.sppPullToLoad)),
                 ),
               ],
             ),
@@ -411,7 +412,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           : FloatingActionButton.extended(
               heroTag: 'supervisor_permissions_fab',
               onPressed: () => _showCreateRequestSheet(context),
-              label: const Text('طلب إذن تصوير'),
+              label: Text(_l10n.sppRequestPermission),
               icon: const Icon(Icons.add_a_photo_rounded),
             ),
     );
@@ -446,7 +447,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           ),
           const SizedBox(height: 12),
           Text(
-            'لا توجد أذونات تطابق هذا الفلتر',
+            _l10n.sppNoMatch,
             style: theme.textTheme.titleSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -468,7 +469,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           ),
           const SizedBox(height: 16),
           Text(
-            'لا توجد أذونات تصوير مسجلة',
+            _l10n.sppEmptyTitle,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
               color: theme.colorScheme.onSurfaceVariant,
@@ -477,7 +478,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           if (widget.supervisorDelegate.role != UserRole.organizationAdmin) ...[
             const SizedBox(height: 8),
             Text(
-              'اضغط على الزر بالأسفل لطلب إذن جديد لشركتك.',
+              _l10n.sppEmptyMessage,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
               ),
@@ -498,9 +499,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
     final semantic = TashilSemanticColors.of(context);
     final (String statusText, Color statusBg, Color statusFg) =
         switch (permission.status) {
-      'approved' => ('مقبول', semantic.successContainer, semantic.onSuccessContainer),
-      'rejected' => ('مرفوض', colorScheme.errorContainer, colorScheme.onErrorContainer),
-      _ => ('معلق', semantic.warningContainer, semantic.onWarningContainer),
+      'approved' => (_l10n.sppStatusApproved, semantic.successContainer, semantic.onSuccessContainer),
+      'rejected' => (_l10n.sppStatusRejected, colorScheme.errorContainer, colorScheme.onErrorContainer),
+      _ => (_l10n.sppStatusPending, semantic.warningContainer, semantic.onWarningContainer),
     };
 
     final isFocused = permission.uid == widget.focusPermissionId;
@@ -561,7 +562,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                permission.isSupervisorEnabled ? 'مفعّل' : 'معطّل',
+                                permission.isSupervisorEnabled ? _l10n.sppEnabled : _l10n.sppDisabled,
                                 style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: permission.isSupervisorEnabled
                                       ? colorScheme.primary
@@ -634,7 +635,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             ),
             const SizedBox(height: 12),
             Text(
-              'الفترة المصرحة ($daysCount يوم):',
+              _l10n.sppAllowedPeriod(daysCount),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -645,7 +646,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                 Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'من: ${dateFormat.format(permission.startDate)}  -  إلى: ${dateFormat.format(permission.endDate)}',
+                  _l10n.sppDateRange(
+                    dateFormat.format(permission.startDate),
+                    dateFormat.format(permission.endDate),
+                  ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -661,7 +665,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                   Icon(Icons.category_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                   const SizedBox(width: TashilSpacing.sm),
                   Text(
-                    'القسم: ${permission.department}',
+                    _l10n.sppDepartment(permission.department!),
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                 ],
@@ -677,12 +681,12 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                   if (_isSuperAdmin)
                     IconButton.filled(
                       onPressed: () => _confirmDeletePermission(context, permission),
-                      tooltip: 'حذف الإذن نهائياً',
+                      tooltip: _l10n.sppDeleteTooltip,
                       icon: const Icon(Icons.delete_forever_rounded, size: 20),
                     )
                   else
                     Text(
-                      'إجراءات الإذن:',
+                      _l10n.sppActions,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.bold,
@@ -719,7 +723,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                               },
                               icon: const Icon(Icons.photo_camera_rounded, size: 16),
                               label: Text(
-                                'التقاط صورة',
+                                _l10n.sppTakePhoto,
                                 style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold),
                               ),
                               style: FilledButton.styleFrom(
@@ -743,7 +747,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                             },
                             icon: const Icon(Icons.collections_rounded, size: 16),
                             label: Text(
-                              'عرض الصور',
+                              _l10n.sppViewPhotos,
                               style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.w600),
                             ),
                             style: TextButton.styleFrom(
@@ -776,7 +780,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
       });
 
       if (hasActiveOrPending) {
-        showTashilSnackBar(context, '⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.');
+        showTashilSnackBar(context, _l10n.sppAlreadyActive);
         return;
       }
     }
@@ -1128,13 +1132,15 @@ class ExpandableBranchText extends StatefulWidget {
 }
 
 class _ExpandableBranchTextState extends State<ExpandableBranchText> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   bool _isExpanded = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final text = widget.branchNames.map(BranchDisplayCache.instance.displayName).join('، ');
+    final text = widget.branchNames.map(BranchDisplayCache.instance.displayName).join(_l10n.listSeparator);
 
     final hasBranches = widget.branchNames.isNotEmpty;
 
@@ -1169,8 +1175,8 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
                 const SizedBox(width: 6),
                 Text(
                   hasBranches
-                      ? 'الفروع المعتمدة (${widget.branchNames.length})'
-                      : 'لا توجد فروع معتمدة',
+                      ? _l10n.sppApprovedBranches(widget.branchNames.length)
+                      : _l10n.sppNoApprovedBranches,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: hasBranches ? colorScheme.primary : colorScheme.onSurfaceVariant,
@@ -1179,7 +1185,7 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
                 if (hasBranches) ...[
                   const SizedBox(width: 8),
                   Text(
-                    _isExpanded ? 'عرض أقل' : 'عرض المزيد',
+                    _isExpanded ? _l10n.sppShowLess : _l10n.sppShowMore,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.primary,

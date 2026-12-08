@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/tracking/domain/entities/delegate_tracking_session.dart';
 import 'package:delegate_app/features/tracking/domain/utils/tracking_geofence_status.dart';
 import 'package:delegate_app/features/tracking/presentation/widgets/delegate_tracking_card.dart';
@@ -92,6 +93,7 @@ void main() {
               final title = TrackingGeofenceStatus.resolve(
                 session,
                 scheme,
+                lookupAppLocalizations(const Locale('ar')),
               ).title;
 
               await tester.pumpWidget(
@@ -109,13 +111,23 @@ void main() {
                         // (tracking_live_map_view.dart, Positioned left/right 16).
                         body: SingleChildScrollView(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: DelegateTrackingCard(
-                            session: session,
-                            onToggleTracking: (_) {},
-                            onRefreshPing: allActions ? () {} : null,
-                            onClose: allActions ? () {} : null,
-                            onFocusOnMap: allActions ? () {} : null,
-                            onClearMockFlag: () {},
+                          // TAS-730: only the app strings in Arabic; the
+                          // Material typography stays the one this layout
+                          // check was written for (TAS-764).
+                          child: Builder(
+                            builder: (context) => Localizations.override(
+                              context: context,
+                              locale: const Locale('ar'),
+                              delegates: const [AppLocalizations.delegate],
+                              child: DelegateTrackingCard(
+                                session: session,
+                                onToggleTracking: (_) {},
+                                onRefreshPing: allActions ? () {} : null,
+                                onClose: allActions ? () {} : null,
+                                onFocusOnMap: allActions ? () {} : null,
+                                onClearMockFlag: () {},
+                              ),
+                            ),
                           ),
                         ),
                       ),

@@ -192,10 +192,11 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
   /// written for the delegate: the card keeps the real `lastUpdated` until
   /// the phone answers, and says so when it does not.
   Future<void> _requestPing(DelegateTrackingSession session) async {
+    final l10n = _l10n;
     if (session.currentStatus == TrackingStatus.checkedOut) {
       AppSnackBar.showInfo(
         context,
-        'المندوب ${session.delegateName} سجّل انصرافه، ولا يوجد تتبع حالياً.',
+        l10n.ltPingCheckedOut(session.delegateName),
       );
       return;
     }
@@ -210,33 +211,31 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       case PingRequestResult.noTrackingDoc:
         AppSnackBar.showError(
           context,
-          'المندوب ${session.delegateName} لم يبدأ التتبع اليوم.',
+          l10n.ltPingNoTracking(session.delegateName),
         );
         return;
       case PingRequestResult.notAllowed:
         AppSnackBar.showError(
           context,
-          'لا يمكن طلب موقع ${session.delegateName}: لم يبدأ التتبع اليوم، '
-          'أو المندوب خارج نطاق صلاحياتك.',
+          l10n.ltPingNotAllowed(session.delegateName),
         );
         return;
       case PingRequestResult.notConfirmed:
         AppSnackBar.showInfo(
           context,
-          'طلب الموقع لم يصل للخادم بعد، وسيُرسل تلقائياً عند عودة الاتصال.',
+          l10n.ltPingNotConfirmed,
         );
         return;
       case PingRequestResult.failed:
         AppSnackBar.showError(
           context,
-          'تعذّر إرسال طلب الموقع. حاول مرة أخرى.',
+          l10n.ltPingFailed,
         );
         return;
     }
     AppSnackBar.showInfo(
       context,
-      'تم إرسال طلب الموقع إلى هاتف ${session.delegateName}، '
-      'وسيتحدث موقعه عندما يرد الهاتف.',
+      l10n.ltPingSent(session.delegateName),
     );
     final answered = await _trackingService.waitForPingAnswer(
       delegateId: session.delegateId,
@@ -245,20 +244,19 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     if (answered) {
       AppSnackBar.showSuccess(
         context,
-        'تم تحديث موقع ${session.delegateName}.',
+        l10n.ltPingAnswered(session.delegateName),
       );
     } else {
       AppSnackBar.showError(
         context,
-        'لم يرد هاتف ${session.delegateName}. قد يكون التطبيق مغلقاً، '
-        'أو التتبع متوقفاً على هاتفه، أو نسخة التطبيق عنده قديمة. '
-        'ويظهر آخر تحديث حقيقي له.',
+        l10n.ltPingNoAnswer(session.delegateName),
       );
     }
   }
 
   Future<void> _handleToggleTracking(
       DelegateTrackingSession session, bool newValue) async {
+    final l10n = _l10n;
     try {
       await _trackingService.toggleTracking(
         delegateId: session.delegateId,
@@ -275,8 +273,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         AppSnackBar.showSuccess(
           context,
           newValue
-              ? 'تم تفعيل التتبع الميداني للمندوب ${session.delegateName}'
-              : 'تم إيقاف التتبع الميداني للمندوب ${session.delegateName}',
+              ? l10n.ltTrackingEnabledFor(session.delegateName)
+              : l10n.ltTrackingDisabledFor(session.delegateName),
         );
       }
     } catch (e) {
@@ -284,16 +282,15 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         AppSnackBar.showError(
           context,
           isTrackingPermissionDenied(e)
-              ? _trackingNotAllowedMessage
-              : 'فشل تحديث حالة التتبع للمندوب. يرجى المحاولة لاحقاً.',
+              ? l10n.ltTrackingNotAllowed
+              : l10n.ltToggleFailed,
         );
       }
     }
   }
 
-  /// TAS-732: shown when the rules refuse a tracking toggle.
-  static const _trackingNotAllowedMessage =
-      'غير مسموح لك بتغيير حالة التتبع لهذا المندوب.';
+  /// TAS-730: the strings follow the app language.
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
   /// TAS-529: super admin (no scope) and company staff clear the fake-GPS
   /// flag; an organization admin does not (the rules deny it). Pausing and
@@ -311,6 +308,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       callerCompanyUID: widget.adminDelegate.companyUID,
       callerOrganizationUID: widget.adminDelegate.organizationUID,
     );
+    final l10n = _l10n;
     try {
       await _trackingService.clearMockLocationFlag(
         delegateId: session.delegateId,
@@ -324,12 +322,12 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       if (mounted) {
         AppSnackBar.showSuccess(
           context,
-          'اتشالت علامة الموقع الوهمي من ${session.delegateName}',
+          l10n.ltMockFlagCleared(session.delegateName),
         );
       }
     } catch (e) {
       if (mounted) {
-        AppSnackBar.showError(context, 'ماقدرناش نشيل العلامة. جرّب تاني.');
+        AppSnackBar.showError(context, l10n.ltMockFlagClearFailed);
       }
     }
   }
@@ -339,6 +337,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     bool enable,
   ) async {
     if (sessions.isEmpty) return;
+    final l10n = _l10n;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -356,21 +355,21 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               ),
               const SizedBox(width: 10),
               Text(
-                enable ? 'تفعيل التتبع للجميع' : 'إيقاف التتبع للجميع',
+                enable ? l10n.ltEnableAllTitle : l10n.ltDisableAllTitle,
                 style: ctxTheme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
             ],
           ),
           content: Text(
             enable
-                ? 'هل ترغب في تفعيل التتبع الميداني الحي لجميع المناديب الحاضرين اليوم (${sessions.length} مندوب)؟'
-                : 'هل ترغب في إيقاف التتبع الميداني لجميع المناديب الحاضرين (${sessions.length} مندوب)؟',
+                ? l10n.ltEnableAllConfirm(sessions.length)
+                : l10n.ltDisableAllConfirm(sessions.length),
             style: ctxTheme.textTheme.bodyMedium,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
@@ -379,7 +378,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                 backgroundColor: enable ? ctxColorScheme.primary : ctxColorScheme.error,
                 foregroundColor: enable ? ctxColorScheme.onPrimary : ctxColorScheme.onError,
               ),
-              child: Text(enable ? 'تأكيد التفعيل' : 'تأكيد الإيقاف'),
+              child: Text(enable ? l10n.ltConfirmEnable : l10n.ltConfirmDisable),
             ),
           ],
         );
@@ -406,8 +405,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         AppSnackBar.showSuccess(
           context,
           enable
-              ? 'تم تفعيل التتبع الميداني لـ ${ids.length} مندوب بنجاح.'
-              : 'تم إيقاف التتبع الميداني لجميع المناديب بنجاح.',
+              ? l10n.ltBulkEnabled(ids.length)
+              : l10n.ltBulkDisabled,
         );
       }
     } catch (e) {
@@ -415,8 +414,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         AppSnackBar.showError(
           context,
           isTrackingPermissionDenied(e)
-              ? _trackingNotAllowedMessage
-              : 'حدث خطأ أثناء تنفيذ الإجراء الجماعي. حاول مرة أخرى.',
+              ? l10n.ltTrackingNotAllowed
+              : l10n.ltBulkFailed,
         );
       }
     } finally {
@@ -485,7 +484,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             icon: Icon(
               _isMapView ? Icons.view_list_rounded : Icons.map_rounded,
             ),
-            tooltip: _isMapView ? 'عرض القائمة' : 'عرض الخريطة الحية',
+            tooltip: _isMapView ? _l10n.ltShowList : _l10n.ltShowLiveMap,
             onPressed: () {
               setState(() {
                 if (_isMapView) {
@@ -509,7 +508,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           else
             IconButton(
               icon: const Icon(Icons.sync_rounded),
-              tooltip: 'تحديث الحاضرين',
+              tooltip: _l10n.ltRefreshPresent,
               onPressed: _populateInitialData,
             ),
         ],
@@ -554,11 +553,11 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                 s.delegateName.trim().isEmpty ||
                 s.delegateName.trim() == 'مندوب';
 
-            final effectiveName = (realName != null &&
-                    realName.isNotEmpty &&
+            final hasRealName = realName != null && realName.isNotEmpty;
+            final effectiveName = (hasRealName &&
                     (isGeneric || s.delegateName != realName))
                 ? realName
-                : s.delegateName;
+                : (isGeneric ? _l10n.unknownDelegate : s.delegateName);
             final effectivePhone = (s.delegatePhone.isEmpty && realPhone != null)
                 ? realPhone
                 : (realPhone != null && realPhone.isNotEmpty
@@ -763,11 +762,11 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                       child: EmptyState(
                         icon: Icons.radar_rounded,
                         title: allSessions.isEmpty
-                            ? 'لا يوجد مناديب مسجلين حضور في الفروع اليوم'
-                            : 'لا توجد نتائج مطابقة لخيارات الفلترة الحالية',
+                            ? _l10n.ltEmptyNoneTitle
+                            : _l10n.ltEmptyNoMatchTitle,
                         message: allSessions.isEmpty
-                            ? 'عند تسجيل أي مندوب لحضوره في الفرع، سيظهر تلقائياً هنا لتتمكن من تفعيل التتبع المباشر.'
-                            : 'جرّب البحث باسم آخر أو تغيير خيارات الفلترة المحددة.',
+                            ? _l10n.ltEmptyNoneMessage
+                            : _l10n.ltEmptyNoMatchMessage,
                       ),
                     ),
                   )
@@ -847,7 +846,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           isDense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-          hintText: 'بحث باسم المندوب أو الفرع أو الهاتف...',
+          hintText: _l10n.ltSearchHint,
           hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           ),
@@ -900,27 +899,32 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
 
     switch (_selectedStatusFilter) {
       case 'tracking_active':
-        currentLabel = 'التتبع مفعّل ($activeTrackingCount)';
+        currentLabel = _l10n.ltLabelWithCount(
+            _l10n.ltFilterTrackingActive, activeTrackingCount);
         currentIcon = Icons.radar_rounded;
         break;
       case 'inside':
-        currentLabel = 'داخل النطاق ($insideCount)';
+        currentLabel =
+            _l10n.ltLabelWithCount(_l10n.ltFilterInside, insideCount);
         currentIcon = Icons.check_circle_outline_rounded;
         currentIconColor = TashilSemanticColors.of(context).success;
         break;
       case 'outside':
-        currentLabel = 'خارج النطاق ($outsideCount)';
+        currentLabel =
+            _l10n.ltLabelWithCount(_l10n.ltFilterOutside, outsideCount);
         currentIcon = Icons.warning_amber_rounded;
         currentIconColor = TashilSemanticColors.of(context).warning;
         break;
       case 'offline':
-        currentLabel = 'غير متصل ($offlineCount)';
+        currentLabel =
+            _l10n.ltLabelWithCount(_l10n.ltStatusOffline, offlineCount);
         currentIcon = Icons.cloud_off_rounded;
         currentIconColor = colorScheme.outline;
         break;
       case 'all':
       default:
-        currentLabel = 'جميع الحالات ($totalCount)';
+        currentLabel =
+            _l10n.ltLabelWithCount(_l10n.ltFilterAllStatuses, totalCount);
         currentIcon = Icons.filter_alt_outlined;
         break;
     }
@@ -931,7 +935,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         return SizedBox(
           height: 44,
           child: PopupMenuButton<String>(
-            tooltip: 'فلترة حسب الحالة',
+            tooltip: _l10n.ltFilterByStatus,
             offset: const Offset(0, 48),
             constraints: BoxConstraints(
               minWidth: menuWidth,
@@ -952,7 +956,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             itemBuilder: (context) => [
               _buildM3MenuItem(
                 value: 'all',
-                label: 'جميع الحالات',
+                label: _l10n.ltFilterAllStatuses,
                 count: totalCount,
                 icon: Icons.filter_alt_outlined,
                 isSelected: _selectedStatusFilter == 'all',
@@ -960,7 +964,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               ),
               _buildM3MenuItem(
                 value: 'tracking_active',
-                label: 'التتبع مفعّل',
+                label: _l10n.ltFilterTrackingActive,
                 count: activeTrackingCount,
                 icon: Icons.radar_rounded,
                 isSelected: _selectedStatusFilter == 'tracking_active',
@@ -969,7 +973,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               ),
               _buildM3MenuItem(
                 value: 'inside',
-                label: 'داخل النطاق',
+                label: _l10n.ltFilterInside,
                 count: insideCount,
                 icon: Icons.check_circle_outline_rounded,
                 isSelected: _selectedStatusFilter == 'inside',
@@ -978,7 +982,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               ),
               _buildM3MenuItem(
                 value: 'outside',
-                label: 'خارج النطاق',
+                label: _l10n.ltFilterOutside,
                 count: outsideCount,
                 icon: Icons.warning_amber_rounded,
                 isSelected: _selectedStatusFilter == 'outside',
@@ -987,7 +991,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               ),
               _buildM3MenuItem(
                 value: 'offline',
-                label: 'غير متصل / لم يسجل',
+                label: _l10n.ltFilterOfflineOrNotCheckedIn,
                 count: offlineCount,
                 icon: Icons.cloud_off_rounded,
                 isSelected: _selectedStatusFilter == 'offline',
@@ -1039,7 +1043,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     required Set<String> branches,
   }) {
     final currentLabel =
-        _selectedBranch == 'all' ? 'جميع الفروع' : BranchDisplayCache.instance.displayName(_selectedBranch);
+        _selectedBranch == 'all' ? _l10n.hrAttAllBranches : BranchDisplayCache.instance.displayName(_selectedBranch);
 
     return LayoutBuilder(
       builder: (context, menuConstraints) {
@@ -1047,7 +1051,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         return SizedBox(
           height: 44,
           child: PopupMenuButton<String>(
-            tooltip: 'فلترة حسب الفرع',
+            tooltip: _l10n.ltFilterByBranch,
             offset: const Offset(0, 48),
             constraints: BoxConstraints(
               minWidth: menuWidth,
@@ -1069,7 +1073,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               final isSelected = _selectedBranch == b;
               return _buildM3MenuItem(
                 value: b,
-                label: b == 'all' ? 'جميع الفروع' : BranchDisplayCache.instance.displayName(b),
+                label: b == 'all' ? _l10n.hrAttAllBranches : BranchDisplayCache.instance.displayName(b),
                 count: null,
                 icon: Icons.storefront_rounded,
                 isSelected: isSelected,
@@ -1158,7 +1162,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                 )
               : const Icon(Icons.power_settings_new_rounded, size: 18),
           label: Text(
-            'إيقاف التتبع للجميع ($totalCount)',
+            _l10n.ltDisableAllCount(totalCount),
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -1193,7 +1197,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               )
             : const Icon(Icons.radar_rounded, size: 18),
         label: Text(
-          'تفعيل التتبع للجميع ($totalCount)',
+          _l10n.ltEnableAllCount(totalCount),
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -1270,19 +1274,19 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
 
   String _emptyMapTitle(List<DelegateTrackingSession> allSessions) =>
       allSessions.isEmpty
-          ? 'لا يوجد مناديب حاضرون الآن'
-          : 'لا توجد نتائج مطابقة للفلترة الحالية';
+          ? _l10n.ltEmptyMapNoneTitle
+          : _l10n.ltEmptyMapNoMatchTitle;
 
   String _emptyMapMessage(
     List<DelegateTrackingSession> allSessions,
     List<TrackingMapBranch> branches,
   ) {
     if (allSessions.isNotEmpty) {
-      return 'غيّر البحث أو الفلترة لعرض المناديب على الخريطة.';
+      return _l10n.ltEmptyMapNoMatchMessage;
     }
     return branches.isEmpty
-        ? 'سيظهر المناديب على الخريطة عند تسجيل حضورهم.'
-        : 'تظهر فروع الشركة على الخريطة، وسيظهر المناديب عند تسجيل حضورهم.';
+        ? _l10n.ltEmptyMapNoBranches
+        : _l10n.ltEmptyMapWithBranches;
   }
 
   /// HR web shell bar: view switch and live status only. The shell's top
@@ -1319,14 +1323,14 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   minimumSize: const Size(0, 40),
                 ),
                 segments: [
-                  const ButtonSegment<bool>(
+                  ButtonSegment<bool>(
                     value: true,
-                    label: Text('الخريطة الحية'),
-                    icon: Icon(Icons.map_outlined),
+                    label: Text(_l10n.hrShellLiveMap),
+                    icon: const Icon(Icons.map_outlined),
                   ),
                   ButtonSegment<bool>(
                     value: false,
-                    label: Text('قائمة تفصيلية ($totalCount)'),
+                    label: Text(_l10n.ltDetailedList(totalCount)),
                     icon: const Icon(Icons.view_list_outlined),
                   ),
                 ],
@@ -1343,13 +1347,13 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             if (totalCount > 0) ...[
               const SizedBox(width: 12),
               HrStatusChip(
-                label: '$insideCount داخل النطاق',
+                label: _l10n.ltInsideZoneCount(insideCount),
                 tone: HrStatusTone.success,
               ),
               if (outsideCount > 0) ...[
                 const SizedBox(width: 8),
                 HrStatusChip(
-                  label: '$outsideCount خارج النطاق',
+                  label: _l10n.ltOutsideZoneCount(outsideCount),
                   tone: HrStatusTone.warning,
                   icon: Icons.warning_amber_rounded,
                 ),
@@ -1396,7 +1400,6 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
       child: Row(
-        textDirection: TextDirection.rtl,
         mainAxisSize: MainAxisSize.min,
         children: [
           // View Switcher (Map vs List) using standard TashilConnectedButtonGroup
@@ -1412,14 +1415,14 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               });
             },
             items: [
-              const TashilConnectedButtonItem<bool>(
+              TashilConnectedButtonItem<bool>(
                 value: true,
-                label: 'الخريطة الحية',
+                label: _l10n.hrShellLiveMap,
                 icon: Icons.map_rounded,
               ),
               TashilConnectedButtonItem<bool>(
                 value: false,
-                label: 'قائمة تفصيلية ($totalCount)',
+                label: _l10n.ltDetailedList(totalCount),
                 icon: Icons.view_list_rounded,
               ),
             ],
@@ -1428,14 +1431,14 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           // Live status chips
           if (totalCount > 0) ...[
             SummaryLabel(
-              '$insideCount داخل',
+              _l10n.ltInsideShortCount(insideCount),
               container: TashilSemanticColors.of(context).successContainer,
               onContainer: TashilSemanticColors.of(context).onSuccessContainer,
             ),
             const SizedBox(width: TashilSpacing.xs),
             if (outsideCount > 0)
               SummaryLabel(
-                '$outsideCount خارج',
+                _l10n.ltOutsideShortCount(outsideCount),
                 container: TashilSemanticColors.of(context).warningContainer,
                 onContainer: TashilSemanticColors.of(context).onWarningContainer,
               ),
@@ -1452,7 +1455,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             IconButton.filledTonal(
               iconSize: 18,
               visualDensity: VisualDensity.compact,
-              tooltip: 'تحديث بيانات الحاضرين',
+              tooltip: _l10n.ltRefreshPresentData,
               onPressed: _populateInitialData,
               icon: const Icon(Icons.sync_rounded),
             ),

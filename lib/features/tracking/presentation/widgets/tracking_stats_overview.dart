@@ -1,5 +1,6 @@
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_colors.dart';
 
@@ -32,38 +33,41 @@ class TrackingStatsOverview extends StatelessWidget {
   Widget build(BuildContext context) => _buildUniform(context);
 }
 
-const _shortTitles = {'tracking_active': 'التتبع', 'inside': 'داخل'};
-
 extension on TrackingStatsOverview {
   Widget _buildUniform(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final status = HrStatusColors.of(context);
     final neutral = colorScheme.onSurface;
+    final l10n = AppLocalizations.of(context)!;
+    final shortTitles = {
+      'tracking_active': l10n.ltStatTracking,
+      'inside': l10n.ltStatInside,
+    };
     final cards = <(String, String, int, IconData, Color)>[
-      ('all', 'الإجمالي', totalCount, Icons.groups_outlined, neutral),
+      ('all', l10n.total, totalCount, Icons.groups_outlined, neutral),
       (
         'tracking_active',
-        'التتبع مفعّل',
+        l10n.ltFilterTrackingActive,
         activeTrackingCount,
         Icons.radar_rounded,
         neutral,
       ),
       (
         'inside',
-        'داخل النطاق',
+        l10n.ltFilterInside,
         insideCount,
         Icons.check_circle_outline_rounded,
         status.success,
       ),
       (
         'outside',
-        'خارج النطاق',
+        l10n.ltFilterOutside,
         outsideCount,
         Icons.warning_amber_rounded,
         status.warning,
       ),
-      ('offline', 'غير متصل', offlineCount, Icons.cloud_off_rounded, neutral),
+      ('offline', l10n.ltStatusOffline, offlineCount, Icons.cloud_off_rounded, neutral),
     ];
 
     return LayoutBuilder(
@@ -80,7 +84,7 @@ extension on TrackingStatsOverview {
                   filterKey: cards[i].$1,
                   // Short titles on a phone so five cards fit one row.
                   title: compact
-                      ? (_shortTitles[cards[i].$1] ?? cards[i].$2)
+                      ? (shortTitles[cards[i].$1] ?? cards[i].$2)
                       : cards[i].$2,
                   value: cards[i].$3,
                   icon: cards[i].$4,
