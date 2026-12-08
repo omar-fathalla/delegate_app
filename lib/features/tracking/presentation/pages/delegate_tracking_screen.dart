@@ -267,6 +267,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         supervisorName: widget.adminDelegate.fullName.isNotEmpty
             ? widget.adminDelegate.fullName
             : widget.adminDelegate.firstName,
+        scopeCompanyUID: widget.adminDelegate.companyUID,
+        scopeOrganizationUID: widget.adminDelegate.organizationUID,
       );
 
       if (mounted) {
@@ -281,14 +283,21 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       if (mounted) {
         AppSnackBar.showError(
           context,
-          'فشل تحديث حالة التتبع للمندوب. يرجى المحاولة لاحقاً.',
+          isTrackingPermissionDenied(e)
+              ? _trackingNotAllowedMessage
+              : 'فشل تحديث حالة التتبع للمندوب. يرجى المحاولة لاحقاً.',
         );
       }
     }
   }
 
-  /// TAS-529: super admin (no scope) and company staff manage tracking; an
-  /// organization admin only reads (the rules deny the write).
+  /// TAS-732: shown when the rules refuse a tracking toggle.
+  static const _trackingNotAllowedMessage =
+      'غير مسموح لك بتغيير حالة التتبع لهذا المندوب.';
+
+  /// TAS-529: super admin (no scope) and company staff clear the fake-GPS
+  /// flag; an organization admin does not (the rules deny it). Pausing and
+  /// resuming tracking is open to it too (TAS-732).
   bool get _canManageTracking =>
       widget.adminDelegate.companyUID.isNotEmpty ||
       widget.adminDelegate.organizationUID.isEmpty;
@@ -389,6 +398,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         supervisorName: widget.adminDelegate.fullName.isNotEmpty
             ? widget.adminDelegate.fullName
             : widget.adminDelegate.firstName,
+        scopeCompanyUID: widget.adminDelegate.companyUID,
+        scopeOrganizationUID: widget.adminDelegate.organizationUID,
       );
 
       if (mounted) {
@@ -403,7 +414,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       if (mounted) {
         AppSnackBar.showError(
           context,
-          'حدث خطأ أثناء تنفيذ الإجراء الجماعي. حاول مرة أخرى.',
+          isTrackingPermissionDenied(e)
+              ? _trackingNotAllowedMessage
+              : 'حدث خطأ أثناء تنفيذ الإجراء الجماعي. حاول مرة أخرى.',
         );
       }
     } finally {

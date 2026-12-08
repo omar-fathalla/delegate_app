@@ -2640,6 +2640,10 @@ allow create: if signedIn() && (
 && (delegateInOrg(request.resource.data.organizationUID) || incomingOrgScoped() || isDelegate())
 )
 || (isCompanyScopedStaff() && incomingCompanyScoped())
+|| (roleIs(orgAdminRoleList()) && incomingOrgScoped()
+&& request.resource.data.type in ['geofence_tracking_toggle', 'geofence_tracking_bulk_toggle']
+&& request.resource.data.supervisorId == request.auth.uid
+&& !request.resource.data.keys().hasAny(['companyUID', 'companyId', 'delegateUid']))
 || isGlobalStaff()
 );
 allow update, delete: if isGlobalStaff();
@@ -2713,11 +2717,22 @@ isGlobalStaff() || (isHR() && incomingCompanyScoped()) || (isCompanyAdmin() && i
 ) : false);
 allow delete: if isGlobalStaff();
 allow update: if signedIn() && (roleIs(orgAdminRoleList()) ? (
-orgScoped()
-&& changedKeys().hasOnly(['pingRequestedAt', 'pingRequestedBy'])
-&& request.resource.data.pingRequestedAt == request.time
-&& request.resource.data.pingRequestedBy == request.auth.uid
+orgScoped() && (orgAdminPingOk(request.resource.data)
+|| orgAdminTrackingToggleOk(request.resource.data))
 ) : false);
+function orgAdminPingOk(d) {
+return changedKeys().hasOnly(['pingRequestedAt', 'pingRequestedBy'])
+&& d.pingRequestedAt == request.time
+&& d.pingRequestedBy == request.auth.uid;
+}
+function orgAdminTrackingToggleOk(d) {
+return changedKeys().hasOnly(['isTrackingEnabled', 'trackingUpdatedBy',
+'trackingUpdatedByName', 'trackingUpdatedAt'])
+&& d.get('isTrackingEnabled', null) is bool
+&& d.get('trackingUpdatedBy', null) == request.auth.uid
+&& d.get('trackingUpdatedAt', null) == request.time
+&& d.get('trackingUpdatedByName', '') is string;
+}
 match /breadcrumbs/{breadcrumbId} {
 function breadcrumbStaffOk(delegateId) {
 let r = userRole();
