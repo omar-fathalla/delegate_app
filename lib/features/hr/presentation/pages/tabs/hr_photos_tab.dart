@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/l10n/locale_code.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
@@ -915,7 +916,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          DateFormat('MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
+                          DateFormat('MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
                           style: HrFont.labelSmallOf(context)?.copyWith(
                             color: Colors.white54,
                           ),

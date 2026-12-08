@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'dart:async';
@@ -879,7 +880,11 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     onPressed: _selectDate,
                     icon: const Icon(Icons.calendar_month_rounded),
                     label: Text(
-                      DateFormat('EEEE، d MMMM', 'ar').format(_selectedDate),
+                      fullDayDate(
+                        _selectedDate,
+                        Localizations.localeOf(context).languageCode,
+                        withYear: false,
+                      ),
                     ),
                   ),
                   if (!DateUtils.isSameDay(_selectedDate, DateTime.now())) ...[
@@ -3279,10 +3284,10 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      DateFormat(
-                        'EEEE، d MMMM yyyy',
-                        'ar',
-                      ).format(widget.selectedDate),
+                      fullDayDate(
+                        widget.selectedDate,
+                        Localizations.localeOf(context).languageCode,
+                      ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),

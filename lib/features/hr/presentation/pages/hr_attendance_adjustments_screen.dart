@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
@@ -541,7 +542,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
       _AuditKpiItem(
         title: _l10n.hrLeaveAdjKpiToday,
         value: _l10n.hrLeaveAdjKpiTodayValue(todayCount),
-        subtitle: _df('EEEE، d MMMM').format(DateTime.now()),
+        subtitle: fullDayDate(DateTime.now(), Localizations.localeOf(context).languageCode, withYear: false),
         icon: Icons.today_rounded,
         color: colorScheme.secondary,
       ),
@@ -1528,7 +1529,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (ctx, index) {
         final r = records[index];
-        final sessionDateStr = _df('EEEE، d MMMM yyyy').format(r.sessionDate);
+        final sessionDateStr = fullDayDate(r.sessionDate, Localizations.localeOf(context).languageCode);
         final photoUrl = r.delegatePhotoUrl ??
             _delegatesByUid[r.delegateUID]?.personalPhotoUrl;
 
@@ -1753,7 +1754,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildModalRow(Icons.calendar_today_rounded, _l10n.hrLeaveAdjSessionDate, _df('EEEE، d MMMM yyyy').format(r.sessionDate)),
+                _buildModalRow(Icons.calendar_today_rounded, _l10n.hrLeaveAdjSessionDate, fullDayDate(r.sessionDate, Localizations.localeOf(context).languageCode)),
                 const Divider(height: 16),
                 _buildModalRow(
                   Icons.login_rounded,

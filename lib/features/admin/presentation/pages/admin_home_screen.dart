@@ -666,7 +666,7 @@ class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
     final isSuperAdmin = adminDelegate.role == UserRole.superAdmin;
     final isMarketing = adminDelegate.role == UserRole.marketing;
 
-    String roleBadge = isArabic ? 'مشرف الشركة' : 'Company Supervisor';
+    String roleBadge = AppLocalizations.of(context)!.roleCompanyAdmin2;
     IconData roleIcon = Icons.supervised_user_circle_rounded;
     if (isOrgAdmin) {
       roleBadge = isArabic ? 'المدير العام للمؤسسة' : 'General Manager';

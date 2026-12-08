@@ -1469,7 +1469,7 @@
   "homeCoreDuties": "Your core duties",
   "homeDutyAttendance": "Check in and out from the branch location",
   "homeDutyTasks": "Complete and track your daily tasks",
-  "homeDutyPhotos": "Photograph offers and brands in hypermarkets and branches",
+  "homeDutyPhotos": "Take proof-of-work photos at your zone",
   "whatsapp": "WhatsApp",
   "companySupervisor": "Company supervisor",
   "supervisorOfCompany": "Supervisor · {companyName}",
@@ -1485,7 +1485,7 @@
     "description": "Shown on the supervisor card on the delegate home when the supervisor has no phone number (TAS-524)."
   },
   "offerPhotosTitle": "Offer photos",
-  "offerPhotosSubtitle": "Photograph offers inside the hypermarket",
+  "offerPhotosSubtitle": "Take and send photos from your zone",
   "homeAttendanceSummary": "Attendance – {monthName}",
   "@homeAttendanceSummary": {
     "placeholders": {
@@ -1960,7 +1960,7 @@
   "roleSuperAdmin2": "Super admin",
   "roleTechSupport2": "Technical support",
   "roleOrgAdmin2": "Organization admin",
-  "roleCompanyAdmin2": "Company admin",
+  "roleCompanyAdmin2": "Company supervisor",
   "roleHrOfficer": "HR officer",
   "roleAccountant": "Accounting",
   "roleMarketing2": "Marketing",

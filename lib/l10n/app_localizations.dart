@@ -2441,7 +2441,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeDutyPhotos.
   ///
   /// In en, this message translates to:
-  /// **'Photograph offers and brands in hypermarkets and branches'**
+  /// **'Take proof-of-work photos at your zone'**
   String get homeDutyPhotos;
 
   /// No description provided for @whatsapp.
@@ -2489,7 +2489,7 @@ abstract class AppLocalizations {
   /// No description provided for @offerPhotosSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Photograph offers inside the hypermarket'**
+  /// **'Take and send photos from your zone'**
   String get offerPhotosSubtitle;
 
   /// No description provided for @homeAttendanceSummary.
@@ -3699,7 +3699,7 @@ abstract class AppLocalizations {
   /// No description provided for @roleCompanyAdmin2.
   ///
   /// In en, this message translates to:
-  /// **'Company admin'**
+  /// **'Company supervisor'**
   String get roleCompanyAdmin2;
 
   /// No description provided for @roleHrOfficer.

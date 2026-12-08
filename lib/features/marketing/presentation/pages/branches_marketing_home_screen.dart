@@ -2,8 +2,8 @@ import 'package:delegate_app/features/photo_permission/data/datasources/photo_pe
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
@@ -181,9 +181,7 @@ class _BranchesMarketingHomeScreenState
         : (delegate.firstName.isNotEmpty ? delegate.firstName : 'مدير التسويق');
 
     final now = DateTime.now();
-    final dateFormatted = isArabic
-        ? DateFormat('EEEE، d MMMM y', 'ar').format(now)
-        : DateFormat('EEEE, MMMM d, y').format(now);
+    final dateFormatted = fullDayDate(now, isArabic ? 'ar' : 'en');
 
     return Container(
       width: double.infinity,

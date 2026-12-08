@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/tokens.dart';
@@ -600,7 +601,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
         );
 
     String dueText() {
-      final date = DateFormat('EEEE، d MMMM', locale).format(_dueDate);
+      final date = fullDayDate(_dueDate, locale, withYear: false);
       final today = DateUtils.dateOnly(DateTime.now());
       final days = DateUtils.dateOnly(_dueDate).difference(today).inDays;
       final rel = days == 0

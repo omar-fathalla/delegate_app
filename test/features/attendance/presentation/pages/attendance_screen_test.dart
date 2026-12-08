@@ -19,6 +19,8 @@ import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' hide TextDirection;
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 class MockAttendanceRepository implements AttendanceRepository {
@@ -681,6 +683,58 @@ void main() {
 
     expect(find.byKey(const ValueKey('attendance_load_error')), findsOneWidget);
     mockAttendanceRepository.historyFailure = null;
+  });
+
+  // TAS-741: the day header and the "today" line follow the app language.
+  // English: "Monday, 7 December 2026" (Latin comma); Arabic unchanged.
+  Future<void> pumpWithSession(WidgetTester tester, Locale locale) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final now = DateTime.now();
+    mockAttendanceRepository.mockPaginatedItems = [
+      Attendance(
+        id: 'att-tas741',
+        userId: '1',
+        organizationId: 'org1',
+        branchName: 'Terminal 2',
+        checkInTime: now.subtract(const Duration(minutes: 30)),
+        checkOutTime: now.subtract(const Duration(minutes: 10)),
+      ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: locale,
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: AttendanceScreen(delegate: tDelegate, viewOnly: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('English full-day dates use a Latin comma (TAS-741)', (
+    WidgetTester tester,
+  ) async {
+    await pumpWithSession(tester, const Locale('en'));
+    final now = DateTime.now();
+    final dayName = DateFormat('EEEE', 'en').format(now);
+    expect(find.text(fullDayDate(now, 'en')), findsWidgets);
+    expect(find.textContaining('$dayName،'), findsNothing);
+  });
+
+  testWidgets('Arabic full-day dates stay exactly as before (TAS-741)', (
+    WidgetTester tester,
+  ) async {
+    await pumpWithSession(tester, const Locale('ar'));
+    final now = DateTime.now();
+    final before = DateFormat('EEEE، d MMMM yyyy', 'ar')
+      ..useNativeDigits = false;
+    expect(find.text(before.format(now)), findsWidgets);
   });
 }
 
