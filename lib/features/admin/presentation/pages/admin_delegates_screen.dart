@@ -336,7 +336,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
-                                          'كل السلاسل',
+                                          l10n.allChains,
                                           style: Theme.of(
                                             context,
                                           ).textTheme.bodyMedium,
@@ -361,7 +361,9 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                           ),
                                           const SizedBox(width: 8),
                                           Text(
-                                            'جميع السلاسل (${allDelegates.length})',
+                                            l10n.supDelAllChainsCount(
+                                              allDelegates.length,
+                                            ),
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .bodyMedium
@@ -489,7 +491,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
-                                          'كل الحالات',
+                                          l10n.supDelAllStatusesHint,
                                           style: Theme.of(
                                             context,
                                           ).textTheme.bodyMedium,
@@ -514,7 +516,9 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                           ),
                                           const SizedBox(width: 8),
                                           Text(
-                                            'جميع الحالات (${allDelegates.length})',
+                                            l10n.supDelAllStatusesCount(
+                                              allDelegates.length,
+                                            ),
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .bodyMedium
@@ -624,7 +628,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                               const SizedBox(width: TashilSpacing.sm),
                               Expanded(
                                 child: Text(
-                                  'متابعة طلبات الاعتمادات والمناديب الجدد (قيد الانتظار / المعتمدة)',
+                                  l10n.supDelFollowUpRequests,
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     color: theme.colorScheme.onSurface,
                                   ),
@@ -861,13 +865,13 @@ class DelegateActionsMenuButton extends StatelessWidget {
   const DelegateActionsMenuButton({super.key, required this.entries});
 
   static const String semanticsId = 'delegate_actions_menu';
-  static const String tooltip = 'إجراءات المندوب';
 
   final List<DelegateMenuEntry> entries;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tooltip = AppLocalizations.of(context)!.supDelActionsTooltip;
     return tashilMaestroDevSemantics(
       identifier: semanticsId,
       label: tooltip,
@@ -957,27 +961,25 @@ class _CompactDelegateTile extends StatelessWidget {
     BuildContext context, {
     required bool suspend,
   }) async {
-    final action = suspend ? 'إيقاف' : 'إعادة تفعيل';
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) {
         final colorScheme = Theme.of(ctx).colorScheme;
         return AlertDialog(
-          title: Text('$action المندوب'),
+          title: Text(
+            suspend ? l10n.supDelSuspendTitle : l10n.supDelReactivateTitle,
+          ),
           content: Text(
             suspend
-                ? 'هل تريد إيقاف المندوب "${delegate.fullName}"؟\n\n'
-                      'سيتم إيقاف حساب المندوب وتسجيل خروجه. إذا كان عليه إيقاف آخر '
-                      '(مثل انتهاء الاشتراك) فسيبقى موقوفاً حتى تُرفع كل أسباب الإيقاف.'
-                : 'هل تريد إعادة تفعيل المندوب "${delegate.fullName}"؟\n\n'
-                      'سيتم رفع إيقاف الإدارة فقط. إذا كان المندوب موقوفاً لسبب آخر '
-                      '(مثل انتهاء الاشتراك) فسيبقى موقوفاً.',
+                ? l10n.supDelSuspendBody(delegate.fullName)
+                : l10n.supDelReactivateBody(delegate.fullName),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('إلغاء'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -989,7 +991,11 @@ class _CompactDelegateTile extends StatelessWidget {
                     : colorScheme.onPrimary,
               ),
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text('تأكيد $action'),
+              child: Text(
+                suspend
+                    ? l10n.supDelConfirmSuspend
+                    : l10n.supDelConfirmReactivate,
+              ),
             ),
           ],
         );
@@ -1001,7 +1007,7 @@ class _CompactDelegateTile extends StatelessWidget {
       suspend: suspend,
     );
     if (op == null) {
-      AppSnackBar.showError(context, delegateHoldNotAllowedMessage);
+      AppSnackBar.showError(context, l10n.supDelHoldNotAllowed);
       return;
     }
     final payload = buildDelegateHoldPayload(
@@ -1014,7 +1020,7 @@ class _CompactDelegateTile extends StatelessWidget {
       op: op,
     );
     if (payload == null) {
-      AppSnackBar.showError(context, 'هذا المندوب خارج نطاق صلاحيتك.');
+      AppSnackBar.showError(context, l10n.supDelOutOfScope);
       return;
     }
     try {
@@ -1032,18 +1038,18 @@ class _CompactDelegateTile extends StatelessWidget {
         AppSnackBar.showSuccess(
           context,
           derived == 'suspended'
-              ? 'هذا الإيقاف غير موجود. المندوب ما زال موقوفاً لسبب آخر.'
-              : 'هذا الإيقاف غير موجود على حساب المندوب.',
+              ? l10n.supDelHoldMissingStillSuspended
+              : l10n.supDelHoldMissing,
         );
       } else if (suspend) {
-        AppSnackBar.showSuccess(context, 'تم إيقاف المندوب.');
+        AppSnackBar.showSuccess(context, l10n.supDelSuspendedDone);
       } else if (derived == 'suspended') {
         AppSnackBar.showSuccess(
           context,
-          'تم رفع إيقاف الإدارة. المندوب ما زال موقوفاً لسبب آخر.',
+          l10n.supDelAdminHoldLiftedStillSuspended,
         );
       } else {
-        AppSnackBar.showSuccess(context, 'تم إعادة تفعيل المندوب.');
+        AppSnackBar.showSuccess(context, l10n.supDelReactivatedDone);
       }
       onRefresh?.call();
     } on DelegateHoldException catch (e) {
@@ -1052,6 +1058,7 @@ class _CompactDelegateTile extends StatelessWidget {
   }
 
   Future<void> _confirmForceLogout(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) {
@@ -1061,18 +1068,17 @@ class _CompactDelegateTile extends StatelessWidget {
             children: [
               Icon(Icons.logout_rounded, color: colorScheme.error),
               const SizedBox(width: 8),
-              const Text('تسجيل خروج إجباري'),
+              Text(l10n.supDelForceLogoutTitle),
             ],
           ),
           content: Text(
-            'هل تريد إجبار المندوب "${delegate.fullName}" على تسجيل الخروج؟\n\n'
-            'سيتم إعادته لشاشة تسجيل الدخول لإدخال رقم الهاتف والرقم القومي للتحقق من شركته الحالية وتحديث بياناته.',
+            l10n.supDelForceLogoutBody(delegate.fullName),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('إلغاء'),
+              child: Text(l10n.cancel),
             ),
             FilledButton.icon(
               style: FilledButton.styleFrom(
@@ -1081,7 +1087,7 @@ class _CompactDelegateTile extends StatelessWidget {
               ),
               onPressed: () => Navigator.of(ctx).pop(true),
               icon: const Icon(Icons.logout_rounded, size: 18),
-              label: const Text('تأكيد الخروج الإجباري'),
+              label: Text(l10n.supDelForceLogoutConfirm),
             ),
           ],
         );
@@ -1103,11 +1109,11 @@ class _CompactDelegateTile extends StatelessWidget {
         if (success) {
           showTashilSnackBar(
             context,
-            'تم تسجيل خروج المندوب "${delegate.fullName}" بنجاح.',
+            l10n.supDelForceLogoutDone(delegate.fullName),
           );
           onRefresh?.call();
         } else {
-          showTashilSnackBar(context, 'فشل تنفيذ تسجيل الخروج الإجباري');
+          showTashilSnackBar(context, l10n.supDelForceLogoutFailed);
         }
       }
     }
@@ -1243,7 +1249,9 @@ class _CompactDelegateTile extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'السلاسل والمنظمات التابع لها (${allOrgs.length})',
+                            AppLocalizations.of(
+                              context,
+                            )!.supDelLinkedChainsCount(allOrgs.length),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -1326,7 +1334,9 @@ class _CompactDelegateTile extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    'الأساسية',
+                                    AppLocalizations.of(
+                                      context,
+                                    )!.supDelPrimaryChip,
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelMedium
@@ -1428,8 +1438,8 @@ class _CompactDelegateTile extends StatelessWidget {
           return DelegateMenuEntry(
             key: const Key('delegate_action_edit'),
             icon: Icons.edit_rounded,
-            label: 'تعديل البيانات',
-            supportingText: 'الاسم أو الموبايل أو الصور',
+            label: l10n.supDelMenuEdit,
+            supportingText: l10n.supDelMenuEditHint,
             onSelected: () async {
               final result = await Navigator.of(context).push<bool>(
                 MaterialPageRoute(
@@ -1446,8 +1456,8 @@ class _CompactDelegateTile extends StatelessWidget {
           return DelegateMenuEntry(
             key: const Key('delegate_action_penalty'),
             icon: Icons.gavel_rounded,
-            label: 'إضافة جزاء',
-            supportingText: 'بيتسجل على طول ويتخصم من المرتب',
+            label: l10n.supDelMenuPenalty,
+            supportingText: l10n.supDelMenuPenaltyHint,
             onSelected: () async {
               final result = await SupervisorPenaltySheet.show(
                 context,
@@ -1463,10 +1473,12 @@ class _CompactDelegateTile extends StatelessWidget {
             icon: _isVisiblySuspended
                 ? Icons.play_circle_outline_rounded
                 : Icons.pause_circle_outline_rounded,
-            label: _isVisiblySuspended ? 'إعادة تفعيل' : 'إيقاف المندوب',
+            label: _isVisiblySuspended
+                ? l10n.supDelMenuReactivate
+                : l10n.supDelMenuSuspend,
             supportingText: _isVisiblySuspended
-                ? 'بيرفع إيقاف الإدارة بس'
-                : 'بيوقف الحساب ويسجّل خروجه',
+                ? l10n.supDelMenuReactivateHint
+                : l10n.supDelMenuSuspendHint,
             onSelected: () =>
                 _confirmSetHold(context, suspend: !_isVisiblySuspended),
           );
@@ -1474,16 +1486,16 @@ class _CompactDelegateTile extends StatelessWidget {
           return DelegateMenuEntry(
             key: const Key('delegate_action_force_logout'),
             icon: Icons.logout_rounded,
-            label: 'خروج إجباري',
-            supportingText: 'للتحقق من الشركة',
+            label: l10n.supDelMenuForceLogout,
+            supportingText: l10n.supDelMenuForceLogoutHint,
             onSelected: () => _confirmForceLogout(context),
           );
         case DelegateCardAction.deleteRequest:
           return DelegateMenuEntry(
             key: const Key('delegate_action_delete_request'),
             icon: Icons.person_remove_rounded,
-            label: 'طلب حذف',
-            supportingText: 'طلب للإدارة العليا بحذف المندوب نهائياً',
+            label: l10n.supDelMenuDeleteRequest,
+            supportingText: l10n.supDelMenuDeleteRequestHint,
             onSelected: () async {
               final result = await DeleteDelegateRequestSheet.show(
                 context,

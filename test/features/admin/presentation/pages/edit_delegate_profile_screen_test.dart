@@ -1,5 +1,7 @@
 import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -77,6 +79,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: EditDelegateProfileScreen(supervisor: _sup(), delegate: _del()),
     ));
     await tester.pumpAndSettle();
@@ -90,6 +95,9 @@ void main() {
 
   testWidgets('image preview uses Image.memory, never Image.file (H-1)', (tester) async {
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('ar'),
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: EditDelegateProfileScreen(supervisor: _sup(), delegate: _del()),
     ));
     await tester.pump();

@@ -1,5 +1,6 @@
 import 'package:delegate_app/core/widgets/app_photo_image.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_profile_edit_repository.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/update_national_id_request_sheet.dart';
@@ -147,7 +148,10 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
         _personalPhoto == null &&
         _idFront == null &&
         _idBack == null) {
-      AppSnackBar.showError(context, 'لم يتم تغيير أي بيان.');
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context)!.editDlgNoChanges,
+      );
       return;
     }
 
@@ -168,13 +172,13 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
       if (result.imagesFailed) {
         AppSnackBar.showError(
           context,
-          result.message ?? 'تعذر رفع الصور. حاول مرة أخرى.',
+          result.message ?? AppLocalizations.of(context)!.editDlgImagesFailed,
         );
         return;
       }
       AppSnackBar.showSuccess(
         context,
-        result.message ?? 'تم حفظ تعديلات المندوب في كل السلاسل.',
+        result.message ?? AppLocalizations.of(context)!.editDlgSaved,
       );
       Navigator.of(context).pop(true);
     } on DelegateProfileEditException catch (e) {
@@ -182,7 +186,10 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
       AppSnackBar.showError(context, e.message);
     } catch (_) {
       if (!mounted) return;
-      AppSnackBar.showError(context, 'تعذر حفظ التعديلات. حاول مرة أخرى.');
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context)!.editDlgSaveFailed,
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -201,7 +208,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
     if (result == true && mounted) {
       AppSnackBar.showSuccess(
         context,
-        'تم إرسال طلب تعديل الرقم القومي للإدارة العليا.',
+        AppLocalizations.of(context)!.editDlgIdRequestSent,
       );
     }
   }
@@ -209,8 +216,9 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: const Text('تعديل بيانات المندوب')),
+      appBar: AppBar(title: Text(l10n.editDlgTitle)),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -218,7 +226,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               Text(
-                _fullName.isNotEmpty ? _fullName : 'مندوب',
+                _fullName.isNotEmpty ? _fullName : l10n.editDlgFallbackName,
                 style: Theme.of(
                   context,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -228,9 +236,10 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                 controller: _nameController,
                 style: Theme.of(context).textTheme.bodyLarge,
                 textInputAction: TextInputAction.next,
-                decoration: _decoration(label: 'الاسم الكامل'),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'الاسم مطلوب' : null,
+                decoration: _decoration(label: l10n.fullName),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? l10n.editDlgNameRequired
+                    : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -239,20 +248,20 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                 keyboardType: TextInputType.phone,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: _decoration(
-                  label: 'رقم الموبايل',
-                  helper: 'سيتم رفض الرقم إن كان مسجلاً لمندوب آخر',
+                  label: l10n.editDlgPhoneLabel,
+                  helper: l10n.editDlgPhoneHelper,
                 ),
                 validator: (v) {
                   final t = v?.trim() ?? '';
-                  if (t.isEmpty) return 'رقم الموبايل مطلوب';
-                  if (t.length < 10) return 'رقم الموبايل غير مكتمل';
+                  if (t.isEmpty) return l10n.editDlgPhoneRequired;
+                  if (t.length < 10) return l10n.editDlgPhoneIncomplete;
                   return null;
                 },
               ),
               const SizedBox(height: 16),
               _ImageRow(
-                title: 'الصورة الشخصية',
-                subtitle: 'اختيار صورة جديدة يستبدل الصورة الحالية مباشرة',
+                title: l10n.editDlgPersonalPhoto,
+                subtitle: l10n.editDlgPersonalPhotoHint,
                 icon: Icons.person_rounded,
                 bytes: _personalPhotoBytes,
                 existingUrl: _photoUrl,
@@ -269,8 +278,8 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
               ),
               const SizedBox(height: 12),
               _ImageRow(
-                title: 'صورة البطاقة الأمامية',
-                subtitle: 'وجه بطاقة الرقم القومي',
+                title: l10n.editDlgIdFront,
+                subtitle: l10n.editDlgIdFrontHint,
                 icon: Icons.badge_outlined,
                 bytes: _idFrontBytes,
                 existingUrl: _frontUrl,
@@ -287,8 +296,8 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
               ),
               const SizedBox(height: 12),
               _ImageRow(
-                title: 'صورة البطاقة الخلفية',
-                subtitle: 'ظهر بطاقة الرقم القومي',
+                title: l10n.editDlgIdBack,
+                subtitle: l10n.editDlgIdBackHint,
                 icon: Icons.flip_rounded,
                 bytes: _idBackBytes,
                 existingUrl: _backUrl,
@@ -321,19 +330,21 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'الرقم القومي',
+                        l10n.editDlgIdNumber,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _nationalId.isEmpty ? 'غير متوفر' : _nationalId,
+                        _nationalId.isEmpty
+                            ? l10n.editDlgNotAvailable
+                            : _nationalId,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'لا يمكن تعديل الرقم القومي مباشرة. أرسل طلباً للإدارة العليا أو الدعم الفني للاعتماد.',
+                        l10n.editDlgIdLockedNote,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 10),
@@ -343,7 +354,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                           Icons.assignment_turned_in_outlined,
                           size: 18,
                         ),
-                        label: const Text('طلب تعديل الرقم القومي'),
+                        label: Text(l10n.editDlgRequestIdChange),
                       ),
                     ],
                   ),
@@ -361,7 +372,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.save_rounded),
-                  label: Text(_saving ? 'جاري الحفظ...' : 'حفظ التعديلات'),
+                  label: Text(_saving ? l10n.editDlgSaving : l10n.saveChanges),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -460,7 +471,7 @@ class _ImageRow extends StatelessWidget {
           IconButton(
             icon: Icon(Icons.close_rounded, color: colorScheme.error, size: 20),
             onPressed: onRemove,
-            tooltip: 'حذف',
+            tooltip: AppLocalizations.of(context)!.delete,
           )
         else
           OutlinedButton.icon(
@@ -472,7 +483,10 @@ class _ImageRow extends StatelessWidget {
             ),
             onPressed: onPick,
             icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
-            label: Text('اختيار', style: Theme.of(context).textTheme.bodySmall),
+            label: Text(
+              AppLocalizations.of(context)!.editDlgChoose,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
       ],
     );
