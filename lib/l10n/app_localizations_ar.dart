@@ -1607,6 +1607,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reqDurationLabel => 'المدة';
 
   @override
+  String get reqToTimeAfterFrom => 'وقت النهاية لازم يكون بعد وقت البداية';
+
+  @override
   String get reqFilterPending => 'معلّق';
 
   @override
@@ -5415,6 +5418,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hrLeaveApprove => 'اعتماد الإجازة';
 
   @override
+  String get hrExcuseApprove => 'اعتماد الطلب';
+
+  @override
   String get hrLeaveCreateTitle => 'تسجيل إجازة / عذر غياب جديد';
 
   @override
@@ -5473,8 +5479,18 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String hrExcuseApprovedSnack(String name) {
+    return 'تم اعتماد طلب \"$name\" بنجاح';
+  }
+
+  @override
   String hrLeaveApproveFailed(String error) {
     return 'فشل في اعتماد الإجازة: $error';
+  }
+
+  @override
+  String hrExcuseApproveFailed(String error) {
+    return 'فشل في اعتماد الطلب: $error';
   }
 
   @override
@@ -5488,6 +5504,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String hrLeaveRejectedSnack(String name) {
     return 'تم رفض طلب إجازة \"$name\"';
+  }
+
+  @override
+  String hrExcuseRejectedSnack(String name) {
+    return 'تم رفض طلب \"$name\"';
   }
 
   @override

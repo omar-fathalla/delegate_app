@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/storage/storage_media.dart';
+import 'package:delegate_app/features/hr/presentation/request_duration.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
@@ -890,7 +891,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       if (fromTime.isNotEmpty && toTime.isNotEmpty) {
         dateRangeStr = _l10n.hrLeaveTimeRange(dStr, fromTime, toTime);
       } else {
-        dateRangeStr = _l10n.hrLeaveDateHours(dStr, '$hoursCount');
+        dateRangeStr = _l10n.hrLeaveDateHours(
+          dStr,
+          formatRequestHours(hoursCount),
+        );
       }
     } else {
       dateRangeStr = (startDate != null && endDate != null)
@@ -951,7 +955,16 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
         break;
     }
 
-    final durationText = isHourly ? _l10n.hrLeaveHours('$hoursCount') : _l10n.hrLeaveDays(daysCount);
+    // TAS-756: «2 hours» / «ساعتين», the delegate card's wording, not «2.0 h».
+    final durationText = isHourly
+        ? RequestDuration.of(
+            _l10n,
+            isHourly: true,
+            hours: hoursCount,
+            days: daysCount,
+          ).text
+        : _l10n.hrLeaveDays(daysCount);
+    final isExcuse = isExcuseRequest(leave);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -974,6 +987,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
               key: itemKey,
               delegateName: name,
               isPending: status == 'pending',
+              isExcuse: isExcuse,
               approve: () => _approveLeave(leave),
               reject: () => _rejectLeave(leave),
               buildDetail: (ctx) => _buildLeaveCard(
@@ -1271,7 +1285,9 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                             onPressed: () => _approveLeave(leave),
                             icon: const Icon(Icons.check_circle_rounded, size: 16),
                             label: Text(
-                              _l10n.hrLeaveApprove,
+                              isExcuse
+                                  ? _l10n.hrExcuseApprove
+                                  : _l10n.hrLeaveApprove,
                               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1982,11 +1998,22 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       });
 
       if (mounted) {
-        showTashilSnackBar(context, _l10n.hrLeaveApprovedSnack(delegateName));
+        // TAS-756: an excuse is a «request», not a «leave».
+        showTashilSnackBar(
+          context,
+          isExcuseRequest(leave)
+              ? _l10n.hrExcuseApprovedSnack(delegateName)
+              : _l10n.hrLeaveApprovedSnack(delegateName),
+        );
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, _l10n.hrLeaveApproveFailed('$e'));
+        showTashilSnackBar(
+          context,
+          isExcuseRequest(leave)
+              ? _l10n.hrExcuseApproveFailed('$e')
+              : _l10n.hrLeaveApproveFailed('$e'),
+        );
       }
     }
   }
@@ -2047,7 +2074,12 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
       });
 
       if (mounted) {
-        showTashilSnackBar(context, _l10n.hrLeaveRejectedSnack(delegateName));
+        showTashilSnackBar(
+          context,
+          isExcuseRequest(leave)
+              ? _l10n.hrExcuseRejectedSnack(delegateName)
+              : _l10n.hrLeaveRejectedSnack(delegateName),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -2191,6 +2223,10 @@ class HRLeaveSelection {
   final String key;
   final String delegateName;
   final bool isPending;
+
+  /// TAS-756: an excuse (late arrival, early leave, absence, hourly): the
+  /// approve button says «Approve request», not «Approve leave».
+  final bool isExcuse;
   final Future<void> Function() approve;
   final Future<void> Function() reject;
   final WidgetBuilder buildDetail;
@@ -2199,6 +2235,7 @@ class HRLeaveSelection {
     required this.key,
     required this.delegateName,
     required this.isPending,
+    this.isExcuse = false,
     required this.approve,
     required this.reject,
     required this.buildDetail,
@@ -2253,7 +2290,11 @@ class HRLeaveDetailView extends StatelessWidget {
                     onActionDone?.call();
                   },
                   icon: const Icon(Symbols.check_circle_rounded),
-                  label: Text(AppLocalizations.of(context)!.hrLeaveApprove),
+                  label: Text(
+                    selection.isExcuse
+                        ? AppLocalizations.of(context)!.hrExcuseApprove
+                        : AppLocalizations.of(context)!.hrLeaveApprove,
+                  ),
                 ),
               ],
             ],
