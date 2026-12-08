@@ -1,3 +1,4 @@
+import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/tracking/domain/entities/delegate_tracking_session.dart';
 import 'package:delegate_app/features/tracking/domain/utils/tracking_geofence_status.dart';
@@ -87,9 +88,10 @@ void main() {
                 name: who.longName ? _longName : 'Fake Delegate alpha 1',
                 trackingOn: who.trackingOn,
               );
-              final scheme = ColorScheme.fromSeed(
-                seedColor: const Color(0xFF6750A4),
-              );
+              // The app's own theme (Cairo, Tashil type scale, tap targets),
+              // not a hand-built ThemeData (TAS-765, Grok note 1).
+              final theme = AppTheme.lightTheme();
+              final scheme = theme.colorScheme;
               final title = TrackingGeofenceStatus.resolve(
                 session,
                 scheme,
@@ -98,7 +100,7 @@ void main() {
 
               await tester.pumpWidget(
                 MaterialApp(
-                  theme: ThemeData(colorScheme: scheme, fontFamily: 'Cairo'),
+                  theme: theme,
                   home: MediaQuery(
                     data: MediaQueryData(
                       size: Size(width, 900),
@@ -112,8 +114,8 @@ void main() {
                         body: SingleChildScrollView(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           // TAS-730: only the app strings in Arabic; the
-                          // Material typography stays the one this layout
-                          // check was written for (TAS-764).
+                          // MaterialApp locale (and its typography) stays
+                          // the default one.
                           child: Builder(
                             builder: (context) => Localizations.override(
                               context: context,
@@ -157,6 +159,17 @@ void main() {
                 ),
               );
               expect(paragraph.didExceedMaxLines, isFalse);
+              // The name stays on one line and is cut with an ellipsis, never
+              // hidden (TAS-765, Grok note 2).
+              final nameParagraph = tester.renderObject<RenderParagraph>(
+                find.text(session.delegateName),
+              );
+              expect(nameParagraph.maxLines, 1);
+              expect(nameParagraph.overflow, TextOverflow.ellipsis);
+              expect(nameParagraph.size.width, greaterThan(40));
+              if (who.longName && width < 700) {
+                expect(nameParagraph.didExceedMaxLines, isTrue);
+              }
               expect(find.byIcon(Icons.gpp_bad_rounded), findsOneWidget);
               if (m.mismatch) {
                 expect(
