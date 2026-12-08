@@ -10,7 +10,9 @@ appId: com.tashil.delegate.dev
 - tapOn: "رقم الجوال"
 - inputText: ${TASHIL_MAESTRO_DEV_DELEGATE_PHONE}
 
-- tapOn: "الرقم القومي"
+# TAS-724: the field also takes an Emirates ID, so its label is now
+# «الرقم القومي / الهوية الإماراتية»; the regex covers both labels.
+- tapOn: "الرقم القومي.*"
 - inputText: ${TASHIL_MAESTRO_DEV_DELEGATE_NATIONAL_ID}
 
 - pressKey: Enter
