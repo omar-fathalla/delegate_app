@@ -196,7 +196,10 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = supervisorPenaltyErrorMessage(e, AppLocalizations.of(context)!);
+        _error = supervisorPenaltyErrorMessage(
+          e,
+          AppLocalizations.of(context)!,
+        );
       });
     } catch (_) {
       if (!mounted) return;
@@ -246,13 +249,20 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
           DropdownButtonFormField<ViolationCategory>(
             key: const Key('supervisor_penalty_category'),
             initialValue: _category,
+            isExpanded: true,
             decoration: InputDecoration(
               labelText: AppLocalizations.of(context)!.penSupCategory,
               prefixIcon: const Icon(Icons.category_rounded),
             ),
             items: [
               for (final c in ViolationCategory.values)
-                DropdownMenuItem(value: c, child: Text(c.displayName)),
+                DropdownMenuItem(
+                  value: c,
+                  child: Text(
+                    c.localizedName(AppLocalizations.of(context)!),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
             ],
             onChanged: _submitting
                 ? null
@@ -269,8 +279,12 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
             ),
             validator: (v) {
               final t = (v ?? '').trim();
-              if (t.length < 2) return AppLocalizations.of(context)!.penSupReasonRequired;
-              if (t.length > 120) return AppLocalizations.of(context)!.penSupReasonTooLong;
+              if (t.length < 2) {
+                return AppLocalizations.of(context)!.penSupReasonRequired;
+              }
+              if (t.length > 120) {
+                return AppLocalizations.of(context)!.penSupReasonTooLong;
+              }
               return null;
             },
           ),
@@ -290,9 +304,13 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
             ),
             validator: (v) {
               final n = double.tryParse((v ?? '').trim());
-              if (n == null || n <= 0) return AppLocalizations.of(context)!.penSupAmountPositive;
+              if (n == null || n <= 0) {
+                return AppLocalizations.of(context)!.penSupAmountPositive;
+              }
               if (n > SupervisorPenaltySheet.maxFine) {
-                return AppLocalizations.of(context)!.penSupAmountMax(SupervisorPenaltySheet.maxFine.toStringAsFixed(0));
+                return AppLocalizations.of(context)!.penSupAmountMax(
+                  SupervisorPenaltySheet.maxFine.toStringAsFixed(0),
+                );
               }
               return null;
             },

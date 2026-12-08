@@ -7614,4 +7614,235 @@ class AppLocalizationsEn extends AppLocalizations {
   String payrollHourlyRate(String rate, String currency) {
     return '$rate $currency/h';
   }
+
+  @override
+  String get supDelAllStatusesHint => 'All statuses';
+
+  @override
+  String supDelAllChainsCount(int count) {
+    return 'All chains ($count)';
+  }
+
+  @override
+  String supDelAllStatusesCount(int count) {
+    return 'All statuses ($count)';
+  }
+
+  @override
+  String get supDelFollowUpRequests =>
+      'Follow up approval requests and new delegates (pending / approved)';
+
+  @override
+  String get supDelActionsTooltip => 'Delegate actions';
+
+  @override
+  String get supDelSuspendTitle => 'Suspend delegate';
+
+  @override
+  String get supDelReactivateTitle => 'Reactivate delegate';
+
+  @override
+  String supDelSuspendBody(String name) {
+    return 'Suspend delegate \"$name\"?\n\nThe delegate\'s account will be suspended and signed out. If there is another suspension on it (such as an expired subscription), it stays suspended until every suspension reason is lifted.';
+  }
+
+  @override
+  String supDelReactivateBody(String name) {
+    return 'Reactivate delegate \"$name\"?\n\nOnly the management suspension will be lifted. If the delegate is suspended for another reason (such as an expired subscription), they stay suspended.';
+  }
+
+  @override
+  String get supDelConfirmSuspend => 'Confirm suspend';
+
+  @override
+  String get supDelConfirmReactivate => 'Confirm reactivation';
+
+  @override
+  String get supDelOutOfScope => 'This delegate is outside your scope.';
+
+  @override
+  String get supDelHoldNotAllowed => 'You can\'t lift this suspension.';
+
+  @override
+  String get supDelHoldMissingStillSuspended =>
+      'This suspension doesn\'t exist. The delegate is still suspended for another reason.';
+
+  @override
+  String get supDelHoldMissing =>
+      'This suspension doesn\'t exist on the delegate\'s account.';
+
+  @override
+  String get supDelSuspendedDone => 'Delegate suspended.';
+
+  @override
+  String get supDelAdminHoldLiftedStillSuspended =>
+      'Management suspension lifted. The delegate is still suspended for another reason.';
+
+  @override
+  String get supDelReactivatedDone => 'Delegate reactivated.';
+
+  @override
+  String get supDelForceLogoutTitle => 'Force sign-out';
+
+  @override
+  String supDelForceLogoutBody(String name) {
+    return 'Force delegate \"$name\" to sign out?\n\nThey will be taken back to the sign-in screen to enter their phone number and ID number, to verify their current company and update their details.';
+  }
+
+  @override
+  String get supDelForceLogoutConfirm => 'Confirm force sign-out';
+
+  @override
+  String supDelForceLogoutDone(String name) {
+    return 'Delegate \"$name\" was signed out.';
+  }
+
+  @override
+  String get supDelForceLogoutFailed => 'Force sign-out failed';
+
+  @override
+  String supDelLinkedChainsCount(int count) {
+    return 'Linked chains and organizations ($count)';
+  }
+
+  @override
+  String get supDelPrimaryChip => 'Primary';
+
+  @override
+  String get supDelMenuEdit => 'Edit details';
+
+  @override
+  String get supDelMenuEditHint => 'Name, mobile or photos';
+
+  @override
+  String get supDelMenuPenalty => 'Add penalty';
+
+  @override
+  String get supDelMenuPenaltyHint => 'Issued at once and deducted from salary';
+
+  @override
+  String get supDelMenuSuspend => 'Suspend delegate';
+
+  @override
+  String get supDelMenuSuspendHint => 'Suspends the account and signs it out';
+
+  @override
+  String get supDelMenuReactivate => 'Reactivate';
+
+  @override
+  String get supDelMenuReactivateHint => 'Lifts the management suspension only';
+
+  @override
+  String get supDelMenuForceLogout => 'Force sign-out';
+
+  @override
+  String get supDelMenuForceLogoutHint => 'To verify the company';
+
+  @override
+  String get supDelMenuDeleteRequest => 'Request deletion';
+
+  @override
+  String get supDelMenuDeleteRequestHint =>
+      'Ask top management to delete the delegate permanently';
+
+  @override
+  String get editDlgTitle => 'Edit delegate details';
+
+  @override
+  String get editDlgFallbackName => 'Delegate';
+
+  @override
+  String get editDlgNameRequired => 'Name is required';
+
+  @override
+  String get editDlgPhoneLabel => 'Mobile number';
+
+  @override
+  String get editDlgPhoneHelper =>
+      'The number is refused if another delegate already uses it';
+
+  @override
+  String get editDlgPhoneRequired => 'Mobile number is required';
+
+  @override
+  String get editDlgPhoneIncomplete => 'Mobile number is incomplete';
+
+  @override
+  String get editDlgPersonalPhoto => 'Personal photo';
+
+  @override
+  String get editDlgPersonalPhotoHint =>
+      'Choosing a new photo replaces the current one right away';
+
+  @override
+  String get editDlgIdFront => 'ID card, front';
+
+  @override
+  String get editDlgIdFrontHint => 'Front side of the ID card';
+
+  @override
+  String get editDlgIdBack => 'ID card, back';
+
+  @override
+  String get editDlgIdBackHint => 'Back side of the ID card';
+
+  @override
+  String get editDlgIdNumber => 'ID number';
+
+  @override
+  String get editDlgNotAvailable => 'Not available';
+
+  @override
+  String get editDlgIdLockedNote =>
+      'The ID number can\'t be changed directly. Send a request to top management or technical support for approval.';
+
+  @override
+  String get editDlgRequestIdChange => 'Request ID number change';
+
+  @override
+  String get editDlgSaving => 'Saving...';
+
+  @override
+  String get editDlgChoose => 'Choose';
+
+  @override
+  String get editDlgNoChanges => 'Nothing was changed.';
+
+  @override
+  String get editDlgImagesFailed => 'Couldn\'t upload the photos. Try again.';
+
+  @override
+  String get editDlgSaved => 'Delegate changes saved in all chains.';
+
+  @override
+  String get editDlgSaveFailed => 'Couldn\'t save the changes. Try again.';
+
+  @override
+  String get editDlgIdRequestSent =>
+      'ID number change request sent to top management.';
+
+  @override
+  String get delDlgSent =>
+      'Delegate deletion request sent to top management (Super Admin) for approval.';
+
+  @override
+  String get delDlgTitle => 'Request to delete the delegate';
+
+  @override
+  String get delDlgSubtitle =>
+      'Send a formal request to top management to approve the permanent deletion';
+
+  @override
+  String get delDlgInfo =>
+      'This action is for delegates of chains other than Fathalla Market (such as Gomla Market). Once sent, the request is reviewed and approved by a Super Admin, and the delegate and all their data are deleted from the system.';
+
+  @override
+  String get delDlgReasonLabel => 'Reason for deletion (optional)';
+
+  @override
+  String get delDlgReasonHint =>
+      'Write the reason (for example: end of contract, resignation, violation...)';
+
+  @override
+  String get delDlgSubmit => 'Send deletion request';
 }

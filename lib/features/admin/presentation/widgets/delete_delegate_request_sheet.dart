@@ -4,6 +4,7 @@ import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Modal bottom sheet allowing a company supervisor to request deletion
 /// of a non-Fathalla delegate. The request is sent to the Super Admin for approval.
@@ -27,7 +28,9 @@ class DeleteDelegateRequestSheet extends StatefulWidget {
       return showDialog<bool>(
         context: context,
         builder: (_) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
@@ -87,11 +90,9 @@ class _DeleteDelegateRequestSheetState
         AppSnackBar.showError(context, failure.message);
       },
       (requestId) {
+        final sent = AppLocalizations.of(context)!.delDlgSent;
         Navigator.of(context).pop(true);
-        AppSnackBar.showSuccess(
-          context,
-          'تم إرسال طلب حذف المندوب إلى الإدارة العليا (Super Admin) للاعتماد بنجاح.',
-        );
+        AppSnackBar.showSuccess(context, sent);
       },
     );
   }
@@ -113,9 +114,7 @@ class _DeleteDelegateRequestSheetState
         left: 20,
         right: 20,
         top: isDesktop ? 20 : 12,
-        bottom: isDesktop
-            ? 20
-            : MediaQuery.of(context).viewInsets.bottom + 20,
+        bottom: isDesktop ? 20 : MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -161,9 +160,9 @@ class _DeleteDelegateRequestSheetState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'طلب حذف المندوب من المنظومة',
-                        style: TextStyle(
+                      Text(
+                        AppLocalizations.of(context)!.delDlgTitle,
+                        style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: Colors.red,
@@ -171,7 +170,7 @@ class _DeleteDelegateRequestSheetState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'إرسال طلب رسمي للإدارة العليا لاعتماد الحذف النهائي',
+                        AppLocalizations.of(context)!.delDlgSubtitle,
                         style: TextStyle(
                           fontSize: 12,
                           color: colorScheme.onSurfaceVariant,
@@ -188,7 +187,9 @@ class _DeleteDelegateRequestSheetState
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: colorScheme.outlineVariant.withValues(alpha: 0.4),
@@ -262,7 +263,7 @@ class _DeleteDelegateRequestSheetState
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'هذا الإجراء مخصص للمناديب التابعين لسلاسل أخرى غير فتح الله ماركت (مثل جملة ماركت). عند إرسال الطلب، ستتم مراجعته واعتماده بواسطة Super Admin ليتم حذف المندوب وبياناته بالكامل من السيستم.',
+                      AppLocalizations.of(context)!.delDlgInfo,
                       style: TextStyle(
                         fontSize: 11.5,
                         height: 1.45,
@@ -279,7 +280,7 @@ class _DeleteDelegateRequestSheetState
 
             // Optional Reason Input Field
             Text(
-              'سبب طلب الحذف (اختياري)',
+              AppLocalizations.of(context)!.delDlgReasonLabel,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -292,14 +293,16 @@ class _DeleteDelegateRequestSheetState
               maxLines: 2,
               style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
-                hintText: 'اكتب سبب الحذف (مثال: انتهاء فترة العمل، استقالة، مخالفة...)',
+                hintText: AppLocalizations.of(context)!.delDlgReasonHint,
                 hintStyle: TextStyle(
                   fontSize: 12,
                   color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                 ),
                 contentPadding: const EdgeInsets.all(12),
                 filled: true,
-                fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                fillColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.3,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
@@ -343,7 +346,7 @@ class _DeleteDelegateRequestSheetState
                           : () => Navigator.of(context).pop(false),
                       child: Center(
                         child: Text(
-                          'إلغاء',
+                          AppLocalizations.of(context)!.cancel,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -377,21 +380,26 @@ class _DeleteDelegateRequestSheetState
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Row(
+                              : Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(
+                                    const Icon(
                                       Icons.send_rounded,
                                       size: 16,
                                       color: Colors.white,
                                     ),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      'إرسال طلب الحذف',
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        AppLocalizations.of(
+                                          context,
+                                        )!.delDlgSubmit,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
                                       ),
                                     ),
                                   ],

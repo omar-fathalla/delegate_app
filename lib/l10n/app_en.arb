@@ -5866,5 +5866,312 @@
         "type": "String"
       }
     }
+  },
+  "supDelAllStatusesHint": "All statuses",
+  "@supDelAllStatusesHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelAllChainsCount": "All chains ({count})",
+  "@supDelAllChainsCount": {
+    "description": "TAS-754 supervisor Delegates tab",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "supDelAllStatusesCount": "All statuses ({count})",
+  "@supDelAllStatusesCount": {
+    "description": "TAS-754 supervisor Delegates tab",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "supDelFollowUpRequests": "Follow up approval requests and new delegates (pending / approved)",
+  "@supDelFollowUpRequests": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelActionsTooltip": "Delegate actions",
+  "@supDelActionsTooltip": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelSuspendTitle": "Suspend delegate",
+  "@supDelSuspendTitle": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelReactivateTitle": "Reactivate delegate",
+  "@supDelReactivateTitle": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelSuspendBody": "Suspend delegate \"{name}\"?\n\nThe delegate's account will be suspended and signed out. If there is another suspension on it (such as an expired subscription), it stays suspended until every suspension reason is lifted.",
+  "@supDelSuspendBody": {
+    "description": "TAS-754 supervisor Delegates tab",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supDelReactivateBody": "Reactivate delegate \"{name}\"?\n\nOnly the management suspension will be lifted. If the delegate is suspended for another reason (such as an expired subscription), they stay suspended.",
+  "@supDelReactivateBody": {
+    "description": "TAS-754 supervisor Delegates tab",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supDelConfirmSuspend": "Confirm suspend",
+  "@supDelConfirmSuspend": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelConfirmReactivate": "Confirm reactivation",
+  "@supDelConfirmReactivate": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelOutOfScope": "This delegate is outside your scope.",
+  "@supDelOutOfScope": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelHoldNotAllowed": "You can't lift this suspension.",
+  "@supDelHoldNotAllowed": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelHoldMissingStillSuspended": "This suspension doesn't exist. The delegate is still suspended for another reason.",
+  "@supDelHoldMissingStillSuspended": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelHoldMissing": "This suspension doesn't exist on the delegate's account.",
+  "@supDelHoldMissing": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelSuspendedDone": "Delegate suspended.",
+  "@supDelSuspendedDone": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelAdminHoldLiftedStillSuspended": "Management suspension lifted. The delegate is still suspended for another reason.",
+  "@supDelAdminHoldLiftedStillSuspended": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelReactivatedDone": "Delegate reactivated.",
+  "@supDelReactivatedDone": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelForceLogoutTitle": "Force sign-out",
+  "@supDelForceLogoutTitle": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelForceLogoutBody": "Force delegate \"{name}\" to sign out?\n\nThey will be taken back to the sign-in screen to enter their phone number and ID number, to verify their current company and update their details.",
+  "@supDelForceLogoutBody": {
+    "description": "TAS-754 supervisor Delegates tab",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supDelForceLogoutConfirm": "Confirm force sign-out",
+  "@supDelForceLogoutConfirm": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelForceLogoutDone": "Delegate \"{name}\" was signed out.",
+  "@supDelForceLogoutDone": {
+    "description": "TAS-754 supervisor Delegates tab",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supDelForceLogoutFailed": "Force sign-out failed",
+  "@supDelForceLogoutFailed": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelLinkedChainsCount": "Linked chains and organizations ({count})",
+  "@supDelLinkedChainsCount": {
+    "description": "TAS-754 supervisor Delegates tab",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "supDelPrimaryChip": "Primary",
+  "@supDelPrimaryChip": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuEdit": "Edit details",
+  "@supDelMenuEdit": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuEditHint": "Name, mobile or photos",
+  "@supDelMenuEditHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuPenalty": "Add penalty",
+  "@supDelMenuPenalty": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuPenaltyHint": "Issued at once and deducted from salary",
+  "@supDelMenuPenaltyHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuSuspend": "Suspend delegate",
+  "@supDelMenuSuspend": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuSuspendHint": "Suspends the account and signs it out",
+  "@supDelMenuSuspendHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuReactivate": "Reactivate",
+  "@supDelMenuReactivate": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuReactivateHint": "Lifts the management suspension only",
+  "@supDelMenuReactivateHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuForceLogout": "Force sign-out",
+  "@supDelMenuForceLogout": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuForceLogoutHint": "To verify the company",
+  "@supDelMenuForceLogoutHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuDeleteRequest": "Request deletion",
+  "@supDelMenuDeleteRequest": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelMenuDeleteRequestHint": "Ask top management to delete the delegate permanently",
+  "@supDelMenuDeleteRequestHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgTitle": "Edit delegate details",
+  "@editDlgTitle": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgFallbackName": "Delegate",
+  "@editDlgFallbackName": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgNameRequired": "Name is required",
+  "@editDlgNameRequired": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgPhoneLabel": "Mobile number",
+  "@editDlgPhoneLabel": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgPhoneHelper": "The number is refused if another delegate already uses it",
+  "@editDlgPhoneHelper": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgPhoneRequired": "Mobile number is required",
+  "@editDlgPhoneRequired": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgPhoneIncomplete": "Mobile number is incomplete",
+  "@editDlgPhoneIncomplete": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgPersonalPhoto": "Personal photo",
+  "@editDlgPersonalPhoto": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgPersonalPhotoHint": "Choosing a new photo replaces the current one right away",
+  "@editDlgPersonalPhotoHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgIdFront": "ID card, front",
+  "@editDlgIdFront": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgIdFrontHint": "Front side of the ID card",
+  "@editDlgIdFrontHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgIdBack": "ID card, back",
+  "@editDlgIdBack": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgIdBackHint": "Back side of the ID card",
+  "@editDlgIdBackHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgIdNumber": "ID number",
+  "@editDlgIdNumber": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgNotAvailable": "Not available",
+  "@editDlgNotAvailable": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgIdLockedNote": "The ID number can't be changed directly. Send a request to top management or technical support for approval.",
+  "@editDlgIdLockedNote": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgRequestIdChange": "Request ID number change",
+  "@editDlgRequestIdChange": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgSaving": "Saving...",
+  "@editDlgSaving": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgChoose": "Choose",
+  "@editDlgChoose": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgNoChanges": "Nothing was changed.",
+  "@editDlgNoChanges": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgImagesFailed": "Couldn't upload the photos. Try again.",
+  "@editDlgImagesFailed": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgSaved": "Delegate changes saved in all chains.",
+  "@editDlgSaved": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgSaveFailed": "Couldn't save the changes. Try again.",
+  "@editDlgSaveFailed": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "editDlgIdRequestSent": "ID number change request sent to top management.",
+  "@editDlgIdRequestSent": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "delDlgSent": "Delegate deletion request sent to top management (Super Admin) for approval.",
+  "@delDlgSent": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "delDlgTitle": "Request to delete the delegate",
+  "@delDlgTitle": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "delDlgSubtitle": "Send a formal request to top management to approve the permanent deletion",
+  "@delDlgSubtitle": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "delDlgInfo": "This action is for delegates of chains other than Fathalla Market (such as Gomla Market). Once sent, the request is reviewed and approved by a Super Admin, and the delegate and all their data are deleted from the system.",
+  "@delDlgInfo": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "delDlgReasonLabel": "Reason for deletion (optional)",
+  "@delDlgReasonLabel": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "delDlgReasonHint": "Write the reason (for example: end of contract, resignation, violation...)",
+  "@delDlgReasonHint": {
+    "description": "TAS-754 supervisor Delegates tab"
+  },
+  "delDlgSubmit": "Send deletion request",
+  "@delDlgSubmit": {
+    "description": "TAS-754 supervisor Delegates tab"
   }
 }

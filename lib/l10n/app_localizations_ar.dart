@@ -7584,4 +7584,233 @@ class AppLocalizationsAr extends AppLocalizations {
   String payrollHourlyRate(String rate, String currency) {
     return '$rate $currency/س';
   }
+
+  @override
+  String get supDelAllStatusesHint => 'كل الحالات';
+
+  @override
+  String supDelAllChainsCount(int count) {
+    return 'جميع السلاسل ($count)';
+  }
+
+  @override
+  String supDelAllStatusesCount(int count) {
+    return 'جميع الحالات ($count)';
+  }
+
+  @override
+  String get supDelFollowUpRequests =>
+      'متابعة طلبات الاعتمادات والمناديب الجدد (قيد الانتظار / المعتمدة)';
+
+  @override
+  String get supDelActionsTooltip => 'إجراءات المندوب';
+
+  @override
+  String get supDelSuspendTitle => 'إيقاف المندوب';
+
+  @override
+  String get supDelReactivateTitle => 'إعادة تفعيل المندوب';
+
+  @override
+  String supDelSuspendBody(String name) {
+    return 'هل تريد إيقاف المندوب \"$name\"؟\n\nسيتم إيقاف حساب المندوب وتسجيل خروجه. إذا كان عليه إيقاف آخر (مثل انتهاء الاشتراك) فسيبقى موقوفاً حتى تُرفع كل أسباب الإيقاف.';
+  }
+
+  @override
+  String supDelReactivateBody(String name) {
+    return 'هل تريد إعادة تفعيل المندوب \"$name\"؟\n\nسيتم رفع إيقاف الإدارة فقط. إذا كان المندوب موقوفاً لسبب آخر (مثل انتهاء الاشتراك) فسيبقى موقوفاً.';
+  }
+
+  @override
+  String get supDelConfirmSuspend => 'تأكيد إيقاف';
+
+  @override
+  String get supDelConfirmReactivate => 'تأكيد إعادة تفعيل';
+
+  @override
+  String get supDelOutOfScope => 'هذا المندوب خارج نطاق صلاحيتك.';
+
+  @override
+  String get supDelHoldNotAllowed => 'لا يمكنك رفع هذا الإيقاف.';
+
+  @override
+  String get supDelHoldMissingStillSuspended =>
+      'هذا الإيقاف غير موجود. المندوب ما زال موقوفاً لسبب آخر.';
+
+  @override
+  String get supDelHoldMissing => 'هذا الإيقاف غير موجود على حساب المندوب.';
+
+  @override
+  String get supDelSuspendedDone => 'تم إيقاف المندوب.';
+
+  @override
+  String get supDelAdminHoldLiftedStillSuspended =>
+      'تم رفع إيقاف الإدارة. المندوب ما زال موقوفاً لسبب آخر.';
+
+  @override
+  String get supDelReactivatedDone => 'تم إعادة تفعيل المندوب.';
+
+  @override
+  String get supDelForceLogoutTitle => 'تسجيل خروج إجباري';
+
+  @override
+  String supDelForceLogoutBody(String name) {
+    return 'هل تريد إجبار المندوب \"$name\" على تسجيل الخروج؟\n\nسيتم إعادته لشاشة تسجيل الدخول لإدخال رقم الهاتف والرقم القومي للتحقق من شركته الحالية وتحديث بياناته.';
+  }
+
+  @override
+  String get supDelForceLogoutConfirm => 'تأكيد الخروج الإجباري';
+
+  @override
+  String supDelForceLogoutDone(String name) {
+    return 'تم تسجيل خروج المندوب \"$name\" بنجاح.';
+  }
+
+  @override
+  String get supDelForceLogoutFailed => 'فشل تنفيذ تسجيل الخروج الإجباري';
+
+  @override
+  String supDelLinkedChainsCount(int count) {
+    return 'السلاسل والمنظمات التابع لها ($count)';
+  }
+
+  @override
+  String get supDelPrimaryChip => 'الأساسية';
+
+  @override
+  String get supDelMenuEdit => 'تعديل البيانات';
+
+  @override
+  String get supDelMenuEditHint => 'الاسم أو الموبايل أو الصور';
+
+  @override
+  String get supDelMenuPenalty => 'إضافة جزاء';
+
+  @override
+  String get supDelMenuPenaltyHint => 'بيتسجل على طول ويتخصم من المرتب';
+
+  @override
+  String get supDelMenuSuspend => 'إيقاف المندوب';
+
+  @override
+  String get supDelMenuSuspendHint => 'بيوقف الحساب ويسجّل خروجه';
+
+  @override
+  String get supDelMenuReactivate => 'إعادة تفعيل';
+
+  @override
+  String get supDelMenuReactivateHint => 'بيرفع إيقاف الإدارة بس';
+
+  @override
+  String get supDelMenuForceLogout => 'خروج إجباري';
+
+  @override
+  String get supDelMenuForceLogoutHint => 'للتحقق من الشركة';
+
+  @override
+  String get supDelMenuDeleteRequest => 'طلب حذف';
+
+  @override
+  String get supDelMenuDeleteRequestHint =>
+      'طلب للإدارة العليا بحذف المندوب نهائياً';
+
+  @override
+  String get editDlgTitle => 'تعديل بيانات المندوب';
+
+  @override
+  String get editDlgFallbackName => 'مندوب';
+
+  @override
+  String get editDlgNameRequired => 'الاسم مطلوب';
+
+  @override
+  String get editDlgPhoneLabel => 'رقم الموبايل';
+
+  @override
+  String get editDlgPhoneHelper => 'سيتم رفض الرقم إن كان مسجلاً لمندوب آخر';
+
+  @override
+  String get editDlgPhoneRequired => 'رقم الموبايل مطلوب';
+
+  @override
+  String get editDlgPhoneIncomplete => 'رقم الموبايل غير مكتمل';
+
+  @override
+  String get editDlgPersonalPhoto => 'الصورة الشخصية';
+
+  @override
+  String get editDlgPersonalPhotoHint =>
+      'اختيار صورة جديدة يستبدل الصورة الحالية مباشرة';
+
+  @override
+  String get editDlgIdFront => 'صورة البطاقة الأمامية';
+
+  @override
+  String get editDlgIdFrontHint => 'وجه بطاقة الرقم القومي';
+
+  @override
+  String get editDlgIdBack => 'صورة البطاقة الخلفية';
+
+  @override
+  String get editDlgIdBackHint => 'ظهر بطاقة الرقم القومي';
+
+  @override
+  String get editDlgIdNumber => 'الرقم القومي';
+
+  @override
+  String get editDlgNotAvailable => 'غير متوفر';
+
+  @override
+  String get editDlgIdLockedNote =>
+      'لا يمكن تعديل الرقم القومي مباشرة. أرسل طلباً للإدارة العليا أو الدعم الفني للاعتماد.';
+
+  @override
+  String get editDlgRequestIdChange => 'طلب تعديل الرقم القومي';
+
+  @override
+  String get editDlgSaving => 'جاري الحفظ...';
+
+  @override
+  String get editDlgChoose => 'اختيار';
+
+  @override
+  String get editDlgNoChanges => 'لم يتم تغيير أي بيان.';
+
+  @override
+  String get editDlgImagesFailed => 'تعذر رفع الصور. حاول مرة أخرى.';
+
+  @override
+  String get editDlgSaved => 'تم حفظ تعديلات المندوب في كل السلاسل.';
+
+  @override
+  String get editDlgSaveFailed => 'تعذر حفظ التعديلات. حاول مرة أخرى.';
+
+  @override
+  String get editDlgIdRequestSent =>
+      'تم إرسال طلب تعديل الرقم القومي للإدارة العليا.';
+
+  @override
+  String get delDlgSent =>
+      'تم إرسال طلب حذف المندوب إلى الإدارة العليا (Super Admin) للاعتماد بنجاح.';
+
+  @override
+  String get delDlgTitle => 'طلب حذف المندوب من المنظومة';
+
+  @override
+  String get delDlgSubtitle =>
+      'إرسال طلب رسمي للإدارة العليا لاعتماد الحذف النهائي';
+
+  @override
+  String get delDlgInfo =>
+      'هذا الإجراء مخصص للمناديب التابعين لسلاسل أخرى غير فتح الله ماركت (مثل جملة ماركت). عند إرسال الطلب، ستتم مراجعته واعتماده بواسطة Super Admin ليتم حذف المندوب وبياناته بالكامل من السيستم.';
+
+  @override
+  String get delDlgReasonLabel => 'سبب طلب الحذف (اختياري)';
+
+  @override
+  String get delDlgReasonHint =>
+      'اكتب سبب الحذف (مثال: انتهاء فترة العمل، استقالة، مخالفة...)';
+
+  @override
+  String get delDlgSubmit => 'إرسال طلب الحذف';
 }
