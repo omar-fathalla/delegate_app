@@ -7201,5 +7201,978 @@
   "delDlgSubmit": "Send deletion request",
   "@delDlgSubmit": {
     "description": "TAS-754 supervisor Delegates tab"
+  },
+  "afFraudDaysTooltip": "Spoofing detected on {count} distinct {count, plural, =1{day} other{days}}",
+  "@afFraudDaysTooltip": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afFraudRecordSnack": "Fraud record: Spoofing detected on {count} distinct {count, plural, =1{day} other{days}}.",
+  "@afFraudRecordSnack": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afContactOfficial": "{company} official",
+  "@afContactOfficial": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afCompanySupervisor": "Company supervisor",
+  "@afCompanySupervisor": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDirectSupervisorOfDelegate": "Direct supervisor of the delegate",
+  "@afDirectSupervisorOfDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDirectSupervisor": "Direct supervisor",
+  "@afDirectSupervisor": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCompanyAdmin": "Company admin",
+  "@afCompanyAdmin": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afContactsSheetTitle": "Company Supervisors & Contacts",
+  "@afContactsSheetTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afContactsSheetCompany": "Company: {company} ({count} numbers)",
+  "@afContactsSheetCompany": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afContactsSheetCount": "Available numbers ({count})",
+  "@afContactsSheetCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afClose": "Close",
+  "@afClose": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afContactAvatarFallback": "S",
+  "@afContactAvatarFallback": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCall": "Call",
+  "@afCall": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afWhatsApp": "WhatsApp",
+  "@afWhatsApp": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afFetchingContacts": "Fetching company contacts...",
+  "@afFetchingContacts": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoContactsForCompany": "No contact numbers found for supervisors of ({company}).",
+  "@afNoContactsForCompany": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afNoContacts": "No supervisor contacts found for this company.",
+  "@afNoContacts": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCallDelegate": "Call Delegate",
+  "@afCallDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCallingSupervisor": "Calling supervisor ({name}): {phone}",
+  "@afCallingSupervisor": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "afNoLogsToExport": "There are no logs to export right now",
+  "@afNoLogsToExport": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvIndex": "No.",
+  "@afCsvIndex": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvDelegateName": "Delegate name",
+  "@afCsvDelegateName": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvPhone": "Phone number",
+  "@afCsvPhone": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvDevice": "Device used",
+  "@afCsvDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvCompany": "Company name",
+  "@afCsvCompany": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvBranch": "Detected branch",
+  "@afCsvBranch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvAttemptTime": "Attempt date and time",
+  "@afCsvAttemptTime": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvCoords": "Detected coordinates (Lat, Lng)",
+  "@afCsvCoords": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvLat": "Latitude",
+  "@afCsvLat": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvLng": "Longitude",
+  "@afCsvLng": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvMapLink": "Google Maps link",
+  "@afCsvMapLink": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvNetwork": "Actual internet connection location (ISP & Location)",
+  "@afCsvNetwork": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvIp": "IP address",
+  "@afCsvIp": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvActionType": "Action type",
+  "@afCsvActionType": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvStatus": "Detection status",
+  "@afCsvStatus": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvStatusBlocked": "Blocked (Fake GPS)",
+  "@afCsvStatusBlocked": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvShareText": "Fake GPS Audit Report - {date}",
+  "@afCsvShareText": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afExportError": "An error occurred while exporting the file: {error}",
+  "@afExportError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnspecified": "Not specified",
+  "@afUnspecified": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnknown": "Unknown",
+  "@afUnknown": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDelegateIdMissing": "Could not identify the delegate",
+  "@afDelegateIdMissing": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDeviceTitle": "Unbind device",
+  "@afUnbindDeviceTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDeviceConfirm": "Are you sure you want to unbind the device of delegate \"{name}\"?",
+  "@afUnbindDeviceConfirm": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnbindDeviceInfo": "The delegate can bind the new device automatically at the next sign-in.",
+  "@afUnbindDeviceInfo": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCancel": "Cancel",
+  "@afCancel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afConfirmUnbind": "Confirm unbind",
+  "@afConfirmUnbind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDeviceDone": "The device of delegate \"{name}\" was unbound. They can now sign in from the new phone.",
+  "@afUnbindDeviceDone": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnbindDeviceError": "An error occurred while unbinding: {error}",
+  "@afUnbindDeviceError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afLogIdMissing": "Could not identify the security log",
+  "@afLogIdMissing": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogTitle": "Delete security log",
+  "@afDeleteLogTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogConfirm": "Are you sure you want to delete the security violation log of delegate \"{name}\"?",
+  "@afDeleteLogConfirm": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afConfirmDelete": "Confirm delete",
+  "@afConfirmDelete": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogDone": "The security log was deleted",
+  "@afDeleteLogDone": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogError": "An error occurred while deleting: {error}",
+  "@afDeleteLogError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnspecifiedDevice": "Unspecified device",
+  "@afUnspecifiedDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDaysCount": "{count, plural, =1{one day (1)} =2{two days (2)} other{{count} days}}",
+  "@afDaysCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afIncidentDetected": "A location spoofing attempt (Fake GPS) was detected from device ({device})",
+  "@afIncidentDetected": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentDuring": " during {action}",
+  "@afIncidentDuring": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentAtBranch": " at branch {branch}",
+  "@afIncidentAtBranch": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentOnDate": " on {date}",
+  "@afIncidentOnDate": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentNetwork": ", with the internet connection detected from ({location})",
+  "@afIncidentNetwork": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentDays": ", with location spoofing recorded for the delegate on separate days: {days}",
+  "@afIncidentDays": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentEnd": ", and the coordinates were intercepted and the incident recorded in the security log.",
+  "@afIncidentEnd": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTitle": "Security & Anti-Fraud Logs",
+  "@afTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRefresh": "Refresh",
+  "@afRefresh": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afExportExcel": "Export Excel",
+  "@afExportExcel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSearchResults": "Results for \"{query}\" ({count} items)",
+  "@afSearchResults": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afClear": "Clear",
+  "@afClear": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDetectedViolations": "Detected Violations ({count})",
+  "@afDetectedViolations": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afLogClean": "Security Log Clean",
+  "@afLogClean": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afLogCleanBody": "No Fake Location / mock GPS attempts match your current filter.",
+  "@afLogCleanBody": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afMonitorTitle": "Anti-Fraud & Security Monitor",
+  "@afMonitorTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afMonitorSubtitle": "Real-time mock GPS & device fingerprint tracking",
+  "@afMonitorSubtitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatTotal": "Total Attempts",
+  "@afStatTotal": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatToday": "Today",
+  "@afStatToday": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatDelegates": "Delegates",
+  "@afStatDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatDevices": "Devices",
+  "@afStatDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColDelegate": "Delegate / User",
+  "@afColDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColBranch": "Branch & Company",
+  "@afColBranch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColDevice": "Device & Network",
+  "@afColDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColAttempt": "Attempt & Location",
+  "@afColAttempt": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColActions": "Actions",
+  "@afColActions": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnspecifiedDelegate": "Unspecified delegate",
+  "@afUnspecifiedDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnknownDevice": "Unknown device",
+  "@afUnknownDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBlocked": "Blocked",
+  "@afBlocked": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afOperation": "Action: {action}",
+  "@afOperation": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "afViewOnMap": "View on Map",
+  "@afViewOnMap": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCallCompanySupervisor": "Call Company Supervisor ({company})",
+  "@afCallCompanySupervisor": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afTheCompany": "Company",
+  "@afTheCompany": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afWhatsAppDelegate": "WhatsApp Delegate",
+  "@afWhatsAppDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afIssuePenalty": "Issue Penalty",
+  "@afIssuePenalty": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDelegateDevice": "Unbind Device",
+  "@afUnbindDelegateDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLog": "Delete Log",
+  "@afDeleteLog": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceUsed": "Device used: {device}",
+  "@afDeviceUsed": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "afBranchLabel": "Branch: {branch}",
+  "@afBranchLabel": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "afCompanyLabel": "Company: {company}",
+  "@afCompanyLabel": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afAttemptTimeLabel": "Attempt time: ",
+  "@afAttemptTimeLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCoordsLabel": "Detected coordinates: ",
+  "@afCoordsLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afShowOnMap": "Show on map",
+  "@afShowOnMap": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNetworkLabel": "Actual internet connection: ",
+  "@afNetworkLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionTypeLabel": "Action type: ",
+  "@afActionTypeLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTabViolations": "Fraud Violations",
+  "@afTabViolations": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTabDevices": "Device Binding",
+  "@afTabDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSectionsTitle": "Audit Sections",
+  "@afSectionsTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSectionsSubtitle": "Violations & Devices",
+  "@afSectionsSubtitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSearchHint": "Search delegate, company, branch, or device...",
+  "@afSearchHint": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afClearSearch": "Clear search",
+  "@afClearSearch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRunSearch": "Search",
+  "@afRunSearch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afFilterBranches": "Filter branches",
+  "@afFilterBranches": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllDetectedBranches": "All Detected Branches",
+  "@afAllDetectedBranches": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllBranchesCount": "All Branches ({count})",
+  "@afAllBranchesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afAllCount": "All ({count})",
+  "@afAllCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afTodayCount": "Today ({count})",
+  "@afTodayCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afBindingTitle": "Delegate device lock and binding",
+  "@afBindingTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBindingSubtitle": "Each delegate account is bound to its approved phone to stop account sharing",
+  "@afBindingSubtitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatBound": "Bound",
+  "@afStatBound": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatAvailable": "Available",
+  "@afStatAvailable": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatUnbindRequests": "Unbind requests",
+  "@afStatUnbindRequests": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceSearchHintRequests": "Search name, phone, or device...",
+  "@afDeviceSearchHintRequests": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceSearchHintAll": "Search name, phone, company, or device...",
+  "@afDeviceSearchHintAll": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSearch": "Search",
+  "@afSearch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceSearchResultsRequests": "Results for \"{query}\" ({count} requests)",
+  "@afDeviceSearchResultsRequests": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afDeviceSearchResultsDelegates": "Results for \"{query}\" ({count} delegates)",
+  "@afDeviceSearchResultsDelegates": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afUnbindRequestsCount": "Unbind requests ({count})",
+  "@afUnbindRequestsCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afPendingCount": "{count} pending",
+  "@afPendingCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afBoundDevicesCount": "Bound devices ({count})",
+  "@afBoundDevicesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afBoundDevices": "Bound devices",
+  "@afBoundDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAvailableDevicesCount": "Devices available to bind ({count})",
+  "@afAvailableDevicesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afAvailableDevices": "Devices available to bind",
+  "@afAvailableDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllDelegatesDevicesCount": "All delegates and devices ({count})",
+  "@afAllDelegatesDevicesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afAllDelegatesDevices": "All delegates and devices",
+  "@afAllDelegatesDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindRequestsUnderReview": "Unbind requests under review ({count})",
+  "@afUnbindRequestsUnderReview": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afNeedsAction": "Action required",
+  "@afNeedsAction": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoPendingUnbind": "There are no pending unbind requests",
+  "@afNoPendingUnbind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoMatchingUnbind": "No unbind requests match the search",
+  "@afNoMatchingUnbind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllDevicesRegular": "All delegate accounts and devices are in order. You can browse and manage the full device list.",
+  "@afAllDevicesRegular": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBrowseAllDelegates": "Browse all delegates and devices",
+  "@afBrowseAllDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afLoadingDevices": "Loading delegate device data...",
+  "@afLoadingDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTapToLoadDevices": "Tap to load delegate device data",
+  "@afTapToLoadDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afLoadNow": "Load data now",
+  "@afLoadNow": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDelegatesListCount": "Delegates and device status ({count})",
+  "@afDelegatesListCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afRefreshDelegates": "Refresh delegate data",
+  "@afRefreshDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoMatchingDelegates": "No delegates match the search",
+  "@afNoMatchingDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDelegate": "Delegate",
+  "@afDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBoundNow": "Currently bound device: ",
+  "@afBoundNow": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRequestedDevice": "Requested new device: ",
+  "@afRequestedDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afReason": "Reason: {reason}",
+  "@afReason": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "afRequestDate": "Request date: {date}",
+  "@afRequestDate": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afTheDelegate": "the delegate",
+  "@afTheDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afApproveUnbindBody": "Approve the device unbind request of \"{name}\"?\n\nThe old device lock is removed and the delegate is notified to sign in from the new device, which is approved automatically.",
+  "@afApproveUnbindBody": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afApproveUnbindDone": "Approved: the device of \"{name}\" was unbound",
+  "@afApproveUnbindDone": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afApproveUnbindError": "An error occurred while unbinding: {error}",
+  "@afApproveUnbindError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afRejectUnbindBody": "Are you sure you want to reject the unbind request of delegate \"{name}\"?",
+  "@afRejectUnbindBody": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afRejectReasonLabel": "Rejection reason (optional)",
+  "@afRejectReasonLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRejectReasonHint": "Example: management review is needed first",
+  "@afRejectReasonHint": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRejectUnbindDone": "The unbind request of \"{name}\" was rejected",
+  "@afRejectUnbindDone": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afRejectUnbindError": "An error occurred while rejecting the request: {error}",
+  "@afRejectUnbindError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afBoundDevice": "Bound device: {device}",
+  "@afBoundDevice": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "afBoundDate": "Approved on: {date}",
+  "@afBoundDate": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afAvailableToBind": "Available to bind: the first phone the delegate signs in from is approved automatically.",
+  "@afAvailableToBind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckInOut": "Check-in/out",
+  "@afActionCheckInOut": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckInOutAlt": "Check-in/check-out",
+  "@afActionCheckInOutAlt": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckIn": "Check-in",
+  "@afActionCheckIn": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckOut": "Check-out",
+  "@afActionCheckOut": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionGeofenceCheck": "Geofence check",
+  "@afActionGeofenceCheck": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionAutoBranch": "Automatic branch detection",
+  "@afActionAutoBranch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionUnauthorizedDeviceLogin": "Sign-in attempt from an unauthorized device",
+  "@afActionUnauthorizedDeviceLogin": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionEndDelegateSession": "Delegate session ended (single)",
+  "@afActionEndDelegateSession": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionEndCompanySessions": "All company sessions ended (bulk)",
+  "@afActionEndCompanySessions": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionGlobalReset": "Emergency sign-out of all delegates (Global Reset)",
+  "@afActionGlobalReset": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBranchDeviceSwitchAttempt": "Device switch attempt",
+  "@afBranchDeviceSwitchAttempt": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "duApprove": "Unbind",
+  "@duApprove": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duReject": "Reject",
+  "@duReject": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duConfirmReject": "Reject",
+  "@duConfirmReject": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duApproveTitle": "Unbind the device?",
+  "@duApproveTitle": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duRejectTitle": "Reject the request?",
+  "@duRejectTitle": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duCancel": "Cancel",
+  "@duCancel": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
   }
 }

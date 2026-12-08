@@ -3840,5 +3840,978 @@
   "delDlgInfo": "هذا الإجراء مخصص للمناديب التابعين لسلاسل أخرى غير فتح الله ماركت (مثل جملة ماركت). عند إرسال الطلب، ستتم مراجعته واعتماده بواسطة Super Admin ليتم حذف المندوب وبياناته بالكامل من السيستم.",
   "delDlgReasonLabel": "سبب طلب الحذف (اختياري)",
   "delDlgReasonHint": "اكتب سبب الحذف (مثال: انتهاء فترة العمل، استقالة، مخالفة...)",
-  "delDlgSubmit": "إرسال طلب الحذف"
+  "delDlgSubmit": "إرسال طلب الحذف",
+  "afFraudDaysTooltip": "تم رصد محاولات تزييف في {count} {count, plural, =1{يوم واحد} =2{يومين مختلفين} other{أيام مختلفة}}",
+  "@afFraudDaysTooltip": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afFraudRecordSnack": "سجل المندوب: رُصدت محاولات التزييف في {count} {count, plural, =1{يوم واحد} =2{يومين مختلفين} other{أيام مختلفة}}.",
+  "@afFraudRecordSnack": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afContactOfficial": "مسؤول {company}",
+  "@afContactOfficial": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afCompanySupervisor": "مشرف الشركة",
+  "@afCompanySupervisor": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDirectSupervisorOfDelegate": "المشرف المباشر للمندوب",
+  "@afDirectSupervisorOfDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDirectSupervisor": "المشرف المباشر",
+  "@afDirectSupervisor": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCompanyAdmin": "مسؤول الشركة",
+  "@afCompanyAdmin": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afContactsSheetTitle": "مشرفو ومسؤولو الشركة",
+  "@afContactsSheetTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afContactsSheetCompany": "شركة: {company} ({count} أرقام متاحة)",
+  "@afContactsSheetCompany": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afContactsSheetCount": "قائمة الأرقام المتاحة ({count})",
+  "@afContactsSheetCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afClose": "إغلاق",
+  "@afClose": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afContactAvatarFallback": "م",
+  "@afContactAvatarFallback": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCall": "اتصال هاتفي",
+  "@afCall": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afWhatsApp": "مراسلة عبر واتساب",
+  "@afWhatsApp": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afFetchingContacts": "جاري جلب أرقام مشرفي الشركة...",
+  "@afFetchingContacts": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoContactsForCompany": "لم يتم العثور على أرقام مسجلة لمشرفي شركة ({company}).",
+  "@afNoContactsForCompany": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afNoContacts": "لم يتم العثور على أرقام مسجلة لمشرفي الشركة.",
+  "@afNoContacts": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCallDelegate": "اتصال بالمندوب",
+  "@afCallDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCallingSupervisor": "الاتصال بمشرف الشركة ({name}): {phone}",
+  "@afCallingSupervisor": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "afNoLogsToExport": "لا توجد سجلات لتصديرها حالياً",
+  "@afNoLogsToExport": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvIndex": "م",
+  "@afCsvIndex": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvDelegateName": "اسم المندوب",
+  "@afCsvDelegateName": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvPhone": "رقم الهاتف",
+  "@afCsvPhone": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvDevice": "الجهاز المستخدم",
+  "@afCsvDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvCompany": "اسم الشركة",
+  "@afCsvCompany": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvBranch": "الفرع المرصود",
+  "@afCsvBranch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvAttemptTime": "تاريخ وتوقيت المحاولة",
+  "@afCsvAttemptTime": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvCoords": "الإحداثيات المرصودة (Lat, Lng)",
+  "@afCsvCoords": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvLat": "خط العرض (Latitude)",
+  "@afCsvLat": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvLng": "خط الطول (Longitude)",
+  "@afCsvLng": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvMapLink": "رابط خرائط جوجل (Google Maps)",
+  "@afCsvMapLink": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvNetwork": "موقع اتصال الإنترنت الفعلي (ISP & Location)",
+  "@afCsvNetwork": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvIp": "عنوان الـ IP",
+  "@afCsvIp": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvActionType": "نوع العملية",
+  "@afCsvActionType": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvStatus": "حالة الرصد",
+  "@afCsvStatus": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvStatusBlocked": "محظورة (Fake GPS)",
+  "@afCsvStatusBlocked": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvShareText": "تقرير سجلات كشف التزييف والأمان (Fake GPS Audit Report) - {date}",
+  "@afCsvShareText": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afExportError": "حدث خطأ أثناء تصدير الملف: {error}",
+  "@afExportError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnspecified": "غير محدد",
+  "@afUnspecified": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnknown": "غير معروف",
+  "@afUnknown": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDelegateIdMissing": "تعذر تحديد معرف المندوب",
+  "@afDelegateIdMissing": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDeviceTitle": "فك ربط الجهاز",
+  "@afUnbindDeviceTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDeviceConfirm": "هل أنت متأكد من فك ربط جهاز المندوب \"{name}\"؟",
+  "@afUnbindDeviceConfirm": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnbindDeviceInfo": "سيتمكن المندوب من ربط جهازه الجديد تلقائياً بمجرد تسجيل دخوله القادم.",
+  "@afUnbindDeviceInfo": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCancel": "إلغاء",
+  "@afCancel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afConfirmUnbind": "تأكيد فك الربط",
+  "@afConfirmUnbind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDeviceDone": "تم فك ربط جهاز المندوب \"{name}\" بنجاح. يستطيع الآن الدخول من هاتفه الجديد.",
+  "@afUnbindDeviceDone": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnbindDeviceError": "حدث خطأ أثناء فك الربط: {error}",
+  "@afUnbindDeviceError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afLogIdMissing": "تعذر تحديد معرف السجل الأمني",
+  "@afLogIdMissing": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogTitle": "حذف السجل الأمني",
+  "@afDeleteLogTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogConfirm": "هل أنت متأكد من حذف سجل المخالفة الأمني للمندوب \"{name}\"؟",
+  "@afDeleteLogConfirm": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afConfirmDelete": "تأكيد الحذف",
+  "@afConfirmDelete": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogDone": "تم حذف السجل الأمني بنجاح",
+  "@afDeleteLogDone": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogError": "حدث خطأ أثناء الحذف: {error}",
+  "@afDeleteLogError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnspecifiedDevice": "جهاز غير محدد",
+  "@afUnspecifiedDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDaysCount": "{count, plural, =1{يوم واحد (1)} =2{يومان (2)} other{{count} أيام}}",
+  "@afDaysCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afIncidentDetected": "تم رصد محاولة تزييف موقع جغرافي (Fake GPS) بواسطة جهاز ({device})",
+  "@afIncidentDetected": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentDuring": " أثناء {action}",
+  "@afIncidentDuring": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentAtBranch": " بفرع {branch}",
+  "@afIncidentAtBranch": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentOnDate": " بتاريخ {date}",
+  "@afIncidentOnDate": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentNetwork": "، مع رصد اتصاله بالإنترنت من موقع ({location})",
+  "@afIncidentNetwork": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentDays": "، مع توثيق رصد تزييف الموقع للمندوب في ({days} منفصلة)",
+  "@afIncidentDays": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentEnd": "، وتم اعتراض الإحداثيات وتوثيق الواقعة في سجل الأمان.",
+  "@afIncidentEnd": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTitle": "سجل الأمان وكشف التزييف",
+  "@afTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRefresh": "تحديث",
+  "@afRefresh": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afExportExcel": "تصدير إكسيل",
+  "@afExportExcel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSearchResults": "نتائج البحث عن: \"{query}\" ({count} سجل)",
+  "@afSearchResults": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afClear": "إلغاء",
+  "@afClear": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDetectedViolations": "سجلات محاولات التزييف المكتشفة ({count})",
+  "@afDetectedViolations": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afLogClean": "سجل الأمان نظيف تماماً",
+  "@afLogClean": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afLogCleanBody": "لم يتم تسجيل أي محاولات لاستخدام برامج Fake Location مطابقة للبحث المحدد.",
+  "@afLogCleanBody": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afMonitorTitle": "منظومة كشف التزييف والأمان",
+  "@afMonitorTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afMonitorSubtitle": "رصد محاولات الـ Fake GPS وبصمات الأجهزة المخالفة",
+  "@afMonitorSubtitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatTotal": "إجمالي المحاولات",
+  "@afStatTotal": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatToday": "اليوم",
+  "@afStatToday": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatDelegates": "المناديب",
+  "@afStatDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatDevices": "الأجهزة",
+  "@afStatDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColDelegate": "المندوب / الموظف",
+  "@afColDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColBranch": "الفرع والشركة",
+  "@afColBranch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColDevice": "الجهاز والشبكة",
+  "@afColDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColAttempt": "توقيت المحاولة والموقع",
+  "@afColAttempt": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColActions": "الإجراءات والقرارات",
+  "@afColActions": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnspecifiedDelegate": "مندوب غير محدد",
+  "@afUnspecifiedDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnknownDevice": "جهاز غير معروف",
+  "@afUnknownDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBlocked": "محظورة",
+  "@afBlocked": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afOperation": "العملية: {action}",
+  "@afOperation": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "afViewOnMap": "عرض الموقع على الخريطة",
+  "@afViewOnMap": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCallCompanySupervisor": "اتصال بمشرف الشركة ({company})",
+  "@afCallCompanySupervisor": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afTheCompany": "الشركة",
+  "@afTheCompany": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afWhatsAppDelegate": "مراسلة المندوب عبر واتساب",
+  "@afWhatsAppDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afIssuePenalty": "تطبيق مخالفة وغرامة للمندوب",
+  "@afIssuePenalty": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDelegateDevice": "فك ربط جهاز المندوب",
+  "@afUnbindDelegateDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLog": "حذف السجل",
+  "@afDeleteLog": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceUsed": "الجهاز المستخدم: {device}",
+  "@afDeviceUsed": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "afBranchLabel": "الفرع: {branch}",
+  "@afBranchLabel": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "afCompanyLabel": "الشركة: {company}",
+  "@afCompanyLabel": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afAttemptTimeLabel": "توقيت المحاولة: ",
+  "@afAttemptTimeLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCoordsLabel": "الإحداثيات المرصودة: ",
+  "@afCoordsLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afShowOnMap": "عرض بالخريطة",
+  "@afShowOnMap": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNetworkLabel": "اتصال الإنترنت الفعلي: ",
+  "@afNetworkLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionTypeLabel": "نوع العملية: ",
+  "@afActionTypeLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTabViolations": "سجلات كشف التزييف",
+  "@afTabViolations": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTabDevices": "ربط أجهزة المناديب",
+  "@afTabDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSectionsTitle": "أقسام الرقابة",
+  "@afSectionsTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSectionsSubtitle": "سجلات الاحتيال والأجهزة",
+  "@afSectionsSubtitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSearchHint": "بحث بالمندوب، الشركة، الفرع، أو نوع الجهاز...",
+  "@afSearchHint": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afClearSearch": "مسح البحث",
+  "@afClearSearch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRunSearch": "تنفيذ البحث",
+  "@afRunSearch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afFilterBranches": "تصفية الفروع",
+  "@afFilterBranches": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllDetectedBranches": "جميع الفروع المرصودة",
+  "@afAllDetectedBranches": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllBranchesCount": "جميع الفروع ({count})",
+  "@afAllBranchesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afAllCount": "الكل ({count})",
+  "@afAllCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afTodayCount": "اليوم ({count})",
+  "@afTodayCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afBindingTitle": "منظومة قفل وربط أجهزة المناديب",
+  "@afBindingTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBindingSubtitle": "حساب كل مندوب مقترن بهاتفه المعتمد لمنع تبادل الحسابات",
+  "@afBindingSubtitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatBound": "مقترنة",
+  "@afStatBound": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatAvailable": "متاحة",
+  "@afStatAvailable": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatUnbindRequests": "طلبات فك",
+  "@afStatUnbindRequests": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceSearchHintRequests": "بحث بالاسم، الهاتف، أو الجهاز...",
+  "@afDeviceSearchHintRequests": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceSearchHintAll": "بحث بالاسم، الهاتف، الشركة، أو الجهاز...",
+  "@afDeviceSearchHintAll": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSearch": "بحث",
+  "@afSearch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceSearchResultsRequests": "نتائج البحث عن: \"{query}\" ({count} طلب)",
+  "@afDeviceSearchResultsRequests": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afDeviceSearchResultsDelegates": "نتائج البحث عن: \"{query}\" ({count} مندوب)",
+  "@afDeviceSearchResultsDelegates": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afUnbindRequestsCount": "طلبات فك الارتباط ({count})",
+  "@afUnbindRequestsCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afPendingCount": "{count} معلق",
+  "@afPendingCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afBoundDevicesCount": "الأجهزة المقترنة ({count})",
+  "@afBoundDevicesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afBoundDevices": "الأجهزة المقترنة",
+  "@afBoundDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAvailableDevicesCount": "الأجهزة المتاحة للربط ({count})",
+  "@afAvailableDevicesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afAvailableDevices": "الأجهزة المتاحة للربط",
+  "@afAvailableDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllDelegatesDevicesCount": "كافة المناديب والأجهزة ({count})",
+  "@afAllDelegatesDevicesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afAllDelegatesDevices": "كافة المناديب والأجهزة",
+  "@afAllDelegatesDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindRequestsUnderReview": "طلبات فك الارتباط قيد المراجعة ({count})",
+  "@afUnbindRequestsUnderReview": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afNeedsAction": "تتطلب اتخاذ إجراء",
+  "@afNeedsAction": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoPendingUnbind": "لا توجد طلبات فك ارتباط معلقة حالياً",
+  "@afNoPendingUnbind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoMatchingUnbind": "لا توجد طلبات فك مطابقة للبحث",
+  "@afNoMatchingUnbind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllDevicesRegular": "كافة حسابات وأجهزة المناديب منتظمة، ويمكنك استعراض وإدارة قائمة الأجهزة بالكامل.",
+  "@afAllDevicesRegular": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBrowseAllDelegates": "استعراض كافة المناديب والأجهزة",
+  "@afBrowseAllDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afLoadingDevices": "جاري تحميل بيانات أجهزة المناديب...",
+  "@afLoadingDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTapToLoadDevices": "اضغط لتحميل بيانات أجهزة المناديب",
+  "@afTapToLoadDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afLoadNow": "تحميل البيانات الآن",
+  "@afLoadNow": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDelegatesListCount": "قائمة المناديب وحالة الأجهزة ({count})",
+  "@afDelegatesListCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afRefreshDelegates": "تحديث بيانات المناديب",
+  "@afRefreshDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoMatchingDelegates": "لا يوجد مناديب مطابقين للبحث",
+  "@afNoMatchingDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDelegate": "مندوب",
+  "@afDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBoundNow": "الجهاز المقترن حالياً: ",
+  "@afBoundNow": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRequestedDevice": "الجهاز الجديد المطلوب: ",
+  "@afRequestedDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afReason": "السبب: {reason}",
+  "@afReason": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "afRequestDate": "تاريخ الطلب: {date}",
+  "@afRequestDate": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afTheDelegate": "المندوب",
+  "@afTheDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afApproveUnbindBody": "هل تريد الموافقة على طلب فك ارتباط جهاز \"{name}\"؟\n\nسيتم إزالة قفل الجهاز القديم، وإرسال إشعار للمندوب ليتمكن من تسجيل الدخول من جهازه الجديد واعتماده تلقائياً.",
+  "@afApproveUnbindBody": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afApproveUnbindDone": "تمت الموافقة وفك ارتباط جهاز \"{name}\" بنجاح",
+  "@afApproveUnbindDone": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afApproveUnbindError": "حدث خطأ أثناء فك الارتباط: {error}",
+  "@afApproveUnbindError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afRejectUnbindBody": "هل أنت متأكد من رفض طلب فك الارتباط للمندوب \"{name}\"؟",
+  "@afRejectUnbindBody": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afRejectReasonLabel": "سبب الرفض (اختياري)",
+  "@afRejectReasonLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRejectReasonHint": "مثال: يلزم مراجعة الإدارة أولاً",
+  "@afRejectReasonHint": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRejectUnbindDone": "تم رفض طلب فك ارتباط \"{name}\"",
+  "@afRejectUnbindDone": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afRejectUnbindError": "حدث خطأ أثناء رفض الطلب: {error}",
+  "@afRejectUnbindError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afBoundDevice": "الجهاز المقترن: {device}",
+  "@afBoundDevice": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "afBoundDate": "تاريخ الاعتماد: {date}",
+  "@afBoundDate": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afAvailableToBind": "متاح للربط: سيتم اعتماد أول هاتف يسجل منه المندوب تلقائياً.",
+  "@afAvailableToBind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckInOut": "تسجيل حضور/انصراف",
+  "@afActionCheckInOut": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckInOutAlt": "تسجيل الحضور/الانصراف",
+  "@afActionCheckInOutAlt": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckIn": "تسجيل حضور",
+  "@afActionCheckIn": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckOut": "تسجيل انصراف",
+  "@afActionCheckOut": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionGeofenceCheck": "فحص النطاق الجغرافي",
+  "@afActionGeofenceCheck": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionAutoBranch": "تحديد الفرع تلقائياً",
+  "@afActionAutoBranch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionUnauthorizedDeviceLogin": "محاولة تسجيل دخول من جهاز غير مصرح به",
+  "@afActionUnauthorizedDeviceLogin": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionEndDelegateSession": "إنهاء جلسة مندوب (فردي)",
+  "@afActionEndDelegateSession": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionEndCompanySessions": "إنهاء جلسات شركة كاملة (جماعي)",
+  "@afActionEndCompanySessions": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionGlobalReset": "خروج طارئ عام لجميع المناديب (Global Reset)",
+  "@afActionGlobalReset": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBranchDeviceSwitchAttempt": "محاولة تبديل جهاز",
+  "@afBranchDeviceSwitchAttempt": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "duApprove": "فك الارتباط",
+  "@duApprove": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duReject": "رفض",
+  "@duReject": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duConfirmReject": "رفض",
+  "@duConfirmReject": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duApproveTitle": "فك الارتباط؟",
+  "@duApproveTitle": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duRejectTitle": "رفض الطلب؟",
+  "@duRejectTitle": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duCancel": "إلغاء",
+  "@duCancel": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  }
 }

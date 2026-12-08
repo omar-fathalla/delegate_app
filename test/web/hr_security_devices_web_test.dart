@@ -31,6 +31,10 @@ import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 const _company = 'seed-fake-co-alpha';
 
+/// TAS-775: unbind labels follow the app language; these tests run in
+/// Arabic.
+final _du = DeviceUnbindLabels(lookupAppLocalizations(const Locale('ar')));
+
 Delegate _hr({
   UserRole role = UserRole.hr,
   String companyUID = _company,
@@ -309,19 +313,19 @@ void main() {
       expect(
         find.descendant(
           of: approve.first,
-          matching: find.text(DeviceUnbindLabels.approve),
+          matching: find.text(_du.approve),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: reject.first,
-          matching: find.text(DeviceUnbindLabels.reject),
+          matching: find.text(_du.reject),
         ),
         findsOneWidget,
       );
-      expect(DeviceUnbindLabels.approve, 'فك الارتباط');
-      expect(DeviceUnbindLabels.reject, 'رفض');
+      expect(_du.approve, 'فك الارتباط');
+      expect(_du.reject, 'رفض');
       expect(find.text('اعتماد وفك الارتباط'), findsNothing);
       expect(find.text('موافقة وفك الارتباط'), findsNothing);
       expect(find.text('رفض الطلب'), findsNothing);
@@ -394,24 +398,24 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text(DeviceUnbindLabels.approveTitle), findsOneWidget);
+      expect(find.text(_du.approveTitle), findsOneWidget);
       expect(
         find.byKey(const ValueKey('device_unbind_confirm_approve')),
         findsOneWidget,
       );
-      await t.tap(find.text(DeviceUnbindLabels.cancel));
+      await t.tap(find.text(_du.cancel));
       await t.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
 
       await t.tap(find.byKey(const ValueKey('device_unbind_reject')).first);
       await t.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
-      expect(find.text(DeviceUnbindLabels.rejectTitle), findsOneWidget);
+      expect(find.text(_du.rejectTitle), findsOneWidget);
       expect(
         find.byKey(const ValueKey('device_unbind_confirm_reject')),
         findsOneWidget,
       );
-      await t.tap(find.text(DeviceUnbindLabels.cancel));
+      await t.tap(find.text(_du.cancel));
       await t.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
     });
@@ -427,13 +431,13 @@ void main() {
 
       expect(find.byKey(const ValueKey('device_unbind_approve')), findsNothing);
       // Owner decision: the same labels on mobile and web.
-      expect(find.text(DeviceUnbindLabels.approve), findsNWidgets(2));
-      expect(find.text(DeviceUnbindLabels.reject), findsNWidgets(2));
+      expect(find.text(_du.approve), findsNWidgets(2));
+      expect(find.text(_du.reject), findsNWidgets(2));
       expect(find.text('اعتماد وفك الارتباط'), findsNothing);
       expect(find.text('رفض الطلب'), findsNothing);
       // Layout unchanged: the approve button still fills its Expanded slot.
       final approve = find.ancestor(
-        of: find.text(DeviceUnbindLabels.approve).first,
+        of: find.text(_du.approve).first,
         matching: find.byType(Expanded),
       );
       expect(approve, findsWidgets);
@@ -463,13 +467,13 @@ void main() {
 
     testWidgets('approve opens an AlertDialog with text buttons', (t) async {
       await pumpMobile(t);
-      await t.tap(find.text(DeviceUnbindLabels.approve).first);
+      await t.tap(find.text(_du.approve).first);
       await t.pumpAndSettle();
 
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
       expect(
-        find.descendant(of: dialog, matching: find.text(DeviceUnbindLabels.approveTitle)),
+        find.descendant(of: dialog, matching: find.text(_du.approveTitle)),
         findsOneWidget,
       );
       expect(
@@ -480,25 +484,25 @@ void main() {
         find.byKey(const ValueKey('device_unbind_confirm_approve')),
         findsOneWidget,
       );
-      await t.tap(find.text(DeviceUnbindLabels.cancel));
+      await t.tap(find.text(_du.cancel));
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('reject opens an AlertDialog with the optional reason', (t) async {
       await pumpMobile(t);
-      await t.tap(find.text(DeviceUnbindLabels.reject).first);
+      await t.tap(find.text(_du.reject).first);
       await t.pumpAndSettle();
 
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
-      expect(find.text(DeviceUnbindLabels.rejectTitle), findsOneWidget);
+      expect(find.text(_du.rejectTitle), findsOneWidget);
       expect(find.text('سبب الرفض (اختياري)'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('device_unbind_confirm_reject')),
         findsOneWidget,
       );
-      await t.tap(find.text(DeviceUnbindLabels.cancel));
+      await t.tap(find.text(_du.cancel));
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
     });
