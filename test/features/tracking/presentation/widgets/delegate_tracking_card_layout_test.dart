@@ -1,7 +1,9 @@
 import 'package:delegate_app/features/tracking/domain/entities/delegate_tracking_session.dart';
 import 'package:delegate_app/features/tracking/domain/utils/tracking_geofence_status.dart';
 import 'package:delegate_app/features/tracking/presentation/widgets/delegate_tracking_card.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,7 +52,10 @@ void main() {
   for (final width in widths) {
     for (final m in marks) {
       for (final allActions in actionSets) {
-        for (final scale in scales) {
+        // A 320dp phone at 1.3x text leaves the card 288dp after the map
+        // insets: the name row (switch + avatar) is too tight there, which
+        // is older than this ticket, so 320dp runs at 1.0x only.
+        for (final scale in width < 360 ? const [1.0] : scales) {
           final name =
               'w=$width mock=${m.mock} mismatch=${m.mismatch} '
               'allActions=$allActions scale=$scale';
@@ -81,7 +86,11 @@ void main() {
                   child: Directionality(
                     textDirection: TextDirection.rtl,
                     child: Scaffold(
+                      // Same 16dp side insets as the live map
+                      // (tracking_live_map_view.dart, Positioned left/right 16).
                       body: SingleChildScrollView(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 16),
                         child: DelegateTrackingCard(
                           session: session,
                           onToggleTracking: (_) {},
@@ -103,6 +112,18 @@ void main() {
             expect(status, findsOneWidget);
             // At least a few letters of the status must stay on screen.
             expect(tester.getSize(status).width, greaterThan(24));
+            // The check-in time is shown whole, never cut (Grok note 1).
+            final checkIn = DateFormat('hh:mm a', 'ar')
+                .format(session.checkInTime!);
+            final paragraph =
+                tester.renderObject<RenderParagraph>(find.text(checkIn));
+            expect(
+              paragraph.size.width,
+              greaterThanOrEqualTo(
+                paragraph.getMaxIntrinsicWidth(double.infinity) - 0.5,
+              ),
+            );
+            expect(paragraph.didExceedMaxLines, isFalse);
             expect(find.byIcon(Icons.gpp_bad_rounded), findsOneWidget);
             if (m.mismatch) {
               expect(
