@@ -1,24 +1,37 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+
 /// Button labels for device unbind requests (TAS-153).
 ///
 /// The «فك الأجهزة» page and the device binding section of the security
 /// audit use these on web and mobile, so an approve or reject button reads
 /// the same in every place a request appears (owner decision, TAS-153).
-abstract final class DeviceUnbindLabels {
+/// TAS-775: the labels follow the app language; the Arabic values are the
+/// same as before.
+final class DeviceUnbindLabels {
+  const DeviceUnbindLabels(this._l10n);
+
+  /// Labels in the language of [context].
+  factory DeviceUnbindLabels.of(BuildContext context) =>
+      DeviceUnbindLabels(AppLocalizations.of(context)!);
+
+  final AppLocalizations _l10n;
+
   /// Approve a pending request and unlock the old device.
-  static const String approve = 'فك الارتباط';
+  String get approve => _l10n.duApprove;
 
   /// Reject a pending request.
-  static const String reject = 'رفض';
+  String get reject => _l10n.duReject;
 
   /// Confirm button of the reject dialog.
-  static const String confirmReject = 'رفض';
+  String get confirmReject => _l10n.duConfirmReject;
 
   /// Title of the approve confirmation.
-  static const String approveTitle = 'فك الارتباط؟';
+  String get approveTitle => _l10n.duApproveTitle;
 
   /// Title of the reject confirmation.
-  static const String rejectTitle = 'رفض الطلب؟';
+  String get rejectTitle => _l10n.duRejectTitle;
 
   /// Cancel button of both confirmations.
-  static const String cancel = 'إلغاء';
+  String get cancel => _l10n.duCancel;
 }

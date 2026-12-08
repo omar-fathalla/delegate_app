@@ -8498,4 +8498,666 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get delDlgSubmit => 'إرسال طلب الحذف';
+
+  @override
+  String afFraudDaysTooltip(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أيام مختلفة',
+      two: 'يومين مختلفين',
+      one: 'يوم واحد',
+    );
+    return 'تم رصد محاولات تزييف في $count $_temp0';
+  }
+
+  @override
+  String afFraudRecordSnack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أيام مختلفة',
+      two: 'يومين مختلفين',
+      one: 'يوم واحد',
+    );
+    return 'سجل المندوب: رُصدت محاولات التزييف في $count $_temp0.';
+  }
+
+  @override
+  String afContactOfficial(String company) {
+    return 'مسؤول $company';
+  }
+
+  @override
+  String get afCompanySupervisor => 'مشرف الشركة';
+
+  @override
+  String get afDirectSupervisorOfDelegate => 'المشرف المباشر للمندوب';
+
+  @override
+  String get afDirectSupervisor => 'المشرف المباشر';
+
+  @override
+  String get afCompanyAdmin => 'مسؤول الشركة';
+
+  @override
+  String get afContactsSheetTitle => 'مشرفو ومسؤولو الشركة';
+
+  @override
+  String afContactsSheetCompany(String company, int count) {
+    return 'شركة: $company ($count أرقام متاحة)';
+  }
+
+  @override
+  String afContactsSheetCount(int count) {
+    return 'قائمة الأرقام المتاحة ($count)';
+  }
+
+  @override
+  String get afClose => 'إغلاق';
+
+  @override
+  String get afContactAvatarFallback => 'م';
+
+  @override
+  String get afCall => 'اتصال هاتفي';
+
+  @override
+  String get afWhatsApp => 'مراسلة عبر واتساب';
+
+  @override
+  String get afFetchingContacts => 'جاري جلب أرقام مشرفي الشركة...';
+
+  @override
+  String afNoContactsForCompany(String company) {
+    return 'لم يتم العثور على أرقام مسجلة لمشرفي شركة ($company).';
+  }
+
+  @override
+  String get afNoContacts => 'لم يتم العثور على أرقام مسجلة لمشرفي الشركة.';
+
+  @override
+  String get afCallDelegate => 'اتصال بالمندوب';
+
+  @override
+  String afCallingSupervisor(String name, String phone) {
+    return 'الاتصال بمشرف الشركة ($name): $phone';
+  }
+
+  @override
+  String get afNoLogsToExport => 'لا توجد سجلات لتصديرها حالياً';
+
+  @override
+  String get afCsvIndex => 'م';
+
+  @override
+  String get afCsvDelegateName => 'اسم المندوب';
+
+  @override
+  String get afCsvPhone => 'رقم الهاتف';
+
+  @override
+  String get afCsvDevice => 'الجهاز المستخدم';
+
+  @override
+  String get afCsvCompany => 'اسم الشركة';
+
+  @override
+  String get afCsvBranch => 'الفرع المرصود';
+
+  @override
+  String get afCsvAttemptTime => 'تاريخ وتوقيت المحاولة';
+
+  @override
+  String get afCsvCoords => 'الإحداثيات المرصودة (Lat, Lng)';
+
+  @override
+  String get afCsvLat => 'خط العرض (Latitude)';
+
+  @override
+  String get afCsvLng => 'خط الطول (Longitude)';
+
+  @override
+  String get afCsvMapLink => 'رابط خرائط جوجل (Google Maps)';
+
+  @override
+  String get afCsvNetwork => 'موقع اتصال الإنترنت الفعلي (ISP & Location)';
+
+  @override
+  String get afCsvIp => 'عنوان الـ IP';
+
+  @override
+  String get afCsvActionType => 'نوع العملية';
+
+  @override
+  String get afCsvStatus => 'حالة الرصد';
+
+  @override
+  String get afCsvStatusBlocked => 'محظورة (Fake GPS)';
+
+  @override
+  String afCsvShareText(String date) {
+    return 'تقرير سجلات كشف التزييف والأمان (Fake GPS Audit Report) - $date';
+  }
+
+  @override
+  String afExportError(String error) {
+    return 'حدث خطأ أثناء تصدير الملف: $error';
+  }
+
+  @override
+  String get afUnspecified => 'غير محدد';
+
+  @override
+  String get afUnknown => 'غير معروف';
+
+  @override
+  String get afDelegateIdMissing => 'تعذر تحديد معرف المندوب';
+
+  @override
+  String get afUnbindDeviceTitle => 'فك ربط الجهاز';
+
+  @override
+  String afUnbindDeviceConfirm(String name) {
+    return 'هل أنت متأكد من فك ربط جهاز المندوب \"$name\"؟';
+  }
+
+  @override
+  String get afUnbindDeviceInfo =>
+      'سيتمكن المندوب من ربط جهازه الجديد تلقائياً بمجرد تسجيل دخوله القادم.';
+
+  @override
+  String get afCancel => 'إلغاء';
+
+  @override
+  String get afConfirmUnbind => 'تأكيد فك الربط';
+
+  @override
+  String afUnbindDeviceDone(String name) {
+    return 'تم فك ربط جهاز المندوب \"$name\" بنجاح. يستطيع الآن الدخول من هاتفه الجديد.';
+  }
+
+  @override
+  String afUnbindDeviceError(String error) {
+    return 'حدث خطأ أثناء فك الربط: $error';
+  }
+
+  @override
+  String get afLogIdMissing => 'تعذر تحديد معرف السجل الأمني';
+
+  @override
+  String get afDeleteLogTitle => 'حذف السجل الأمني';
+
+  @override
+  String afDeleteLogConfirm(String name) {
+    return 'هل أنت متأكد من حذف سجل المخالفة الأمني للمندوب \"$name\"؟';
+  }
+
+  @override
+  String get afConfirmDelete => 'تأكيد الحذف';
+
+  @override
+  String get afDeleteLogDone => 'تم حذف السجل الأمني بنجاح';
+
+  @override
+  String afDeleteLogError(String error) {
+    return 'حدث خطأ أثناء الحذف: $error';
+  }
+
+  @override
+  String get afUnspecifiedDevice => 'جهاز غير محدد';
+
+  @override
+  String afDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count أيام',
+      two: 'يومان (2)',
+      one: 'يوم واحد (1)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String afIncidentDetected(String device) {
+    return 'تم رصد محاولة تزييف موقع جغرافي (Fake GPS) بواسطة جهاز ($device)';
+  }
+
+  @override
+  String afIncidentDuring(String action) {
+    return ' أثناء $action';
+  }
+
+  @override
+  String afIncidentAtBranch(String branch) {
+    return ' بفرع $branch';
+  }
+
+  @override
+  String afIncidentOnDate(String date) {
+    return ' بتاريخ $date';
+  }
+
+  @override
+  String afIncidentNetwork(String location) {
+    return '، مع رصد اتصاله بالإنترنت من موقع ($location)';
+  }
+
+  @override
+  String afIncidentDays(String days) {
+    return '، مع توثيق رصد تزييف الموقع للمندوب في ($days منفصلة)';
+  }
+
+  @override
+  String get afIncidentEnd =>
+      '، وتم اعتراض الإحداثيات وتوثيق الواقعة في سجل الأمان.';
+
+  @override
+  String get afTitle => 'سجل الأمان وكشف التزييف';
+
+  @override
+  String get afRefresh => 'تحديث';
+
+  @override
+  String get afExportExcel => 'تصدير إكسيل';
+
+  @override
+  String afSearchResults(String query, int count) {
+    return 'نتائج البحث عن: \"$query\" ($count سجل)';
+  }
+
+  @override
+  String get afClear => 'إلغاء';
+
+  @override
+  String afDetectedViolations(int count) {
+    return 'سجلات محاولات التزييف المكتشفة ($count)';
+  }
+
+  @override
+  String get afLogClean => 'سجل الأمان نظيف تماماً';
+
+  @override
+  String get afLogCleanBody =>
+      'لم يتم تسجيل أي محاولات لاستخدام برامج Fake Location مطابقة للبحث المحدد.';
+
+  @override
+  String get afMonitorTitle => 'منظومة كشف التزييف والأمان';
+
+  @override
+  String get afMonitorSubtitle =>
+      'رصد محاولات الـ Fake GPS وبصمات الأجهزة المخالفة';
+
+  @override
+  String get afStatTotal => 'إجمالي المحاولات';
+
+  @override
+  String get afStatToday => 'اليوم';
+
+  @override
+  String get afStatDelegates => 'المناديب';
+
+  @override
+  String get afStatDevices => 'الأجهزة';
+
+  @override
+  String get afColDelegate => 'المندوب / الموظف';
+
+  @override
+  String get afColBranch => 'الفرع والشركة';
+
+  @override
+  String get afColDevice => 'الجهاز والشبكة';
+
+  @override
+  String get afColAttempt => 'توقيت المحاولة والموقع';
+
+  @override
+  String get afColActions => 'الإجراءات والقرارات';
+
+  @override
+  String get afUnspecifiedDelegate => 'مندوب غير محدد';
+
+  @override
+  String get afUnknownDevice => 'جهاز غير معروف';
+
+  @override
+  String get afBlocked => 'محظورة';
+
+  @override
+  String afOperation(String action) {
+    return 'العملية: $action';
+  }
+
+  @override
+  String get afViewOnMap => 'عرض الموقع على الخريطة';
+
+  @override
+  String afCallCompanySupervisor(String company) {
+    return 'اتصال بمشرف الشركة ($company)';
+  }
+
+  @override
+  String get afTheCompany => 'الشركة';
+
+  @override
+  String get afWhatsAppDelegate => 'مراسلة المندوب عبر واتساب';
+
+  @override
+  String get afIssuePenalty => 'تطبيق مخالفة وغرامة للمندوب';
+
+  @override
+  String get afUnbindDelegateDevice => 'فك ربط جهاز المندوب';
+
+  @override
+  String get afDeleteLog => 'حذف السجل';
+
+  @override
+  String afDeviceUsed(String device) {
+    return 'الجهاز المستخدم: $device';
+  }
+
+  @override
+  String afBranchLabel(String branch) {
+    return 'الفرع: $branch';
+  }
+
+  @override
+  String afCompanyLabel(String company) {
+    return 'الشركة: $company';
+  }
+
+  @override
+  String get afAttemptTimeLabel => 'توقيت المحاولة: ';
+
+  @override
+  String get afCoordsLabel => 'الإحداثيات المرصودة: ';
+
+  @override
+  String get afShowOnMap => 'عرض بالخريطة';
+
+  @override
+  String get afNetworkLabel => 'اتصال الإنترنت الفعلي: ';
+
+  @override
+  String get afActionTypeLabel => 'نوع العملية: ';
+
+  @override
+  String get afTabViolations => 'سجلات كشف التزييف';
+
+  @override
+  String get afTabDevices => 'ربط أجهزة المناديب';
+
+  @override
+  String get afSectionsTitle => 'أقسام الرقابة';
+
+  @override
+  String get afSectionsSubtitle => 'سجلات الاحتيال والأجهزة';
+
+  @override
+  String get afSearchHint => 'بحث بالمندوب، الشركة، الفرع، أو نوع الجهاز...';
+
+  @override
+  String get afClearSearch => 'مسح البحث';
+
+  @override
+  String get afRunSearch => 'تنفيذ البحث';
+
+  @override
+  String get afFilterBranches => 'تصفية الفروع';
+
+  @override
+  String get afAllDetectedBranches => 'جميع الفروع المرصودة';
+
+  @override
+  String afAllBranchesCount(int count) {
+    return 'جميع الفروع ($count)';
+  }
+
+  @override
+  String afAllCount(int count) {
+    return 'الكل ($count)';
+  }
+
+  @override
+  String afTodayCount(int count) {
+    return 'اليوم ($count)';
+  }
+
+  @override
+  String get afBindingTitle => 'منظومة قفل وربط أجهزة المناديب';
+
+  @override
+  String get afBindingSubtitle =>
+      'حساب كل مندوب مقترن بهاتفه المعتمد لمنع تبادل الحسابات';
+
+  @override
+  String get afStatBound => 'مقترنة';
+
+  @override
+  String get afStatAvailable => 'متاحة';
+
+  @override
+  String get afStatUnbindRequests => 'طلبات فك';
+
+  @override
+  String get afDeviceSearchHintRequests => 'بحث بالاسم، الهاتف، أو الجهاز...';
+
+  @override
+  String get afDeviceSearchHintAll =>
+      'بحث بالاسم، الهاتف، الشركة، أو الجهاز...';
+
+  @override
+  String get afSearch => 'بحث';
+
+  @override
+  String afDeviceSearchResultsRequests(String query, int count) {
+    return 'نتائج البحث عن: \"$query\" ($count طلب)';
+  }
+
+  @override
+  String afDeviceSearchResultsDelegates(String query, int count) {
+    return 'نتائج البحث عن: \"$query\" ($count مندوب)';
+  }
+
+  @override
+  String afUnbindRequestsCount(int count) {
+    return 'طلبات فك الارتباط ($count)';
+  }
+
+  @override
+  String afPendingCount(int count) {
+    return '$count معلق';
+  }
+
+  @override
+  String afBoundDevicesCount(int count) {
+    return 'الأجهزة المقترنة ($count)';
+  }
+
+  @override
+  String get afBoundDevices => 'الأجهزة المقترنة';
+
+  @override
+  String afAvailableDevicesCount(int count) {
+    return 'الأجهزة المتاحة للربط ($count)';
+  }
+
+  @override
+  String get afAvailableDevices => 'الأجهزة المتاحة للربط';
+
+  @override
+  String afAllDelegatesDevicesCount(int count) {
+    return 'كافة المناديب والأجهزة ($count)';
+  }
+
+  @override
+  String get afAllDelegatesDevices => 'كافة المناديب والأجهزة';
+
+  @override
+  String afUnbindRequestsUnderReview(int count) {
+    return 'طلبات فك الارتباط قيد المراجعة ($count)';
+  }
+
+  @override
+  String get afNeedsAction => 'تتطلب اتخاذ إجراء';
+
+  @override
+  String get afNoPendingUnbind => 'لا توجد طلبات فك ارتباط معلقة حالياً';
+
+  @override
+  String get afNoMatchingUnbind => 'لا توجد طلبات فك مطابقة للبحث';
+
+  @override
+  String get afAllDevicesRegular =>
+      'كافة حسابات وأجهزة المناديب منتظمة، ويمكنك استعراض وإدارة قائمة الأجهزة بالكامل.';
+
+  @override
+  String get afBrowseAllDelegates => 'استعراض كافة المناديب والأجهزة';
+
+  @override
+  String get afLoadingDevices => 'جاري تحميل بيانات أجهزة المناديب...';
+
+  @override
+  String get afTapToLoadDevices => 'اضغط لتحميل بيانات أجهزة المناديب';
+
+  @override
+  String get afLoadNow => 'تحميل البيانات الآن';
+
+  @override
+  String afDelegatesListCount(int count) {
+    return 'قائمة المناديب وحالة الأجهزة ($count)';
+  }
+
+  @override
+  String get afRefreshDelegates => 'تحديث بيانات المناديب';
+
+  @override
+  String get afNoMatchingDelegates => 'لا يوجد مناديب مطابقين للبحث';
+
+  @override
+  String get afDelegate => 'مندوب';
+
+  @override
+  String get afBoundNow => 'الجهاز المقترن حالياً: ';
+
+  @override
+  String get afRequestedDevice => 'الجهاز الجديد المطلوب: ';
+
+  @override
+  String afReason(String reason) {
+    return 'السبب: $reason';
+  }
+
+  @override
+  String afRequestDate(String date) {
+    return 'تاريخ الطلب: $date';
+  }
+
+  @override
+  String get afTheDelegate => 'المندوب';
+
+  @override
+  String afApproveUnbindBody(String name) {
+    return 'هل تريد الموافقة على طلب فك ارتباط جهاز \"$name\"؟\n\nسيتم إزالة قفل الجهاز القديم، وإرسال إشعار للمندوب ليتمكن من تسجيل الدخول من جهازه الجديد واعتماده تلقائياً.';
+  }
+
+  @override
+  String afApproveUnbindDone(String name) {
+    return 'تمت الموافقة وفك ارتباط جهاز \"$name\" بنجاح';
+  }
+
+  @override
+  String afApproveUnbindError(String error) {
+    return 'حدث خطأ أثناء فك الارتباط: $error';
+  }
+
+  @override
+  String afRejectUnbindBody(String name) {
+    return 'هل أنت متأكد من رفض طلب فك الارتباط للمندوب \"$name\"؟';
+  }
+
+  @override
+  String get afRejectReasonLabel => 'سبب الرفض (اختياري)';
+
+  @override
+  String get afRejectReasonHint => 'مثال: يلزم مراجعة الإدارة أولاً';
+
+  @override
+  String afRejectUnbindDone(String name) {
+    return 'تم رفض طلب فك ارتباط \"$name\"';
+  }
+
+  @override
+  String afRejectUnbindError(String error) {
+    return 'حدث خطأ أثناء رفض الطلب: $error';
+  }
+
+  @override
+  String afBoundDevice(String device) {
+    return 'الجهاز المقترن: $device';
+  }
+
+  @override
+  String afBoundDate(String date) {
+    return 'تاريخ الاعتماد: $date';
+  }
+
+  @override
+  String get afAvailableToBind =>
+      'متاح للربط: سيتم اعتماد أول هاتف يسجل منه المندوب تلقائياً.';
+
+  @override
+  String get afActionCheckInOut => 'تسجيل حضور/انصراف';
+
+  @override
+  String get afActionCheckInOutAlt => 'تسجيل الحضور/الانصراف';
+
+  @override
+  String get afActionCheckIn => 'تسجيل حضور';
+
+  @override
+  String get afActionCheckOut => 'تسجيل انصراف';
+
+  @override
+  String get afActionGeofenceCheck => 'فحص النطاق الجغرافي';
+
+  @override
+  String get afActionAutoBranch => 'تحديد الفرع تلقائياً';
+
+  @override
+  String get afActionUnauthorizedDeviceLogin =>
+      'محاولة تسجيل دخول من جهاز غير مصرح به';
+
+  @override
+  String get afActionEndDelegateSession => 'إنهاء جلسة مندوب (فردي)';
+
+  @override
+  String get afActionEndCompanySessions => 'إنهاء جلسات شركة كاملة (جماعي)';
+
+  @override
+  String get afActionGlobalReset =>
+      'خروج طارئ عام لجميع المناديب (Global Reset)';
+
+  @override
+  String get afBranchDeviceSwitchAttempt => 'محاولة تبديل جهاز';
+
+  @override
+  String get duApprove => 'فك الارتباط';
+
+  @override
+  String get duReject => 'رفض';
+
+  @override
+  String get duConfirmReject => 'رفض';
+
+  @override
+  String get duApproveTitle => 'فك الارتباط؟';
+
+  @override
+  String get duRejectTitle => 'رفض الطلب؟';
+
+  @override
+  String get duCancel => 'إلغاء';
 }

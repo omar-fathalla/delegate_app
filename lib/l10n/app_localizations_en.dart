@@ -8531,4 +8531,666 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delDlgSubmit => 'Send deletion request';
+
+  @override
+  String afFraudDaysTooltip(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return 'Spoofing detected on $count distinct $_temp0';
+  }
+
+  @override
+  String afFraudRecordSnack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return 'Fraud record: Spoofing detected on $count distinct $_temp0.';
+  }
+
+  @override
+  String afContactOfficial(String company) {
+    return '$company official';
+  }
+
+  @override
+  String get afCompanySupervisor => 'Company supervisor';
+
+  @override
+  String get afDirectSupervisorOfDelegate =>
+      'Direct supervisor of the delegate';
+
+  @override
+  String get afDirectSupervisor => 'Direct supervisor';
+
+  @override
+  String get afCompanyAdmin => 'Company admin';
+
+  @override
+  String get afContactsSheetTitle => 'Company Supervisors & Contacts';
+
+  @override
+  String afContactsSheetCompany(String company, int count) {
+    return 'Company: $company ($count numbers)';
+  }
+
+  @override
+  String afContactsSheetCount(int count) {
+    return 'Available numbers ($count)';
+  }
+
+  @override
+  String get afClose => 'Close';
+
+  @override
+  String get afContactAvatarFallback => 'S';
+
+  @override
+  String get afCall => 'Call';
+
+  @override
+  String get afWhatsApp => 'WhatsApp';
+
+  @override
+  String get afFetchingContacts => 'Fetching company contacts...';
+
+  @override
+  String afNoContactsForCompany(String company) {
+    return 'No contact numbers found for supervisors of ($company).';
+  }
+
+  @override
+  String get afNoContacts => 'No supervisor contacts found for this company.';
+
+  @override
+  String get afCallDelegate => 'Call Delegate';
+
+  @override
+  String afCallingSupervisor(String name, String phone) {
+    return 'Calling supervisor ($name): $phone';
+  }
+
+  @override
+  String get afNoLogsToExport => 'There are no logs to export right now';
+
+  @override
+  String get afCsvIndex => 'No.';
+
+  @override
+  String get afCsvDelegateName => 'Delegate name';
+
+  @override
+  String get afCsvPhone => 'Phone number';
+
+  @override
+  String get afCsvDevice => 'Device used';
+
+  @override
+  String get afCsvCompany => 'Company name';
+
+  @override
+  String get afCsvBranch => 'Detected branch';
+
+  @override
+  String get afCsvAttemptTime => 'Attempt date and time';
+
+  @override
+  String get afCsvCoords => 'Detected coordinates (Lat, Lng)';
+
+  @override
+  String get afCsvLat => 'Latitude';
+
+  @override
+  String get afCsvLng => 'Longitude';
+
+  @override
+  String get afCsvMapLink => 'Google Maps link';
+
+  @override
+  String get afCsvNetwork =>
+      'Actual internet connection location (ISP & Location)';
+
+  @override
+  String get afCsvIp => 'IP address';
+
+  @override
+  String get afCsvActionType => 'Action type';
+
+  @override
+  String get afCsvStatus => 'Detection status';
+
+  @override
+  String get afCsvStatusBlocked => 'Blocked (Fake GPS)';
+
+  @override
+  String afCsvShareText(String date) {
+    return 'Fake GPS Audit Report - $date';
+  }
+
+  @override
+  String afExportError(String error) {
+    return 'An error occurred while exporting the file: $error';
+  }
+
+  @override
+  String get afUnspecified => 'Not specified';
+
+  @override
+  String get afUnknown => 'Unknown';
+
+  @override
+  String get afDelegateIdMissing => 'Could not identify the delegate';
+
+  @override
+  String get afUnbindDeviceTitle => 'Unbind device';
+
+  @override
+  String afUnbindDeviceConfirm(String name) {
+    return 'Are you sure you want to unbind the device of delegate \"$name\"?';
+  }
+
+  @override
+  String get afUnbindDeviceInfo =>
+      'The delegate can bind the new device automatically at the next sign-in.';
+
+  @override
+  String get afCancel => 'Cancel';
+
+  @override
+  String get afConfirmUnbind => 'Confirm unbind';
+
+  @override
+  String afUnbindDeviceDone(String name) {
+    return 'The device of delegate \"$name\" was unbound. They can now sign in from the new phone.';
+  }
+
+  @override
+  String afUnbindDeviceError(String error) {
+    return 'An error occurred while unbinding: $error';
+  }
+
+  @override
+  String get afLogIdMissing => 'Could not identify the security log';
+
+  @override
+  String get afDeleteLogTitle => 'Delete security log';
+
+  @override
+  String afDeleteLogConfirm(String name) {
+    return 'Are you sure you want to delete the security violation log of delegate \"$name\"?';
+  }
+
+  @override
+  String get afConfirmDelete => 'Confirm delete';
+
+  @override
+  String get afDeleteLogDone => 'The security log was deleted';
+
+  @override
+  String afDeleteLogError(String error) {
+    return 'An error occurred while deleting: $error';
+  }
+
+  @override
+  String get afUnspecifiedDevice => 'Unspecified device';
+
+  @override
+  String afDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      two: 'two days (2)',
+      one: 'one day (1)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String afIncidentDetected(String device) {
+    return 'A location spoofing attempt (Fake GPS) was detected from device ($device)';
+  }
+
+  @override
+  String afIncidentDuring(String action) {
+    return ' during $action';
+  }
+
+  @override
+  String afIncidentAtBranch(String branch) {
+    return ' at branch $branch';
+  }
+
+  @override
+  String afIncidentOnDate(String date) {
+    return ' on $date';
+  }
+
+  @override
+  String afIncidentNetwork(String location) {
+    return ', with the internet connection detected from ($location)';
+  }
+
+  @override
+  String afIncidentDays(String days) {
+    return ', with location spoofing recorded for the delegate on separate days: $days';
+  }
+
+  @override
+  String get afIncidentEnd =>
+      ', and the coordinates were intercepted and the incident recorded in the security log.';
+
+  @override
+  String get afTitle => 'Security & Anti-Fraud Logs';
+
+  @override
+  String get afRefresh => 'Refresh';
+
+  @override
+  String get afExportExcel => 'Export Excel';
+
+  @override
+  String afSearchResults(String query, int count) {
+    return 'Results for \"$query\" ($count items)';
+  }
+
+  @override
+  String get afClear => 'Clear';
+
+  @override
+  String afDetectedViolations(int count) {
+    return 'Detected Violations ($count)';
+  }
+
+  @override
+  String get afLogClean => 'Security Log Clean';
+
+  @override
+  String get afLogCleanBody =>
+      'No Fake Location / mock GPS attempts match your current filter.';
+
+  @override
+  String get afMonitorTitle => 'Anti-Fraud & Security Monitor';
+
+  @override
+  String get afMonitorSubtitle =>
+      'Real-time mock GPS & device fingerprint tracking';
+
+  @override
+  String get afStatTotal => 'Total Attempts';
+
+  @override
+  String get afStatToday => 'Today';
+
+  @override
+  String get afStatDelegates => 'Delegates';
+
+  @override
+  String get afStatDevices => 'Devices';
+
+  @override
+  String get afColDelegate => 'Delegate / User';
+
+  @override
+  String get afColBranch => 'Branch & Company';
+
+  @override
+  String get afColDevice => 'Device & Network';
+
+  @override
+  String get afColAttempt => 'Attempt & Location';
+
+  @override
+  String get afColActions => 'Actions';
+
+  @override
+  String get afUnspecifiedDelegate => 'Unspecified delegate';
+
+  @override
+  String get afUnknownDevice => 'Unknown device';
+
+  @override
+  String get afBlocked => 'Blocked';
+
+  @override
+  String afOperation(String action) {
+    return 'Action: $action';
+  }
+
+  @override
+  String get afViewOnMap => 'View on Map';
+
+  @override
+  String afCallCompanySupervisor(String company) {
+    return 'Call Company Supervisor ($company)';
+  }
+
+  @override
+  String get afTheCompany => 'Company';
+
+  @override
+  String get afWhatsAppDelegate => 'WhatsApp Delegate';
+
+  @override
+  String get afIssuePenalty => 'Issue Penalty';
+
+  @override
+  String get afUnbindDelegateDevice => 'Unbind Device';
+
+  @override
+  String get afDeleteLog => 'Delete Log';
+
+  @override
+  String afDeviceUsed(String device) {
+    return 'Device used: $device';
+  }
+
+  @override
+  String afBranchLabel(String branch) {
+    return 'Branch: $branch';
+  }
+
+  @override
+  String afCompanyLabel(String company) {
+    return 'Company: $company';
+  }
+
+  @override
+  String get afAttemptTimeLabel => 'Attempt time: ';
+
+  @override
+  String get afCoordsLabel => 'Detected coordinates: ';
+
+  @override
+  String get afShowOnMap => 'Show on map';
+
+  @override
+  String get afNetworkLabel => 'Actual internet connection: ';
+
+  @override
+  String get afActionTypeLabel => 'Action type: ';
+
+  @override
+  String get afTabViolations => 'Fraud Violations';
+
+  @override
+  String get afTabDevices => 'Device Binding';
+
+  @override
+  String get afSectionsTitle => 'Audit Sections';
+
+  @override
+  String get afSectionsSubtitle => 'Violations & Devices';
+
+  @override
+  String get afSearchHint => 'Search delegate, company, branch, or device...';
+
+  @override
+  String get afClearSearch => 'Clear search';
+
+  @override
+  String get afRunSearch => 'Search';
+
+  @override
+  String get afFilterBranches => 'Filter branches';
+
+  @override
+  String get afAllDetectedBranches => 'All Detected Branches';
+
+  @override
+  String afAllBranchesCount(int count) {
+    return 'All Branches ($count)';
+  }
+
+  @override
+  String afAllCount(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String afTodayCount(int count) {
+    return 'Today ($count)';
+  }
+
+  @override
+  String get afBindingTitle => 'Delegate device lock and binding';
+
+  @override
+  String get afBindingSubtitle =>
+      'Each delegate account is bound to its approved phone to stop account sharing';
+
+  @override
+  String get afStatBound => 'Bound';
+
+  @override
+  String get afStatAvailable => 'Available';
+
+  @override
+  String get afStatUnbindRequests => 'Unbind requests';
+
+  @override
+  String get afDeviceSearchHintRequests => 'Search name, phone, or device...';
+
+  @override
+  String get afDeviceSearchHintAll =>
+      'Search name, phone, company, or device...';
+
+  @override
+  String get afSearch => 'Search';
+
+  @override
+  String afDeviceSearchResultsRequests(String query, int count) {
+    return 'Results for \"$query\" ($count requests)';
+  }
+
+  @override
+  String afDeviceSearchResultsDelegates(String query, int count) {
+    return 'Results for \"$query\" ($count delegates)';
+  }
+
+  @override
+  String afUnbindRequestsCount(int count) {
+    return 'Unbind requests ($count)';
+  }
+
+  @override
+  String afPendingCount(int count) {
+    return '$count pending';
+  }
+
+  @override
+  String afBoundDevicesCount(int count) {
+    return 'Bound devices ($count)';
+  }
+
+  @override
+  String get afBoundDevices => 'Bound devices';
+
+  @override
+  String afAvailableDevicesCount(int count) {
+    return 'Devices available to bind ($count)';
+  }
+
+  @override
+  String get afAvailableDevices => 'Devices available to bind';
+
+  @override
+  String afAllDelegatesDevicesCount(int count) {
+    return 'All delegates and devices ($count)';
+  }
+
+  @override
+  String get afAllDelegatesDevices => 'All delegates and devices';
+
+  @override
+  String afUnbindRequestsUnderReview(int count) {
+    return 'Unbind requests under review ($count)';
+  }
+
+  @override
+  String get afNeedsAction => 'Action required';
+
+  @override
+  String get afNoPendingUnbind => 'There are no pending unbind requests';
+
+  @override
+  String get afNoMatchingUnbind => 'No unbind requests match the search';
+
+  @override
+  String get afAllDevicesRegular =>
+      'All delegate accounts and devices are in order. You can browse and manage the full device list.';
+
+  @override
+  String get afBrowseAllDelegates => 'Browse all delegates and devices';
+
+  @override
+  String get afLoadingDevices => 'Loading delegate device data...';
+
+  @override
+  String get afTapToLoadDevices => 'Tap to load delegate device data';
+
+  @override
+  String get afLoadNow => 'Load data now';
+
+  @override
+  String afDelegatesListCount(int count) {
+    return 'Delegates and device status ($count)';
+  }
+
+  @override
+  String get afRefreshDelegates => 'Refresh delegate data';
+
+  @override
+  String get afNoMatchingDelegates => 'No delegates match the search';
+
+  @override
+  String get afDelegate => 'Delegate';
+
+  @override
+  String get afBoundNow => 'Currently bound device: ';
+
+  @override
+  String get afRequestedDevice => 'Requested new device: ';
+
+  @override
+  String afReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String afRequestDate(String date) {
+    return 'Request date: $date';
+  }
+
+  @override
+  String get afTheDelegate => 'the delegate';
+
+  @override
+  String afApproveUnbindBody(String name) {
+    return 'Approve the device unbind request of \"$name\"?\n\nThe old device lock is removed and the delegate is notified to sign in from the new device, which is approved automatically.';
+  }
+
+  @override
+  String afApproveUnbindDone(String name) {
+    return 'Approved: the device of \"$name\" was unbound';
+  }
+
+  @override
+  String afApproveUnbindError(String error) {
+    return 'An error occurred while unbinding: $error';
+  }
+
+  @override
+  String afRejectUnbindBody(String name) {
+    return 'Are you sure you want to reject the unbind request of delegate \"$name\"?';
+  }
+
+  @override
+  String get afRejectReasonLabel => 'Rejection reason (optional)';
+
+  @override
+  String get afRejectReasonHint => 'Example: management review is needed first';
+
+  @override
+  String afRejectUnbindDone(String name) {
+    return 'The unbind request of \"$name\" was rejected';
+  }
+
+  @override
+  String afRejectUnbindError(String error) {
+    return 'An error occurred while rejecting the request: $error';
+  }
+
+  @override
+  String afBoundDevice(String device) {
+    return 'Bound device: $device';
+  }
+
+  @override
+  String afBoundDate(String date) {
+    return 'Approved on: $date';
+  }
+
+  @override
+  String get afAvailableToBind =>
+      'Available to bind: the first phone the delegate signs in from is approved automatically.';
+
+  @override
+  String get afActionCheckInOut => 'Check-in/out';
+
+  @override
+  String get afActionCheckInOutAlt => 'Check-in/check-out';
+
+  @override
+  String get afActionCheckIn => 'Check-in';
+
+  @override
+  String get afActionCheckOut => 'Check-out';
+
+  @override
+  String get afActionGeofenceCheck => 'Geofence check';
+
+  @override
+  String get afActionAutoBranch => 'Automatic branch detection';
+
+  @override
+  String get afActionUnauthorizedDeviceLogin =>
+      'Sign-in attempt from an unauthorized device';
+
+  @override
+  String get afActionEndDelegateSession => 'Delegate session ended (single)';
+
+  @override
+  String get afActionEndCompanySessions => 'All company sessions ended (bulk)';
+
+  @override
+  String get afActionGlobalReset =>
+      'Emergency sign-out of all delegates (Global Reset)';
+
+  @override
+  String get afBranchDeviceSwitchAttempt => 'Device switch attempt';
+
+  @override
+  String get duApprove => 'Unbind';
+
+  @override
+  String get duReject => 'Reject';
+
+  @override
+  String get duConfirmReject => 'Reject';
+
+  @override
+  String get duApproveTitle => 'Unbind the device?';
+
+  @override
+  String get duRejectTitle => 'Reject the request?';
+
+  @override
+  String get duCancel => 'Cancel';
 }

@@ -14536,6 +14536,1068 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send deletion request'**
   String get delDlgSubmit;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Spoofing detected on {count} distinct {count, plural, =1{day} other{days}}'**
+  String afFraudDaysTooltip(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Fraud record: Spoofing detected on {count} distinct {count, plural, =1{day} other{days}}.'**
+  String afFraudRecordSnack(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'{company} official'**
+  String afContactOfficial(String company);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company supervisor'**
+  String get afCompanySupervisor;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Direct supervisor of the delegate'**
+  String get afDirectSupervisorOfDelegate;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Direct supervisor'**
+  String get afDirectSupervisor;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company admin'**
+  String get afCompanyAdmin;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company Supervisors & Contacts'**
+  String get afContactsSheetTitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company: {company} ({count} numbers)'**
+  String afContactsSheetCompany(String company, int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Available numbers ({count})'**
+  String afContactsSheetCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get afClose;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'S'**
+  String get afContactAvatarFallback;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get afCall;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp'**
+  String get afWhatsApp;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching company contacts...'**
+  String get afFetchingContacts;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'No contact numbers found for supervisors of ({company}).'**
+  String afNoContactsForCompany(String company);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'No supervisor contacts found for this company.'**
+  String get afNoContacts;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Call Delegate'**
+  String get afCallDelegate;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Calling supervisor ({name}): {phone}'**
+  String afCallingSupervisor(String name, String phone);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'There are no logs to export right now'**
+  String get afNoLogsToExport;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'No.'**
+  String get afCsvIndex;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate name'**
+  String get afCsvDelegateName;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get afCsvPhone;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Device used'**
+  String get afCsvDevice;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company name'**
+  String get afCsvCompany;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Detected branch'**
+  String get afCsvBranch;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt date and time'**
+  String get afCsvAttemptTime;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Detected coordinates (Lat, Lng)'**
+  String get afCsvCoords;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Latitude'**
+  String get afCsvLat;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Longitude'**
+  String get afCsvLng;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Google Maps link'**
+  String get afCsvMapLink;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Actual internet connection location (ISP & Location)'**
+  String get afCsvNetwork;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'IP address'**
+  String get afCsvIp;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Action type'**
+  String get afCsvActionType;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Detection status'**
+  String get afCsvStatus;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked (Fake GPS)'**
+  String get afCsvStatusBlocked;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Fake GPS Audit Report - {date}'**
+  String afCsvShareText(String date);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'An error occurred while exporting the file: {error}'**
+  String afExportError(String error);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Not specified'**
+  String get afUnspecified;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get afUnknown;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not identify the delegate'**
+  String get afDelegateIdMissing;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind device'**
+  String get afUnbindDeviceTitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to unbind the device of delegate \"{name}\"?'**
+  String afUnbindDeviceConfirm(String name);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate can bind the new device automatically at the next sign-in.'**
+  String get afUnbindDeviceInfo;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get afCancel;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm unbind'**
+  String get afConfirmUnbind;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'The device of delegate \"{name}\" was unbound. They can now sign in from the new phone.'**
+  String afUnbindDeviceDone(String name);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'An error occurred while unbinding: {error}'**
+  String afUnbindDeviceError(String error);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not identify the security log'**
+  String get afLogIdMissing;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete security log'**
+  String get afDeleteLogTitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete the security violation log of delegate \"{name}\"?'**
+  String afDeleteLogConfirm(String name);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm delete'**
+  String get afConfirmDelete;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'The security log was deleted'**
+  String get afDeleteLogDone;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'An error occurred while deleting: {error}'**
+  String afDeleteLogError(String error);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified device'**
+  String get afUnspecifiedDevice;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{one day (1)} =2{two days (2)} other{{count} days}}'**
+  String afDaysCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'A location spoofing attempt (Fake GPS) was detected from device ({device})'**
+  String afIncidentDetected(String device);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **' during {action}'**
+  String afIncidentDuring(String action);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **' at branch {branch}'**
+  String afIncidentAtBranch(String branch);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **' on {date}'**
+  String afIncidentOnDate(String date);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **', with the internet connection detected from ({location})'**
+  String afIncidentNetwork(String location);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **', with location spoofing recorded for the delegate on separate days: {days}'**
+  String afIncidentDays(String days);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **', and the coordinates were intercepted and the incident recorded in the security log.'**
+  String get afIncidentEnd;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Security & Anti-Fraud Logs'**
+  String get afTitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get afRefresh;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Export Excel'**
+  String get afExportExcel;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Results for \"{query}\" ({count} items)'**
+  String afSearchResults(String query, int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get afClear;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Detected Violations ({count})'**
+  String afDetectedViolations(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Security Log Clean'**
+  String get afLogClean;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'No Fake Location / mock GPS attempts match your current filter.'**
+  String get afLogCleanBody;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Anti-Fraud & Security Monitor'**
+  String get afMonitorTitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Real-time mock GPS & device fingerprint tracking'**
+  String get afMonitorSubtitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Total Attempts'**
+  String get afStatTotal;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get afStatToday;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates'**
+  String get afStatDelegates;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get afStatDevices;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate / User'**
+  String get afColDelegate;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Branch & Company'**
+  String get afColBranch;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Device & Network'**
+  String get afColDevice;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt & Location'**
+  String get afColAttempt;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get afColActions;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified delegate'**
+  String get afUnspecifiedDelegate;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown device'**
+  String get afUnknownDevice;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get afBlocked;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Action: {action}'**
+  String afOperation(String action);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'View on Map'**
+  String get afViewOnMap;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Call Company Supervisor ({company})'**
+  String afCallCompanySupervisor(String company);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company'**
+  String get afTheCompany;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp Delegate'**
+  String get afWhatsAppDelegate;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Issue Penalty'**
+  String get afIssuePenalty;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind Device'**
+  String get afUnbindDelegateDevice;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Log'**
+  String get afDeleteLog;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Device used: {device}'**
+  String afDeviceUsed(String device);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Branch: {branch}'**
+  String afBranchLabel(String branch);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company: {company}'**
+  String afCompanyLabel(String company);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt time: '**
+  String get afAttemptTimeLabel;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Detected coordinates: '**
+  String get afCoordsLabel;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Show on map'**
+  String get afShowOnMap;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Actual internet connection: '**
+  String get afNetworkLabel;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Action type: '**
+  String get afActionTypeLabel;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Fraud Violations'**
+  String get afTabViolations;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Device Binding'**
+  String get afTabDevices;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Audit Sections'**
+  String get afSectionsTitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Violations & Devices'**
+  String get afSectionsSubtitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search delegate, company, branch, or device...'**
+  String get afSearchHint;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get afClearSearch;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get afRunSearch;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Filter branches'**
+  String get afFilterBranches;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'All Detected Branches'**
+  String get afAllDetectedBranches;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'All Branches ({count})'**
+  String afAllBranchesCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String afAllCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Today ({count})'**
+  String afTodayCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate device lock and binding'**
+  String get afBindingTitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Each delegate account is bound to its approved phone to stop account sharing'**
+  String get afBindingSubtitle;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Bound'**
+  String get afStatBound;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get afStatAvailable;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind requests'**
+  String get afStatUnbindRequests;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search name, phone, or device...'**
+  String get afDeviceSearchHintRequests;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search name, phone, company, or device...'**
+  String get afDeviceSearchHintAll;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get afSearch;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Results for \"{query}\" ({count} requests)'**
+  String afDeviceSearchResultsRequests(String query, int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Results for \"{query}\" ({count} delegates)'**
+  String afDeviceSearchResultsDelegates(String query, int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind requests ({count})'**
+  String afUnbindRequestsCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count} pending'**
+  String afPendingCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Bound devices ({count})'**
+  String afBoundDevicesCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Bound devices'**
+  String get afBoundDevices;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Devices available to bind ({count})'**
+  String afAvailableDevicesCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Devices available to bind'**
+  String get afAvailableDevices;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'All delegates and devices ({count})'**
+  String afAllDelegatesDevicesCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'All delegates and devices'**
+  String get afAllDelegatesDevices;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind requests under review ({count})'**
+  String afUnbindRequestsUnderReview(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Action required'**
+  String get afNeedsAction;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'There are no pending unbind requests'**
+  String get afNoPendingUnbind;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'No unbind requests match the search'**
+  String get afNoMatchingUnbind;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'All delegate accounts and devices are in order. You can browse and manage the full device list.'**
+  String get afAllDevicesRegular;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Browse all delegates and devices'**
+  String get afBrowseAllDelegates;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Loading delegate device data...'**
+  String get afLoadingDevices;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to load delegate device data'**
+  String get afTapToLoadDevices;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Load data now'**
+  String get afLoadNow;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates and device status ({count})'**
+  String afDelegatesListCount(int count);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh delegate data'**
+  String get afRefreshDelegates;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'No delegates match the search'**
+  String get afNoMatchingDelegates;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate'**
+  String get afDelegate;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Currently bound device: '**
+  String get afBoundNow;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Requested new device: '**
+  String get afRequestedDevice;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String afReason(String reason);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Request date: {date}'**
+  String afRequestDate(String date);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'the delegate'**
+  String get afTheDelegate;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve the device unbind request of \"{name}\"?\n\nThe old device lock is removed and the delegate is notified to sign in from the new device, which is approved automatically.'**
+  String afApproveUnbindBody(String name);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approved: the device of \"{name}\" was unbound'**
+  String afApproveUnbindDone(String name);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'An error occurred while unbinding: {error}'**
+  String afApproveUnbindError(String error);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to reject the unbind request of delegate \"{name}\"?'**
+  String afRejectUnbindBody(String name);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection reason (optional)'**
+  String get afRejectReasonLabel;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Example: management review is needed first'**
+  String get afRejectReasonHint;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'The unbind request of \"{name}\" was rejected'**
+  String afRejectUnbindDone(String name);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'An error occurred while rejecting the request: {error}'**
+  String afRejectUnbindError(String error);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Bound device: {device}'**
+  String afBoundDevice(String device);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approved on: {date}'**
+  String afBoundDate(String date);
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Available to bind: the first phone the delegate signs in from is approved automatically.'**
+  String get afAvailableToBind;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in/out'**
+  String get afActionCheckInOut;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in/check-out'**
+  String get afActionCheckInOutAlt;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in'**
+  String get afActionCheckIn;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out'**
+  String get afActionCheckOut;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Geofence check'**
+  String get afActionGeofenceCheck;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic branch detection'**
+  String get afActionAutoBranch;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in attempt from an unauthorized device'**
+  String get afActionUnauthorizedDeviceLogin;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate session ended (single)'**
+  String get afActionEndDelegateSession;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'All company sessions ended (bulk)'**
+  String get afActionEndCompanySessions;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency sign-out of all delegates (Global Reset)'**
+  String get afActionGlobalReset;
+
+  /// TAS-775 anti-fraud audit screen
+  ///
+  /// In en, this message translates to:
+  /// **'Device switch attempt'**
+  String get afBranchDeviceSwitchAttempt;
+
+  /// TAS-775 device unbind buttons (DeviceUnbindLabels)
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind'**
+  String get duApprove;
+
+  /// TAS-775 device unbind buttons (DeviceUnbindLabels)
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get duReject;
+
+  /// TAS-775 device unbind buttons (DeviceUnbindLabels)
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get duConfirmReject;
+
+  /// TAS-775 device unbind buttons (DeviceUnbindLabels)
+  ///
+  /// In en, this message translates to:
+  /// **'Unbind the device?'**
+  String get duApproveTitle;
+
+  /// TAS-775 device unbind buttons (DeviceUnbindLabels)
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the request?'**
+  String get duRejectTitle;
+
+  /// TAS-775 device unbind buttons (DeviceUnbindLabels)
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get duCancel;
 }
 
 class _AppLocalizationsDelegate
