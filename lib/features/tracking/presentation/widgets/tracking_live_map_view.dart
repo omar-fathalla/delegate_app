@@ -726,25 +726,26 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       );
     }
 
-    if (widget.sessions.isEmpty) return _buildMapContent(context);
-
-    // TAS-768: with a delegate selected the button sits right above the card
-    // (inside the card's Positioned), so it follows the card's real height.
-    if (_selectedSession != null) {
-      return _buildMapContent(
-        context,
-        mobileSheetButton: _buildMobileSheetButton(context, hasSelected: true),
-      );
-    }
-
+    // TAS-768: the map is always the first child of this same Stack, so
+    // selecting or closing a delegate never rebuilds the native map view.
+    // With a delegate selected the button sits right above the card (inside
+    // the card's Positioned), so it follows the card's real height.
+    final hasSessions = widget.sessions.isNotEmpty;
+    final hasSelected = _selectedSession != null;
     return Stack(
       children: [
-        _buildMapContent(context),
-        PositionedDirectional(
-          bottom: 20,
-          start: 16,
-          child: _buildMobileSheetButton(context, hasSelected: false),
+        _buildMapContent(
+          context,
+          mobileSheetButton: hasSessions && hasSelected
+              ? _buildMobileSheetButton(context, hasSelected: true)
+              : null,
         ),
+        if (hasSessions && !hasSelected)
+          PositionedDirectional(
+            bottom: 20,
+            start: 16,
+            child: _buildMobileSheetButton(context, hasSelected: false),
+          ),
       ],
     );
   }
@@ -1054,29 +1055,29 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                   const SizedBox(height: 8),
                 ],
                 DelegateTrackingCard(
-              session: activeSession,
-              onClose: () => _selectSession(null),
-              onFocusOnMap: () {
-                if (_activeBreadcrumbs.isNotEmpty) {
-                  _fitTrailBounds(_activeBreadcrumbs);
-                } else {
-                  _focusOnDelegate(activeSession!);
-                }
-              },
-              onRefreshPing: () {
-                final requestPing = widget.onRequestPing;
-                if (requestPing != null) {
-                  requestPing(activeSession!);
-                } else {
-                  _refreshTrackingData(activeSession!);
-                }
-              },
-              onToggleTracking: (val) {
-                widget.onToggleTracking(activeSession!);
-              },
-              onClearMockFlag: widget.onClearMockFlag == null
-                  ? null
-                  : () => widget.onClearMockFlag!(activeSession!),
+                  session: activeSession,
+                  onClose: () => _selectSession(null),
+                  onFocusOnMap: () {
+                    if (_activeBreadcrumbs.isNotEmpty) {
+                      _fitTrailBounds(_activeBreadcrumbs);
+                    } else {
+                      _focusOnDelegate(activeSession!);
+                    }
+                  },
+                  onRefreshPing: () {
+                    final requestPing = widget.onRequestPing;
+                    if (requestPing != null) {
+                      requestPing(activeSession!);
+                    } else {
+                      _refreshTrackingData(activeSession!);
+                    }
+                  },
+                  onToggleTracking: (val) {
+                    widget.onToggleTracking(activeSession!);
+                  },
+                  onClearMockFlag: widget.onClearMockFlag == null
+                      ? null
+                      : () => widget.onClearMockFlag!(activeSession!),
                 ),
               ],
             ),

@@ -43,7 +43,12 @@ DelegateTrackingSession _session() {
 
 const _button = ValueKey('mobile-delegates-sheet-btn');
 
-Future<void> _pump(WidgetTester tester, Size size, double scale) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Size size,
+  double scale, {
+  String? selectedId = 'seed-fake-del-alpha-1',
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -62,7 +67,7 @@ Future<void> _pump(WidgetTester tester, Size size, double scale) async {
       home: Scaffold(
         body: TrackingLiveMapView(
           sessions: [_session()],
-          initialSelectedDelegateId: 'seed-fake-del-alpha-1',
+          initialSelectedDelegateId: selectedId,
           onToggleTracking: (_) {},
           trackingService: DelegateTrackingService(
             firestore: FakeFirebaseFirestore(),
@@ -168,6 +173,44 @@ void main() {
     final button = tester.getRect(find.byKey(_button));
     expect(button.bottom, moreOrLessEquals(640 - 20));
     expect(find.text('المناديب الحاضرين (1)'), findsOneWidget);
+
+    await _drain(tester);
+  });
+
+  // Grok note 1: the map must stay the same element when a delegate is
+  // selected or the card closes, or the native map view is rebuilt (flicker,
+  // a second onMapCreated that zooms out, a stale controller).
+  testWidgets('selecting and closing keep the same map element', (
+    tester,
+  ) async {
+    await _pump(tester, const Size(360, 640), 1.0, selectedId: null);
+    final before = tester.state(find.byType(GoogleMapsReadyGate));
+
+    // Select through the delegates sheet, the way a supervisor does.
+    await tester.tap(find.byKey(_button));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Fake Delegate alpha 1').last);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.byType(DelegateTrackingCard), findsOneWidget);
+    expect(
+      identical(tester.state(find.byType(GoogleMapsReadyGate)), before),
+      isTrue,
+      reason: 'selecting a delegate rebuilt the map',
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DelegateTrackingCard),
+        matching: find.byIcon(Icons.close_rounded),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(DelegateTrackingCard), findsNothing);
+    expect(
+      identical(tester.state(find.byType(GoogleMapsReadyGate)), before),
+      isTrue,
+      reason: 'closing the card rebuilt the map',
+    );
 
     await _drain(tester);
   });
