@@ -12953,11 +12953,11 @@ abstract class AppLocalizations {
   /// **'Reason is too long (max 120 characters)'**
   String get penSupReasonTooLong;
 
-  /// No description provided for @penSupAmount.
+  /// TAS-755: the amount field of the supervisor penalty sheet, in the company's currency (EGP / AED)
   ///
   /// In en, this message translates to:
-  /// **'Penalty amount (EGP)'**
-  String get penSupAmount;
+  /// **'Penalty amount ({currency})'**
+  String penSupAmount(String currency);
 
   /// No description provided for @penSupAmountPositive.
   ///

@@ -23,6 +23,9 @@ import 'package:delegate_app/features/penalties/presentation/widgets/penalty_evi
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_response_panel.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_creator_helper.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_list_scope.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_money.dart';
+import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/admin_create_penalty_page.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/penalty_rules_settings_page.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/penalty_rules_catalog_page.dart';
@@ -52,11 +55,27 @@ class _CompanyPenaltiesSettingsPageState
   List<Map<String, String>> _availableBranches = [];
   bool _isLoadingBranches = true;
 
+  /// TAS-755: each penalty's amount in its company's currency.
+  final _currencies = CompanyCurrencyCache();
+
   @override
   void initState() {
     super.initState();
+    _currencies.addListener(_onCurrencies);
+    _currencies.ensure([widget.delegate.companyUID]);
     _loadData();
     _loadBranchesAndPinned();
+  }
+
+  void _onCurrencies() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _currencies.removeListener(_onCurrencies);
+    _currencies.dispose();
+    super.dispose();
   }
 
   Future<void> _loadBranchesAndPinned() async {
@@ -825,6 +844,22 @@ class _CompanyPenaltiesSettingsPageState
                   .toList();
             }
 
+            _currencies.ensure(penalties.map((p) => p.companyId));
+            final l10n = AppLocalizations.of(context)!;
+            final viewerCurrency = _currencies.of(widget.delegate.companyUID);
+            final totalLabel = penaltyTotalLabel(
+              penalties,
+              _currencies.of,
+              l10n,
+              fallback: viewerCurrency,
+            );
+            final deductedLabel = penaltyTotalLabel(
+              penalties.where((p) => p.status == PenaltyStatus.deducted),
+              _currencies.of,
+              l10n,
+              fallback: viewerCurrency,
+            );
+
             // Group penalties by company name
             final Map<String, List<PenaltyEntity>> groupedByCompany = {};
             for (var p in penalties) {
@@ -1221,7 +1256,7 @@ class _CompanyPenaltiesSettingsPageState
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        Money.formatEgp(filteredTotalFines),
+                                        totalLabel,
                                         style: theme.textTheme.titleLarge
                                             ?.copyWith(
                                               fontWeight: FontWeight.bold,
@@ -1262,7 +1297,7 @@ class _CompanyPenaltiesSettingsPageState
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        Money.formatEgp(filteredDeducted),
+                                        deductedLabel,
                                         style: theme.textTheme.titleLarge
                                             ?.copyWith(
                                               fontWeight: FontWeight.bold,
@@ -1458,6 +1493,9 @@ class _CompanyPenaltiesSettingsPageState
                           return _PenaltyCard(
                             penalty: penalties[index],
                             currentDelegate: widget.delegate,
+                            currency: _currencies.of(
+                              penalties[index].companyId,
+                            ),
                           );
                         }, childCount: penalties.length),
                       ),
@@ -1472,6 +1510,7 @@ class _CompanyPenaltiesSettingsPageState
                             companyName: entry.key,
                             penalties: entry.value,
                             currentDelegate: widget.delegate,
+                            currencyOf: _currencies.of,
                           );
                         }, childCount: entriesToDisplay.length),
                       ),
@@ -1492,7 +1531,14 @@ class _PenaltyCard extends StatefulWidget {
   final PenaltyEntity penalty;
   final Delegate? currentDelegate;
 
-  const _PenaltyCard({required this.penalty, this.currentDelegate});
+  /// TAS-755: the currency of the penalty's company.
+  final PayrollCurrency currency;
+
+  const _PenaltyCard({
+    required this.penalty,
+    this.currentDelegate,
+    this.currency = PayrollCurrency.egp,
+  });
 
   @override
   State<_PenaltyCard> createState() => _PenaltyCardState();
@@ -1692,7 +1738,12 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                   ],
                   const Spacer(),
                   Text(
-                    Money.formatEgp(widget.penalty.fineAmount),
+                    Money.formatEgp(
+                      widget.penalty.fineAmount,
+                      currency: widget.currency.label(
+                        AppLocalizations.of(context)!,
+                      ),
+                    ),
                     // TAS-357 (F-04): an amount is not an error.
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
@@ -2409,9 +2460,13 @@ class _CompanyPenaltiesGroupCard extends StatefulWidget {
   final List<PenaltyEntity> penalties;
   final Delegate? currentDelegate;
 
+  /// TAS-755: a company's currency by id.
+  final PayrollCurrency Function(String companyId) currencyOf;
+
   const _CompanyPenaltiesGroupCard({
     required this.companyName,
     required this.penalties,
+    required this.currencyOf,
     this.currentDelegate,
   });
 
@@ -2447,17 +2502,28 @@ class _CompanyPenaltiesGroupCardState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    double totalFine = 0.0;
     double totalDeducted = 0.0;
-
     for (var p in widget.penalties) {
-      if (p.status != PenaltyStatus.cancelled) {
-        totalFine += p.fineAmount;
-      }
       if (p.status == PenaltyStatus.deducted) {
         totalDeducted += p.fineAmount;
       }
     }
+    final l10n = AppLocalizations.of(context)!;
+    final fallback = widget.penalties.isEmpty
+        ? PayrollCurrency.egp
+        : widget.currencyOf(widget.penalties.first.companyId);
+    final totalLabel = penaltyTotalLabel(
+      widget.penalties.where((p) => p.status != PenaltyStatus.cancelled),
+      widget.currencyOf,
+      l10n,
+      fallback: fallback,
+    );
+    final deductedLabel = penaltyTotalLabel(
+      widget.penalties.where((p) => p.status == PenaltyStatus.deducted),
+      widget.currencyOf,
+      l10n,
+      fallback: fallback,
+    );
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -2525,7 +2591,7 @@ class _CompanyPenaltiesGroupCardState
                   child: Text(
                     AppLocalizations.of(
                       context,
-                    )!.totalWithValue(Money.formatEgp(totalFine)),
+                    )!.totalWithValue(totalLabel),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.error,
                       fontWeight: FontWeight.bold,
@@ -2545,7 +2611,7 @@ class _CompanyPenaltiesGroupCardState
                     child: Text(
                       AppLocalizations.of(
                         context,
-                      )!.deductedWithValue(Money.formatEgp(totalDeducted)),
+                      )!.deductedWithValue(deductedLabel),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: _kOnSuccessContainer(context),
                         fontWeight: FontWeight.bold,
@@ -2565,6 +2631,7 @@ class _CompanyPenaltiesGroupCardState
                   child: _PenaltyCard(
                     penalty: p,
                     currentDelegate: widget.currentDelegate,
+                    currency: widget.currencyOf(p.companyId),
                   ),
                 ),
               )

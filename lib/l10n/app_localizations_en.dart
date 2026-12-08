@@ -7571,7 +7571,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get penSupReasonTooLong => 'Reason is too long (max 120 characters)';
 
   @override
-  String get penSupAmount => 'Penalty amount (EGP)';
+  String penSupAmount(String currency) {
+    return 'Penalty amount ($currency)';
+  }
 
   @override
   String get penSupAmountPositive => 'Enter an amount greater than zero';

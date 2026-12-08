@@ -22,6 +22,9 @@ import 'package:delegate_app/features/penalties/presentation/widgets/penalty_res
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_creator_helper.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_list_scope.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_money.dart';
+import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 import 'admin_create_penalty_page.dart';
 import 'penalty_rules_settings_page.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
@@ -65,9 +68,19 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
   String? _pinnedViolationTitle;
   List<PenaltyEntity> _latestPenalties = [];
 
+  /// TAS-755: each penalty's amount in its company's currency; the total
+  /// is summed per currency, never dirhams plus pounds.
+  final _currencies = CompanyCurrencyCache();
+
+  void _onCurrencies() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _currencies.addListener(_onCurrencies);
+    _currencies.ensure([widget.adminDelegate.companyUID]);
     _loadData();
     _loadBranchesAndPinned();
     _loadPinnedViolation();
@@ -75,6 +88,8 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
   @override
   void dispose() {
+    _currencies.removeListener(_onCurrencies);
+    _currencies.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -1090,9 +1105,12 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
                   // Statistics summary calculations
                   final totalCount = filteredList.length;
-                  final totalFines = filteredList.fold<double>(
-                    0.0,
-                    (acc, item) => acc + item.fineAmount,
+                  _currencies.ensure(state.penalties.map((p) => p.companyId));
+                  final totalFines = penaltyTotalLabel(
+                    filteredList,
+                    _currencies.of,
+                    AppLocalizations.of(context)!,
+                    fallback: _currencies.of(widget.adminDelegate.companyUID),
                   );
                   final pendingCount = filteredList.where((p) =>
                       p.status == PenaltyStatus.pendingBranchesMarketing ||
@@ -1130,6 +1148,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                       index: index,
                                       child: _AdminPenaltyCard(
                                         penalty: p,
+                                        currency: _currencies.of(p.companyId),
                                         currentDelegate: widget.adminDelegate,
                                         isReadOnly: _readOnly,
                                         onStatusChanged: (newStatus) {
@@ -1604,7 +1623,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
   Widget _buildStatsBar(
     ColorScheme colorScheme,
     int totalCount,
-    double totalFines,
+    String totalFines,
     int pendingCount,
   ) {
     return Container(
@@ -1630,7 +1649,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
             AppLocalizations.of(context)!.total,
             // TAS-605 (Grok note 1): the total sums every filtered penalty,
             // rejected and cancelled too, so it is a plain sum with no sign.
-            Money.formatEgp(totalFines),
+            totalFines,
             Icons.monetization_on_rounded,
             colorScheme.onSurface,
           ),
@@ -1718,8 +1737,12 @@ class _AdminPenaltyCard extends StatefulWidget {
   final ValueChanged<PenaltyStatus> onStatusChanged;
   final VoidCallback? onDelete;
 
+  /// TAS-755: the currency of the penalty's company.
+  final PayrollCurrency currency;
+
   const _AdminPenaltyCard({
     required this.penalty,
+    this.currency = PayrollCurrency.egp,
     required this.currentDelegate,
     required this.isReadOnly,
     required this.onStatusChanged,
@@ -1954,7 +1977,12 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 
                   // Fine Amount
                   Text(
-                    penaltyAmountLabel(widget.penalty),
+                    penaltyAmountLabel(
+                      widget.penalty,
+                      currency: widget.currency.label(
+                        AppLocalizations.of(context)!,
+                      ),
+                    ),
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
@@ -2604,7 +2632,11 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 /// TAS-605 (Grok note 1): a penalty's amount with «−» only when payroll
 /// deducts it (the same statuses as [isPayrollDeductiblePenaltyStatus]);
 /// pending, rejected, disputed and cancelled ones show the plain amount.
-String penaltyAmountLabel(PenaltyEntity penalty) =>
+/// [currency] is the company's label (TAS-755: `AED` / `EGP` in English).
+String penaltyAmountLabel(
+  PenaltyEntity penalty, {
+  String currency = Money.currency,
+}) =>
     isPayrollDeductiblePenaltyStatus(penalty.status.toFirestoreString())
-        ? Money.deductionEgp(penalty.fineAmount)
-        : Money.formatEgp(penalty.fineAmount);
+        ? Money.deductionEgp(penalty.fineAmount, currency: currency)
+        : Money.formatEgp(penalty.fineAmount, currency: currency);

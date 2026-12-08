@@ -3577,7 +3577,7 @@
   "penSupReason": "سبب الجزاء",
   "penSupReasonRequired": "اكتب سبب الجزاء",
   "penSupReasonTooLong": "السبب طويل (أقصى 120 حرف)",
-  "penSupAmount": "قيمة الجزاء (ج.م)",
+  "penSupAmount": "قيمة الجزاء ({currency})",
   "penSupAmountPositive": "اكتب قيمة أكبر من صفر",
   "penSupAmountMax": "أقصى قيمة {max} ج.م",
   "penSupDetails": "تفاصيل (اختياري)",
