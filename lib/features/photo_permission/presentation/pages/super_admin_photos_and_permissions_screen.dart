@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/locale_code.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:io';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
@@ -3169,7 +3170,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       const SizedBox(width: 3),
                       Expanded(
                         child: Text(
-                          DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
+                          DateFormat('yyyy/MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
                           style: TextStyle(fontSize: 9.5, color: colorScheme.onSurfaceVariant),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -3252,7 +3253,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
+                      DateFormat('yyyy/MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
                       style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8)),
                     ),
                     if (photo.comment.isNotEmpty) ...[
@@ -3358,7 +3359,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             ],
                             const Spacer(),
                             Text(
-                              DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
+                              DateFormat('yyyy/MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
                               style: const TextStyle(color: Colors.white70, fontSize: 11),
                             ),
                           ],

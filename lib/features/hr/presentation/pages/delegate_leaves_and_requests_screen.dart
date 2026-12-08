@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
@@ -713,7 +714,7 @@ class _DelegateLeavesAndRequestsScreenState
               end.month == start.month &&
               end.day == start.day);
       if (sameDay) {
-        period = DateFormat('EEEE، d MMMM', locale).format(start);
+        period = fullDayDate(start, locale, withYear: false);
       } else if (end.month == start.month && end.year == start.year) {
         period = '${start.day} – ${DateFormat('d MMMM', locale).format(end)}';
       } else {

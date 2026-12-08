@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
@@ -1914,10 +1915,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             final dayKey = _dayKeys[dayIndex];
             final records = _groupedByDay[dayKey] ?? [];
             final dayDate = records.first.checkInTime;
-            final fullDateStr = DateFormat(
-              'EEEE، d MMMM yyyy',
-              locale,
-            ).format(dayDate);
+            final fullDateStr = fullDayDate(dayDate, locale);
 
             final colorScheme = Theme.of(context).colorScheme;
 
@@ -3513,10 +3511,7 @@ class _ScannerModalState extends State<_ScannerModal>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            DateFormat(
-                              'EEEE، d MMMM yyyy',
-                              locale,
-                            ).format(currentTime),
+                            fullDayDate(currentTime, locale),
                             style: textTheme.labelLarge?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),

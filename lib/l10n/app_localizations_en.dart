@@ -1276,8 +1276,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeDutyTasks => 'Complete and track your daily tasks';
 
   @override
-  String get homeDutyPhotos =>
-      'Photograph offers and brands in hypermarkets and branches';
+  String get homeDutyPhotos => 'Take proof-of-work photos at your zone';
 
   @override
   String get whatsapp => 'WhatsApp';
@@ -1303,7 +1302,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offerPhotosTitle => 'Offer photos';
 
   @override
-  String get offerPhotosSubtitle => 'Photograph offers inside the hypermarket';
+  String get offerPhotosSubtitle => 'Take and send photos from your zone';
 
   @override
   String homeAttendanceSummary(Object monthName) {
@@ -2051,7 +2050,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roleOrgAdmin2 => 'Organization admin';
 
   @override
-  String get roleCompanyAdmin2 => 'Company admin';
+  String get roleCompanyAdmin2 => 'Company supervisor';
 
   @override
   String get roleHrOfficer => 'HR officer';
