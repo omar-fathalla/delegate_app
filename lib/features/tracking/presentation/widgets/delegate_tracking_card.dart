@@ -264,24 +264,27 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    // Row 2: Status Pill + Actions (Call, WhatsApp, Map, Ping, Close)
-                    Row(
-                      children: [
-                        Flexible(
-                          child: _buildGeofencePill(
-                            statusColor: statusColor,
-                            statusBgColor: statusBgColor,
-                            statusTitle: statusTitle,
-                            statusIcon: statusIcon,
-                            colorScheme: colorScheme,
-                          ),
-                        ),
-                        const Spacer(),
-                        _buildActions(context: context, colorScheme: colorScheme),
-                      ],
+                    // Row 2: Status pill on its own line (TAS-764). Next to
+                    // up to five fixed-width actions a phone left it 0-30px,
+                    // so the status text vanished and the shield overflowed.
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _buildGeofencePill(
+                        statusColor: statusColor,
+                        statusBgColor: statusBgColor,
+                        statusTitle: statusTitle,
+                        statusIcon: statusIcon,
+                        colorScheme: colorScheme,
+                      ),
                     ),
                     const SizedBox(height: 6),
-                    // Row 3: Telemetry bar spanning cleanly across the card
+                    // Row 3: Actions (Call, WhatsApp, Map, Ping, Close)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: _buildActions(context: context, colorScheme: colorScheme),
+                    ),
+                    const SizedBox(height: 6),
+                    // Row 4: Telemetry bar spanning cleanly across the card
                     _buildTelemetryBar(colorScheme: colorScheme),
                   ],
                 );
@@ -310,12 +313,16 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      _buildGeofencePill(
-                        statusColor: statusColor,
-                        statusBgColor: statusBgColor,
-                        statusTitle: statusTitle,
-                        statusIcon: statusIcon,
-                        colorScheme: colorScheme,
+                      // TAS-764: shrinks with the telemetry instead of
+                      // overflowing when the shield and mismatch chip show.
+                      Flexible(
+                        child: _buildGeofencePill(
+                          statusColor: statusColor,
+                          statusBgColor: statusBgColor,
+                          statusTitle: statusTitle,
+                          statusIcon: statusIcon,
+                          colorScheme: colorScheme,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(child: _buildTelemetryBar(colorScheme: colorScheme)),
@@ -388,7 +395,10 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Container(
+                  // TAS-764: on a narrow phone the check-in chip shrinks with
+                  // the branch name instead of pushing the row past the card.
+                  Flexible(
+                    child: Container(
                     padding: const EdgeInsetsDirectional.symmetric(
                       horizontal: 6,
                       vertical: 2,
@@ -403,12 +413,15 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                     ),
                     child: Text(
                       checkInStr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
+                  ),
                   ),
                 ],
               ),
