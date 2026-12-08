@@ -5798,7 +5798,15 @@
   "penSupReason": "Penalty reason",
   "penSupReasonRequired": "Enter the penalty reason",
   "penSupReasonTooLong": "Reason is too long (max 120 characters)",
-  "penSupAmount": "Penalty amount (EGP)",
+  "penSupAmount": "Penalty amount ({currency})",
+  "@penSupAmount": {
+    "description": "TAS-755: the amount field of the supervisor penalty sheet, in the company's currency (EGP / AED)",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "penSupAmountPositive": "Enter an amount greater than zero",
   "penSupAmountMax": "Maximum amount is {max} EGP",
   "@penSupAmountMax": {

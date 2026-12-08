@@ -1,6 +1,7 @@
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
+import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,11 +48,16 @@ class SupervisorPenaltySheet extends StatefulWidget {
   /// Test seam: replaces the callable.
   final Future<void> Function(Map<String, dynamic> payload)? submitOverride;
 
+  /// Test seam (TAS-755): the company currency source. The sheet owns and
+  /// disposes the default one only.
+  final CompanyCurrencyCache? currencies;
+
   const SupervisorPenaltySheet({
     super.key,
     required this.delegate,
     required this.supervisor,
     this.submitOverride,
+    this.currencies,
   });
 
   static const double maxFine = 10000;
@@ -125,8 +131,26 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
   String _requestId = const Uuid().v4();
   String? _lastSentKey;
 
+  /// TAS-755: the amount label is in the delegate's company currency
+  /// («Penalty amount (AED)»); EGP until read or when it cannot be read.
+  late final CompanyCurrencyCache _currencies =
+      widget.currencies ?? CompanyCurrencyCache();
+
+  void _onCurrencies() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _currencies.addListener(_onCurrencies);
+    _currencies.ensure([widget.delegate.companyUID]);
+  }
+
   @override
   void dispose() {
+    _currencies.removeListener(_onCurrencies);
+    if (widget.currencies == null) _currencies.dispose();
     _title.dispose();
     _amount.dispose();
     _description.dispose();
@@ -257,7 +281,11 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
             enabled: !_submitting,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText: AppLocalizations.of(context)!.penSupAmount,
+              labelText: AppLocalizations.of(context)!.penSupAmount(
+                _currencies
+                    .of(widget.delegate.companyUID)
+                    .label(AppLocalizations.of(context)!),
+              ),
               prefixIcon: const Icon(Icons.payments_rounded),
             ),
             validator: (v) {

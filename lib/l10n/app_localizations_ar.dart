@@ -7541,7 +7541,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penSupReasonTooLong => 'السبب طويل (أقصى 120 حرف)';
 
   @override
-  String get penSupAmount => 'قيمة الجزاء (ج.م)';
+  String penSupAmount(String currency) {
+    return 'قيمة الجزاء ($currency)';
+  }
 
   @override
   String get penSupAmountPositive => 'اكتب قيمة أكبر من صفر';
