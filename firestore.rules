@@ -3680,6 +3680,11 @@ service cloud.firestore {
             'coveredDelegateUids', 'items', 'periodCode', 'requestType', 'applyState',
             'paymentError', 'needsReview', 'paymentMethod', 'status', 'quotedAt'
           ]))
+          // TAS-722: not_required is the server's mark (update_national_id /
+          // doc_reupload, Admin SDK). No client, super admin included, turns
+          // a request into not_required; one that already is keeps it.
+          && (incoming.get('paymentStatus', '') != 'not_required'
+            || before.get('paymentStatus', '') == 'not_required')
           && waivedWriteOk()
           && newDelegateApprovalPaymentOk();
       }
@@ -3704,6 +3709,11 @@ service cloud.firestore {
           // are what the old 1.14 app writes; approving them still needs paid/waived).
           && d.get('paymentMethod', '') in ['', 'paymob', 'company_deduction', 'free_chain',
             'free_promotion', 'branch_receipt', 'instapay', 'insta_pay']
+          // TAS-722: after the free period a new_delegate / renewal names its
+          // payment method; a method-less one would pass approval as legacy.
+          && (!freePromotionEnded()
+            || d.get('paymentMethod', '') != ''
+            || !(d.get('requestType', 'new_delegate') in ['new_delegate', 'renewal']))
           && d.get('amountPaid', 0) == 0
           && (!d.keys().hasAll(['coveredDelegateUids'])
             || (d.coveredDelegateUids is list
@@ -3726,8 +3736,10 @@ service cloud.firestore {
       }
 
       // Staff may not approve a Paymob new_delegate or renewal whose
-      // subscription is unpaid (F14). paid / waived / not_required are settled.
+      // subscription is unpaid (F14). paid / waived are settled.
       // Legacy docs (no paymentMethod) stay approvable.
+      // TAS-722: not_required is not: the server writes it only on
+      // update_national_id / doc_reupload, never on new_delegate / renewal.
       // TAS-711: «يخصم من الشركة» (company_deduction) too: only the
       // approveCompanyDeductionRequest callable (Admin SDK) marks it paid.
       function newDelegateApprovalPaymentOk() {
@@ -3743,8 +3755,7 @@ service cloud.firestore {
           || (ty != 'new_delegate' && ty != 'renewal')
           || method == ''
           || pay == 'paid'
-          || pay == 'waived'
-          || pay == 'not_required';
+          || pay == 'waived';
       }
 
       // TAS-254: new delegates are registered under the base (free) chain from

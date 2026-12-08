@@ -100,7 +100,7 @@ export function checkRequest(
   // the super admin's approveCompanyDeductionRequest (it bills the company).
   // This staff path never approves an unsettled one, for any role.
   if (str(req.paymentMethod) === "company_deduction"
-    && !["paid", "waived", "not_required"].includes(str(req.paymentStatus))) {
+    && !["paid", "waived"].includes(str(req.paymentStatus))) {
     return {ok: false, reason: "company_deduction_needs_decision"};
   }
   return checkRequestState(requestId, req);
@@ -146,7 +146,9 @@ export function checkRequestState(
   // The one exception: approveCompanyDeductionRequest marks a company_deduction
   // request paid in the same transaction that approves it (TAS-711).
   const billedNow = opts.companyDeductionBilling === true && method === "company_deduction";
-  if (ty === "new_delegate" && method !== "" && !billedNow && !["paid", "waived", "not_required"].includes(pay)) {
+  // TAS-722: not_required is not settled for a new_delegate (the server
+  // writes it only on update_national_id / doc_reupload).
+  if (ty === "new_delegate" && method !== "" && !billedNow && !["paid", "waived"].includes(pay)) {
     return {ok: false, reason: method === "free_chain" ? "free_chain_unverified" : "payment_not_settled"};
   }
   if (req.orgCompanyCheck !== "ok") return {ok: false, reason: "org_company_check_not_ok"};

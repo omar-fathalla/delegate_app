@@ -437,6 +437,24 @@ void main() {
             reviewerUid: 'ts'),
         contains('قمت بإنشائه'));
     expect(techApprovalPrecheck(request: ok, requestId: 'r1', existing: [null], reviewerUid: 'other'), isNull);
+    // TAS-722: not_required never settles a new_delegate (server's mark on other types only).
+    for (final m in ['paymob', 'company_deduction']) {
+      expect(
+          techApprovalPrecheck(
+              request: {...ok, 'paymentMethod': m, 'paymentStatus': 'not_required'}, requestId: 'r1', existing: [null]),
+          contains('Paymob'));
+      expect(
+          techApprovalPrecheck(
+              request: {...ok, 'paymentMethod': m, 'paymentStatus': 'waived'}, requestId: 'r1', existing: [null]),
+          isNull);
+    }
+    expect(
+        techApprovalPrecheck(
+            request: {...ok, 'requestType': 'add_organization', 'existingDelegateUid': 'd9',
+              'paymentMethod': 'free_promotion', 'paymentStatus': 'not_required'},
+            requestId: 'r1',
+            existing: [null]),
+        isNull);
     // Live national ID: active first, then any, then the fallback (= server).
     expect(
         liveNationalIdFrom([
