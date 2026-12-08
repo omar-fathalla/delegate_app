@@ -12953,11 +12953,11 @@ abstract class AppLocalizations {
   /// **'Reason is too long (max 120 characters)'**
   String get penSupReasonTooLong;
 
-  /// No description provided for @penSupAmount.
+  /// TAS-755: the amount field of the supervisor penalty sheet, in the company's currency (EGP / AED)
   ///
   /// In en, this message translates to:
-  /// **'Penalty amount (EGP)'**
-  String get penSupAmount;
+  /// **'Penalty amount ({currency})'**
+  String penSupAmount(String currency);
 
   /// No description provided for @penSupAmountPositive.
   ///
@@ -14098,6 +14098,444 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **', '**
   String get listSeparator;
+
+  /// No description provided for @reqToTimeAfterFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'The end time must be after the start time'**
+  String get reqToTimeAfterFrom;
+
+  /// No description provided for @hrExcuseApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve request'**
+  String get hrExcuseApprove;
+
+  /// TAS-756: an excuse (late arrival, early leave, absence) approved
+  ///
+  /// In en, this message translates to:
+  /// **'Request for \"{name}\" approved'**
+  String hrExcuseApprovedSnack(String name);
+
+  /// No description provided for @hrExcuseApproveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t approve the request: {error}'**
+  String hrExcuseApproveFailed(String error);
+
+  /// No description provided for @hrExcuseRejectedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Request of \"{name}\" rejected'**
+  String hrExcuseRejectedSnack(String name);
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'All statuses'**
+  String get supDelAllStatusesHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'All chains ({count})'**
+  String supDelAllChainsCount(int count);
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'All statuses ({count})'**
+  String supDelAllStatusesCount(int count);
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Follow up approval requests and new delegates (pending / approved)'**
+  String get supDelFollowUpRequests;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate actions'**
+  String get supDelActionsTooltip;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend delegate'**
+  String get supDelSuspendTitle;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Reactivate delegate'**
+  String get supDelReactivateTitle;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend delegate \"{name}\"?\n\nThe delegate\'s account will be suspended and signed out. If there is another suspension on it (such as an expired subscription), it stays suspended until every suspension reason is lifted.'**
+  String supDelSuspendBody(String name);
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Reactivate delegate \"{name}\"?\n\nOnly the management suspension will be lifted. If the delegate is suspended for another reason (such as an expired subscription), they stay suspended.'**
+  String supDelReactivateBody(String name);
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm suspend'**
+  String get supDelConfirmSuspend;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm reactivation'**
+  String get supDelConfirmReactivate;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate is outside your scope.'**
+  String get supDelOutOfScope;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t lift this suspension.'**
+  String get supDelHoldNotAllowed;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'This suspension doesn\'t exist. The delegate is still suspended for another reason.'**
+  String get supDelHoldMissingStillSuspended;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'This suspension doesn\'t exist on the delegate\'s account.'**
+  String get supDelHoldMissing;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate suspended.'**
+  String get supDelSuspendedDone;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Management suspension lifted. The delegate is still suspended for another reason.'**
+  String get supDelAdminHoldLiftedStillSuspended;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate reactivated.'**
+  String get supDelReactivatedDone;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Force sign-out'**
+  String get supDelForceLogoutTitle;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Force delegate \"{name}\" to sign out?\n\nThey will be taken back to the sign-in screen to enter their phone number and ID number, to verify their current company and update their details.'**
+  String supDelForceLogoutBody(String name);
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm force sign-out'**
+  String get supDelForceLogoutConfirm;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate \"{name}\" was signed out.'**
+  String supDelForceLogoutDone(String name);
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Force sign-out failed'**
+  String get supDelForceLogoutFailed;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Linked chains and organizations ({count})'**
+  String supDelLinkedChainsCount(int count);
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Primary'**
+  String get supDelPrimaryChip;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Edit details'**
+  String get supDelMenuEdit;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Name, mobile or photos'**
+  String get supDelMenuEditHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Add penalty'**
+  String get supDelMenuPenalty;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Issued at once and deducted from salary'**
+  String get supDelMenuPenaltyHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend delegate'**
+  String get supDelMenuSuspend;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Suspends the account and signs it out'**
+  String get supDelMenuSuspendHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Reactivate'**
+  String get supDelMenuReactivate;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Lifts the management suspension only'**
+  String get supDelMenuReactivateHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Force sign-out'**
+  String get supDelMenuForceLogout;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'To verify the company'**
+  String get supDelMenuForceLogoutHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Request deletion'**
+  String get supDelMenuDeleteRequest;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Ask top management to delete the delegate permanently'**
+  String get supDelMenuDeleteRequestHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Edit delegate details'**
+  String get editDlgTitle;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate'**
+  String get editDlgFallbackName;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Name is required'**
+  String get editDlgNameRequired;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get editDlgPhoneLabel;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'The number is refused if another delegate already uses it'**
+  String get editDlgPhoneHelper;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number is required'**
+  String get editDlgPhoneRequired;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number is incomplete'**
+  String get editDlgPhoneIncomplete;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Personal photo'**
+  String get editDlgPersonalPhoto;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Choosing a new photo replaces the current one right away'**
+  String get editDlgPersonalPhotoHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'ID card, front'**
+  String get editDlgIdFront;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Front side of the ID card'**
+  String get editDlgIdFrontHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'ID card, back'**
+  String get editDlgIdBack;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Back side of the ID card'**
+  String get editDlgIdBackHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'ID number'**
+  String get editDlgIdNumber;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get editDlgNotAvailable;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'The ID number can\'t be changed directly. Send a request to top management or technical support for approval.'**
+  String get editDlgIdLockedNote;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Request ID number change'**
+  String get editDlgRequestIdChange;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Saving...'**
+  String get editDlgSaving;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get editDlgChoose;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was changed.'**
+  String get editDlgNoChanges;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t upload the photos. Try again.'**
+  String get editDlgImagesFailed;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate changes saved in all chains.'**
+  String get editDlgSaved;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the changes. Try again.'**
+  String get editDlgSaveFailed;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'ID number change request sent to top management.'**
+  String get editDlgIdRequestSent;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate deletion request sent to top management (Super Admin) for approval.'**
+  String get delDlgSent;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Request to delete the delegate'**
+  String get delDlgTitle;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Send a formal request to top management to approve the permanent deletion'**
+  String get delDlgSubtitle;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'This action is for delegates of chains other than Fathalla Market (such as Gomla Market). Once sent, the request is reviewed and approved by a Super Admin, and the delegate and all their data are deleted from the system.'**
+  String get delDlgInfo;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for deletion (optional)'**
+  String get delDlgReasonLabel;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Write the reason (for example: end of contract, resignation, violation...)'**
+  String get delDlgReasonHint;
+
+  /// TAS-754 supervisor Delegates tab
+  ///
+  /// In en, this message translates to:
+  /// **'Send deletion request'**
+  String get delDlgSubmit;
 }
 
 class _AppLocalizationsDelegate
