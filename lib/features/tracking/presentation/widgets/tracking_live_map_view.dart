@@ -726,49 +726,55 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       );
     }
 
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    if (widget.sessions.isEmpty) return _buildMapContent(context);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final hasSelected = _selectedSession != null;
-        // حساب موضع زر المناديب ليكون متجاوباً تماماً فوق بطاقة المندوب دون الطفو لمنتصف الشاشة
-        final double bottomOffset;
-        if (hasSelected) {
-          bottomOffset = constraints.maxHeight < 620 ? 155 : 180;
-        } else {
-          bottomOffset = 20;
-        }
+    // TAS-768: with a delegate selected the button sits right above the card
+    // (inside the card's Positioned), so it follows the card's real height.
+    if (_selectedSession != null) {
+      return _buildMapContent(
+        context,
+        mobileSheetButton: _buildMobileSheetButton(context, hasSelected: true),
+      );
+    }
 
-        return Stack(
-          children: [
-            _buildMapContent(context),
-            if (widget.sessions.isNotEmpty)
-              PositionedDirectional(
-                bottom: bottomOffset,
-                start: 16,
-                child: FloatingActionButton.extended(
-                  heroTag: 'mobile_delegates_sheet_btn',
-                  elevation: 3,
-                  backgroundColor: colorScheme.surfaceContainerHigh,
-                  foregroundColor: colorScheme.primary,
-                  onPressed: () => _showMobileDelegatesSheet(context),
-                  icon: const Icon(Icons.people_alt_rounded, size: 20),
-                  label: Text(
-                    hasSelected
-                        ? 'المناديب (${widget.sessions.length})'
-                        : 'المناديب الحاضرين (${widget.sessions.length})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
+    return Stack(
+      children: [
+        _buildMapContent(context),
+        PositionedDirectional(
+          bottom: 20,
+          start: 16,
+          child: _buildMobileSheetButton(context, hasSelected: false),
+        ),
+      ],
     );
   }
 
-  Widget _buildMapContent(BuildContext context) {
+  Widget _buildMobileSheetButton(
+    BuildContext context, {
+    required bool hasSelected,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return FloatingActionButton.extended(
+      key: const ValueKey('mobile-delegates-sheet-btn'),
+      heroTag: 'mobile_delegates_sheet_btn',
+      elevation: 3,
+      backgroundColor: colorScheme.surfaceContainerHigh,
+      foregroundColor: colorScheme.primary,
+      onPressed: () => _showMobileDelegatesSheet(context),
+      icon: const Icon(Icons.people_alt_rounded, size: 20),
+      label: Text(
+        hasSelected
+            ? 'المناديب (${widget.sessions.length})'
+            : 'المناديب الحاضرين (${widget.sessions.length})',
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+      ),
+    );
+  }
+
+  Widget _buildMapContent(
+    BuildContext context, {
+    Widget? mobileSheetButton,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
@@ -1036,7 +1042,18 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
             bottom: 16,
             left: 16,
             right: 16,
-            child: DelegateTrackingCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (mobileSheetButton != null) ...[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: mobileSheetButton,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                DelegateTrackingCard(
               session: activeSession,
               onClose: () => _selectSession(null),
               onFocusOnMap: () {
@@ -1060,6 +1077,8 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
               onClearMockFlag: widget.onClearMockFlag == null
                   ? null
                   : () => widget.onClearMockFlag!(activeSession!),
+                ),
+              ],
             ),
           ),
       ],
@@ -1547,6 +1566,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
 
   Widget _buildLegendWidget(ColorScheme colorScheme) {
     return InkWell(
+      key: const ValueKey('tracking-map-legend'),
       onTap: () => setState(() => _isLegendExpanded = !_isLegendExpanded),
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
