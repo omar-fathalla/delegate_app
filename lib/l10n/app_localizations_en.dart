@@ -1602,6 +1602,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reqDurationLabel => 'Duration';
 
   @override
+  String get reqToTimeAfterFrom => 'The end time must be after the start time';
+
+  @override
   String get reqFilterPending => 'Pending';
 
   @override
@@ -5435,6 +5438,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrLeaveApprove => 'Approve leave';
 
   @override
+  String get hrExcuseApprove => 'Approve request';
+
+  @override
   String get hrLeaveCreateTitle => 'Record new leave / absence excuse';
 
   @override
@@ -5493,8 +5499,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String hrExcuseApprovedSnack(String name) {
+    return 'Request for \"$name\" approved';
+  }
+
+  @override
   String hrLeaveApproveFailed(String error) {
     return 'Couldn\'t approve the leave: $error';
+  }
+
+  @override
+  String hrExcuseApproveFailed(String error) {
+    return 'Couldn\'t approve the request: $error';
   }
 
   @override
@@ -5508,6 +5524,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String hrLeaveRejectedSnack(String name) {
     return 'Leave request of \"$name\" rejected';
+  }
+
+  @override
+  String hrExcuseRejectedSnack(String name) {
+    return 'Request of \"$name\" rejected';
   }
 
   @override

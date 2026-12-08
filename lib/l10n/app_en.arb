@@ -1687,6 +1687,7 @@
     }
   },
   "reqDurationLabel": "Duration",
+  "reqToTimeAfterFrom": "The end time must be after the start time",
   "reqFilterPending": "Pending",
   "photosCaptureAction": "Photograph a display",
   "photoLoadFailed": "Couldn't load the photo",
@@ -4324,6 +4325,7 @@
   },
   "hrLeaveViewAttachment": "View attachment (report / document)",
   "hrLeaveApprove": "Approve leave",
+  "hrExcuseApprove": "Approve request",
   "hrLeaveCreateTitle": "Record new leave / absence excuse",
   "hrLeaveDelegateLabel": "Delegate:",
   "hrLeaveTypeLabel": "Request type:",
@@ -4380,6 +4382,15 @@
     }
   },
   "hrLeaveApprovedSnack": "Leave request for \"{name}\" approved",
+  "hrExcuseApprovedSnack": "Request for \"{name}\" approved",
+  "@hrExcuseApprovedSnack": {
+    "description": "TAS-756: an excuse (late arrival, early leave, absence) approved",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "@hrLeaveApprovedSnack": {
     "placeholders": {
       "name": {
@@ -4388,6 +4399,14 @@
     }
   },
   "hrLeaveApproveFailed": "Couldn't approve the leave: {error}",
+  "hrExcuseApproveFailed": "Couldn't approve the request: {error}",
+  "@hrExcuseApproveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "@hrLeaveApproveFailed": {
     "placeholders": {
       "error": {
@@ -4405,6 +4424,14 @@
     }
   },
   "hrLeaveRejectedSnack": "Leave request of \"{name}\" rejected",
+  "hrExcuseRejectedSnack": "Request of \"{name}\" rejected",
+  "@hrExcuseRejectedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "@hrLeaveRejectedSnack": {
     "placeholders": {
       "name": {

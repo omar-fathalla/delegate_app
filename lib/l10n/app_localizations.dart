@@ -2960,6 +2960,12 @@ abstract class AppLocalizations {
   /// **'Duration'**
   String get reqDurationLabel;
 
+  /// No description provided for @reqToTimeAfterFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'The end time must be after the start time'**
+  String get reqToTimeAfterFrom;
+
   /// No description provided for @reqFilterPending.
   ///
   /// In en, this message translates to:
@@ -9342,6 +9348,12 @@ abstract class AppLocalizations {
   /// **'Approve leave'**
   String get hrLeaveApprove;
 
+  /// No description provided for @hrExcuseApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve request'**
+  String get hrExcuseApprove;
+
   /// No description provided for @hrLeaveCreateTitle.
   ///
   /// In en, this message translates to:
@@ -9438,11 +9450,23 @@ abstract class AppLocalizations {
   /// **'Leave request for \"{name}\" approved'**
   String hrLeaveApprovedSnack(String name);
 
+  /// TAS-756: an excuse (late arrival, early leave, absence) approved
+  ///
+  /// In en, this message translates to:
+  /// **'Request for \"{name}\" approved'**
+  String hrExcuseApprovedSnack(String name);
+
   /// No description provided for @hrLeaveApproveFailed.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t approve the leave: {error}'**
   String hrLeaveApproveFailed(String error);
+
+  /// No description provided for @hrExcuseApproveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t approve the request: {error}'**
+  String hrExcuseApproveFailed(String error);
 
   /// No description provided for @hrLeaveRejectTitle.
   ///
@@ -9461,6 +9485,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leave request of \"{name}\" rejected'**
   String hrLeaveRejectedSnack(String name);
+
+  /// No description provided for @hrExcuseRejectedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Request of \"{name}\" rejected'**
+  String hrExcuseRejectedSnack(String name);
 
   /// No description provided for @hrLeaveRejectFailed.
   ///
