@@ -196,6 +196,9 @@ async function main() {
       boundDeviceId: "seed-fake-tas414-device-a", boundDeviceModel: "Fake Phone A",
       requestedDeviceId: `seed-fake-tas414-device-${i ? "c" : "b"}`,
       requestedDeviceModel: `Fake Phone ${i ? "C" : "B"}`,
+      // TAS-738: the app lists requests by scopeKeys; set() over an existing
+      // doc is an update, so onDeviceUnbindRequestCreated never fills them.
+      scopeKeys: [`org:${ORG}`, `co:${CO}`],
       status: "pending", createdAt: dayAt(0, 8 + i), updatedAt: dayAt(0, 8 + i),
     });
     console.log(`unbind ${id} pending`);
