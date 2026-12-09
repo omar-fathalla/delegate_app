@@ -414,3 +414,13 @@ test("the fixed doc is gone in the transaction: the query's copy of it is not us
   assert.equal(r.write, "create_fixed");
   assert.deepEqual(r.reads, []);
 });
+
+test("an approval for another device closed after the query does not refuse this login", async () => {
+  const forC = req("c-approved", "approved", "aid_device_c");
+  const stale = await inTx([forC], {"c-approved": {...forC, status: "cancelled"}}, {deviceId: B, legacyDeviceId: ""});
+  assert.equal(stale.otherApprovedDeviceId, "");
+  assert.deepEqual(stale.reads, ["c-approved"]);
+  const open = await inTx([forC], {"c-approved": forC}, {deviceId: B, legacyDeviceId: ""});
+  assert.equal(open.otherApprovedDeviceId, "aid_device_c");
+  assert.equal(open.otherApprovedRequestId, "c-approved");
+});

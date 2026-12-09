@@ -1031,6 +1031,8 @@ export function resolveUnbindRequests(input: {
 }): {
   approved: UnbindRequestRef | null;
   otherApprovedDeviceId: string;
+  /** TAS-545: the request otherApprovedDeviceId comes from ("" if none). */
+  otherApprovedRequestId: string;
   pending: UnbindRequestRef | null;
   supersededApprovedIds: string[];
   supersededPendingIds: string[];
@@ -1068,6 +1070,7 @@ export function resolveUnbindRequests(input: {
   return {
     approved,
     otherApprovedDeviceId: other ? other.requestedDeviceId.trim() : "",
+    otherApprovedRequestId: other ? other.id : "",
     pending,
     supersededApprovedIds,
     supersededPendingIds,
@@ -1086,6 +1089,8 @@ export function resolveUnbindRequests(input: {
  * request it consumes and the superseded ones it cancels. Another login may
  * have cancelled or consumed them after this login's query (the query is not
  * read again when the transaction retries), so only the fresh copy counts.
+ * The approved request for another device that would refuse this login
+ * (otherApprovedDeviceId) is read again too.
  * Each round reads every id not read yet in one round trip (tx.getAll), until
  * every request in the answer is the fixed doc or one read in the transaction.
  * readRequests must be a transaction read, called before any write, and
@@ -1117,6 +1122,8 @@ export async function resolveUnbindRequestsInTransaction(input: {
     const ids = [
       ...(requests.approved ? [requests.approved.id] : []),
       ...(requests.pending ? [requests.pending.id] : []),
+      // A closed approval for another device must not refuse this login.
+      ...(requests.otherApprovedRequestId ? [requests.otherApprovedRequestId] : []),
       ...requests.supersededApprovedIds,
       ...requests.supersededPendingIds,
     ];

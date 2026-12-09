@@ -533,14 +533,20 @@ class DeviceBindingService {
     FirebaseFirestore? firestore,
   }) async {
     final db = firestore ?? _firestore;
-    // TAS-545: a closed request clears nothing.
-    final current = await db.collection('device_unbind_requests').doc(requestId).get();
-    final currentStatus = current.exists ? (current.data()?['status'] ?? '').toString() : '';
-    if (currentStatus != 'pending') {
-      throw UnbindRequestClosedException(currentStatus);
-    }
+    // TAS-545: decide first; a request that is no longer pending throws here
+    // and clears nothing. If the delegate binds right after the approval, the
+    // mirror cleared below is written again on the next login
+    // (delegateLoginV2 mirrors the bound device on every login).
+    await _decidePendingRequest(db, requestId, {
+      'status': 'approved',
+      'resolvedAt': FieldValue.serverTimestamp(),
+      'resolvedBy': adminUid,
+      'resolvedByName': adminName,
+      // TAS-371: the server (onUnbindRequestDecided) tells the delegate.
+      'notifyByServer': true,
+    });
 
-    // 1. فك ربط جهاز المندوب
+    // 2. فك ربط جهاز المندوب (mirror only; the server holds the binding)
     try {
       await _clearMirroredBinding(
         delegateUid: delegateUid,
@@ -552,15 +558,6 @@ class DeviceBindingService {
     } catch (e) {
       debugPrint('Mirrored device fields were left for the server to replace: $e');
     }
-
-    await _decidePendingRequest(db, requestId, {
-      'status': 'approved',
-      'resolvedAt': FieldValue.serverTimestamp(),
-      'resolvedBy': adminUid,
-      'resolvedByName': adminName,
-      // TAS-371: the server (onUnbindRequestDecided) tells the delegate.
-      'notifyByServer': true,
-    });
   }
 
   /// رفض طلب فك الارتباط من قِبل الإدارة
