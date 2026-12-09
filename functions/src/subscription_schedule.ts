@@ -19,11 +19,12 @@ if (admin.apps.length === 0) admin.initializeApp();
  * first 15 days of January and July are grace (TAS-558). On other days this is a cheap
  * re-check (idempotent).
  *
- * Not deployed to prod or tashil-dev from Phase 2 item 3. The job now uses
- * holds.ts in shadow mode; do not deploy this function until Mohamed says
- * to, and never together with a HOLDS_AUTHORITY_MODE flip. Do not deploy
- * it together with expireAbandonedSubscriptionRenewals unless there is a
- * separate written go.
+ * Production (TAS-792, Mohamed 9 Dec 2026): ships in the launch deploy
+ * together with HOLDS_AUTHORITY_MODE=authoritative and
+ * expireAbandonedSubscriptionRenewals, each with its own written go on the
+ * ticket. Runs before 16 Jan are no-ops (free period to 31 Dec, grace
+ * 1-15 Jan). Kill switch before 16 Jan: pause or delete this function by
+ * name. Never deploy it without that written go.
  */
 export const suspendExpiredSubscriptions = functions
   .region("us-central1")
@@ -40,8 +41,12 @@ export const suspendExpiredSubscriptions = functions
  * period end — 16 Jun and 17 Dec) notifies supervisors with app-added
  * delegates lacking paid coverage for the next period, and on the grace
  * reminder days (default 10 and 15 Jan / Jul, TAS-560) for the current
- * period. Web-added and free-chain-only delegates are excluded. Not deployed
- * with M1 until Mohamed signs off.
+ * period. Web-added and free-chain-only delegates are excluded.
+ * Production (TAS-792, Mohamed 9 Dec 2026): config/subscriptions
+ * graceReminderDays = [15, 6, 1] (1, 10 and 15 Jan). Deploy between 18 and
+ * 31 Dec (latest 31 Dec 23:00 Cairo) with its own written go, so the 17 Dec
+ * pre-period reminder does not go out; matching is by exact day, nothing
+ * catches up.
  */
 export const remindSupervisorsBeforeSubscriptionPeriodEnd = functions
   .region("us-central1")
