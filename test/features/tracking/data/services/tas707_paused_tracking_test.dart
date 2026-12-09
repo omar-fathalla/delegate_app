@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,11 +59,10 @@ void main() {
     firestore: db,
   );
 
-  Future<void> setSwitch(Object? enabled) =>
-      db.collection('delegate_tracking').doc('d1').set({
-        'currentStatus': 'inside',
-        'isTrackingEnabled': ?enabled,
-      });
+  Future<void> setSwitch(Object? enabled) => db
+      .collection('delegate_tracking')
+      .doc('d1')
+      .set({'currentStatus': 'inside', 'isTrackingEnabled': ?enabled});
 
   Future<void> toggle(bool enabled) => db
       .collection('delegate_tracking')
@@ -90,6 +90,54 @@ void main() {
     expect(geo.streams, 1);
     expect(geo.currentPositionCalls, 1);
     e.stopTrackingSession();
+  });
+
+  group('TAS-708 review 1: cached snapshots before the start read', () {
+    test('a cached closed shift stops the session', () async {
+      final read = Completer<bool?>();
+      final e = engine()..debugReadRemoteEnabled = (_) => read.future;
+      final checkIn = DateTime.utc(2026, 12, 9, 6);
+      unawaited(
+        e.startTrackingSession(delegateId: 'd1', shiftCheckInTime: checkIn),
+      );
+      await pumpEventQueue();
+      e.debugRemoteConfig({
+        'currentStatus': 'checked_out',
+        'checkInTime': Timestamp.fromDate(checkIn),
+        'checkOutTime': Timestamp.fromDate(
+          checkIn.add(const Duration(hours: 2)),
+        ),
+      }, fromCache: true);
+      expect(e.isTracking, isFalse);
+      read.complete(true);
+      await pumpEventQueue();
+      expect(geo.streams, 0);
+    });
+
+    test('a cached «off» and an unread switch: no stream', () async {
+      final read = Completer<bool?>();
+      final e = engine()..debugReadRemoteEnabled = (_) => read.future;
+      unawaited(e.startTrackingSession(delegateId: 'd1'));
+      await pumpEventQueue();
+      e.debugRemoteConfig({'isTrackingEnabled': false}, fromCache: true);
+      read.complete(null); // timed out
+      await pumpEventQueue();
+      expect(geo.streams, 0);
+      expect(e.isTracking, isTrue);
+      e.stopTrackingSession();
+    });
+
+    test('a cached «on» does not beat the server «off»', () async {
+      final read = Completer<bool?>();
+      final e = engine()..debugReadRemoteEnabled = (_) => read.future;
+      unawaited(e.startTrackingSession(delegateId: 'd1'));
+      await pumpEventQueue();
+      e.debugRemoteConfig({'isTrackingEnabled': true}, fromCache: true);
+      read.complete(false);
+      await pumpEventQueue();
+      expect(geo.streams, 0);
+      e.stopTrackingSession();
+    });
   });
 
   test('a switch that cannot be read counts as on', () async {
@@ -161,23 +209,25 @@ void main() {
     e.stopTrackingSession();
   });
 
-  test('off, on, off quickly while the permission check waits: no stream',
-      () async {
-    await setSwitch(false);
-    final e = engine();
-    await e.startTrackingSession(delegateId: 'd1');
-    e.debugAppLifecycleState = AppLifecycleState.resumed;
-    geo.gate = Completer<LocationPermission>();
-    await toggle(true);
-    await pumpEventQueue();
-    await toggle(false);
-    await pumpEventQueue();
-    geo.gate!.complete(LocationPermission.whileInUse);
-    await pumpEventQueue();
-    expect(geo.streams, 0);
-    expect(e.hasPositionStream, isFalse);
-    e.stopTrackingSession();
-  });
+  test(
+    'off, on, off quickly while the permission check waits: no stream',
+    () async {
+      await setSwitch(false);
+      final e = engine();
+      await e.startTrackingSession(delegateId: 'd1');
+      e.debugAppLifecycleState = AppLifecycleState.resumed;
+      geo.gate = Completer<LocationPermission>();
+      await toggle(true);
+      await pumpEventQueue();
+      await toggle(false);
+      await pumpEventQueue();
+      geo.gate!.complete(LocationPermission.whileInUse);
+      await pumpEventQueue();
+      expect(geo.streams, 0);
+      expect(e.hasPositionStream, isFalse);
+      e.stopTrackingSession();
+    },
+  );
 
   test('a stop while the app waits to come back starts nothing', () async {
     await setSwitch(false);

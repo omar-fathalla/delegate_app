@@ -7,6 +7,9 @@ import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/home/presentation/pages/delegate_home_screen.dart';
 import 'package:delegate_app/features/home/presentation/chain_auto_switch_session.dart';
 import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart';
+import 'package:delegate_app/features/attendance/presentation/shift_tracking_keeper.dart';
+import 'package:delegate_app/features/attendance/domain/usecases/get_history_paginated.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/photo_reports_refresh.dart';
@@ -105,6 +108,28 @@ class _MainScreenState extends State<MainScreen> {
     }
     _loadAllDelegates();
     _watchPendingRequests();
+    _keepShiftTracking();
+  }
+
+  /// TAS-708: tracking comes back for an open shift when the app opens on
+  /// any tab, not only when the attendance tab is built.
+  ShiftTrackingKeeper? _keeper;
+
+  void _keepShiftTracking() {
+    _keeper?.dispose();
+    _keeper = null;
+    if (!WebRuntimePolicy.liveTrackingEnabled) return;
+    if (!di.sl.isRegistered<GetHistoryPaginated>()) return;
+    final d = widget.delegate;
+    _keeper = ShiftTrackingKeeper(
+      delegateId: d.uid,
+      loadOpenShift: openShiftFrom(
+        di.sl<GetHistoryPaginated>(),
+        userId: d.uid,
+        nationalityID: d.nationalityID,
+        phoneNumber: d.phoneNumber,
+      ),
+    )..attach();
   }
 
   StreamSubscription<int>? _pendingSub;
@@ -139,11 +164,13 @@ class _MainScreenState extends State<MainScreen> {
       });
       _loadAllDelegates();
       _watchPendingRequests();
+      _keepShiftTracking();
     }
   }
 
   @override
   void dispose() {
+    _keeper?.dispose();
     _pendingSub?.cancel();
     _bar.dispose();
     for (final slot in _fabSlots) {
