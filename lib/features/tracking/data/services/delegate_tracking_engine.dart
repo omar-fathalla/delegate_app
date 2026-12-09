@@ -19,7 +19,7 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
 
   StreamSubscription<Position>? _positionStreamSubscription;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
-      _remoteConfigSubscription;
+  _remoteConfigSubscription;
   Timer? _periodicTimer;
 
   String? _activeDelegateId;
@@ -94,9 +94,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   }
 
   DelegateTrackingEngine._internal()
-      : _trackingService = DelegateTrackingService(),
-        _battery = Battery(),
-        _db = null {
+    : _trackingService = DelegateTrackingService(),
+      _battery = Battery(),
+      _db = null {
     _created = this;
   }
 
@@ -118,9 +118,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     DelegateTrackingService? trackingService,
     Battery? battery,
     FirebaseFirestore? firestore,
-  })  : _trackingService = trackingService ?? DelegateTrackingService(),
-        _battery = battery ?? Battery(),
-        _db = firestore;
+  }) : _trackingService = trackingService ?? DelegateTrackingService(),
+       _battery = battery ?? Battery(),
+       _db = firestore;
 
   /// Tests pass a fake; the app uses the default instance.
   final FirebaseFirestore? _db;
@@ -191,7 +191,8 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     _observeLifecycle(true);
 
     debugPrint(
-        '🚀 [DelegateTrackingEngine] Starting background tracking session for $delegateId');
+      '🚀 [DelegateTrackingEngine] Starting background tracking session for $delegateId',
+    );
 
     // أ. الاستماع اللحظي لتغييرات إعدادات التتبع من المشرف (Remote Toggle)
     _listenToRemoteConfig(delegateId);
@@ -202,7 +203,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     if (session != _session) return;
     if (!_remoteConfigSeen) {
       _remoteConfigSeen = true;
-      _remoteTrackingEnabled = enabled;
+      // TAS-708 review 2: an unread switch keeps what the cache already
+      // said (a cached «off» wins over the «on» default).
+      if (enabled != null) _remoteTrackingEnabled = enabled;
     }
 
     if (_remoteTrackingEnabled) {
@@ -232,53 +235,84 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
           .collection('delegate_tracking')
           .doc(delegateId)
           .snapshots()
-          .listen((snap) {
-        // TAS-707 review 1: a cached snapshot before the start read the
-        // switch may hold an old «on»; the server's answer decides.
-        if (snap.metadata.isFromCache && !_remoteConfigSeen) return;
-        if (!snap.exists) return;
-        final data = snap.data();
-        if (data == null) return;
-
-        // TAS-710: the server already closed this shift (a check-out at or
-        // after its check-in), so the app started from a stale history.
-        if (shiftClosedOnServer(data, _shiftCheckInTime)) {
-          debugPrint(
-              '🛑 [DelegateTrackingEngine] Shift checked out on the server, stopping');
-          stopTrackingSession();
-          return;
-        }
-
-        // A missing field means on, as everywhere (TAS-707).
-        final bool isEnabled = data['isTrackingEnabled'] != false;
-        _remoteConfigSeen = true;
-        if (isEnabled != _remoteTrackingEnabled) {
-          _remoteTrackingEnabled = isEnabled;
-          debugPrint(
-              '📡 [DelegateTrackingEngine] Remote tracking status changed to: $isEnabled');
-          if (!isEnabled) {
-            // TAS-707: cancel, not pause, so the foreground service and the
-            // shift notification end while the supervisor pauses tracking.
-            _cancelPositionStream();
-          } else {
-            unawaited(_resumeStream());
-          }
-        }
-
-        _answerPingRequest(data);
-      }, onError: (err) {
-        debugPrint(
-            '⚠️ [DelegateTrackingEngine] Remote config subscription error: $err');
-      });
+          .listen(
+            (snap) {
+              _onRemoteConfig(
+                snap.exists ? snap.data() : null,
+                fromCache: snap.metadata.isFromCache,
+              );
+            },
+            onError: (err) {
+              debugPrint(
+                '⚠️ [DelegateTrackingEngine] Remote config subscription error: $err',
+              );
+            },
+          );
       // TAS-76: logout cancels it with the other session listeners.
       final sub = _remoteConfigSubscription;
       if (sub != null) {
-        FirestoreSessionSubscriptions.instance
-            .register('tracking_remote_config', sub);
+        FirestoreSessionSubscriptions.instance.register(
+          'tracking_remote_config',
+          sub,
+        );
       }
     } catch (e) {
-      debugPrint('⚠️ [DelegateTrackingEngine] Failed to listen to remote config: $e');
+      debugPrint(
+        '⚠️ [DelegateTrackingEngine] Failed to listen to remote config: $e',
+      );
     }
+  }
+
+  @visibleForTesting
+  void debugRemoteConfig(
+    Map<String, dynamic>? data, {
+    required bool fromCache,
+  }) => _onRemoteConfig(data, fromCache: fromCache);
+
+  void _onRemoteConfig(Map<String, dynamic>? data, {required bool fromCache}) {
+    if (data == null) return;
+
+    // TAS-710: the server already closed this shift (a check-out at or
+    // after its check-in), so the app started from a stale history.
+    // Stopping is safe, so a cached snapshot counts too (TAS-708
+    // review 1: the listener may get no server snapshot after it).
+    if (shiftClosedOnServer(data, _shiftCheckInTime)) {
+      debugPrint(
+        '🛑 [DelegateTrackingEngine] Shift checked out on the server, stopping',
+      );
+      stopTrackingSession();
+      return;
+    }
+
+    // A missing field means on, as everywhere (TAS-707).
+    final bool isEnabled = data['isTrackingEnabled'] != false;
+
+    // TAS-707 review 1: a cached snapshot before the start read the
+    // switch may hold an old «on»; only its «off» (the safe side) is
+    // applied, and the start read still decides.
+    if (fromCache && !_remoteConfigSeen) {
+      if (!isEnabled && _remoteTrackingEnabled) {
+        _remoteTrackingEnabled = false;
+        _cancelPositionStream();
+      }
+      return;
+    }
+    _remoteConfigSeen = true;
+    if (isEnabled != _remoteTrackingEnabled) {
+      _remoteTrackingEnabled = isEnabled;
+      debugPrint(
+        '📡 [DelegateTrackingEngine] Remote tracking status changed to: $isEnabled',
+      );
+      if (!isEnabled) {
+        // TAS-707: cancel, not pause, so the foreground service and the
+        // shift notification end while the supervisor pauses tracking.
+        _cancelPositionStream();
+      } else {
+        unawaited(_resumeStream());
+      }
+    }
+
+    _answerPingRequest(data);
   }
 
   /// TAS-716: the supervisor asked this phone for its location now.
@@ -292,13 +326,14 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     final decision = !_remoteTrackingEnabled
         ? const SkipPingRequest()
         : decidePingRequest(
-      requestedAt: requestedAt,
-      lastSeen: _lastPingRequestSeen,
-      shiftCheckInTime: _shiftCheckInTime ??
-          (docCheckIn is Timestamp ? docCheckIn.toDate() : null),
-      lastAnsweredAt: _lastPingRequestAnsweredAt,
-      now: now,
-    );
+            requestedAt: requestedAt,
+            lastSeen: _lastPingRequestSeen,
+            shiftCheckInTime:
+                _shiftCheckInTime ??
+                (docCheckIn is Timestamp ? docCheckIn.toDate() : null),
+            lastAnsweredAt: _lastPingRequestAnsweredAt,
+            now: now,
+          );
     switch (decision) {
       case SkipPingRequest():
         if (_lastPingRequestSeen == null ||
@@ -321,15 +356,18 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
         _lastPingRequestSeen = requestedAt;
         _lastPingRequestAnsweredAt = now;
         debugPrint(
-            '📡 [DelegateTrackingEngine] Supervisor ping request answered');
+          '📡 [DelegateTrackingEngine] Supervisor ping request answered',
+        );
         unawaited(triggerTelemetryPing());
     }
   }
 
   /// TAS-707: the supervisor's switch from the server. A missing doc or
-  /// field means on; a failed or slow read too, and the listener corrects
-  /// it with its first snapshot.
-  Future<bool> _readRemoteEnabled(String delegateId) async {
+  /// field means on. A failed or slow read is null: the start keeps the
+  /// default «on» unless a cached snapshot already said «off».
+  Future<bool?> _readRemoteEnabled(String delegateId) async {
+    final override = debugReadRemoteEnabled;
+    if (override != null) return override(delegateId);
     try {
       final snap = await (_db ?? FirebaseFirestore.instance)
           .collection('delegate_tracking')
@@ -339,9 +377,13 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
       return snap.data()?['isTrackingEnabled'] != false;
     } catch (e) {
       debugPrint('⚠️ [DelegateTrackingEngine] Tracking switch not read: $e');
-      return true;
+      return null;
     }
   }
+
+  /// Replaces the start's switch read in tests.
+  @visibleForTesting
+  Future<bool?> Function(String delegateId)? debugReadRemoteEnabled;
 
   /// TAS-707: how long the start waits for the supervisor's switch.
   static const remoteConfigReadTimeout = Duration(seconds: 5);
@@ -360,7 +402,8 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     if (!_appInForeground()) {
       _streamWaitsForResume = true;
       debugPrint(
-          '⏸️ [DelegateTrackingEngine] Tracking on again; starts when the app opens');
+        '⏸️ [DelegateTrackingEngine] Tracking on again; starts when the app opens',
+      );
       return;
     }
     _streamWaitsForResume = false;
@@ -467,25 +510,30 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
       if (generation != _streamGeneration || !_remoteTrackingEnabled) return;
 
       _positionStreamSubscription?.cancel();
-      _positionStreamSubscription = Geolocator.getPositionStream(
-        locationSettings: locationSettings,
-      ).listen(
-        (position) async {
-          if (!_isTracking || !_remoteTrackingEnabled) return;
-          _lastStreamEventAt = clock();
-          await _handleIncomingPosition(position);
-        },
-        onError: (err) {
-          debugPrint('⚠️ [DelegateTrackingEngine] Position stream error: $err');
-        },
-        // TAS-708: Android stopped the service; the next resume restarts it.
-        onDone: () {
-          if (generation == _streamGeneration) _streamEnded = true;
-        },
-      );
+      _positionStreamSubscription =
+          Geolocator.getPositionStream(
+            locationSettings: locationSettings,
+          ).listen(
+            (position) async {
+              if (!_isTracking || !_remoteTrackingEnabled) return;
+              _lastStreamEventAt = clock();
+              await _handleIncomingPosition(position);
+            },
+            onError: (err) {
+              debugPrint(
+                '⚠️ [DelegateTrackingEngine] Position stream error: $err',
+              );
+            },
+            // TAS-708: Android stopped the service; the next resume restarts it.
+            onDone: () {
+              if (generation == _streamGeneration) _streamEnded = true;
+            },
+          );
       _streamEnded = false;
     } catch (e) {
-      debugPrint('⚠️ [DelegateTrackingEngine] Failed to start background stream: $e');
+      debugPrint(
+        '⚠️ [DelegateTrackingEngine] Failed to start background stream: $e',
+      );
       // TAS-707 review 2: Android refused the service (the app went to the
       // background meanwhile): try again when the app comes back.
       if (session == _session &&
@@ -520,8 +568,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
       if (position.speed > 0) {
         speedKmh = position.speed * 3.6;
       } else if (_lastRecordedPosition != null && _lastPingTime != null) {
-        final elapsedSeconds =
-            DateTime.now().difference(_lastPingTime!).inSeconds;
+        final elapsedSeconds = DateTime.now()
+            .difference(_lastPingTime!)
+            .inSeconds;
         if (elapsedSeconds > 0) {
           final distanceMeters = Geolocator.distanceBetween(
             _lastRecordedPosition!.latitude,
@@ -666,8 +715,7 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   static bool shiftClosedOnServer(
     Map<String, dynamic> data,
     DateTime? shiftCheckInTime,
-  ) =>
-      shift_rules.shiftClosedOnServer(data, shiftCheckInTime);
+  ) => shift_rules.shiftClosedOnServer(data, shiftCheckInTime);
 }
 
 /// TAS-364: the shift notification (message 4.1 in
@@ -683,6 +731,8 @@ ForegroundNotificationConfig trackingForegroundNotification() =>
       // geolocator default), so without an explicit icon Android replaced
       // this notification with "<app> is running". launcher_icon is kept
       // because the manifest and local notifications use it.
-      notificationIcon:
-          AndroidResource(name: 'launcher_icon', defType: 'mipmap'),
+      notificationIcon: AndroidResource(
+        name: 'launcher_icon',
+        defType: 'mipmap',
+      ),
     );
