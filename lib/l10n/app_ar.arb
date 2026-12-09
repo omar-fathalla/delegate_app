@@ -1666,6 +1666,7 @@
   "attOutsideCheckOutConfirm": "انصراف",
   "attOutsideCheckOutCancel": "إلغاء",
   "attLocationUnavailable": "تعذّر تحديد موقعك. فعّل GPS.",
+  "attLocationUnknown": "تعذّر تحديد موقعك.",
   "attInsideBranchWithDistance": "أنت داخل نطاق فرع {branch} ({meters} متر)",
   "attOutsideBranchWithRadius": "أنت خارج نطاق الفرع ({meters} متر). النطاق المسموح: {radius} متر.",
   "attEnsureGps": "تأكد من تشغيل GPS وانتظر حتى يُحدَّد موقعك.",

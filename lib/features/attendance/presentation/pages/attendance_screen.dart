@@ -92,6 +92,31 @@ AttendanceSyncNotice attendanceSyncNotice({
   return AttendanceSyncNotice.none;
 }
 
+/// TAS-794: the zone card line when the position could not be read, by
+/// cause. Only a phone with GPS off is told to turn GPS on; a refused
+/// permission says so (the help card below opens the app settings).
+@visibleForTesting
+String attendanceLocationUnavailableMessage(
+  AppLocalizations l10n,
+  LocationFailureKind? kind,
+  LocationFetchFailure? fetchFailure,
+) {
+  switch (kind) {
+    case LocationFailureKind.serviceOff:
+      return l10n.attLocationUnavailable;
+    case LocationFailureKind.permissionDenied:
+      return l10n.locationPermissionDenied2;
+    case LocationFailureKind.permissionDeniedForever:
+      return l10n.locationPermissionDeniedForever;
+    case LocationFailureKind.noFix:
+    case LocationFailureKind.weakSignal:
+      return locationFailureMessage(l10n, fetchFailure);
+    case LocationFailureKind.error:
+    case null:
+      return l10n.attLocationUnknown;
+  }
+}
+
 class AttendanceScreen extends StatefulWidget {
   final Delegate delegate;
   final bool viewOnly;
@@ -425,6 +450,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// Why the last visible location check failed; null after a good fix.
   /// Drives the open-settings help card (TAS-283).
   LocationFailureKind? _locationFailure;
+
+  /// TAS-794: why the last location read failed (null: mock location, web,
+  /// or it did not fail).
+  LocationFailureKind? _lastLocationFailure;
 
   bool get _isGeofenceMode => isGeofenceAttendanceMode(
     _orgAttendanceMode,
@@ -2224,9 +2253,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (position == null) {
       setState(() {
         _isCheckingLocation = false;
-        _locationStatusMessage = AppLocalizations.of(
-          context,
-        )!.attLocationUnavailable;
+        _locationStatusMessage = attendanceLocationUnavailableMessage(
+          AppLocalizations.of(context)!,
+          _lastLocationFailure,
+          _locationFetcher.lastFailure,
+        );
       });
       return;
     }
@@ -2921,6 +2952,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     String? actionType,
     bool silent = false,
   }) async {
+    // TAS-794: why the last try failed, silent or not, so the zone card
+    // says the right thing (not «فعّل GPS» for a refused permission).
+    _lastLocationFailure = null;
     if (!WebRuntimePolicy.checkInEnabled) {
       if (!silent && context.mounted) {
         AppSnackBar.showInfo(context, WebRuntimePolicy.checkInWebMessage);
@@ -2943,6 +2977,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           ),
         );
         _reportLocationFailure(context, LocationFailureKind.serviceOff);
+      } else {
+        _noteSilentLocationFailure(LocationFailureKind.serviceOff);
       }
       return null;
     }
@@ -2958,6 +2994,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             AppLocalizations.of(context)!.locationPermissionDenied2,
           );
           _reportLocationFailure(context, LocationFailureKind.permissionDenied);
+        } else {
+          _noteSilentLocationFailure(LocationFailureKind.permissionDenied);
         }
         return null;
       }
@@ -2978,6 +3016,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           context,
           LocationFailureKind.permissionDeniedForever,
         );
+      } else {
+        _noteSilentLocationFailure(LocationFailureKind.permissionDeniedForever);
       }
       return null;
     }
@@ -2987,10 +3027,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       // (TAS-278, TAS-279, TAS-280).
       final fix = await _locationFetcher.fetch();
       if (fix == null) {
+        // TAS-396: weak signal (imprecise position) vs no position at all.
+        final weak = _locationFetcher.lastFailure?.reason ==
+            LocationFetchFailureReason.weakSignal;
+        if (silent) {
+          _noteSilentLocationFailure(
+            weak ? LocationFailureKind.weakSignal : LocationFailureKind.noFix,
+          );
+        }
         if (context.mounted && !silent) {
-          // TAS-396: weak signal (imprecise position) vs no position at all.
-          final weak = _locationFetcher.lastFailure?.reason ==
-              LocationFetchFailureReason.weakSignal;
           AppSnackBar.showError(
             context,
             locationFailureMessage(
@@ -3006,7 +3051,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         return null;
       }
       final position = fix.position;
-      if (!silent && _locationFailure != null && mounted) {
+      // TAS-794: a silent check sets the help too, so a good fix clears it.
+      if (_locationFailure != null && mounted) {
         setState(() => _locationFailure = null);
       }
 
@@ -3036,15 +3082,28 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           AppLocalizations.of(context)!.locationError,
         );
         _reportLocationFailure(context, LocationFailureKind.error);
+      } else if (silent) {
+        _noteSilentLocationFailure(LocationFailureKind.error);
       }
       return null;
     }
+  }
+
+  /// TAS-794: a silent check (tab opening) keeps why it failed and, in
+  /// geofence mode, shows the help card in the zone card (open app settings
+  /// for a refused permission). No snackbar, and no bottom sheet in QR mode:
+  /// nothing pops up by itself when the tab opens.
+  void _noteSilentLocationFailure(LocationFailureKind kind) {
+    _lastLocationFailure = kind;
+    if (!mounted || !_isGeofenceMode) return;
+    setState(() => _locationFailure = kind);
   }
 
   /// Shows the open-settings help after a failed location check (TAS-283).
   /// Geofence mode shows it inside the zone status card; the QR flow has no
   /// such card, so it gets a bottom sheet instead.
   void _reportLocationFailure(BuildContext context, LocationFailureKind kind) {
+    _lastLocationFailure = kind;
     if (!mounted) return;
     setState(() => _locationFailure = kind);
     if (_isGeofenceMode || !context.mounted) return;

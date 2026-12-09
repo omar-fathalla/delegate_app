@@ -1948,6 +1948,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get attLocationUnavailable => 'تعذّر تحديد موقعك. فعّل GPS.';
 
   @override
+  String get attLocationUnknown => 'تعذّر تحديد موقعك.';
+
+  @override
   String attInsideBranchWithDistance(Object branch, Object meters) {
     return 'أنت داخل نطاق فرع $branch ($meters متر)';
   }

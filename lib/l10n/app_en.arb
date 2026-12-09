@@ -1877,6 +1877,7 @@
   "attOutsideCheckOutConfirm": "Check out",
   "attOutsideCheckOutCancel": "Cancel",
   "attLocationUnavailable": "Couldn't get your location. Turn on GPS.",
+  "attLocationUnknown": "Couldn't get your location.",
   "attInsideBranchWithDistance": "You are within range of {branch} ({meters} m)",
   "@attInsideBranchWithDistance": {
     "placeholders": {
