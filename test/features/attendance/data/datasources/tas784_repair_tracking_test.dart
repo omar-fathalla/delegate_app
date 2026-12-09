@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/shift_tracking_keeper.dart';
@@ -29,12 +30,30 @@ class _Geo extends GeolocatorPlatform {
       Completer<Position>().future;
 }
 
+class _FlakyDb extends FakeFirebaseFirestore {
+  bool failTransaction = false;
+
+  @override
+  Future<T> runTransaction<T>(
+    TransactionHandler<T> transactionHandler, {
+    Duration timeout = const Duration(seconds: 30),
+    int maxAttempts = 5,
+  }) {
+    if (failTransaction) throw StateError('transaction failed');
+    return super.runTransaction(
+      transactionHandler,
+      timeout: timeout,
+      maxAttempts: maxAttempts,
+    );
+  }
+}
+
 /// TAS-784: the open shift's log, read from the server, moves a tracking
 /// doc left on the last shift (a tracking write failed after an offline
 /// check-in) to this shift.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late FakeFirebaseFirestore db;
+  late _FlakyDb db;
   late AttendanceRemoteDataSourceImpl source;
 
   final now = DateTime.now();
@@ -80,7 +99,7 @@ void main() {
   setUpAll(() => initializeDateFormatting('ar'));
 
   setUp(() async {
-    db = FakeFirebaseFirestore();
+    db = _FlakyDb();
     source = AttendanceRemoteDataSourceImpl(firestore: db);
     await db
         .collection('organizations')
@@ -225,6 +244,66 @@ void main() {
       DelegateTrackingEngine.debugClearHold();
       GeolocatorPlatform.instance = original;
       WebRuntimePolicy.debugReset();
+    });
+
+    test('the offline sync fails in its transaction: the doc stays on the '
+        'last shift, and the next check() moves it', () async {
+      await log({});
+      db.failTransaction = true;
+      await source.syncTrackingAfterOfflineCheckIn(
+        OfflineAttendanceAction(
+          id: 'req_1',
+          kind: OfflineAttendanceAction.checkInKind,
+          delegateId: 'del_1',
+          attendanceId: 'req_1',
+          lat: 30.0,
+          lng: 31.0,
+          capturedAtMs: serverKept.millisecondsSinceEpoch,
+          timeTrusted: false,
+          checkIn: const {
+            'organizationId': 'org_1',
+            'companyId': 'comp_1',
+            'branchId': 'br_c',
+            'branchOrganizationUID': 'org_1',
+            'branchName': 'فرع ج',
+          },
+        ),
+      );
+      expect((await doc().get()).data()!['companyUID'], 'comp_old');
+      db.failTransaction = false;
+      unawaited(
+        engine.startTrackingSession(
+          delegateId: 'del_1',
+          shiftCheckInTime: serverKept,
+        ),
+      );
+      await pumpEventQueue();
+
+      await ShiftTrackingKeeper(
+        delegateId: 'del_1',
+        loadOpenShift: () async => Attendance(
+          id: 'req_1',
+          userId: 'del_1',
+          organizationId: 'org_1',
+          checkInTime: serverKept,
+        ),
+        tracking: const SharedKeptTracking(),
+        locationAllowed: () async => true,
+        checkInQueued: (_) => false,
+        repairTrackingDoc: (open) => source.repairTrackingForOpenShift(
+          delegateId: 'del_1',
+          attendanceId: open.id,
+        ),
+      ).check();
+      await pumpEventQueue();
+
+      final d = (await doc().get()).data()!;
+      expect(d['companyUID'], 'comp_1');
+      expect(d['currentStatus'], 'inside');
+      expect(
+        (d['checkInTime'] as Timestamp).toDate().isAtSameMomentAs(serverKept),
+        isTrue,
+      );
     });
 
     for (final ahead in [true, false]) {

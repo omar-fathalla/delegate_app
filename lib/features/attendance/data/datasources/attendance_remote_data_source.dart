@@ -1528,10 +1528,6 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
           : str('companyUID');
       if (companyId.isEmpty) return null;
       final organizationId = str('organizationId');
-      final place = log['location'];
-      double? coord(String key) => place is Map && place[key] is num
-          ? (place[key] as num).toDouble()
-          : null;
       final written = await _writeTrackingSession(
         delegateId: delegateId,
         checkInTime: checkInTime,
@@ -1544,8 +1540,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
               : str('branchOrganizationUID'),
           branchName: str('branchName'),
         ),
-        lat: coord('latitude'),
-        lng: coord('longitude'),
+        lat: checkInCoord(log, 'latitude'),
+        lng: checkInCoord(log, 'longitude'),
         closedDocBlocks: true,
       );
       return written == _TrackingSessionWrite.skipped ? null : checkInTime;
