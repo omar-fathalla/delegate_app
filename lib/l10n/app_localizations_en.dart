@@ -3352,7 +3352,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceLockNotSent =>
-      'The request did not reach your supervisor. Sign in with your number and password to send it.';
+      'The request did not reach your supervisor. Try again in a little while or call your supervisor.';
 
   @override
   String get deviceLockSubmitting => 'Sending request...';

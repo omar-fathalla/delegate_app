@@ -5925,7 +5925,7 @@ abstract class AppLocalizations {
   /// TAS-736 review: the unbind request could not be filed
   ///
   /// In en, this message translates to:
-  /// **'The request did not reach your supervisor. Sign in with your number and password to send it.'**
+  /// **'The request did not reach your supervisor. Try again in a little while or call your supervisor.'**
   String get deviceLockNotSent;
 
   /// Busy label while the unbind request is being sent

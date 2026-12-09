@@ -3360,7 +3360,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deviceLockNotSent =>
-      'الطلب ماوصلش للمشرف. سجّل الدخول برقمك وكلمة السر علشان يتبعت.';
+      'الطلب ماوصلش للمشرف. حاول تاني بعد شوية أو كلّم المشرف.';
 
   @override
   String get deviceLockSubmitting => 'جاري إرسال الطلب...';

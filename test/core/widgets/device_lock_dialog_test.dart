@@ -262,9 +262,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('تم إرسال الطلب إلى المشرف'), findsNothing);
       expect(
-        find.text(
-          'الطلب ماوصلش للمشرف. سجّل الدخول برقمك وكلمة السر علشان يتبعت.',
-        ),
+        find.text('الطلب ماوصلش للمشرف. حاول تاني بعد شوية أو كلّم المشرف.'),
         findsOneWidget,
       );
       // The dialog stays open.
@@ -278,8 +276,11 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () =>
-                    DeviceLockDialog.show(context, signedOut: true),
+                onPressed: () => DeviceLockDialog.show(
+                  context,
+                  delegate: _delegate(),
+                  signedOut: true,
+                ),
                 child: const Text('open'),
               ),
             ),

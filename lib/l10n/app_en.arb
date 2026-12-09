@@ -2723,7 +2723,7 @@
   "@deviceLockGoToLoginButton": {
     "description": "TAS-736 review: closes the signed-out device dialog to the login form"
   },
-  "deviceLockNotSent": "The request did not reach your supervisor. Sign in with your number and password to send it.",
+  "deviceLockNotSent": "The request did not reach your supervisor. Try again in a little while or call your supervisor.",
   "@deviceLockNotSent": {
     "description": "TAS-736 review: the unbind request could not be filed"
   },

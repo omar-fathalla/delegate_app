@@ -2244,7 +2244,7 @@
   },
   "deviceLockSignInHint": "سجّل الدخول برقمك وكلمة السر من الشاشة الجاية علشان طلب تغيير الجهاز يوصل للمشرف. وبعد ما يوافق، اضغط «حاول مرة أخرى».",
   "deviceLockGoToLoginButton": "تسجيل الدخول",
-  "deviceLockNotSent": "الطلب ماوصلش للمشرف. سجّل الدخول برقمك وكلمة السر علشان يتبعت.",
+  "deviceLockNotSent": "الطلب ماوصلش للمشرف. حاول تاني بعد شوية أو كلّم المشرف.",
   "deviceLockSubmitting": "جاري إرسال الطلب...",
   "@deviceLockSubmitting": {
     "description": "Busy label while the unbind request is being sent"
