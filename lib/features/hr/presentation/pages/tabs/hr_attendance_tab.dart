@@ -11,6 +11,7 @@ import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
@@ -658,8 +659,14 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           companyUID: widget.hrDelegate.companyUID,
           day: _selectedDate,
         );
-      } catch (e) {
+      } catch (e, st) {
+        // Both the day query and the fallback failed: never silent.
         debugPrint('HR: Error loading security audit logs: $e');
+        CrashlyticsService.recordError(
+          e,
+          st,
+          reason: 'TAS-803 security_audit_logs read failed',
+        ).ignore();
       }
 
       // Query approved leave requests for this company to cross-reference approved absences

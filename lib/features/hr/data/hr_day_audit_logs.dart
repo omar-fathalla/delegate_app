@@ -59,7 +59,10 @@ void _reportFallback(Object error, StackTrace stack) {
 }
 
 /// [loadHrDayAuditLogs] with the two reads injected. Both paths go through
-/// [groupHrDayAuditLogs], so the fallback gives exactly the same result.
+/// [groupHrDayAuditLogs], so the day filter is the same. Only a legacy log
+/// with no [Timestamp] `timestamp` is found by the fallback alone; every
+/// writer has set `timestamp: serverTimestamp()` since the collection began
+/// (TAS-803 description), so the day query misses nothing real.
 @visibleForTesting
 Future<Map<String, List<DatedAuditLog>>> loadHrDayAuditLogsWith({
   required DateTime day,
