@@ -286,6 +286,76 @@ void main() {
     expect(engine.isTracking, isFalse);
   });
 
+  test('TAS-773: a synced offline check-in hands its server time to the '
+      'running session, so the server check-out stops it', () async {
+    // The phone's clock at the offline check-in, and the arrival time the
+    // server kept instead (the phone's time was not trusted).
+    final captured = DateTime.utc(2026, 12, 8, 19, 6);
+    final serverKept = captured.add(const Duration(minutes: 30));
+    final geo = _SlowPermissionGeolocator();
+    GeolocatorPlatform.instance = geo;
+    final db = FakeFirebaseFirestore();
+    final doc = db.collection('delegate_tracking').doc('d1');
+    await doc.set({
+      'currentStatus': 'inside',
+      'checkInTime': Timestamp.fromDate(serverKept),
+    });
+    final engine = DelegateTrackingEngine(
+      trackingService: DelegateTrackingService(firestore: db),
+      firestore: db,
+    );
+    unawaited(
+      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: captured),
+    );
+    geo.permission.complete(LocationPermission.whileInUse);
+    await pumpEventQueue();
+
+    // Another delegate's sync changes nothing.
+    engine.adoptShiftCheckInTime(delegateId: 'd2', checkInTime: serverKept);
+    engine.adoptShiftCheckInTime(delegateId: 'd1', checkInTime: serverKept);
+
+    await doc.update({
+      'currentStatus': 'checked_out',
+      'checkOutTime': Timestamp.fromDate(
+        serverKept.add(const Duration(hours: 8)),
+      ),
+    });
+    await pumpEventQueue();
+    expect(engine.isTracking, isFalse);
+  });
+
+  test('TAS-773: without the server time the same check-out is not seen as '
+      'this shift', () async {
+    final captured = DateTime.utc(2026, 12, 8, 19, 6);
+    final serverKept = captured.add(const Duration(minutes: 30));
+    final geo = _SlowPermissionGeolocator();
+    GeolocatorPlatform.instance = geo;
+    final db = FakeFirebaseFirestore();
+    final doc = db.collection('delegate_tracking').doc('d1');
+    await doc.set({
+      'currentStatus': 'inside',
+      'checkInTime': Timestamp.fromDate(serverKept),
+    });
+    final engine = DelegateTrackingEngine(
+      trackingService: DelegateTrackingService(firestore: db),
+      firestore: db,
+    );
+    unawaited(
+      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: captured),
+    );
+    geo.permission.complete(LocationPermission.whileInUse);
+    await pumpEventQueue();
+    await doc.update({
+      'currentStatus': 'checked_out',
+      'checkOutTime': Timestamp.fromDate(
+        serverKept.add(const Duration(hours: 8)),
+      ),
+    });
+    await pumpEventQueue();
+    expect(engine.isTracking, isTrue);
+    engine.stopTrackingSession();
+  });
+
   group('TAS-716: decidePingRequest', () {
     final checkIn = DateTime.utc(2026, 12, 7, 9);
     final request = checkIn.add(const Duration(hours: 2));
