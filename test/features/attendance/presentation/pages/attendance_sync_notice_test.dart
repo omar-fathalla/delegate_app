@@ -54,4 +54,24 @@ void main() {
       AttendanceSyncNotice.none,
     );
   });
+
+  test('TAS-790: a refusal says nothing here (the shell says why)', () {
+    expect(
+      n(SyncStatus.inProgress, SyncStatus.rejected, announce: true),
+      AttendanceSyncNotice.none,
+    );
+  });
+
+  test('TAS-790: pull to refresh still says «تمت المزامنة» after the history '
+      'reload puts initial in between', () {
+    // inProgress -> initial (history reloaded meanwhile) -> success.
+    expect(
+      n(SyncStatus.inProgress, SyncStatus.initial, announce: true),
+      AttendanceSyncNotice.none,
+    );
+    expect(
+      n(SyncStatus.initial, SyncStatus.success, announce: true),
+      AttendanceSyncNotice.done,
+    );
+  });
 }

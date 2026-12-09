@@ -29,7 +29,9 @@ class AttendanceCheckedOut extends AttendanceState {
   List<Object> get props => [attendance];
 }
 
-enum SyncStatus { initial, inProgress, success, failure }
+/// [rejected] (TAS-790): the queue was sent and the server refused a record;
+/// the delegate shell says why, the attendance tab says nothing.
+enum SyncStatus { initial, inProgress, success, failure, rejected }
 
 class AttendanceHistoryLoaded extends AttendanceState {
   final List<Attendance> history;

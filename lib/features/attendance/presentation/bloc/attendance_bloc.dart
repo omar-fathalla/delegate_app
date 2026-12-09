@@ -327,11 +327,18 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
             : null;
         // A record saved offline was refused by the server. TAS-787: the
         // delegate shell says why (OfflineRejections), once, whoever
-        // started the sync; here neither «sent» nor «failed».
+        // started the sync; here neither «sent» nor «failed», unless other
+        // records are still waiting (TAS-790: then it did fail).
         if (failure is OfflineAttendanceRejected) {
           rejected = true;
           if (loaded != null) {
-            emit(loaded.copyWith(syncStatus: SyncStatus.initial));
+            emit(
+              loaded.copyWith(
+                syncStatus: failure.stillQueued
+                    ? SyncStatus.failure
+                    : SyncStatus.rejected,
+              ),
+            );
           }
           return;
         }

@@ -76,7 +76,8 @@ enum AttendanceSyncNotice { none, done, failed }
 /// like loading more history, says nothing again). «تمت المزامنة» only when
 /// the delegate asked for it (pull to refresh) or the network came back: the
 /// quiet sync when the tab opens has nothing to report, and a snackbar now
-/// stays until closed (TAS-593). A failure is always said.
+/// stays until closed (TAS-593). A failure is always said. A refusal
+/// ([SyncStatus.rejected]) is said by the delegate shell, not here.
 @visibleForTesting
 AttendanceSyncNotice attendanceSyncNotice({
   required SyncStatus previous,
@@ -889,8 +890,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               current: state.syncStatus,
               announceSuccess: _announceSync,
             );
+            // TAS-790: a refusal ends the sync too (the shell says why), so
+            // a later quiet sync does not say «تمت المزامنة».
             if (state.syncStatus == SyncStatus.success ||
-                state.syncStatus == SyncStatus.failure) {
+                state.syncStatus == SyncStatus.failure ||
+                state.syncStatus == SyncStatus.rejected) {
               _announceSync = false;
             }
             if (notice == AttendanceSyncNotice.done) {
