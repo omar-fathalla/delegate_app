@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -991,7 +992,31 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Scaffold(
+    // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
+    // Scaffold, so a snackbar that stays until closed floats above it.
+    final Widget? fab = _readOnly
+        ? null
+        : FloatingActionButton.extended(
+            onPressed: () async {
+              final res = await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BlocProvider.value(
+                    value: context.read<PenaltyBloc>(),
+                    child: AdminCreatePenaltyPage(
+                      adminDelegate: widget.adminDelegate,
+                    ),
+                  ),
+                ),
+              );
+              if (res == true) {
+                _loadData();
+              }
+            },
+            icon: const Icon(Icons.add_rounded),
+            label: Text(AppLocalizations.of(context)!.penNewPenalty),
+          );
+    final shellHosted = ShellFabHost.maybeOf(context) != null;
+    final scaffold = Scaffold(
       appBar: widget.showAppBar
           ? AppBar(
               title: Text(
@@ -1028,27 +1053,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               ],
             )
           : null,
-      floatingActionButton: _readOnly
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () async {
-                final res = await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BlocProvider.value(
-                      value: context.read<PenaltyBloc>(),
-                      child: AdminCreatePenaltyPage(
-                        adminDelegate: widget.adminDelegate,
-                      ),
-                    ),
-                  ),
-                );
-                if (res == true) {
-                  _loadData();
-                }
-              },
-              icon: const Icon(Icons.add_rounded),
-              label: Text(AppLocalizations.of(context)!.penNewPenalty),
-            ),
+      floatingActionButton: shellHosted ? null : fab,
       body: Column(
         children: [
           // 1. Top Multi-Branch & Filter Section
@@ -1178,6 +1183,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           ),
         ],
       ),
+    );
+    return ShellFab(
+      fab: shellHosted ? fab : null,
+      child: scaffold,
     );
   }
 

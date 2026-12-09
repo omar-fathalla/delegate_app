@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'package:delegate_app/features/hr/presentation/request_duration.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
@@ -411,7 +412,19 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
         .collection('leave_requests')
         .where('companyUID', isEqualTo: widget.hrDelegate.companyUID);
 
-    return Scaffold(
+    // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
+    // Scaffold, so a snackbar that stays until closed floats above it.
+    // Web uses the toolbar button instead of a FAB (TAS-151).
+    final Widget? fab = web
+        ? null
+        : FloatingActionButton.extended(
+            heroTag: 'hr_leaves_create_fab',
+            onPressed: _showCreateLeaveDialog,
+            icon: const Icon(Icons.add_task_rounded),
+            label: Text(_l10n.hrLeaveRecord),
+          );
+    final shellHosted = ShellFabHost.maybeOf(context) != null;
+    final scaffold = Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: widget.showAppBar
           ? AppBar(
@@ -455,15 +468,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
         ],
       )
           : null,
-      // Web uses the toolbar button instead of a FAB (TAS-151).
-      floatingActionButton: web
-          ? null
-          : FloatingActionButton.extended(
-              heroTag: 'hr_leaves_create_fab',
-              onPressed: _showCreateLeaveDialog,
-              icon: const Icon(Icons.add_task_rounded),
-              label: Text(_l10n.hrLeaveRecord),
-            ),
+      floatingActionButton: shellHosted ? null : fab,
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: query.snapshots(),
         builder: (context, snapshot) {
@@ -840,6 +845,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
           );
         },
       ),
+    );
+    return ShellFab(
+      fab: shellHosted ? fab : null,
+      child: scaffold,
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bloc.dart';
@@ -225,7 +226,28 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
           }
           final filteredDelegates = _filterDelegates(allDelegates, orgsMap);
 
-          return Scaffold(
+          // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
+          // Scaffold, so a snackbar that stays until closed floats above it.
+          final Widget fab = FloatingActionButton.extended(
+            onPressed: () async {
+              final result = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      AddDelegateFormScreen(supervisor: widget.adminDelegate),
+                ),
+              );
+              if (result == true && context.mounted) {
+                AdminDelegatesBloc.clearCache();
+                context.read<AdminDelegatesBloc>().add(
+                  loadCompanyDelegatesFor(widget.adminDelegate),
+                );
+              }
+            },
+            icon: const Icon(Icons.person_add_rounded),
+            label: Text(l10n.addDelegate),
+          );
+          final shellHosted = ShellFabHost.maybeOf(context) != null;
+          final scaffold = Scaffold(
             body: Column(
               children: [
                 if (fetchWarning != null && fetchWarning.isNotEmpty)
@@ -702,24 +724,11 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                 ),
               ],
             ),
-            floatingActionButton: FloatingActionButton.extended(
-              onPressed: () async {
-                final result = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        AddDelegateFormScreen(supervisor: widget.adminDelegate),
-                  ),
-                );
-                if (result == true && context.mounted) {
-                  AdminDelegatesBloc.clearCache();
-                  context.read<AdminDelegatesBloc>().add(
-                    loadCompanyDelegatesFor(widget.adminDelegate),
-                  );
-                }
-              },
-              icon: const Icon(Icons.person_add_rounded),
-              label: Text(l10n.addDelegate),
-            ),
+            floatingActionButton: shellHosted ? null : fab,
+          );
+          return ShellFab(
+            fab: shellHosted ? fab : null,
+            child: scaffold,
           );
         }
         return const SizedBox();
