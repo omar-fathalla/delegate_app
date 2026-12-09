@@ -758,12 +758,15 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
   Future<Either<Failure, void>> _runSync(String uid, _SyncRun run) async {
     final r = await _runPasses(uid, run);
-    r.fold((f) {
-      if (f is OfflineAttendanceRejected) {
-        OfflineRejections.report(uid, f.message);
-      }
-    }, (_) {});
-    return r;
+    final failure = r.fold((f) => f, (_) => null);
+    if (failure is! OfflineAttendanceRejected) return r;
+    OfflineRejections.report(uid, failure.message);
+    // TAS-790: say whether something is still waiting, so the attendance
+    // tab can tell «not sent» apart from «all done, one refused».
+    final stillQueued = offlineQueue.pendingCount(uid) > 0;
+    return Left(
+      OfflineAttendanceRejected(failure.message, stillQueued: stillQueued),
+    );
   }
 
   Future<Either<Failure, void>> _runPasses(String uid, _SyncRun run) async {
@@ -793,9 +796,17 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     }
     final rejected = <String>[];
     final droppedCheckIns = <String>{};
+    // TAS-790: a refusal already took an item off the queue, so it must be
+    // returned even when a later item stops the pass on the network.
+    Either<Failure, void> stop() => rejected.isEmpty
+        ? const Left(NetworkFailure(kOfflineSyncRetryMessage))
+        : Left(
+            OfflineAttendanceRejected(
+              offlineRecordRejectedMessage(rejected.first),
+            ),
+          );
     for (final (i, a) in items.indexed) {
       if (!a.isCheckIn && droppedCheckIns.contains(a.attendanceId)) {
-        await offlineQueue.remove(uid, a.id);
         continue;
       }
       try {
@@ -810,13 +821,23 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         // Refused on purpose: AttendanceServerRefused, or outside the branch
         // (GeofenceOutsideFailure, TAS-397). Other server failures retry.
         if (f is! AttendanceServerRefused && f is! GeofenceOutsideFailure) {
-          return const Left(NetworkFailure(kOfflineSyncRetryMessage));
+          return stop();
         }
         await offlineQueue.remove(uid, a.id);
-        if (a.isCheckIn) droppedCheckIns.add(a.id);
+        if (a.isCheckIn) {
+          droppedCheckIns.add(a.id);
+          // TAS-790: its check-out goes now, not only when this pass reaches
+          // it: if the network stops the pass first, the next pass would
+          // send it for a record that does not exist and refuse it again.
+          for (final o in offlineQueue.pending(uid)) {
+            if (!o.isCheckIn && o.attendanceId == a.id) {
+              await offlineQueue.remove(uid, o.id);
+            }
+          }
+        }
         rejected.add(f.message);
       } catch (_) {
-        return const Left(NetworkFailure(kOfflineSyncRetryMessage));
+        return stop();
       }
     }
     if (rejected.isNotEmpty) {
@@ -861,7 +882,14 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
 /// TAS-363: a record saved offline was refused by the server when sent.
 class OfflineAttendanceRejected extends ServerFailure {
-  const OfflineAttendanceRejected(super.message);
+  const OfflineAttendanceRejected(super.message, {this.stillQueued = false});
+
+  /// TAS-790: other records are still waiting to be sent (the run stopped
+  /// on the network after the refusal).
+  final bool stillQueued;
+
+  @override
+  List<Object> get props => [message, stillQueued];
 }
 
 class _SyncRun {

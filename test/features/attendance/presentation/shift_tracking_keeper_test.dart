@@ -20,6 +20,7 @@ class _FakeTracking implements KeptTracking {
   final starts = <DateTime?>[];
   final restarts = <DateTime?>[];
   int stops = 0;
+  void Function()? onStart;
 
   @override
   bool isStaleAt(DateTime now) => stale;
@@ -30,6 +31,7 @@ class _FakeTracking implements KeptTracking {
     DateTime? shiftCheckInTime,
   }) async {
     starts.add(shiftCheckInTime);
+    onStart?.call();
     session++;
     isTracking = true;
   }
@@ -244,6 +246,8 @@ void main() {
       locationAllowed: () async => allowed,
       liveTrackingEnabled: true,
     );
+    final startedAtLoad = <int>[];
+    tracking.onStart = () => startedAtLoad.add(loads);
     final first = k.check();
     await pumpEventQueue();
     // The resume after the permission dialog, while the first still loads.
@@ -251,10 +255,15 @@ void main() {
     await k.check();
     await k.check();
     expect(loads, 1);
+    // TAS-790: the session moved while the first check loaded, so the
+    // first check stops at its session guard and the start must come
+    // from the check that runs after it.
+    tracking.session++;
     gate.complete();
     await first;
     expect(loads, 2);
     expect(tracking.starts, [checkIn]);
+    expect(startedAtLoad, [2]);
     k.dispose();
   });
 

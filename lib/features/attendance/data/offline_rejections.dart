@@ -14,8 +14,9 @@ class OfflineRejectionNotice {
 /// `syncPendingAttendance` can be started by the shell, the attendance tab,
 /// or a new online check-in/check-out (which drops the result). Whoever
 /// started it, the refusal is put here, and only the delegate shell
-/// (`OfflineQueueSender`) shows it and clears it, so it is shown once and
-/// never lost. It stays here if no shell is open, until the next one opens.
+/// (`OfflineQueueSender`) shows it and clears it, so it is shown once. It is
+/// kept in memory only: if no shell is open it waits until one opens, and
+/// it is lost if the app is closed first (TAS-790).
 class OfflineRejections {
   OfflineRejections._();
 

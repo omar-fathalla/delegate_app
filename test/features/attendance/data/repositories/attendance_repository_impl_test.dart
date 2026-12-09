@@ -1122,6 +1122,103 @@ void main() {
       },
     );
 
+    test(
+      'TAS-790: a refusal then a network stop in the same pass: the refusal '
+      'is kept and the rest is still queued',
+      () async {
+        OfflineRejections.latest.value = null;
+        // Visit A (refused), then visit B (its send hits the network).
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        await checkIn();
+        online = true;
+        var calls = 0;
+        mockRemote.sendOfflineActionStub = (a) async {
+          calls++;
+          if (calls == 1) {
+            throw const AttendanceServerRefused(
+              'إنت برّه نطاق الفرع.',
+              reason: 'outside_branch',
+            );
+          }
+          throw const ServerFailure('unavailable');
+        };
+        final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(
+          result,
+          Left(
+            OfflineAttendanceRejected(
+              offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+              stillQueued: true,
+            ),
+          ),
+        );
+        // A's check-out went with A; B's check-in waits.
+        expect(mockQueue.pendingCount('u1'), 1);
+        expect(mockQueue.pending('u1').single.isCheckIn, isTrue);
+        expect(
+          OfflineRejections.take('u1'),
+          offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+        );
+      },
+    );
+
+    test(
+      'TAS-790: a refused check-in takes its check-out off the queue at once, '
+      'so a later pass never sends it',
+      () async {
+        // A queued check-out of another visit sits before A's check-out, and
+        // the network stops the pass on it.
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        final items = mockQueue.pending('u1');
+        final inA = items.firstWhere((a) => a.isCheckIn);
+        final outA = items.firstWhere((a) => !a.isCheckIn);
+        // Put an unrelated item between A's check-in and its check-out.
+        await mockQueue.remove('u1', outA.id);
+        await checkIn();
+        await mockQueue.add(outA);
+        online = true;
+        final sent = <String>[];
+        var calls = 0;
+        mockRemote.sendOfflineActionStub = (a) async {
+          calls++;
+          sent.add(a.id);
+          if (a.id == inA.id) {
+            throw const AttendanceServerRefused(
+              'إنت برّه نطاق الفرع.',
+              reason: 'outside_branch',
+            );
+          }
+          if (calls == 2) throw const ServerFailure('unavailable');
+        };
+        await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(
+          mockQueue.pending('u1').where((a) => a.id == outA.id),
+          isEmpty,
+        );
+        OfflineRejections.latest.value = null;
+        // Next pass: only the other visit goes, no second refusal.
+        final second = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(second, const Right<Failure, void>(null));
+        expect(sent, isNot(contains(outA.id)));
+        expect(OfflineRejections.latest.value, isNull);
+        expect(mockQueue.pendingCount('u1'), 0);
+      },
+    );
+
     test('signed out / other failures keep the queue', () async {
       await checkIn();
       online = true;

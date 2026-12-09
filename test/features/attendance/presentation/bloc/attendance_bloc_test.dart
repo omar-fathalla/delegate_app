@@ -314,6 +314,36 @@ void main() {
 
   group('SyncRequested', () {
     blocTest<AttendanceBloc, AttendanceState>(
+      'TAS-790: refused while other records still wait: «failed»',
+      build: () {
+        when(() => mockSyncAttendance(any())).thenAnswer(
+          (_) async =>
+              const Left(OfflineAttendanceRejected('اترفض', stillQueued: true)),
+        );
+        when(() => mockGetHistoryPaginated(any())).thenAnswer(
+          (_) async => const Left(ServerFailure('offline')),
+        );
+        return bloc;
+      },
+      seed: () => AttendanceHistoryLoaded(history: tHistory),
+      act: (bloc) async {
+        bloc.add(const SyncRequested(userId: 'u1'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      expect: () => containsAllInOrder([
+        AttendanceHistoryLoaded(
+          history: tHistory,
+          syncStatus: SyncStatus.inProgress,
+        ),
+        AttendanceHistoryLoaded(
+          history: tHistory,
+          syncStatus: SyncStatus.failure,
+        ),
+      ]),
+      errors: () => isEmpty,
+    );
+
+    blocTest<AttendanceBloc, AttendanceState>(
       'TAS-787: an offline record refused by the server: neither «sent» '
       'nor «failed» here (the shell says why), and history reloads',
       build: () {
@@ -337,7 +367,7 @@ void main() {
         ),
         AttendanceHistoryLoaded(
           history: tHistory,
-          syncStatus: SyncStatus.initial,
+          syncStatus: SyncStatus.rejected,
         ),
       ]),
       verify: (bloc) {
