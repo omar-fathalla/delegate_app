@@ -2,7 +2,7 @@
 // company. A daytime check-in in Dubai is still today's attendance when the
 // supervisor opens the map in the evening (the 7 Dec recording). Check-ins
 // between 00:00 and 02:00 Dubai time fall on the day before in Cairo; that
-// edge belongs to TAS-740.
+// edge is TAS-740 (see tas740_company_today_test.dart).
 import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:delegate_app/features/tracking/domain/entities/delegate_tracking_session.dart';
 import 'package:delegate_app/features/tracking/domain/utils/live_tracking_active_filter.dart';

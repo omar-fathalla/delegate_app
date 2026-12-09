@@ -14,6 +14,7 @@ import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
+import 'package:delegate_app/features/hr/data/company_time_zone_cache.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../profile/domain/entities/delegate.dart';
 import '../../data/services/delegate_tracking_service.dart';
@@ -39,6 +40,13 @@ class DelegateTrackingScreen extends StatefulWidget {
   /// Test seam; defaults to the real service.
   final DelegateTrackingService? trackingService;
 
+  /// TAS-740 test seam: each company's zone for «today»; defaults to one
+  /// that reads `company_payroll_configs`.
+  final CompanyTimeZoneCache? companyTimeZones;
+
+  /// Test seam: the clock for «today»; defaults to [DateTime.now].
+  final DateTime Function()? clock;
+
   /// TAS-752: how long an empty cache-only snapshot keeps the spinner before
   /// the «still loading» notice replaces it.
   static const Duration unconfirmedEmptyGrace = Duration(seconds: 8);
@@ -50,6 +58,8 @@ class DelegateTrackingScreen extends StatefulWidget {
     this.showAppBar = true,
     this.hrWebShell = false,
     @visibleForTesting this.trackingService,
+    @visibleForTesting this.companyTimeZones,
+    @visibleForTesting this.clock,
   });
 
   @override
@@ -76,8 +86,16 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
   /// True once this stream generation got a snapshot from the server.
   bool _serverConfirmed = false;
 
-  /// Injectable clock for tests (Cairo "today" filtering).
+  /// Injectable clock for tests («today» filtering in the company's zone).
   DateTime Function() now = DateTime.now;
+
+  /// TAS-740: the zone of each session's company («today» is its day).
+  late final CompanyTimeZoneCache _zones;
+  late final bool _ownsZones;
+
+  void _onZonesRead() {
+    if (mounted) setState(() {});
+  }
 
   /// HR web shell: the shell's header bridge that runs this page's reload.
   HrWebHeaderBridge? _headerBridge;
@@ -89,6 +107,10 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     super.initState();
     _isMapView = widget.initialMapView;
     _trackingService = widget.trackingService ?? DelegateTrackingService();
+    if (widget.clock != null) now = widget.clock!;
+    _ownsZones = widget.companyTimeZones == null;
+    _zones = widget.companyTimeZones ?? CompanyTimeZoneCache();
+    _zones.addListener(_onZonesRead);
     _populateInitialData();
   }
 
@@ -110,6 +132,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     _headerBridge?.releasePageReload(kHrTabTracking, _populateInitialData);
     _unconfirmedEmptyTimer?.cancel();
     _searchController.dispose();
+    _zones.removeListener(_onZonesRead);
+    if (_ownsZones) _zones.dispose();
     super.dispose();
   }
 
@@ -216,6 +240,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       await _trackingService.populateTodayAttendanceToTracking(
         companyId: widget.adminDelegate.companyUID,
         organizationId: widget.adminDelegate.organizationUID,
+        zoneOf: _zones.resolve,
       );
     } catch (e, st) {
       debugPrint('LiveTracking: error populating tracking data: $e\n$st');
@@ -626,10 +651,13 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               avatarUrl: effectivePhoto,
             );
           }).toList();
-          // Only currently checked-in delegates (today, Africa/Cairo).
+          // Only currently checked-in delegates, today in each session's
+          // company zone (TAS-740; Africa/Cairo until the zone is read).
+          _zones.ensure(rawSessions.map((s) => s.companyId));
           final allSessions = LiveTrackingActiveFilter.filterActive(
             enrichedSessions,
             now: now(),
+            zoneOf: _zones.of,
           );
           final filteredSessions = _filterSessions(allSessions);
 
