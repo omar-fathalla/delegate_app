@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:dartz/dartz.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
@@ -14,6 +17,7 @@ import 'package:delegate_app/features/attendance/domain/monthly_attendance_stats
 import 'package:delegate_app/features/attendance/domain/usecases/sync_attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
 import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart';
+import 'package:delegate_app/features/attendance/presentation/tracking_resume.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart'; // Import Delegate
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -61,15 +65,18 @@ class MockAttendanceRepository implements AttendanceRepository {
     required String userId,
     required String organizationId,
   }) async {
-    return Right(
-      Attendance(
-        id: attendanceId,
-        userId: 'user1',
-        organizationId: organizationId,
-        checkInTime: DateTime.now().subtract(const Duration(hours: 1)),
-        checkOutTime: DateTime.now(),
-      ),
+    final closed = Attendance(
+      id: attendanceId,
+      userId: 'user1',
+      organizationId: organizationId,
+      checkInTime: DateTime.now().subtract(const Duration(hours: 1)),
+      checkOutTime: DateTime.now(),
     );
+    // TAS-720: the server's history shows the shift closed after check-out.
+    mockPaginatedItems = [
+      for (final a in mockPaginatedItems) a.id == attendanceId ? closed : a,
+    ];
+    return Right(closed);
   }
 
   List<Attendance> mockPaginatedItems = const [];
@@ -81,6 +88,10 @@ class MockAttendanceRepository implements AttendanceRepository {
   /// When set, the paginated history returns only the newest [pageLimit]
   /// sessions (simulates the first page before any scroll).
   int? pageLimit;
+
+  /// TAS-720: when set, the paginated history waits for it, so the screen
+  /// builds the check-out states before the fresh history arrives.
+  Completer<void>? historyGate;
 
   @override
   Future<Either<Failure, List<Attendance>>> getHistoryForMonth(
@@ -126,6 +137,7 @@ class MockAttendanceRepository implements AttendanceRepository {
     dynamic lastDoc,
   }) async {
     if (historyFailure != null) return Left(historyFailure!);
+    if (historyGate != null) await historyGate!.future;
     final filtered = organizationId.isEmpty
         ? mockPaginatedItems
         : mockPaginatedItems
@@ -176,6 +188,28 @@ class MockAttendanceRepository implements AttendanceRepository {
     String? organizationUID,
   }) async {
     return const Right(null);
+  }
+}
+
+/// TAS-720: counts the screen's starts and stops of live tracking.
+class FakeAttendanceTracking implements AttendanceTracking {
+  FakeAttendanceTracking({this.isTracking = false});
+
+  @override
+  bool isTracking;
+  int startCount = 0;
+  int stopCount = 0;
+
+  @override
+  void start({required String delegateId, DateTime? shiftCheckInTime}) {
+    startCount++;
+    isTracking = true;
+  }
+
+  @override
+  void stop() {
+    stopCount++;
+    isTracking = false;
   }
 }
 
@@ -735,6 +769,118 @@ void main() {
     final before = DateFormat('EEEE، d MMMM yyyy', 'ar')
       ..useNativeDigits = false;
     expect(find.text(before.format(now)), findsWidgets);
+  });
+
+  // TAS-720: the screen itself never restarts live tracking after a check-out
+  // (TAS-710), and a fresh history without an open shift stops it.
+  group('live tracking (TAS-720)', () {
+    Attendance openShift({bool synced = true}) => Attendance(
+      id: 'att-open',
+      userId: '1',
+      organizationId: 'org1',
+      branchName: 'Fake Branch',
+      checkInTime: DateTime.now().subtract(const Duration(hours: 1)),
+      isSynced: synced,
+    );
+
+    Attendance closedShift() => Attendance(
+      id: 'att-closed',
+      userId: '1',
+      organizationId: 'org1',
+      branchName: 'Fake Branch',
+      checkInTime: DateTime.now().subtract(const Duration(hours: 3)),
+      checkOutTime: DateTime.now().subtract(const Duration(hours: 2)),
+    );
+
+    Future<void> pumpScreen(
+      WidgetTester tester,
+      FakeAttendanceTracking tracking, {
+      bool viewOnly = false,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AttendanceScreen(
+            delegate: tDelegate,
+            viewOnly: viewOnly,
+            tracking: tracking,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('check-out never starts the engine again', (tester) async {
+      mockAttendanceRepository.mockPaginatedItems = [openShift()];
+      final tracking = FakeAttendanceTracking();
+      await pumpScreen(tester, tracking);
+      // The open shift resumes tracking once (TAS-672).
+      expect(tracking.startCount, 1);
+      final startsBefore = tracking.startCount;
+
+      // Hold the fresh history, so the screen builds the check-out states
+      // (checked out, loading) with its cached open shift first.
+      final gate = Completer<void>();
+      mockAttendanceRepository.historyGate = gate;
+      final bloc = BlocProvider.of<AttendanceBloc>(
+        tester.element(find.byType(Scaffold).first),
+      );
+      bloc.add(
+        const CheckOutRequested(
+          attendanceId: 'att-open',
+          userId: '1',
+          organizationId: 'org1',
+          lat: 30,
+          long: 31,
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tracking.stopCount, 1);
+      expect(tracking.startCount, startsBefore);
+
+      gate.complete();
+      mockAttendanceRepository.historyGate = null;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(tracking.startCount, startsBefore);
+      expect(tracking.isTracking, isFalse);
+    });
+
+    testWidgets('a fresh history without an open shift stops the engine', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = [closedShift()];
+      final tracking = FakeAttendanceTracking(isTracking: true);
+      await pumpScreen(tester, tracking);
+      expect(tracking.stopCount, 1);
+      expect(tracking.startCount, 0);
+    });
+
+    testWidgets('viewOnly never starts or stops the engine', (tester) async {
+      mockAttendanceRepository.mockPaginatedItems = [closedShift()];
+      final tracking = FakeAttendanceTracking(isTracking: true);
+      await pumpScreen(tester, tracking, viewOnly: true);
+      expect(tracking.stopCount, 0);
+      expect(tracking.startCount, 0);
+
+      mockAttendanceRepository.mockPaginatedItems = [openShift()];
+      final idle = FakeAttendanceTracking();
+      await pumpScreen(tester, idle, viewOnly: true);
+      expect(idle.startCount, 0);
+    });
+
+    testWidgets('an offline check-in still waiting keeps the engine on', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = [openShift(synced: false)];
+      final tracking = FakeAttendanceTracking(isTracking: true);
+      await pumpScreen(tester, tracking);
+      expect(tracking.stopCount, 0);
+    });
   });
 }
 
