@@ -169,6 +169,7 @@ void main() {
         PermissionActionSuccess(
           permission: tPermission,
           message: 'تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.',
+          requested: true,
         ),
       ],
     );

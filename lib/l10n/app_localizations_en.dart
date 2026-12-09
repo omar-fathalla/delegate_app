@@ -9195,4 +9195,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get duCancel => 'Cancel';
+
+  @override
+  String get photoDeptGeneral => 'General';
+
+  @override
+  String get photoDeptCanned => 'Canned food';
+
+  @override
+  String get photoDeptSpices => 'Spices and herbs';
+
+  @override
+  String get photoDeptGroceryFrozen => 'Grocery and frozen';
+
+  @override
+  String get photoDeptSweets => 'Sweets';
+
+  @override
+  String get photoDeptDetergents => 'Detergents';
+
+  @override
+  String get photoDeptBeauty => 'Beauty';
+
+  @override
+  String get photoDeptPaper => 'Paper products';
+
+  @override
+  String get photoDeptComputers => 'Computers and accessories';
+
+  @override
+  String get photoDeptClothingFurnishings => 'Clothing and furnishings';
+
+  @override
+  String get photoDeptHomeAppliances => 'Household tools and appliances';
+
+  @override
+  String get photoReqDepartmentHint =>
+      'Choose the department (photo guidelines)';
+
+  @override
+  String photoReqStartDateToday(String date) {
+    return 'Start date (today): $date';
+  }
+
+  @override
+  String photoReqEndDateAuto(String date) {
+    return 'End date (automatic): $date';
+  }
+
+  @override
+  String photoReqChainBranchesCount(String chain, int count) {
+    return '$chain branches ($count)';
+  }
+
+  @override
+  String photoReqAppliesChainBranches(String chain) {
+    return 'The photo permission will apply automatically to all branches of ($chain) only.';
+  }
+
+  @override
+  String photoReqSubmitChainBranches(String chain) {
+    return 'Submit for approval ($chain branches)';
+  }
+
+  @override
+  String get photoReqBranchesLoadFailed =>
+      'Couldn\'t load the chain\'s branches, so the request can\'t be sent. Try again.';
+
+  @override
+  String get photoReqNoBranches =>
+      'This chain has no branches yet, so a request can\'t be sent.';
+
+  @override
+  String get photoReqSent =>
+      'The photo permission request was sent to the marketing team.';
 }

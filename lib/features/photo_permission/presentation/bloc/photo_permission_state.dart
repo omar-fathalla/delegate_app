@@ -33,13 +33,18 @@ class PermissionActionSuccess extends PhotoPermissionState {
   final PhotoPermission permission;
   final String message;
 
+  /// TAS-758: a new request was sent; screens show their own translated
+  /// text instead of [message].
+  final bool requested;
+
   const PermissionActionSuccess({
     required this.permission,
     required this.message,
+    this.requested = false,
   });
 
   @override
-  List<Object?> get props => [permission, message];
+  List<Object?> get props => [permission, message, requested];
 }
 
 class CapturedPhotosLoaded extends PhotoPermissionState {

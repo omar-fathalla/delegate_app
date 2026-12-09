@@ -8186,5 +8186,113 @@
   "duCancel": "Cancel",
   "@duCancel": {
     "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "photoDeptGeneral": "General",
+  "@photoDeptGeneral": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptCanned": "Canned food",
+  "@photoDeptCanned": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptSpices": "Spices and herbs",
+  "@photoDeptSpices": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptGroceryFrozen": "Grocery and frozen",
+  "@photoDeptGroceryFrozen": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptSweets": "Sweets",
+  "@photoDeptSweets": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptDetergents": "Detergents",
+  "@photoDeptDetergents": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptBeauty": "Beauty",
+  "@photoDeptBeauty": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptPaper": "Paper products",
+  "@photoDeptPaper": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptComputers": "Computers and accessories",
+  "@photoDeptComputers": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptClothingFurnishings": "Clothing and furnishings",
+  "@photoDeptClothingFurnishings": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptHomeAppliances": "Household tools and appliances",
+  "@photoDeptHomeAppliances": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqDepartmentHint": "Choose the department (photo guidelines)",
+  "@photoReqDepartmentHint": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqStartDateToday": "Start date (today): {date}",
+  "@photoReqStartDateToday": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqEndDateAuto": "End date (automatic): {date}",
+  "@photoReqEndDateAuto": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqChainBranchesCount": "{chain} branches ({count})",
+  "@photoReqChainBranchesCount": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photoReqAppliesChainBranches": "The photo permission will apply automatically to all branches of ({chain}) only.",
+  "@photoReqAppliesChainBranches": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqSubmitChainBranches": "Submit for approval ({chain} branches)",
+  "@photoReqSubmitChainBranches": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqBranchesLoadFailed": "Couldn't load the chain's branches, so the request can't be sent. Try again.",
+  "@photoReqBranchesLoadFailed": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqNoBranches": "This chain has no branches yet, so a request can't be sent.",
+  "@photoReqNoBranches": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqSent": "The photo permission request was sent to the marketing team.",
+  "@photoReqSent": {
+    "description": "TAS-758 photo permission request"
   }
 }

@@ -64,13 +64,24 @@ class ChainBranchesLoader {
     return ChainBranches(
       keepMemberChainBranches(mergeOrgBranches(nested, root), {orgId}),
       failed: failures == 2,
+      partial: failures == 1,
     );
   }
 }
 
 class ChainBranches {
-  const ChainBranches(this.branches, {this.failed = false});
+  const ChainBranches(
+    this.branches, {
+    this.failed = false,
+    this.partial = false,
+  });
 
   final List<Branch> branches;
+
+  /// Both reads failed: «could not load», not «no branches».
   final bool failed;
+
+  /// Exactly one of the two reads failed, so [branches] may miss some of
+  /// the chain's branches (TAS-758: do not use it to drop ids).
+  final bool partial;
 }
