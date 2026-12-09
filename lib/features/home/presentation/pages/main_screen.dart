@@ -548,9 +548,7 @@ class _MainScreenState extends State<MainScreen> {
               const SizedBox(width: 12),
               Text(
                 l10n.switchOrganization,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: colorScheme.onSurface,
                 ),
               ),
@@ -598,19 +596,15 @@ class _MainScreenState extends State<MainScreen> {
                     delegate.organizationName.isNotEmpty
                         ? delegate.organizationName
                         : AppLocalizations.of(context)!.unknownOrganization,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: colorScheme.onSurface,
                     ),
                   ),
                   subtitle: subtitleText.isNotEmpty
                       ? Text(
                           subtitleText,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
                         )
                       : null,
                   trailing: isCurrentOrg

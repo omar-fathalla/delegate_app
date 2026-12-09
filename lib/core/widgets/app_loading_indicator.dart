@@ -75,9 +75,9 @@ class AppLoadingIndicator extends StatelessWidget {
         Text(
           label!,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           textAlign: TextAlign.center,
         ),
       ],
@@ -109,7 +109,9 @@ class AppDownloadProgressIndicator extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -125,9 +127,7 @@ class AppDownloadProgressIndicator extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     color: colorScheme.onSurface,
                   ),
                 ),
@@ -135,15 +135,14 @@ class AppDownloadProgressIndicator extends StatelessWidget {
               if (progress != null)
                 Text(
                   '${(progress! * 100).toInt()}%',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: colorScheme.primary,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelLarge?.copyWith(color: colorScheme.primary),
                 ),
               if (onCancel != null)
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 18),
+                  tooltip: MaterialLocalizations.of(context).cancelButtonLabel,
                   onPressed: onCancel,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
@@ -164,8 +163,7 @@ class AppDownloadProgressIndicator extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               subtitle!,
-              style: TextStyle(
-                fontSize: 12,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
             ),

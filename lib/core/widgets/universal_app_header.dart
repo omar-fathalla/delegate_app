@@ -289,6 +289,7 @@ class UniversalAppHeader extends StatelessWidget
       leading: showBackButton
           ? IconButton(
               icon: const BackButtonIcon(),
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: onBackPressed ?? () => Navigator.of(context).pop(),
             )
           : useDrawer
