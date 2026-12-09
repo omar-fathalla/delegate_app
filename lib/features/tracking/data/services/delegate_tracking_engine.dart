@@ -68,6 +68,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   /// session even if the app started it from a stale history.
   DateTime? _shiftCheckInTime;
 
+  @visibleForTesting
+  DateTime? get debugShiftCheckInTime => _shiftCheckInTime;
+
   /// TAS-716: the newest supervisor ping request this session handled, and
   /// the device time it last answered one (see [decidePingRequest]).
   DateTime? _lastPingRequestSeen;
@@ -276,6 +279,13 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     // after its check-in), so the app started from a stale history.
     // Stopping is safe, so a cached snapshot counts too (TAS-708
     // review 1: the listener may get no server snapshot after it).
+    // TAS-778: the doc holds this shift with the server's check-in time
+    // (offline check-in, untrusted clock) while the engine started with the
+    // phone's: take the server's, so both guards below and the points'
+    // other-shift check see one shift.
+    final newer = shift_rules.newerDocCheckIn(data, _shiftCheckInTime);
+    if (newer != null) _shiftCheckInTime = newer;
+
     if (shiftClosedOnServer(data, _shiftCheckInTime)) {
       debugPrint(
         '🛑 [DelegateTrackingEngine] Shift checked out on the server, stopping',

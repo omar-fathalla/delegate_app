@@ -324,8 +324,35 @@ void main() {
     expect(engine.isTracking, isFalse);
   });
 
-  test('TAS-773: without the server time the same check-out is not seen as '
-      'this shift', () async {
+  test('TAS-778: an open doc with a newer server check-in hands the engine '
+      'its time, and tracking goes on', () async {
+    final captured = DateTime.utc(2026, 12, 8, 19, 6);
+    final serverKept = captured.add(const Duration(minutes: 30));
+    final geo = _SlowPermissionGeolocator();
+    GeolocatorPlatform.instance = geo;
+    final db = FakeFirebaseFirestore();
+    await db.collection('delegate_tracking').doc('d1').set({
+      'currentStatus': 'inside',
+      'checkInTime': Timestamp.fromDate(serverKept),
+    });
+    final engine = DelegateTrackingEngine(
+      trackingService: DelegateTrackingService(firestore: db),
+      firestore: db,
+    );
+    unawaited(
+      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: captured),
+    );
+    geo.permission.complete(LocationPermission.whileInUse);
+    await pumpEventQueue();
+    expect(engine.isTracking, isTrue);
+    expect(engine.debugShiftCheckInTime!.isAtSameMomentAs(serverKept), isTrue);
+    engine.stopTrackingSession();
+  });
+
+  // TAS-778: before, the engine never saw this check-out (the doc's newer
+  // check-in counted as another shift). It now takes the doc's time.
+  test('TAS-778: without adopt, a newer doc check-in is taken and its '
+      'check-out stops the engine', () async {
     final captured = DateTime.utc(2026, 12, 8, 19, 6);
     final serverKept = captured.add(const Duration(minutes: 30));
     final geo = _SlowPermissionGeolocator();
@@ -352,8 +379,7 @@ void main() {
       ),
     });
     await pumpEventQueue();
-    expect(engine.isTracking, isTrue);
-    engine.stopTrackingSession();
+    expect(engine.isTracking, isFalse);
   });
 
   group('TAS-716: decidePingRequest', () {

@@ -25,10 +25,13 @@ bool shiftClosedOnServer(
   final checkOut = _asDate(data['checkOutTime']);
   final docCheckIn = _asDate(data['checkInTime']);
   if (checkOut == null || docCheckIn == null) return false;
-  if (docCheckIn.difference(shiftCheckInTime).abs() > sameShiftTolerance) {
-    return false;
-  }
-  return !checkOut.isBefore(shiftCheckInTime);
+  // TAS-778: only an older doc is another shift. A newer one is this shift
+  // with the server's check-in time (offline check-in, untrusted clock), so
+  // its check-out closes it.
+  if (_docOlder(docCheckIn, shiftCheckInTime)) return false;
+  final shiftStart =
+      newerDocCheckIn(data, shiftCheckInTime) ?? shiftCheckInTime;
+  return !checkOut.isBefore(shiftStart);
 }
 
 /// TAS-773: true when the `delegate_tracking` doc holds another shift than
@@ -38,13 +41,36 @@ bool shiftClosedOnServer(
 /// so until then the doc still has the last shift's branch. A point must not
 /// judge the delegate against that branch.
 ///
+/// TAS-778: only a doc **older** than the shift by more than the tolerance
+/// is another shift. A newer doc holds this shift with the server's time
+/// (the engine started with the phone's time) and the engine takes that
+/// time ([newerDocCheckIn]).
+///
 /// An unknown shift time or a doc without `checkInTime` decides nothing.
 bool docOnOtherShift(Map<String, dynamic> data, DateTime? shiftCheckInTime) {
   if (shiftCheckInTime == null) return false;
   final docCheckIn = _asDate(data['checkInTime']);
   if (docCheckIn == null) return false;
-  return docCheckIn.difference(shiftCheckInTime).abs() > sameShiftTolerance;
+  return _docOlder(docCheckIn, shiftCheckInTime);
 }
+
+/// TAS-778: the doc's `checkInTime` when it is newer than [shiftCheckInTime]
+/// by more than [sameShiftTolerance], else null. The engine adopts it before
+/// its guards run.
+DateTime? newerDocCheckIn(
+  Map<String, dynamic> data,
+  DateTime? shiftCheckInTime,
+) {
+  if (shiftCheckInTime == null) return null;
+  final docCheckIn = _asDate(data['checkInTime']);
+  if (docCheckIn == null) return null;
+  return docCheckIn.difference(shiftCheckInTime) > sameShiftTolerance
+      ? docCheckIn
+      : null;
+}
+
+bool _docOlder(DateTime docCheckIn, DateTime shiftCheckInTime) =>
+    shiftCheckInTime.difference(docCheckIn) > sameShiftTolerance;
 
 DateTime? _asDate(Object? raw) => raw is Timestamp
     ? raw.toDate()

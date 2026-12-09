@@ -99,6 +99,32 @@ void main() {
         isFalse,
       );
     });
+    test('TAS-778: a newer doc is this shift, not another', () {
+      // The doc holds the new shift with the server's time, 10 minutes
+      // after the phone's time the engine started with.
+      expect(
+        docOnOtherShift(
+          lastShiftDoc(),
+          lastShift.subtract(const Duration(minutes: 10)),
+        ),
+        isFalse,
+      );
+      expect(
+        newerDocCheckIn(
+          lastShiftDoc(),
+          lastShift.subtract(const Duration(minutes: 10)),
+        )?.isAtSameMomentAs(lastShift),
+        isTrue,
+      );
+      expect(newerDocCheckIn(lastShiftDoc(), newShift), isNull);
+      expect(
+        newerDocCheckIn(
+          lastShiftDoc(),
+          lastShift.subtract(const Duration(minutes: 4)),
+        ),
+        isNull,
+      );
+    });
     test('an unknown shift or a doc without check-in decides nothing', () {
       expect(docOnOtherShift(lastShiftDoc(), null), isFalse);
       expect(docOnOtherShift({'currentStatus': 'outside'}, newShift), isFalse);
@@ -121,6 +147,28 @@ void main() {
     expect(kept, hasLength(1), reason: 'the point is still kept');
     expect(kept.single.containsKey('distanceMeters'), isFalse);
     expect(kept.single.containsKey('isInside'), isFalse);
+  });
+
+  test('TAS-778: a newer checked-out doc closes the shift: no status, no '
+      'alert', () async {
+    await doc().set(lastShiftDoc());
+    // The engine still has the phone's time, 10 minutes before the server's.
+    await point(shift: lastShift.subtract(const Duration(minutes: 10)));
+    expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+    expect(await count('notifications'), 0);
+  });
+
+  test('TAS-778: a newer open doc writes the status of this shift', () async {
+    await doc().set(lastShiftDoc(status: 'outside'));
+    await doc().update({
+      'checkOutTime': FieldValue.delete(),
+      'firstExitedAt': FieldValue.delete(),
+    });
+    await point(shift: lastShift.subtract(const Duration(minutes: 10)));
+    final data = (await doc().get()).data()!;
+    expect(data['currentDistanceMeters'], isNot(400));
+    final kept = await crumbs();
+    expect(kept.single['distanceMeters'], isA<num>());
   });
 
   test('a checked-out doc is not turned back to inside or outside', () async {
