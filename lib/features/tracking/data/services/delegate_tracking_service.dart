@@ -23,6 +23,23 @@ List<TrackingBreadcrumb> latestBreadcrumbsInOrder(
 ) =>
     newestFirst.reversed.toList(growable: false);
 
+/// TAS-752: one Live Tracking snapshot and whether it is a cache-only read
+/// (no server answer yet).
+@immutable
+class TrackingSessionsSnapshot {
+  final List<DelegateTrackingSession> sessions;
+  final bool isFromCache;
+
+  const TrackingSessionsSnapshot({
+    required this.sessions,
+    required this.isFromCache,
+  });
+
+  /// An empty cache read before the server answered says nothing about who
+  /// is present: keep loading instead of drawing an empty map.
+  bool get isUnconfirmedEmpty => isFromCache && sessions.isEmpty;
+}
+
 /// TAS-529: what the staff screen does with a delegate's tracking doc when
 /// it fills sessions for today's check-ins.
 enum TrackingSessionSeed {
@@ -149,33 +166,63 @@ class DelegateTrackingService {
     String? companyId,
     String? organizationId,
   }) {
-    Query<Map<String, dynamic>> query = _trackingCollection;
+    return _scopedTrackingQuery(companyId, organizationId)
+        .snapshots()
+        .map((snapshot) =>
+            _scopedSessions(snapshot, companyId, organizationId));
+  }
 
+  /// TAS-752: same sessions as [streamTrackingSessions], plus whether the
+  /// snapshot came from the local cache only. On a slow network the first
+  /// snapshot can be an empty cache read; the screen must not take it for
+  /// «nobody is present».
+  Stream<TrackingSessionsSnapshot> streamTrackingSessionsWithMetadata({
+    String? companyId,
+    String? organizationId,
+  }) {
+    return _scopedTrackingQuery(companyId, organizationId)
+        .snapshots(includeMetadataChanges: true)
+        .map((snapshot) => TrackingSessionsSnapshot(
+              sessions: _scopedSessions(snapshot, companyId, organizationId),
+              isFromCache: snapshot.metadata.isFromCache,
+            ));
+  }
+
+  Query<Map<String, dynamic>> _scopedTrackingQuery(
+    String? companyId,
+    String? organizationId,
+  ) {
+    Query<Map<String, dynamic>> query = _trackingCollection;
     if (companyId != null && companyId.isNotEmpty) {
       query = query.where('companyUID', isEqualTo: companyId);
     } else if (organizationId != null && organizationId.isNotEmpty) {
       query = query.where('organizationId', isEqualTo: organizationId);
     }
+    return query;
+  }
 
-    return query.snapshots().map((snapshot) {
-      // TAS-48: staff screens show the server verdict when it exists.
-      final sessions = snapshot.docs
-          .map((doc) =>
-              DelegateTrackingSessionModel.fromFirestore(doc).preferServerVerdict())
-          .toList();
-      // Dual-layer company isolation (AGENTS.md): query + in-memory guard.
-      if (companyId != null && companyId.isNotEmpty) {
-        return sessions
-            .where((s) => s.companyId == companyId)
-            .toList(growable: false);
-      }
-      if (organizationId != null && organizationId.isNotEmpty) {
-        return sessions
-            .where((s) => s.organizationId == organizationId)
-            .toList(growable: false);
-      }
-      return sessions;
-    });
+  List<DelegateTrackingSession> _scopedSessions(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+    String? companyId,
+    String? organizationId,
+  ) {
+    // TAS-48: staff screens show the server verdict when it exists.
+    final sessions = snapshot.docs
+        .map((doc) =>
+            DelegateTrackingSessionModel.fromFirestore(doc).preferServerVerdict())
+        .toList();
+    // Dual-layer company isolation (AGENTS.md): query + in-memory guard.
+    if (companyId != null && companyId.isNotEmpty) {
+      return sessions
+          .where((s) => s.companyId == companyId)
+          .toList(growable: false);
+    }
+    if (organizationId != null && organizationId.isNotEmpty) {
+      return sessions
+          .where((s) => s.organizationId == organizationId)
+          .toList(growable: false);
+    }
+    return sessions;
   }
 
   /// 2. تفعيل / إلغاء تتبع المندوب بواسطة المشرف

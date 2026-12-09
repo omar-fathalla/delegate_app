@@ -294,12 +294,14 @@ void main() {
 
     expect(find.byType(TashilConnectedButtonGroup<bool>), findsOneWidget);
     expect(find.byKey(const ValueKey('tracking_hr_web_bar')), findsNothing);
-    expect(find.byKey(const ValueKey('tracking_map_empty')), findsNothing);
+    // TAS-752: the supervisor app shows the empty-map card too, instead of a
+    // blank map on Cairo.
+    expect(find.byKey(const ValueKey('tracking_map_empty')), findsOneWidget);
     final map = tester.widget<TrackingLiveMapView>(
       find.byType(TrackingLiveMapView),
     );
     expect(map.showRefreshControls, isTrue);
-    expect(map.branches, isEmpty);
+    expect(map.branches, isEmpty); // no sessions, so no branch either
     await _drain(tester);
   });
 
