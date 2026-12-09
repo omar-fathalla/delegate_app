@@ -40,7 +40,7 @@ import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity"
 // TAS-486: fail-closed delegate lookups.
 import {DelegateLookupFailedError, delegateLookupPlan, runDelegateLookups} from "./delegate_login_logic";
 // TAS-507: one pending unbind request per (uid, device).
-import {UnbindRequestRef, loginUnbindRequestId, resolveUnbindRequests} from "./delegate_login_logic";
+import {UnbindRequestRef, loginUnbindRequestId, resolveUnbindRequestsInTransaction} from "./delegate_login_logic";
 
 const RATE_LIMIT_COLLECTION = "delegate_login_rate_limits";
 const DEVICE_BINDINGS = "deviceBindings";
@@ -566,11 +566,18 @@ async function enforceDeviceBinding(input: {
       : null;
     const fixedSnap = await tx.get(fixedRequestRef);
     const fixedData = fixedSnap.exists ? fixedSnap.data() || {} : null;
-    const requests = resolveUnbindRequests({
+    // TAS-547: a pending request that is not the fixed doc (old random id or
+    // an old build's device id) is read again here before it is updated.
+    const requests = await resolveUnbindRequestsInTransaction({
       queried,
       fixed: fixedData ? unbindRequestRef(fixedSnap.id, fixedData) : null,
+      fixedId: fixedRequestRef.id,
       deviceId: input.deviceId,
       legacyDeviceId: input.legacyDeviceId,
+      readRequest: async (id) => {
+        const requestSnap = await tx.get(db.collection(UNBIND_REQUESTS).doc(id));
+        return requestSnap.exists ? unbindRequestRef(requestSnap.id, requestSnap.data() || {}) : null;
+      },
     });
     const approved = requests.approved;
     const pending = requests.pending;
@@ -614,6 +621,9 @@ async function enforceDeviceBinding(input: {
         boundDeviceId: decision.boundDeviceId,
       });
       if (requests.write === "update") {
+        // TAS-547: the request may be the delegate's own (submitUnbindRequest
+        // in the app) with their own reason: keep it.
+        delete payload.reason;
         tx.set(requestRef, payload, { merge: true });
       } else {
         tx.create(requestRef, { ...payload, createdAt: admin.firestore.FieldValue.serverTimestamp() });
