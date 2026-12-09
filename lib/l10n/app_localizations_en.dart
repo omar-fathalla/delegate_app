@@ -682,6 +682,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get absentToday => 'Absent Today';
 
   @override
+  String get onLeaveToday => 'On Leave';
+
+  @override
   String get addTask => 'Add Task';
 
   @override

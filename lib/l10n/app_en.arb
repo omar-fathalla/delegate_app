@@ -908,6 +908,10 @@
     "description": "Checked in today card title"
   },
   "absentToday": "Absent Today",
+  "onLeaveToday": "On Leave",
+  "@onLeaveToday": {
+    "description": "TAS-739: delegates on an approved full-day leave today (not absent)"
+  },
   "addTask": "Add Task",
   "@addTask": {
     "description": "Button text to add a new task"

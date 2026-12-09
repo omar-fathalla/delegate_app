@@ -8,6 +8,7 @@ import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/features/admin/data/models/admin_user_model.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
+import 'package:delegate_app/features/admin/domain/on_leave_today.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_identity.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -35,7 +36,18 @@ abstract class AdminRemoteDataSource {
     String preferOrganizationUID = '',
   });
   String? get lastDelegatesWarning;
-  Future<int> getTodayCheckedInCount(String organizationId, String companyId);
+  /// Unique delegates with a check-in today (TAS-739: ids, not a count, so
+  /// a delegate on leave who checked in anyway is not counted twice).
+  Future<Set<String>> getTodayCheckedInDelegateIds(
+    String organizationId,
+    String companyId,
+  );
+
+  /// TAS-739: delegates with an approved full-day leave covering today.
+  Future<Set<String>> getTodayOnLeaveDelegateIds(
+    String organizationId,
+    String companyId,
+  );
   Future<int> getTotalCompaniesCount(String organizationId);
 }
 
@@ -612,7 +624,18 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<int> getTodayCheckedInCount(
+  Future<Set<String>> getTodayOnLeaveDelegateIds(
+    String organizationId,
+    String companyId,
+  ) =>
+      loadTodayOnLeaveDelegateIds(
+        firestore,
+        organizationUID: organizationId,
+        companyUID: companyId,
+      );
+
+  @override
+  Future<Set<String>> getTodayCheckedInDelegateIds(
     String organizationId,
     String companyId,
   ) async {
@@ -666,12 +689,11 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
           uniqueDelegateIds.add(delegateId);
         }
       }
-      return uniqueDelegateIds.length;
-    } on FirebaseException catch (e) {
-      if (e.code == 'failed-precondition') return 0;
-      return 0;
+      return uniqueDelegateIds;
+    } on FirebaseException catch (_) {
+      return <String>{};
     } catch (_) {
-      return 0;
+      return <String>{};
     }
   }
 
@@ -714,4 +736,39 @@ bool preferDelegateCopy({
   bool live(Delegate d) =>
       d.status == DelegateStatus.active || d.status == DelegateStatus.approved;
   return !live(current) && live(candidate);
+}
+
+/// TAS-739: delegates with an approved full-day leave covering [now]'s day,
+/// in the dashboard's scope. Shared by the «Today's Overview» card and the
+/// attendance sheet behind it so both count the same people.
+///
+/// Scope follows the rules for `leave_requests` reads: a chain (with or
+/// without a company) for org-scoped staff, a company for company-scoped
+/// staff. With neither (super admin, all chains) nothing is read: that view
+/// shows no absent count. Any read error gives an empty set, so the count
+/// falls back to the old one instead of failing the card.
+Future<Set<String>> loadTodayOnLeaveDelegateIds(
+  FirebaseFirestore firestore, {
+  required String organizationUID,
+  required String companyUID,
+  DateTime? now,
+}) async {
+  if (organizationUID.isEmpty && companyUID.isEmpty) return <String>{};
+  try {
+    Query<Map<String, dynamic>> query = firestore.collection('leave_requests');
+    if (organizationUID.isNotEmpty) {
+      query = query.where('organizationUID', isEqualTo: organizationUID);
+    }
+    if (companyUID.isNotEmpty) {
+      query = query.where('companyUID', isEqualTo: companyUID);
+    }
+    final snap = await query.where('status', isEqualTo: 'approved').get();
+    return delegatesOnFullDayLeave(
+      snap.docs.map((d) => d.data()),
+      now ?? DateTime.now(),
+    );
+  } catch (e) {
+    developer.log('TAS-739: leave_requests read failed: $e');
+    return <String>{};
+  }
 }

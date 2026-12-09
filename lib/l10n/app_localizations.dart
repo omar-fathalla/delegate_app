@@ -1340,6 +1340,12 @@ abstract class AppLocalizations {
   /// **'Absent Today'**
   String get absentToday;
 
+  /// TAS-739: delegates on an approved full-day leave today (not absent)
+  ///
+  /// In en, this message translates to:
+  /// **'On Leave'**
+  String get onLeaveToday;
+
   /// Button text to add a new task
   ///
   /// In en, this message translates to:
