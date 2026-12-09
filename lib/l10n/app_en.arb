@@ -7225,6 +7225,14 @@
   "@editDlgSaveFailed": {
     "description": "TAS-754 supervisor Delegates tab"
   },
+  "editDlgTextSavedImagesFailed": "Name and mobile number saved, but the photos couldn't be uploaded. Try uploading them again.",
+  "@editDlgTextSavedImagesFailed": {
+    "description": "TAS-754 supervisor Delegates tab: text fields saved, photo upload failed"
+  },
+  "editDlgImageUnreadable": "Couldn't read the photo.",
+  "@editDlgImageUnreadable": {
+    "description": "TAS-754 supervisor Delegates tab: picked photo is empty"
+  },
   "editDlgIdRequestSent": "ID number change request sent to top management.",
   "@editDlgIdRequestSent": {
     "description": "TAS-754 supervisor Delegates tab"
