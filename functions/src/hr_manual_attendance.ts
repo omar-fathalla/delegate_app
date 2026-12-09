@@ -7,7 +7,7 @@
  * count the day absent. Checks (hr_manual_attendance_logic.ts): the caller's
  * role, company and organization from its users doc, the delegate's current
  * membership in that company (not removed / archived), no future time,
- * check-out after check-in on the same Cairo day, a reason, and no clash with
+ * check-out after check-in on the same day in the company's zone (TAS-786), a reason, and no clash with
  * the delegate's records in the company under any of its ids (same Cairo day,
  * overlap with a session span, open session). Writes the check-in, the
  * check-out and an attendance_adjustment_logs record (type manual_entry) in
@@ -31,6 +31,7 @@ import {
   parseManual,
   toExistingRecord,
 } from "./hr_manual_attendance_logic";
+import {zoneFor} from "./company_zone_logic";
 import {canonicalStaffRole} from "./staff_claims_sync_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -66,10 +67,16 @@ export const hrAddManualAttendance = functions
     }
     const uid = context.auth.uid;
     const nowMs = Date.now();
-    const input = parseManual(data, nowMs);
+    const db = admin.firestore();
+    // TAS-786: the day and the times are the company's wall clock (Dubai for
+    // an AED company), same rule as the app's CompanyClock.zoneFor.
+    const rawCompany = (data && typeof data === "object") ? (data as {companyId?: unknown}).companyId : null;
+    const companyKey = typeof rawCompany === "string" ? rawCompany.trim() : "";
+    const zone = companyKey && !companyKey.includes("/") ?
+      zoneFor((await db.collection("company_payroll_configs").doc(companyKey).get()).data()) : zoneFor(null);
+    const input = parseManual(data, nowMs, zone);
     if (isManualRefusal(input)) fail(input);
 
-    const db = admin.firestore();
     const callerSnap = await db.collection("users").doc(uid).get();
     const caller = callerSnap.data() || {};
     if (!mayAddManual(canonicalStaffRole(caller.role), caller, input.organizationId, input.companyId)) {
@@ -125,7 +132,7 @@ export const hrAddManualAttendance = functions
         const seen = new Map<string, FirebaseFirestore.DocumentData>();
         for (const d of [...byDelegate.docs, ...byUser.docs]) seen.set(d.id, d.data());
         const records = [...seen].map(([id, data]) => toExistingRecord(id, data, toMs));
-        const conflict = manualConflict(records, input.inMs, input.outMs);
+        const conflict = manualConflict(records, input.inMs, input.outMs, input.zone);
         if (conflict) fail(conflictRefusal(conflict));
         const docs = buildManualDocs(input, {checkInId: inRef.id, checkOutId: outRef.id, auditId: auditRef.id},
           {uid, name: byName, role: String(caller.role || "HR")}, delegateInfo,
