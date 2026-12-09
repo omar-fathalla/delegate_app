@@ -8,6 +8,8 @@
 /// geofence breach only counts inside the attendance window.
 library;
 
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
+
 /// What a `security_audit_logs` entry means for the attendance tab.
 enum AuditLogKind {
   /// A spoofed location: `fake_gps` attempt, `isMocked`, or tracking's
@@ -48,6 +50,36 @@ class DatedAuditLog {
   const DatedAuditLog(this.data, this.at);
   final Map<String, dynamic> data;
   final DateTime? at;
+}
+
+/// One attendance session of the day (TAS-808). [end] is null while the
+/// session is open, was closed by the auto-close rule or is forgotten: the
+/// window then stays open.
+class ShiftWindow {
+  const ShiftWindow(this.start, this.end);
+  final DateTime start;
+  final DateTime? end;
+
+  bool contains(DateTime t) =>
+      !t.isBefore(start) && (end == null || !t.isAfter(end!));
+}
+
+/// The day's [ShiftWindow]s from its `attendance_logs` (TAS-808). Each
+/// session uses its own flags. A session with no real check-out (open,
+/// auto-closed or forgotten) runs until the next check-in, or stays open
+/// when it is the last one, so it never covers a later session that the
+/// delegate closed for real.
+List<ShiftWindow> shiftWindowsFromLogs(Iterable<Map<String, dynamic>> logs) {
+  final sessions = pairAttendanceSessions(logs);
+  return [
+    for (var i = 0; i < sessions.length; i++)
+      ShiftWindow(
+        sessions[i].checkInTime,
+        (sessions[i].flagged || sessions[i].checkOutTime == null)
+            ? (i + 1 < sessions.length ? sessions[i + 1].checkInTime : null)
+            : sessions[i].checkOutTime,
+      ),
+  ];
 }
 
 /// Why the day got its score; the tab maps it to an l10n string.
@@ -96,12 +128,12 @@ class AttendanceIntegrity {
   final Map<String, dynamic>? evidenceLog;
 }
 
-/// [checkIn] is the day's first check-in. [realCheckOut] is the last check-out
-/// the delegate actually made (null when the session is running, forgotten
-/// or closed by the 11.5 h rule), so a breach after it does not count.
+/// [checkIn] is the day's first check-in. [shifts] are the day's sessions
+/// (TAS-808): a geofence breach counts only inside one of them, so a breach
+/// after the check-out or in the break between two sessions does not.
 AttendanceIntegrity evaluateAttendanceIntegrity({
   required DateTime? checkIn,
-  required DateTime? realCheckOut,
+  required List<ShiftWindow> shifts,
   required List<DatedAuditLog> auditLogs,
   bool isMockLocation = false,
   bool isVpnUsed = false,
@@ -120,11 +152,7 @@ AttendanceIntegrity evaluateAttendanceIntegrity({
         deviceLog ??= log.data;
       case AuditLogKind.geofenceBreach:
         final at = log.at;
-        final inWindow =
-            checkIn != null &&
-            at != null &&
-            !at.isBefore(checkIn) &&
-            (realCheckOut == null || !at.isAfter(realCheckOut));
+        final inWindow = at != null && shifts.any((w) => w.contains(at));
         if (inWindow) breachLog ??= log.data;
       case AuditLogKind.other:
         break;

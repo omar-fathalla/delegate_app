@@ -1007,7 +1007,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         // spoofed location is «Fake GPS»; other audit kinds are warnings).
         final integrity = evaluateAttendanceIntegrity(
           checkIn: checkIn,
-          realCheckOut: (isAutoCheckOut || isMissingCheckOut) ? null : checkOut,
+          // TAS-808: one window per session; a session with no real
+          // check-out runs until the next check-in.
+          shifts: shiftWindowsFromLogs(logs),
           auditLogs: auditLogs,
           isMockLocation: isMockLocation,
           isVpnUsed: isVpnUsed,
