@@ -9,6 +9,9 @@ import 'package:geolocator/geolocator.dart';
 /// TAS-708: what the keeper needs from the tracking engine.
 abstract interface class KeptTracking {
   bool get isTracking;
+
+  /// Changes with every start and stop of the engine.
+  int get session;
   bool isStaleAt(DateTime now);
   Future<void> start({required String delegateId, DateTime? shiftCheckInTime});
   Future<void> restart({required String delegateId, DateTime? shiftCheckInTime});
@@ -21,6 +24,9 @@ class SharedKeptTracking implements KeptTracking {
 
   @override
   bool get isTracking => DelegateTrackingEngine.sharedIsTracking;
+
+  @override
+  int get session => DelegateTrackingEngine.sharedSession;
 
   @override
   bool isStaleAt(DateTime now) => DelegateTrackingEngine.sharedIsStaleAt(now);
@@ -138,6 +144,10 @@ class ShiftTrackingKeeper with WidgetsBindingObserver {
     if (!liveTrackingEnabled || _checking || _disposed) return;
     _checking = true;
     try {
+      // TAS-708 review 1: a check-in or check-out while the history loads
+      // starts or stops the engine; the loaded history is then stale, so
+      // nothing changes and the next resume checks again.
+      final session = tracking.session;
       final Attendance? open;
       try {
         open = await loadOpenShift();
@@ -145,7 +155,7 @@ class ShiftTrackingKeeper with WidgetsBindingObserver {
         debugPrint('⚠️ [ShiftTrackingKeeper] Open shift not loaded: $e');
         return;
       }
-      if (_disposed) return;
+      if (_disposed || tracking.session != session) return;
       if (open == null) {
         if (tracking.isTracking) tracking.stop();
         return;
@@ -153,9 +163,11 @@ class ShiftTrackingKeeper with WidgetsBindingObserver {
       final checkIn = open.checkInTime;
       if (!tracking.isTracking) {
         if (!await locationAllowed() || _disposed) return;
+        if (tracking.session != session) return;
         await tracking.start(delegateId: delegateId, shiftCheckInTime: checkIn);
       } else if (tracking.isStaleAt(clock())) {
         if (!await locationAllowed() || _disposed) return;
+        if (tracking.session != session) return;
         await tracking.restart(
           delegateId: delegateId,
           shiftCheckInTime: checkIn,

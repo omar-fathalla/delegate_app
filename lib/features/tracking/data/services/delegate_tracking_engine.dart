@@ -106,6 +106,10 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   /// it needs Firebase). An engine never created is not tracking.
   static bool get sharedIsTracking => _created?.isTracking ?? false;
 
+  /// TAS-708 review 1: bumped by every start and stop, so a caller can tell
+  /// the engine changed while it waited.
+  static int get sharedSession => _created?._session ?? 0;
+
   /// TAS-708: [isStaleAt] without creating the engine.
   static bool sharedIsStaleAt(DateTime now) =>
       _created?.isStaleAt(now) ?? false;
@@ -229,6 +233,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
           .doc(delegateId)
           .snapshots()
           .listen((snap) {
+        // TAS-707 review 1: a cached snapshot before the start read the
+        // switch may hold an old «on»; the server's answer decides.
+        if (snap.metadata.isFromCache && !_remoteConfigSeen) return;
         if (!snap.exists) return;
         final data = snap.data();
         if (data == null) return;
@@ -479,6 +486,14 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
       _streamEnded = false;
     } catch (e) {
       debugPrint('⚠️ [DelegateTrackingEngine] Failed to start background stream: $e');
+      // TAS-707 review 2: Android refused the service (the app went to the
+      // background meanwhile): try again when the app comes back.
+      if (session == _session &&
+          generation == _streamGeneration &&
+          _isTracking &&
+          _remoteTrackingEnabled) {
+        _streamWaitsForResume = true;
+      }
     }
   }
 

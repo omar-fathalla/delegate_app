@@ -125,7 +125,8 @@ async function main() {
   const lists = {restore: [], keep: [], manual: []};
   for (const d of paused.docs) {
     const r = classify(d.data(), d.id, audits);
-    lists[r.list].push({id: d.id, status: d.data().currentStatus ?? "-", why: r.why});
+    lists[r.list].push({id: d.id, status: d.data().currentStatus ?? "-", why: r.why,
+      trackingUpdatedAt: d.data().trackingUpdatedAt ?? null});
   }
   console.log(`project ${project}, ${apply ? "APPLY" : "dry run"}: ${paused.size} paused docs`);
   for (const name of ["restore", "keep", "manual"]) {
@@ -136,8 +137,21 @@ async function main() {
 
   for (const x of lists.restore) {
     const ref = db.collection("delegate_tracking").doc(x.id);
-    const before = (await ref.get()).get("verifiedAt");
-    await ref.update({isTrackingEnabled: true});
+    const snap = await ref.get();
+    const before = snap.get("verifiedAt");
+    // TAS-707 review 3: only if nothing changed since the list was read
+    // (a supervisor pausing meanwhile wins), and it is still off.
+    if (snap.get("isTrackingEnabled") !== false ||
+        ms(snap.get("trackingUpdatedAt")) !== ms(x.trackingUpdatedAt)) {
+      console.log(`  skipped ${x.id}: changed since the list was read`);
+      continue;
+    }
+    try {
+      await ref.update({isTrackingEnabled: true}, {lastUpdateTime: snap.updateTime});
+    } catch (e) {
+      console.log(`  skipped ${x.id}: changed while writing`);
+      continue;
+    }
     await db.collection("security_audit_logs").add({
       type: "tas707_restore",
       action: "restore_tracking_switch",

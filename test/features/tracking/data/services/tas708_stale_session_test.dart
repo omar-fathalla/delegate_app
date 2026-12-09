@@ -11,6 +11,7 @@ import 'package:geolocator/geolocator.dart';
 class _FakeGeolocator extends GeolocatorPlatform {
   LocationPermission permission = LocationPermission.whileInUse;
   int streams = 0;
+  bool refuseStream = false;
   StreamController<Position>? last;
 
   @override
@@ -21,6 +22,7 @@ class _FakeGeolocator extends GeolocatorPlatform {
 
   @override
   Stream<Position> getPositionStream({LocationSettings? locationSettings}) {
+    if (refuseStream) throw StateError('ForegroundServiceStartNotAllowed');
     streams++;
     last = StreamController<Position>();
     return last!.stream;
@@ -138,6 +140,22 @@ void main() {
     });
     await pumpEventQueue();
     expect(e.isTracking, isFalse);
+  });
+
+  test('TAS-707 review 2: Android refuses the service: tracking waits for '
+      'the app to come back, then starts', () async {
+    geo.refuseStream = true;
+    final e = await started();
+    expect(geo.streams, 0);
+    expect(e.streamWaitsForResume, isTrue);
+    expect(e.isStaleAt(now.add(const Duration(hours: 1))), isFalse);
+    geo.refuseStream = false;
+    e.debugAppLifecycleState = AppLifecycleState.resumed;
+    e.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    expect(geo.streams, 1);
+    expect(e.streamWaitsForResume, isFalse);
+    e.stopTrackingSession();
   });
 
   test('location denied: the session ends, so a later resume tries again',

@@ -12,6 +12,8 @@ import 'package:mocktail/mocktail.dart';
 class _FakeTracking implements KeptTracking {
   @override
   bool isTracking = false;
+  @override
+  int session = 0;
   bool stale = false;
   final starts = <DateTime?>[];
   final restarts = <DateTime?>[];
@@ -23,18 +25,21 @@ class _FakeTracking implements KeptTracking {
   @override
   Future<void> start({required String delegateId, DateTime? shiftCheckInTime}) async {
     starts.add(shiftCheckInTime);
+    session++;
     isTracking = true;
   }
 
   @override
   Future<void> restart({required String delegateId, DateTime? shiftCheckInTime}) async {
     restarts.add(shiftCheckInTime);
+    session += 2;
     stale = false;
   }
 
   @override
   void stop() {
     stops++;
+    session++;
     isTracking = false;
   }
 }
@@ -156,6 +161,38 @@ void main() {
     });
     await k.check();
     expect(tracking.starts, isEmpty);
+  });
+
+  group('review 1: the engine changed while the history loaded', () {
+    test('a check-in starts a session during the load: no stop', () async {
+      await keeper(() async {
+        // The data source starts tracking for the new check-in.
+        await tracking.start(delegateId: 'd1', shiftCheckInTime: checkIn);
+        return null; // history read before the check-in was written
+      }).check();
+      expect(tracking.stops, 0);
+      expect(tracking.isTracking, isTrue);
+    });
+
+    test('a check-out stops the session during the load: no start', () async {
+      tracking.isTracking = true;
+      await keeper(() async {
+        tracking.stop();
+        return open; // history read before the check-out
+      }).check();
+      expect(tracking.starts, isEmpty);
+    });
+
+    test('a restart elsewhere during the load: no second restart', () async {
+      tracking
+        ..isTracking = true
+        ..stale = true;
+      await keeper(() async {
+        tracking.session++;
+        return open;
+      }).check();
+      expect(tracking.restarts, isEmpty);
+    });
   });
 
   group('openShiftFrom', () {
