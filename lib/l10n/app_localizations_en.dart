@@ -1939,6 +1939,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t get your location. Turn on GPS.';
 
   @override
+  String get attLocationUnknown => 'Couldn\'t get your location.';
+
+  @override
   String attInsideBranchWithDistance(Object branch, Object meters) {
     return 'You are within range of $branch ($meters m)';
   }

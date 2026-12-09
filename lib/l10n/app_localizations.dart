@@ -3518,6 +3518,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t get your location. Turn on GPS.'**
   String get attLocationUnavailable;
 
+  /// No description provided for @attLocationUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get your location.'**
+  String get attLocationUnknown;
+
   /// No description provided for @attInsideBranchWithDistance.
   ///
   /// In en, this message translates to:
