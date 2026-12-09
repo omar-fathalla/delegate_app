@@ -561,7 +561,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Advance 2s for SyncRequested + 1s for post-sync HistoryRequested
+      // Advance 2s for SyncRequested; the bloc then reads the history again
+      // itself (TAS-628)
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 2));

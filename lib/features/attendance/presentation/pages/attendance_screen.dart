@@ -72,24 +72,52 @@ import 'package:delegate_app/features/attendance/domain/session_duration_label.d
 /// What the attendance tab says after a sync (TAS-619).
 enum AttendanceSyncNotice { none, done, failed }
 
-/// Only on a change of [current] (a later emit that keeps the same status,
-/// like loading more history, says nothing again). «تمت المزامنة» only when
-/// the delegate asked for it (pull to refresh) or the network came back: the
-/// quiet sync when the tab opens has nothing to report, and a snackbar now
-/// stays until closed (TAS-593). A failure is always said. A refusal
-/// ([SyncStatus.rejected]) is said by the delegate shell, not here.
+/// Each sync result once ([AttendanceSyncResult.id] newer than
+/// [lastSeenId]), whatever emits came in between (TAS-628). «تمت المزامنة»
+/// only when the request asked for it ([AttendanceSyncResult.announce]: pull
+/// to refresh or the network came back): the quiet sync when the tab opens
+/// has nothing to report, and a snackbar now stays until closed (TAS-593).
+/// A failure is always said. A refusal ([SyncStatus.rejected]) is said by
+/// the delegate shell, not here.
 @visibleForTesting
 AttendanceSyncNotice attendanceSyncNotice({
-  required SyncStatus previous,
-  required SyncStatus current,
-  required bool announceSuccess,
+  required int lastSeenId,
+  required AttendanceSyncResult? sync,
 }) {
-  if (current == previous) return AttendanceSyncNotice.none;
-  if (current == SyncStatus.failure) return AttendanceSyncNotice.failed;
-  if (current == SyncStatus.success && announceSuccess) {
+  if (sync == null || sync.id <= lastSeenId) return AttendanceSyncNotice.none;
+  if (sync.status == SyncStatus.failure) return AttendanceSyncNotice.failed;
+  if (sync.status == SyncStatus.success && sync.announce) {
     return AttendanceSyncNotice.done;
   }
   return AttendanceSyncNotice.none;
+}
+
+/// TAS-628: what pull to refresh asks the bloc. The delegate's own tab: one
+/// sync that says its result and reads the history afterwards (no second
+/// history read racing it). A supervisor viewing a delegate ([viewOnly]) has
+/// nothing to send: the history only, and no «تمت المزامنة».
+@visibleForTesting
+AttendanceEvent attendanceRefreshEvent({
+  required String userId,
+  required bool viewOnly,
+  String? nationalityID,
+  String? phoneNumber,
+}) {
+  if (viewOnly) {
+    return HistoryRequested(
+      userId: userId,
+      organizationId: '', // Cross-org query for unified monthly attendance
+      nationalityID: nationalityID,
+      phoneNumber: phoneNumber,
+    );
+  }
+  return SyncRequested(
+    userId: userId,
+    reloadHistory: true,
+    announce: true,
+    nationalityID: nationalityID,
+    phoneNumber: phoneNumber,
+  );
 }
 
 /// TAS-794: the zone card line when the position could not be read, by
@@ -169,9 +197,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (mounted) setState(() {});
   }
 
-  SyncRequested _syncRequest({bool reloadHistory = false}) => SyncRequested(
+  SyncRequested _syncRequest({
+    bool reloadHistory = false,
+    bool announce = false,
+  }) => SyncRequested(
     userId: widget.viewOnly ? '' : widget.delegate.uid,
     reloadHistory: reloadHistory,
+    announce: announce,
     nationalityID: widget.delegate.nationalityID,
     phoneNumber: widget.delegate.phoneNumber,
   );
@@ -181,16 +213,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   List<Attendance> _rawHistory = [];
 
-  /// TAS-619: the last sync status seen, and whether the next success
-  /// should be said (the delegate pulled to refresh, or the network came
-  /// back).
-  SyncStatus _lastSyncStatus = SyncStatus.initial;
-  bool _announceSync = false;
-
-  SyncRequested _announcedSyncRequest({bool reloadHistory = false}) {
-    _announceSync = true;
-    return _syncRequest(reloadHistory: reloadHistory);
-  }
+  /// TAS-619 / TAS-628: the id of the last sync result already said. What
+  /// to say comes from the bloc state (`lastSync`), not from a flag here.
+  int _lastSeenSyncId = 0;
   List<Attendance> _filteredHistory = [];
   Map<String, List<Attendance>> _groupedByDay = {};
   List<String> _dayKeys = [];
@@ -533,6 +558,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
     _loadApprovedLeaves();
     _attendanceBloc = sl<AttendanceBloc>();
+    // TAS-628: a result the bloc already holds is old news for this screen.
+    final blocState = _attendanceBloc.state;
+    if (blocState is AttendanceHistoryLoaded) {
+      _lastSeenSyncId = blocState.lastSync?.id ?? 0;
+    }
     _attendanceBloc.add(
       HistoryRequested(
         userId: widget.delegate.uid,
@@ -557,7 +587,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         setState(() => _isOffline = offline);
         // TAS-363: network back: send what was saved on the phone.
         if (!offline && !widget.viewOnly && !_attendanceBloc.isClosed) {
-          _attendanceBloc.add(_announcedSyncRequest(reloadHistory: true));
+          _attendanceBloc.add(
+            _syncRequest(reloadHistory: true, announce: true),
+          );
         }
       }
     });
@@ -912,19 +944,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 ),
               );
             }
-            final previousSync = _lastSyncStatus;
-            _lastSyncStatus = state.syncStatus;
+            final sync = state.lastSync;
             final notice = attendanceSyncNotice(
-              previous: previousSync,
-              current: state.syncStatus,
-              announceSuccess: _announceSync,
+              lastSeenId: _lastSeenSyncId,
+              sync: sync,
             );
-            // TAS-790: a refusal ends the sync too (the shell says why), so
-            // a later quiet sync does not say «تمت المزامنة».
-            if (state.syncStatus == SyncStatus.success ||
-                state.syncStatus == SyncStatus.failure ||
-                state.syncStatus == SyncStatus.rejected) {
-              _announceSync = false;
+            if (sync != null && sync.id > _lastSeenSyncId) {
+              _lastSeenSyncId = sync.id;
             }
             if (notice == AttendanceSyncNotice.done) {
               AppSnackBar.showSuccess(
@@ -937,22 +963,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 AppLocalizations.of(context)!.syncFailed,
               );
             }
-            if (state.syncStatus == SyncStatus.success &&
-                previousSync != SyncStatus.success) {
-              Future.delayed(const Duration(seconds: 1), () {
-                if (context.mounted) {
-                  context.read<AttendanceBloc>().add(
-                    HistoryRequested(
-                      userId: widget.delegate.uid,
-                      organizationId:
-                          '', // Cross-org query for unified monthly attendance
-                      nationalityID: widget.delegate.nationalityID,
-                      phoneNumber: widget.delegate.phoneNumber,
-                    ),
-                  );
-                }
-              });
-            }
+            // After a sync the bloc reads the history again itself (TAS-628).
           }
         },
         builder: (context, state) {
@@ -1790,11 +1801,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             if (_isGeofenceMode) {
               _detectNearestBranch(showSnackBar: false);
             }
-            _attendanceBloc.add(_announcedSyncRequest());
             _attendanceBloc.add(
-              HistoryRequested(
+              attendanceRefreshEvent(
                 userId: widget.delegate.uid,
-                organizationId: '',
+                viewOnly: widget.viewOnly,
                 nationalityID: widget.delegate.nationalityID,
                 phoneNumber: widget.delegate.phoneNumber,
               ),
@@ -1903,11 +1913,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           if (_isGeofenceMode) {
             _detectNearestBranch(showSnackBar: false);
           }
-          _attendanceBloc.add(_announcedSyncRequest());
           _attendanceBloc.add(
-            HistoryRequested(
+            attendanceRefreshEvent(
               userId: widget.delegate.uid,
-              organizationId: '',
+              viewOnly: widget.viewOnly,
               nationalityID: widget.delegate.nationalityID,
               phoneNumber: widget.delegate.phoneNumber,
             ),

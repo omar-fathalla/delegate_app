@@ -10,6 +10,9 @@ import 'package:delegate_app/features/attendance/domain/usecases/get_history.dar
 import 'package:delegate_app/features/attendance/domain/usecases/get_history_paginated.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/sync_attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
+import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart'
+    show AttendanceSyncNotice, attendanceSyncNotice;
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart'
     show OfflineAttendanceRejected;
@@ -320,9 +323,9 @@ void main() {
           (_) async =>
               const Left(OfflineAttendanceRejected('اترفض', stillQueued: true)),
         );
-        when(() => mockGetHistoryPaginated(any())).thenAnswer(
-          (_) async => const Left(ServerFailure('offline')),
-        );
+        when(
+          () => mockGetHistoryPaginated(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('offline')));
         return bloc;
       },
       seed: () => AttendanceHistoryLoaded(history: tHistory),
@@ -338,6 +341,11 @@ void main() {
         AttendanceHistoryLoaded(
           history: tHistory,
           syncStatus: SyncStatus.failure,
+          lastSync: const AttendanceSyncResult(
+            id: 1,
+            status: SyncStatus.failure,
+            announce: false,
+          ),
         ),
       ]),
       errors: () => isEmpty,
@@ -350,9 +358,9 @@ void main() {
         when(() => mockSyncAttendance(any())).thenAnswer(
           (_) async => const Left(OfflineAttendanceRejected('اترفض')),
         );
-        when(() => mockGetHistoryPaginated(any())).thenAnswer(
-          (_) async => const Left(ServerFailure('offline')),
-        );
+        when(
+          () => mockGetHistoryPaginated(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('offline')));
         return bloc;
       },
       seed: () => AttendanceHistoryLoaded(history: tHistory),
@@ -368,6 +376,11 @@ void main() {
         AttendanceHistoryLoaded(
           history: tHistory,
           syncStatus: SyncStatus.rejected,
+          lastSync: const AttendanceSyncResult(
+            id: 1,
+            status: SyncStatus.rejected,
+            announce: false,
+          ),
         ),
       ]),
       verify: (bloc) {
@@ -391,14 +404,21 @@ void main() {
         when(
           () => mockSyncAttendance(any()),
         ).thenAnswer((_) async => const Right(null));
+        // TAS-628: after a sync that sent, the bloc reads the history again.
+        when(
+          () => mockGetHistoryPaginated(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('offline')));
         return bloc;
       },
       seed: () => AttendanceHistoryLoaded(
         history: tHistory,
         activeAttendance: tAttendance,
       ),
-      act: (bloc) => bloc.add(const SyncRequested(userId: 'u1')),
-      expect: () => [
+      act: (bloc) async {
+        bloc.add(const SyncRequested(userId: 'u1'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      expect: () => containsAllInOrder([
         AttendanceHistoryLoaded(
           history: tHistory,
           activeAttendance: tAttendance,
@@ -408,8 +428,14 @@ void main() {
           history: tHistory,
           activeAttendance: tAttendance,
           syncStatus: SyncStatus.success,
+          lastSync: const AttendanceSyncResult(
+            id: 1,
+            status: SyncStatus.success,
+            announce: false,
+          ),
         ),
-      ],
+      ]),
+      verify: (_) => verify(() => mockGetHistoryPaginated(any())).called(1),
     );
 
     blocTest<AttendanceBloc, AttendanceState>(
@@ -435,9 +461,246 @@ void main() {
           history: tHistory,
           activeAttendance: tAttendance,
           syncStatus: SyncStatus.failure,
+          lastSync: const AttendanceSyncResult(
+            id: 1,
+            status: SyncStatus.failure,
+            announce: false,
+          ),
         ),
       ],
+      // A failed quiet sync does not read the history again.
+      verify: (_) => verifyNever(() => mockGetHistoryPaginated(any())),
     );
+  });
+
+  // TAS-628: «تمت المزامنة» lives in the state (lastSync), not in a flag on
+  // the screen. [said] plays the screen listener over the emitted states.
+  group('TAS-628: sync result in the state', () {
+    final page = AttendancePaginationResult(
+      items: tHistory,
+      hasReachedMax: true,
+    );
+
+    List<AttendanceSyncNotice> said(List<AttendanceState> states) {
+      var lastSeen = 0;
+      final out = <AttendanceSyncNotice>[];
+      for (final s in states.whereType<AttendanceHistoryLoaded>()) {
+        final notice = attendanceSyncNotice(
+          lastSeenId: lastSeen,
+          sync: s.lastSync,
+        );
+        if (s.lastSync != null && s.lastSync!.id > lastSeen) {
+          lastSeen = s.lastSync!.id;
+        }
+        if (notice != AttendanceSyncNotice.none) out.add(notice);
+      }
+      return out;
+    }
+
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 20));
+
+    const pull = SyncRequested(
+      userId: 'u1',
+      reloadHistory: true,
+      announce: true,
+    );
+
+    test('announce is part of SyncRequested (props)', () {
+      expect(
+        const SyncRequested(userId: 'u1', announce: true),
+        isNot(const SyncRequested(userId: 'u1')),
+      );
+    });
+
+    Future<List<AttendanceState>> pullWhileLoading(
+      Either<Failure, void> syncResult,
+    ) async {
+      // The first history read (tab opening) is slow; later reads answer.
+      final slowHistory =
+          Completer<Either<Failure, AttendancePaginationResult>>();
+      var calls = 0;
+      when(() => mockGetHistoryPaginated(any())).thenAnswer((_) {
+        calls++;
+        return calls == 1 ? slowHistory.future : Future.value(Right(page));
+      });
+      when(() => mockSyncAttendance(any())).thenAnswer((_) async => syncResult);
+      final states = <AttendanceState>[];
+      final sub = bloc.stream.listen(states.add);
+      bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
+      await settle();
+      expect(bloc.state, AttendanceLoading());
+      bloc.add(pull);
+      await settle();
+      slowHistory.complete(Right(page));
+      await settle();
+      await sub.cancel();
+      return states;
+    }
+
+    test('(a) pull to refresh while loading, sync ends before the history: '
+        '«تمت المزامنة» once, after the history arrives', () async {
+      final states = await pullWhileLoading(const Right(null));
+      expect(said(states), [AttendanceSyncNotice.done]);
+      final last = bloc.state as AttendanceHistoryLoaded;
+      expect(last.syncStatus, SyncStatus.success);
+      expect(
+        last.lastSync,
+        const AttendanceSyncResult(
+          id: 1,
+          status: SyncStatus.success,
+          announce: true,
+        ),
+      );
+    });
+
+    test('(b) same with a failed sync: «فشل المزامنة» once', () async {
+      final states = await pullWhileLoading(
+        const Left(ServerFailure('offline')),
+      );
+      expect(said(states), [AttendanceSyncNotice.failed]);
+      expect(states.whereType<AttendanceError>(), isEmpty);
+    });
+
+    test('(c) the quiet sync ends first: no message for it; the pull says '
+        '«تمت المزامنة» for its own result', () async {
+      when(
+        () => mockGetHistoryPaginated(any()),
+      ).thenAnswer((_) async => Right(page));
+      final quiet = Completer<Either<Failure, void>>();
+      final pulled = Completer<Either<Failure, void>>();
+      var syncs = 0;
+      when(() => mockSyncAttendance(any())).thenAnswer((_) {
+        syncs++;
+        return syncs == 1 ? quiet.future : pulled.future;
+      });
+      bloc.emit(AttendanceHistoryLoaded(history: tHistory));
+      final states = <AttendanceState>[];
+      final sub = bloc.stream.listen(states.add);
+      bloc.add(const SyncRequested(userId: 'u1'));
+      bloc.add(pull);
+      await settle();
+      quiet.complete(const Right(null));
+      await settle();
+      expect(said(states), isEmpty);
+      expect(
+        (bloc.state as AttendanceHistoryLoaded).syncStatus,
+        SyncStatus.inProgress,
+        reason: 'the pull is still running',
+      );
+      pulled.complete(const Right(null));
+      await settle();
+      await sub.cancel();
+      expect(said(states), [AttendanceSyncNotice.done]);
+      final loaded = states.whereType<AttendanceHistoryLoaded>();
+      expect(
+        loaded.map((s) => s.lastSync).whereType<AttendanceSyncResult>(),
+        everyElement(
+          predicate<AttendanceSyncResult>(
+            (r) => r.announce == (r.id == 2),
+            'only the pull (id 2) announces',
+          ),
+        ),
+      );
+    });
+
+    test('(d) a history reload in the middle of a sync keeps syncStatus '
+        'and lastSync', () async {
+      when(
+        () => mockGetHistoryPaginated(any()),
+      ).thenAnswer((_) async => Right(page));
+      final sync = Completer<Either<Failure, void>>();
+      when(() => mockSyncAttendance(any())).thenAnswer((_) => sync.future);
+      bloc.emit(AttendanceHistoryLoaded(history: tHistory));
+      bloc.add(pull);
+      await settle();
+      bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
+      await settle();
+      expect(
+        (bloc.state as AttendanceHistoryLoaded).syncStatus,
+        SyncStatus.inProgress,
+        reason: 'the spinner stays while the sync runs',
+      );
+      sync.complete(const Right(null));
+      await settle();
+      bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
+      await settle();
+      final last = bloc.state as AttendanceHistoryLoaded;
+      expect(last.syncStatus, SyncStatus.success);
+      expect(last.lastSync?.id, 1);
+    });
+
+    test('(e) a new bloc that starts from the shared cache does not replay '
+        'an old «تمت المزامنة»', () async {
+      when(
+        () => mockGetHistoryPaginated(any()),
+      ).thenAnswer((_) async => Right(page));
+      when(
+        () => mockSyncAttendance(any()),
+      ).thenAnswer((_) async => const Right(null));
+      bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
+      await settle();
+      bloc.add(pull);
+      await settle();
+      expect((bloc.state as AttendanceHistoryLoaded).lastSync, isNotNull);
+
+      final next = AttendanceBloc(
+        checkIn: mockCheckIn,
+        checkOut: mockCheckOut,
+        getHistory: mockGetHistory,
+        getHistoryPaginated: mockGetHistoryPaginated,
+        syncAttendance: mockSyncAttendance,
+      );
+      final states = <AttendanceState>[];
+      final sub = next.stream.listen(states.add);
+      next.add(const HistoryRequested(userId: 'u1', organizationId: ''));
+      await settle();
+      await sub.cancel();
+      await next.close();
+      final loaded = states.whereType<AttendanceHistoryLoaded>().toList();
+      expect(loaded, isNotEmpty);
+      expect(loaded.map((s) => s.lastSync), everyElement(isNull));
+      expect(said(states), isEmpty);
+    });
+
+    blocTest<AttendanceBloc, AttendanceState>(
+      '(f) viewOnly (no user): nothing synced, nothing said',
+      build: () => bloc,
+      seed: () => AttendanceHistoryLoaded(history: tHistory),
+      act: (bloc) =>
+          bloc.add(const SyncRequested(reloadHistory: true, announce: true)),
+      expect: () => const <AttendanceState>[],
+      verify: (_) {
+        verifyNever(() => mockSyncAttendance(any()));
+        verifyNever(() => mockGetHistoryPaginated(any()));
+      },
+    );
+
+    test('a refused offline record: no «فشل المزامنة» here and no error '
+        '(the shell says why); refused with others still waiting: '
+        '«فشل» once', () async {
+      when(
+        () => mockGetHistoryPaginated(any()),
+      ).thenAnswer((_) async => Right(page));
+      var calls = 0;
+      when(() => mockSyncAttendance(any())).thenAnswer((_) async {
+        calls++;
+        return Left(
+          OfflineAttendanceRejected('اترفض', stillQueued: calls == 2),
+        );
+      });
+      bloc.emit(AttendanceHistoryLoaded(history: tHistory));
+      final states = <AttendanceState>[];
+      final sub = bloc.stream.listen(states.add);
+      bloc.add(pull);
+      await settle();
+      expect(said(states), isEmpty);
+      bloc.add(pull);
+      await settle();
+      await sub.cancel();
+      expect(said(states), [AttendanceSyncNotice.failed]);
+      expect(states.whereType<AttendanceError>(), isEmpty);
+    });
   });
   group('CheckOutAndCheckInRequested (TAS-337)', () {
     final openAtOldBranch = Attendance(
