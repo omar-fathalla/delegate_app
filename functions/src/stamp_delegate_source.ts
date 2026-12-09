@@ -12,6 +12,7 @@ import {
   inferChainOrigin,
   inferPersonSource,
   shouldSkipStamp,
+  requestEvidenceFrom,
   stampPayload,
   type ChainEvidence,
   type RequestEvidence,
@@ -50,15 +51,7 @@ async function loadEvidence(uid: string, self: ChainEvidence): Promise<{
   const reqSnap = await db.collection("delegate_requests").doc(uid).get();
   let appRequestById: RequestEvidence | null = null;
   if (reqSnap.exists) {
-    const d = reqSnap.data() || {};
-    appRequestById = {
-      id: reqSnap.id,
-      requestType: str(d.requestType),
-      status: str(d.status),
-      supervisorUid: str(d.supervisorUid),
-      existingDelegateUid: str(d.existingDelegateUid),
-      organizationUID: str(d.organizationUID),
-    };
+    appRequestById = requestEvidenceFrom(reqSnap.id, reqSnap.data() || {});
   }
 
   const chainDocs: ChainEvidence[] = [self];
@@ -141,7 +134,7 @@ async function stampIfMissing(
     webCreates: ev.webCreates,
   });
   const addOrg = ev.appRequestById
-    ? str(ev.appRequestById.requestType) === "add_organization" &&
+    ? ev.appRequestById.requestType === "add_organization" &&
       str(ev.appRequestById.existingDelegateUid) === self.uid
     : false;
   const origin = inferChainOrigin({

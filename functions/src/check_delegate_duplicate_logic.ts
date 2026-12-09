@@ -1,5 +1,7 @@
 /** Cross-company national ID / phone uniqueness. A delegate belongs to one company only. */
 
+import {requestTypeValue} from "./request_type";
+
 export type DuplicateReason = "same_company" | "another_company";
 export type DuplicateField = "nationalId" | "phoneNumber";
 
@@ -58,7 +60,7 @@ export function requestHoldsIdentity(data: {
   status?: unknown; requestType?: unknown; delegateDeletedAt?: unknown;
 }): boolean {
   if (!isOpenRequestStatus(data.status)) return false;
-  if (String(data.requestType || "").trim().toLowerCase() === "delete_delegate") return false;
+  if (requestTypeValue(data.requestType) === "delete_delegate") return false;
   if (data.delegateDeletedAt != null) return false;
   return true;
 }
@@ -83,7 +85,7 @@ export function planRequestOnDelegateDeleted(data: {
   // TAS-750: a delete_delegate request still open once the delegate is gone
   // (deleted from the HR web meanwhile) has nothing left to do: cancel it.
   // An approved one is the delete itself and stays as it is.
-  if (String(data.requestType || "").trim().toLowerCase() === "delete_delegate") {
+  if (requestTypeValue(data.requestType) === "delete_delegate") {
     return status === "pending" || status === "action_required" ? "cancel" : "skip";
   }
   if (status === "approved") return "mark";

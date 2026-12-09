@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/utils/request_type.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -2014,7 +2015,15 @@ String? techApprovalPrecheck({
   required List<Map<String, dynamic>?> existing,
   String reviewerUid = '',
 }) {
-  final type = (request['requestType'] ?? 'new_delegate').toString().trim();
+  final type = requestTypeOf(request);
+  // TAS-780: checkRequestState's first check (unsupported_request_type), so
+  // a legacy ' new_delegate' or null type is refused here, not by the
+  // callable after the placeholders exist.
+  if ((type != 'new_delegate' && type != 'add_organization') ||
+      (request['actionType'] is String &&
+          (request['actionType'] as String).trim() == 'update_national_id')) {
+    return 'نوع الطلب لا يُعتمد بهذه الطريقة.';
+  }
   final uid = reviewerUid.trim();
   final bound = type == 'add_organization'
       ? (request['existingDelegateUid'] ?? '').toString().trim()

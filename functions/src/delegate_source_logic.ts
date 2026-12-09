@@ -4,6 +4,7 @@
  * the backfill script (after `npm run build`).
  */
 import {isAppAddedRegistration} from "./subscription_logic";
+import {requestTypeOf, requestTypeValue} from "./request_type";
 
 export const SOURCE_FIELDS = [
   "delegateSource",
@@ -31,6 +32,24 @@ export type RequestEvidence = {
   existingDelegateUid?: string;
   organizationUID?: string;
 };
+
+/**
+ * TAS-780 (Grok review 2 point 1): the one way to build RequestEvidence from
+ * a delegate_requests doc, used by the stamp trigger and the backfill script
+ * alike. requestType is read like the rules (requestTypeOf: missing ->
+ * new_delegate), so a request with no requestType is the same app request
+ * for both.
+ */
+export function requestEvidenceFrom(id: string, d: Record<string, unknown>): RequestEvidence {
+  return {
+    id,
+    requestType: requestTypeOf(d),
+    status: str(d.status),
+    supervisorUid: str(d.supervisorUid),
+    existingDelegateUid: str(d.existingDelegateUid),
+    organizationUID: str(d.organizationUID),
+  };
+}
 
 export type ChainEvidence = {
   path: string;
@@ -69,7 +88,7 @@ function str(v: unknown): string {
 }
 
 export function isPendingOrRejectedAppRequest(data: RequestEvidence): boolean {
-  const type = str(data.requestType || "new_delegate");
+  const type = requestTypeValue(data.requestType);
   const status = str(data.status).toLowerCase();
   return (
     type === "new_delegate" &&

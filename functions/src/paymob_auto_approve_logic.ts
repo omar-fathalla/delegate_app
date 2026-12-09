@@ -11,6 +11,7 @@
  * company record and the users/{uid} login record.
  */
 import {cairoMidnight, periodOf} from "./subscription_logic";
+import {requestTypeOf} from "./request_type";
 
 export type Data = Record<string, unknown>;
 
@@ -58,8 +59,7 @@ export function autoApproveReasonText(reason: string): string {
 /** Only a pending new_delegate whose Paymob payment is confirmed (paid). */
 export function autoApproveEligible(req: Data | null): boolean {
   if (!req) return false;
-  const ty = str(req.requestType) || "new_delegate";
-  return ty === "new_delegate" &&
+  return requestTypeOf(req) === "new_delegate" &&
     str(req.paymentMethod) === "paymob" &&
     str(req.paymentStatus) === "paid" &&
     req.status === "pending" &&
