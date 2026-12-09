@@ -22,6 +22,7 @@ import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/admin/presentation/pages/anti_fraud_audit_screen.dart';
+import 'package:delegate_app/features/hr/data/hr_day_audit_logs.dart';
 import 'package:delegate_app/features/hr/domain/attendance_integrity.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -636,22 +637,6 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     try {
       // TAS-362: start date of the «forgotten session = zero» rule.
       await MissingCheckOutRule.ensureLoaded(FirebaseFirestore.instance);
-      final startOfDay = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        0,
-        0,
-        0,
-      );
-      final endOfDay = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        23,
-        59,
-        59,
-      );
 
       // Query attendance logs for this company
       Query<Map<String, dynamic>> query = FirebaseFirestore.instance
@@ -663,43 +648,16 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       // Query security_audit_logs for this company to cross-reference anti-fraud violations
       // TAS-800: keep each log's time, a geofence breach only counts inside
       // the attendance window.
-      final Map<String, List<DatedAuditLog>> auditLogsByDelegate = {};
+      // TAS-803: only the selected day is read (companyUID + timestamp
+      // range); the whole-company read is only a fallback while the index
+      // is not ready, and it is reported as a non-fatal.
+      Map<String, List<DatedAuditLog>> auditLogsByDelegate = {};
       try {
-        Query<Map<String, dynamic>> auditQuery = FirebaseFirestore.instance
-            .collection('security_audit_logs')
-            .where('companyUID', isEqualTo: widget.hrDelegate.companyUID);
-
-        final auditSnapshot = await auditQuery.get();
-        for (final doc in auditSnapshot.docs) {
-          final data = doc.data();
-          final delegateUid = (data['delegateUid'] ?? '').toString();
-          if (delegateUid.isEmpty) continue;
-
-          DateTime? auditDate;
-          final ts = data['timestamp'];
-          if (ts is Timestamp) {
-            auditDate = ts.toDate();
-          } else if (data['realTimestamp'] != null) {
-            auditDate = DateTime.tryParse(data['realTimestamp'].toString());
-          } else if (data['createdAt'] != null) {
-            auditDate = DateTime.tryParse(data['createdAt'].toString());
-          }
-
-          if (auditDate != null) {
-            if (auditDate.isAfter(
-                  startOfDay.subtract(const Duration(seconds: 1)),
-                ) &&
-                auditDate.isBefore(endOfDay.add(const Duration(seconds: 1)))) {
-              auditLogsByDelegate
-                  .putIfAbsent(delegateUid, () => [])
-                  .add(DatedAuditLog(data, auditDate));
-            }
-          } else if (data['status'] == 'pending_review') {
-            auditLogsByDelegate
-                .putIfAbsent(delegateUid, () => [])
-                .add(DatedAuditLog(data, null));
-          }
-        }
+        auditLogsByDelegate = await loadHrDayAuditLogs(
+          firestore: FirebaseFirestore.instance,
+          companyUID: widget.hrDelegate.companyUID,
+          day: _selectedDate,
+        );
       } catch (e) {
         debugPrint('HR: Error loading security audit logs: $e');
       }
