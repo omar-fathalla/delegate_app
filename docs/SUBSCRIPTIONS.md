@@ -218,8 +218,10 @@ not a deployed tashil-dev function, so this env change does not by itself
 alter a Paymob webhook in another service. `users/{uid}.status` is not
 mirrored; `delegateLoginV2` and the app read the delegate document.
 
-On tashil-dev only, after a written go (never prod, never together with a
-`suspendExpiredSubscriptions` deploy):
+Production gets `authoritative` from `functions/.env.practice-firebase-72df1`
+in the TAS-792 launch deploy (see "Production launch (TAS-792)"), not from
+this script. On tashil-dev only, after a written go (never prod, never
+together with a `suspendExpiredSubscriptions` deploy):
 
 ```
 bash scripts/holds_authority_mode.sh status --project tashil-dev
@@ -272,6 +274,75 @@ set of roles that may create renewals is unchanged.
 `subscriptionFreePeriodEnded: true` only when the Admin SDK `projectId` is
 exactly `tashil-dev`. The same docs on `practice-firebase-72df1` are ignored.
 The app honors the bypass only for `ENV=dev` and company `co_dev_renewal_paid`.
+
+## Production launch (TAS-792)
+
+Decisions (Mohamed, 9 Dec 2026). One planned deploy before 1 Jan 2027;
+every item below needs its own written go on TAS-792.
+
+- Payment starts 1 Jan 2027. Grace is 1-15 Jan; unpaid app-added delegates
+  suspend on 16 Jan 00:05 Africa/Cairo. Advance renewal stays off
+  (`advanceRenewalEnabled` is not written on prod).
+- `config/subscriptions.graceReminderDays = [15, 6, 1]` (reminders on 1, 10
+  and 15 Jan) and `subscriptionReminderDays = 13` (the pre-period reminder on
+  18 Dec, not 17 Dec). No `freePromotionLastDay`, no `advanceRenewalEnabled`.
+  `config/subscription_dev` must not exist on prod.
+- `HOLDS_AUTHORITY_MODE=authoritative` on prod from the first cycle, in
+  `functions/.env.practice-firebase-72df1`. The value reaches only functions
+  deployed after it, so every function that reads `holdsMode()` ships in the
+  same `--only`: `setDelegateHold`, `supervisorReuploadDelegateDocument`,
+  `privilegedReuploadDelegateDocument`, `reviewDocReuploadRequest`,
+  `approveDelegateDocuments`, plus the suspension and payment functions.
+  After the deploy every one of them must show an `updateTime` after the flip.
+- `remindSupervisorsBeforeSubscriptionPeriodEnd` deploys with the launch; the
+  `subscriptionReminderDays = 13` config moves its first reminder to 18 Dec.
+- `startBillingCycle` is not deployed: nothing calls it in the app or the web;
+  the live "new period" button is the web callable
+  `resetOrganizationBillingCycle` (TAS-563).
+- The six non-subscription functions in `index.ts` (`markForgottenAttendance`,
+  `remindPendingLeaves`, `remindPendingDocReuploads`, `onDelegateStatsWrite`,
+  `auditDelegateCreateOrgs`, `reconcileCompanyChainLinksDaily`) are not part of
+  this launch.
+
+New functions (15, codebase `tashil-mobile-notifications`):
+`approveCompanyDeductionRequest`, `settleCompanyBalance`,
+`createSubscriptionCheckout`, `previewSubscriptionQuote`,
+`paymobSubscriptionWebhook`, `reconcileSubscriptionPayments`,
+`reconcileSubscriptionPaymentsScheduled`, `expireAbandonedSubscriptionRenewals`,
+`finalizeSubscriptionRenewalOnStatus`,
+`remindSupervisorsBeforeSubscriptionPeriodEnd`, `suspendExpiredSubscriptions`,
+`countBilledDelegateActivation`, `auditDelegateHoldShadow`,
+`getCompanySubscriptionTerms`, `verifyFreeChainRequest`.
+
+Updated functions (already live, older source): `approveDelegateDocuments`,
+`setDelegateHold`, `supervisorReuploadDelegateDocument`,
+`privilegedReuploadDelegateDocument`, `reviewDocReuploadRequest`.
+
+### Paid, but another hold remains (support note)
+
+A payment (Paymob or company deduction) removes only `subscription_expired`
+(`applyPaidRequest` in `subscription_jobs.ts`: "Other holds stay"). With
+`authoritative`, a delegate that also has `billing_cycle_reset` or
+`admin_suspend` stays `suspended` after paying. Who lifts the other hold:
+
+- `billing_cycle_reset`: the chain admin, by activating the delegate on the
+  web (`setDelegateAccountStatus`, web `WEB_RELEASABLE_HOLDS`), or super-admin,
+  technical support or the chain admin of that chain in the app
+  (`setDelegateHold`; a company admin cannot).
+- `admin_suspend`: in the app only super-admin or technical support
+  (`decideSetDelegateHold`). On the web the chain admin can lift it through
+  `setDelegateAccountStatus` (TAS-680). The two rules differ; the single rule
+  is decided in TAS-721.
+
+Support checks the delegate's `holds` map first: if `subscription_expired` is
+gone and the status is still `suspended`, the remaining hold is the reason.
+
+### Rollback
+
+- Rules: release ruleset `b34b31cc-fce6-43fb-9527-54b86aba65cd`.
+- Updated functions: redeploy their current live source (FUNCTIONS-LEDGER).
+- New functions: pause the schedulers first. Kill switch before 16 Jan:
+  stop `suspendExpiredSubscriptions`.
 
 ## Paymob checkout (test mode on tashil-dev)
 
