@@ -38,10 +38,11 @@ test("the deployed file stays within the token and top-scope budget", () => {
   const budget = JSON.parse(fs.readFileSync(path.join(__dirname, "deploy-rules-budget.json"), "utf8"));
   const s = scopeStats(fs.readFileSync(OUT, "utf8"));
   assert.ok(s.tokens <= budget.tokens,
-    `firestore.deploy.rules has ${s.tokens} tokens, budget ${budget.tokens} (test/rules/deploy-rules-budget.json, TAS-542)`);
+    `firestore.deploy.rules has ${s.tokens} tokens, budget ${budget.tokens}. Shrink the change, or raise test/rules/deploy-rules-budget.json with probe numbers in the PR (TAS-542)`);
   assert.ok(s.topScopeFunctions <= budget.topScopeFunctions,
     `${s.topScopeFunctions} functions in the top scope, budget ${budget.topScopeFunctions}: ` +
     "declare a new helper inside the match block that uses it (TAS-542)");
+  // Raising either number needs scripts/rules_compile_probe.sh numbers in the PR.
 });
 
 test("scopeStats counts top-scope functions, not nested ones or path variables", () => {
