@@ -78,6 +78,7 @@ void main() {
     await start(e);
     expect(geo.requests, 0);
     expect(geo.streams, 0);
+    expect(geo.positions, 0);
     expect(e.isTracking, isFalse);
   });
 
@@ -86,6 +87,7 @@ void main() {
     final e = engine();
     await start(e);
     expect(geo.requests, 0);
+    expect(geo.positions, 0);
     expect(e.isTracking, isFalse);
   });
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
@@ -222,6 +224,36 @@ void main() {
     allowed = true;
     k.didChangeAppLifecycleState(AppLifecycleState.resumed);
     await pumpEventQueue();
+    expect(tracking.starts, [checkIn]);
+    k.dispose();
+  });
+
+  test('TAS-788 review: a check during a running check runs once more '
+      'after it', () async {
+    final gate = Completer<void>();
+    var loads = 0;
+    var allowed = false;
+    final k = ShiftTrackingKeeper(
+      delegateId: 'd1',
+      loadOpenShift: () async {
+        loads++;
+        if (loads == 1) await gate.future;
+        return open;
+      },
+      tracking: tracking,
+      locationAllowed: () async => allowed,
+      liveTrackingEnabled: true,
+    );
+    final first = k.check();
+    await pumpEventQueue();
+    // The resume after the permission dialog, while the first still loads.
+    allowed = true;
+    await k.check();
+    await k.check();
+    expect(loads, 1);
+    gate.complete();
+    await first;
+    expect(loads, 2);
     expect(tracking.starts, [checkIn]);
     k.dispose();
   });
