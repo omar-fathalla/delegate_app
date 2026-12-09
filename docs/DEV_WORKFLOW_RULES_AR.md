@@ -11,7 +11,7 @@
 - الدمج إلى الفرع المشترك يكون عبر **Pull Request إلى `dev` فقط**.
 - **ممنوع** عمل commit مباشرة على `dev` أو `main`.
 - نسخ الإصدار/الرفع للمتاجر تُبنى من `main` فقط (انظر `.github/workflows/android-release.yml`: الوظيفة تعمل فقط عندما `github.ref == 'refs/heads/main'`).
-- لا يُرفع (`git push`) إلى GitHub تلقائيًا؛ فقط عندما يطلب محمد ذلك صراحة (انظر أيضًا سياسة Git في `AGENTS.md`).
+- الـ push لفرع الشغل، والـ PR، والـ merge على `dev` من غير سؤال لأي تعديل محمد طلبه واتأكد منه، بعد ما الـ CI يخضر (قرار 10 ديسمبر 2026، TAS-812). والسؤال لسه لازم قبل: `main` أو الـ release أو الإنتاج، وأي deploy، وإعادة كتابة الـ history، وفشل CI جديد مش مفهوم (انظر أيضًا سياسة Git في `AGENTS.md`).
 
 ---
 
@@ -102,10 +102,10 @@ ORG_GRADLE_PROJECT_allowDebugSignedRelease=true flutter build apk --flavor prod 
 | 2. الـ commit | ممنوع commit على `dev` أو `main` | hook `pre-commit` |
 | 3. الشغل | كل تغيير في السلوك لازم يبقى معاه test في نفس الـ branch (Dart → `test/`، rules → `test/rules/`، functions → `functions/test/`، رحلة مستخدم → Maestro أو Patrol). dev و `tashil-dev` بس، وبالحسابات الوهمية | المراجعة في `pr-gate` |
 | 4. الفحص | `bash scripts/local_ci.sh --changed --no-apk HEAD` بيشغّل بس الـ jobs اللي الملفات المتغيرة محتاجاها | يدوي في أي وقت |
-| 5. الـ push | بإذن صريح بس. الـ push بيعمل فحص سريع: `flutter analyze` و test الملفات اللي اتغيرت بس (من دقيقة لـ 3)، ولو فشل الـ push بيتمنع. والـ push على `dev` أو `main` ممنوع | hook `pre-push` |
+| 5. الـ push | لفرع الشغل من غير سؤال (TAS-812). الـ push بيعمل فحص سريع: `flutter analyze` و test الملفات اللي اتغيرت بس (من دقيقة لـ 3)، ولو فشل الـ push بيتمنع. والـ push على `dev` أو `main` ممنوع | hook `pre-push` |
 | 6. الـ PR و CI | PR على `dev`، يبدأ draft (من غير CI) ويتعمله ready لما الشغل يخلص. الـ CI بيشغّل بس الـ jobs اللي الملفات المتغيرة محتاجاها (job `Changes`)، ولو اتعمل push جديد الـ run القديم بيتلغي | `ci.yml` + `scripts/ci/ci_changes.sh` |
 | 7. البوابة | analyze، tests، guards، backend، CI، والـ Mac gate (APK و Maestro و Patrol)، وفي الآخر تقرير | skill `pr-gate` |
-| 8. الـ merge | بموافقة صريحة بس، ومن خلال `bash scripts/ci/merge_guard.sh <pr> --merge`، اللي بيتأكد إن كل الـ jobs المطلوبة خضرا | `merge_guard.sh` |
+| 8. الـ merge | على `dev` من غير سؤال بعد ما الـ CI يخضر (TAS-812)، وعلى `main` بموافقة صريحة بس، ومن خلال `bash scripts/ci/merge_guard.sh <pr> --merge`، اللي بيتأكد إن كل الـ jobs المطلوبة خضرا | `merge_guard.sh` |
 | 9. بعد الـ merge | الـ mac-agent بيشغّل الـ mac-gate لوحده على dev الجديد، وبيعمل run كامل كل ليلة | `scripts/ci/mac_agent.sh` |
 
 **تشغيل الـ hooks** (مرة واحدة لكل clone، وبتشتغل على كل الـ worktrees): `bash scripts/ci/install_git_hooks.sh`.
