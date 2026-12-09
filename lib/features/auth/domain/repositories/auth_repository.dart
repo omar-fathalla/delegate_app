@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/auth/domain/delegate_chain_merge.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -15,7 +16,8 @@ abstract class AuthRepository {
   );
 
   /// TAS-272: refresh a signed-in delegate's chains (active / pending only).
-  Future<Either<Failure, List<Delegate>>> refreshDelegateProfiles(
+  /// TAS-681: with where they came from and the ids sign-in allowed.
+  Future<Either<Failure, DelegateProfilesRefresh>> refreshDelegateProfiles(
     String phoneNumber,
   );
   Future<Either<Failure, void>> cacheDelegate(Delegate delegate);

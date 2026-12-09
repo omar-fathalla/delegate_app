@@ -13,6 +13,19 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 
+/// TAS-681: [AuthRemoteDataSource.refreshDelegateProfiles] result.
+class DelegateProfilesRead {
+  final List<DelegateModel> delegates;
+  final bool fromServer;
+  final Set<String>? allowedIds;
+
+  const DelegateProfilesRead({
+    required this.delegates,
+    required this.fromServer,
+    this.allowedIds,
+  });
+}
+
 abstract class AuthRemoteDataSource {
   /// Staff lookup by phone. Uses `staffPhoneLookup` when it is deployed.
   /// Falls back to the `users` collection only when that callable is missing.
@@ -25,7 +38,9 @@ abstract class AuthRemoteDataSource {
   /// collectionGroup('delegates') phone query as login; the rules allow it
   /// for the phones in the delegate token). Used to refresh the
   /// «تبديل المنظمة» list, which [getDelegatesByPhone] (staff only) never did.
-  Future<List<DelegateModel>> refreshDelegateProfiles(String phoneNumber);
+  /// TAS-681: also says whether every snapshot came from the server, and
+  /// which delegate ids the last sign-in allowed.
+  Future<DelegateProfilesRead> refreshDelegateProfiles(String phoneNumber);
 
   /// Verifies phone + national ID with `delegateLoginV2`, then signs in with
   /// the returned custom token. Does not compare the national ID on the device.
@@ -277,8 +292,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   Future<List<DelegateModel>> _loadDelegateModelsByPhone(
-    String normalizedPhone,
-  ) async {
+    String normalizedPhone, {
+    void Function(bool fromServer)? onRead,
+  }) async {
     final variants = egyptianPhoneVariants(normalizedPhone);
     final byPath = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
 
@@ -287,6 +303,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         firestore.collectionGroup('delegates').where(field, whereIn: variants),
         'delegate login $field',
       );
+      // TAS-681: `serverAndCache` offline returns the cache without an
+      // error, so the snapshot itself says where it came from.
+      onRead?.call(snap != null && !snap.metadata.isFromCache);
       for (final doc
           in snap?.docs ??
               const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
@@ -299,6 +318,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       try {
         await collect('phone');
       } catch (error) {
+        onRead?.call(false);
         debugPrint('delegate phone-field fallback skipped: $error');
       }
     }
@@ -378,8 +398,43 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<List<DelegateModel>> refreshDelegateProfiles(String phoneNumber) {
-    return _loadDelegateModelsByPhone(_normalizePhone(phoneNumber));
+  Future<DelegateProfilesRead> refreshDelegateProfiles(String phoneNumber) async {
+    var fromServer = true;
+    final models = await _loadDelegateModelsByPhone(
+      _normalizePhone(phoneNumber),
+      onRead: (server) => fromServer = fromServer && server,
+    );
+    return DelegateProfilesRead(
+      delegates: models,
+      fromServer: fromServer,
+      allowedIds: await _signInAllowedDelegateIds(),
+    );
+  }
+
+  /// TAS-681: the delegate ids the last sign-in allowed: the `delegateIds`
+  /// claim, or `delegate_memberships/{delegateId}` when the claim was
+  /// dropped to fit the size limit (TAS-674). Null when neither is readable.
+  Future<Set<String>?> _signInAllowedDelegateIds() async {
+    try {
+      final user = firebaseAuth.currentUser;
+      if (user == null) return null;
+      final claims = (await user.getIdTokenResult()).claims ?? const {};
+      final primary = claims['delegateId'];
+      final ids = <String>{if (primary is String && primary.isNotEmpty) primary};
+      final listed = claims['delegateIds'];
+      if (listed is List) return {...ids, ...listed.whereType<String>()};
+      final memberOf = ids.isNotEmpty ? ids.first : user.uid;
+      final doc = await firestore
+          .collection('delegate_memberships')
+          .doc(memberOf)
+          .get()
+          .timeout(const Duration(seconds: 8));
+      final stored = doc.data()?['delegateIds'];
+      if (stored is List) return {...ids, ...stored.whereType<String>()};
+    } catch (error) {
+      debugPrint('delegate allowed ids unavailable: $error');
+    }
+    return null;
   }
 
   @override

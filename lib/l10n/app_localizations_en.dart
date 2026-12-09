@@ -3413,6 +3413,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'To change your name or email, please contact your supervisor.';
 
   @override
+  String attOutsideChainBranches(String chain) {
+    return 'You\'re not at a branch of $chain';
+  }
+
+  @override
+  String attMoveCloserInChain(String chain) {
+    return 'Move closer to a branch of $chain to check in';
+  }
+
+  @override
+  String get attSwitchChain => 'Change chain';
+
+  @override
   String attYouAreAtChainBranch(String chain, String branch) {
     return 'You are at $chain - $branch';
   }
