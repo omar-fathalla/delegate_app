@@ -245,6 +245,11 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     );
   }
 
+  /// TAS-788: denied or denied forever tracks nothing (as before, without
+  /// asking).
+  static bool _permissionAllowsTracking(LocationPermission p) =>
+      p != LocationPermission.denied && p != LocationPermission.deniedForever;
+
   /// 1. بدء جلسة التتبع الميداني في هاتف المندوب
   Future<void> startTrackingSession({
     required String delegateId,
@@ -571,16 +576,18 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   Future<void> _startBackgroundPositionStream(int session) async {
     final generation = ++_streamGeneration;
     try {
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
+      // TAS-788: the engine never asks for the permission. The screen asks
+      // (check-in, the attendance tab); a second request at the same time
+      // is dropped by Android and never completes, which left a session
+      // with no stream for 7 minutes.
+      final permission = await Geolocator.checkPermission();
+      if (!_permissionAllowsTracking(permission)) {
         debugPrint('⚠️ [DelegateTrackingEngine] Location permission denied.');
-        // TAS-708: no stream means no tracking; a later resume tries again
-        // instead of seeing a session that never ran.
-        if (session == _session) stopTrackingSession();
+        // TAS-708: no stream means no tracking, so the keeper's next check
+        // (the resume after the permission dialog) starts it again.
+        // TAS-788 review 3: no permission does not end the shift, so the
+        // TAS-783 hold stays.
+        if (session == _session) stopTrackingSession(keepHold: true);
         return;
       }
 
@@ -737,14 +744,11 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     _lastPingAttemptAt = clock();
 
     try {
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied ||
-            permission == LocationPermission.deniedForever) {
-          debugPrint('⚠️ [DelegateTrackingEngine] Location permission denied.');
-          return;
-        }
+      // TAS-788 review 2: no dialog from a timer or a resume either.
+      final permission = await Geolocator.checkPermission();
+      if (!_permissionAllowsTracking(permission)) {
+        debugPrint('⚠️ [DelegateTrackingEngine] Location permission denied.');
+        return;
       }
 
       final position = await Geolocator.getCurrentPosition(

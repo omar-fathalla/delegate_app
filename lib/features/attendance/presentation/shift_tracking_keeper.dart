@@ -14,7 +14,10 @@ abstract interface class KeptTracking {
   int get session;
   bool isStaleAt(DateTime now);
   Future<void> start({required String delegateId, DateTime? shiftCheckInTime});
-  Future<void> restart({required String delegateId, DateTime? shiftCheckInTime});
+  Future<void> restart({
+    required String delegateId,
+    DateTime? shiftCheckInTime,
+  });
   void stop();
 }
 
@@ -32,11 +35,13 @@ class SharedKeptTracking implements KeptTracking {
   bool isStaleAt(DateTime now) => DelegateTrackingEngine.sharedIsStaleAt(now);
 
   @override
-  Future<void> start({required String delegateId, DateTime? shiftCheckInTime}) =>
-      DelegateTrackingEngine().startTrackingSession(
-        delegateId: delegateId,
-        shiftCheckInTime: shiftCheckInTime,
-      );
+  Future<void> start({
+    required String delegateId,
+    DateTime? shiftCheckInTime,
+  }) => DelegateTrackingEngine().startTrackingSession(
+    delegateId: delegateId,
+    shiftCheckInTime: shiftCheckInTime,
+  );
 
   @override
   Future<void> restart({
@@ -137,6 +142,7 @@ class ShiftTrackingKeeper with WidgetsBindingObserver {
   final void Function(String delegateId, DateTime checkInTime) adoptCheckInTime;
 
   bool _checking = false;
+  bool _rerun = false;
   bool _disposed = false;
   bool _observing = false;
 
@@ -184,43 +190,55 @@ class ShiftTrackingKeeper with WidgetsBindingObserver {
     adoptCheckInTime(delegateId, serverCheckIn);
   }
 
+  /// TAS-788 review: a check asked for while one runs (the resume after
+  /// the permission dialog, during the attach's check) runs once more
+  /// after it, like `SyncManager.requestSync`, instead of being dropped.
   @visibleForTesting
   Future<void> check() async {
-    if (!liveTrackingEnabled || _checking || _disposed) return;
+    if (!liveTrackingEnabled || _disposed) return;
+    if (_checking) {
+      _rerun = true;
+      return;
+    }
     _checking = true;
     try {
-      // TAS-708 review 1: a check-in or check-out while the history loads
-      // starts or stops the engine; the loaded history is then stale, so
-      // nothing changes and the next resume checks again.
-      final session = tracking.session;
-      final Attendance? open;
-      try {
-        open = await loadOpenShift();
-      } catch (e) {
-        debugPrint('⚠️ [ShiftTrackingKeeper] Open shift not loaded: $e');
-        return;
-      }
-      if (_disposed || tracking.session != session) return;
-      if (open == null) {
-        if (tracking.isTracking) tracking.stop();
-        return;
-      }
-      final checkIn = open.checkInTime;
-      if (!tracking.isTracking) {
-        if (!await locationAllowed() || _disposed) return;
-        if (tracking.session != session) return;
-        await tracking.start(delegateId: delegateId, shiftCheckInTime: checkIn);
-      } else if (tracking.isStaleAt(clock())) {
-        if (!await locationAllowed() || _disposed) return;
-        if (tracking.session != session) return;
-        await tracking.restart(
-          delegateId: delegateId,
-          shiftCheckInTime: checkIn,
-        );
-      }
-      await _repairTrackingDoc(open, session: tracking.session);
+      do {
+        _rerun = false;
+        await _checkOnce();
+      } while (_rerun && !_disposed);
     } finally {
       _checking = false;
+      _rerun = false;
     }
+  }
+
+  Future<void> _checkOnce() async {
+    // TAS-708 review 1: a check-in or check-out while the history loads
+    // starts or stops the engine; the loaded history is then stale, so
+    // nothing changes and the next resume checks again.
+    final session = tracking.session;
+    final Attendance? open;
+    try {
+      open = await loadOpenShift();
+    } catch (e) {
+      debugPrint('⚠️ [ShiftTrackingKeeper] Open shift not loaded: $e');
+      return;
+    }
+    if (_disposed || tracking.session != session) return;
+    if (open == null) {
+      if (tracking.isTracking) tracking.stop();
+      return;
+    }
+    final checkIn = open.checkInTime;
+    if (!tracking.isTracking) {
+      if (!await locationAllowed() || _disposed) return;
+      if (tracking.session != session) return;
+      await tracking.start(delegateId: delegateId, shiftCheckInTime: checkIn);
+    } else if (tracking.isStaleAt(clock())) {
+      if (!await locationAllowed() || _disposed) return;
+      if (tracking.session != session) return;
+      await tracking.restart(delegateId: delegateId, shiftCheckInTime: checkIn);
+    }
+    await _repairTrackingDoc(open, session: tracking.session);
   }
 }

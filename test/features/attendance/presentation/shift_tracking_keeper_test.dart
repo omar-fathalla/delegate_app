@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
@@ -23,14 +25,20 @@ class _FakeTracking implements KeptTracking {
   bool isStaleAt(DateTime now) => stale;
 
   @override
-  Future<void> start({required String delegateId, DateTime? shiftCheckInTime}) async {
+  Future<void> start({
+    required String delegateId,
+    DateTime? shiftCheckInTime,
+  }) async {
     starts.add(shiftCheckInTime);
     session++;
     isTracking = true;
   }
 
   @override
-  Future<void> restart({required String delegateId, DateTime? shiftCheckInTime}) async {
+  Future<void> restart({
+    required String delegateId,
+    DateTime? shiftCheckInTime,
+  }) async {
     restarts.add(shiftCheckInTime);
     session += 2;
     stale = false;
@@ -80,13 +88,15 @@ void main() {
     liveTrackingEnabled: live,
   );
 
-  test('cold start with an open shift: one start, with its check-in time',
-      () async {
-    final k = keeper(() async => open);
-    await k.check();
-    await k.check();
-    expect(tracking.starts, [checkIn]);
-  });
+  test(
+    'cold start with an open shift: one start, with its check-in time',
+    () async {
+      final k = keeper(() async => open);
+      await k.check();
+      await k.check();
+      expect(tracking.starts, [checkIn]);
+    },
+  );
 
   test('no open shift: no start, and a session still on stops', () async {
     await keeper(() async => null).check();
@@ -124,15 +134,17 @@ void main() {
     expect(tracking.starts, isEmpty);
   });
 
-  test('a silent session after the shift closed stops, never restarts',
-      () async {
-    tracking
-      ..isTracking = true
-      ..stale = true;
-    await keeper(() async => null).check();
-    expect(tracking.stops, 1);
-    expect(tracking.restarts, isEmpty);
-  });
+  test(
+    'a silent session after the shift closed stops, never restarts',
+    () async {
+      tracking
+        ..isTracking = true
+        ..stale = true;
+      await keeper(() async => null).check();
+      expect(tracking.stops, 1);
+      expect(tracking.restarts, isEmpty);
+    },
+  );
 
   test('back to the foreground checks again', () async {
     var shift = open;
@@ -195,6 +207,57 @@ void main() {
     });
   });
 
+  test('TAS-788: permission granted in the screen\'s dialog: the resume '
+      'after it starts tracking', () async {
+    var allowed = false;
+    final k = ShiftTrackingKeeper(
+      delegateId: 'd1',
+      loadOpenShift: () async => open,
+      tracking: tracking,
+      locationAllowed: () async => allowed,
+      liveTrackingEnabled: true,
+    );
+    await k.check();
+    expect(tracking.starts, isEmpty);
+    // The system dialog pauses the app; the delegate allows; it resumes.
+    k.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    allowed = true;
+    k.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    expect(tracking.starts, [checkIn]);
+    k.dispose();
+  });
+
+  test('TAS-788 review: a check during a running check runs once more '
+      'after it', () async {
+    final gate = Completer<void>();
+    var loads = 0;
+    var allowed = false;
+    final k = ShiftTrackingKeeper(
+      delegateId: 'd1',
+      loadOpenShift: () async {
+        loads++;
+        if (loads == 1) await gate.future;
+        return open;
+      },
+      tracking: tracking,
+      locationAllowed: () async => allowed,
+      liveTrackingEnabled: true,
+    );
+    final first = k.check();
+    await pumpEventQueue();
+    // The resume after the permission dialog, while the first still loads.
+    allowed = true;
+    await k.check();
+    await k.check();
+    expect(loads, 1);
+    gate.complete();
+    await first;
+    expect(loads, 2);
+    expect(tracking.starts, [checkIn]);
+    k.dispose();
+  });
+
   group('openShiftFrom', () {
     late _MockRepo repo;
     setUp(() {
@@ -216,7 +279,14 @@ void main() {
         openShiftFrom(GetHistoryPaginated(repo), userId: 'd1')();
 
     test('the active item, cross-org', () async {
-      answer(Right(AttendancePaginationResult(items: [closed, open], hasReachedMax: true)));
+      answer(
+        Right(
+          AttendancePaginationResult(
+            items: [closed, open],
+            hasReachedMax: true,
+          ),
+        ),
+      );
       expect(await load(), open);
       verify(
         () => repo.getHistoryPaginated(
@@ -231,7 +301,9 @@ void main() {
     });
 
     test('closed only: none', () async {
-      answer(Right(AttendancePaginationResult(items: [closed], hasReachedMax: true)));
+      answer(
+        Right(AttendancePaginationResult(items: [closed], hasReachedMax: true)),
+      );
       expect(await load(), isNull);
     });
 
