@@ -60,7 +60,8 @@ void main() {
     ]);
   });
 
-  test('company supervisor on a Fathalla delegate: no delete request', () {
+  // TAS-802: the delete request shows on Fathalla delegates too.
+  test('company supervisor on a Fathalla delegate: delete request', () {
     final sup = _d(uid: 'sup', role: UserRole.admin);
     final fathalla = _d(
       uid: 'del-f',
@@ -72,7 +73,7 @@ void main() {
       delegate: fathalla,
       showHold: false,
     );
-    expect(actions, isNot(contains(DelegateCardAction.deleteRequest)));
+    expect(actions, contains(DelegateCardAction.deleteRequest));
     expect(actions, contains(DelegateCardAction.penalty));
   });
 

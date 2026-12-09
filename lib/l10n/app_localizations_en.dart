@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -8552,7 +8551,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delDlgInfo =>
-      'This action is for delegates of chains other than Fathalla Market (such as Gomla Market). Once sent, the request is reviewed and approved by a Super Admin, and the delegate and all their data are deleted from the system.';
+      'Once sent, a Super Admin reviews the request. If it is approved, the delegate and all their data are deleted from every chain.';
 
   @override
   String get delDlgReasonLabel => 'Reason for deletion (optional)';

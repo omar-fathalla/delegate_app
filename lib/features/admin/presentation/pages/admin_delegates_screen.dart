@@ -12,7 +12,6 @@ import 'package:delegate_app/features/admin/presentation/pages/delegate_subscrip
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
@@ -812,7 +811,10 @@ List<DelegateCardAction> delegateCardActions({
       viewer?.role == UserRole.admin ||
       (viewer?.role != UserRole.delegate &&
           viewer?.position == DelegatePosition.supervisor);
-  final canRequestDelete = isSupervisor && !isFathallaDelegate(delegate);
+  // TAS-802 (user decision 2026-12-09): every delegate of the company, the
+  // Fathalla chain's and those linked to it included. Still only a request;
+  // the approvers delete.
+  final canRequestDelete = isSupervisor;
   final canEditProfile =
       viewer != null &&
       canShowEditDelegateProfile(
