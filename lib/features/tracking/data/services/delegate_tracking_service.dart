@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/time/cairo_clock.dart';
+import 'package:delegate_app/core/time/company_clock.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'dart:async';
@@ -1140,10 +1141,53 @@ class DelegateTrackingService {
     }
   }
 
+  /// TAS-740: the company of an attendance record (`companyId`, then
+  /// `companyUID`, then [fallback]); empty when none.
+  static String attendanceCompanyId(
+    Map<String, dynamic> data, {
+    String? fallback,
+  }) {
+    for (final key in const ['companyId', 'companyUID']) {
+      final v = (data[key] ?? '').toString().trim();
+      if (v.isNotEmpty) return v;
+    }
+    return (fallback ?? '').trim();
+  }
+
+  /// TAS-740: company id → IANA zone for [records]. Every company is
+  /// Africa/Cairo when [zoneOf] is null, or for one whose read fails.
+  @visibleForTesting
+  static Future<Map<String, String>> attendanceCompanyZones(
+    Iterable<Map<String, dynamic>> records, {
+    String? fallbackCompanyId,
+    Future<String> Function(String companyId)? zoneOf,
+  }) async {
+    final ids = {
+      for (final r in records)
+        attendanceCompanyId(r, fallback: fallbackCompanyId),
+    }..remove('');
+    final zones = <String, String>{};
+    for (final id in ids) {
+      var zone = CompanyClock.cairoZone;
+      if (zoneOf != null) {
+        try {
+          zone = await zoneOf(id);
+        } catch (_) {}
+      }
+      zones[id] = zone;
+    }
+    return zones;
+  }
+
   /// 9. مزامنة الحاضرين اليوم تلقائياً إلى جلسات التتبع
+  ///
+  /// TAS-740: «today» is the calendar day of each record's company
+  /// ([zoneOf], e.g. `CompanyTimeZoneCache.resolve`); Africa/Cairo when
+  /// [zoneOf] is not given or fails.
   Future<void> populateTodayAttendanceToTracking({
     required String? companyId,
     required String? organizationId,
+    Future<String> Function(String companyId)? zoneOf,
   }) async {
     try {
       CairoClock.ensureInitialized();
@@ -1193,6 +1237,13 @@ class DelegateTrackingService {
         attendanceDocs = snap.docs;
       }
 
+      // TAS-740: the zone of every company in these records, read once.
+      final zones = await attendanceCompanyZones(
+        attendanceDocs.map((d) => d.data()),
+        fallbackCompanyId: companyId,
+        zoneOf: zoneOf,
+      );
+
       // تجميع أحدث تسجيل حضور اليوم لكل مندوب مع تتبع الانصرافات
       final Map<String, Map<String, dynamic>> latestCheckIns = {};
       final Map<String, DateTime> latestCheckOuts = {};
@@ -1214,7 +1265,12 @@ class DelegateTrackingService {
         }
 
         if (logTime != null &&
-            !CairoClock.isSameCairoCalendarDay(logTime, nowUtc)) {
+            !CompanyClock.isSameCalendarDay(
+              logTime,
+              nowUtc,
+              zones[attendanceCompanyId(data, fallback: companyId)] ??
+                  CompanyClock.cairoZone,
+            )) {
           continue;
         }
 
