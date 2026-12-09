@@ -34,10 +34,24 @@ Future<void> patrolOpenNotificationShade(PatrolIntegrationTester $) async {
 }
 
 /// Dismisses the iOS system Save Password sheet when it covers the Flutter layer.
-Future<void> patrolDismissIosSavePasswordSheet(PatrolIntegrationTester $) async {
+///
+/// TAS-715: [stopWhen] (for example "main menu shown") is checked after a
+/// pump before every native tap, so a login that is already through does not
+/// spend the whole 24 s window tapping.
+Future<void> patrolDismissIosSavePasswordSheet(
+  PatrolIntegrationTester $, {
+  bool Function()? stopWhen,
+}) async {
+  Future<bool> done() async {
+    if (stopWhen == null) return false;
+    await $.tester.pump();
+    return stopWhen();
+  }
+
   final end = DateTime.now().add(patrolSavePasswordPollWindow);
   while (DateTime.now().isBefore(end)) {
     for (final label in _iosSavePasswordDismissLabels) {
+      if (await done()) return;
       try {
         await $.native.tap(
           Selector(text: label),
@@ -50,6 +64,7 @@ Future<void> patrolDismissIosSavePasswordSheet(PatrolIntegrationTester $) async 
       Offset(120, 660),
       Offset(280, 660),
     ]) {
+      if (await done()) return;
       try {
         await $.native.tapAt(offset);
         await Future<void>.delayed(patrolSavePasswordPollStep);
