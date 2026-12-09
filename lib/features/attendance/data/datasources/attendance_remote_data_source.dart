@@ -106,7 +106,14 @@ abstract class AttendanceRemoteDataSource {
   /// [ServerFailure] with the server's message when it was refused (the item
   /// is dropped), and [AttendanceServerUncertain] /
   /// [AttendanceServerUnavailable] when it must stay queued.
-  Future<void> sendOfflineAction(OfflineAttendanceAction action);
+  ///
+  /// TAS-783: [adoptTime] false when a later action of the same delegate
+  /// waits behind this one: a check-in then hands the tracking engine no
+  /// time (the last check-in in the queue does).
+  Future<void> sendOfflineAction(
+    OfflineAttendanceAction action, {
+    bool adoptTime = true,
+  });
 
   /// Fetches branch details by name (legacy; prefer [resolveBranch]).
   Future<Map<String, dynamic>?> getBranchByName(String branchName);
@@ -1283,7 +1290,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   }
 
   @override
-  Future<void> sendOfflineAction(OfflineAttendanceAction action) async {
+  Future<void> sendOfflineAction(
+    OfflineAttendanceAction action, {
+    bool adoptTime = true,
+  }) async {
     final api = serverApi;
     if (api == null) throw const AttendanceServerUnavailable();
     final data = action.toCallableData();
@@ -1291,7 +1301,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       await api.checkIn(data);
       // TAS-773: awaited, so a check-out sent right after it in the same
       // sync closes the session this opens, never the other way round.
-      await syncTrackingAfterOfflineCheckIn(action);
+      await syncTrackingAfterOfflineCheckIn(action, adoptTime: adoptTime);
     } else {
       await api.checkOut(data);
       await syncTrackingAfterOfflineCheckOut(action);
@@ -1320,14 +1330,36 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   /// they are (TAS-707, TAS-529). Never throws.
   @visibleForTesting
   Future<void> syncTrackingAfterOfflineCheckIn(
-    OfflineAttendanceAction action,
-  ) async {
+    OfflineAttendanceAction action, {
+    bool adoptTime = true,
+  }) async {
     try {
-      final checkInTime = await _serverCheckInTime(action.id);
-      if (checkInTime == null) return;
+      DateTime? serverTime;
+      try {
+        serverTime = await _serverCheckInTime(action.id);
+      } catch (e) {
+        debugPrint('AttendanceTrackingSync: server check-in time not read: $e');
+      }
+      if (serverTime == null) {
+        // TAS-783: no server time for the engine. It keeps away from the
+        // doc it holds now (the last shift's) until the doc changes.
+        if (adoptTime) DelegateTrackingEngine.holdStaleDoc(action.delegateId);
+        return;
+      }
+      final checkInTime = serverTime;
       // A shift past its auto-close is over: nothing to show as open.
       if (DateTime.now().difference(checkInTime) >= kAttendanceAutoCloseAfter) {
         return;
+      }
+      // TAS-783: the engine takes the server's time now, before anything
+      // below can fail. The check-in is still queued, so the engine leaves
+      // the doc alone until it is written; after that the old doc compares
+      // as another (older) shift and never stops it.
+      if (adoptTime) {
+        DelegateTrackingEngine.adoptSharedShiftCheckInTime(
+          delegateId: action.delegateId,
+          checkInTime: checkInTime,
+        );
       }
       final c = action.checkIn;
       String str(String key) => (c[key] ?? '').toString().trim();
@@ -1398,10 +1430,6 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         return true;
       });
       if (!wrote) return;
-      DelegateTrackingEngine.adoptSharedShiftCheckInTime(
-        delegateId: action.delegateId,
-        checkInTime: checkInTime,
-      );
     } catch (e, st) {
       // Never fail the attendance sync because of tracking.
       debugPrint(

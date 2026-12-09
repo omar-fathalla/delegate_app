@@ -74,6 +74,7 @@ import 'package:delegate_app/features/auth/domain/usecases/cache_all_delegates.d
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart';
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
+import 'package:delegate_app/features/attendance/data/datasources/tracking_queue_hook.dart';
 import 'package:delegate_app/features/attendance/data/datasources/offline_branch_cache.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_in.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_out.dart';
@@ -160,7 +161,6 @@ import 'package:delegate_app/features/photo_permission/domain/usecases/update_ph
 import 'package:delegate_app/features/photo_permission/domain/usecases/get_delegate_captured_photos.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/core/services/review_service.dart';
-import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 
 final sl = GetIt.instance;
 
@@ -321,8 +321,7 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => AttendanceOfflineQueueImpl(sharedPreferences: sl()),
   );
   // TAS-778 review: the engine takes no doc time while a check-in waits.
-  DelegateTrackingEngine.pendingOfflineCheckIn = (delegateId) =>
-      sl<AttendanceOfflineQueue>().pending(delegateId).any((a) => a.isCheckIn);
+  wireTrackingQueueHook(() => sl<AttendanceOfflineQueue>());
   sl.registerLazySingleton<OfflineBranchCache>(
     () => OfflineBranchCache(sl<SharedPreferences>()),
   );
