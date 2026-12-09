@@ -68,7 +68,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   /// request that was just created is only in the second list. So the focus
   /// stays open until the request is found, until two different lists came
   /// without it (cache + network), or until the person picks a tab or a
-  /// filter themselves ([_stopFocus]).
+  /// filter themselves, by tap or swipe ([_stopFocus]).
   void _applyFocus(List<PhotoPermission> permissions) {
     if (_focusApplied || _focusId == null) return;
     if (!identical(permissions, _focusLastList)) {
@@ -232,7 +232,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     } else {
       if (_selectedDepartments.isEmpty) {
         if (mounted) {
-          showTashilSnackBar(context, 'يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي');
+          showTashilSnackBar(
+            context,
+            'يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي',
+          );
         }
         return;
       }
@@ -1188,14 +1191,19 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this)
+      // TAS-595: a tab change by tap or by swipe ends the wait for the
+      // focused request. _applyFocus locks before it moves the tab itself.
+      ..addListener(_stopFocus);
     _loadPinnedDepartments();
     _loadData();
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController
+      ..removeListener(_stopFocus)
+      ..dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -1374,7 +1382,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         bottom: _isPromotionUser
             ? TabBar(
                 controller: _tabController,
-                onTap: (_) => _stopFocus(),
                 indicatorColor: colorScheme.primary,
                 labelColor: colorScheme.primary,
                 unselectedLabelColor: colorScheme.onSurfaceVariant,
@@ -1713,8 +1720,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     } else if (_selectedDepartments.length == 2) {
       currentLabel = _selectedDepartments.join(' + ');
     } else {
-      currentLabel = AppLocalizations.of(context)!
-          .departmentsCount(_selectedDepartments.length); // TAS-404
+      currentLabel = AppLocalizations.of(
+        context,
+      )!.departmentsCount(_selectedDepartments.length); // TAS-404
     }
 
     // TAS-392: the department filter is a FilterChip that opens the picker,
@@ -1777,9 +1785,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     if (state is PhotoPermissionsLoaded) {
       _applyFocus(state.permissions);
       // فلترة الطلبات المعلقة فقط
-      var pendingPermissions = state.permissions
-          .where((p) => p.status == 'pending')
-          .toList();
+      var pendingPermissions = state.permissions.where(_isPending).toList();
 
       // فلترة حسب مجموعة الأقسام المحددة
       if (_selectedDepartments.isNotEmpty) {
@@ -2803,7 +2809,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     button: true,
                     child: IconButton.filled(
                       key: ValueKey('permission_call_${permission.uid}'),
-                      onPressed: () => _showSupervisorDialog(context, permission),
+                      onPressed: () =>
+                          _showSupervisorDialog(context, permission),
                       icon: const Icon(Icons.phone_in_talk_rounded),
                       tooltip: 'تواصل مع مشرف الشركة',
                     ),

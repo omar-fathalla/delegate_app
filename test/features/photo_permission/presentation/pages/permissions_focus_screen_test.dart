@@ -101,8 +101,9 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     final bloc = _MockBloc();
-    when(() => bloc.state)
-        .thenReturn(PhotoPermissionsLoaded(permissions: permissions));
+    when(
+      () => bloc.state,
+    ).thenReturn(PhotoPermissionsLoaded(permissions: permissions));
     await t.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme(),
@@ -292,6 +293,14 @@ void main() {
     });
   });
 
+  testWidgets('TAS-595: «Pending» in any case shows in the pending tab', (
+    t,
+  ) async {
+    await pump(t, permissions: [_p('a', 'Co Alpha', status: 'Pending')]);
+    expect(tabs(t).index, 0);
+    expect(find.textContaining('Co Alpha').hitTestable(), findsWidgets);
+  });
+
   group('TAS-595: focus after cache then network', () {
     Future<void> pumpStream(
       WidgetTester t,
@@ -391,6 +400,35 @@ void main() {
       expect(tabs(t).index, 1);
 
       // The network brings a pending request: the screen does not jump.
+      network.add(
+        PhotoPermissionsLoaded(
+          permissions: [
+            _p('a', 'Co Alpha', status: 'approved'),
+            _p('b', 'Co Beta'),
+          ],
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(tabs(t).index, 1);
+    });
+
+    testWidgets('a tab picked by swipe is kept', (t) async {
+      final bloc = _MockBloc();
+      final network = StreamController<PhotoPermissionState>();
+      addTearDown(network.close);
+      whenListen(
+        bloc,
+        network.stream,
+        initialState: PhotoPermissionsLoaded(
+          permissions: [_p('a', 'Co Alpha', status: 'approved')],
+        ),
+      );
+      await pumpStream(t, bloc);
+      // Swipe the TabBarView to the second tab (RTL: content moves right).
+      await t.fling(find.byType(TabBarView), const Offset(600, 0), 2000);
+      await t.pumpAndSettle();
+      expect(tabs(t).index, 1);
+
       network.add(
         PhotoPermissionsLoaded(
           permissions: [
