@@ -1,14 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/totp_code_form.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
-
-import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/core/design/widgets/copy_icon_button.dart';
 
 /// TOTP two-step verification enrollment from the profile (TAS-207).
 
@@ -250,20 +248,12 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
                       ),
                     ),
                   ),
-                  IconButton(
+                  TashilCopyIconButton(
                     key: const ValueKey('totp_copy_secret'),
+                    text: start.secretKey,
                     tooltip: 'نسخ المفتاح',
-                    icon: const Icon(Icons.copy_rounded),
-                    onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: start.secretKey),
-                      );
-                      if (!context.mounted) return;
-                      final messenger = ScaffoldMessenger.maybeOf(context);
-                      if (messenger != null) {
-                        showTashilSnackBarOn(messenger, 'تم نسخ المفتاح');
-                      }
-                    },
+                    // Fixed text: never announce the TOTP secret (TAS-637).
+                    announcement: 'تم نسخ المفتاح',
                   ),
                 ],
               ),
