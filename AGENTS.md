@@ -12,8 +12,8 @@
 - For all code changes, validations, and tests, use only `flutter analyze` and `flutter test`.
 
 ## Git & Version Control Policy
-- **Do NOT run `git push` (or push commits to GitHub / remote repositories) automatically or proactively.**
-- Only push to GitHub when the user explicitly and directly asks to push (e.g. "ارفع على جيت هب" أو "push on github").
+- **Feature branches to `dev`: no question needed (user decision 2026-12-10, TAS-812).** A verified change the user asked for is committed on its branch, pushed, opened as a PR to `dev`, and merged through `bash scripts/ci/merge_guard.sh <pr> --merge` once CI is green.
+- Still ask first for: pushing or merging to `main` / release branches, anything touching production, any deploy, PR comments, history rewrites (force-push, rebase of shared branches), another session's work, or a new unexplained CI failure (stop and report). Direct pushes to `dev` / `main` stay blocked by the `pre-push` hook.
 - قواعد سير العمل العربي (فروع منفصلة، اختبار قبل الدمج، فشل البيلد عند إعدادات Firebase غلط): انظر `docs/DEV_WORKFLOW_RULES_AR.md`.
 
 ## Header & App Bar Popup Menu Ordering (Across all 9 User Roles)
