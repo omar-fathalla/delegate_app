@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Same exclusions as no_new_raw_styles_test.dart: the playground and
 /// generated files. The design-review skill's scan.py runs the same check
 /// on one screen.
-const _baseline = 49; // TAS-804
+const _baseline = 47; // TAS-804, TAS-810
 
 final _call = RegExp(r'(?<![A-Za-z0-9_])IconButton(?:\.(?!styleFrom\b)\w+)?\(');
 final _tooltip = RegExp(r'\btooltip\s*:');

@@ -2,12 +2,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/totp_code_form.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// TOTP two-step verification enrollment from the profile (TAS-207).
 
 const String twoStepTitle = 'التحقق بخطوتين';
@@ -44,7 +46,7 @@ class TwoStepVerificationButton extends StatelessWidget {
       padding: const EdgeInsets.only(top: 12),
       child: SizedBox(
         width: double.infinity,
-        child: ElevatedButton.icon(
+        child: FilledButton.tonalIcon(
           key: const ValueKey('two_step_verification_button'),
           onPressed: () => showTotpEnrollmentSheet(
             context,
@@ -52,19 +54,12 @@ class TwoStepVerificationButton extends StatelessWidget {
                 clientFactory?.call() ??
                 FirebaseTotpEnrollmentClient(FirebaseAuth.instance),
           ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: colorScheme.secondaryContainer,
-            foregroundColor: colorScheme.onSecondaryContainer,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
           icon: const Icon(Icons.verified_user_rounded),
-          label: const Text(
+          label: Text(
             twoStepTitle,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: colorScheme.onSecondaryContainer,
+            ),
           ),
         ),
       ),
@@ -148,8 +143,8 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final textStyle = TextStyle(
-      fontSize: 14,
+    final textTheme = Theme.of(context).textTheme;
+    final textStyle = textTheme.bodyMedium?.copyWith(
       color: colorScheme.onSurfaceVariant,
     );
     final children = <Widget>[
@@ -158,11 +153,7 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
       Text(
         twoStepTitle,
         textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          color: colorScheme.onSurface,
-        ),
+        style: textTheme.titleLarge?.copyWith(color: colorScheme.onSurface),
       ),
       const SizedBox(height: 16),
     ];
@@ -201,7 +192,7 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
             _error ?? totpGenericMessage,
             key: const ValueKey('totp_enroll_error'),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: colorScheme.error),
+            style: textTheme.bodyMedium?.copyWith(color: colorScheme.error),
           ),
           const SizedBox(height: 20),
           _connectedButtons(
@@ -225,7 +216,7 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: TashilColors.qrBackground,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: colorScheme.outlineVariant),
               ),
@@ -233,7 +224,7 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
                 key: const ValueKey('totp_qr'),
                 data: start.qrCodeUrl,
                 size: 184,
-                backgroundColor: Colors.white,
+                backgroundColor: TashilColors.qrBackground,
               ),
             ),
           ),
@@ -253,9 +244,8 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
                       start.secretKey,
                       key: const ValueKey('totp_secret'),
                       textDirection: TextDirection.ltr,
-                      style: TextStyle(
+                      style: textTheme.bodyMedium?.copyWith(
                         fontFamily: 'monospace',
-                        fontSize: 14,
                         color: colorScheme.onSurface,
                       ),
                     ),

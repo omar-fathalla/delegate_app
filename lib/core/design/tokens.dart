@@ -15,6 +15,10 @@ abstract final class TashilColors {
   /// their meaning (green, orange) and are not pulled towards the seed.
   static const success = Color(0xFF2E7D32);
   static const warning = Color(0xFFB26A00);
+
+  /// Quiet zone behind a QR code. Scanners need dark modules on a light
+  /// background, so it stays white in dark theme too; never a screen colour.
+  static const qrBackground = Color(0xFFFFFFFF);
 }
 
 /// The three M3 contrast levels (May 2025). Every colour role, including

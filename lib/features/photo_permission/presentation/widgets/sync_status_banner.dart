@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
 import 'package:delegate_app/core/widgets/app_loading_indicator.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -59,9 +60,7 @@ class SyncStatusBanner extends StatelessWidget {
                         syncState.totalToSync > 0
                             ? AppLocalizations.of(context)!.syncingPhotosXofY(syncState.syncedCount, syncState.totalToSync)
                             : AppLocalizations.of(context)!.syncingRemainingPhotos,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           color: colorScheme.onPrimaryContainer,
                         ),
                       ),
@@ -85,62 +84,51 @@ class SyncStatusBanner extends StatelessWidget {
           );
         }
 
-        // Pending offline photos waiting for sync
+        // Pending offline photos waiting for sync: the warning pair from the
+        // theme (F-01), not hand-picked amber tones (TAS-805).
+        final semantic = TashilSemanticColors.of(context);
+        final textTheme = Theme.of(context).textTheme;
+        final onWarn = semantic.onWarningContainer;
         return Container(
-          margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          margin: const EdgeInsetsDirectional.fromSTEB(
+            TashilSpacing.lg,
+            TashilSpacing.sm,
+            TashilSpacing.lg,
+            TashilSpacing.sm,
+          ),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: TashilSpacing.md,
+            vertical: TashilSpacing.sm,
+          ),
           decoration: BoxDecoration(
-            color: Colors.amber.shade50,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: Colors.amber.shade300,
-              width: 1.2,
-            ),
+            color: semantic.warningContainer,
+            borderRadius: BorderRadius.circular(TashilRadius.large),
           ),
           child: Row(
+            spacing: TashilSpacing.sm,
             children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Colors.amber.shade100,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.cloud_off_rounded,
-                  color: Colors.amber.shade900,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 10),
+              Icon(Icons.cloud_off_rounded, color: onWarn, size: 20),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
+                  spacing: TashilSpacing.xs,
                   children: [
                     Text(
                       AppLocalizations.of(context)!.photosSavedOnPhone(syncState.pendingCount),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.amber.shade900,
-                      ),
+                      style: textTheme.labelLarge?.copyWith(color: onWarn),
                     ),
-                    const SizedBox(height: 2),
                     Text(
                       // TAS-369: rows past the attempt limit wait for a tap.
                       syncState.failedCount > 0
                           ? AppLocalizations.of(context)!.photoSyncFailedRetry(syncState.failedCount)
                           : AppLocalizations.of(context)!.waitingToUpload,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.amber.shade900.withValues(alpha: 0.8),
-                      ),
+                      style: textTheme.bodySmall?.copyWith(color: onWarn),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              FilledButton.tonal(
+              FilledButton.icon(
                 onPressed: () {
                   // TAS-649: neither future is awaited here.
                   unawaited(syncState.failedCount > 0
@@ -148,26 +136,11 @@ class SyncStatusBanner extends StatelessWidget {
                       : syncManager.requestSync());
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.amber.shade200,
-                  foregroundColor: Colors.amber.shade900,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  backgroundColor: semantic.warning,
+                  foregroundColor: semantic.onWarning,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.sync_rounded, size: 16),
-                    SizedBox(width: 4),
-                    Text(
-                      AppLocalizations.of(context)!.syncNow,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
+                icon: const Icon(Icons.sync_rounded),
+                label: Text(AppLocalizations.of(context)!.syncNow),
               ),
             ],
           ),

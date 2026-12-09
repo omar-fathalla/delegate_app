@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 
 /// What the user chose in [CapturedPhotoFullScreenViewer].
 enum CapturedPhotoViewerAction { retake, delete }
@@ -40,15 +42,26 @@ class CapturedPhotoFullScreenViewer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    // A photo viewer is dark in both themes: the dark theme's roles over the
+    // photo (F-01, same as TAS-352), not Colors.black / white / red.
+    final base = Theme.of(context);
+    final dark = base.brightness == Brightness.dark ? base : _darkTheme;
+    return Theme(
+      data: dark,
+      child: Builder(builder: (context) => _buildViewer(context, l10n)),
+    );
+  }
+
+  static final ThemeData _darkTheme = AppTheme.darkTheme();
+
+  Widget _buildViewer(BuildContext context, AppLocalizations l10n) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: scheme.scrim,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(
-          l10n.photoNumber(photoNumber),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
+        backgroundColor: scheme.scrim,
+        foregroundColor: scheme.onSurface,
+        title: Text(l10n.photoNumber(photoNumber)),
         leading: IconButton(
           key: const ValueKey('captured_photo_viewer_close'),
           icon: const Icon(Icons.close_rounded),
@@ -73,7 +86,12 @@ class CapturedPhotoFullScreenViewer extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                TashilSpacing.lg,
+                TashilSpacing.sm,
+                TashilSpacing.lg,
+                TashilSpacing.md,
+              ),
               child: Row(
                 children: [
                   TextButton.icon(
@@ -82,8 +100,7 @@ class CapturedPhotoFullScreenViewer extends StatelessWidget {
                     icon: const Icon(Icons.refresh_rounded, size: 18),
                     label: Text(l10n.retakePhoto),
                     style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      visualDensity: VisualDensity.compact,
+                      foregroundColor: scheme.onSurface,
                     ),
                   ),
                   const Spacer(),
@@ -93,8 +110,8 @@ class CapturedPhotoFullScreenViewer extends StatelessWidget {
                     icon: const Icon(Icons.delete_outline_rounded, size: 20),
                     tooltip: l10n.deletePhoto,
                     style: IconButton.styleFrom(
-                      backgroundColor: Colors.red.withValues(alpha: 0.85),
-                      foregroundColor: Colors.white,
+                      backgroundColor: scheme.error,
+                      foregroundColor: scheme.onError,
                     ),
                   ),
                 ],
