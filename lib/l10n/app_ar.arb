@@ -2629,6 +2629,8 @@
   "hrAttReasonVpn": "رصد اتصال مشبوه عبر VPN/Proxy",
   "hrAttReasonFarAway": "تسجيل من مسافة بعيدة جداً عن الفرع ({distance}م)",
   "hrAttReasonOutsideRadius": "تسجيل خارج نطاق الفرع ({distance}م - الحد المسموح: {radius}م)",
+  "hrAttReasonUnauthorizedDevice": "محاولة فتح الحساب من هاتف غير مقترن",
+  "hrAttReasonGeofenceBreach": "خروج مؤكد عن نطاق الفرع أثناء الدوام ({distance}م)",
   "hrAttReasonOutsideGeofence": "تسجيل خارج النطاق الجغرافي للفرع",
   "hrAttReasonInsideClean": "مطابق للنطاق الجغرافي للفرع ({distance}م) وبدون تنبيهات احتيال",
   "hrAttReasonClean": "سليم وبدون تنبيهات احتيال",

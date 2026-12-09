@@ -4182,6 +4182,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get hrAttReasonUnauthorizedDevice =>
+      'Sign-in attempt from a phone that is not bound';
+
+  @override
+  String hrAttReasonGeofenceBreach(String distance) {
+    return 'Confirmed exit from the branch zone during the shift ($distance m)';
+  }
+
+  @override
   String get hrAttReasonOutsideGeofence =>
       'Checked in outside the branch geofence';
 

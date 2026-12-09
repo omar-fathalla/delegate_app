@@ -3389,6 +3389,15 @@
       }
     }
   },
+  "hrAttReasonUnauthorizedDevice": "Sign-in attempt from a phone that is not bound",
+  "hrAttReasonGeofenceBreach": "Confirmed exit from the branch zone during the shift ({distance} m)",
+  "@hrAttReasonGeofenceBreach": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
   "hrAttReasonOutsideGeofence": "Checked in outside the branch geofence",
   "hrAttReasonInsideClean": "Inside the branch geofence ({distance} m), no fraud alerts",
   "@hrAttReasonInsideClean": {
