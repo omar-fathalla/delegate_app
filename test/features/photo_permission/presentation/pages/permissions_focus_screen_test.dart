@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
@@ -230,6 +232,247 @@ void main() {
     expect(find.textContaining('Co Beta').hitTestable(), findsNothing);
   });
 
+  group('TAS-595: pending request, edit dates', () {
+    final menu = find.byKey(const ValueKey('permission_menu_b'));
+
+    testWidgets('chain admin: no edit dates, no field photos', (t) async {
+      await pump(
+        t,
+        role: UserRole.organizationAdmin,
+        permissions: [
+          _p('a', 'Co Alpha', status: 'approved'),
+          _p('b', 'Co Beta'),
+        ],
+        focus: 'b',
+      );
+      // Nothing to do on it from the menu: no menu at all.
+      expect(menu, findsNothing);
+      expect(find.text('تعديل المدة'), findsNothing);
+      expect(find.byKey(const ValueKey('permission_photos_b')), findsNothing);
+      // The approved request keeps both.
+      expect(find.byKey(const ValueKey('permission_photos_a')), findsOneWidget);
+      expect(find.byKey(const ValueKey('permission_menu_a')), findsOneWidget);
+      // The chain admin still contacts the company supervisor.
+      expect(find.byKey(const ValueKey('permission_call_b')), findsOneWidget);
+    });
+
+    testWidgets('branches marketing: pending card has no edit dates', (
+      t,
+    ) async {
+      await pump(
+        t,
+        role: UserRole.branchesMarketingManager,
+        permissions: [_p('b', 'Co Beta')],
+        focus: 'b',
+      );
+      expect(tabs(t).index, 0);
+      expect(find.byIcon(Icons.edit_calendar_rounded), findsNothing);
+    });
+
+    testWidgets('marketing promotion still edits a pending request', (t) async {
+      await pump(t, permissions: [_p('b', 'Co Beta')], focus: 'b');
+      expect(find.byIcon(Icons.edit_calendar_rounded), findsWidgets);
+    });
+
+    testWidgets('super admin: menu on a pending request has edit dates', (
+      t,
+    ) async {
+      await pump(
+        t,
+        role: UserRole.superAdmin,
+        permissions: [_p('b', 'Co Beta')],
+        focus: 'b',
+      );
+      // Super admin sees the pending tab first; the ongoing card of the
+      // request is on the second tab.
+      tabs(t).index = 1;
+      await t.pumpAndSettle();
+      await t.tap(menu);
+      await t.pumpAndSettle();
+      expect(find.text('تعديل المدة'), findsOneWidget);
+    });
+  });
+
+  testWidgets('TAS-595: «Pending» in any case shows in the pending tab', (
+    t,
+  ) async {
+    await pump(t, permissions: [_p('a', 'Co Alpha', status: 'Pending')]);
+    expect(tabs(t).index, 0);
+    expect(find.textContaining('Co Alpha').hitTestable(), findsWidgets);
+  });
+
+  group('TAS-595: focus after cache then network', () {
+    Future<void> pumpStream(
+      WidgetTester t,
+      _MockBloc bloc, {
+      UserRole role = UserRole.marketingPromotion,
+    }) async {
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+          home: BlocProvider<PhotoPermissionBloc>.value(
+            value: bloc,
+            child: MarketingPermissionsScreen(
+              marketingDelegate: _viewer(role),
+              focusPermissionId: 'b',
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('the request comes with the network: the tab moves', (t) async {
+      final bloc = _MockBloc();
+      final network = StreamController<PhotoPermissionState>();
+      addTearDown(network.close);
+      whenListen(
+        bloc,
+        network.stream,
+        initialState: PhotoPermissionsLoaded(
+          permissions: [_p('a', 'Co Alpha', status: 'approved')],
+        ),
+      );
+      await pumpStream(t, bloc);
+      expect(tabs(t).index, 0);
+
+      network.add(
+        PhotoPermissionsLoaded(
+          permissions: [
+            _p('a', 'Co Alpha', status: 'approved'),
+            _p('b', 'Co Beta', status: 'approved'),
+          ],
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(tabs(t).index, 1);
+    });
+
+    testWidgets('technical support: «pending» once the network has it', (
+      t,
+    ) async {
+      final bloc = _MockBloc();
+      final network = StreamController<PhotoPermissionState>();
+      addTearDown(network.close);
+      whenListen(
+        bloc,
+        network.stream,
+        initialState: PhotoPermissionsLoaded(
+          permissions: [_p('a', 'Co Alpha', status: 'approved')],
+        ),
+      );
+      await pumpStream(t, bloc, role: UserRole.technicalSupport);
+      expect(find.textContaining('Co Alpha').hitTestable(), findsWidgets);
+
+      network.add(
+        PhotoPermissionsLoaded(
+          permissions: [
+            _p('a', 'Co Alpha', status: 'approved'),
+            _p('b', 'Co Beta'),
+          ],
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining('Co Beta').hitTestable(), findsWidgets);
+      expect(find.textContaining('Co Alpha').hitTestable(), findsNothing);
+    });
+
+    testWidgets('a tab picked by hand is kept', (t) async {
+      final bloc = _MockBloc();
+      final network = StreamController<PhotoPermissionState>();
+      addTearDown(network.close);
+      whenListen(
+        bloc,
+        network.stream,
+        initialState: PhotoPermissionsLoaded(
+          permissions: [_p('a', 'Co Alpha', status: 'approved')],
+        ),
+      );
+      await pumpStream(t, bloc);
+      await t.tap(find.byType(Tab).at(1));
+      await t.pumpAndSettle();
+      expect(tabs(t).index, 1);
+
+      // The network brings a pending request: the screen does not jump.
+      network.add(
+        PhotoPermissionsLoaded(
+          permissions: [
+            _p('a', 'Co Alpha', status: 'approved'),
+            _p('b', 'Co Beta'),
+          ],
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(tabs(t).index, 1);
+    });
+
+    testWidgets('a tab picked by swipe is kept', (t) async {
+      final bloc = _MockBloc();
+      final network = StreamController<PhotoPermissionState>();
+      addTearDown(network.close);
+      whenListen(
+        bloc,
+        network.stream,
+        initialState: PhotoPermissionsLoaded(
+          permissions: [_p('a', 'Co Alpha', status: 'approved')],
+        ),
+      );
+      await pumpStream(t, bloc);
+      // Swipe the TabBarView to the second tab (RTL: content moves right).
+      await t.fling(find.byType(TabBarView), const Offset(600, 0), 2000);
+      await t.pumpAndSettle();
+      expect(tabs(t).index, 1);
+
+      network.add(
+        PhotoPermissionsLoaded(
+          permissions: [
+            _p('a', 'Co Alpha', status: 'approved'),
+            _p('b', 'Co Beta'),
+          ],
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(tabs(t).index, 1);
+    });
+
+    testWidgets('not in the cache nor the network: no later jump', (t) async {
+      final bloc = _MockBloc();
+      final network = StreamController<PhotoPermissionState>();
+      addTearDown(network.close);
+      whenListen(
+        bloc,
+        network.stream,
+        initialState: PhotoPermissionsLoaded(
+          permissions: [_p('a', 'Co Alpha', status: 'approved')],
+        ),
+      );
+      await pumpStream(t, bloc);
+      network.add(
+        PhotoPermissionsLoaded(
+          permissions: [_p('a', 'Co Alpha', status: 'approved')],
+        ),
+      );
+      await t.pumpAndSettle();
+      // A third list (a later live update) with the request: focus is over.
+      network.add(
+        PhotoPermissionsLoaded(
+          permissions: [
+            _p('a', 'Co Alpha', status: 'approved'),
+            _p('b', 'Co Beta', status: 'approved'),
+          ],
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(tabs(t).index, 0);
+    });
+  });
+
   group('supervisor list (company admin)', () {
     Future<void> pumpSupervisor(
       WidgetTester t,
@@ -310,10 +553,7 @@ void main() {
 
         expect(t.takeException(), isNull);
         expect(find.byType(DelegateCameraCaptureScreen), findsOneWidget);
-        expect(
-          DelegateCameraCaptureScreen.topSnapshot()?.permissionId,
-          'a',
-        );
+        expect(DelegateCameraCaptureScreen.topSnapshot()?.permissionId, 'a');
 
         Navigator.of(t.element(find.byType(DelegateCameraCaptureScreen))).pop();
         await t.pumpAndSettle();
