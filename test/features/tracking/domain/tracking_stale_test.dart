@@ -7,7 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final now = DateTime(2026, 11, 28, 12);
 
-  DelegateTrackingSession session(TrackingStatus status, Duration age) => DelegateTrackingSession(
+  DelegateTrackingSession session(
+    TrackingStatus status,
+    Duration age, {
+    bool enabled = true,
+  }) => DelegateTrackingSession(
         delegateId: 'd1',
         delegateName: 'fake',
         delegatePhone: '01000000000',
@@ -18,7 +22,7 @@ void main() {
         branchLat: 30,
         branchLng: 31,
         geofenceRadius: 100,
-        isTrackingEnabled: true,
+        isTrackingEnabled: enabled,
         currentStatus: status,
         currentDistanceMeters: 10,
         lastLatitude: 30,
@@ -35,6 +39,17 @@ void main() {
   test('a recent signal, or a checked-out delegate, is not stale', () {
     expect(session(TrackingStatus.insideZone, const Duration(minutes: 5)).isTrackingStaleAt(now), isFalse);
     expect(session(TrackingStatus.checkedOut, const Duration(hours: 5)).isTrackingStaleAt(now), isFalse);
+  });
+
+  test('TAS-707: a delegate the supervisor paused is never stale', () {
+    expect(
+      session(
+        TrackingStatus.insideZone,
+        const Duration(hours: 2),
+        enabled: false,
+      ).isTrackingStaleAt(now),
+      isFalse,
+    );
   });
 
   test('the shift notification keeps the service in the foreground', () {

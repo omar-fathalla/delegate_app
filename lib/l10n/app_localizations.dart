@@ -13589,6 +13589,12 @@ abstract class AppLocalizations {
   /// **'Tracking stopped • {time}'**
   String ltTrackingStale(String time);
 
+  /// TAS-707 tooltip on the stale tracking label
+  ///
+  /// In en, this message translates to:
+  /// **'No signal from the delegate\'s phone since {time}. If the app is in the background, tracking returns as soon as they open it.'**
+  String ltTrackingStaleTooltip(String time);
+
   /// TAS-730 live tracking / photo permissions
   ///
   /// In en, this message translates to:

@@ -3683,6 +3683,7 @@
   "ltMotionStopped": "حالة الحركة: متوقف",
   "ltLastSignalTooltip": "توقيت آخر إشارة: {time}",
   "ltTrackingStale": "التتبع واقف • {time}",
+  "ltTrackingStaleTooltip": "مفيش إشارة من موبايل المندوب من {time}. لو التطبيق عنده في الخلفية، التتبع بيرجع أول ما يفتحه.",
   "ltCall": "اتصال هاتفي",
   "ltWhatsApp": "واتساب",
   "ltCenterRoute": "توسيط المسار على الخريطة",

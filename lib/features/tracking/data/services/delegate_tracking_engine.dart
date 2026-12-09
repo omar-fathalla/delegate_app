@@ -4,6 +4,7 @@ import 'package:battery_plus/battery_plus.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
 import 'delegate_tracking_service.dart';
 import '../../domain/utils/ping_request.dart';
@@ -12,7 +13,7 @@ import '../../domain/utils/shift_closed_on_server.dart' as shift_rules;
 /// محرك البث الميداني الحقيقي بهاتف المندوب (Real-time Field Telemetry & Tracking Engine)
 /// يعمل بنظام البث المستمر في الخلفية (Background Location Stream + Foreground Service)
 /// مع المزامنة اللحظية لأوامر المشرف والمؤقت الدوري الذكي
-class DelegateTrackingEngine {
+class DelegateTrackingEngine with WidgetsBindingObserver {
   final DelegateTrackingService _trackingService;
   final Battery _battery;
 
@@ -26,6 +27,20 @@ class DelegateTrackingEngine {
   DateTime? _lastPingTime;
   bool _isTracking = false;
   bool _remoteTrackingEnabled = true;
+
+  /// TAS-707: the supervisor's switch was read for this session (by the
+  /// first read or the listener), so a later first read does not undo it.
+  bool _remoteConfigSeen = false;
+
+  /// TAS-707: bumped by every position stream start and cancel, so a start
+  /// still awaiting the permission check does not open a stream the
+  /// supervisor has turned off since.
+  int _streamGeneration = 0;
+
+  /// TAS-707: the supervisor turned tracking back on while the app was in
+  /// the background. Android does not let a location foreground service
+  /// start from there, so the stream starts when the app comes back.
+  bool _streamWaitsForResume = false;
   // TAS-672: bumped by every start and stop, so a start still awaiting the
   // permission check does not open the position stream after a check-out.
   int _session = 0;
@@ -118,7 +133,10 @@ class DelegateTrackingEngine {
     _activeDelegateId = delegateId;
     _isTracking = true;
     _remoteTrackingEnabled = true;
+    _remoteConfigSeen = false;
+    _streamWaitsForResume = false;
     final session = ++_session;
+    _observeLifecycle(true);
 
     debugPrint(
         '🚀 [DelegateTrackingEngine] Starting background tracking session for $delegateId');
@@ -126,14 +144,25 @@ class DelegateTrackingEngine {
     // أ. الاستماع اللحظي لتغييرات إعدادات التتبع من المشرف (Remote Toggle)
     _listenToRemoteConfig(delegateId);
 
-    // ب. بدء خدمة البث المستمر في الخلفية عبر Geolocator مع الإشعار الدائم
-    await _startBackgroundPositionStream(session);
+    // TAS-707: the supervisor's switch is read before the service starts, so
+    // a paused delegate gets no service, notification or ping.
+    final enabled = await _readRemoteEnabled(delegateId);
     if (session != _session) return;
+    if (!_remoteConfigSeen) {
+      _remoteConfigSeen = true;
+      _remoteTrackingEnabled = enabled;
+    }
 
-    // ج. إرسال أول نبضة قياس فوري
-    await triggerTelemetryPing();
-    // TAS-710: a stop during the first ping must not start the timer.
-    if (session != _session) return;
+    if (_remoteTrackingEnabled) {
+      // ب. بدء خدمة البث المستمر في الخلفية عبر Geolocator مع الإشعار الدائم
+      await _startBackgroundPositionStream(session);
+      if (session != _session) return;
+
+      // ج. إرسال أول نبضة قياس فوري
+      await triggerTelemetryPing();
+      // TAS-710: a stop during the first ping must not start the timer.
+      if (session != _session) return;
+    }
 
     // د. تشغيل المؤقت الدوري للحفاظ على تحديث حالة البطارية والاتصال أثناء التوقف
     _periodicTimer?.cancel();
@@ -165,16 +194,19 @@ class DelegateTrackingEngine {
           return;
         }
 
-        final bool isEnabled = data['isTrackingEnabled'] ?? true;
+        // A missing field means on, as everywhere (TAS-707).
+        final bool isEnabled = data['isTrackingEnabled'] != false;
+        _remoteConfigSeen = true;
         if (isEnabled != _remoteTrackingEnabled) {
           _remoteTrackingEnabled = isEnabled;
           debugPrint(
               '📡 [DelegateTrackingEngine] Remote tracking status changed to: $isEnabled');
           if (!isEnabled) {
-            _positionStreamSubscription?.pause();
+            // TAS-707: cancel, not pause, so the foreground service and the
+            // shift notification end while the supervisor pauses tracking.
+            _cancelPositionStream();
           } else {
-            _positionStreamSubscription?.resume();
-            unawaited(triggerTelemetryPing());
+            unawaited(_resumeStream());
           }
         }
 
@@ -239,8 +271,97 @@ class DelegateTrackingEngine {
     }
   }
 
+  /// TAS-707: the supervisor's switch from the server. A missing doc or
+  /// field means on; a failed or slow read too, and the listener corrects
+  /// it with its first snapshot.
+  Future<bool> _readRemoteEnabled(String delegateId) async {
+    try {
+      final snap = await (_db ?? FirebaseFirestore.instance)
+          .collection('delegate_tracking')
+          .doc(delegateId)
+          .get()
+          .timeout(remoteConfigReadTimeout);
+      return snap.data()?['isTrackingEnabled'] != false;
+    } catch (e) {
+      debugPrint('⚠️ [DelegateTrackingEngine] Tracking switch not read: $e');
+      return true;
+    }
+  }
+
+  /// TAS-707: how long the start waits for the supervisor's switch.
+  static const remoteConfigReadTimeout = Duration(seconds: 5);
+
+  void _cancelPositionStream() {
+    _streamGeneration++;
+    _streamWaitsForResume = false;
+    _positionStreamSubscription?.cancel();
+    _positionStreamSubscription = null;
+  }
+
+  /// TAS-707: tracking is on again. The stream starts now when the app is
+  /// in front, else when it comes back (see [didChangeAppLifecycleState]).
+  Future<void> _resumeStream() async {
+    if (!_isTracking || !_remoteTrackingEnabled) return;
+    if (!_appInForeground()) {
+      _streamWaitsForResume = true;
+      debugPrint(
+          '⏸️ [DelegateTrackingEngine] Tracking on again; starts when the app opens');
+      return;
+    }
+    _streamWaitsForResume = false;
+    final session = _session;
+    await _startBackgroundPositionStream(session);
+    if (session != _session) return;
+    await triggerTelemetryPing();
+  }
+
+  /// Whether the app is in front. Unknown (no binding yet, or tests) counts
+  /// as in front, as before.
+  bool _appInForeground() {
+    final state = debugAppLifecycleState ?? _bindingLifecycleState();
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  AppLifecycleState? _bindingLifecycleState() {
+    try {
+      return WidgetsBinding.instance.lifecycleState;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// TAS-707: test hook for the app's lifecycle state.
+  @visibleForTesting
+  AppLifecycleState? debugAppLifecycleState;
+
+  /// TAS-707: the stream waits for the app to come back.
+  @visibleForTesting
+  bool get streamWaitsForResume => _streamWaitsForResume;
+
+  bool _observing = false;
+  void _observeLifecycle(bool on) {
+    if (on == _observing) return;
+    try {
+      if (on) {
+        WidgetsBinding.instance.addObserver(this);
+      } else {
+        WidgetsBinding.instance.removeObserver(this);
+      }
+      _observing = on;
+    } catch (_) {
+      // No binding (plain unit tests): nothing to observe.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (_streamWaitsForResume) unawaited(_resumeStream());
+  }
+
   /// إعداد وبدء تيار الموقع في الخلفية عبر Foreground Service
   Future<void> _startBackgroundPositionStream(int session) async {
+    final generation = ++_streamGeneration;
     try {
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -283,6 +404,9 @@ class DelegateTrackingEngine {
       // TAS-672: stopped (check-out or logout) while the permission check
       // ran; opening the stream now would leave the shift notification on.
       if (session != _session) return;
+      // TAS-707: the supervisor paused tracking meanwhile, or another start
+      // took over.
+      if (generation != _streamGeneration || !_remoteTrackingEnabled) return;
 
       _positionStreamSubscription?.cancel();
       _positionStreamSubscription = Geolocator.getPositionStream(
@@ -407,8 +531,9 @@ class DelegateTrackingEngine {
   void stopTrackingSession() {
     debugPrint('🛑 [DelegateTrackingEngine] Stopping tracking session');
     _session++;
-    _positionStreamSubscription?.cancel();
-    _positionStreamSubscription = null;
+    _cancelPositionStream();
+    _observeLifecycle(false);
+    _remoteConfigSeen = false;
     _remoteConfigSubscription?.cancel();
     _remoteConfigSubscription = null;
     _periodicTimer?.cancel();
