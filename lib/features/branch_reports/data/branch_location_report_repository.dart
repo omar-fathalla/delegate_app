@@ -4,11 +4,15 @@ import 'package:delegate_app/features/branch_reports/domain/branch_location_repo
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 /// Why a report could not be sent, in words the delegate can act on.
+/// Why a report was not filed. The sheet shows it in the app language
+/// (TAS-769), so no text is built here.
+enum BranchReportError { alreadyOpen, failed }
+
 class BranchReportException implements Exception {
-  const BranchReportException(this.message);
-  final String message;
+  const BranchReportException(this.error);
+  final BranchReportError error;
   @override
-  String toString() => message;
+  String toString() => 'BranchReportException(${error.name})';
 }
 
 /// Which reports a staff member works on (TAS-397, user decision 28 Nov).
@@ -62,13 +66,9 @@ class BranchLocationReportRepository {
       });
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') {
-        throw const BranchReportException(
-          'عندك بلاغ مفتوح عن الفرع ده. استنى رد المشرف.',
-        );
+        throw const BranchReportException(BranchReportError.alreadyOpen);
       }
-      throw const BranchReportException(
-        'البلاغ ماتبعتش. اتأكد من النت وجرّب تاني.',
-      );
+      throw const BranchReportException(BranchReportError.failed);
     }
   }
 
