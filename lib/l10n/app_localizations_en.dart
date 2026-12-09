@@ -9295,4 +9295,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get photoReqSent =>
       'The photo permission request was sent to the marketing team.';
+
+  @override
+  String get approverChainAdministration => 'Chain administration';
 }

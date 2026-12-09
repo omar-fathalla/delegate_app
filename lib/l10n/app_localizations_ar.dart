@@ -9261,4 +9261,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get photoReqSent =>
       'تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.';
+
+  @override
+  String get approverChainAdministration => 'إدارة السلسلة';
 }

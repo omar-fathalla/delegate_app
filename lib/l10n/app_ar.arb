@@ -4931,5 +4931,6 @@
   "photoReqSent": "تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.",
   "@photoReqSent": {
     "description": "TAS-758 photo permission request"
-  }
+  },
+  "approverChainAdministration": "إدارة السلسلة"
 }
