@@ -38,6 +38,7 @@ import 'package:delegate_app/features/auth/domain/delegate_otp_config.dart';
 import 'package:delegate_app/core/services/app_version_gate.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
+import 'package:delegate_app/core/services/photo_queue_auth_hook.dart';
 import 'l10n/app_localizations_delegates.dart';
 
 @pragma('vm:entry-point')
@@ -345,6 +346,14 @@ class _MyAppState extends State<MyApp> {
                   : content;
               return BlocListener<AuthBloc, AuthState>(
                 listener: (context, state) {
+                  // TAS-594: queued photos show and upload right after the
+                  // app counts the delegate as signed in (every path).
+                  photoQueueOnAuthState(
+                    state,
+                    syncManager: () => di.sl<SyncManager>(),
+                    syncManagerExists: () =>
+                        di.sl.checkLazySingletonInstanceExists<SyncManager>(),
+                  );
                   if (state is AuthUnauthenticated && state.fromLogout) {
                     final path =
                         appRouter.routeInformationProvider.value.uri.path;

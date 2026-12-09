@@ -185,6 +185,42 @@ class SyncManager {
   /// finished); run again when this one ends.
   bool _rerunRequested = false;
 
+  /// TAS-594: reads the signed-in delegate's id from the token claims, so
+  /// [_selfIds] holds the `delegateId` before the queue is read.
+  final Future<String?> Function() _refreshIdentity;
+
+  /// TAS-594: the delegate the last [onSignedIn] synced for; the same id
+  /// again (another `AuthAuthenticated` in the same session) does nothing.
+  String? _signedInAs;
+
+  /// TAS-594: the app counts a delegate as signed in at `AuthAuthenticated`
+  /// (not when a Firebase user exists: that happens before the device check
+  /// and the organization choice). Called from the `AuthBloc` listener; it
+  /// shows the delegate's queued photos and uploads them at once, instead of
+  /// waiting for the network to change or the app to come back.
+  Future<void> onSignedIn() async {
+    if (_disposed) return;
+    final String? id;
+    try {
+      id = await _refreshIdentity();
+    } catch (_) {
+      return;
+    }
+    if (_disposed || id == null || id.isEmpty || id == _signedInAs) return;
+    _signedInAs = id;
+    await refreshPendingCount();
+    await requestSync();
+  }
+
+  /// TAS-594: the bloc says signed out before Firebase signs out (the user
+  /// is still there for a moment), so the counts are cleared here instead of
+  /// reading the queue; the next [onSignedIn] reads it again.
+  void onSignedOut() {
+    _signedInAs = null;
+    if (_disposed) return;
+    statusNotifier.value = statusNotifier.value.copyWith(pendingCount: 0, failedCount: 0);
+  }
+
   /// TAS-643: runs a sync now, or right after the running one. The future
   /// ends with the sync it started (at once when it only asked for a rerun).
   Future<void> requestSync() {
@@ -207,7 +243,9 @@ class SyncManager {
     Stream<List<ConnectivityResult>>? connectivityChanges,
     AppResumeWatcher? watchAppResume,
     DateTime Function()? now,
+    Future<String?> Function()? refreshIdentity,
   })  : _selfIds = selfIds ?? DelegateIdentity.selfIds,
+        _refreshIdentity = refreshIdentity ?? DelegateIdentity.refresh,
         _backgroundBudget = backgroundBudget,
         _newPhotoId = newPhotoId ?? newCapturedPhotoId,
         _isBackground = isBackground,
@@ -270,6 +308,8 @@ class SyncManager {
     });
   }
 
+  bool _ownerSignedIn(Map<String, dynamic> row) => _selfIds().contains(row['delegateUID']);
+
   Future<List<Map<String, dynamic>>> _mine() =>
       offlineDataSource.getPendingPhotosForDelegates(_selfIds());
 
@@ -330,6 +370,9 @@ class SyncManager {
       final started = _now();
       for (var photoData in pendingPhotos) {
         final id = photoData['id'] as int;
+        // TAS-594: the delegate signed out (or another one signed in) while
+        // this run was busy: the rest waits for its owner, no failure.
+        if (!_ownerSignedIn(photoData)) break;
         // TAS-643 review: in the background, do not start an upload the
         // task's time cannot finish. TAS-648: counted from the task's start.
         final now = _now();
@@ -441,10 +484,15 @@ class SyncManager {
           debugPrint('SyncManager: Successfully synced photo ID $id');
         } catch (e) {
           debugPrint('SyncManager: Failed to sync photo ID $id: $e');
+          // TAS-594: the owner signed out while this upload ran; the rules
+          // refused it for that reason, not for the photo: not counted.
+          final ownerLeft = !_ownerSignedIn(photoData);
           // Kept for the next try; a non-network error counts toward the limit.
           try {
-            await offlineDataSource.recordFailure(id, '$e', countAttempt: photoSyncErrorCounts(e));
+            await offlineDataSource.recordFailure(id, '$e',
+                countAttempt: !ownerLeft && photoSyncErrorCounts(e));
           } catch (_) {}
+          if (ownerLeft) break;
           // TAS-641 review: the network is too weak for this photo; its
           // upload keeps running. Starting the next one now would only add a
           // second upload on the same link: stop this run, the next run (or
