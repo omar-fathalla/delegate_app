@@ -8,7 +8,10 @@
  * who are not the sender, other companies, tech support, and super
  * admin are denied.
  *
- * Deploy: functions:getTaskProofImage,functions:onTaskDeleted,functions:onTaskProofWritten --project tashil-dev
+ * Deploy (named, tashil-dev first):
+ *   functions:tashil-mobile-notifications:getTaskProofImage
+ *   functions:tashil-mobile-notifications:onTaskDeleted
+ *   functions:tashil-mobile-notifications:onTaskProofWritten
  * Never deploy suspendExpiredSubscriptions with this function.
  */
 import * as admin from "firebase-admin";
@@ -23,6 +26,7 @@ import {
   taskProofPathsFrom,
 } from "./task_proof_access_logic";
 import {claimBackedCaller} from "./staff_claims";
+import {deleteTaskNotifications, deleteTaskProofs} from "./task_delete_cleanup";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
@@ -148,29 +152,30 @@ export const getTaskProofImage = functions
     return await readProofBytes(imagePath);
   });
 
-/** Admin cleanup of per-uploader proof files when a task is hard-deleted. */
+/**
+ * A deleted task takes its notifications (TAS-533), its proofs docs and
+ * their files with it. The notification clean-up runs first and on its
+ * own: most tasks have no proofs. No retries (v1 default); the log holds
+ * the taskId and counts only.
+ */
 export const onTaskDeleted = functions
   .region("us-central1")
   .runWith({timeoutSeconds: 120, memory: "256MB"})
   .firestore.document("organizations/{orgId}/tasks/{taskId}")
-  .onDelete(async (snap) => {
-    const proofs = await snap.ref.collection("proofs").get();
-    if (proofs.empty) return;
-    const bucket = admin.storage().bucket();
-    for (const doc of proofs.docs) {
-      const paths = taskProofPathsFrom((doc.data() || {}).imagePaths);
-      for (const path of paths) {
-        try {
-          await bucket.file(path).delete();
-        } catch (err) {
-          functions.logger.warn("proof file delete failed", {path, err});
-        }
-      }
-      try {
-        await doc.ref.delete();
-      } catch (err) {
-        functions.logger.warn("proof doc delete failed", {id: doc.id, err});
-      }
+  .onDelete(async (snap, context) => {
+    const orgId = str(context.params.orgId);
+    const taskId = str(context.params.taskId);
+    try {
+      const n = await deleteTaskNotifications(admin.firestore(), orgId, taskId);
+      if (n > 0) functions.logger.info("task notifications deleted", {taskId, count: n});
+    } catch (err) {
+      functions.logger.warn("task notifications delete failed", {taskId, err: String(err)});
+    }
+    try {
+      await deleteTaskProofs(snap.ref, () => admin.storage().bucket(),
+        (msg, data) => functions.logger.warn(msg, {taskId, ...data}));
+    } catch (err) {
+      functions.logger.warn("task proofs delete failed", {taskId, err: String(err)});
     }
   });
 

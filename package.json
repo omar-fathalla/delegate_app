@@ -109,6 +109,7 @@
     "test:functions:tas318-roles": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore,auth --project demo-tas318 \"node --test functions/test/normalize_staff_roles.emulator.test.js\"",
     "test:functions:tas489-autolink": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas489 \"node --test functions/test/company_chain_autolink.emulator.test.js\"",
     "test:rules:tas397-branch-reports-notify": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas397-notify \"node --test functions/test/branch_location_report_notify.emulator.test.js\"",
+    "test:rules:tas533-task-delete-notifications": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas533 \"node --test --test-concurrency=1 functions/test/task_delete_cleanup.emulator.test.js\"",
     "test:rules:tas365-penalty-notify": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas365 \"node --test functions/test/penalty_delegate_notify.emulator.test.js\"",
     "test:rules:tas447-readers": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas447 \"node --test functions/test/storage_folder_readers.emulator.test.js\"",
     "test:rules:tas424-penalty": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas424 \"node --test functions/test/supervisor_penalty.emulator.test.js\"",

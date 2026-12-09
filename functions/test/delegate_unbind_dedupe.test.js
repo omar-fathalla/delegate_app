@@ -1,6 +1,9 @@
 // TAS-507: one pending unbind request per (uid, device) from delegateLoginV2.
 // TAS-520: an approved request is consumed only by the device it is for, or
 // by any device after an admin reset.
+// TAS-546: an approved ikc_X request opens the login of the same install
+// sending only its IDFV X. TAS-547: a pending request from an old build of
+// the same phone is found and updated, read again in the transaction first.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
@@ -9,6 +12,7 @@ const {
   isAdminResetRequest,
   loginUnbindRequestId,
   resolveUnbindRequests,
+  resolveUnbindRequestsInTransaction,
   unbindRequestIsForDevice,
 } = require("../lib/delegate_login_logic");
 
@@ -175,4 +179,157 @@ test("nothing stored and no approved request: the first login binds as before", 
 test("an admin reset binds any device, stored or not", () => {
   assert.deepEqual(decide([adminReset()], B), {action: "bind", deviceId: B, consumeRequestId: "admin-reset"});
   assert.deepEqual(decide([adminReset()], B, "aid_old"), {action: "bind", deviceId: B, consumeRequestId: "admin-reset"});
+});
+
+// --- TAS-546: approved for ikc_X, the same install sends only its IDFV X ---
+
+const IDFV = "0F2C8A4E-1B3D-4C5E-8F9A-0B1C2D3E4F50";
+const IDFV_2 = "11111111-2222-4333-8444-555555555555";
+const IKC = "ikc_" + IDFV;
+
+test("a request for ikc_X counts as the device sending only its IDFV X", () => {
+  assert.equal(unbindRequestIsForDevice(IKC, IDFV, ""), true);
+  assert.equal(unbindRequestIsForDevice(IKC, IDFV_2, ""), false); // another IDFV
+  assert.equal(unbindRequestIsForDevice("ikc_abc", "abc", ""), false); // not an IDFV
+  assert.equal(unbindRequestIsForDevice(IKC, "aid_" + IDFV, ""), false);
+});
+
+test("approved for ikc_X, login with X: consumed by this device, nothing else open", () => {
+  const r = resolve([req("for-ikc", "approved", IKC)], null, IDFV, "");
+  assert.equal(r.approved.id, "for-ikc");
+  assert.equal(r.otherApprovedDeviceId, "");
+});
+
+test("approved for ikc_X: X binds X, then ikc_X with legacy X moves the binding to ikc_X", () => {
+  assert.deepEqual(decide([req("for-ikc", "approved", IKC)], IDFV),
+    {action: "bind", deviceId: IDFV, consumeRequestId: "for-ikc"});
+  // The request is completed now; the Keychain works again on the next login.
+  assert.deepEqual(decide([], IKC, IDFV, IDFV),
+    {action: "bind", deviceId: IKC, consumeRequestId: null});
+  // Another IDFV still gets a mismatch against the approved device.
+  assert.deepEqual(decide([req("for-ikc", "approved", IKC)], IDFV_2),
+    {action: "mismatch", boundDeviceId: IKC, pendingRequestId: null});
+});
+
+test("pending for ikc_X, login with X: the same request is updated (no second request)", () => {
+  const r = resolve([req("p-ikc", "pending", IKC)], null, IDFV, "");
+  assert.equal(r.pending.id, "p-ikc");
+  assert.equal(r.write, "update");
+});
+
+// --- TAS-547: a pending request from an old build of the same phone -------
+
+const BUILD_ID = "TP1A.220624.014";
+
+test("pending with Build.ID, login with aid_ and legacy Build.ID: update the old request", () => {
+  const r = resolve([req("old-build", "pending", BUILD_ID)], null, A, BUILD_ID);
+  assert.equal(r.pending.id, "old-build");
+  assert.equal(r.write, "update");
+});
+
+test("iOS: pending with the IDFV, login with ikc_ (legacy IDFV, or ikc_ of it alone): update it", () => {
+  const withLegacy = resolve([req("old-idfv", "pending", IDFV)], null, "ikc_whatever", IDFV);
+  assert.equal(withLegacy.pending.id, "old-idfv");
+  assert.equal(withLegacy.write, "update");
+  const noLegacy = resolve([req("old-idfv", "pending", IDFV)], null, IKC, "");
+  assert.equal(noLegacy.pending.id, "old-idfv");
+  assert.equal(noLegacy.write, "update");
+});
+
+test("an exact-id pending request wins over an old build's, whatever the query order", () => {
+  const legacy = req("old-build", "pending", BUILD_ID);
+  const random = req("random-aid", "pending", A);
+  for (const queried of [[legacy, random], [random, legacy]]) {
+    assert.equal(resolve(queried, null, A, BUILD_ID).pending.id, "random-aid");
+  }
+  // The fixed doc pending with aid_ wins too.
+  const fixed = req("login_x", "pending", A);
+  assert.equal(resolve([legacy], fixed, A, BUILD_ID).pending.id, "login_x");
+  assert.equal(resolve([legacy, fixed], fixed, A, BUILD_ID).pending.id, "login_x");
+});
+
+test("no match: legacy does not match, or an old aid_ in place of Build.ID", () => {
+  const otherLegacy = resolve([req("old-build", "pending", BUILD_ID)], null, A, "OTHER.BUILD");
+  assert.equal(otherLegacy.pending, null);
+  assert.equal(otherLegacy.write, "create_fixed");
+  const noLegacy = resolve([req("old-build", "pending", BUILD_ID)], null, A, "");
+  assert.equal(noLegacy.pending, null);
+  const oldAid = resolve([req("old-aid", "pending", "aid_old")], null, A, "aid_old");
+  assert.equal(oldAid.pending, null);
+  assert.equal(oldAid.write, "create_fixed");
+});
+
+test("approved requests are matched as before next to the new pending rule", () => {
+  const r = resolve([req("old-build", "pending", BUILD_ID), req("for-b", "approved", B)], null, A, BUILD_ID);
+  assert.equal(r.approved, null);
+  assert.equal(r.otherApprovedDeviceId, B);
+  assert.equal(r.pending.id, "old-build");
+  const own = resolve([req("old-build", "approved", BUILD_ID)], null, A, BUILD_ID);
+  assert.equal(own.approved.id, "old-build");
+  assert.equal(own.pending, null);
+});
+
+// --- TAS-547: the chosen pending request is read again in the transaction ---
+
+const inTx = (queried, fresh, {fixed = null, deviceId = A, legacyDeviceId = BUILD_ID} = {}) => {
+  const reads = [];
+  return resolveUnbindRequestsInTransaction({
+    queried,
+    fixed,
+    fixedId: "login_x",
+    deviceId,
+    legacyDeviceId,
+    readRequest: async (id) => {
+      reads.push(id);
+      return Object.prototype.hasOwnProperty.call(fresh, id) ? fresh[id] : null;
+    },
+  }).then((r) => ({...r, reads}));
+};
+
+test("still pending in the transaction: updated, after one read", async () => {
+  const old = req("old-build", "pending", BUILD_ID);
+  const r = await inTx([old], {"old-build": old});
+  assert.equal(r.pending.id, "old-build");
+  assert.equal(r.write, "update");
+  assert.deepEqual(r.reads, ["old-build"]);
+});
+
+test("approved between the query and the transaction: not turned back to pending, consumed instead", async () => {
+  const r = await inTx([req("old-build", "pending", BUILD_ID)], {"old-build": req("old-build", "approved", BUILD_ID)});
+  assert.equal(r.pending, null);
+  assert.equal(r.approved.id, "old-build");
+  assert.equal(r.write, "create_fixed");
+});
+
+test("rejected or deleted between the query and the transaction: a new request, the old one untouched", async () => {
+  const rejected = await inTx([req("old-build", "pending", BUILD_ID)], {"old-build": req("old-build", "rejected", BUILD_ID)});
+  assert.equal(rejected.pending, null);
+  assert.equal(rejected.approved, null);
+  assert.equal(rejected.write, "create_fixed");
+  const gone = await inTx([req("old-build", "pending", BUILD_ID)], {});
+  assert.equal(gone.pending, null);
+  assert.equal(gone.write, "create_fixed");
+});
+
+test("the device on the request changed in the transaction: not this device's any more", async () => {
+  const r = await inTx([req("old-build", "pending", BUILD_ID)], {"old-build": req("old-build", "pending", B)});
+  assert.equal(r.pending, null);
+  assert.equal(r.write, "create_fixed");
+});
+
+test("the first choice closed in the transaction: the next candidate is read too", async () => {
+  const queried = [req("random-aid", "pending", A), req("old-build", "pending", BUILD_ID)];
+  const r = await inTx(queried, {
+    "random-aid": req("random-aid", "rejected", A),
+    "old-build": req("old-build", "pending", BUILD_ID),
+  });
+  assert.equal(r.pending.id, "old-build");
+  assert.deepEqual(r.reads, ["random-aid", "old-build"]);
+});
+
+test("the fixed doc is already read in the transaction: no second read", async () => {
+  const fixed = req("login_x", "pending", A);
+  const r = await inTx([], {}, {fixed});
+  assert.equal(r.pending.id, "login_x");
+  assert.deepEqual(r.reads, []);
 });

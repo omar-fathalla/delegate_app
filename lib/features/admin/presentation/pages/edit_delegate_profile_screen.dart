@@ -169,21 +169,37 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
         idBack: _idBack,
       );
       if (!mounted) return;
-      if (result.imagesFailed) {
+      final l10n = AppLocalizations.of(context)!;
+      if (!result.saved) {
+        // The upload intent was refused: nothing was saved.
         AppSnackBar.showError(
           context,
-          result.message ?? AppLocalizations.of(context)!.editDlgImagesFailed,
+          _editText(l10n, result.issue, result.message, l10n.editDlgSaveFailed),
         );
         return;
       }
-      AppSnackBar.showSuccess(
-        context,
-        result.message ?? AppLocalizations.of(context)!.editDlgSaved,
-      );
+      if (result.imagesFailed) {
+        AppSnackBar.showError(
+          context,
+          _editText(
+            l10n,
+            result.issue,
+            result.message,
+            l10n.editDlgImagesFailed,
+          ),
+        );
+        return;
+      }
+      // TAS-754: the success text is always the app-language one.
+      AppSnackBar.showSuccess(context, l10n.editDlgSaved);
       Navigator.of(context).pop(true);
     } on DelegateProfileEditException catch (e) {
       if (!mounted) return;
-      AppSnackBar.showError(context, e.message);
+      final l10n = AppLocalizations.of(context)!;
+      AppSnackBar.showError(
+        context,
+        _editText(l10n, e.issue, e.message, l10n.editDlgSaveFailed),
+      );
     } catch (_) {
       if (!mounted) return;
       AppSnackBar.showError(
@@ -194,6 +210,21 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  String _editText(
+    AppLocalizations l10n,
+    DelegateProfileEditIssue? issue,
+    String? message,
+    String fallback,
+  ) => delegateProfileEditText(
+    issue: issue,
+    message: message,
+    fallback: fallback,
+    imageUnreadable: l10n.editDlgImageUnreadable,
+    imagesFailed: l10n.editDlgImagesFailed,
+    noChanges: l10n.editDlgNoChanges,
+    textSavedImagesFailed: l10n.editDlgTextSavedImagesFailed,
+  );
 
   Future<void> _openNationalIdSheet() async {
     final result = await UpdateNationalIdRequestSheet.show(

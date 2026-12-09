@@ -8544,6 +8544,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editDlgSaveFailed => 'Couldn\'t save the changes. Try again.';
 
   @override
+  String get editDlgTextSavedImagesFailed =>
+      'Name and mobile number saved, but the photos couldn\'t be uploaded. Try uploading them again.';
+
+  @override
+  String get editDlgImageUnreadable => 'Couldn\'t read the photo.';
+
+  @override
   String get editDlgIdRequestSent =>
       'ID number change request sent to top management.';
 

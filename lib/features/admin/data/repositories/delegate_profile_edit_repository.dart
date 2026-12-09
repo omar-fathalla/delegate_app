@@ -5,9 +5,62 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/admin/data/datasources/storage_upload_intent.dart';
 
+/// The text to show for an edit result or error: the app-language string
+/// for this file's own texts ([issue] set), else the server [message], else
+/// [fallback] (TAS-754).
+String delegateProfileEditText({
+  required DelegateProfileEditIssue? issue,
+  required String? message,
+  required String fallback,
+  required String imageUnreadable,
+  required String imagesFailed,
+  required String noChanges,
+  required String textSavedImagesFailed,
+}) {
+  switch (issue) {
+    case DelegateProfileEditIssue.imageUnreadable:
+      return imageUnreadable;
+    case DelegateProfileEditIssue.imagesFailed:
+      return imagesFailed;
+    case DelegateProfileEditIssue.noChanges:
+      return noChanges;
+    case DelegateProfileEditIssue.textSavedImagesFailed:
+      return textSavedImagesFailed;
+    case DelegateProfileEditIssue.failed:
+      return fallback;
+    case null:
+      final text = message?.trim() ?? '';
+      return text.isNotEmpty ? text : fallback;
+  }
+}
+
+/// What went wrong (or right) in a delegate profile edit, for the screen to
+/// show in the app language (TAS-754). [message] keeps the Arabic text for
+/// callers that still show it as is.
+enum DelegateProfileEditIssue {
+  /// The picked photo had no bytes.
+  imageUnreadable,
+
+  /// A photo upload failed for a reason the server did not explain.
+  imagesFailed,
+
+  /// Nothing changed after the uploads failed.
+  noChanges,
+
+  /// Name or mobile saved, photos failed.
+  textSavedImagesFailed,
+
+  /// A call failed with no server message.
+  failed,
+}
+
 class DelegateProfileEditException implements Exception {
-  DelegateProfileEditException(this.message);
+  DelegateProfileEditException(this.message, {this.issue});
   final String message;
+
+  /// Set when [message] is one of this file's own texts, null when it came
+  /// from the server.
+  final DelegateProfileEditIssue? issue;
 
   @override
   String toString() => message;
@@ -36,11 +89,15 @@ class DelegateProfileSaveResult {
     required this.saved,
     this.imagesFailed = false,
     this.message,
+    this.issue,
   });
 
   final bool saved;
   final bool imagesFailed;
   final String? message;
+
+  /// Set when [message] is one of this file's own texts (TAS-754).
+  final DelegateProfileEditIssue? issue;
 }
 
 /// Uploads any picked images, then saves profile fields. A failed image
@@ -71,15 +128,18 @@ Future<DelegateProfileSaveResult> saveDelegateProfileEdit({
   XFile? idBack,
 }) async {
   String? imageError;
+  DelegateProfileEditIssue? imageIssue;
   Future<String?> tryUpload(XFile? file, String kind) async {
     if (file == null) return null;
     try {
       return await upload(delegateUid: delegateUid, kind: kind, file: file);
     } on DelegateProfileEditException catch (e) {
       imageError = e.message;
+      imageIssue = e.issue;
       return null;
     } catch (_) {
       imageError = 'تعذر رفع الصور. حاول مرة أخرى.';
+      imageIssue = DelegateProfileEditIssue.imagesFailed;
       return null;
     }
   }
@@ -92,9 +152,12 @@ Future<DelegateProfileSaveResult> saveDelegateProfileEdit({
       (phoneNumber != null && phoneNumber.isNotEmpty);
   final hasImage = photoPath != null || frontPath != null || backPath != null;
   if (!hasText && !hasImage) {
-    throw DelegateProfileEditException(
-      imageError ?? 'لم يتم تغيير أي بيان.',
-    );
+    throw imageError != null
+        ? DelegateProfileEditException(imageError!, issue: imageIssue)
+        : DelegateProfileEditException(
+            'لم يتم تغيير أي بيان.',
+            issue: DelegateProfileEditIssue.noChanges,
+          );
   }
 
   await edit(
@@ -112,6 +175,9 @@ Future<DelegateProfileSaveResult> saveDelegateProfileEdit({
       message: hasText
           ? 'تم حفظ الاسم ورقم الموبايل، وتعذر رفع الصور. حاول رفع الصور مرة أخرى.'
           : imageError,
+      issue: hasText
+          ? DelegateProfileEditIssue.textSavedImagesFailed
+          : imageIssue,
     );
   }
   return const DelegateProfileSaveResult(
@@ -141,7 +207,10 @@ class DelegateProfileEditRepository {
     final safeKind = kind.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
     final bytes = await file.readAsBytes();
     if (bytes.isEmpty) {
-      throw DelegateProfileEditException('تعذر قراءة الصورة.');
+      throw DelegateProfileEditException(
+        'تعذر قراءة الصورة.',
+        issue: DelegateProfileEditIssue.imageUnreadable,
+      );
     }
     final ref = _storage.ref(
       'delegate_documents/$delegateUid/${safeKind}_${DateTime.now().millisecondsSinceEpoch}.jpg',
@@ -305,9 +374,16 @@ class DelegateProfileEditRepository {
       if (raw is Map) return Map<String, dynamic>.from(raw);
       return {};
     } on FirebaseFunctionsException catch (e) {
-      throw DelegateProfileEditException(callableErrorMessage(e));
+      final serverText = stripCallableErrorSuffix(e.message ?? '');
+      throw DelegateProfileEditException(
+        callableErrorMessage(e),
+        issue: serverText.isEmpty ? DelegateProfileEditIssue.failed : null,
+      );
     } catch (e) {
-      throw DelegateProfileEditException('تعذر إتمام العملية. حاول مرة أخرى.');
+      throw DelegateProfileEditException(
+        'تعذر إتمام العملية. حاول مرة أخرى.',
+        issue: DelegateProfileEditIssue.failed,
+      );
     }
   }
 }

@@ -8511,6 +8511,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get editDlgSaveFailed => 'تعذر حفظ التعديلات. حاول مرة أخرى.';
 
   @override
+  String get editDlgTextSavedImagesFailed =>
+      'تم حفظ الاسم ورقم الموبايل، وتعذر رفع الصور. حاول رفع الصور مرة أخرى.';
+
+  @override
+  String get editDlgImageUnreadable => 'تعذر قراءة الصورة.';
+
+  @override
   String get editDlgIdRequestSent =>
       'تم إرسال طلب تعديل الرقم القومي للإدارة العليا.';
 

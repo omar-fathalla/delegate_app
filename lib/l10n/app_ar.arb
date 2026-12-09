@@ -3846,6 +3846,8 @@
   "editDlgImagesFailed": "تعذر رفع الصور. حاول مرة أخرى.",
   "editDlgSaved": "تم حفظ تعديلات المندوب في كل السلاسل.",
   "editDlgSaveFailed": "تعذر حفظ التعديلات. حاول مرة أخرى.",
+  "editDlgTextSavedImagesFailed": "تم حفظ الاسم ورقم الموبايل، وتعذر رفع الصور. حاول رفع الصور مرة أخرى.",
+  "editDlgImageUnreadable": "تعذر قراءة الصورة.",
   "editDlgIdRequestSent": "تم إرسال طلب تعديل الرقم القومي للإدارة العليا.",
   "delDlgSent": "تم إرسال طلب حذف المندوب إلى الإدارة العليا (Super Admin) للاعتماد بنجاح.",
   "delDlgTitle": "طلب حذف المندوب من المنظومة",

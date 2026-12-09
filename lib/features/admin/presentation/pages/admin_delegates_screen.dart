@@ -274,7 +274,9 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                         trailing: _searchController.text.isNotEmpty
                             ? [
                                 IconButton(
-                                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+                                  tooltip: MaterialLocalizations.of(
+                                    context,
+                                  ).clearButtonTooltip,
                                   icon: const Icon(Icons.clear_rounded),
                                   onPressed: () {
                                     _searchController.clear();
@@ -360,19 +362,23 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                                       .onSurfaceVariant,
                                           ),
                                           const SizedBox(width: 8),
-                                          Text(
-                                            l10n.supDelAllChainsCount(
-                                              allDelegates.length,
+                                          Flexible(
+                                            child: Text(
+                                              // TAS-816: the selected value got 1.8px less than it needed.
+                                              l10n.supDelAllChainsCount(
+                                                allDelegates.length,
+                                              ),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight:
+                                                        _selectedOrgUID == null
+                                                        ? FontWeight.bold
+                                                        : FontWeight.normal,
+                                                  ),
+                                              overflow: TextOverflow.ellipsis,
                                             ),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.copyWith(
-                                                  fontWeight:
-                                                      _selectedOrgUID == null
-                                                      ? FontWeight.bold
-                                                      : FontWeight.normal,
-                                                ),
                                           ),
                                         ],
                                       ),
@@ -515,19 +521,23 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                                       .onSurfaceVariant,
                                           ),
                                           const SizedBox(width: 8),
-                                          Text(
-                                            l10n.supDelAllStatusesCount(
-                                              allDelegates.length,
+                                          Flexible(
+                                            child: Text(
+                                              // TAS-816: the selected value got 1.8px less than it needed.
+                                              l10n.supDelAllStatusesCount(
+                                                allDelegates.length,
+                                              ),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight:
+                                                        _selectedStatus == null
+                                                        ? FontWeight.bold
+                                                        : FontWeight.normal,
+                                                  ),
+                                              overflow: TextOverflow.ellipsis,
                                             ),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.copyWith(
-                                                  fontWeight:
-                                                      _selectedStatus == null
-                                                      ? FontWeight.bold
-                                                      : FontWeight.normal,
-                                                ),
                                           ),
                                         ],
                                       ),
