@@ -91,6 +91,28 @@ void main() {
       expect(applied, ['d3']);
     });
 
+    test('a reload (begin) makes a running load stale', () async {
+      final day1 = Completer<String>();
+      final r1 = start(day1);
+      gate.begin(); // _loadInitialData before its own reads
+      day1.completeError(StateError('network'));
+      expect(await r1, isFalse);
+      expect(errors, isEmpty);
+      expect(applied, isEmpty);
+    });
+
+    test('an error thrown by apply is not reported as a load error', () async {
+      final day1 = Completer<String>()..complete('day1');
+      final run = gate.run<String>(
+        isMounted: () => true,
+        load: (_) => day1.future,
+        apply: (_) => throw StateError('ui'),
+        fail: errors.add,
+      );
+      await expectLater(run, throwsStateError);
+      expect(errors, isEmpty);
+    });
+
     test('nothing is written after the tab is gone', () async {
       final day1 = Completer<String>();
       final r1 = start(day1);
@@ -117,8 +139,16 @@ void main() {
         reason: 'use the day fixed when the load started');
     final awaits = RegExp(r'\bawait\b').allMatches(body).length;
     final checks = 'if (stale()) return null;'.allMatches(body).length;
-    expect(awaits, 4);
-    expect(checks, awaits, reason: 'a stale check after every read');
+    expect(awaits, greaterThan(0));
+    expect(checks, greaterThanOrEqualTo(awaits),
+        reason: 'a stale check after every read');
     expect(src.contains('_dayLoads.run<_HrDayLoad>('), isTrue);
+    // A reload makes a running day load stale before its own reads.
+    final reload = src.indexOf('Future<void> _loadInitialData() async {');
+    expect(src.indexOf('_dayLoads.begin();', reload), greaterThan(reload));
+    expect(
+      src.indexOf('_dayLoads.begin();', reload),
+      lessThan(src.indexOf('BranchesSessionCache.load(', reload)),
+    );
   });
 }

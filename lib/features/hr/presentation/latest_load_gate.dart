@@ -26,14 +26,16 @@ class LatestLoadGate {
   }) async {
     final ticket = begin();
     bool stale() => !isMounted() || !isLatest(ticket);
+    final T? result;
     try {
-      final result = await load(stale);
-      if (result == null || stale()) return false;
-      apply(result);
-      return true;
+      result = await load(stale);
     } catch (e) {
       if (!stale()) fail(e);
       return false;
     }
+    if (result == null || stale()) return false;
+    // Outside the try: an error in [apply] is not a load error.
+    apply(result);
+    return true;
   }
 }

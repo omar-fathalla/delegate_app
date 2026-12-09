@@ -589,6 +589,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   }
 
   Future<void> _loadInitialData() async {
+    // TAS-819 review: a reload makes any running day load stale at once
+    // (its own day load takes the newest ticket later).
+    _dayLoads.begin();
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -2693,7 +2696,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     colorScheme: colorScheme,
                     branchesByName: _branchesByName,
                     hrDelegate: widget.hrDelegate,
-                    selectedDate: _selectedDate,
+                    selectedDate: _recordsDay ?? _selectedDate,
                     securityBadgeBuilder: _buildSecurityBadge,
                     onCallPhone: _callPhone,
                     onOpenWhatsApp: _openWhatsApp,
@@ -3538,6 +3541,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       colorScheme: colorScheme,
       isWide: isWide,
       selectedDate: _selectedDate,
+      dailyDate: _recordsDay ?? _selectedDate,
       onExportDaily: _exportDailyToExcel,
       onExportMonthly: _exportMonthlyConsolidatedToExcel,
     );
@@ -4538,6 +4542,9 @@ class _ExportMenuButton extends StatefulWidget {
   final ColorScheme colorScheme;
   final bool isWide;
   final DateTime selectedDate;
+
+  /// TAS-819: the day of the records the daily sheet exports.
+  final DateTime dailyDate;
   final VoidCallback onExportDaily;
   final VoidCallback onExportMonthly;
 
@@ -4545,6 +4552,7 @@ class _ExportMenuButton extends StatefulWidget {
     required this.colorScheme,
     required this.isWide,
     required this.selectedDate,
+    required this.dailyDate,
     required this.onExportDaily,
     required this.onExportMonthly,
   });
@@ -4602,7 +4610,7 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
                         ),
                       ),
                       Text(
-                        DateFormat('yyyy-MM-dd').format(widget.selectedDate),
+                        DateFormat('yyyy-MM-dd').format(widget.dailyDate),
                         style: HrFont.labelSmallOf(
                           context,
                         )?.copyWith(color: colorScheme.onSurfaceVariant),
