@@ -8238,6 +8238,14 @@
   "@duCancel": {
     "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
   },
+  "duRequestClosed": "This request is already closed and needs no decision.",
+  "@duRequestClosed": {
+    "description": "TAS-545 approve/reject on an unbind request that is no longer pending"
+  },
+  "duStatusCancelled": "Cancelled",
+  "@duStatusCancelled": {
+    "description": "TAS-545 status label of an unbind request closed by the server"
+  },
   "photoDeptGeneral": "General",
   "@photoDeptGeneral": {
     "description": "TAS-758 photo permission request"

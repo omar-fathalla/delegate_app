@@ -1008,6 +1008,14 @@ export function unbindRequestIsForDevice(
  * - reread: requests read again inside the binding transaction (TAS-547);
  *   they win over the query's copy like the fixed doc, and null means the doc
  *   is gone.
+ * - supersededApprovedIds / supersededPendingIds (TAS-545): what a bind that
+ *   consumes `approved` closes. Every other approved request (for a device or
+ *   an admin reset with none), so no old approval stays open with no end, and
+ *   every pending request of this device (the exact id or an old build of the
+ *   same phone, as for `pending`), so the supervisor does not see a request
+ *   for a phone that is bound already. Another device's pending request stays
+ *   (TAS-520: approving it later is a new decision). Empty when nothing can be
+ *   consumed.
  * - write: where a mismatch writes this device's pending request:
  *   "update" (its pending request exists), "create_fixed" (the fixed doc does
  *   not exist), or "create_random" (the fixed doc is closed: completed,
@@ -1024,6 +1032,8 @@ export function resolveUnbindRequests(input: {
   approved: UnbindRequestRef | null;
   otherApprovedDeviceId: string;
   pending: UnbindRequestRef | null;
+  supersededApprovedIds: string[];
+  supersededPendingIds: string[];
   write: "update" | "create_fixed" | "create_random";
 } {
   const fixed = input.fixed;
@@ -1047,7 +1057,22 @@ export function resolveUnbindRequests(input: {
   const pending = pendingAll.find((r) => r.requestedDeviceId.trim() === input.deviceId.trim()) ||
     pendingAll.find(forThisDevice) || null;
   const write = pending ? "update" : fixed ? "create_random" : "create_fixed";
-  return {approved, otherApprovedDeviceId: other ? other.requestedDeviceId.trim() : "", pending, write};
+  const supersededApprovedIds = approved
+    ? approvedAll.filter((r) => r.id !== approved.id).map((r) => r.id)
+    : [];
+  const supersededPendingIds = approved
+    ? pendingAll
+      .filter((r) => r.requestedDeviceId.trim() === input.deviceId.trim() || forThisDevice(r))
+      .map((r) => r.id)
+    : [];
+  return {
+    approved,
+    otherApprovedDeviceId: other ? other.requestedDeviceId.trim() : "",
+    pending,
+    supersededApprovedIds,
+    supersededPendingIds,
+    write,
+  };
 }
 
 /**
@@ -1056,8 +1081,15 @@ export function resolveUnbindRequests(input: {
  * there already). A supervisor may approve or reject it between the query
  * and the transaction; a merge on the query's copy would turn it back to
  * pending and lose that decision. The fresh copy wins and the choice is made
- * again, until the pending request (if any) is one read in the transaction.
- * readRequest must be a transaction read, called before any write.
+ * again.
+ * TAS-545: the same for every request the transaction may write: the approved
+ * request it consumes and the superseded ones it cancels. Another login may
+ * have cancelled or consumed them after this login's query (the query is not
+ * read again when the transaction retries), so only the fresh copy counts.
+ * Each round reads every id not read yet in one round trip (tx.getAll), until
+ * every request in the answer is the fixed doc or one read in the transaction.
+ * readRequests must be a transaction read, called before any write, and
+ * answer in the order of the ids (null: the doc is gone).
  */
 export async function resolveUnbindRequestsInTransaction(input: {
   queried: UnbindRequestRef[];
@@ -1065,9 +1097,12 @@ export async function resolveUnbindRequestsInTransaction(input: {
   fixedId: string;
   deviceId: string;
   legacyDeviceId?: string;
-  readRequest: (id: string) => Promise<UnbindRequestRef | null>;
+  readRequests: (ids: string[]) => Promise<Array<UnbindRequestRef | null>>;
 }): Promise<ReturnType<typeof resolveUnbindRequests>> {
   const reread = new Map<string, UnbindRequestRef | null>();
+  // The fixed doc was read in the transaction: when it is gone, the query's
+  // copy of it is stale too.
+  if (!input.fixed) reread.set(input.fixedId, null);
   const resolve = () => resolveUnbindRequests({
     queried: input.queried,
     fixed: input.fixed,
@@ -1076,13 +1111,21 @@ export async function resolveUnbindRequestsInTransaction(input: {
     reread,
   });
   let requests = resolve();
-  // Each round reads a new id, so this ends after at most one read per request.
-  while (requests.pending && requests.pending.id !== input.fixedId && !reread.has(requests.pending.id)) {
-    const id = requests.pending.id;
-    reread.set(id, await input.readRequest(id));
+  // Each round reads at least one new id, so this ends after at most one read
+  // per request.
+  for (;;) {
+    const ids = [
+      ...(requests.approved ? [requests.approved.id] : []),
+      ...(requests.pending ? [requests.pending.id] : []),
+      ...requests.supersededApprovedIds,
+      ...requests.supersededPendingIds,
+    ];
+    const toRead = [...new Set(ids)].filter((id) => id !== input.fixedId && !reread.has(id));
+    if (toRead.length === 0) return requests;
+    const fresh = await input.readRequests(toRead);
+    toRead.forEach((id, i) => reread.set(id, fresh[i] ?? null));
     requests = resolve();
   }
-  return requests;
 }
 
 /**

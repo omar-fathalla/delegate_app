@@ -279,9 +279,9 @@ const inTx = (queried, fresh, {fixed = null, deviceId = A, legacyDeviceId = BUIL
     fixedId: "login_x",
     deviceId,
     legacyDeviceId,
-    readRequest: async (id) => {
-      reads.push(id);
-      return Object.prototype.hasOwnProperty.call(fresh, id) ? fresh[id] : null;
+    readRequests: async (ids) => {
+      reads.push(...ids);
+      return ids.map((id) => (Object.prototype.hasOwnProperty.call(fresh, id) ? fresh[id] : null));
     },
   }).then((r) => ({...r, reads}));
 };
@@ -331,5 +331,86 @@ test("the fixed doc is already read in the transaction: no second read", async (
   const fixed = req("login_x", "pending", A);
   const r = await inTx([], {}, {fixed});
   assert.equal(r.pending.id, "login_x");
+  assert.deepEqual(r.reads, []);
+});
+
+// --- TAS-545: a bind that consumes a request closes the other open ones ----
+
+test("approved for A plus an admin reset, A logs in: A's request is consumed, the reset is superseded", () => {
+  const r = resolve([req("a-approved", "approved", A), adminReset()], null, A);
+  assert.equal(r.approved.id, "a-approved");
+  assert.deepEqual(r.supersededApprovedIds, ["admin-reset"]);
+});
+
+test("two admin resets: one is consumed, the other is superseded", () => {
+  const r = resolve([adminReset("reset-old"), adminReset("reset-new")], null, B);
+  assert.ok(["reset-old", "reset-new"].includes(r.approved.id));
+  assert.deepEqual(r.supersededApprovedIds, [r.approved.id === "reset-old" ? "reset-new" : "reset-old"]);
+});
+
+test("approved for A, B consumes an admin reset: A's approval is superseded", () => {
+  const r = resolve([req("a-approved", "approved", A), adminReset()], null, B);
+  assert.equal(r.approved.id, "admin-reset");
+  assert.deepEqual(r.supersededApprovedIds, ["a-approved"]);
+});
+
+test("a plain approved request with no device is superseded too (not only device ones)", () => {
+  const r = resolve([adminReset(), req("no-device", "approved", "", {reason: "سبب تاني"})], null, B);
+  assert.equal(r.approved.id, "admin-reset");
+  assert.deepEqual(r.supersededApprovedIds, ["no-device"]);
+});
+
+test("B binds with a reset: B's pending requests are superseded, C's pending request stays", () => {
+  const C = "aid_device_c";
+  const r = resolve([adminReset(), req("b-pending", "pending", B), req("c-pending", "pending", C)], null, B);
+  assert.equal(r.approved.id, "admin-reset");
+  assert.deepEqual(r.supersededPendingIds, ["b-pending"]);
+});
+
+test("the same phone with a Build.ID pending and an aid_ fixed pending: both are superseded", () => {
+  const fixed = req("login_x", "pending", A);
+  const r = resolve([adminReset(), req("old-build", "pending", BUILD_ID), req("c-pending", "pending", B)],
+    fixed, A, BUILD_ID);
+  assert.equal(r.approved.id, "admin-reset");
+  assert.deepEqual(r.supersededPendingIds.sort(), ["login_x", "old-build"]);
+});
+
+test("nothing to consume: nothing is superseded", () => {
+  const r = resolve([req("a-approved", "approved", A), req("b-pending", "pending", B)], null, B);
+  assert.equal(r.approved, null);
+  assert.deepEqual(r.supersededApprovedIds, []);
+  assert.deepEqual(r.supersededPendingIds, []);
+});
+
+test("the approved request and the superseded ones are read in the transaction, in one round", async () => {
+  const reset = adminReset();
+  const a = req("a-approved", "approved", A);
+  const p = req("b-pending", "pending", B);
+  const r = await inTx([a, reset, p], {"admin-reset": reset, "a-approved": a, "b-pending": p}, {deviceId: B, legacyDeviceId: ""});
+  assert.equal(r.approved.id, "admin-reset");
+  assert.deepEqual(r.supersededApprovedIds, ["a-approved"]);
+  assert.deepEqual(r.supersededPendingIds, ["b-pending"]);
+  assert.deepEqual(r.reads.sort(), ["a-approved", "admin-reset", "b-pending"]);
+});
+
+test("a reset cancelled between the query and the transaction is not consumed (Grok #880 note 1)", async () => {
+  const r = await inTx([adminReset()], {"admin-reset": {...adminReset(), status: "cancelled"}},
+    {deviceId: B, legacyDeviceId: ""});
+  assert.equal(r.approved, null);
+  assert.deepEqual(r.supersededApprovedIds, []);
+});
+
+test("a superseded request decided between the query and the transaction is not cancelled", async () => {
+  const a = req("a-approved", "approved", A);
+  const r = await inTx([adminReset(), a], {"admin-reset": adminReset(), "a-approved": {...a, status: "completed"}},
+    {deviceId: B, legacyDeviceId: ""});
+  assert.equal(r.approved.id, "admin-reset");
+  assert.deepEqual(r.supersededApprovedIds, []);
+});
+
+test("the fixed doc is gone in the transaction: the query's copy of it is not used", async () => {
+  const r = await inTx([req("login_x", "pending", A)], {});
+  assert.equal(r.pending, null);
+  assert.equal(r.write, "create_fixed");
   assert.deepEqual(r.reads, []);
 });

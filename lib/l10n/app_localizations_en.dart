@@ -9242,6 +9242,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get duCancel => 'Cancel';
 
   @override
+  String get duRequestClosed =>
+      'This request is already closed and needs no decision.';
+
+  @override
+  String get duStatusCancelled => 'Cancelled';
+
+  @override
   String get photoDeptGeneral => 'General';
 
   @override

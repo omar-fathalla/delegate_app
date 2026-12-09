@@ -40,6 +40,18 @@ class DeviceVerificationResult {
   bool get isMismatched => status == DeviceVerificationStatus.mismatched;
 }
 
+/// TAS-545: the unbind request is no longer pending (the server closed it
+/// after a bind, or another supervisor decided it), so it takes no decision.
+class UnbindRequestClosedException implements Exception {
+  const UnbindRequestClosedException(this.status);
+
+  /// The status the request has now ('' when the doc is gone).
+  final String status;
+
+  @override
+  String toString() => 'UnbindRequestClosedException($status)';
+}
+
 /// خدمة ربط وقفل أجهزة المناديب بالعتاد ومنع فتح الحسابات من أجهزة أخرى
 class DeviceBindingService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -329,6 +341,7 @@ class DeviceBindingService {
     String? organizationUID,
     String? companyUID,
     String? adminUid,
+    FirebaseFirestore? firestore,
   }) async {
     final resetData = {
       'boundDeviceId': FieldValue.delete(),
@@ -345,7 +358,7 @@ class DeviceBindingService {
         organizationUID.isNotEmpty &&
         companyUID != null &&
         companyUID.isNotEmpty) {
-      final docRef = _firestore
+      final docRef = (firestore ?? _firestore)
           .collection('organizations')
           .doc(organizationUID)
           .collection('companies')
@@ -489,7 +502,27 @@ class DeviceBindingService {
     };
   }
 
+  /// TAS-545: write a decision only while the request is still pending.
+  /// The server may have closed it (`cancelled` after a bind) or another
+  /// supervisor may have decided it while this card was open; a blind update
+  /// would reopen it as approved with no notification and no end.
+  static Future<void> _decidePendingRequest(
+    FirebaseFirestore db,
+    String requestId,
+    Map<String, dynamic> decision,
+  ) {
+    final ref = db.collection('device_unbind_requests').doc(requestId);
+    return db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      final status = snap.exists ? (snap.data()?['status'] ?? '').toString() : '';
+      if (status != 'pending') throw UnbindRequestClosedException(status);
+      tx.update(ref, decision);
+    });
+  }
+
   /// الموافقة على طلب فك الارتباط من قِبل الإدارة
+  ///
+  /// Throws [UnbindRequestClosedException] when the request is not pending.
   static Future<void> approveUnbindRequest({
     required String requestId,
     required String delegateUid,
@@ -497,7 +530,16 @@ class DeviceBindingService {
     String? companyUID,
     required String adminUid,
     required String adminName,
+    FirebaseFirestore? firestore,
   }) async {
+    final db = firestore ?? _firestore;
+    // TAS-545: a closed request clears nothing.
+    final current = await db.collection('device_unbind_requests').doc(requestId).get();
+    final currentStatus = current.exists ? (current.data()?['status'] ?? '').toString() : '';
+    if (currentStatus != 'pending') {
+      throw UnbindRequestClosedException(currentStatus);
+    }
+
     // 1. فك ربط جهاز المندوب
     try {
       await _clearMirroredBinding(
@@ -505,12 +547,13 @@ class DeviceBindingService {
         organizationUID: organizationUID,
         companyUID: companyUID,
         adminUid: adminUid,
+        firestore: db,
       );
     } catch (e) {
       debugPrint('Mirrored device fields were left for the server to replace: $e');
     }
 
-    await _firestore.collection('device_unbind_requests').doc(requestId).update({
+    await _decidePendingRequest(db, requestId, {
       'status': 'approved',
       'resolvedAt': FieldValue.serverTimestamp(),
       'resolvedBy': adminUid,
@@ -521,19 +564,22 @@ class DeviceBindingService {
   }
 
   /// رفض طلب فك الارتباط من قِبل الإدارة
+  ///
+  /// Throws [UnbindRequestClosedException] when the request is not pending.
   static Future<void> rejectUnbindRequest({
     required String requestId,
     required String delegateUid,
     required String adminUid,
     required String adminName,
     String? reason,
+    FirebaseFirestore? firestore,
   }) async {
     final rejectMsg = reason?.trim().isNotEmpty == true
         ? reason!.trim()
         : 'تم رفض طلب فك ارتباط الجهاز من قبل الإدارة';
 
     // 1. تحديث حالة الطلب إلى مرفوض
-    await _firestore.collection('device_unbind_requests').doc(requestId).update({
+    await _decidePendingRequest(firestore ?? _firestore, requestId, {
       'status': 'rejected',
       'rejectReason': rejectMsg,
       'resolvedAt': FieldValue.serverTimestamp(),
