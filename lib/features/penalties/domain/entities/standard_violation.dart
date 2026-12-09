@@ -24,14 +24,17 @@ class StandardViolation {
     this.ruleId,
   });
 
+  /// TAS-767: the rules are shared by every company (EGP and AED), so the
+  /// amounts here carry no currency word; a screen about one company adds
+  /// its currency itself.
   factory StandardViolation.fromRule(PenaltyRuleModel rule, int fallbackId) {
     return StandardViolation(
       id: int.tryParse(rule.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? fallbackId,
       title: rule.title,
       defaultFine: rule.defaultFine,
       repeatedFine: rule.repeatedFine,
-      action1: '${rule.defaultFine.toStringAsFixed(0)} ج.م',
-      action2: rule.repeatedFine != null ? '${rule.repeatedFine!.toStringAsFixed(0)} ج.م' : null,
+      action1: rule.defaultFine.toStringAsFixed(0),
+      action2: rule.repeatedFine?.toStringAsFixed(0),
       category: rule.category,
       isConfidential: rule.isConfidential,
       ruleId: rule.id,

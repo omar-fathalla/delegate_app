@@ -310,6 +310,9 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
               if (n > SupervisorPenaltySheet.maxFine) {
                 return AppLocalizations.of(context)!.penSupAmountMax(
                   SupervisorPenaltySheet.maxFine.toStringAsFixed(0),
+                  _currencies
+                      .of(widget.delegate.companyUID)
+                      .label(AppLocalizations.of(context)!),
                 );
               }
               return null;

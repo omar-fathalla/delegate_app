@@ -7374,7 +7374,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penFineAmount => 'قيمة الغرامة المستحقة';
 
   @override
-  String get penEgpBySchedule => 'ج.م (محدد باللائحة)';
+  String penCurrencyBySchedule(String currency) {
+    return '$currency (محدد باللائحة)';
+  }
 
   @override
   String get penChooseViolationForAmount =>
@@ -7549,8 +7551,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penSupAmountPositive => 'اكتب قيمة أكبر من صفر';
 
   @override
-  String penSupAmountMax(String max) {
-    return 'أقصى قيمة $max ج.م';
+  String penSupAmountMax(String max, String currency) {
+    return 'أقصى قيمة $max $currency';
   }
 
   @override

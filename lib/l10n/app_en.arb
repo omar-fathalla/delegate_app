@@ -5668,7 +5668,15 @@
   "penFirstOccurrence": "First time",
   "penRepeatOccurrence": "Repeated (second time)",
   "penFineAmount": "Penalty amount",
-  "penEgpBySchedule": "EGP (set by the schedule)",
+  "penCurrencyBySchedule": "{currency} (set by the schedule)",
+  "@penCurrencyBySchedule": {
+    "description": "TAS-767: suffix of the locked fine field on the admin create-penalty page, in the selected company's currency (EGP / AED)",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "penChooseViolationForAmount": "Choose the violation to set the amount",
   "penInvalidAmount": "Invalid amount",
   "penIncidentDetails": "Incident details",
@@ -5800,10 +5808,14 @@
   "penSupReasonTooLong": "Reason is too long (max 120 characters)",
   "penSupAmount": "Penalty amount ({currency})",
   "penSupAmountPositive": "Enter an amount greater than zero",
-  "penSupAmountMax": "Maximum amount is {max} EGP",
+  "penSupAmountMax": "Maximum amount is {max} {currency}",
   "@penSupAmountMax": {
+    "description": "TAS-767: in the company's currency (EGP / AED)",
     "placeholders": {
       "max": {
+        "type": "String"
+      },
+      "currency": {
         "type": "String"
       }
     }

@@ -12671,11 +12671,11 @@ abstract class AppLocalizations {
   /// **'Penalty amount'**
   String get penFineAmount;
 
-  /// No description provided for @penEgpBySchedule.
+  /// TAS-767: suffix of the locked fine field on the admin create-penalty page, in the selected company's currency (EGP / AED)
   ///
   /// In en, this message translates to:
-  /// **'EGP (set by the schedule)'**
-  String get penEgpBySchedule;
+  /// **'{currency} (set by the schedule)'**
+  String penCurrencyBySchedule(String currency);
 
   /// No description provided for @penChooseViolationForAmount.
   ///
@@ -12965,11 +12965,11 @@ abstract class AppLocalizations {
   /// **'Enter an amount greater than zero'**
   String get penSupAmountPositive;
 
-  /// No description provided for @penSupAmountMax.
+  /// TAS-767: in the company's currency (EGP / AED)
   ///
   /// In en, this message translates to:
-  /// **'Maximum amount is {max} EGP'**
-  String penSupAmountMax(String max);
+  /// **'Maximum amount is {max} {currency}'**
+  String penSupAmountMax(String max, String currency);
 
   /// No description provided for @penSupDetails.
   ///

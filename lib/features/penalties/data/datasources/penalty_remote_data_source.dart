@@ -9,6 +9,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/features/penalties/data/models/penalty_model.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 
 import 'package:delegate_app/features/penalties/data/models/penalty_rule_model.dart';
@@ -107,6 +108,25 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
     return {...await _senderTenant(uid), 'createdBy': uid};
   }
 
+  /// TAS-767: the Arabic currency word of a penalty's notifications, from
+  /// `company_payroll_configs/{companyId}.currency` (same rule as the
+  /// server). A missing or unreadable config falls back to the penalty's own
+  /// `currency`, else EGP. Notification text only: the 1000 limit is the
+  /// same number in every currency.
+  Future<String> _currencyLabelAr(String companyId, String? penaltyCurrency) async {
+    final fallback = PayrollCurrency.fromCode(penaltyCurrency);
+    final id = companyId.trim();
+    if (id.isEmpty || id.contains('/')) return fallback.labelAr;
+    try {
+      final code = (await firestore.collection('company_payroll_configs').doc(id).get())
+          .data()?['currency'];
+      if (code == null || code.toString().trim().isEmpty) return fallback.labelAr;
+      return PayrollCurrency.fromCode(code).labelAr;
+    } catch (_) {
+      return fallback.labelAr;
+    }
+  }
+
   Map<String, String>? _senderTenantCache;
   String? _senderTenantUid;
 
@@ -184,6 +204,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
       // Comprehensive Notification Dispatching
       try {
         final fineStr = finalPenalty.fineAmount.toStringAsFixed(0);
+        final cur = await _currencyLabelAr(finalPenalty.companyId, finalPenalty.currency);
         final branchStr = (finalPenalty.branchName != null && finalPenalty.branchName!.trim().isNotEmpty)
             ? finalPenalty.branchName!
             : 'الفرع المحدد';
@@ -201,7 +222,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         // 2. Notifications to Company Supervisors & Company Admins (مشرفي ومسؤولي الشركة)
         // -------------------------------------------------------------
         final supTitle = 'مخالفة جديدة على مندوب بشركتكم (${finalPenalty.companyName})';
-        final supBody = 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr ج.م على المندوب ($delegateStr) بفرع ($branchStr).'
+        final supBody = 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بفرع ($branchStr).'
             '${descStr.isNotEmpty ? "\nالتفاصيل: $descStr" : ""}';
 
         final notifiedSupervisorUids = <String>{};
@@ -336,8 +357,8 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         final isDirect = finalPenalty.fineAmount <= 1000.0;
         final bmmTitle = 'مخالفة جديدة قيد مراجعتك واعتمادك';
         final bmmBody = isDirect
-            ? 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr ج.م على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}) بفرع ($branchStr). المخالفة ضمن صلاحية اعتمادك وإصدارك الفوري (≤ 1000 ج.م).'
-            : 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr ج.م على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}) بفرع ($branchStr). المخالفة تتطلب مراجعتك وتمريرها للمدير العام (> 1000 ج.م).';
+            ? 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}) بفرع ($branchStr). المخالفة ضمن صلاحية اعتمادك وإصدارك الفوري (≤ 1000 $cur).'
+            : 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}) بفرع ($branchStr). المخالفة تتطلب مراجعتك وتمريرها للمدير العام (> 1000 $cur).';
 
         if (!finalPenalty.isConfidential) {
           for (final roleKey in ['branchesMarketingManager', 'branches_marketing', 'marketing']) {
@@ -376,8 +397,8 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             ? 'إشعار تسجيل مخالفة سرية على النظام'
             : 'إشعار تسجيل مخالفة جديدة على النظام';
         final gmBody = finalPenalty.isConfidential
-            ? 'تم تسجيل مخالفة سرية (${finalPenalty.title}) بمبلغ $fineStr ج.م على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}).'
-            : 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr ج.م على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}) بفرع ($branchStr)، وهي الآن قيد المراجعة والاعتماد الأول من مدير تسويق الفروع.';
+            ? 'تم تسجيل مخالفة سرية (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}).'
+            : 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}) بفرع ($branchStr)، وهي الآن قيد المراجعة والاعتماد الأول من مدير تسويق الفروع.';
 
         final adminRoleKeys = finalPenalty.isConfidential
             ? ['organizationAdmin', 'super-admin', 'superAdmin', 'technicalSupport', 'technical_support']
@@ -726,6 +747,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
           final pen = PenaltyModel.fromFirestore(penDoc);
           final statusLabel = pen.status.displayName;
           final fineStr = pen.fineAmount.toStringAsFixed(0);
+          final cur = await _currencyLabelAr(pen.companyId, pen.currency);
           final branchStr = (pen.branchName != null && pen.branchName!.trim().isNotEmpty) ? pen.branchName! : 'الفرع';
           final delegateStr = (pen.targetDelegateName != null && pen.targetDelegateName!.trim().isNotEmpty) ? pen.targetDelegateName! : 'المندوب';
           final revName = reviewerName ?? 'المسؤول';
@@ -739,9 +761,9 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
           String updateBody = 'تم تحديث حالة مخالفة (${pen.title}) على المندوب ($delegateStr) بشركة (${pen.companyName}) إلى: $statusLabel.';
 
           if (status == PenaltyStatus.pendingGeneralManager) {
-            // 1. Forwarded to General Manager (> 1000 EGP)
-            final gmPendingTitle = 'مخالفة بانتظار اعتماد سيادتكم النهائي (> 1000 ج.م)';
-            final gmPendingBody = 'قام مدير تسويق الفروع ($revName) بالموافقة على مخالفة (${pen.title}) بمبلغ $fineStr ج.م على المندوب ($delegateStr) بشركة (${pen.companyName}) بفرع ($branchStr). المخالفة الآن بانتظار اعتماد سيادتكم النهائي.';
+            // 1. Forwarded to General Manager (> 1000 in the company's currency)
+            final gmPendingTitle = 'مخالفة بانتظار اعتماد سيادتكم النهائي (> 1000 $cur)';
+            final gmPendingBody = 'قام مدير تسويق الفروع ($revName) بالموافقة على مخالفة (${pen.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}) بفرع ($branchStr). المخالفة الآن بانتظار اعتماد سيادتكم النهائي.';
 
             for (final r in ['organizationAdmin', 'super-admin']) {
               await firestore.collection('notifications').add({
@@ -768,18 +790,18 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             }
 
             updateTitle = 'تمرير المخالفة للاعتماد النهائي';
-            updateBody = 'تمت الموافقة المبدئية من تسويق الفروع ($revName) وتمرير المخالفة (${pen.title}) بمبلغ $fineStr ج.م للاعتماد النهائي من المدير العام.';
+            updateBody = 'تمت الموافقة المبدئية من تسويق الفروع ($revName) وتمرير المخالفة (${pen.title}) بمبلغ $fineStr $cur للاعتماد النهائي من المدير العام.';
           } else if (status == PenaltyStatus.issued) {
             // 2. Officially Issued / Approved
             updateTitle = 'اعتماد وصدور غرامة رسمية';
-            updateBody = 'تم اعتماد الغرامة رسمياً بمبلغ $fineStr ج.م على المندوب ($delegateStr) بشركة (${pen.companyName}) بفرع ($branchStr) من قبل ($revName).';
+            updateBody = 'تم اعتماد الغرامة رسمياً بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}) بفرع ($branchStr) من قبل ($revName).';
 
             // Also inform Branches Marketing Manager if approved by GM
             for (final r in ['branchesMarketingManager', 'branches_marketing']) {
               await firestore.collection('notifications').add({
                 ...await _sender(),
                 'title': 'اعتماد نهائي للغرامة',
-                'body': 'اعتمد $revName الغرامة رسمياً بمبلغ $fineStr ج.م على المندوب ($delegateStr) بشركة (${pen.companyName}).',
+                'body': 'اعتمد $revName الغرامة رسمياً بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}).',
                 'type': 'penalty',
                 'penaltyId': penaltyId,
                 'companyId': pen.companyId,
@@ -800,7 +822,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             }
           } else if (status == PenaltyStatus.deducted) {
             updateTitle = 'خصم قيمة المخالفة';
-            updateBody = 'تم خصم قيمة المخالفة ($fineStr ج.م) للمندوب ($delegateStr) من مستحقات شركة (${pen.companyName}).';
+            updateBody = 'تم خصم قيمة المخالفة ($fineStr $cur) للمندوب ($delegateStr) من مستحقات شركة (${pen.companyName}).';
           } else if (status == PenaltyStatus.rejectedByBranchesMarketing || status == PenaltyStatus.rejectedByGeneralManager) {
             updateTitle = 'رفض وإلغاء الغرامة';
             updateBody = 'تم رفض وإلغاء المخالفة (${pen.title}) على المندوب ($delegateStr) من قبل ($revName).'

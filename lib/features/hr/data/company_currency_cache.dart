@@ -7,7 +7,8 @@ typedef CompanyCurrencyRead = Future<Object?> Function(String companyId);
 
 /// TAS-755: the currency label of each company, for screens that only show
 /// money (penalties). Source of truth: `company_payroll_configs/{id}.currency`
-/// (TAS-733), never `penalty.currency` (always written `EGP`).
+/// (TAS-733), never `penalty.currency` (older penalties all say `EGP`;
+/// TAS-767 writes the company currency on new ones, no backfill).
 ///
 /// Unlike the payroll estimate (`DelegatePayrollSource._config`, which
 /// throws on purpose), a failed read here is [PayrollCurrency.egp]: the
@@ -19,7 +20,7 @@ class CompanyCurrencyCache extends ChangeNotifier {
 
   final CompanyCurrencyRead _read;
   final Map<String, PayrollCurrency> _known = {};
-  final Set<String> _loading = {};
+  final Map<String, Future<void>> _loading = {};
   bool _disposed = false;
 
   static Future<Object?> _readFirestore(String companyId) async {
@@ -35,30 +36,43 @@ class CompanyCurrencyCache extends ChangeNotifier {
       _known[companyId.trim()] ?? PayrollCurrency.egp;
 
   /// Reads every company not read yet, once. Notifies when any is read.
-  /// Safe to call from `build`: the reads finish later.
+  /// Safe to call from `build`: the reads finish later. A read already
+  /// running is waited for, not started again.
   Future<void> ensure(Iterable<String> companyIds) async {
-    final missing = {
+    final ids = {
       for (final id in companyIds)
-        if (id.trim().isNotEmpty &&
-            !_known.containsKey(id.trim()) &&
-            !_loading.contains(id.trim()))
-          id.trim(),
+        if (id.trim().isNotEmpty && !_known.containsKey(id.trim())) id.trim(),
     };
-    if (missing.isEmpty) return;
-    _loading.addAll(missing);
-    await Future.wait(
-      missing.map((id) async {
-        PayrollCurrency currency;
-        try {
-          currency = PayrollCurrency.fromCode(await _read(id));
-        } catch (_) {
-          currency = PayrollCurrency.egp;
-        }
-        _known[id] = currency;
-        _loading.remove(id);
-      }),
-    );
-    if (!_disposed) notifyListeners();
+    if (ids.isEmpty) return;
+    var started = false;
+    final waits = [
+      for (final id in ids)
+        _loading[id] ??= () {
+          started = true;
+          return _load(id);
+        }(),
+    ];
+    await Future.wait(waits);
+    if (started && !_disposed) notifyListeners();
+  }
+
+  /// TAS-767: the currency of [companyId] once it is read (for a value that
+  /// is written, e.g. `penalty.currency`). EGP for an empty id or a failed
+  /// read, like [of].
+  Future<PayrollCurrency> resolve(String companyId) async {
+    await ensure([companyId]);
+    return of(companyId);
+  }
+
+  Future<void> _load(String id) async {
+    PayrollCurrency currency;
+    try {
+      currency = PayrollCurrency.fromCode(await _read(id));
+    } catch (_) {
+      currency = PayrollCurrency.egp;
+    }
+    _known[id] = currency;
+    _loading.remove(id);
   }
 
   @override

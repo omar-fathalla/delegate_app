@@ -1,4 +1,3 @@
-import 'package:delegate_app/core/design/money.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +7,9 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
 import 'package:delegate_app/features/penalties/data/models/penalty_rule_model.dart';
+import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_money.dart';
 
 /// Item representation for the catalog that merges live Firestore rule data
 /// with operational actions/details from the standard schedule.
@@ -54,14 +56,32 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
   bool _isLoading = true;
   List<CatalogViolationItem> _allRules = [];
 
+  /// TAS-767: the rules are shared by every company. A viewer of one
+  /// company sees its currency (AED / EGP); a viewer without a company
+  /// (super admin) sees the numbers alone.
+  final _currencies = CompanyCurrencyCache();
+
+  String get _viewerCompanyId => widget.currentDelegate.companyUID.trim();
+
+  PayrollCurrency? get _currency =>
+      _viewerCompanyId.isEmpty ? null : _currencies.of(_viewerCompanyId);
+
+  void _onCurrencies() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _currencies.addListener(_onCurrencies);
+    _currencies.ensure([_viewerCompanyId]);
     _loadRules();
   }
 
   @override
   void dispose() {
+    _currencies.removeListener(_onCurrencies);
+    _currencies.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -623,7 +643,11 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                                 ),
                               ),
                               Text(
-                                Money.formatEgp(item.defaultFine),
+                                ruleAmountLabel(
+                                  item.defaultFine,
+                                  AppLocalizations.of(context)!,
+                                  currency: _currency,
+                                ),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colorScheme.primary,
@@ -668,7 +692,11 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                               ),
                               Text(
                                 hasRepeated
-                                    ? Money.formatEgp(item.repeatedFine!)
+                                    ? ruleAmountLabel(
+                                        item.repeatedFine!,
+                                        AppLocalizations.of(context)!,
+                                        currency: _currency,
+                                      )
                                     : AppLocalizations.of(context)!.perManagementDecision,
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
