@@ -15742,6 +15742,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The photo permission request was sent to the marketing team.'**
   String get photoReqSent;
+
+  /// No description provided for @approverChainAdministration.
+  ///
+  /// In en, this message translates to:
+  /// **'Chain administration'**
+  String get approverChainAdministration;
 }
 
 class _AppLocalizationsDelegate

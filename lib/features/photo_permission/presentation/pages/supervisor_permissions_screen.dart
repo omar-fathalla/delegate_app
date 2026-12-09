@@ -1448,10 +1448,12 @@ class _ApproverNameTextState extends State<ApproverNameText> {
       debugPrint('Error resolving name: $e');
     }
 
-    ApproverNameText._userNameCache[text] = text;
+    // An id the viewer cannot read (a chain admin, for a company supervisor)
+    // shows as «Chain administration», never the raw uid.
+    ApproverNameText._userNameCache[text] = '';
     if (mounted) {
       setState(() {
-        _resolvedName = text;
+        _resolvedName = '';
         _isLoading = false;
       });
     }
@@ -1493,7 +1495,10 @@ class _ApproverNameTextState extends State<ApproverNameText> {
       );
     }
 
-    final displayName = _resolvedName ?? widget.approvedBy;
+    final name = _resolvedName ?? widget.approvedBy;
+    final displayName = name.trim().isEmpty
+        ? AppLocalizations.of(context)!.approverChainAdministration
+        : name;
     return Text(
       '${widget.prefix}$displayName',
       style: widget.style,
