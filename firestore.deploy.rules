@@ -2480,8 +2480,8 @@ let isCoStaff = r in companyAdminHrRoles()
 && co != ''
 && incomingCo == co;
 return signedIn() && (isSa || isOa || isCoStaff)
-&& d.get('requestType', '') != 'add_organization'
-&& !(d.get('requestType', '') in serverOnlyRequestTypes())
+&& d.get('requestType', 'new_delegate') in ['new_delegate', 'renewal', 'delete_delegate']
+&& d.get('status', 'pending') == 'pending'
 && !(d.get('actionType', '') in serverOnlyRequestTypes())
 && subscriptionPaymentCreateOk()
 && requestOrganizationUIDsOk()

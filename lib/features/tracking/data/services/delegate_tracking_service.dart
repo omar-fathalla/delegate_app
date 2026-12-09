@@ -23,6 +23,23 @@ List<TrackingBreadcrumb> latestBreadcrumbsInOrder(
 ) =>
     newestFirst.reversed.toList(growable: false);
 
+/// TAS-752: one Live Tracking snapshot and whether it is a cache-only read
+/// (no server answer yet).
+@immutable
+class TrackingSessionsSnapshot {
+  final List<DelegateTrackingSession> sessions;
+  final bool isFromCache;
+
+  const TrackingSessionsSnapshot({
+    required this.sessions,
+    required this.isFromCache,
+  });
+
+  /// An empty cache read before the server answered says nothing about who
+  /// is present: keep loading instead of drawing an empty map.
+  bool get isUnconfirmedEmpty => isFromCache && sessions.isEmpty;
+}
+
 /// TAS-529: what the staff screen does with a delegate's tracking doc when
 /// it fills sessions for today's check-ins.
 enum TrackingSessionSeed {
@@ -149,33 +166,63 @@ class DelegateTrackingService {
     String? companyId,
     String? organizationId,
   }) {
-    Query<Map<String, dynamic>> query = _trackingCollection;
+    return _scopedTrackingQuery(companyId, organizationId)
+        .snapshots()
+        .map((snapshot) =>
+            _scopedSessions(snapshot, companyId, organizationId));
+  }
 
+  /// TAS-752: same sessions as [streamTrackingSessions], plus whether the
+  /// snapshot came from the local cache only. On a slow network the first
+  /// snapshot can be an empty cache read; the screen must not take it for
+  /// «nobody is present».
+  Stream<TrackingSessionsSnapshot> streamTrackingSessionsWithMetadata({
+    String? companyId,
+    String? organizationId,
+  }) {
+    return _scopedTrackingQuery(companyId, organizationId)
+        .snapshots(includeMetadataChanges: true)
+        .map((snapshot) => TrackingSessionsSnapshot(
+              sessions: _scopedSessions(snapshot, companyId, organizationId),
+              isFromCache: snapshot.metadata.isFromCache,
+            ));
+  }
+
+  Query<Map<String, dynamic>> _scopedTrackingQuery(
+    String? companyId,
+    String? organizationId,
+  ) {
+    Query<Map<String, dynamic>> query = _trackingCollection;
     if (companyId != null && companyId.isNotEmpty) {
       query = query.where('companyUID', isEqualTo: companyId);
     } else if (organizationId != null && organizationId.isNotEmpty) {
       query = query.where('organizationId', isEqualTo: organizationId);
     }
+    return query;
+  }
 
-    return query.snapshots().map((snapshot) {
-      // TAS-48: staff screens show the server verdict when it exists.
-      final sessions = snapshot.docs
-          .map((doc) =>
-              DelegateTrackingSessionModel.fromFirestore(doc).preferServerVerdict())
-          .toList();
-      // Dual-layer company isolation (AGENTS.md): query + in-memory guard.
-      if (companyId != null && companyId.isNotEmpty) {
-        return sessions
-            .where((s) => s.companyId == companyId)
-            .toList(growable: false);
-      }
-      if (organizationId != null && organizationId.isNotEmpty) {
-        return sessions
-            .where((s) => s.organizationId == organizationId)
-            .toList(growable: false);
-      }
-      return sessions;
-    });
+  List<DelegateTrackingSession> _scopedSessions(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+    String? companyId,
+    String? organizationId,
+  ) {
+    // TAS-48: staff screens show the server verdict when it exists.
+    final sessions = snapshot.docs
+        .map((doc) =>
+            DelegateTrackingSessionModel.fromFirestore(doc).preferServerVerdict())
+        .toList();
+    // Dual-layer company isolation (AGENTS.md): query + in-memory guard.
+    if (companyId != null && companyId.isNotEmpty) {
+      return sessions
+          .where((s) => s.companyId == companyId)
+          .toList(growable: false);
+    }
+    if (organizationId != null && organizationId.isNotEmpty) {
+      return sessions
+          .where((s) => s.organizationId == organizationId)
+          .toList(growable: false);
+    }
+    return sessions;
   }
 
   /// 2. تفعيل / إلغاء تتبع المندوب بواسطة المشرف
@@ -523,10 +570,12 @@ class DelegateTrackingService {
     // First read: from the cache when offline. Gives the distance for the
     // breadcrumb, which is saved whatever happens to the status write.
     final DelegateTrackingSessionModel cached;
+    final bool cachedOtherShift;
     try {
       final doc = await ref.get();
       if (!doc.exists) return;
       cached = DelegateTrackingSessionModel.fromFirestore(doc);
+      cachedOtherShift = docOnOtherShift(doc.data() ?? const {}, shiftCheckInTime);
     } catch (e) {
       debugPrint('Error updating location and checking geofence: $e');
       return;
@@ -560,6 +609,15 @@ class DelegateTrackingService {
             trackingEnabled: session.isTrackingEnabled,
           );
         }
+        // TAS-773: the doc still holds another shift (an offline check-in
+        // not sent yet), so its branch is not this shift's: no status and no
+        // alert. The point is kept as a breadcrumb.
+        if (docOnOtherShift(data, shiftCheckInTime)) {
+          return _PointStatusWrite.shiftClosed(
+            trackingEnabled: session.isTrackingEnabled,
+            otherShift: true,
+          );
+        }
         final write = _statusWriteFor(
           session: session,
           currentLat: currentLat,
@@ -586,6 +644,10 @@ class DelegateTrackingService {
     final trackingEnabled = written?.trackingEnabled ?? cached.isTrackingEnabled;
     if (!trackingEnabled) return;
 
+    // TAS-773: on another shift's doc the distance would be to the wrong
+    // branch, so the breadcrumb has the position only.
+    final otherShift = written?.otherShift ?? cachedOtherShift;
+
     // تسجيل نقطة مسار في سجل التحركات (Breadcrumb trail)
     // TAS-714: its own try, and `add` is kept offline and sent later.
     try {
@@ -595,9 +657,10 @@ class DelegateTrackingService {
         'timestamp': FieldValue.serverTimestamp(),
         'speed': speed ?? 0.0,
         'batteryLevel': ?batteryLevel,
-        'distanceMeters': written?.distance ?? cachedDistance,
-        'isInside': written?.isInside ??
-            cachedDistance <= cached.geofenceRadius + 50.0,
+        if (!otherShift) 'distanceMeters': written?.distance ?? cachedDistance,
+        if (!otherShift)
+          'isInside': written?.isInside ??
+              cachedDistance <= cached.geofenceRadius + 50.0,
         // TAS-364: the phone's own flag on every point (real detection: TAS-372).
         if (isMocked) 'isMocked': true,
       });
@@ -1399,10 +1462,15 @@ class _PointStatusWrite {
     this.elapsedSeconds = 0,
     this.returned = false,
     this.timeStr = '',
-  }) : shiftClosed = false;
+  })  : shiftClosed = false,
+        otherShift = false;
 
-  _PointStatusWrite.shiftClosed({required this.trackingEnabled})
-      : session = null,
+  /// Nothing written: the shift is closed on the server (TAS-714), or the
+  /// doc holds another shift ([otherShift], TAS-773).
+  _PointStatusWrite.shiftClosed({
+    required this.trackingEnabled,
+    this.otherShift = false,
+  })  : session = null,
         fields = const {},
         mockAlert = false,
         distance = null,
@@ -1417,6 +1485,7 @@ class _PointStatusWrite {
   final DelegateTrackingSessionModel? session;
   final Map<String, dynamic> fields;
   final bool shiftClosed;
+  final bool otherShift;
   final bool trackingEnabled;
   final bool mockAlert;
   final double? distance;

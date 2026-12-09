@@ -4,6 +4,7 @@ import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_resolve.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
+import 'package:delegate_app/features/tracking/domain/utils/shift_closed_on_server.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
@@ -1288,8 +1289,161 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     final data = action.toCallableData();
     if (action.isCheckIn) {
       await api.checkIn(data);
+      // TAS-773: awaited, so a check-out sent right after it in the same
+      // sync closes the session this opens, never the other way round.
+      await syncTrackingAfterOfflineCheckIn(action);
     } else {
       await api.checkOut(data);
+      await syncTrackingAfterOfflineCheckOut(action);
+    }
+  }
+
+  /// TAS-773: the check-in time the server kept for attendance [logId]
+  /// (the phone's time when trusted, else the arrival time), read from the
+  /// server. Null when the log or its time cannot be read.
+  Future<DateTime?> _serverCheckInTime(String logId) async {
+    if (logId.isEmpty) return null;
+    final snap = await firestore
+        .collection('attendance_logs')
+        .doc(logId)
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 10));
+    final stamp = snap.data()?['timestamp'];
+    return stamp is Timestamp ? stamp.toDate() : null;
+  }
+
+  /// TAS-773: an offline check-in reached the server, so the
+  /// `delegate_tracking` doc moves to its branch and shift. Session fields
+  /// only: no breadcrumb (the check-in place is old by now), no last
+  /// position, and the engine is not started (the screen runs it for an
+  /// open shift). The supervisor's switch and the fake-GPS flag stay as
+  /// they are (TAS-707, TAS-529). Never throws.
+  @visibleForTesting
+  Future<void> syncTrackingAfterOfflineCheckIn(
+    OfflineAttendanceAction action,
+  ) async {
+    try {
+      final checkInTime = await _serverCheckInTime(action.id);
+      if (checkInTime == null) return;
+      // A shift past its auto-close is over: nothing to show as open.
+      if (DateTime.now().difference(checkInTime) >= kAttendanceAutoCloseAfter) {
+        return;
+      }
+      final c = action.checkIn;
+      String str(String key) => (c[key] ?? '').toString().trim();
+      final organizationId = str('organizationId');
+      final companyId = str('companyId');
+      final branchRef = AttendanceBranchRef(
+        branchId: str('branchId').isEmpty ? null : str('branchId'),
+        branchOrganizationUID: str('branchOrganizationUID').isEmpty
+            ? organizationId
+            : str('branchOrganizationUID'),
+        branchName: str('branchName'),
+      );
+      final base = await _trackingSessionBase(
+        userId: action.delegateId,
+        companyId: companyId,
+        organizationId: organizationId,
+        branchRef: branchRef,
+      );
+      final distance = Geolocator.distanceBetween(
+        action.lat,
+        action.lng,
+        base.branchLat,
+        base.branchLng,
+      );
+      final isInside = distance <= base.geofenceRadius + 50.0;
+      final ref = firestore.collection('delegate_tracking').doc(action.delegateId);
+      final wrote = await firestore.runTransaction<bool>((tx) async {
+        final snap = await tx.get(ref);
+        final docCheckIn = snap.data()?['checkInTime'];
+        if (docCheckIn is Timestamp) {
+          final diff = docCheckIn.toDate().difference(checkInTime);
+          // Already this shift, or a newer shift: leave it.
+          if (diff.abs() <= sameShiftTolerance || diff > Duration.zero) {
+            return false;
+          }
+        }
+        final fields = <String, dynamic>{
+          'delegateId': action.delegateId,
+          'delegateName': base.delegateName,
+          'delegatePhone': base.delegatePhone,
+          'companyId': companyId,
+          'companyUID': companyId,
+          'organizationId': organizationId,
+          'organizationUID': organizationId,
+          'branchId': base.branchId,
+          'branchName': branchRef.branchName.isNotEmpty
+              ? branchRef.branchName
+              : 'الفرع الميداني',
+          'branchLat': base.branchLat,
+          'branchLng': base.branchLng,
+          'geofenceRadius': base.geofenceRadius,
+          'currentStatus': isInside ? 'inside' : 'outside',
+          'currentDistanceMeters': distance,
+          'lastUpdated': FieldValue.serverTimestamp(),
+          'checkInTime': Timestamp.fromDate(checkInTime),
+          'isOnline': true,
+        };
+        if (snap.exists) {
+          // The last shift's grace timer must not run into this one.
+          tx.update(ref, {
+            ...fields,
+            'checkOutTime': FieldValue.delete(),
+            'firstExitedAt': FieldValue.delete(),
+          });
+        } else {
+          tx.set(ref, fields);
+        }
+        return true;
+      });
+      if (!wrote) return;
+      DelegateTrackingEngine.adoptSharedShiftCheckInTime(
+        delegateId: action.delegateId,
+        checkInTime: checkInTime,
+      );
+    } catch (e, st) {
+      // Never fail the attendance sync because of tracking.
+      debugPrint(
+        'AttendanceTrackingSync: offline check-in not written to tracking: $e\n$st',
+      );
+    }
+  }
+
+  /// TAS-773: an offline check-out reached the server, so the
+  /// `delegate_tracking` doc of that shift says checked out. A doc already
+  /// on another shift is left alone. Never throws.
+  @visibleForTesting
+  Future<void> syncTrackingAfterOfflineCheckOut(
+    OfflineAttendanceAction action,
+  ) async {
+    try {
+      final checkInTime = await _serverCheckInTime(action.attendanceId);
+      if (checkInTime == null) return;
+      final ref = firestore.collection('delegate_tracking').doc(action.delegateId);
+      await firestore.runTransaction<void>((tx) async {
+        final snap = await tx.get(ref);
+        final data = snap.data();
+        if (data == null) return;
+        final docCheckIn = data['checkInTime'];
+        if (docCheckIn is! Timestamp) return;
+        if (docCheckIn.toDate().difference(checkInTime).abs() >
+            sameShiftTolerance) {
+          return;
+        }
+        final status = data['currentStatus'];
+        if (status is String && status.contains('checked_out')) return;
+        tx.update(ref, {
+          'currentStatus': 'checked_out',
+          'isOnline': false,
+          'checkOutTime': FieldValue.serverTimestamp(),
+          'lastUpdated': FieldValue.serverTimestamp(),
+        });
+      });
+    } catch (e, st) {
+      debugPrint(
+        'AttendanceTrackingSync: offline check-out not written to tracking: $e\n$st',
+      );
     }
   }
 
@@ -1541,6 +1695,154 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     }
   }
 
+  /// The delegate's name and phone and the branch's position and radius for
+  /// the `delegate_tracking` doc. Falls back to defaults when a read fails.
+  Future<
+    ({
+      String delegateName,
+      String delegatePhone,
+      String branchId,
+      double branchLat,
+      double branchLng,
+      double geofenceRadius,
+    })
+  >
+  _trackingSessionBase({
+    required String userId,
+    required String companyId,
+    required String organizationId,
+    required AttendanceBranchRef branchRef,
+  }) async {
+    String delegateName = 'مندوب';
+    String delegatePhone = '';
+    try {
+      if (organizationId.isNotEmpty && companyId.isNotEmpty) {
+        final nestedDoc = await firestore
+            .collection('organizations')
+            .doc(organizationId)
+            .collection('companies')
+            .doc(companyId)
+            .collection('delegates')
+            .doc(userId)
+            .get();
+        if (nestedDoc.exists) {
+          final data = nestedDoc.data();
+          final rawFull = (data?['fullName'] ?? data?['name'])
+              ?.toString()
+              .trim();
+          final combined =
+              '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim();
+          delegateName = (rawFull != null && rawFull.isNotEmpty)
+              ? rawFull
+              : (combined.isNotEmpty ? combined : 'مندوب');
+          delegatePhone =
+              (data?['phoneNumber'] ??
+                      data?['phone'] ??
+                      data?['mobileNumber'] ??
+                      '')
+                  .toString();
+        }
+      }
+
+      if (delegateName == 'مندوب') {
+        final delDoc = await firestore
+            .collection('delegates')
+            .doc(userId)
+            .get();
+        if (delDoc.exists) {
+          final data = delDoc.data();
+          final rawFull = (data?['fullName'] ?? data?['name'])
+              ?.toString()
+              .trim();
+          final combined =
+              '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim();
+          delegateName = (rawFull != null && rawFull.isNotEmpty)
+              ? rawFull
+              : (combined.isNotEmpty ? combined : 'مندوب');
+          delegatePhone =
+              (data?['phoneNumber'] ??
+                      data?['phone'] ??
+                      data?['mobileNumber'] ??
+                      '')
+                  .toString();
+        } else {
+          final userDoc = await firestore
+              .collection('users')
+              .doc(userId)
+              .get();
+          if (userDoc.exists) {
+            final data = userDoc.data();
+            delegateName =
+                (data?['fullName'] ??
+                        data?['name'] ??
+                        '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'
+                            .trim())
+                    .toString();
+            delegatePhone =
+                (data?['phoneNumber'] ??
+                        data?['phone'] ??
+                        data?['mobileNumber'] ??
+                        '')
+                    .toString();
+          }
+        }
+      }
+    } catch (e, st) {
+      debugPrint(
+        'AttendanceTrackingSync: failed loading delegate profile on check-in: $e\n$st',
+      );
+    }
+
+    double branchLat = 0.0;
+    double branchLng = 0.0;
+    double geofenceRadius = 100.0;
+    String resolvedBranchId = branchRef.branchId ?? '';
+
+    try {
+      final resolved = await resolveBranch(
+        branchId: branchRef.branchId,
+        organizationUID: branchRef.branchOrganizationUID,
+        branchName: branchRef.branchName,
+      );
+      if (resolved != null) {
+        resolvedBranchId = resolved.documentId;
+        final bData = resolved.data;
+        final loc = bData['location'];
+        if (loc is Map) {
+          branchLat =
+              (loc['latitude'] as num?)?.toDouble() ??
+              (loc['lat'] as num?)?.toDouble() ??
+              0.0;
+          branchLng =
+              (loc['longitude'] as num?)?.toDouble() ??
+              (loc['lng'] as num?)?.toDouble() ??
+              0.0;
+        }
+        branchLat = branchLat != 0.0
+            ? branchLat
+            : (bData['latitude'] as num?)?.toDouble() ?? 0.0;
+        branchLng = branchLng != 0.0
+            ? branchLng
+            : (bData['longitude'] as num?)?.toDouble() ?? 0.0;
+        geofenceRadius =
+            (bData['geofenceRadius'] as num?)?.toDouble() ?? 100.0;
+      }
+    } catch (e, st) {
+      debugPrint(
+        'AttendanceTrackingSync: failed loading branch on check-in: $e\n$st',
+      );
+    }
+
+    return (
+      delegateName: delegateName,
+      delegatePhone: delegatePhone,
+      branchId: resolvedBranchId,
+      branchLat: branchLat,
+      branchLng: branchLng,
+      geofenceRadius: geofenceRadius,
+    );
+  }
+
   Future<void> _syncDelegateTrackingCheckIn({
     required String userId,
     required String companyId,
@@ -1551,126 +1853,18 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     required DateTime time,
   }) async {
     try {
-      String delegateName = 'مندوب';
-      String delegatePhone = '';
-      try {
-        if (organizationId.isNotEmpty && companyId.isNotEmpty) {
-          final nestedDoc = await firestore
-              .collection('organizations')
-              .doc(organizationId)
-              .collection('companies')
-              .doc(companyId)
-              .collection('delegates')
-              .doc(userId)
-              .get();
-          if (nestedDoc.exists) {
-            final data = nestedDoc.data();
-            final rawFull = (data?['fullName'] ?? data?['name'])
-                ?.toString()
-                .trim();
-            final combined =
-                '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim();
-            delegateName = (rawFull != null && rawFull.isNotEmpty)
-                ? rawFull
-                : (combined.isNotEmpty ? combined : 'مندوب');
-            delegatePhone =
-                (data?['phoneNumber'] ??
-                        data?['phone'] ??
-                        data?['mobileNumber'] ??
-                        '')
-                    .toString();
-          }
-        }
-
-        if (delegateName == 'مندوب') {
-          final delDoc = await firestore
-              .collection('delegates')
-              .doc(userId)
-              .get();
-          if (delDoc.exists) {
-            final data = delDoc.data();
-            final rawFull = (data?['fullName'] ?? data?['name'])
-                ?.toString()
-                .trim();
-            final combined =
-                '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'.trim();
-            delegateName = (rawFull != null && rawFull.isNotEmpty)
-                ? rawFull
-                : (combined.isNotEmpty ? combined : 'مندوب');
-            delegatePhone =
-                (data?['phoneNumber'] ??
-                        data?['phone'] ??
-                        data?['mobileNumber'] ??
-                        '')
-                    .toString();
-          } else {
-            final userDoc = await firestore
-                .collection('users')
-                .doc(userId)
-                .get();
-            if (userDoc.exists) {
-              final data = userDoc.data();
-              delegateName =
-                  (data?['fullName'] ??
-                          data?['name'] ??
-                          '${data?['firstName'] ?? ''} ${data?['lastName'] ?? ''}'
-                              .trim())
-                      .toString();
-              delegatePhone =
-                  (data?['phoneNumber'] ??
-                          data?['phone'] ??
-                          data?['mobileNumber'] ??
-                          '')
-                      .toString();
-            }
-          }
-        }
-      } catch (e, st) {
-        debugPrint(
-          'AttendanceTrackingSync: failed loading delegate profile on check-in: $e\n$st',
-        );
-      }
-
-      double branchLat = 0.0;
-      double branchLng = 0.0;
-      double geofenceRadius = 100.0;
-      String resolvedBranchId = branchRef.branchId ?? '';
-
-      try {
-        final resolved = await resolveBranch(
-          branchId: branchRef.branchId,
-          organizationUID: branchRef.branchOrganizationUID,
-          branchName: branchRef.branchName,
-        );
-        if (resolved != null) {
-          resolvedBranchId = resolved.documentId;
-          final bData = resolved.data;
-          final loc = bData['location'];
-          if (loc is Map) {
-            branchLat =
-                (loc['latitude'] as num?)?.toDouble() ??
-                (loc['lat'] as num?)?.toDouble() ??
-                0.0;
-            branchLng =
-                (loc['longitude'] as num?)?.toDouble() ??
-                (loc['lng'] as num?)?.toDouble() ??
-                0.0;
-          }
-          branchLat = branchLat != 0.0
-              ? branchLat
-              : (bData['latitude'] as num?)?.toDouble() ?? 0.0;
-          branchLng = branchLng != 0.0
-              ? branchLng
-              : (bData['longitude'] as num?)?.toDouble() ?? 0.0;
-          geofenceRadius =
-              (bData['geofenceRadius'] as num?)?.toDouble() ?? 100.0;
-        }
-      } catch (e, st) {
-        debugPrint(
-          'AttendanceTrackingSync: failed loading branch on check-in: $e\n$st',
-        );
-      }
-
+      final base = await _trackingSessionBase(
+        userId: userId,
+        companyId: companyId,
+        organizationId: organizationId,
+        branchRef: branchRef,
+      );
+      final delegateName = base.delegateName;
+      final delegatePhone = base.delegatePhone;
+      final resolvedBranchId = base.branchId;
+      final branchLat = base.branchLat;
+      final branchLng = base.branchLng;
+      final geofenceRadius = base.geofenceRadius;
       final branchName = branchRef.branchName;
 
       // احتساب المسافة الدقيقة عن الفرع ونسبة البطارية الحقيقية

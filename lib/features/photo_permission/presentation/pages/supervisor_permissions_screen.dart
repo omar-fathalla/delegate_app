@@ -11,11 +11,10 @@ import 'package:intl/intl.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import '../widgets/company_name_with_code.dart';
-import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
-import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
 import '../../domain/entities/photo_permission_departments.dart';
+import '../widgets/photo_request_branches.dart';
 import 'captured_photos_view_screen.dart';
 import 'monthly_photo_report_screen.dart';
 import 'delegate_camera_capture_screen.dart';
@@ -60,7 +59,6 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             companyUID: widget.supervisorDelegate.companyUID,
           ),
         );
-    context.read<BranchBloc>().add(BranchLoadRequested());
   }
 
   bool get _isSuperAdmin => widget.supervisorDelegate.role == UserRole.superAdmin;
@@ -139,7 +137,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
       body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(
+              context,
+              state.requested ? _l10n.photoReqSent : state.message,
+            );
             _loadData();
           } else if (state is PhotoPermissionActionSuccess) {
             showTashilSnackBar(context, state.message);
@@ -665,7 +666,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                   Icon(Icons.category_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                   const SizedBox(width: TashilSpacing.sm),
                   Text(
-                    _l10n.sppDepartment(permission.department!),
+                    _l10n.sppDepartment(
+                      photoDepartmentLabel(_l10n, permission.department!),
+                    ),
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                 ],
@@ -790,12 +793,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (modalContext) {
-        return MultiBlocProvider(
-          providers: [
-            BlocProvider.value(value: context.read<BranchBloc>()),
-            BlocProvider.value(value: context.read<PhotoPermissionBloc>()),
-          ],
-          child: _CreateRequestBottomSheet(
+        return BlocProvider.value(
+          value: context.read<PhotoPermissionBloc>(),
+          child: SupervisorPhotoRequestSheet(
             supervisorDelegate: widget.supervisorDelegate,
             parentContext: context,
           ),
@@ -805,20 +805,30 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
   }
 }
 
-class _CreateRequestBottomSheet extends StatefulWidget {
+/// The supervisor's «request photo permission» sheet. TAS-758: the
+/// branches are the supervisor's own chain only ([PhotoRequestBranches]),
+/// and the text follows the app language.
+class SupervisorPhotoRequestSheet extends StatefulWidget {
   final Delegate supervisorDelegate;
   final BuildContext parentContext;
 
-  const _CreateRequestBottomSheet({
+  /// Tests pass the chain's branches; the app reads Firestore.
+  final PhotoRequestBranchesLoad? loadBranches;
+
+  const SupervisorPhotoRequestSheet({
+    super.key,
     required this.supervisorDelegate,
     required this.parentContext,
+    this.loadBranches,
   });
 
   @override
-  State<_CreateRequestBottomSheet> createState() => _CreateRequestBottomSheetState();
+  State<SupervisorPhotoRequestSheet> createState() => _SupervisorPhotoRequestSheetState();
 }
 
-class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
+class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestSheet> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   late DateTime _startDate;
   late DateTime _endDate;
   String? _selectedDepartment;
@@ -828,8 +838,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
     super.initState();
     _startDate = DateTime.now();
     _endDate = DateTime.now().add(const Duration(days: 30));
-    _selectedDepartment = kPhotoPermissionDepartments.first;
-    context.read<BranchBloc>().add(BranchLoadRequested());
+    _selectedDepartment = kDefaultPhotoPermissionDepartment.storedValue;
   }
 
   @override
@@ -849,26 +858,13 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
           right: 24,
           bottom: media.viewInsets.bottom + 24,
         ),
-        child: BlocBuilder<BranchBloc, BranchState>(
-          builder: (context, state) {
-            List<Branch> branches = [];
-            if (state is BranchLoaded) {
-              final allBranches = state.branches;
-              final orgUID = widget.supervisorDelegate.organizationUID.trim();
-              final orgName = widget.supervisorDelegate.organizationName.trim().toLowerCase();
-
-              branches = allBranches.where((b) {
-                final matchUID = orgUID.isNotEmpty && (b.organizationUID ?? '').trim() == orgUID;
-                final matchName = orgName.isNotEmpty &&
-                    b.organizationName != null &&
-                    (b.organizationName!.trim().toLowerCase() == orgName ||
-                        b.organizationName!.trim().toLowerCase().contains(orgName) ||
-                        orgName.contains(b.organizationName!.trim().toLowerCase()));
-                return matchUID || matchName;
-              }).toList();
-            }
-
-            final isLoadingBranches = state is BranchLoading;
+        child: PhotoRequestBranches(
+          organizationUID: widget.supervisorDelegate.organizationUID,
+          load: widget.loadBranches,
+          builder: (context, branchesState, retryBranches) {
+            final branches = branchesState.branches;
+            final isLoadingBranches = branchesState.loading;
+            final chainName = widget.supervisorDelegate.organizationName.trim();
 
             return SingleChildScrollView(
               child: Column(
@@ -879,7 +875,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'إرسال طلب إذن تصوير جديد',
+                        _l10n.hrTabsSendNewPhotoRequest,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -908,7 +904,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                             Icon(Icons.category_rounded, color: colorScheme.primary, size: 20),
                             const SizedBox(width: 8),
                             Text(
-                              'القسم المطلوب للتصوير:',
+                              _l10n.hrTabsDepartmentToPhotograph,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -918,7 +914,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                         const SizedBox(height: 10),
                         DropdownButtonFormField<String>(
                           initialValue: _selectedDepartment,
-                          hint: const Text('اختر القسم (إرشادات التصوير)'),
+                          hint: Text(_l10n.photoReqDepartmentHint),
                           isExpanded: true,
                           decoration: InputDecoration(
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -928,11 +924,11 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                             filled: true,
                             fillColor: colorScheme.surface,
                           ),
-                          items: kPhotoPermissionDepartments.map((dept) {
+                          items: PhotoPermissionDepartment.values.map((dept) {
                             return DropdownMenuItem<String>(
-                              value: dept,
+                              value: dept.storedValue,
                               child: Text(
-                                dept,
+                                dept.label(_l10n),
                                 style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600,),
                               ),
                             );
@@ -966,7 +962,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                                 Icon(Icons.timer_rounded, color: colorScheme.primary, size: 20),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'مدة إذن التصوير:',
+                                  _l10n.hrTabsPermissionDuration,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -980,7 +976,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                'شهر واحد (30 يوم)',
+                                _l10n.hrTabsOneMonth,
                                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                   color: colorScheme.onPrimary,
                                   fontWeight: FontWeight.bold,
@@ -995,7 +991,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                             Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
                             Text(
-                              'تاريخ البداية (اليوم): ${DateFormat('yyyy-MM-dd').format(_startDate)}',
+                              _l10n.photoReqStartDateToday(DateFormat('yyyy-MM-dd').format(_startDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ],
@@ -1006,7 +1002,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                             Icon(Icons.event_available_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
                             Text(
-                              'تاريخ النهاية تلقائياً: ${DateFormat('yyyy-MM-dd').format(_endDate)}',
+                              _l10n.photoReqEndDateAuto(DateFormat('yyyy-MM-dd').format(_endDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ],
@@ -1034,7 +1030,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                                 Icon(Icons.store_rounded, color: colorScheme.secondary, size: 20),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'نطاق الفروع:',
+                                  _l10n.hrTabsBranchScope,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -1048,19 +1044,24 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
                             else
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.secondary,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  widget.supervisorDelegate.organizationName.isNotEmpty
-                                      ? 'فروع ${widget.supervisorDelegate.organizationName} (${branches.length})'
-                                      : 'جميع الفروع (${branches.length})',
-                                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                    color: colorScheme.onSecondary,
-                                    fontWeight: FontWeight.bold,
+                              // A long chain name must not push the row off screen.
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.secondary,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    chainName.isNotEmpty
+                                        ? _l10n.photoReqChainBranchesCount(chainName, branches.length)
+                                        : _l10n.hrTabsAllBranchesCount(branches.length),
+                                    key: const ValueKey('photo_request_branch_count'),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                      color: colorScheme.onSecondary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1068,19 +1069,27 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          widget.supervisorDelegate.organizationName.isNotEmpty
-                              ? 'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع (${widget.supervisorDelegate.organizationName}) فقط.'
-                              : 'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع الشركة بدون استثناء.',
+                          chainName.isNotEmpty
+                              ? _l10n.photoReqAppliesChainBranches(chainName)
+                              : _l10n.hrTabsPermissionAppliesAllBranches,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
+                        ),
+                        PhotoRequestBranchesProblem(
+                          state: branchesState,
+                          retry: retryBranches,
+                          failedText: _l10n.photoReqBranchesLoadFailed,
+                          emptyText: _l10n.photoReqNoBranches,
+                          retryLabel: _l10n.retry,
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
-                    onPressed: (isLoadingBranches || branches.isEmpty)
+                    key: const ValueKey('photo_request_submit'),
+                    onPressed: !branchesState.canSubmit
                         ? null
                         : () {
                             widget.parentContext.read<PhotoPermissionBloc>().add(
@@ -1106,9 +1115,9 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                       ),
                     ),
                     child: Text(
-                      widget.supervisorDelegate.organizationName.isNotEmpty
-                          ? 'إرسال الطلب للاعتماد (فروع ${widget.supervisorDelegate.organizationName})'
-                          : 'إرسال الطلب للاعتماد (شامل كل الفروع)',
+                      chainName.isNotEmpty
+                          ? _l10n.photoReqSubmitChainBranches(chainName)
+                          : _l10n.hrTabsSubmitForApproval,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
                     ),
                   ),

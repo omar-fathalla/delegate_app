@@ -14,6 +14,7 @@ import 'package:delegate_app/features/profile/data/models/delegate_identity.dart
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/features/admin/data/datasources/admin_remote_data_source.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1221,6 +1222,7 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
             final total = summary?.totalDelegates ?? 0;
             final present = summary?.checkedInToday ?? 0;
             final absent = summary?.absentToday ?? 0;
+            final onLeave = summary?.onLeaveToday ?? 0;
             final percent = total > 0 ? (present / total).clamp(0.0, 1.0) : 0.0;
             final percentInt = (percent * 100).round();
             final canSeeCompaniesCount =
@@ -1313,6 +1315,16 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
                               onTap: () =>
                                   _showAttendanceDetailsSheet(context, 'absent'),
                             ),
+                            // TAS-739: approved leave is not an absence.
+                            if (onLeave > 0)
+                              fact(
+                                key: const Key('admin_home_fact_on_leave'),
+                                label: l10n.onLeaveToday,
+                                value: '$onLeave',
+                                muted: false,
+                                onTap: () =>
+                                    _showAttendanceDetailsSheet(context, 'all'),
+                              ),
                           ],
                         ],
                       ),
@@ -1675,6 +1687,14 @@ class _AttendanceDetailsBottomSheetState
     final startOfDay = DateTime(now.year, now.month, now.day);
     final endOfDay = startOfDay.add(const Duration(days: 1));
 
+    // TAS-739: same leave set as the «Today's Overview» card.
+    final onLeaveFuture = loadTodayOnLeaveDelegateIds(
+      firestore,
+      organizationUID: _dashboardOrganizationUID(widget.adminDelegate),
+      companyUID: widget.adminDelegate.companyUID,
+      now: now,
+    );
+
     try {
       final List<DelegateModel> delegates = [];
       final Map<String, String> orgNamesById = {};
@@ -1891,6 +1911,7 @@ class _AttendanceDetailsBottomSheetState
         }
       }
 
+      final onLeaveIds = await onLeaveFuture;
       final List<_DelegateAttendanceData> list = [];
       for (var d in delegates) {
         final logs = List<Map<String, dynamic>>.from(logsByDelegate[d.uid] ?? []);
@@ -1990,6 +2011,7 @@ class _AttendanceDetailsBottomSheetState
           organizationId: orgId,
           organizationName: orgName,
           todayVisits: todayVisits,
+          isOnLeave: checkIn == null && onLeaveIds.contains(d.uid),
         ));
       }
 
@@ -2031,7 +2053,7 @@ class _AttendanceDetailsBottomSheetState
       if (_filter == 'checked_in') {
         if (item.checkInTime == null) return false;
       } else if (_filter == 'absent') {
-        if (item.checkInTime != null) return false;
+        if (!item.isAbsent) return false;
       }
 
       // Organization chain filter
@@ -2062,7 +2084,8 @@ class _AttendanceDetailsBottomSheetState
     final media = MediaQuery.of(context);
 
     final checkedInCount = _allData.where((i) => i.checkInTime != null).length;
-    final absentCount = _allData.where((i) => i.checkInTime == null).length;
+    final absentCount = _allData.where((i) => i.isAbsent).length;
+    final l10n = AppLocalizations.of(context)!;
 
     return Material(
       color: colorScheme.surface,
@@ -2463,7 +2486,11 @@ class _AttendanceDetailsBottomSheetState
                                               borderRadius: BorderRadius.circular(8),
                                             ),
                                             child: Text(
-                                              isCheckedIn ? 'حاضر' : 'غائب',
+                                              isCheckedIn
+                                                  ? 'حاضر'
+                                                  : item.isOnLeave
+                                                      ? l10n.onLeaveToday
+                                                      : 'غائب',
                                               style: theme.textTheme.labelMedium?.copyWith(
                                                 color: isCheckedIn ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
                                                 fontWeight: FontWeight.bold,
@@ -2692,5 +2719,12 @@ class _DelegateAttendanceData {
     this.organizationName,
     List<({String branchName, String chainName, String organizationId})>?
         todayVisits,
+    this.isOnLeave = false,
   }) : _todayVisits = todayVisits;
+
+  /// TAS-739: an approved full-day leave covers today and there is no
+  /// check-in. Not counted or listed as absent.
+  final bool isOnLeave;
+
+  bool get isAbsent => checkInTime == null && !isOnLeave;
 }

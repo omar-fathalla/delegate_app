@@ -3858,9 +3858,14 @@ service cloud.firestore {
         // delegates. No new one from any client or role; pending ones still
         // approve / reject through allow update (not serverOnlyRequestTypes,
         // which would lock those too).
+        // TAS-722 (Grok review 3): the client types only, written exactly.
+        // '' / ' new_delegate' / a non-string would read as new_delegate on
+        // the server (str() trims, '' -> new_delegate) but not here, and skip
+        // the payment checks. This also keeps out add_organization (TAS-700)
+        // and the server-only types. A client request starts pending.
         return signedIn() && (isSa || isOa || isCoStaff)
-          && d.get('requestType', '') != 'add_organization'
-          && !(d.get('requestType', '') in serverOnlyRequestTypes())
+          && d.get('requestType', 'new_delegate') in ['new_delegate', 'renewal', 'delete_delegate']
+          && d.get('status', 'pending') == 'pending'
           && !(d.get('actionType', '') in serverOnlyRequestTypes())
           && subscriptionPaymentCreateOk()
           && requestOrganizationUIDsOk()
@@ -3953,7 +3958,6 @@ service cloud.firestore {
           // TAS-700: no request can be turned into an add_organization one.
           && (request.resource.data.get('requestType', '') != 'add_organization'
             || resource.data.get('requestType', '') == 'add_organization')
-
           && orgCompanyCheckKeysLocked()
           && requestApprovalOrgCheckOk())
         ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])

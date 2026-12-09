@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
@@ -29,13 +31,17 @@ class DelegateTrackingScreen extends StatefulWidget {
   final bool showAppBar;
 
   /// The tab inside the HR web shell (TAS-148). Takes effect on web only:
-  /// the shell's top-bar refresh is the page's only refresh, the map opens
-  /// on the company's branches, and the list uses the HR web styles.
-  /// Mobile and other roles leave it false.
+  /// the shell's top-bar refresh is the page's only refresh and the list
+  /// uses the HR web styles. Mobile and other roles leave it false. (The map
+  /// opens on the company's branches everywhere since TAS-752.)
   final bool hrWebShell;
 
   /// Test seam; defaults to the real service.
   final DelegateTrackingService? trackingService;
+
+  /// TAS-752: how long an empty cache-only snapshot keeps the spinner before
+  /// the «still loading» notice replaces it.
+  static const Duration unconfirmedEmptyGrace = Duration(seconds: 8);
 
   const DelegateTrackingScreen({
     super.key,
@@ -63,6 +69,12 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
   bool _isBulkUpdating = false;
   String? _selectedDelegateId;
   int _streamGeneration = 0;
+
+  Timer? _unconfirmedEmptyTimer;
+  bool _unconfirmedEmptyGraceOver = false;
+
+  /// True once this stream generation got a snapshot from the server.
+  bool _serverConfirmed = false;
 
   /// Injectable clock for tests (Cairo "today" filtering).
   DateTime Function() now = DateTime.now;
@@ -96,8 +108,32 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
   @override
   void dispose() {
     _headerBridge?.releasePageReload(kHrTabTracking, _populateInitialData);
+    _unconfirmedEmptyTimer?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// New Firestore listener (retry): the cache-only grace starts over.
+  void _restartStream() {
+    _unconfirmedEmptyTimer?.cancel();
+    _unconfirmedEmptyTimer = null;
+    setState(() {
+      _streamGeneration++;
+      _serverConfirmed = false;
+      _unconfirmedEmptyGraceOver = false;
+    });
+    _populateInitialData();
+  }
+
+  void _armUnconfirmedEmptyTimer() {
+    if (_unconfirmedEmptyTimer != null || _unconfirmedEmptyGraceOver) return;
+    _unconfirmedEmptyTimer = Timer(
+      DelegateTrackingScreen.unconfirmedEmptyGrace,
+      () {
+        if (!mounted) return;
+        setState(() => _unconfirmedEmptyGraceOver = true);
+      },
+    );
   }
 
   final Map<String, String> _delegateNamesMap = {};
@@ -517,10 +553,10 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       // TAS-231: one listener per scope (and per retry generation). Creating
       // the stream in build() re-subscribed, and re-read every session doc,
       // on each setState (search, filters, map/table toggle).
-      body: KeyedStreamBuilder<List<DelegateTrackingSession>>(
+      body: KeyedStreamBuilder<TrackingSessionsSnapshot>(
         key: ValueKey('live_tracking_stream_$_streamGeneration'),
         streamKey: (companyId, orgId, _streamGeneration),
-        create: () => _trackingService.streamTrackingSessions(
+        create: () => _trackingService.streamTrackingSessionsWithMetadata(
           companyId: companyId.isNotEmpty ? companyId : null,
           organizationId: companyId.isEmpty ? orgId : null,
         ),
@@ -531,10 +567,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             );
             return LiveTrackingLoadError(
               error: snapshot.error,
-              onRetry: () {
-                setState(() => _streamGeneration++);
-                _populateInitialData();
-              },
+              onRetry: _restartStream,
             );
           }
 
@@ -543,7 +576,27 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final rawSessions = snapshot.data ?? [];
+          // TAS-752: on a slow network the first snapshot can be an empty
+          // cache read. Showing it drew an empty map on Cairo as if nobody
+          // were present; keep loading until the server answers, then say
+          // the connection is slow instead.
+          final data = snapshot.data;
+          if (data != null && !data.isFromCache) _serverConfirmed = true;
+          if (data != null && data.isUnconfirmedEmpty && !_serverConfirmed) {
+            _armUnconfirmedEmptyTimer();
+            if (!_unconfirmedEmptyGraceOver) {
+              return const Center(
+                key: Key('live_tracking_waiting_server'),
+                child: CircularProgressIndicator(),
+              );
+            }
+            return LiveTrackingStillLoading(onRetry: _restartStream);
+          }
+          _unconfirmedEmptyTimer?.cancel();
+          _unconfirmedEmptyTimer = null;
+
+          final rawSessions =
+              data?.sessions ?? const <DelegateTrackingSession>[];
           final enrichedSessions = rawSessions.map((s) {
             final realName = _delegateNamesMap[s.delegateId];
             final realPhone = _delegatePhonesMap[s.delegateId];
@@ -599,11 +652,10 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
 
           final Widget content;
           if (_isMapView) {
-            // HR web: draw the company's branches (from its own tracking
-            // sessions, any day) so the map never opens on a blank Cairo.
-            final mapBranches = _hrWeb
-                ? TrackingMapBranch.fromSessions(rawSessions)
-                : const <TrackingMapBranch>[];
+            // Draw the company's branches (from its own tracking sessions,
+            // any day) so the map never opens on a blank Cairo: HR web since
+            // TAS-148, the supervisor app too since TAS-752. No extra query.
+            final mapBranches = TrackingMapBranch.fromSessions(rawSessions);
             content = TrackingLiveMapView(
               sessions: filteredSessions,
               initialSelectedDelegateId: _selectedDelegateId,
@@ -615,10 +667,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               onRequestPing: _requestPing,
               showRefreshControls: !_hrWeb,
               branches: mapBranches,
-              emptyMapTitle: _hrWeb ? _emptyMapTitle(allSessions) : null,
-              emptyMapMessage: _hrWeb
-                  ? _emptyMapMessage(allSessions, mapBranches)
-                  : null,
+              emptyMapTitle: _emptyMapTitle(allSessions),
+              emptyMapMessage: _emptyMapMessage(allSessions, mapBranches),
             );
           } else {
             content = RefreshIndicator(

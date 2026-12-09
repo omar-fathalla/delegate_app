@@ -678,6 +678,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get absentToday => 'الغائبون';
 
   @override
+  String get onLeaveToday => 'في إجازة';
+
+  @override
   String get addTask => 'إضافة مهمة';
 
   @override
@@ -7887,6 +7890,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'حدث خطأ أثناء جلب بيانات المناديب. تأكد من الاتصال ثم أعد المحاولة.';
 
   @override
+  String get ltStillLoadingTitle => 'ما زلنا نحمّل المناديب';
+
+  @override
+  String get ltStillLoadingMessage =>
+      'الاتصال بطيء ولم تصل البيانات من الخادم بعد. تأكد من الاتصال ثم أعد المحاولة.';
+
+  @override
   String get ltMismatchLabel => 'موقع غير مطابق';
 
   @override
@@ -9167,4 +9177,77 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get duCancel => 'إلغاء';
+
+  @override
+  String get photoDeptGeneral => 'عام';
+
+  @override
+  String get photoDeptCanned => 'معلبات';
+
+  @override
+  String get photoDeptSpices => 'عطارة';
+
+  @override
+  String get photoDeptGroceryFrozen => 'بقالة ومجمدات';
+
+  @override
+  String get photoDeptSweets => 'حلويات';
+
+  @override
+  String get photoDeptDetergents => 'منظفات';
+
+  @override
+  String get photoDeptBeauty => 'تجميل';
+
+  @override
+  String get photoDeptPaper => 'ورقيات';
+
+  @override
+  String get photoDeptComputers => 'الكمبيوتر ومستلزماته';
+
+  @override
+  String get photoDeptClothingFurnishings => 'قسم الملابس والمفروشات';
+
+  @override
+  String get photoDeptHomeAppliances => 'ادوات واجهزة منزلية';
+
+  @override
+  String get photoReqDepartmentHint => 'اختر القسم (إرشادات التصوير)';
+
+  @override
+  String photoReqStartDateToday(String date) {
+    return 'تاريخ البداية (اليوم): $date';
+  }
+
+  @override
+  String photoReqEndDateAuto(String date) {
+    return 'تاريخ النهاية تلقائياً: $date';
+  }
+
+  @override
+  String photoReqChainBranchesCount(String chain, int count) {
+    return 'فروع $chain ($count)';
+  }
+
+  @override
+  String photoReqAppliesChainBranches(String chain) {
+    return 'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع ($chain) فقط.';
+  }
+
+  @override
+  String photoReqSubmitChainBranches(String chain) {
+    return 'إرسال الطلب للاعتماد (فروع $chain)';
+  }
+
+  @override
+  String get photoReqBranchesLoadFailed =>
+      'تعذّر تحميل فروع السلسلة، ولا يمكن إرسال الطلب. حاول مرة أخرى.';
+
+  @override
+  String get photoReqNoBranches =>
+      'لا توجد فروع لهذه السلسلة بعد، ولا يمكن إرسال الطلب.';
+
+  @override
+  String get photoReqSent =>
+      'تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.';
 }

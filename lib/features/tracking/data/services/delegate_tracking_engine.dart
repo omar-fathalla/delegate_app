@@ -136,6 +136,28 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   @visibleForTesting
   bool get hasDeferredPing => _deferredPingTimer != null;
 
+  /// TAS-773: an offline check-in reached the server, which kept
+  /// [checkInTime] for it (the phone's time when trusted, else the arrival
+  /// time). The running session of [delegateId] takes it, so the shift
+  /// guards compare it with the doc the sync just wrote.
+  void adoptShiftCheckInTime({
+    required String delegateId,
+    required DateTime checkInTime,
+  }) {
+    if (!_isTracking || _activeDelegateId != delegateId) return;
+    _shiftCheckInTime = checkInTime;
+  }
+
+  /// [adoptShiftCheckInTime] on the app's engine, without creating it
+  /// (creating it needs Firebase): an engine never created tracks nothing.
+  static void adoptSharedShiftCheckInTime({
+    required String delegateId,
+    required DateTime checkInTime,
+  }) => _created?.adoptShiftCheckInTime(
+    delegateId: delegateId,
+    checkInTime: checkInTime,
+  );
+
   /// 1. بدء جلسة التتبع الميداني في هاتف المندوب
   Future<void> startTrackingSession({
     required String delegateId,

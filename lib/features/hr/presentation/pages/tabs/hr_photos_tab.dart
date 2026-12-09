@@ -9,14 +9,13 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:delegate_app/core/services/photo_cache_manager.dart';
 import 'package:delegate_app/core/widgets/app_photo_image.dart';
 import 'package:delegate_app/core/widgets/tashil_button_group.dart';
-import 'package:delegate_app/features/admin/domain/entities/branch.dart';
-import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission_departments.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/captured_photos_view_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
+import 'package:delegate_app/features/photo_permission/presentation/widgets/photo_request_branches.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -181,14 +180,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
         title: _l10n.hrTabsRequestPhotoPermission,
         dialogWidth: 640,
         scrollBody: false,
-        builder: (sheetContext) => MultiBlocProvider(
-          providers: [
-            BlocProvider(
-              create: (_) => di.sl<BranchBloc>()..add(BranchLoadRequested()),
-            ),
-            BlocProvider.value(value: _photoBloc),
-          ],
-          child: _HRCreatePhotoRequestBottomSheet(
+        builder: (sheetContext) => BlocProvider.value(
+          value: _photoBloc,
+          child: HrPhotoRequestSheet(
             hrDelegate: widget.hrDelegate,
             photoBloc: _photoBloc,
             framed: true,
@@ -203,12 +197,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (modalContext) {
-        return MultiBlocProvider(
-          providers: [
-            BlocProvider(create: (_) => di.sl<BranchBloc>()..add(BranchLoadRequested())),
-            BlocProvider.value(value: _photoBloc),
-          ],
-          child: _HRCreatePhotoRequestBottomSheet(
+        return BlocProvider.value(
+          value: _photoBloc,
+          child: HrPhotoRequestSheet(
             hrDelegate: widget.hrDelegate,
             photoBloc: _photoBloc,
           ),
@@ -511,7 +502,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       child: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(
+              context,
+              state.requested ? _l10n.photoReqSent : state.message,
+            );
             _refreshData();
           } else if (state is PhotoPermissionActionSuccess) {
             showTashilSnackBar(context, state.message);
@@ -1830,7 +1824,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     Icon(Icons.category_rounded, size: 14, color: colorScheme.primary),
                     const SizedBox(width: 4),
                     Text(
-                      _l10n.hrTabsDepartment(perm.department!),
+                      _l10n.hrTabsDepartment(
+                        photoDepartmentLabel(_l10n, perm.department!),
+                      ),
                       style: HrFont.labelSmallOf(context)?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
@@ -1956,7 +1952,9 @@ class _HRBranchNamesListState extends State<_HRBranchNamesList> {
 // ─────────────────────────────────────────────────────────
 // شيت إرسال طلب إذن تصوير جديد لمسؤولي الموارد البشرية
 // ─────────────────────────────────────────────────────────
-class _HRCreatePhotoRequestBottomSheet extends StatefulWidget {
+/// TAS-758: the branches are the HR person's own chain only
+/// ([PhotoRequestBranches]); it used to send every root branch.
+class HrPhotoRequestSheet extends StatefulWidget {
   final Delegate hrDelegate;
   final PhotoPermissionBloc photoBloc;
 
@@ -1964,19 +1962,24 @@ class _HRCreatePhotoRequestBottomSheet extends StatefulWidget {
   /// background or padding.
   final bool framed;
 
-  const _HRCreatePhotoRequestBottomSheet({
+  /// Tests pass the chain's branches; the app reads Firestore.
+  final PhotoRequestBranchesLoad? loadBranches;
+
+  const HrPhotoRequestSheet({
+    super.key,
     required this.hrDelegate,
     required this.photoBloc,
     this.framed = false,
+    this.loadBranches,
   });
 
   @override
-  State<_HRCreatePhotoRequestBottomSheet> createState() =>
-      _HRCreatePhotoRequestBottomSheetState();
+  State<HrPhotoRequestSheet> createState() =>
+      _HrPhotoRequestSheetState();
 }
 
-class _HRCreatePhotoRequestBottomSheetState
-    extends State<_HRCreatePhotoRequestBottomSheet> {
+class _HrPhotoRequestSheetState
+    extends State<HrPhotoRequestSheet> {
   AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
   late DateTime _startDate;
@@ -1988,7 +1991,7 @@ class _HRCreatePhotoRequestBottomSheetState
     super.initState();
     _startDate = DateTime.now();
     _endDate = DateTime.now().add(const Duration(days: 30));
-    _selectedDepartment = kPhotoPermissionDepartments.first;
+    _selectedDepartment = kDefaultPhotoPermissionDepartment.storedValue;
   }
 
   @override
@@ -2014,13 +2017,13 @@ class _HRCreatePhotoRequestBottomSheetState
                 right: 24,
                 bottom: media.viewInsets.bottom + 24,
               ),
-        child: BlocBuilder<BranchBloc, BranchState>(
-          builder: (context, state) {
-            List<Branch> branches = [];
-            if (state is BranchLoaded) {
-              branches = state.branches;
-            }
-            final isLoadingBranches = state is BranchLoading;
+        child: PhotoRequestBranches(
+          organizationUID: widget.hrDelegate.organizationUID,
+          load: widget.loadBranches,
+          builder: (context, branchesState, retryBranches) {
+            final branches = branchesState.branches;
+            final isLoadingBranches = branchesState.loading;
+            final chainName = widget.hrDelegate.organizationName.trim();
 
             return SingleChildScrollView(
               child: Column(
@@ -2082,11 +2085,11 @@ class _HRCreatePhotoRequestBottomSheetState
                             filled: true,
                             fillColor: colorScheme.surface,
                           ),
-                          items: kPhotoPermissionDepartments.map((dept) {
+                          items: PhotoPermissionDepartment.values.map((dept) {
                             return DropdownMenuItem<String>(
-                              value: dept,
+                              value: dept.storedValue,
                               child: Text(
-                                dept,
+                                dept.label(_l10n),
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600,),
                               ),
                             );
@@ -2204,17 +2207,24 @@ class _HRCreatePhotoRequestBottomSheetState
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
                             else
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.secondary,
-                                  borderRadius: BorderRadius.circular(HrRadius.button),
-                                ),
-                                child: Text(
-                                  _l10n.hrTabsAllBranchesCount(branches.length),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: colorScheme.onSecondary,
-                                    fontWeight: FontWeight.bold,
+                              // A long chain name must not push the row off screen.
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.secondary,
+                                    borderRadius: BorderRadius.circular(HrRadius.button),
+                                  ),
+                                  child: Text(
+                                    chainName.isNotEmpty
+                                        ? _l10n.photoReqChainBranchesCount(chainName, branches.length)
+                                        : _l10n.hrTabsAllBranchesCount(branches.length),
+                                    key: const ValueKey('photo_request_branch_count'),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: colorScheme.onSecondary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -2222,10 +2232,19 @@ class _HRCreatePhotoRequestBottomSheetState
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          _l10n.hrTabsPermissionAppliesAllBranches,
+                          chainName.isNotEmpty
+                              ? _l10n.photoReqAppliesChainBranches(chainName)
+                              : _l10n.hrTabsPermissionAppliesAllBranches,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
+                        ),
+                        PhotoRequestBranchesProblem(
+                          state: branchesState,
+                          retry: retryBranches,
+                          failedText: _l10n.photoReqBranchesLoadFailed,
+                          emptyText: _l10n.photoReqNoBranches,
+                          retryLabel: _l10n.retry,
                         ),
                       ],
                     ),
@@ -2234,11 +2253,12 @@ class _HRCreatePhotoRequestBottomSheetState
 
                   // زر الإرسال
                   FilledButton.icon(
+                    key: const ValueKey('photo_request_submit'),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
                     ),
-                    onPressed: (isLoadingBranches || branches.isEmpty)
+                    onPressed: !branchesState.canSubmit
                         ? null
                         : () {
                             widget.photoBloc.add(
@@ -2259,7 +2279,9 @@ class _HRCreatePhotoRequestBottomSheetState
                           },
                     icon: const Icon(Icons.send_rounded, size: 18),
                     label: Text(
-                      _l10n.hrTabsSubmitForApproval,
+                      chainName.isNotEmpty
+                          ? _l10n.photoReqSubmitChainBranches(chainName)
+                          : _l10n.hrTabsSubmitForApproval,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
                     ),
                   ),
