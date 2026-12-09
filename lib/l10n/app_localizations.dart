@@ -13499,6 +13499,18 @@ abstract class AppLocalizations {
   /// **'Something went wrong while loading delegates. Check the connection and try again.'**
   String get ltLoadErrorMessage;
 
+  /// TAS-752 live tracking: empty cache-only snapshot, server not answered yet
+  ///
+  /// In en, this message translates to:
+  /// **'Still loading delegates'**
+  String get ltStillLoadingTitle;
+
+  /// TAS-752 live tracking: empty cache-only snapshot, server not answered yet
+  ///
+  /// In en, this message translates to:
+  /// **'The connection looks slow and no data has arrived from the server yet. Check the connection and try again.'**
+  String get ltStillLoadingMessage;
+
   /// TAS-730 live tracking / photo permissions
   ///
   /// In en, this message translates to:

@@ -6314,6 +6314,14 @@
   "@ltLoadErrorMessage": {
     "description": "TAS-730 live tracking / photo permissions"
   },
+  "ltStillLoadingTitle": "Still loading delegates",
+  "@ltStillLoadingTitle": {
+    "description": "TAS-752 live tracking: empty cache-only snapshot, server not answered yet"
+  },
+  "ltStillLoadingMessage": "The connection looks slow and no data has arrived from the server yet. Check the connection and try again.",
+  "@ltStillLoadingMessage": {
+    "description": "TAS-752 live tracking: empty cache-only snapshot, server not answered yet"
+  },
   "ltMismatchLabel": "Location mismatch",
   "@ltMismatchLabel": {
     "description": "TAS-730 live tracking / photo permissions"

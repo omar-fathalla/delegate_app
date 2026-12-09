@@ -7887,6 +7887,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'حدث خطأ أثناء جلب بيانات المناديب. تأكد من الاتصال ثم أعد المحاولة.';
 
   @override
+  String get ltStillLoadingTitle => 'ما زلنا نحمّل المناديب';
+
+  @override
+  String get ltStillLoadingMessage =>
+      'الاتصال بطيء ولم تصل البيانات من الخادم بعد. تأكد من الاتصال ثم أعد المحاولة.';
+
+  @override
   String get ltMismatchLabel => 'موقع غير مطابق';
 
   @override

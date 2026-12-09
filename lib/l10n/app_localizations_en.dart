@@ -7916,6 +7916,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Something went wrong while loading delegates. Check the connection and try again.';
 
   @override
+  String get ltStillLoadingTitle => 'Still loading delegates';
+
+  @override
+  String get ltStillLoadingMessage =>
+      'The connection looks slow and no data has arrived from the server yet. Check the connection and try again.';
+
+  @override
   String get ltMismatchLabel => 'Location mismatch';
 
   @override

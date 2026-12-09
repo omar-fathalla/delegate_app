@@ -55,6 +55,40 @@ class TrackingMapBranch {
   }
 }
 
+/// TAS-752: points the camera can use: each delegate's last position (or
+/// its branch when it has none), then the extra [branches]. A missing
+/// coordinate (0) is skipped, so a session without a point never centers the
+/// map in the ocean at (0, 0).
+List<LatLng> trackingMapValidPoints(
+  Iterable<DelegateTrackingSession> sessions,
+  Iterable<TrackingMapBranch> branches,
+) {
+  final points = <LatLng>[];
+  for (final s in sessions) {
+    final lat = s.lastLatitude ?? s.branchLat;
+    final lng = s.lastLongitude ?? s.branchLng;
+    if (lat != 0 && lng != 0) points.add(LatLng(lat, lng));
+  }
+  for (final b in branches) {
+    if (b.latitude != 0 && b.longitude != 0) {
+      points.add(LatLng(b.latitude, b.longitude));
+    }
+  }
+  return points;
+}
+
+/// TAS-752: whether data that arrived after the map was created should move
+/// the camera. Only once per map ([didFitToData] is set by the first fit
+/// that found points), never while a delegate is selected, and only when
+/// there is a real point. So a search or filter that empties the list and
+/// fills it again does not jump the camera away from where the user is.
+bool shouldFitTrackingMapToNewData({
+  required bool didFitToData,
+  required bool hasSelectedDelegate,
+  required List<LatLng> validPoints,
+}) =>
+    !didFitToData && !hasSelectedDelegate && validPoints.isNotEmpty;
+
 class TrackingLiveMapView extends StatefulWidget {
   final List<DelegateTrackingSession> sessions;
   final ValueChanged<DelegateTrackingSession> onToggleTracking;
@@ -109,6 +143,9 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
   GoogleMapController? _mapController;
   DelegateTrackingSession? _selectedSession;
 
+  /// TAS-752: set by the first [_fitMapBounds] that found a point.
+  bool _didFitToData = false;
+
   late final DelegateTrackingService _trackingService =
       widget.trackingService ?? DelegateTrackingService();
   StreamSubscription<List<TrackingBreadcrumb>>? _breadcrumbsSubscription;
@@ -158,10 +195,14 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
         }
       }
     }
-    // Branches arrive after the map was created: fit to them once.
-    if (oldWidget.branches.isEmpty &&
-        widget.branches.isNotEmpty &&
-        _selectedSession == null) {
+    // TAS-752: delegates or branches arrive after the map was created (slow
+    // network): fit to them once. The initial camera is read only once.
+    if (!_didFitToData &&
+        shouldFitTrackingMapToNewData(
+          didFitToData: _didFitToData,
+          hasSelectedDelegate: _selectedSession != null,
+          validPoints: trackingMapValidPoints(widget.sessions, widget.branches),
+        )) {
       _fitMapBounds();
     }
   }
@@ -798,18 +839,11 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       }
     }
 
-    // 1. حساب المركز الافتراضي
-    LatLng initialCenter = const LatLng(30.0444, 31.2357); // Cairo default
-    if (widget.sessions.isNotEmpty) {
-      final first = widget.sessions.first;
-      initialCenter = LatLng(
-        first.lastLatitude ?? first.branchLat,
-        first.lastLongitude ?? first.branchLng,
-      );
-    } else if (widget.branches.isNotEmpty) {
-      final first = widget.branches.first;
-      initialCenter = LatLng(first.latitude, first.longitude);
-    }
+    // 1. حساب المركز الافتراضي: أول نقطة صالحة، والقاهرة لو مفيش بيانات خالص
+    final firstPoints = trackingMapValidPoints(widget.sessions, widget.branches);
+    final LatLng initialCenter = firstPoints.isNotEmpty
+        ? firstPoints.first
+        : const LatLng(30.0444, 31.2357); // Cairo fallback
 
     // 2. تجميع دوائر نطاق الفروع
     final Set<Circle> circles = {};
@@ -1727,19 +1761,10 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     }
 
     // 2. تجميع الإحداثيات الصالحة للمناديب والفروع
-    final validPoints = <LatLng>[];
-    for (final s in widget.sessions) {
-      final lat = s.lastLatitude ?? s.branchLat;
-      final lng = s.lastLongitude ?? s.branchLng;
-      if (lat != 0 && lng != 0) {
-        validPoints.add(LatLng(lat, lng));
-      }
-    }
-    for (final b in widget.branches) {
-      validPoints.add(LatLng(b.latitude, b.longitude));
-    }
+    final validPoints = trackingMapValidPoints(widget.sessions, widget.branches);
 
     if (validPoints.isEmpty) return;
+    _didFitToData = true;
 
     if (validPoints.length == 1) {
       _mapController!.animateCamera(
