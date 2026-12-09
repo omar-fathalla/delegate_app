@@ -8,8 +8,9 @@
  * audit record in one batch. `isManualEntry` is a server-only field
  * (firestore.rules attendanceServerKeys).
  *
- * Times are a Cairo calendar day + minutes from its midnight (review of 28
- * Nov): the server builds the instants in Africa/Cairo, so an HR browser on
+ * Times are a calendar day + minutes from its midnight in the company's zone
+ * (review of 28 Nov; TAS-786: Asia/Dubai for an AED company, else
+ * Africa/Cairo): the server builds the instants in that zone, so an HR browser on
  * another time zone cannot shift the session, and a session never crosses
  * midnight. Each chosen wall time is converted on its own (Codex review of
  * 29 Nov): a time that does not exist on the spring-forward day is refused,
@@ -17,6 +18,7 @@
  * occurrence.
  */
 import {cairoDay} from "./attendance_callables_logic";
+import {CAIRO_ZONE, zoneDay, zoneLocalMs, zoneMidnightMs} from "./company_zone_logic";
 
 type Doc = Record<string, unknown> | null | undefined;
 
@@ -31,8 +33,10 @@ export interface ManualInput {
   companyId: string;
   branchId: string;
   branchName: string;
-  /** Cairo calendar day, "YYYY-MM-DD". */
+  /** Calendar day in the company's zone, "YYYY-MM-DD". */
   day: string;
+  /** TAS-786: IANA zone of the company (company_zone_logic.zoneFor). */
+  zone: string;
   inMs: number;
   outMs: number;
   reason: string;
@@ -115,7 +119,7 @@ export function cairoDayStartMs(ms: number): number {
 }
 
 /** Parses and checks the request against the clock (nowMs). */
-export function parseManual(data: unknown, nowMs: number): ManualInput | ManualRefusal {
+export function parseManual(data: unknown, nowMs: number, zone: string = CAIRO_ZONE): ManualInput | ManualRefusal {
   const d = (data && typeof data === "object") ? data as Record<string, unknown> : {};
   const delegateId = str(d.delegateId);
   const organizationId = str(d.organizationId);
@@ -124,7 +128,7 @@ export function parseManual(data: unknown, nowMs: number): ManualInput | ManualR
     return refuse("invalid-argument", "missing_delegate", "بيانات المندوب غير مكتملة.");
   }
   const day = str(d.day);
-  const midnight = cairoMidnightMs(day);
+  const midnight = zoneMidnightMs(day, zone);
   if (midnight == null) return refuse("invalid-argument", "missing_day", "حدّد اليوم.");
   const inMin = int(d.checkInMinutes);
   const outMin = int(d.checkOutMinutes);
@@ -135,8 +139,8 @@ export function parseManual(data: unknown, nowMs: number): ManualInput | ManualR
     return refuse("invalid-argument", "out_before_in",
       "يجب أن يكون وقت الانصراف بعد وقت الحضور في اليوم نفسه.");
   }
-  const inAt = cairoLocalMs(day, inMin) as {ms: number; gap: boolean};
-  const outAt = cairoLocalMs(day, outMin) as {ms: number; gap: boolean};
+  const inAt = zoneLocalMs(day, inMin, zone) as {ms: number; gap: boolean};
+  const outAt = zoneLocalMs(day, outMin, zone) as {ms: number; gap: boolean};
   if (inAt.gap || (outAt.gap && outMin !== MINUTES_PER_DAY)) {
     return refuse("invalid-argument", "time_not_exist",
       "هذا الوقت غير موجود في هذا اليوم بسبب تغيير الساعة.");
@@ -156,7 +160,7 @@ export function parseManual(data: unknown, nowMs: number): ManualInput | ManualR
   const notes = str(d.notes);
   if (notes.length > MAX_NOTES) return refuse("invalid-argument", "notes_too_long", "الملاحظة طويلة جدًا.");
   return {delegateId, organizationId, companyId, branchId: str(d.branchId), branchName: str(d.branchName),
-    day, inMs, outMs, reason, notes};
+    day, zone, inMs, outMs, reason, notes};
 }
 
 /**
@@ -245,8 +249,9 @@ export function toExistingRecord(id: string, data: Doc, toMs: (v: unknown) => nu
  *    covers part of it, e.g. a night shift 22:00-06:00 around 01:00-03:00;
  *  - open_session: a check-in with no check-out from the previous 24 h.
  */
-export function manualConflict(records: ExistingRecord[], inMs: number, outMs: number): string | null {
-  const day = cairoDay(inMs);
+export function manualConflict(records: ExistingRecord[], inMs: number, outMs: number,
+  zone: string = CAIRO_ZONE): string | null {
+  const day = zoneDay(inMs, zone);
   const outById = new Map<string, number>();
   const outByCheckIn = new Map<string, number>();
   for (const r of records) {
@@ -260,7 +265,7 @@ export function manualConflict(records: ExistingRecord[], inMs: number, outMs: n
       if (r.atMs >= inMs && r.atMs <= outMs) return "overlap";
       continue;
     }
-    if (cairoDay(r.atMs) === day) return "day_has_session";
+    if (zoneDay(r.atMs, zone) === day) return "day_has_session";
     const end = r.endMs ?? (r.checkOutDocId ? outById.get(r.checkOutDocId) : undefined) ??
       (r.id ? outByCheckIn.get(r.id) : undefined) ?? null;
     if (end != null) {
@@ -336,7 +341,7 @@ export function buildManualDocs(
       attendanceSessionId: ids.checkInId,
       checkInDocId: ids.checkInId,
       checkOutDocId: ids.checkOutId,
-      sessionDate: ts(cairoMidnightMs(x.day) as number),
+      sessionDate: ts(zoneMidnightMs(x.day, x.zone || CAIRO_ZONE) as number),
       // No session existed: "original" = the new times, so the screen shows
       // the added session and its full duration as the difference.
       originalCheckInTime: ts(x.inMs),

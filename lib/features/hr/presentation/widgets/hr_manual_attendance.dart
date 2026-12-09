@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/date_time_fields.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
-import 'package:delegate_app/core/time/cairo_clock.dart';
+import 'package:delegate_app/core/time/company_clock.dart';
+import 'package:delegate_app/features/hr/data/company_time_zone_cache.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -32,7 +33,7 @@ abstract final class HrManualAttendanceTexts {
   static const String notes = 'ملاحظة (اختياري)';
   static const String pickTime = 'اختر الوقت';
   static const String hint =
-      'الأوقات بتوقيت القاهرة. تُحسب الجلسة حضورًا عاديًا في الرواتب، وتظهر بعلامة «يدوي» مع السبب. '
+      'الأوقات بالتوقيت المحلي للشركة. تُحسب الجلسة حضورًا عاديًا في الرواتب، وتظهر بعلامة «يدوي» مع السبب. '
       'إذا كان للمندوب حضور في هذا اليوم، فعدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة. '
       'الحضور اليدوي لليوم الحالي يمنع المندوب من تسجيل حضور آخر في الفرع نفسه اليوم.';
   static const String needDate = 'اختر اليوم';
@@ -97,7 +98,8 @@ bool mayAddManualAttendance(Delegate? viewer) => switch (viewer?.role) {
 };
 
 /// The request the dialog builds. Times are a calendar day and clock times
-/// in Cairo time: the server builds the instants in Africa/Cairo, so an HR
+/// in the company's zone (TAS-786: Asia/Dubai for an AED company, else
+/// Africa/Cairo): the server builds the instants in that zone, so an HR
 /// browser on another time zone cannot shift the session (review 28 Nov).
 class ManualAttendanceRequest {
   const ManualAttendanceRequest({
@@ -133,9 +135,9 @@ class ManualAttendanceRequest {
 }
 
 /// The form's error, or null when it can be sent. Same rules as the server:
-/// [day] and the times are a Cairo calendar day and Cairo wall times, so
-/// "future" compares them with [now] read in Africa/Cairo, whatever the
-/// browser's time zone (Codex review, 29 Nov). The server also checks the
+/// [day] and the times are a calendar day and wall times in the company's
+/// [zone], so "future" compares them with [now] read in that zone, whatever
+/// the browser's time zone (Codex review, 29 Nov; TAS-786). The server also checks the
 /// delegate's other records and has the last word.
 String? validateManualAttendance({
   required DateTime? day,
@@ -143,6 +145,7 @@ String? validateManualAttendance({
   required TimeOfDay? checkOut,
   required String? reason,
   required DateTime now,
+  String zone = CompanyClock.cairoZone,
 }) {
   if (day == null) return HrManualAttendanceTexts.needDate;
   if (checkIn == null || checkOut == null) {
@@ -151,9 +154,9 @@ String? validateManualAttendance({
   final inMin = checkIn.hour * 60 + checkIn.minute;
   final outMin = checkOut.hour * 60 + checkOut.minute;
   if (outMin <= inMin) return HrManualAttendanceTexts.outBeforeIn;
-  final today = cairoToday(now);
+  final today = CompanyClock.today(now, zone);
   final picked = DateTime(day.year, day.month, day.day);
-  final c = CairoClock.toCairo(now);
+  final c = CompanyClock.toZone(now, zone);
   if (picked.isAfter(today) ||
       (picked == today && outMin > c.hour * 60 + c.minute)) {
     return HrManualAttendanceTexts.future;
@@ -165,10 +168,8 @@ String? validateManualAttendance({
 }
 
 /// The Cairo calendar day of [now], as a date (no time).
-DateTime cairoToday(DateTime now) {
-  final c = CairoClock.toCairo(now);
-  return DateTime(c.year, c.month, c.day);
-}
+DateTime cairoToday(DateTime now) =>
+    CompanyClock.today(now, CompanyClock.cairoZone);
 
 /// Sends the request. Errors carry the server's Arabic message.
 abstract class HrManualAttendanceApi {
@@ -235,12 +236,16 @@ class HrManualAttendanceDialog extends StatefulWidget {
     required this.branches,
     required this.api,
     required this.now,
+    this.zoneOf,
   });
 
   final Delegate delegate;
   final List<Branch> branches;
   final HrManualAttendanceApi api;
   final DateTime Function() now;
+
+  /// TAS-786: the zone of a company; [CompanyTimeZoneCache.resolve] when null.
+  final Future<String> Function(String companyId)? zoneOf;
 
   @override
   State<HrManualAttendanceDialog> createState() =>
@@ -257,6 +262,18 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
   String? _error;
   bool _saving = false;
   bool _dirty = false;
+  String _zone = CompanyClock.cairoZone;
+
+  @override
+  void initState() {
+    super.initState();
+    final companyId = widget.delegate.companyUID.trim();
+    if (companyId.isEmpty) return;
+    final zoneOf = widget.zoneOf ?? CompanyTimeZoneCache().resolve;
+    zoneOf(companyId).then((zone) {
+      if (mounted && zone != _zone) setState(() => _zone = zone);
+    }, onError: (_) {});
+  }
 
   @override
   void dispose() {
@@ -287,6 +304,7 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
       checkOut: _out,
       reason: _reason,
       now: widget.now(),
+      zone: _zone,
     );
     if (err != null) {
       setState(() => _error = err);
@@ -335,7 +353,7 @@ class _HrManualAttendanceDialogState extends State<HrManualAttendanceDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final today = cairoToday(widget.now());
+    final today = CompanyClock.today(widget.now(), _zone);
     // Nullable: without the app delegates (tests) the texts stay Arabic.
     final l10n = AppLocalizations.of(context);
     String t(String arabic) => hrManualAttendanceText(l10n, arabic);
@@ -438,7 +456,8 @@ class AttendanceManualLabel extends StatelessWidget {
     final shown = hrManualAttendanceText(l10n, r);
     return Tooltip(
       message: r.isEmpty
-          ? (l10n?.hrAttManualAddedByHr ?? 'حضور أضافه قسم الموارد البشرية يدويًا')
+          ? (l10n?.hrAttManualAddedByHr ??
+                'حضور أضافه قسم الموارد البشرية يدويًا')
           : (l10n?.hrAttManualAddedByHrReason(shown) ??
                 'حضور أضافه قسم الموارد البشرية: $r'),
       child: Container(
@@ -462,9 +481,8 @@ class AttendanceManualLabel extends StatelessWidget {
             Flexible(
               child: Text(
                 hrManualAttendanceText(l10n, HrManualAttendanceTexts.label),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSecondaryContainer,
-                ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: scheme.onSecondaryContainer),
               ),
             ),
           ],

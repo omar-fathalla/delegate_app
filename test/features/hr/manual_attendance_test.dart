@@ -1,6 +1,7 @@
 // TAS-395: HR manual attendance (form rules, the «يدوي» label, payroll).
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/time/cairo_clock.dart';
+import 'package:delegate_app/core/time/company_clock.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
@@ -206,9 +207,8 @@ void main() {
       await tester.tap(
         find
             .text(
-              MaterialLocalizations.of(
-                tester.element(find.byType(Dialog).last),
-              ).okButtonLabel,
+              MaterialLocalizations.of(tester.element(find.byType(Dialog).last))
+                  .okButtonLabel,
             )
             .last,
       );
@@ -326,6 +326,36 @@ void main() {
       expect(withManual.attendedDays, without.attendedDays + 1);
       expect(withManual.absentDays, without.absentDays - 1);
       expect(withManual.totalWorkMinutes, 480);
+    });
+  });
+
+  group('TAS-786: company zone (Dubai)', () {
+    const nine = TimeOfDay(hour: 9, minute: 0);
+    const five = TimeOfDay(hour: 17, minute: 0);
+    String? v(DateTime now, DateTime day, {String? zone}) =>
+        validateManualAttendance(
+          day: day,
+          checkIn: nine,
+          checkOut: five,
+          reason: 'x',
+          now: now,
+          zone: zone ?? CompanyClock.cairoZone,
+        );
+    test('17:00 has passed in Dubai at 18:00 Dubai (16:00 Cairo)', () {
+      final now = DateTime.utc(2026, 12, 9, 14);
+      expect(
+        v(now, DateTime(2026, 12, 9), zone: CompanyClock.dubaiZone),
+        isNull,
+      );
+      expect(v(now, DateTime(2026, 12, 9)), HrManualAttendanceTexts.future);
+    });
+    test('01:00 Dubai is already the next day there', () {
+      final now = DateTime.utc(2026, 12, 8, 21); // 01:00 Dubai 9 Dec
+      expect(
+        CompanyClock.today(now, CompanyClock.dubaiZone),
+        DateTime(2026, 12, 9),
+      );
+      expect(cairoToday(now), DateTime(2026, 12, 8));
     });
   });
 }
