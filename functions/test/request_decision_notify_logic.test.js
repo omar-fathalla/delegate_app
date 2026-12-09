@@ -15,6 +15,12 @@ test("only pending → approved / rejected with the marker", () => {
   assert.equal(L.decidedStatus(pending, {...pending, notifyByServer: true}), null, "still pending");
 });
 
+test("TAS-545: a request the server closes after a bind (cancelled) announces nothing", () => {
+  const cancelled = (from) => ({...from, status: "cancelled", cancelledReason: "superseded_by_bind", supersededBy: "r1"});
+  assert.equal(L.decidedStatus(decided("approved"), cancelled(decided("approved"))), null, "approved → cancelled");
+  assert.equal(L.decidedStatus(pending, cancelled({...pending, notifyByServer: true})), null, "pending → cancelled");
+});
+
 test("fixed id per request and status; both org spellings; system author", () => {
   const n = L.decisionNotification("leave", "l1", pending, decided("approved"));
   assert.equal(n.id, "leave_l1_approved");

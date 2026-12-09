@@ -15671,6 +15671,18 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get duCancel;
 
+  /// TAS-545 approve/reject on an unbind request that is no longer pending
+  ///
+  /// In en, this message translates to:
+  /// **'This request is already closed and needs no decision.'**
+  String get duRequestClosed;
+
+  /// TAS-545 status label of an unbind request closed by the server
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get duStatusCancelled;
+
   /// TAS-758 photo permission request
   ///
   /// In en, this message translates to:

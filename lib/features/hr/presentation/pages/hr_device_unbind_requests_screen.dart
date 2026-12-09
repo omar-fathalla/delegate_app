@@ -440,6 +440,12 @@ class _HRDeviceUnbindRequestsScreenState
       statusColor = colorScheme.primary;
       statusLabel = 'تم الربط';
       statusIcon = Icons.phonelink_lock_rounded;
+    } else if (status == 'cancelled') {
+      // TAS-545: closed by the server after a bind (or a deleted delegate):
+      // a neutral label, not «قيد المراجعة».
+      statusColor = colorScheme.onSurfaceVariant;
+      statusLabel = DeviceUnbindLabels.of(context).statusCancelled;
+      statusIcon = Icons.do_not_disturb_on_outlined;
     } else {
       statusColor = HrStatusColors.of(context).warning;
       statusLabel = 'قيد المراجعة';
@@ -758,10 +764,15 @@ class _HRDeviceUnbindRequestsScreenState
         adminName: widget.hrDelegate.fullName.isNotEmpty
             ? widget.hrDelegate.fullName
             : widget.hrDelegate.firstName,
+        firestore: widget.firestore,
       );
 
       if (mounted) {
         showTashilSnackBar(context, 'تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح');
+      }
+    } on UnbindRequestClosedException {
+      if (mounted) {
+        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
       }
     } catch (e) {
       if (mounted) {
@@ -824,10 +835,15 @@ class _HRDeviceUnbindRequestsScreenState
             ? widget.hrDelegate.fullName
             : widget.hrDelegate.firstName,
         reason: reasonController.text.trim(),
+        firestore: widget.firestore,
       );
 
       if (mounted) {
         showTashilSnackBar(context, 'تم رفض طلب فك ارتباط جهاز "$delegateName"');
+      }
+    } on UnbindRequestClosedException {
+      if (mounted) {
+        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
       }
     } catch (e) {
       if (mounted) {

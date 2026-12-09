@@ -489,3 +489,130 @@ test("TAS-520: an admin reset lets any device bind; a plain approved request wit
   assert.equal(bound.status, 200, JSON.stringify(bound.body));
   assert.equal((await reset.get()).data().status, "completed");
 });
+
+// TAS-545: a bind that consumes a request closes every other approved request
+// (another device's, an admin reset) and this device's pending ones, read
+// again in the transaction; another device's pending request stays.
+async function withAfterLookup(field, effect, fn) {
+  const Query = admin.firestore.Query;
+  const original = Query.prototype.get;
+  Query.prototype.get = async function patchedGet(...args) {
+    const result = await original.apply(this, args);
+    const filters = (this._queryOptions && this._queryOptions.filters) || [];
+    if (filters.some((f) => f.field && f.field.formattedName === field)) await effect();
+    return result;
+  };
+  try {
+    return await fn();
+  } finally {
+    Query.prototype.get = original;
+  }
+}
+
+async function unbindDoc(fields) {
+  const ref = admin.firestore().collection("device_unbind_requests").doc();
+  await ref.set({id: ref.id, createdAt: 1, ...fields});
+  return ref;
+}
+
+const statusOf = async (ref) => (await ref.get()).data().status;
+
+// Every call comes from 127.0.0.1: start each TAS-545 test with a fresh
+// per-IP window (TAS-29, 40 calls), so the suite does not hit the limit.
+async function resetLoginIpWindow() {
+  const snap = await admin.firestore().collection("delegate_login_ip_limits").get();
+  await Promise.all(snap.docs.map((d) => d.ref.delete()));
+}
+
+test("TAS-545 (a): B binds with an admin reset; A's old approval is closed and A is refused later", async () => {
+  await resetLoginIpWindow();
+  const uid = await seed520("e2e-545a", "01054500001", "29005450000011", "o545a");
+  const base = {phone: "01054500001", nationalId: "29005450000011", deviceModel: "E2E"};
+  const forA = await unbindDoc({delegateUid: "e2e-545a", status: "approved", requestedDeviceId: "e2e-545a-A2",
+    reason: "طلب تغيير الجهاز من تسجيل الدخول", notifyByServer: true});
+  const reset = await unbindDoc({delegateUid: "e2e-545a", status: "approved", requestedDeviceId: "",
+    reason: "فك الربط من الإدارة", createdAt: 2});
+  const fromB = await callLogin({...base, deviceId: "e2e-545a-B"});
+  assert.equal(fromB.status, 200, JSON.stringify(fromB.body));
+  assert.equal(await statusOf(reset), "completed");
+  const closed = (await forA.get()).data();
+  assert.equal(closed.status, "cancelled");
+  assert.equal(closed.cancelledReason, "superseded_by_bind");
+  assert.equal(closed.supersededBy, reset.id);
+  assert.ok(closed.cancelledAt);
+  const fromA2 = await callLogin({...base, deviceId: "e2e-545a-A2"});
+  assert.equal(fromA2.body.error && fromA2.body.error.reason, "device_mismatch");
+  assert.equal((await admin.firestore().collection("deviceBindings").doc(uid).get()).data().deviceId, "e2e-545a-B");
+  const open = await openRequests("e2e-545a");
+  assert.deepEqual(open.map((d) => [d.data().status, d.data().requestedDeviceId]), [["pending", "e2e-545a-A2"]]);
+  // (d) the login writes no notification for the cancelled request.
+  const notes = await admin.firestore().collection("notifications").where("delegateUid", "==", "e2e-545a").get();
+  assert.equal(notes.size, 0);
+});
+
+test("TAS-545 (b): approved for A2 plus an admin reset; A2 binds, then C is refused", async () => {
+  await resetLoginIpWindow();
+  await seed520("e2e-545b", "01054500002", "29005450000022", "o545b");
+  const base = {phone: "01054500002", nationalId: "29005450000022", deviceModel: "E2E"};
+  const forA2 = await unbindDoc({delegateUid: "e2e-545b", status: "approved", requestedDeviceId: "e2e-545b-A2",
+    reason: "طلب تغيير الجهاز من تسجيل الدخول"});
+  const reset = await unbindDoc({delegateUid: "e2e-545b", status: "approved", requestedDeviceId: "",
+    reason: "فك الربط من الإدارة", createdAt: 2});
+  const fromA2 = await callLogin({...base, deviceId: "e2e-545b-A2"});
+  assert.equal(fromA2.status, 200, JSON.stringify(fromA2.body));
+  assert.equal(await statusOf(forA2), "completed");
+  assert.equal(await statusOf(reset), "cancelled");
+  const fromC = await callLogin({...base, deviceId: "e2e-545b-C"});
+  assert.equal(fromC.body.error && fromC.body.error.reason, "device_mismatch");
+});
+
+test("TAS-545: B binds with a reset; B's own pending request closes, C's pending request stays", async () => {
+  await resetLoginIpWindow();
+  const uid = await seed520("e2e-545p", "01054500003", "29005450000033", "o545p");
+  const base = {phone: "01054500003", nationalId: "29005450000033", deviceModel: "E2E"};
+  await callLogin({...base, deviceId: "e2e-545p-B"});
+  await callLogin({...base, deviceId: "e2e-545p-C"});
+  const bFixed = admin.firestore().collection("device_unbind_requests").doc(loginUnbindRequestId(uid, "e2e-545p-B"));
+  const cFixed = admin.firestore().collection("device_unbind_requests").doc(loginUnbindRequestId(uid, "e2e-545p-C"));
+  assert.equal(await statusOf(bFixed), "pending");
+  const reset = await unbindDoc({delegateUid: "e2e-545p", status: "approved", requestedDeviceId: "",
+    reason: "فك الربط من الإدارة"});
+  const fromB = await callLogin({...base, deviceId: "e2e-545p-B"});
+  assert.equal(fromB.status, 200, JSON.stringify(fromB.body));
+  assert.equal(await statusOf(reset), "completed");
+  assert.equal(await statusOf(bFixed), "cancelled");
+  assert.equal(await statusOf(cFixed), "pending");
+});
+
+test("TAS-545 (c): a request rejected or completed between the query and the transaction is not cancelled", async () => {
+  await resetLoginIpWindow();
+  await seed520("e2e-545c", "01054500004", "29005450000044", "o545c");
+  const base = {phone: "01054500004", nationalId: "29005450000044", deviceModel: "E2E"};
+  const forA2 = await unbindDoc({delegateUid: "e2e-545c", status: "approved", requestedDeviceId: "e2e-545c-A2",
+    reason: "طلب تغيير الجهاز من تسجيل الدخول"});
+  const bPending = await unbindDoc({delegateUid: "e2e-545c", status: "pending", requestedDeviceId: "e2e-545c-B",
+    reason: "طلب تغيير الجهاز من تسجيل الدخول"});
+  const reset = await unbindDoc({delegateUid: "e2e-545c", status: "approved", requestedDeviceId: "",
+    reason: "فك الربط من الإدارة", createdAt: 2});
+  const fromB = await withAfterLookup("delegateUid", async () => {
+    await forA2.update({status: "completed"});
+    await bPending.update({status: "rejected"});
+  }, () => callLogin({...base, deviceId: "e2e-545c-B"}));
+  assert.equal(fromB.status, 200, JSON.stringify(fromB.body));
+  assert.equal(await statusOf(reset), "completed");
+  assert.equal(await statusOf(forA2), "completed");
+  assert.equal(await statusOf(bPending), "rejected");
+});
+
+test("TAS-545 (e): a reset cancelled after the query and before the transaction is not consumed", async () => {
+  await resetLoginIpWindow();
+  const uid = await seed520("e2e-545e", "01054500005", "29005450000055", "o545e");
+  const base = {phone: "01054500005", nationalId: "29005450000055", deviceModel: "E2E"};
+  const reset = await unbindDoc({delegateUid: "e2e-545e", status: "approved", requestedDeviceId: "",
+    reason: "فك الربط من الإدارة"});
+  const fromC = await withAfterLookup("delegateUid", () => reset.update({status: "cancelled"}),
+    () => callLogin({...base, deviceId: "e2e-545e-C"}));
+  assert.equal(fromC.body.error && fromC.body.error.reason, "device_mismatch");
+  assert.equal(await statusOf(reset), "cancelled");
+  assert.equal((await admin.firestore().collection("deviceBindings").doc(uid).get()).data().deviceId, "e2e-545e-A");
+});

@@ -9209,6 +9209,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get duCancel => 'إلغاء';
 
   @override
+  String get duRequestClosed => 'تم إغلاق هذا الطلب بالفعل ولا يحتاج إلى قرار.';
+
+  @override
+  String get duStatusCancelled => 'ملغي';
+
+  @override
   String get photoDeptGeneral => 'عام';
 
   @override

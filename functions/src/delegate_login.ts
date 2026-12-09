@@ -566,17 +566,19 @@ async function enforceDeviceBinding(input: {
       : null;
     const fixedSnap = await tx.get(fixedRequestRef);
     const fixedData = fixedSnap.exists ? fixedSnap.data() || {} : null;
-    // TAS-547: a pending request that is not the fixed doc (old random id or
-    // an old build's device id) is read again here before it is updated.
+    // TAS-547 / TAS-545: every request this transaction may write that is not
+    // the fixed doc (pending to update, approved to consume, superseded ones
+    // to cancel) is read again here first, so only the fresh copy is written.
     const requests = await resolveUnbindRequestsInTransaction({
       queried,
       fixed: fixedData ? unbindRequestRef(fixedSnap.id, fixedData) : null,
       fixedId: fixedRequestRef.id,
       deviceId: input.deviceId,
       legacyDeviceId: input.legacyDeviceId,
-      readRequest: async (id) => {
-        const requestSnap = await tx.get(db.collection(UNBIND_REQUESTS).doc(id));
-        return requestSnap.exists ? unbindRequestRef(requestSnap.id, requestSnap.data() || {}) : null;
+      readRequests: async (ids) => {
+        const snaps = await tx.getAll(...ids.map((id) => db.collection(UNBIND_REQUESTS).doc(id)));
+        return snaps.map((requestSnap) =>
+          requestSnap.exists ? unbindRequestRef(requestSnap.id, requestSnap.data() || {}) : null);
       },
     });
     const approved = requests.approved;
@@ -656,6 +658,22 @@ async function enforceDeviceBinding(input: {
         consumedAt: now,
         consumedDeviceId: decision.deviceId,
       });
+      // TAS-545: the bind closes every other approved request (an old one for
+      // another device, an admin reset) and this device's pending ones. All
+      // were read in this transaction and are still open, so a decision or a
+      // consume made meanwhile is never overwritten (the transaction retries).
+      // The status moves away from pending/approved without a decision, so
+      // onUnbindRequestDecided sends nothing to the delegate.
+      const superseded = new Set([...requests.supersededApprovedIds, ...requests.supersededPendingIds]);
+      superseded.delete(decision.consumeRequestId);
+      for (const id of superseded) {
+        tx.update(db.collection(UNBIND_REQUESTS).doc(id), {
+          status: "cancelled",
+          cancelledReason: "superseded_by_bind",
+          supersededBy: decision.consumeRequestId,
+          cancelledAt: now,
+        });
+      }
     }
     return decision;
   });
