@@ -11,6 +11,7 @@ import 'package:delegate_app/features/attendance/data/models/attendance_model.da
 import 'package:delegate_app/core/models/pagination_response.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_resolve.dart';
+import 'package:delegate_app/features/attendance/data/offline_rejections.dart';
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1026,7 +1027,9 @@ void main() {
       },
     );
 
-    test('TAS-787: a refusal reaches one caller only', () async {
+    test('TAS-787: a refusal is reported once, whoever started the run',
+        () async {
+      OfflineRejections.latest.value = null;
       await checkIn();
       online = true;
       final gate = Completer<void>();
@@ -1037,20 +1040,27 @@ void main() {
           reason: 'outside_branch',
         );
       };
+      final reports = <OfflineRejectionNotice?>[];
+      void listen() => reports.add(OfflineRejections.latest.value);
+      OfflineRejections.latest.addListener(listen);
+      addTearDown(() => OfflineRejections.latest.removeListener(listen));
       final a = offlineRepo.syncPendingAttendance(userId: 'u1');
       final b = offlineRepo.syncPendingAttendance(userId: 'u1');
       gate.complete();
-      final results = [await a, await b];
-      expect(
-        results.where((r) => r.isLeft()).single,
-        Left(
-          OfflineAttendanceRejected(
-            offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
-          ),
+      final expected = Left<Failure, void>(
+        OfflineAttendanceRejected(
+          offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
         ),
       );
-      expect(results.where((r) => r.isRight()).length, 1);
+      expect(await a, expected);
+      expect(await b, expected);
       expect(mockRemote.syncCallCount, 1);
+      expect(reports.length, 1);
+      expect(
+        OfflineRejections.take('u1'),
+        offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+      );
+      expect(OfflineRejections.take('u1'), isNull);
     });
 
     test(

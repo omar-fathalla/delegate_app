@@ -166,6 +166,7 @@ class _MainScreenState extends State<MainScreen> {
     final queue = di.sl<AttendanceOfflineQueue>();
     ConnectivityStatus.instance.start();
     _queueSender = OfflineQueueSender(
+      delegateId: uid,
       send: () =>
           di.sl<AttendanceRepository>().syncPendingAttendance(userId: uid),
       pendingCount: () => queue.pendingCount(uid),
@@ -210,7 +211,7 @@ class _MainScreenState extends State<MainScreen> {
       _loadAllDelegates();
       _watchPendingRequests();
       _keepShiftTracking();
-    _sendOfflineQueue();
+      _sendOfflineQueue();
     }
   }
 

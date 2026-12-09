@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
-import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart';
+import 'package:delegate_app/features/attendance/data/offline_rejections.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -14,10 +14,12 @@ import 'package:flutter/widgets.dart';
 ///
 /// [send] is `AttendanceRepository.syncPendingAttendance`, which runs one
 /// pass at a time per delegate, so this and the attendance tab never send
-/// the same item twice. A refusal comes back to one caller only; here it
-/// goes to [onRejected] so the delegate hears why on the home tab too.
+/// the same item twice. A refusal from any run (this one, the tab's, or an
+/// online check-in's) waits in [OfflineRejections]; this is the only place
+/// that shows it ([onRejected]) and clears it.
 class OfflineQueueSender with WidgetsBindingObserver {
   OfflineQueueSender({
+    required this.delegateId,
     required this.send,
     required this.pendingCount,
     required this.offline,
@@ -25,6 +27,7 @@ class OfflineQueueSender with WidgetsBindingObserver {
     this.retryDelays = const [Duration(seconds: 15), Duration(seconds: 60)],
   });
 
+  final String delegateId;
   final Future<Either<Failure, void>> Function() send;
   final int Function() pendingCount;
 
@@ -48,7 +51,15 @@ class OfflineQueueSender with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _wasOffline = offline.value;
     offline.addListener(_onConnectivity);
+    OfflineRejections.latest.addListener(_showRejection);
+    _showRejection();
     unawaited(trigger());
+  }
+
+  void _showRejection() {
+    if (_disposed) return;
+    final message = OfflineRejections.take(delegateId);
+    if (message != null) onRejected(message);
   }
 
   void _onConnectivity() {
@@ -81,10 +92,12 @@ class OfflineQueueSender with WidgetsBindingObserver {
       return;
     }
     if (_disposed) return;
-    result.fold((f) {
-      if (f is OfflineAttendanceRejected) onRejected(f.message);
-    }, (_) {});
-    if (pendingCount() > 0 && _retryIndex < retryDelays.length) {
+    // Two triggers can overlap (resume and network back): one timer only.
+    _retry?.cancel();
+    _retry = null;
+    if (result.isLeft() &&
+        pendingCount() > 0 &&
+        _retryIndex < retryDelays.length) {
       _retry = Timer(retryDelays[_retryIndex++], () => unawaited(trigger()));
     }
   }
@@ -96,6 +109,7 @@ class OfflineQueueSender with WidgetsBindingObserver {
     if (_attached) {
       WidgetsBinding.instance.removeObserver(this);
       offline.removeListener(_onConnectivity);
+      OfflineRejections.latest.removeListener(_showRejection);
     }
   }
 }

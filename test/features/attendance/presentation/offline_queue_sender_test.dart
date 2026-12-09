@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
-import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart';
+import 'package:delegate_app/features/attendance/data/offline_rejections.dart';
 import 'package:delegate_app/features/attendance/presentation/offline_queue_sender.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
@@ -18,6 +18,7 @@ void main() {
 
   OfflineQueueSender make({List<Duration> retry = const []}) =>
       sender = OfflineQueueSender(
+        delegateId: 'u1',
         send: () async {
           sends++;
           return answer();
@@ -29,6 +30,7 @@ void main() {
       );
 
   setUp(() {
+    OfflineRejections.latest.value = null;
     pending = 1;
     sends = 0;
     offline = ValueNotifier(false);
@@ -78,14 +80,44 @@ void main() {
     expect(sends, 1);
   });
 
-  test('refusal: the delegate is told why', () async {
-    answer = () {
-      pending = 0;
-      return const Left(OfflineAttendanceRejected('سبب الرفض'));
-    };
+  test('refusal from any run: told once, then cleared', () async {
     make().attach();
     await pumpEventQueue();
+    OfflineRejections.report('u1', 'سبب الرفض');
+    await pumpEventQueue();
     expect(told, ['سبب الرفض']);
+    expect(OfflineRejections.latest.value, isNull);
+  });
+
+  test('refusal waiting from before the shell opened: told on open', () async {
+    OfflineRejections.report('u1', 'قديم');
+    pending = 0;
+    make().attach();
+    expect(told, ['قديم']);
+  });
+
+  test("another delegate's refusal is not shown", () async {
+    make().attach();
+    OfflineRejections.report('u2', 'غيره');
+    await pumpEventQueue();
+    expect(told, isEmpty);
+    expect(OfflineRejections.latest.value?.userId, 'u2');
+  });
+
+  test('resume and network back together: still at most 2 retries', () {
+    fakeAsync((async) {
+      answer = () => const Left(NetworkFailure('retry'));
+      offline.value = true;
+      final s = make(
+        retry: const [Duration(seconds: 15), Duration(seconds: 60)],
+      )..attach();
+      offline.value = false;
+      s.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      async.flushMicrotasks();
+      final first = sends;
+      async.elapse(const Duration(minutes: 10));
+      expect(sends - first, lessThanOrEqualTo(2));
+    });
   });
 
   test('network failure: retried after the delays, then stops', () {
