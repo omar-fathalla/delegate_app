@@ -4,6 +4,7 @@ import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:bloc/bloc.dart';
+import 'package:dartz/dartz.dart' show Either, Left;
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
@@ -134,7 +135,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
               ),
             ),
           );
-          if (previousLoadedState != null) emit(previousLoadedState);
+          if (previousLoadedState != null) emit(_withSync(previousLoadedState));
           return;
         } else {
           final other = activeAttendance.branchName == null
@@ -154,7 +155,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
               ),
             ),
           );
-          if (previousLoadedState != null) emit(previousLoadedState);
+          if (previousLoadedState != null) emit(_withSync(previousLoadedState));
           return;
         }
       }
@@ -190,7 +191,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
             problem: failure is DelegateProblemFailure ? failure : null,
           ),
         );
-        if (previousLoadedState != null) emit(previousLoadedState);
+        if (previousLoadedState != null) emit(_withSync(previousLoadedState));
       },
       (attendance) {
         emit(AttendanceCheckedIn(attendance: attendance));
@@ -303,17 +304,21 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
       );
 
       failureOrResult.fold(
-        (failure) => emit(currentState.copyWith(isLoadingMore: false)),
+        // TAS-628: through _withSync, a sync may have ended meanwhile.
+        (failure) =>
+            emit(_withSync(currentState.copyWith(isLoadingMore: false))),
         (result) {
           final updatedHistory = List<Attendance>.from(currentState.history)
             ..addAll(result.items);
 
           emit(
-            currentState.copyWith(
-              history: updatedHistory,
-              lastDoc: result.lastDoc,
-              hasReachedMax: result.hasReachedMax,
-              isLoadingMore: false,
+            _withSync(
+              currentState.copyWith(
+                history: updatedHistory,
+                lastDoc: result.lastDoc,
+                hasReachedMax: result.hasReachedMax,
+                isLoadingMore: false,
+              ),
             ),
           );
         },
@@ -332,9 +337,13 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     _syncStatus = SyncStatus.inProgress;
     _emitSync(emit);
 
-    final result = await syncAttendance(
-      SyncAttendanceParams(userId: event.userId),
-    );
+    Either<Failure, void> result;
+    try {
+      result = await syncAttendance(SyncAttendanceParams(userId: event.userId));
+    } catch (e) {
+      // Never leave the spinner on for good (_syncsRunning) on a throw.
+      result = Left(ServerFailure(e.toString()));
+    }
 
     var rejected = false;
     final status = result.fold((failure) {
@@ -362,14 +371,13 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
 
     // Read the history again: after a sync that sent something (it shows
     // as sent now), when asked (pull to refresh, network back), and when a
-    // refused record left the queue. The cache is dropped only when the
-    // records changed, so a failed sync keeps showing the cached history.
+    // refused record left the queue. The cache is dropped only for the
+    // refused record; otherwise the cached history stays on screen while
+    // the new one loads (and if that load fails).
     final succeeded = status == SyncStatus.success;
     if (isClosed) return;
     if (succeeded || event.reloadHistory || rejected) {
-      if (rejected || (succeeded && event.reloadHistory)) {
-        _invalidateUserCache(event.userId);
-      }
+      if (rejected) _invalidateUserCache(event.userId);
       add(
         HistoryRequested(
           userId: event.userId,
@@ -406,7 +414,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     await checkOutResult.fold(
       (failure) async {
         emit(AttendanceError.fromFailure(failure));
-        if (previousLoadedState != null) emit(previousLoadedState);
+        if (previousLoadedState != null) emit(_withSync(previousLoadedState));
       },
       (attendance) async {
         // 2. If check-out is successful, proceed to check-in to the new branch.

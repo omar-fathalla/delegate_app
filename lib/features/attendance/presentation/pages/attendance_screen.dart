@@ -1763,10 +1763,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final textTheme = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context).languageCode;
 
+    // TAS-628: a running sync no longer hides history already loaded (the
+    // sync status now survives history reloads); the FAB stays disabled.
     if (state is AttendanceLoading ||
         state is AttendanceInitial ||
         (state is AttendanceHistoryLoaded &&
-            state.syncStatus == SyncStatus.inProgress)) {
+            state.syncStatus == SyncStatus.inProgress &&
+            state.history.isEmpty)) {
       return _buildShimmerSkeleton();
     } else if (state is AttendanceError) {
       return _buildLoadError(

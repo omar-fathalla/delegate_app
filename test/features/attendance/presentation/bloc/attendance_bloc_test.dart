@@ -663,6 +663,74 @@ void main() {
       expect(said(states), isEmpty);
     });
 
+    test('load more that ends after a sync keeps the sync result (no '
+        'stale inProgress)', () async {
+      final slowMore = Completer<Either<Failure, AttendancePaginationResult>>();
+      when(
+        () => mockGetHistoryPaginated(any()),
+      ).thenAnswer((_) => slowMore.future);
+      final sync = Completer<Either<Failure, void>>();
+      when(() => mockSyncAttendance(any())).thenAnswer((_) => sync.future);
+      bloc.emit(AttendanceHistoryLoaded(history: tHistory));
+      bloc.add(const SyncRequested(userId: 'u1'));
+      await settle();
+      bloc.add(
+        const LoadMoreHistoryRequested(userId: 'u1', organizationId: ''),
+      );
+      await settle();
+      sync.complete(const Left(ServerFailure('offline')));
+      await settle();
+      slowMore.complete(Right(page));
+      await settle();
+      final last = bloc.state as AttendanceHistoryLoaded;
+      expect(last.syncStatus, SyncStatus.failure);
+      expect(last.lastSync?.status, SyncStatus.failure);
+    });
+
+    test('a sync that throws does not leave the sync running', () async {
+      when(
+        () => mockGetHistoryPaginated(any()),
+      ).thenAnswer((_) async => Right(page));
+      var calls = 0;
+      when(() => mockSyncAttendance(any())).thenAnswer((_) async {
+        calls++;
+        if (calls == 1) throw StateError('prefs');
+        return const Right(null);
+      });
+      bloc.emit(AttendanceHistoryLoaded(history: tHistory));
+      bloc.add(const SyncRequested(userId: 'u1'));
+      await settle();
+      expect(
+        (bloc.state as AttendanceHistoryLoaded).syncStatus,
+        SyncStatus.failure,
+      );
+      bloc.add(pull);
+      await settle();
+      expect(
+        (bloc.state as AttendanceHistoryLoaded).syncStatus,
+        SyncStatus.success,
+      );
+    });
+
+    test('pull to refresh keeps the cached history on screen while it '
+        'reloads', () async {
+      when(
+        () => mockGetHistoryPaginated(any()),
+      ).thenAnswer((_) async => Right(page));
+      when(
+        () => mockSyncAttendance(any()),
+      ).thenAnswer((_) async => const Right(null));
+      bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
+      await settle();
+      final states = <AttendanceState>[];
+      final sub = bloc.stream.listen(states.add);
+      bloc.add(pull);
+      await settle();
+      await sub.cancel();
+      expect(states.whereType<AttendanceLoading>(), isEmpty);
+      expect(states.whereType<AttendanceError>(), isEmpty);
+    });
+
     blocTest<AttendanceBloc, AttendanceState>(
       '(f) viewOnly (no user): nothing synced, nothing said',
       build: () => bloc,
