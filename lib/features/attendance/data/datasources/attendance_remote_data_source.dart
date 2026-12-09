@@ -115,6 +115,18 @@ abstract class AttendanceRemoteDataSource {
     bool adoptTime = true,
   });
 
+  /// TAS-784: the open shift [attendanceId] is checked in on the server but
+  /// its `delegate_tracking` doc still holds another shift (a tracking write
+  /// failed after an offline check-in). Reads the log from the server and
+  /// moves the doc to it. Returns the server's check-in time when the doc
+  /// now holds this shift, null when nothing was or could be checked (log
+  /// not read, closed, past auto-close, no company, or the doc is newer or
+  /// checked out). Never throws.
+  Future<DateTime?> repairTrackingForOpenShift({
+    required String delegateId,
+    required String attendanceId,
+  });
+
   /// Fetches branch details by name (legacy; prefer [resolveBranch]).
   Future<Map<String, dynamic>?> getBranchByName(String branchName);
 
@@ -1364,77 +1376,178 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       final c = action.checkIn;
       String str(String key) => (c[key] ?? '').toString().trim();
       final organizationId = str('organizationId');
-      final companyId = str('companyId');
-      final branchRef = AttendanceBranchRef(
-        branchId: str('branchId').isEmpty ? null : str('branchId'),
-        branchOrganizationUID: str('branchOrganizationUID').isEmpty
-            ? organizationId
-            : str('branchOrganizationUID'),
-        branchName: str('branchName'),
-      );
-      final base = await _trackingSessionBase(
-        userId: action.delegateId,
-        companyId: companyId,
+      await _writeTrackingSession(
+        delegateId: action.delegateId,
+        checkInTime: checkInTime,
         organizationId: organizationId,
-        branchRef: branchRef,
+        companyId: str('companyId'),
+        branchRef: AttendanceBranchRef(
+          branchId: str('branchId').isEmpty ? null : str('branchId'),
+          branchOrganizationUID: str('branchOrganizationUID').isEmpty
+              ? organizationId
+              : str('branchOrganizationUID'),
+          branchName: str('branchName'),
+        ),
+        lat: action.lat,
+        lng: action.lng,
       );
-      final distance = Geolocator.distanceBetween(
-        action.lat,
-        action.lng,
-        base.branchLat,
-        base.branchLng,
-      );
-      final isInside = distance <= base.geofenceRadius + 50.0;
-      final ref = firestore.collection('delegate_tracking').doc(action.delegateId);
-      final wrote = await firestore.runTransaction<bool>((tx) async {
-        final snap = await tx.get(ref);
-        final docCheckIn = snap.data()?['checkInTime'];
-        if (docCheckIn is Timestamp) {
-          final diff = docCheckIn.toDate().difference(checkInTime);
-          // Already this shift, or a newer shift: leave it.
-          if (diff.abs() <= sameShiftTolerance || diff > Duration.zero) {
-            return false;
-          }
-        }
-        final fields = <String, dynamic>{
-          'delegateId': action.delegateId,
-          'delegateName': base.delegateName,
-          'delegatePhone': base.delegatePhone,
-          'companyId': companyId,
-          'companyUID': companyId,
-          'organizationId': organizationId,
-          'organizationUID': organizationId,
-          'branchId': base.branchId,
-          'branchName': branchRef.branchName.isNotEmpty
-              ? branchRef.branchName
-              : 'الفرع الميداني',
-          'branchLat': base.branchLat,
-          'branchLng': base.branchLng,
-          'geofenceRadius': base.geofenceRadius,
-          'currentStatus': isInside ? 'inside' : 'outside',
-          'currentDistanceMeters': distance,
-          'lastUpdated': FieldValue.serverTimestamp(),
-          'checkInTime': Timestamp.fromDate(checkInTime),
-          'isOnline': true,
-        };
-        if (snap.exists) {
-          // The last shift's grace timer must not run into this one.
-          tx.update(ref, {
-            ...fields,
-            'checkOutTime': FieldValue.delete(),
-            'firstExitedAt': FieldValue.delete(),
-          });
-        } else {
-          tx.set(ref, fields);
-        }
-        return true;
-      });
-      if (!wrote) return;
     } catch (e, st) {
       // Never fail the attendance sync because of tracking.
       debugPrint(
         'AttendanceTrackingSync: offline check-in not written to tracking: $e\n$st',
       );
+    }
+  }
+
+  /// TAS-773 / TAS-784: moves the `delegate_tracking` doc to the shift that
+  /// checked in at [checkInTime] (the server's time). Session fields only;
+  /// the supervisor's switch and the fake-GPS flag stay as they are. The
+  /// status and distance need the check-in place ([lat] / [lng]); without
+  /// it the first point writes them. A doc already on this shift or a newer
+  /// one is left alone; with [closedDocBlocks], so is a doc whose
+  /// `checkOutTime` is not before [checkInTime] (the shift was checked out).
+  Future<_TrackingSessionWrite> _writeTrackingSession({
+    required String delegateId,
+    required DateTime checkInTime,
+    required String organizationId,
+    required String companyId,
+    required AttendanceBranchRef branchRef,
+    double? lat,
+    double? lng,
+    bool closedDocBlocks = false,
+  }) async {
+    final base = await _trackingSessionBase(
+      userId: delegateId,
+      companyId: companyId,
+      organizationId: organizationId,
+      branchRef: branchRef,
+    );
+    final distance = lat == null || lng == null
+        ? null
+        : Geolocator.distanceBetween(lat, lng, base.branchLat, base.branchLng);
+    final ref = firestore.collection('delegate_tracking').doc(delegateId);
+    return firestore.runTransaction<_TrackingSessionWrite>((tx) async {
+      final snap = await tx.get(ref);
+      final docCheckIn = snap.data()?['checkInTime'];
+      if (docCheckIn is Timestamp) {
+        final diff = docCheckIn.toDate().difference(checkInTime);
+        if (diff.abs() <= sameShiftTolerance) {
+          return _TrackingSessionWrite.sameShift;
+        }
+        // A newer shift: leave it.
+        if (diff > Duration.zero) return _TrackingSessionWrite.skipped;
+      }
+      final docCheckOut = snap.data()?['checkOutTime'];
+      if (closedDocBlocks &&
+          docCheckOut is Timestamp &&
+          !docCheckOut.toDate().isBefore(checkInTime)) {
+        return _TrackingSessionWrite.skipped;
+      }
+      final fields = <String, dynamic>{
+        'delegateId': delegateId,
+        'delegateName': base.delegateName,
+        'delegatePhone': base.delegatePhone,
+        'companyId': companyId,
+        'companyUID': companyId,
+        'organizationId': organizationId,
+        'organizationUID': organizationId,
+        'branchId': base.branchId,
+        'branchName': branchRef.branchName.isNotEmpty
+            ? branchRef.branchName
+            : 'الفرع الميداني',
+        'branchLat': base.branchLat,
+        'branchLng': base.branchLng,
+        'geofenceRadius': base.geofenceRadius,
+        if (distance != null)
+          'currentStatus': distance <= base.geofenceRadius + 50.0
+              ? 'inside'
+              : 'outside',
+        'currentDistanceMeters': ?distance,
+        'lastUpdated': FieldValue.serverTimestamp(),
+        'checkInTime': Timestamp.fromDate(checkInTime),
+        'isOnline': true,
+      };
+      if (snap.exists) {
+        // The last shift's grace timer must not run into this one.
+        tx.update(ref, {
+          ...fields,
+          'checkOutTime': FieldValue.delete(),
+          'firstExitedAt': FieldValue.delete(),
+        });
+      } else {
+        tx.set(ref, fields);
+      }
+      return _TrackingSessionWrite.wrote;
+    });
+  }
+
+  @override
+  Future<DateTime?> repairTrackingForOpenShift({
+    required String delegateId,
+    required String attendanceId,
+  }) async {
+    try {
+      if (attendanceId.isEmpty) return null;
+      final snap = await firestore
+          .collection('attendance_logs')
+          .doc(attendanceId)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 10));
+      final log = snap.data();
+      if (log == null) return null;
+      // Closed on the server (check-out, auto close, HR): nothing to open.
+      if (log['checkOutTime'] != null ||
+          log['checkOutDocId'] != null ||
+          log['isAutoCheckOut'] == true ||
+          log['missingCheckOut'] == true) {
+        return null;
+      }
+      final stamp = log['timestamp'];
+      if (stamp is! Timestamp) return null;
+      final checkInTime = stamp.toDate();
+      if (DateTime.now().difference(checkInTime) >= kAttendanceAutoCloseAfter) {
+        return null;
+      }
+      // The usual case: the doc already holds this shift. One read, and no
+      // branch or profile reads.
+      final doc = await firestore
+          .collection('delegate_tracking')
+          .doc(delegateId)
+          .get()
+          .timeout(const Duration(seconds: 10));
+      final docCheckIn = doc.data()?['checkInTime'];
+      if (docCheckIn is Timestamp) {
+        final diff = docCheckIn.toDate().difference(checkInTime);
+        if (diff.abs() <= sameShiftTolerance) return checkInTime;
+        if (diff > Duration.zero) return null;
+      }
+      String str(String key) => (log[key] ?? '').toString().trim();
+      // The supervisor reads the doc by its company: never guess it.
+      final companyId = str('companyId').isNotEmpty
+          ? str('companyId')
+          : str('companyUID');
+      if (companyId.isEmpty) return null;
+      final organizationId = str('organizationId');
+      final written = await _writeTrackingSession(
+        delegateId: delegateId,
+        checkInTime: checkInTime,
+        organizationId: organizationId,
+        companyId: companyId,
+        branchRef: AttendanceBranchRef(
+          branchId: str('branchId').isEmpty ? null : str('branchId'),
+          branchOrganizationUID: str('branchOrganizationUID').isEmpty
+              ? organizationId
+              : str('branchOrganizationUID'),
+          branchName: str('branchName'),
+        ),
+        lat: checkInCoord(log, 'latitude'),
+        lng: checkInCoord(log, 'longitude'),
+        closedDocBlocks: true,
+      );
+      return written == _TrackingSessionWrite.skipped ? null : checkInTime;
+    } catch (e, st) {
+      debugPrint('AttendanceTrackingSync: open shift not repaired: $e\n$st');
+      return null;
     }
   }
 
@@ -2007,3 +2120,6 @@ double? checkInCoord(Map<String, dynamic> log, String key) {
   final v = location[key];
   return v is num ? v.toDouble() : null;
 }
+
+/// TAS-784: what [AttendanceRemoteDataSourceImpl._writeTrackingSession] did.
+enum _TrackingSessionWrite { wrote, sameShift, skipped }

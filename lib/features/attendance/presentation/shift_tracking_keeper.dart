@@ -105,8 +105,17 @@ class ShiftTrackingKeeper with WidgetsBindingObserver {
     this.tracking = const SharedKeptTracking(),
     this.locationAllowed = locationAllowedNoPrompt,
     this.liveTrackingEnabled = true,
+    this.repairTrackingDoc,
+    this.checkInQueued,
+    this.adoptCheckInTime = _adoptShared,
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now;
+
+  static void _adoptShared(String delegateId, DateTime checkInTime) =>
+      DelegateTrackingEngine.adoptSharedShiftCheckInTime(
+        delegateId: delegateId,
+        checkInTime: checkInTime,
+      );
 
   final String delegateId;
   final Future<Attendance?> Function() loadOpenShift;
@@ -114,6 +123,18 @@ class ShiftTrackingKeeper with WidgetsBindingObserver {
   final Future<bool> Function() locationAllowed;
   final bool liveTrackingEnabled;
   final DateTime Function() clock;
+
+  /// TAS-784: moves the `delegate_tracking` doc to the open shift when it
+  /// still holds another one; the server's check-in time when the doc now
+  /// holds this shift, else null. Null: no repair.
+  final Future<DateTime?> Function(Attendance open)? repairTrackingDoc;
+
+  /// TAS-784: an offline check-in of the delegate is still queued (its sync
+  /// writes the doc then).
+  final bool Function(String delegateId)? checkInQueued;
+
+  /// TAS-784: hands the running engine the server's check-in time.
+  final void Function(String delegateId, DateTime checkInTime) adoptCheckInTime;
 
   bool _checking = false;
   bool _disposed = false;
@@ -137,6 +158,30 @@ class ShiftTrackingKeeper with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(check());
+  }
+
+  /// TAS-784: a tracking write failed after an offline check-in, so the doc
+  /// may still hold the last shift (the supervisor sees «checked out», no
+  /// alert is sent). After the start / restart, so it never delays them.
+  /// The engine then takes the server's time, which a phone clock ahead of
+  /// it would never get from the doc.
+  Future<void> _repairTrackingDoc(
+    Attendance open, {
+    required int session,
+  }) async {
+    final repair = repairTrackingDoc;
+    if (repair == null || _disposed) return;
+    if (checkInQueued?.call(delegateId) ?? false) return;
+    final DateTime? serverCheckIn;
+    try {
+      serverCheckIn = await repair(open);
+    } catch (e) {
+      debugPrint('⚠️ [ShiftTrackingKeeper] Tracking doc not repaired: $e');
+      return;
+    }
+    if (serverCheckIn == null || _disposed) return;
+    if (tracking.session != session || !tracking.isTracking) return;
+    adoptCheckInTime(delegateId, serverCheckIn);
   }
 
   @visibleForTesting
@@ -173,6 +218,7 @@ class ShiftTrackingKeeper with WidgetsBindingObserver {
           shiftCheckInTime: checkIn,
         );
       }
+      await _repairTrackingDoc(open, session: tracking.session);
     } finally {
       _checking = false;
     }
