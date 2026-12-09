@@ -14,10 +14,12 @@ import * as functions from "firebase-functions/v1";
 import {
   changeMarkedForServer,
   clientAlreadyNotified,
+  delegatePenaltyEvent,
   delegatePenaltyNotification,
   disputeOpened,
   disputeOpenedNotification,
 } from "./penalty_delegate_notify_logic";
+import {CompanyCurrency, penaltyCurrency} from "./company_currency";
 import {toMillis} from "./respond_to_penalty_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -51,6 +53,12 @@ export interface NotifyOptions {
   eventMs: number;
   /** Wait before the old-client check (tests pass 0). */
   waitMs?: number;
+  /**
+   * TAS-767: the company's currency when the caller already read it
+   * (onPenaltyCreated reads it once for every notification). Missing = read
+   * here, only when something is written.
+   */
+  currency?: CompanyCurrency;
 }
 
 /**
@@ -65,7 +73,11 @@ export async function notifyPenaltyChange(
   opts: NotifyOptions,
 ): Promise<{delegate: boolean; deciders: number}> {
   const out = {delegate: false, deciders: 0};
-  const n = delegatePenaltyNotification(penaltyId, before, after);
+  const opening = disputeOpened(before, after);
+  // TAS-767: the currency word, read once, only when a notification is written.
+  const currency = opts.currency ??
+    (opening || delegatePenaltyEvent(before, after) ? await penaltyCurrency(db, after) : undefined);
+  const n = delegatePenaltyNotification(penaltyId, before, after, currency);
   if (n) {
     let skip = false;
     if (!changeMarkedForServer(after)) {
@@ -84,7 +96,7 @@ export async function notifyPenaltyChange(
     if (!skip) out.delegate = await createOnce(db, n.id, n.doc);
   }
 
-  if (disputeOpened(before, after)) {
+  if (opening) {
     const p = after || {};
     const org = String(p.organizationId || p.organizationUID || "").trim();
     const recipients = new Set<string>();
@@ -100,13 +112,13 @@ export async function notifyPenaltyChange(
       }
     }
     for (const uid of recipients) {
-      if (await createOnce(db, `penalty_${penaltyId}_disp_${uid}`, disputeOpenedNotification(penaltyId, p, uid))) {
+      if (await createOnce(db, `penalty_${penaltyId}_disp_${uid}`, disputeOpenedNotification(penaltyId, p, uid, currency))) {
         out.deciders++;
       }
     }
     // Super admins read the role broadcast (same channel the app used).
     if (await createOnce(db, `penalty_${penaltyId}_disp_super`,
-      disputeOpenedNotification(penaltyId, p, "super-admin"))) {
+      disputeOpenedNotification(penaltyId, p, "super-admin", currency))) {
       out.deciders++;
     }
   }

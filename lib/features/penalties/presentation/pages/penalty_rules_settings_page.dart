@@ -234,7 +234,7 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                               decoration: InputDecoration(
                                 labelText: 'قيمة الغرامة الأولى *',
-                                suffixText: 'ج.م',
+                                // TAS-767: shared rules, no currency word.
                                 prefixIcon: const Icon(Icons.attach_money_rounded),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                               ),
@@ -258,7 +258,6 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                               decoration: InputDecoration(
                                 labelText: 'قيمة التكرار (اختياري)',
-                                suffixText: 'ج.م',
                                 prefixIcon: const Icon(Icons.repeat_rounded),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                               ),
@@ -937,7 +936,8 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                         Icon(Icons.payments_rounded, size: 14, color: colorScheme.primary),
                         const SizedBox(width: 4),
                         Text(
-                          '${rule.defaultFine.toStringAsFixed(0)} ج.م',
+                          // TAS-767: shared by every company, no currency word.
+                          rule.defaultFine.toStringAsFixed(0),
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
@@ -965,7 +965,7 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                           Icon(Icons.replay_rounded, size: 14, color: colorScheme.secondary),
                           const SizedBox(width: 4),
                           Text(
-                            '${rule.repeatedFine!.toStringAsFixed(0)} ج.م',
+                            rule.repeatedFine!.toStringAsFixed(0),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.bold,

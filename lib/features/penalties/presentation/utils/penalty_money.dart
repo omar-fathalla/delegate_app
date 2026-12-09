@@ -25,3 +25,15 @@ String penaltyTotalLabel(
         Money.formatEgp(sums[c]!, currency: c.label(l10n)),
   ].join(' · ');
 }
+
+/// TAS-767: a penalty amount with the currency of one known company
+/// (`1,250.00 د.إ`), or the number alone (`1,250.00`) when the screen is not
+/// about one company (the shared rules catalog seen by a super admin). The
+/// rules are the same numbers in every company: never a fixed «ج.م».
+String ruleAmountLabel(
+  double amount,
+  AppLocalizations l10n, {
+  PayrollCurrency? currency,
+}) => currency == null
+    ? Money.amount((amount * 100).round())
+    : Money.formatEgp(amount, currency: currency.label(l10n));

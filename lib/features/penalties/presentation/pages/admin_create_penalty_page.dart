@@ -16,6 +16,7 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.d
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_evidence_viewer.dart';
+import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 class AdminCreatePenaltyPage extends StatefulWidget {
@@ -59,6 +60,15 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
   String? _selectedCompanyId;
   String? _selectedCompanyName;
+
+  /// TAS-767: the selected company's currency (AED / EGP), shown next to
+  /// the fine and written on a new penalty.
+  final _currencies = CompanyCurrencyCache();
+
+  void _onCurrencies() {
+    if (mounted) setState(() {});
+  }
+
   ViolationCategory _selectedCategory = ViolationCategory.protocolBreach;
 
   List<StandardViolation> _availableViolations = List.from(officialViolationsSchedule);
@@ -116,6 +126,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   @override
   void initState() {
     super.initState();
+    _currencies.addListener(_onCurrencies);
     if (widget.penaltyToEdit != null) {
       final p = widget.penaltyToEdit!;
       _selectedCompanyId = p.companyId.isNotEmpty ? p.companyId : null;
@@ -750,7 +761,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     );
   }
 
-  void _submitForm() {
+  Future<void> _submitForm() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCompanyId == null || _selectedCompanyId!.isEmpty) {
       showTashilSnackBar(context, AppLocalizations.of(context)!.penSelectCompanyError);
@@ -814,6 +825,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
             ),
           );
     } else {
+      // TAS-767: the selected company's currency, read before the write
+      // (EGP when it has no config or cannot be read).
+      final companyId = _selectedCompanyId!;
+      final currency = (await _currencies.resolve(companyId)).code;
+      if (!mounted || companyId != _selectedCompanyId) return;
       final penalty = PenaltyEntity(
         penaltyId: '',
         companyId: _selectedCompanyId!,
@@ -830,7 +846,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         category: _selectedCategory,
         incidentDescription: _descriptionController.text.trim(),
         fineAmount: fineAmount,
-        currency: 'EGP',
+        currency: currency,
         status: PenaltyStatus.pendingBranchesMarketing,
         evidenceFiles: const [],
         targetDelegateId: _selectedDelegateId,
@@ -852,6 +868,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
   @override
   void dispose() {
+    _currencies.removeListener(_onCurrencies);
+    _currencies.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
     _fineAmountController.dispose();
@@ -862,6 +880,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    // TAS-767: read the selected company's currency once (safe in build).
+    _currencies.ensure([_selectedCompanyId ?? '']);
 
     return Scaffold(
       appBar: AppBar(
@@ -1419,7 +1439,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     decoration: InputDecoration(
                       hintText: '0.00',
                       prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      suffixText: AppLocalizations.of(context)!.penEgpBySchedule,
+                      suffixText: AppLocalizations.of(context)!.penCurrencyBySchedule(
+                        _currencies
+                            .of(_selectedCompanyId ?? '')
+                            .label(AppLocalizations.of(context)!),
+                      ),
                       filled: true,
                       fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
                       contentPadding: const EdgeInsets.symmetric(

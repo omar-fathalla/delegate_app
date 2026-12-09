@@ -7398,7 +7398,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get penFineAmount => 'Penalty amount';
 
   @override
-  String get penEgpBySchedule => 'EGP (set by the schedule)';
+  String penCurrencyBySchedule(String currency) {
+    return '$currency (set by the schedule)';
+  }
 
   @override
   String get penChooseViolationForAmount =>
@@ -7578,8 +7580,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get penSupAmountPositive => 'Enter an amount greater than zero';
 
   @override
-  String penSupAmountMax(String max) {
-    return 'Maximum amount is $max EGP';
+  String penSupAmountMax(String max, String currency) {
+    return 'Maximum amount is $max $currency';
   }
 
   @override

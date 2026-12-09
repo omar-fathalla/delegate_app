@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
+import {readCompanyCurrency} from "./company_currency";
 import {personName} from "./supervisor_cards_logic";
 import {
   buildPenaltyDoc,
@@ -72,7 +73,11 @@ export const createSupervisorPenalty = functions
       throw new functions.https.HttpsError("not-found", "المندوب مش موجود في شركتك.",
         {reason: "target_not_in_company"});
     }
-    const companySnap = await companyRef.get();
+    const [companySnap, currency] = await Promise.all([
+      companyRef.get(),
+      // TAS-767: the company's currency (AED or EGP), read once.
+      readCompanyCurrency(db, scope.companyUID),
+    ]);
     const company = companySnap.data() || {};
 
     const doc = buildPenaltyDoc({
@@ -84,6 +89,7 @@ export const createSupervisorPenalty = functions
       supervisorName: personName(supervisor.data),
       supervisorPhone: String(supervisor.data.phoneNumber || supervisor.data.phone || ""),
       targetName: personName(target),
+      currency,
     });
     const ref = request.requestId ?
       db.collection("penalties").doc(penaltyDocIdFor(request.requestId)) :

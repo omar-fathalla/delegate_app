@@ -25,6 +25,8 @@
  * notification for this penalty and delegate was written around the change
  * (the caller checks after a short wait).
  */
+import {CompanyCurrency, companyCurrencyFromCode, currencyShortLabelAr} from "./company_currency";
+
 type Doc = Record<string, unknown> | null | undefined;
 
 export type DelegatePenaltyEvent =
@@ -88,34 +90,45 @@ function fineText(p: Record<string, unknown>): string {
   return Number.isInteger(fine) ? String(fine) : fine.toFixed(2);
 }
 
+/**
+ * The short currency word after the amount: «ج» (EGP) / «د.إ» (AED).
+ * TAS-767: [currency] is the company's (company_payroll_configs, read by the
+ * trigger); missing = the penalty's own `currency`, else EGP.
+ */
+function curText(p: Record<string, unknown>, currency?: CompanyCurrency): string {
+  return currencyShortLabelAr(currency ?? companyCurrencyFromCode(p.currency));
+}
+
 /** USER-SCENARIOS/01-delegate-messages.md 8.1 and 8.4. */
 export function delegatePenaltyMessage(
   event: DelegatePenaltyEvent,
   p: Record<string, unknown>,
+  currency?: CompanyCurrency,
 ): {title: string; body: string} {
   const title = str(p.title) || "جزاء";
   const fine = fineText(p);
+  const cur = curText(p, currency);
   switch (event) {
   case "issued": {
     const by = str(p.createdByName) || "الإدارة";
     return {
       title: "عليك جزاء جديد",
-      body: `${title}، ${fine} ج، من ${by}. لو شايف إنه غلط تقدر تعترض خلال ${DISPUTE_WINDOW_DAYS} أيام.`,
+      body: `${title}، ${fine} ${cur}، من ${by}. لو شايف إنه غلط تقدر تعترض خلال ${DISPUTE_WINDOW_DAYS} أيام.`,
     };
   }
   case "dispute_accepted":
-    return {title: "اعتراضك اتقبل والجزاء اتلغى", body: `${title}، ${fine} ج: مش هيتخصم.`};
+    return {title: "اعتراضك اتقبل والجزاء اتلغى", body: `${title}، ${fine} ${cur}: مش هيتخصم.`};
   case "dispute_rejected": {
     const reason = str(p.disputeResolutionReason);
     return {
       title: "اعتراضك اترفض",
-      body: `${title}، ${fine} ج: هيتخصم من مرتب الشهر ده.${reason ? ` السبب: ${reason}` : ""}`,
+      body: `${title}، ${fine} ${cur}: هيتخصم من مرتب الشهر ده.${reason ? ` السبب: ${reason}` : ""}`,
     };
   }
   case "cancelled":
-    return {title: "الجزاء اتلغى", body: `${title}، ${fine} ج: مش هيتخصم.`};
+    return {title: "الجزاء اتلغى", body: `${title}، ${fine} ${cur}: مش هيتخصم.`};
   case "deducted":
-    return {title: "الجزاء اتخصم", body: `${title}، ${fine} ج اتخصموا من مرتبك.`};
+    return {title: "الجزاء اتخصم", body: `${title}، ${fine} ${cur} اتخصموا من مرتبك.`};
   }
 }
 
@@ -131,14 +144,15 @@ function tenant(p: Record<string, unknown>): Record<string, string> {
 }
 
 /** The delegate's notification for this change, or null. createdAt added by the caller. */
-export function delegatePenaltyNotification(penaltyId: string, before: Doc, after: Doc):
+export function delegatePenaltyNotification(penaltyId: string, before: Doc, after: Doc,
+  currency?: CompanyCurrency):
   {id: string; event: DelegatePenaltyEvent; delegateUid: string; doc: Record<string, unknown>} | null {
   const event = delegatePenaltyEvent(before, after);
   if (!event) return null;
   const a = after || {};
   const delegateUid = str(a.targetDelegateId);
   if (!delegateUid) return null;
-  const {title, body} = delegatePenaltyMessage(event, a);
+  const {title, body} = delegatePenaltyMessage(event, a, currency);
   return {
     id: delegateNotificationId(penaltyId, event),
     event,
@@ -168,14 +182,14 @@ export function delegatePenaltyNotification(penaltyId: string, before: Doc, afte
 
 /** Notification fields for the deciders when a dispute opens. */
 export function disputeOpenedNotification(penaltyId: string, p: Record<string, unknown>,
-  delegateUid: string): Record<string, unknown> {
+  delegateUid: string, currency?: CompanyCurrency): Record<string, unknown> {
   const who = str(p.targetDelegateName) || "مندوب";
   const reason = str(p.disputeReason);
   return {
     ...tenant(p),
     delegateUid,
     title: "اعتراض على جزاء",
-    body: `${who} اعترض على جزاء (${str(p.title)}، ${fineText(p)} ج).${reason ? ` السبب: ${reason}` : ""} محتاج قرار.`,
+    body: `${who} اعترض على جزاء (${str(p.title)}، ${fineText(p)} ${curText(p, currency)}).${reason ? ` السبب: ${reason}` : ""} محتاج قرار.`,
     type: "penalty",
     penaltyEvent: "dispute_opened",
     penaltyId,
