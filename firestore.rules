@@ -3680,6 +3680,18 @@ service cloud.firestore {
             'coveredDelegateUids', 'items', 'periodCode', 'requestType', 'applyState',
             'paymentError', 'needsReview', 'paymentMethod', 'status', 'quotedAt'
           ]))
+          // TAS-722: not_required is the server's mark (update_national_id /
+          // doc_reupload, Admin SDK). No client, super admin included, turns
+          // a request into not_required; one that already is keeps it.
+          && (incoming.get('paymentStatus', '') != 'not_required'
+            || before.get('paymentStatus', '') == 'not_required')
+          // TAS-722 (Grok review 2 point 1): the type is fixed at create (a
+          // missing one is new_delegate), else a new_delegate turned into
+          // delete_delegate in the approving write skips the payment check.
+          // Here, not in allow update: the staff branch only (the self upload
+          // allow-list never touches requestType), so the 8-entry self
+          // re-upload keeps its expression budget.
+          && incoming.get('requestType', 'new_delegate') == before.get('requestType', 'new_delegate')
           && waivedWriteOk()
           && newDelegateApprovalPaymentOk();
       }
@@ -3704,6 +3716,11 @@ service cloud.firestore {
           // are what the old 1.14 app writes; approving them still needs paid/waived).
           && d.get('paymentMethod', '') in ['', 'paymob', 'company_deduction', 'free_chain',
             'free_promotion', 'branch_receipt', 'instapay', 'insta_pay']
+          // TAS-722: after the free period a new_delegate / renewal names its
+          // payment method; a method-less one would pass approval as legacy.
+          && (!freePromotionEnded()
+            || d.get('paymentMethod', '') != ''
+            || !(d.get('requestType', 'new_delegate') in ['new_delegate', 'renewal']))
           && d.get('amountPaid', 0) == 0
           && (!d.keys().hasAll(['coveredDelegateUids'])
             || (d.coveredDelegateUids is list
@@ -3726,14 +3743,18 @@ service cloud.firestore {
       }
 
       // Staff may not approve a Paymob new_delegate or renewal whose
-      // subscription is unpaid (F14). paid / waived / not_required are settled.
+      // subscription is unpaid (F14). paid / waived are settled.
       // Legacy docs (no paymentMethod) stay approvable.
+      // TAS-722: not_required is not: the server writes it only on
+      // update_national_id / doc_reupload, never on new_delegate / renewal.
       // TAS-711: «يخصم من الشركة» (company_deduction) too: only the
       // approveCompanyDeductionRequest callable (Admin SDK) marks it paid.
       function newDelegateApprovalPaymentOk() {
         let incoming = request.resource.data;
         let before = resource == null ? {} : resource.data;
-        let ty = incoming.get('requestType', before.get('requestType', ''));
+        // TAS-722 (Grok review 2 point 1): the stored type, default new_delegate
+        // (as requestApprovalOrgCheckOk and the server), never the incoming one.
+        let ty = before.get('requestType', 'new_delegate');
         let st = incoming.get('status', '');
         let method = incoming.get('paymentMethod', before.get('paymentMethod', ''));
         let pay = incoming.get('paymentStatus', before.get('paymentStatus', ''));
@@ -3743,8 +3764,7 @@ service cloud.firestore {
           || (ty != 'new_delegate' && ty != 'renewal')
           || method == ''
           || pay == 'paid'
-          || pay == 'waived'
-          || pay == 'not_required';
+          || pay == 'waived';
       }
 
       // TAS-254: new delegates are registered under the base (free) chain from
@@ -3933,6 +3953,7 @@ service cloud.firestore {
           // TAS-700: no request can be turned into an add_organization one.
           && (request.resource.data.get('requestType', '') != 'add_organization'
             || resource.data.get('requestType', '') == 'add_organization')
+
           && orgCompanyCheckKeysLocked()
           && requestApprovalOrgCheckOk())
         ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])

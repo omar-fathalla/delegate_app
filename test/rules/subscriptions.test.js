@@ -682,4 +682,136 @@ describe("delegate_requests: payment is server-only", () => {
     await assertSucceeds(as("sup").doc("delegate_requests/ps-paymob-none").set({...base, paymentMethod: "paymob"}));
   });
 
+  test("TAS-722: nobody turns a request into not_required, and not_required never approves a new_delegate/renewal", async () => {
+    // orgCompanyCheck is a server mark: only the seeded docs below carry it.
+    const base = {status: "pending", supervisorUid: "sup", createdBy: "sup",
+      companyUID: "c1", organizationUID: "o1", paymentStatus: "pending"};
+    const seeded = {...base, orgCompanyCheck: "ok"};
+    // Create with not_required: refused for every role (the server writes it with the Admin SDK).
+    for (const u of ["sup", "hr1", "admin1", "oa1", "sa"]) {
+      for (const ty of ["new_delegate", "renewal"]) {
+        await assertFails(as(u).doc(`delegate_requests/nr-${u}-${ty}`).set({...base, requestType: ty,
+          paymentMethod: "paymob", paymentStatus: "not_required", coveredDelegateUids: ["a"]}));
+      }
+    }
+    // Legitimate creates still pass: pending, waived (free period), and the app's delete_delegate.
+    await assertSucceeds(as("sup").doc("delegate_requests/ok-pending").set({...base, requestType: "new_delegate",
+      paymentMethod: "paymob"}));
+    await assertSucceeds(as("hr1").doc("delegate_requests/ok-waived").set({...base, requestType: "new_delegate",
+      supervisorUid: "hr1", createdBy: "hr1", paymentMethod: "free_promotion", paymentStatus: "waived", fee: 0}));
+    await assertSucceeds(as("sup").doc("delegate_requests/ok-delete").set({requestType: "delete_delegate",
+      status: "pending", supervisorUid: "sup", createdBy: "sup", companyUID: "c1", organizationUID: "o1",
+      paymentMethod: "free_promotion", fee: 0}));
+
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (const m of ["paymob", "company_deduction"]) {
+        for (const ty of ["new_delegate", "renewal"]) {
+          await db.doc(`delegate_requests/up-${m}-${ty}`).set({...seeded, requestType: ty, paymentMethod: m,
+            coveredDelegateUids: ["a"]});
+          // A forged one already on not_required (written before this fix).
+          await db.doc(`delegate_requests/forged-${m}-${ty}`).set({...seeded, requestType: ty, paymentMethod: m,
+            paymentStatus: "not_required", coveredDelegateUids: ["a"]});
+        }
+      }
+      // An old add_organization request from a pre-TAS-700 app.
+      await db.doc("delegate_requests/old-addorg-1").set({...seeded, requestType: "add_organization",
+        paymentMethod: "free_promotion", paymentStatus: "not_required", existingDelegateUid: "d1"});
+      await db.doc("delegate_requests/old-addorg-2").set({...seeded, requestType: "add_organization",
+        paymentMethod: "free_promotion", paymentStatus: "not_required", existingDelegateUid: "d1"});
+    });
+    for (const m of ["paymob", "company_deduction"]) {
+      for (const ty of ["new_delegate", "renewal"]) {
+        for (const u of ["sa", "tech"]) {
+          // pending -> not_required, alone or with approval in one write.
+          await assertFails(as(u).doc(`delegate_requests/up-${m}-${ty}`).update({paymentStatus: "not_required"}));
+          await assertFails(as(u).doc(`delegate_requests/up-${m}-${ty}`).update({
+            paymentStatus: "not_required", status: "approved", reviewedBy: u}));
+          // A forged not_required is not settled.
+          await assertFails(as(u).doc(`delegate_requests/forged-${m}-${ty}`).update({status: "approved", reviewedBy: u}));
+        }
+        await assertFails(as("sup").doc(`delegate_requests/up-${m}-${ty}`).update({paymentStatus: "not_required"}));
+        await assertFails(as("admin1").doc(`delegate_requests/up-${m}-${ty}`).update({paymentStatus: "not_required"}));
+      }
+    }
+    // Grok review 2 point 1: no type swap in the approving write, and a doc with no
+    // requestType is a new_delegate for the payment check.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const {requestType, ...noType} = {...seeded, requestType: "x", paymentMethod: "paymob"};
+      await ctx.firestore().doc("delegate_requests/no-type").set(noType);
+    });
+    for (const m of ["paymob", "company_deduction"]) {
+      for (const ty of ["new_delegate", "renewal"]) {
+        for (const to of ["delete_delegate", "renewal", "new_delegate", "company_join_chain"]) {
+          if (to === ty) continue;
+          await assertFails(as("sa").doc(`delegate_requests/up-${m}-${ty}`).update({
+            requestType: to, status: "approved", reviewedBy: "SA"}));
+          await assertFails(as("sa").doc(`delegate_requests/up-${m}-${ty}`).update({requestType: to}));
+        }
+      }
+    }
+    for (const u of ["sa", "tech"]) {
+      await assertFails(as(u).doc("delegate_requests/no-type").update({status: "approved", reviewedBy: u}));
+      await assertFails(as(u).doc("delegate_requests/no-type").update({
+        requestType: "delete_delegate", status: "approved", reviewedBy: u}));
+    }
+    // Writing the same type (or new_delegate on a type-less doc) is not a change.
+    await assertSucceeds(as("sa").doc("delegate_requests/no-type").update({requestType: "new_delegate", reviewedBy: "SA"}));
+    // The forged one can still be rejected.
+    await assertSucceeds(as("sa").doc("delegate_requests/forged-paymob-renewal").update({
+      status: "rejected", reviewedBy: "SA", rejectionReason: "r"}));
+    // Old add_organization with not_required: super admin still rejects it; the not_required mark
+    // does not block approval of a non new_delegate/renewal type in the payment check.
+    await assertSucceeds(as("sa").doc("delegate_requests/old-addorg-1").update({
+      status: "rejected", reviewedBy: "SA", rejectionReason: "r"}));
+    await assertSucceeds(as("sa").doc("delegate_requests/old-addorg-2").update({reviewedBy: "SA"}));
+  });
+
+});
+
+// TAS-722: after the free period (2027-01-01 Cairo) a new_delegate / renewal must name its
+// payment method; a method-less one would pass approval as legacy. Same rules with the
+// promo end moved into the past.
+describe("delegate_requests after the free period (TAS-722)", () => {
+  let env;
+  const SRC = readFileSync(resolve(__dirname, "../../firestore.rules"), "utf8");
+  const PROMO = "timestamp.date(2026, 12, 31)";
+  before(async () => {
+    if (SRC.split(PROMO).length !== 2) throw new Error("freePromotionEnded() date not found once");
+    env = await initializeTestEnvironment({
+      projectId: "demo-tashil-subs-rules",
+      firestore: {rules: SRC.replace(PROMO, "timestamp.date(2020, 1, 1)")},
+    });
+  });
+  after(async () => env.cleanup());
+  beforeEach(async () => {
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc("users/sup").set({role: "supervisor", organizationUID: "o1", companyUID: "c1"});
+      await db.doc("organizations/o1").set({name: "o1"});
+      await db.doc("organizations/o1/companies/c1").set({companyUID: "c1"});
+    });
+  });
+  const as = (uid) => env.authenticatedContext(uid).firestore();
+  const base = {status: "pending", supervisorUid: "sup", createdBy: "sup",
+    companyUID: "c1", organizationUID: "o1", paymentStatus: "pending"};
+
+  test("a new_delegate / renewal without paymentMethod is refused; with one it passes", async () => {
+    await assertFails(as("sup").doc("delegate_requests/a1").set({...base, requestType: "new_delegate"}));
+    await assertFails(as("sup").doc("delegate_requests/a2").set({...base}));
+    await assertFails(as("sup").doc("delegate_requests/a3").set({...base, requestType: "renewal",
+      coveredDelegateUids: ["a"]}));
+    await assertSucceeds(as("sup").doc("delegate_requests/a4").set({...base, requestType: "new_delegate",
+      paymentMethod: "paymob"}));
+    await assertSucceeds(as("sup").doc("delegate_requests/a5").set({...base, requestType: "renewal",
+      paymentMethod: "company_deduction", coveredDelegateUids: ["a"]}));
+    // waived is refused after the free period (waivedWriteOk), unchanged.
+    await assertFails(as("sup").doc("delegate_requests/a6").set({...base, requestType: "new_delegate",
+      paymentMethod: "free_promotion", paymentStatus: "waived"}));
+    // delete_delegate is not a payment request.
+    await assertSucceeds(as("sup").doc("delegate_requests/a7").set({requestType: "delete_delegate",
+      status: "pending", supervisorUid: "sup", createdBy: "sup", companyUID: "c1", organizationUID: "o1",
+      paymentMethod: "free_promotion", fee: 0}));
+  });
 });

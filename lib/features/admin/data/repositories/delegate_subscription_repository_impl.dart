@@ -2036,8 +2036,10 @@ String? techApprovalPrecheck({
   final pay = (request['paymentStatus'] ?? '').toString().trim();
   // Same allowlist as checkRequestState on the server (TAS-727): any payment
   // method must be settled first. free_chain waits for verifyFreeChainRequest.
-  if (type != 'add_organization' && method.isNotEmpty &&
-      !const ['paid', 'waived', 'not_required'].contains(pay)) {
+  // TAS-722: not_required is the server's mark on other request types only,
+  // so a new_delegate needs paid / waived (same condition as checkRequestState).
+  if (type == 'new_delegate' && method.isNotEmpty &&
+      !const ['paid', 'waived'].contains(pay)) {
     if (method == 'free_chain') {
       return 'السيرفر لسه ما أكّدش إن الشركة في سلسلة مجانية بس. استنى شوية وجرّب تاني.';
     }
