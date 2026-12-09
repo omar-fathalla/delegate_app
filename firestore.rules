@@ -3685,6 +3685,13 @@ service cloud.firestore {
           // a request into not_required; one that already is keeps it.
           && (incoming.get('paymentStatus', '') != 'not_required'
             || before.get('paymentStatus', '') == 'not_required')
+          // TAS-722 (Grok review 2 point 1): the type is fixed at create (a
+          // missing one is new_delegate), else a new_delegate turned into
+          // delete_delegate in the approving write skips the payment check.
+          // Here, not in allow update: the staff branch only (the self upload
+          // allow-list never touches requestType), so the 8-entry self
+          // re-upload keeps its expression budget.
+          && incoming.get('requestType', 'new_delegate') == before.get('requestType', 'new_delegate')
           && waivedWriteOk()
           && newDelegateApprovalPaymentOk();
       }
@@ -3745,7 +3752,9 @@ service cloud.firestore {
       function newDelegateApprovalPaymentOk() {
         let incoming = request.resource.data;
         let before = resource == null ? {} : resource.data;
-        let ty = incoming.get('requestType', before.get('requestType', ''));
+        // TAS-722 (Grok review 2 point 1): the stored type, default new_delegate
+        // (as requestApprovalOrgCheckOk and the server), never the incoming one.
+        let ty = before.get('requestType', 'new_delegate');
         let st = incoming.get('status', '');
         let method = incoming.get('paymentMethod', before.get('paymentMethod', ''));
         let pay = incoming.get('paymentStatus', before.get('paymentStatus', ''));
@@ -3944,6 +3953,7 @@ service cloud.firestore {
           // TAS-700: no request can be turned into an add_organization one.
           && (request.resource.data.get('requestType', '') != 'add_organization'
             || resource.data.get('requestType', '') == 'add_organization')
+
           && orgCompanyCheckKeysLocked()
           && requestApprovalOrgCheckOk())
         ? ((!changedKeys().hasAny(['organizationUIDs', 'organizationUID', 'organizationId', 'companyUID', 'companyId'])

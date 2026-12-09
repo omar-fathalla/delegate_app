@@ -448,6 +448,14 @@ void main() {
               request: {...ok, 'paymentMethod': m, 'paymentStatus': 'waived'}, requestId: 'r1', existing: [null]),
           isNull);
     }
+    // Same condition as checkRequestState: only a new_delegate is payment-checked here.
+    expect(
+        techApprovalPrecheck(
+            request: {...ok, 'requestType': 'update_national_id', 'paymentMethod': 'not_required',
+              'paymentStatus': 'not_required'},
+            requestId: 'r1',
+            existing: [null]),
+        isNull);
     expect(
         techApprovalPrecheck(
             request: {...ok, 'requestType': 'add_organization', 'existingDelegateUid': 'd9',

@@ -734,6 +734,29 @@ describe("delegate_requests: payment is server-only", () => {
         await assertFails(as("admin1").doc(`delegate_requests/up-${m}-${ty}`).update({paymentStatus: "not_required"}));
       }
     }
+    // Grok review 2 point 1: no type swap in the approving write, and a doc with no
+    // requestType is a new_delegate for the payment check.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const {requestType, ...noType} = {...seeded, requestType: "x", paymentMethod: "paymob"};
+      await ctx.firestore().doc("delegate_requests/no-type").set(noType);
+    });
+    for (const m of ["paymob", "company_deduction"]) {
+      for (const ty of ["new_delegate", "renewal"]) {
+        for (const to of ["delete_delegate", "renewal", "new_delegate", "company_join_chain"]) {
+          if (to === ty) continue;
+          await assertFails(as("sa").doc(`delegate_requests/up-${m}-${ty}`).update({
+            requestType: to, status: "approved", reviewedBy: "SA"}));
+          await assertFails(as("sa").doc(`delegate_requests/up-${m}-${ty}`).update({requestType: to}));
+        }
+      }
+    }
+    for (const u of ["sa", "tech"]) {
+      await assertFails(as(u).doc("delegate_requests/no-type").update({status: "approved", reviewedBy: u}));
+      await assertFails(as(u).doc("delegate_requests/no-type").update({
+        requestType: "delete_delegate", status: "approved", reviewedBy: u}));
+    }
+    // Writing the same type (or new_delegate on a type-less doc) is not a change.
+    await assertSucceeds(as("sa").doc("delegate_requests/no-type").update({requestType: "new_delegate", reviewedBy: "SA"}));
     // The forged one can still be rejected.
     await assertSucceeds(as("sa").doc("delegate_requests/forged-paymob-renewal").update({
       status: "rejected", reviewedBy: "SA", rejectionReason: "r"}));
