@@ -57,14 +57,18 @@ void main() {
       db.collection('delegate_tracking').doc('del_1');
 
   // About 1.1 km from branch A: the delegate stands in branch C.
-  Future<void> point({DateTime? shift, bool mocked = false}) =>
-      service.updateLocationAndCheckGeofence(
-        delegateId: 'del_1',
-        currentLat: 30.01,
-        currentLng: 31.0,
-        isMocked: mocked,
-        shiftCheckInTime: shift,
-      );
+  Future<void> point({
+    DateTime? shift,
+    bool mocked = false,
+    bool docHeld = false,
+  }) => service.updateLocationAndCheckGeofence(
+    delegateId: 'del_1',
+    currentLat: 30.01,
+    currentLng: 31.0,
+    isMocked: mocked,
+    shiftCheckInTime: shift,
+    docHeld: docHeld,
+  );
 
   Future<int> count(String collection) async =>
       (await db.collection(collection).get()).docs.length;
@@ -169,6 +173,53 @@ void main() {
     expect(data['currentDistanceMeters'], isNot(400));
     final kept = await crumbs();
     expect(kept.single['distanceMeters'], isA<num>());
+  });
+
+  // TAS-783 review: the engine holds the last shift's doc (no server time)
+  // and runs on the phone's late time, so the doc looks newer.
+  test('TAS-783: a held checked-out doc: the breadcrumb has no distance and '
+      'no inside, and the doc is unchanged', () async {
+    await doc().set(lastShiftDoc());
+    await point(
+      shift: lastShift.subtract(const Duration(hours: 2)),
+      docHeld: true,
+    );
+    expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+    expect(await count('notifications'), 0);
+    final kept = await crumbs();
+    expect(kept, hasLength(1));
+    expect(kept.single.containsKey('distanceMeters'), isFalse);
+    expect(kept.single.containsKey('isInside'), isFalse);
+  });
+
+  test('TAS-783: a held open doc gets no status and no alert', () async {
+    await doc().set(lastShiftDoc(status: 'outside'));
+    await doc().update({'checkOutTime': FieldValue.delete()});
+    await point(
+      shift: lastShift.subtract(const Duration(hours: 2)),
+      docHeld: true,
+    );
+    final data = (await doc().get()).data()!;
+    expect(data['currentDistanceMeters'], 400);
+    expect(data.containsKey('lastBreachAt'), isFalse);
+    expect(await count('notifications'), 0);
+    expect((await crumbs()).single.containsKey('isInside'), isFalse);
+  });
+
+  test('TAS-783: a held doc offline (no transaction): the breadcrumb has no '
+      'distance and no inside', () async {
+    await doc().set(lastShiftDoc(status: 'outside'));
+    await doc().update({'checkOutTime': FieldValue.delete()});
+    service.debugBeforeStatusTransaction = () async =>
+        throw StateError('offline');
+    await point(
+      shift: lastShift.subtract(const Duration(hours: 2)),
+      docHeld: true,
+    );
+    final kept = await crumbs();
+    expect(kept, hasLength(1));
+    expect(kept.single.containsKey('distanceMeters'), isFalse);
+    expect(kept.single.containsKey('isInside'), isFalse);
   });
 
   test('a checked-out doc is not turned back to inside or outside', () async {

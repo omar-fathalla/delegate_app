@@ -212,6 +212,15 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     return true;
   }
 
+  /// TAS-783 review: the doc is not this shift's (held, or this delegate's
+  /// check-in still queued), so a point is not judged against its branch.
+  @visibleForTesting
+  bool pointDocHeld(String delegateId) => _pointDocHeld(delegateId);
+
+  bool _pointDocHeld(String delegateId) =>
+      _hold?.delegateId == delegateId ||
+      (pendingOfflineCheckIn?.call(delegateId) ?? false);
+
   static int? _asMs(Object? raw) => raw is Timestamp
       ? raw.millisecondsSinceEpoch
       : raw is DateTime
@@ -697,6 +706,7 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
         batteryLevel: batteryLevel,
         isMoving: isMoving,
         isMocked: position.isMocked,
+        docHeld: _pointDocHeld(delegateId),
       );
 
       // مزامنة أي نقاط مسار سابقة محفوظة محلياً

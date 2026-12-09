@@ -565,6 +565,7 @@ class DelegateTrackingService {
     bool? isMoving,
     bool isMocked = false,
     DateTime? shiftCheckInTime,
+    bool docHeld = false,
   }) async {
     final ref = _trackingCollection.doc(delegateId);
 
@@ -576,7 +577,9 @@ class DelegateTrackingService {
       final doc = await ref.get();
       if (!doc.exists) return;
       cached = DelegateTrackingSessionModel.fromFirestore(doc);
-      cachedOtherShift = docOnOtherShift(doc.data() ?? const {}, shiftCheckInTime);
+      // TAS-783: [docHeld] the engine knows the doc is not this shift's.
+      cachedOtherShift =
+          docHeld || docOnOtherShift(doc.data() ?? const {}, shiftCheckInTime);
     } catch (e) {
       debugPrint('Error updating location and checking geofence: $e');
       return;
@@ -602,6 +605,14 @@ class DelegateTrackingService {
         final data = fresh.data();
         if (!fresh.exists || data == null) return null;
         final session = DelegateTrackingSessionModel.fromFirestore(fresh);
+        // TAS-783: the engine holds this doc as another shift's (its sync
+        // could not read the server's check-in time): like TAS-773 below.
+        if (docHeld) {
+          return _PointStatusWrite.shiftClosed(
+            trackingEnabled: session.isTrackingEnabled,
+            otherShift: true,
+          );
+        }
         // TAS-714: this shift is already checked out on the server, so the
         // point was taken before the check-out and arrived after it. It is
         // still kept as a breadcrumb unless tracking is turned off.

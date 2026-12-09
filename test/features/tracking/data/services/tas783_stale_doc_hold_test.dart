@@ -9,13 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 
 class _Geo extends GeolocatorPlatform {
+  final positions = StreamController<Position>.broadcast();
+
   @override
   Future<LocationPermission> checkPermission() async =>
       LocationPermission.whileInUse;
 
   @override
   Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
-      const Stream<Position>.empty();
+      positions.stream;
 
   @override
   Future<Position> getCurrentPosition({LocationSettings? locationSettings}) =>
@@ -30,6 +32,7 @@ void main() {
   late FakeFirebaseFirestore db;
   late DocumentReference<Map<String, dynamic>> doc;
   late DelegateTrackingEngine engine;
+  late _Geo geo;
 
   final lastShift = DateTime.utc(2026, 12, 8, 9);
   final lastOut = lastShift.add(const Duration(hours: 8));
@@ -38,12 +41,20 @@ void main() {
 
   setUp(() async {
     original = GeolocatorPlatform.instance;
-    GeolocatorPlatform.instance = _Geo();
+    geo = _Geo();
+    GeolocatorPlatform.instance = geo;
     WebRuntimePolicy.debugIsWebOverride = false;
     DelegateTrackingEngine.debugClearHold();
     db = FakeFirebaseFirestore();
     doc = db.collection('delegate_tracking').doc('d1');
     await doc.set({
+      'delegateId': 'd1',
+      'branchId': 'br_a',
+      'branchName': 'فرع أ',
+      'branchLat': 30.0,
+      'branchLng': 31.0,
+      'geofenceRadius': 100.0,
+      'isTrackingEnabled': true,
       'currentStatus': 'checked_out',
       'checkInTime': Timestamp.fromDate(lastShift),
       'checkOutTime': Timestamp.fromDate(lastOut),
@@ -160,5 +171,45 @@ void main() {
       '(the bug the hold covers)', () async {
     await start();
     expect(engine.isTracking, isFalse);
+  });
+
+  test('review: a point is not judged against the held doc\'s branch, nor '
+      'while a check-in is queued; otherwise it is', () async {
+    expect(engine.pointDocHeld('d1'), isFalse);
+    DelegateTrackingEngine.holdStaleDoc('d1');
+    expect(engine.pointDocHeld('d1'), isTrue);
+    expect(engine.pointDocHeld('d2'), isFalse);
+    DelegateTrackingEngine.debugClearHold();
+    DelegateTrackingEngine.pendingOfflineCheckIn = (id) => id == 'd2';
+    expect(engine.pointDocHeld('d2'), isTrue);
+    expect(engine.pointDocHeld('d1'), isFalse);
+  });
+
+  test('review: an engine point on the held doc keeps no inside and no '
+      'distance to the last shift\'s branch', () async {
+    DelegateTrackingEngine.holdStaleDoc('d1');
+    await start();
+    geo.positions.add(
+      Position(
+        latitude: 30.01,
+        longitude: 31.0,
+        timestamp: DateTime.now(),
+        accuracy: 5,
+        altitude: 0,
+        altitudeAccuracy: 0,
+        heading: 0,
+        headingAccuracy: 0,
+        speed: 0,
+        speedAccuracy: 0,
+      ),
+    );
+    await pumpEventQueue(times: 50);
+    final crumbs = (await doc.collection('breadcrumbs').get()).docs;
+    expect(crumbs, isNotEmpty);
+    for (final c in crumbs) {
+      expect(c.data().containsKey('isInside'), isFalse);
+      expect(c.data().containsKey('distanceMeters'), isFalse);
+    }
+    expect((await doc.get()).data()!['currentStatus'], 'checked_out');
   });
 }
