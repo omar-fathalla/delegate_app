@@ -448,14 +448,15 @@ void main() {
               request: {...ok, 'paymentMethod': m, 'paymentStatus': 'waived'}, requestId: 'r1', existing: [null]),
           isNull);
     }
-    // Same condition as checkRequestState: only a new_delegate is payment-checked here.
+    // Same condition as checkRequestState: only a new_delegate is payment-checked here,
+    // and (TAS-780) a type the callable does not approve is refused first, like the server.
     expect(
         techApprovalPrecheck(
             request: {...ok, 'requestType': 'update_national_id', 'paymentMethod': 'not_required',
               'paymentStatus': 'not_required'},
             requestId: 'r1',
             existing: [null]),
-        isNull);
+        contains('نوع الطلب'));
     expect(
         techApprovalPrecheck(
             request: {...ok, 'requestType': 'add_organization', 'existingDelegateUid': 'd9',
@@ -492,5 +493,38 @@ void main() {
       approveDocumentsCallableMessage(FirebaseFunctionsException(code: 'internal', message: 'INTERNAL')),
       contains('حاول مرة أخرى'),
     );
+  });
+
+  // TAS-780 (Grok point 3): the type is read like the rules and the server's requestTypeOf,
+  // so the precheck takes the callable's decision (checkRequestState) for legacy values.
+  test('TAS-780: requestTypeOf and the precheck match the server for odd types', () {
+    expect(requestTypeOf(const {}), 'new_delegate');
+    expect(requestTypeOf(const {'requestType': 'new_delegate'}), 'new_delegate');
+    expect(requestTypeOf(const {'requestType': ' new_delegate'}), ' new_delegate');
+    expect(requestTypeOf(const {'requestType': ''}), '');
+    expect(requestTypeOf(const {'requestType': null}), '');
+    expect(requestTypeOf(const {'requestType': 1}), '');
+
+    const ok = {'status': 'pending', 'orgCompanyCheck': 'ok'};
+    String? check(Map<String, dynamic> r) =>
+        techApprovalPrecheck(request: r, requestId: 'r1', existing: const [null]);
+    // missing = new_delegate: goes on (server: ok).
+    expect(check(ok), isNull);
+    expect(check({...ok, 'requestType': 'new_delegate'}), isNull);
+    expect(check({...ok, 'requestType': 'add_organization', 'existingDelegateUid': 'd9'}), isNull);
+    // null / spaces / other case / not a string: unsupported_request_type on the server.
+    for (final t in <Object?>[null, '', ' new_delegate', 'New_Delegate', ' add_organization', 1, 'renewal']) {
+      expect(check({...ok, 'requestType': t, 'existingDelegateUid': 'd9'}), contains('نوع الطلب'), reason: '$t');
+    }
+    // actionType update_national_id is refused too (server trims it).
+    expect(check({...ok, 'actionType': ' update_national_id'}), contains('نوع الطلب'));
+    // Before the other checks, like the server (own request is checked after the type).
+    expect(
+        techApprovalPrecheck(
+            request: {...ok, 'requestType': ' new_delegate', 'supervisorUid': 'ts'},
+            requestId: 'r1',
+            existing: const [null],
+            reviewerUid: 'ts'),
+        contains('نوع الطلب'));
   });
 }

@@ -4,6 +4,7 @@
  * the backfill script (after `npm run build`).
  */
 import {isAppAddedRegistration} from "./subscription_logic";
+import {requestTypeValue} from "./request_type";
 
 export const SOURCE_FIELDS = [
   "delegateSource",
@@ -69,7 +70,7 @@ function str(v: unknown): string {
 }
 
 export function isPendingOrRejectedAppRequest(data: RequestEvidence): boolean {
-  const type = str(data.requestType || "new_delegate");
+  const type = requestTypeValue(data.requestType);
   const status = str(data.status).toLowerCase();
   return (
     type === "new_delegate" &&

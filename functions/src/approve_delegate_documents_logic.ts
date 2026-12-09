@@ -17,6 +17,8 @@
  * users/{uid}.role (TAS-23).
  */
 
+import {requestTypeOf} from "./request_type";
+
 export type ApproverRole = "super_admin" | "tech_support";
 
 function str(v: unknown): string {
@@ -24,17 +26,12 @@ function str(v: unknown): string {
 }
 
 /**
- * TAS-722 (Grok review 3): the request type as the rules read it
- * (get('requestType', 'new_delegate')): missing -> new_delegate, a string as
- * written (no trim), anything else '' (unsupported). Trimming or defaulting
- * '' to new_delegate let a request the rules saw as another type pass here
- * as a new_delegate.
+ * TAS-722 (Grok review 3): the request type as the rules read it. Trimming
+ * or defaulting '' to new_delegate let a request the rules saw as another
+ * type pass here as a new_delegate. TAS-780: moved to request_type.ts so
+ * every function reads it the same way; re-exported here for old callers.
  */
-export function requestTypeOf(req: Record<string, unknown>): string {
-  const v = req.requestType;
-  if (v === undefined) return "new_delegate";
-  return typeof v === "string" ? v : "";
-}
+export {requestTypeOf};
 
 /** Letters only, lower case ("Super_Admin " -> "superadmin"), like normRoleStr. */
 function roleKey(v: unknown): string {

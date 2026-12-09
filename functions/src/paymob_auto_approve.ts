@@ -42,6 +42,7 @@ import {
   requestOrgUids,
   waitingForOrgCheck,
 } from "./paymob_auto_approve_logic";
+import {requestTypeOf} from "./request_type";
 
 type Db = admin.firestore.Firestore;
 
@@ -242,7 +243,7 @@ export async function runAutoApproveFollowUps(db: Db, requestId: string, now = n
   if (req.status !== "approved") return;
   if (kind !== PAYMENT_METHOD_PAYMOB && kind !== PAYMENT_METHOD_COMPANY_DEDUCTION) return;
   if (str(req.paymentMethod) !== kind || str(req.paymentStatus) !== "paid") return;
-  if ((str(req.requestType) || "new_delegate") !== "new_delegate") return;
+  if (requestTypeOf(req) !== "new_delegate") return;
   if (kind === PAYMENT_METHOD_PAYMOB && str(req.reviewedBy) !== PAYMOB_REVIEWER) return;
   if (str(req.autoApproveFollowUps) === "done") return;
   const reviewer = str(req.reviewedBy) || PAYMOB_REVIEWER;

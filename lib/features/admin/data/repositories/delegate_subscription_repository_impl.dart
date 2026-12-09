@@ -2004,6 +2004,17 @@ String liveNationalIdFrom(List<Map<String, dynamic>> docs, {required String fall
   return fallback.trim();
 }
 
+/// TAS-780: delegate_requests.requestType read like the rules
+/// (get('requestType', 'new_delegate')) and the server (requestTypeOf in
+/// functions/src/request_type.ts): missing -> new_delegate, a String as
+/// written (no trim), anything else (null, a number) -> ''.
+@visibleForTesting
+String requestTypeOf(Map<String, dynamic> request) {
+  if (!request.containsKey('requestType')) return 'new_delegate';
+  final v = request['requestType'];
+  return v is String ? v : '';
+}
+
 /// TAS-446: the callable's cheap checks, run by the app before step 1 so a
 /// request it would refuse leaves no orphan 'pending' placeholders. Null =
 /// go on; otherwise the Arabic message (same text as the server's).
@@ -2014,7 +2025,15 @@ String? techApprovalPrecheck({
   required List<Map<String, dynamic>?> existing,
   String reviewerUid = '',
 }) {
-  final type = (request['requestType'] ?? 'new_delegate').toString().trim();
+  final type = requestTypeOf(request);
+  // TAS-780: checkRequestState's first check (unsupported_request_type), so
+  // a legacy ' new_delegate' or null type is refused here, not by the
+  // callable after the placeholders exist.
+  if ((type != 'new_delegate' && type != 'add_organization') ||
+      (request['actionType'] is String &&
+          (request['actionType'] as String).trim() == 'update_national_id')) {
+    return 'نوع الطلب لا يُعتمد بهذه الطريقة.';
+  }
   final uid = reviewerUid.trim();
   final bound = type == 'add_organization'
       ? (request['existingDelegateUid'] ?? '').toString().trim()

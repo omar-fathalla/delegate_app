@@ -17,6 +17,7 @@ import {
   type RequestEvidence,
   type WebCreateEvidence,
 } from "./delegate_source_logic";
+import {requestTypeOf} from "./request_type";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -53,7 +54,7 @@ async function loadEvidence(uid: string, self: ChainEvidence): Promise<{
     const d = reqSnap.data() || {};
     appRequestById = {
       id: reqSnap.id,
-      requestType: str(d.requestType),
+      requestType: requestTypeOf(d),
       status: str(d.status),
       supervisorUid: str(d.supervisorUid),
       existingDelegateUid: str(d.existingDelegateUid),

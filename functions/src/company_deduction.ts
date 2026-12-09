@@ -46,6 +46,7 @@ import {
   billingMonth,
   isCompanyDeduction,
 } from "./subscription_logic";
+import {requestTypeOf} from "./request_type";
 
 type Db = admin.firestore.Firestore;
 type Data = Record<string, unknown>;
@@ -101,7 +102,7 @@ function billingItems(requestId: string, data: Data, quote: Quote): BillingInput
   if (Array.isArray(data.items)) {
     for (const i of data.items as Data[]) names.set(str(i.uid), str(i.fullName));
   }
-  if (str(data.requestType || "new_delegate") === "new_delegate") names.set(requestId, str(data.fullName));
+  if (requestTypeOf(data) === "new_delegate") names.set(requestId, str(data.fullName));
   return quote.items.map((i) => ({
     uid: i.uid,
     fullName: names.get(i.uid) || "",
@@ -193,7 +194,7 @@ export async function approveCompanyDeduction(
         // A crash after the transaction: finish what did not run (both are idempotent).
         if (str(cur.applyState) !== "applied") await applyPaidRequest(db, requestId, now);
         if (str(cur.autoApproveFollowUps) === "pending") await runAutoApproveFollowUps(db, requestId, now);
-        return {ok: true, alreadyApproved: true, requestType: str(cur.requestType) || "new_delegate",
+        return {ok: true, alreadyApproved: true, requestType: requestTypeOf(cur),
           amountCents: Number(cur.billedAmountCents) || 0, delegates: 0};
       }
     }
@@ -291,7 +292,7 @@ export async function finishUnfinishedCompanyDeductions(db: Db, now = new Date()
     try {
       await applyPaidRequest(db, d.id, now);
       if (str(data.autoApproveFollowUps) === "pending") await runAutoApproveFollowUps(db, d.id, now);
-      if (str(data.requestType) === REQUEST_TYPE_RENEWAL) {
+      if (requestTypeOf(data) === REQUEST_TYPE_RENEWAL) {
         const items = Array.isArray(data.items) ? data.items as Data[] : [];
         await notifyRenewalApproved(db, d.id, data, {items} as unknown as Quote);
       }

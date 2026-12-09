@@ -25,6 +25,7 @@ import {
   freeChainRequestToVerify,
   isFreeChainOnly,
 } from "./free_chain_logic";
+import {requestTypeOf} from "./request_type";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
@@ -79,7 +80,7 @@ export async function verifyFreeChain(db: Db, requestId: string): Promise<"waive
   const ref = db.collection("delegate_requests").doc(requestId);
   const first = (await ref.get()).data() as Data | undefined;
   if (!first || !freeChainRequestToVerify(first)) return "skipped";
-  const isNew = (str(first.requestType) || "new_delegate") === "new_delegate";
+  const isNew = requestTypeOf(first) === "new_delegate";
   const free = isNew && await companyFreeChainOnly(db, str(first.companyUID || first.companyId),
     requestOrganizationIds(first));
   const outcome = await db.runTransaction(async (tx) => {
