@@ -682,6 +682,21 @@ describe("delegate_requests: payment is server-only", () => {
     await assertSucceeds(as("sup").doc("delegate_requests/ps-paymob-none").set({...base, paymentMethod: "paymob"}));
   });
 
+  // TAS-722 (Grok review 3): a client request starts pending, for every role that creates.
+  test("TAS-722: no role creates a request that is already approved / rejected", async () => {
+    let i = 0;
+    for (const uid of ["sa", "oa1", "admin1", "hr1", "sup"]) {
+      const doc = {requestType: "new_delegate", paymentMethod: "paymob", paymentStatus: "pending",
+        supervisorUid: uid, createdBy: uid, companyUID: "c1", organizationUID: "o1"};
+      for (const st of ["approved", "rejected", "cancelled", ""]) {
+        await assertFails(as(uid).doc(`delegate_requests/st-${i++}`).set({...doc, status: st}), `${uid} ${st}`);
+      }
+      await assertSucceeds(as(uid).doc(`delegate_requests/st-${i++}`).set({...doc, status: "pending"}));
+      // No status field at all (rules default it to pending).
+      await assertSucceeds(as(uid).doc(`delegate_requests/st-${i++}`).set(doc));
+    }
+  });
+
   test("TAS-722: nobody turns a request into not_required, and not_required never approves a new_delegate/renewal", async () => {
     // orgCompanyCheck is a server mark: only the seeded docs below carry it.
     const base = {status: "pending", supervisorUid: "sup", createdBy: "sup",
@@ -824,5 +839,13 @@ describe("delegate_requests after the free period (TAS-722)", () => {
       await assertFails(as("sup").doc(`delegate_requests/b${i++}`).set({...base, requestType: t}));
     }
     await assertSucceeds(as("sup").doc("delegate_requests/b20").set({...base, paymentMethod: "paymob"}));
+    // The allow-list keeps every client type, also with no paymentStatus at all.
+    const {paymentStatus, ...noPay} = base;
+    await assertSucceeds(as("sup").doc("delegate_requests/b21").set({...noPay, requestType: "new_delegate",
+      paymentMethod: "paymob"}));
+    await assertSucceeds(as("sup").doc("delegate_requests/b22").set({...noPay, requestType: "renewal",
+      paymentMethod: "paymob", coveredDelegateUids: ["a"]}));
+    await assertSucceeds(as("sup").doc("delegate_requests/b23").set({...noPay, requestType: "delete_delegate",
+      paymentMethod: "free_promotion", fee: 0}));
   });
 });
