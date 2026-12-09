@@ -215,7 +215,7 @@ void main() {
         'lib/features/admin/presentation/pages/anti_fraud_audit_screen.dart',
       ).readAsStringSync();
       // Each delete-log button: the IconButton call right before its tooltip.
-      final tooltip = RegExp(r"tooltip: isArabic \? 'حذف السجل'");
+      final tooltip = RegExp(r'tooltip: _t\.afDeleteLog,');
       final matches = tooltip.allMatches(src).toList();
       expect(matches, hasLength(2), reason: 'regular card + wide row');
       for (final m in matches) {
