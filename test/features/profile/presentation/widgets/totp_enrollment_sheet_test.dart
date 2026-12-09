@@ -5,6 +5,7 @@ import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/presentation/widgets/totp_enrollment_sheet.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -129,6 +130,88 @@ void main() {
     expect(client.finished, ['000000', '123456']);
     expect(client.enrolled, isTrue);
     expect(find.byKey(const ValueKey('totp_enrolled_message')), findsOneWidget);
+  });
+
+  // TAS-637: the copy feedback stays inside the real sheet (opened from
+  // the profile entry): no snackbar on the page under the barrier.
+  group('copy the secret from the real sheet', () {
+    late List<String> copied;
+
+    Future<void> openSheet(WidgetTester tester) async {
+      copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        _host(
+          TwoStepVerificationButton(
+            role: UserRole.superAdmin,
+            clientFactory: _FakeEnrollment.new,
+          ),
+        ),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('two_step_verification_button')),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Finder copyIcon(IconData icon) => find.descendant(
+      of: find.byKey(const ValueKey('totp_copy_secret')),
+      matching: find.byIcon(icon),
+    );
+
+    testWidgets('check icon for 2 s, no SnackBar, secret not announced', (
+      tester,
+    ) async {
+      await openSheet(tester);
+
+      await tester.tap(find.byKey(const ValueKey('totp_copy_secret')));
+      await tester.pump();
+
+      expect(copied, ['JBSWY3DPEHPK3PXP']);
+      expect(copyIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byTooltip('تم النسخ'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      final said = tester.takeAnnouncements().map((a) => a.message).toList();
+      expect(said, ['تم نسخ المفتاح']);
+
+      await tester.pump(const Duration(seconds: 2));
+      expect(copyIcon(Icons.copy_rounded), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('closing the sheet before 2 s throws nothing', (tester) async {
+      await openSheet(tester);
+
+      await tester.tap(find.byKey(const ValueKey('totp_copy_secret')));
+      await tester.pump();
+      expect(copyIcon(Icons.check_rounded), findsOneWidget);
+
+      final cancel = find.byKey(const ValueKey('totp_cancel'));
+      await tester.ensureVisible(cancel);
+      await tester.pump();
+      expect(copyIcon(Icons.check_rounded), findsOneWidget);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('totp_copy_secret')), findsNothing);
+
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SnackBar), findsNothing);
+    });
   });
 
   testWidgets('an enrolled account sees the enabled state, no QR', (

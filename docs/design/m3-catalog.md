@@ -46,7 +46,7 @@ matches the page to these IDs, compares, and records the result.
 | ID | Item | Spec | Code | Test | Tab / section | Rules | Reviewed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | C-01 | Common buttons | components/buttons | `app_theme.dart` | `playground_test.dart` | الأزرار / الأزرار | Components | 2026-11-26 |
-| C-02 | Icon buttons | components/icon-buttons | official `IconButton`; on cards `IconButton.filled` (TAS-384, TAS-624) | `playground_test.dart`, `card_icon_buttons_filled_test.dart`, `icon_button_tooltip_test.dart` (TAS-804) | الأزرار / أزرار الأيقونات | Components | 2026-12-09 |
+| C-02 | Icon buttons | components/icon-buttons | official `IconButton`; on cards `IconButton.filled` (TAS-384, TAS-624); copy with in-place feedback `widgets/copy_icon_button.dart` (`TashilCopyIconButton`, TAS-637) | `playground_test.dart`, `card_icon_buttons_filled_test.dart`, `icon_button_tooltip_test.dart` (TAS-804), `copy_icon_button_test.dart` (TAS-637) | الأزرار / أزرار الأيقونات | Components | 2026-12-09 |
 | C-03 | FAB | components/floating-action-button | official, `layout.dart` (`AdaptiveFab`) | `layout_test.dart` | الأزرار / الزر العائم | Components | 2026-11-26 |
 | C-04 | Extended FAB (collapses on scroll) | components/extended-fab/guidelines | official `FloatingActionButton.extended` | `playground_test.dart` | الأزرار / الزر العائم الممتد | Components | 2026-11-26 |
 | C-05 | FAB menu | components/fab-menu | `widgets/fab_menu.dart` (hand-built) | `fab_menu_test.dart` | الأزرار / قائمة الزر العائم | Expressive table | 2026-11-26 |
