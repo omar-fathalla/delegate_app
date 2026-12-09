@@ -5910,6 +5910,24 @@ abstract class AppLocalizations {
   /// **'Once your supervisor approves the request, tap «Try again» to sign in on this device.'**
   String get deviceLockRetryHint;
 
+  /// TAS-736 review: device dialog shown signed out (splash)
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with your number and password on the next screen so the device-change request reaches your supervisor. Once approved, tap «Try again».'**
+  String get deviceLockSignInHint;
+
+  /// TAS-736 review: closes the signed-out device dialog to the login form
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get deviceLockGoToLoginButton;
+
+  /// TAS-736 review: the unbind request could not be filed
+  ///
+  /// In en, this message translates to:
+  /// **'The request did not reach your supervisor. Try again in a little while or call your supervisor.'**
+  String get deviceLockNotSent;
+
   /// Busy label while the unbind request is being sent
   ///
   /// In en, this message translates to:

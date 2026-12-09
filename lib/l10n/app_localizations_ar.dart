@@ -3352,6 +3352,17 @@ class AppLocalizationsAr extends AppLocalizations {
       'بعد موافقة المشرف على الطلب، اضغط «حاول مرة أخرى» لتسجيل الدخول من هذا الجهاز.';
 
   @override
+  String get deviceLockSignInHint =>
+      'سجّل الدخول برقمك وكلمة السر من الشاشة الجاية علشان طلب تغيير الجهاز يوصل للمشرف. وبعد ما يوافق، اضغط «حاول مرة أخرى».';
+
+  @override
+  String get deviceLockGoToLoginButton => 'تسجيل الدخول';
+
+  @override
+  String get deviceLockNotSent =>
+      'الطلب ماوصلش للمشرف. حاول تاني بعد شوية أو كلّم المشرف.';
+
+  @override
   String get deviceLockSubmitting => 'جاري إرسال الطلب...';
 
   @override

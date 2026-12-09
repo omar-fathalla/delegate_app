@@ -2715,6 +2715,18 @@
   "@deviceLockRetryHint": {
     "description": "TAS-736: tells the delegate how to sign in once the unbind request is approved"
   },
+  "deviceLockSignInHint": "Sign in with your number and password on the next screen so the device-change request reaches your supervisor. Once approved, tap «Try again».",
+  "@deviceLockSignInHint": {
+    "description": "TAS-736 review: device dialog shown signed out (splash)"
+  },
+  "deviceLockGoToLoginButton": "Sign in",
+  "@deviceLockGoToLoginButton": {
+    "description": "TAS-736 review: closes the signed-out device dialog to the login form"
+  },
+  "deviceLockNotSent": "The request did not reach your supervisor. Try again in a little while or call your supervisor.",
+  "@deviceLockNotSent": {
+    "description": "TAS-736 review: the unbind request could not be filed"
+  },
   "deviceLockSubmitting": "Sending request...",
   "@deviceLockSubmitting": {
     "description": "Busy label while the unbind request is being sent"
