@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:delegate_app/features/admin/data/datasources/admin_remote_data_source.dart';
 import 'package:delegate_app/features/admin/domain/on_leave_today.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// TAS-739: an approved full-day leave today is not an absence.
 void main() {
+  setUpAll(CairoClock.ensureInitialized);
   final today = DateTime(2026, 12, 7, 10, 30);
 
   Map<String, dynamic> leave({
@@ -152,6 +154,64 @@ void main() {
             organizationUID: '', companyUID: '', now: today),
         isEmpty,
       );
+    });
+  });
+
+  group('TAS-739 follow-up: leave days in the company zone', () {
+    // Dubai midnight of 9 Dec = 8 Dec 20:00 UTC = 8 Dec 22:00 Cairo.
+    final dubaiMidnight9 = DateTime.utc(2026, 12, 8, 20);
+    final nowUtc = DateTime.utc(2026, 12, 9, 5, 7); // 07:07 Cairo, 09:07 Dubai
+    Map<String, dynamic> dubaiLeave() => {
+          'delegateUid': 'priya',
+          'status': 'approved',
+          'isHourly': false,
+          'type': 'annual',
+          'startDate': Timestamp.fromDate(dubaiMidnight9),
+          'endDate': Timestamp.fromDate(dubaiMidnight9),
+          'companyUID': 'serco',
+          'organizationUID': 't2',
+        };
+
+    test('a Dubai one-day leave is today in Asia/Dubai', () {
+      expect(
+        delegatesOnFullDayLeave([dubaiLeave()], nowUtc, zone: 'Asia/Dubai'),
+        {'priya'},
+      );
+    });
+
+    test('the same leave read in Cairo is yesterday (the bug)', () {
+      expect(
+        delegatesOnFullDayLeave([dubaiLeave()], nowUtc, zone: 'Africa/Cairo'),
+        isEmpty,
+      );
+    });
+
+    test('loader reads the AED company as Dubai', () async {
+      final fs = FakeFirebaseFirestore();
+      await fs.collection('leave_requests').doc('l1').set(dubaiLeave());
+      await fs
+          .collection('company_payroll_configs')
+          .doc('serco')
+          .set({'currency': 'AED'});
+      final ids = await loadTodayOnLeaveDelegateIds(
+        fs,
+        organizationUID: '',
+        companyUID: 'serco',
+        now: nowUtc,
+      );
+      expect(ids, {'priya'});
+    });
+
+    test('loader without a payroll config stays on Cairo', () async {
+      final fs = FakeFirebaseFirestore();
+      await fs.collection('leave_requests').doc('l1').set(dubaiLeave());
+      final ids = await loadTodayOnLeaveDelegateIds(
+        fs,
+        organizationUID: '',
+        companyUID: 'serco',
+        now: nowUtc,
+      );
+      expect(ids, isEmpty);
     });
   });
 }
