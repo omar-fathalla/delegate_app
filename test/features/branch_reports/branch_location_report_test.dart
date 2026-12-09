@@ -16,6 +16,7 @@ import 'package:delegate_app/features/branch_reports/presentation/branch_locatio
 import 'package:delegate_app/features/branch_reports/presentation/report_branch_location_sheet.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 const _org = 'seed-fake-tas397-org';
 const _co = 'seed-fake-tas397-co';
@@ -81,7 +82,7 @@ const _at = ReportPosition(lat: 30.0444, lng: 31.2357, accuracy: 12);
 // Arabic by default, as the app ships; `en` for the TAS-769 checks.
 Widget _app(Widget child, {Locale locale = const Locale('ar')}) => MaterialApp(
   locale: locale,
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(body: child),
 );
@@ -435,7 +436,7 @@ void main() {
         for (final s in subtitles) {
           expect(s, contains(t.distanceTail));
           // The number stays left to right inside the line.
-          expect(s, contains('⁦'));
+          expect(s, contains('\u2066'));
         }
         expect(find.text(t.noteLabel), findsOneWidget);
         expect(find.text(t.send), findsOneWidget);
