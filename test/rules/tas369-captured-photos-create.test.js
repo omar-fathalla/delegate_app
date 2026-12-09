@@ -128,6 +128,7 @@ describe("captured_photos timeTrusted (TAS-556)", () => {
     await assertSucceeds(setDoc(photo("ended-1d", "t3"), data({deviceCapturedAt: shot, timeTrusted: false})));
   });
   test("flipping timeTrusted after the create is refused", async () => {
-    await assertFails(setDoc(photo("active", "t2"), data({deviceCapturedAt: Timestamp.now(), timeTrusted: true})));
+    await assertSucceeds(setDoc(photo("active", "t4"), data({deviceCapturedAt: Timestamp.now(), timeTrusted: false})));
+    await assertFails(setDoc(photo("active", "t4"), data({deviceCapturedAt: Timestamp.now(), timeTrusted: true})));
   });
 });

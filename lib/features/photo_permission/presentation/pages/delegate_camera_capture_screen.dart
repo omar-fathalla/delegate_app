@@ -1002,7 +1002,9 @@ TrustedNow photoTakenAtNow() {
     if (di.sl.isRegistered<TrustedTimeService>()) {
       return di.sl<TrustedTimeService>().nowWithTrust();
     }
-  } catch (_) {}
+  } catch (e) {
+    debugPrint('TAS-556: trusted time unavailable, photo time not trusted: $e');
+  }
   return TrustedNow(at: SubscriptionCycleHelper.currentTime(), trusted: false);
 }
 
