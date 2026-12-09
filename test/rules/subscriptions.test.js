@@ -814,4 +814,15 @@ describe("delegate_requests after the free period (TAS-722)", () => {
       status: "pending", supervisorUid: "sup", createdBy: "sup", companyUID: "c1", organizationUID: "o1",
       paymentMethod: "free_promotion", fee: 0}));
   });
+
+  // Grok review 3 point 1: a type the server reads as new_delegate but the rules did not
+  // ('' / spaces / other case / non-string) skipped the method check; now refused on create.
+  test("requestType must be one of the client types, written exactly", async () => {
+    let i = 0;
+    for (const t of ["", " ", " new_delegate", "New_Delegate", 1, null, "update_national_id",
+      "add_organization", "company_join_chain"]) {
+      await assertFails(as("sup").doc(`delegate_requests/b${i++}`).set({...base, requestType: t}));
+    }
+    await assertSucceeds(as("sup").doc("delegate_requests/b20").set({...base, paymentMethod: "paymob"}));
+  });
 });

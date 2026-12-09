@@ -23,6 +23,19 @@ function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+/**
+ * TAS-722 (Grok review 3): the request type as the rules read it
+ * (get('requestType', 'new_delegate')): missing -> new_delegate, a string as
+ * written (no trim), anything else '' (unsupported). Trimming or defaulting
+ * '' to new_delegate let a request the rules saw as another type pass here
+ * as a new_delegate.
+ */
+export function requestTypeOf(req: Record<string, unknown>): string {
+  const v = req.requestType;
+  if (v === undefined) return "new_delegate";
+  return typeof v === "string" ? v : "";
+}
+
 /** Letters only, lower case ("Super_Admin " -> "superadmin"), like normRoleStr. */
 function roleKey(v: unknown): string {
   return typeof v === "string" ? v.toLowerCase().replace(/[^a-z]/g, "") : "";
@@ -76,7 +89,7 @@ export type Decision = {ok: true} | {ok: false; reason: string};
 
 /** Delegate doc id bound to the request (techReqOk). */
 export function boundDelegateId(requestId: string, req: Record<string, unknown>): string {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   return ty === "add_organization" ? str(req.existingDelegateUid) : requestId;
 }
 
@@ -90,7 +103,7 @@ export function checkRequest(
   requestId: string,
   req: Record<string, unknown>,
 ): Decision {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
   if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
@@ -131,7 +144,7 @@ export function checkRequestState(
   requestId: string, req: Record<string, unknown>,
   opts: {companyDeductionBilling?: boolean} = {},
 ): Decision {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
   if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
@@ -162,7 +175,7 @@ export function checkRequestState(
  * the supervisor's own organization or one of the request's organizationUIDs.
  */
 export function orgAllowed(orgId: string, req: Record<string, unknown>, supervisorOrg: string): boolean {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (orgId === str(req.organizationUID)) return true;
   if (ty !== "new_delegate") return false;
   const list = Array.isArray(req.organizationUIDs) ? req.organizationUIDs : [];
@@ -417,7 +430,7 @@ export function subscriptionBound(
   req: Record<string, unknown>,
   doc: Record<string, unknown>,
 ): boolean {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (ty !== "new_delegate") return true;
   const sub = doc.subscription;
   if (!sub || typeof sub !== "object") return true;
@@ -435,7 +448,7 @@ export function subscriptionAmountFix(
   req: Record<string, unknown>,
   doc: Record<string, unknown>,
 ): number | null {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (ty !== "new_delegate") return null;
   const sub = doc.subscription;
   if (!sub || typeof sub !== "object") return null;
@@ -462,7 +475,7 @@ export function alreadyApplied(
  * new_delegate (orgAllowed accepts nothing else for add_organization).
  */
 export function requestChains(req: Record<string, unknown>): string[] {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   const out: string[] = [];
   const add = (v: unknown) => {
     const id = str(v);
