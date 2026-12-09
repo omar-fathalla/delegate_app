@@ -83,6 +83,26 @@ bool marketingNeedsNetworkEnrichment({
 }) =>
     !hasName || !hasPhone;
 
+/// TAS-570: page size of the company-scoped attendance query (and the
+/// listener's limit).
+const int kCompanyAttendancePageSize = 2000;
+
+/// TAS-570: the company-scoped read stops after this many pages.
+const int kCompanyAttendanceMaxPages = 5;
+
+/// TAS-570: the company listener sees every branch of the company; reload the
+/// screen only when a changed log belongs to a favorite branch.
+bool companyAttendanceChangeTouchesFavorites(
+  Iterable<DocumentChange<Map<String, dynamic>>> changes,
+  BranchAttendancePlan plan,
+) {
+  for (final c in changes) {
+    final data = c.doc.data();
+    if (data != null && plan.favoriteFor(data) != null) return true;
+  }
+  return false;
+}
+
 
 class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   final FirebaseFirestore firestore;
@@ -465,6 +485,35 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         }));
       }
 
+      final scope = _scope;
+      if (scope != null) {
+        // TAS-570: one listener on the company's day (same query shape as
+        // getTodayAttendanceForBranches), and only a change in a favorite
+        // branch reloads the screen.
+        var first = true;
+        subs.add(firestore
+            .collection(kAttendanceCollection)
+            .where('organizationId', isEqualTo: orgId)
+            .where('companyId', isEqualTo: scope)
+            .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+            .where('timestamp', isLessThan: Timestamp.fromDate(end))
+            .limit(kCompanyAttendancePageSize)
+            .snapshots()
+            .listen((snap) {
+          if (first) {
+            first = false;
+            return;
+          }
+          if (snap.metadata.hasPendingWrites) return;
+          if (!companyAttendanceChangeTouchesFavorites(snap.docChanges, plan)) {
+            return;
+          }
+          if (!controller.isClosed) controller.add(null);
+        }, onError: (Object e) {
+          debugPrint('watchTodayAttendanceChanges (company): $e');
+        }));
+        return;
+      }
       for (final chunk in plan.chunks) {
         listenChunk(chunk.filter, chunk.branchIds.isEmpty ? null : chunk.namesOnlyFilter);
       }
@@ -477,6 +526,39 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       subs.clear();
     };
     return controller.stream;
+  }
+
+  /// TAS-570: one company's attendance for one day, paged by `timestamp` on
+  /// the (organizationId, companyId, timestamp) index. Stops after
+  /// [kCompanyAttendanceMaxPages] pages and logs it, so a cut is visible.
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _companyDayAttendance({
+    required String orgId,
+    required String companyId,
+    required Timestamp start,
+    required Timestamp end,
+    required int pageSize,
+  }) async {
+    final out = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    QueryDocumentSnapshot<Map<String, dynamic>>? last;
+    for (var page = 0; page < kCompanyAttendanceMaxPages; page++) {
+      Query<Map<String, dynamic>> q = firestore
+          .collection(kAttendanceCollection)
+          .where('organizationId', isEqualTo: orgId)
+          .where('companyId', isEqualTo: companyId)
+          .where('timestamp', isGreaterThanOrEqualTo: start)
+          .where('timestamp', isLessThan: end)
+          .orderBy('timestamp');
+      if (last != null) q = q.startAfterDocument(last);
+      final snap = await q.limit(pageSize).getResilient(forceServer: true);
+      out.addAll(snap.docs);
+      if (snap.docs.length < pageSize) return out;
+      last = snap.docs.last;
+    }
+    debugPrint(
+      'branch attendance: company day over '
+      '${kCompanyAttendanceMaxPages * pageSize} logs, list cut',
+    );
+    return out;
   }
 
   @override
@@ -519,16 +601,33 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
           .where('timestamp', isLessThan: todayEndTs)
           .limit(todayAttendanceQueryLimit)
           .getResilient(forceServer: true);
-      for (final chunk in branchChunks) {
-        try {
-          todayDocs.addAll((await runChunk(chunk.filter)).docs);
-        } on FirebaseException catch (e) {
-          // The branchId index isn't built yet (e.g. right after a release):
-          // keep the screen working with the name-only query.
-          final namesOnly = chunk.namesOnlyFilter;
-          if (!isMissingIndexError(e) || namesOnly == null) rethrow;
-          debugPrint('branch attendance: branchId index missing, names only');
-          todayDocs.addAll((await runChunk(namesOnly)).docs);
+      final scope = _scope;
+      if (scope != null) {
+        // TAS-570: a company-bound account may read its own company's logs
+        // only (firestore.rules staffAttendanceTenantOk). A favorite branch is
+        // shared with other companies, so a branch query is denied as a
+        // whole. Query the company's day on the existing
+        // (organizationId, companyId, timestamp) index and match the
+        // favorites in the app (plan.favoriteFor below).
+        todayDocs.addAll(await _companyDayAttendance(
+          orgId: queryOrgId,
+          companyId: scope,
+          start: todayStartTs,
+          end: todayEndTs,
+          pageSize: todayAttendanceQueryLimit,
+        ));
+      } else {
+        for (final chunk in branchChunks) {
+          try {
+            todayDocs.addAll((await runChunk(chunk.filter)).docs);
+          } on FirebaseException catch (e) {
+            // The branchId index isn't built yet (e.g. right after a release):
+            // keep the screen working with the name-only query.
+            final namesOnly = chunk.namesOnlyFilter;
+            if (!isMissingIndexError(e) || namesOnly == null) rethrow;
+            debugPrint('branch attendance: branchId index missing, names only');
+            todayDocs.addAll((await runChunk(namesOnly)).docs);
+          }
         }
       }
       final uniqueDocs = dedupeAttendanceDocs(todayDocs);
