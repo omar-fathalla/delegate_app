@@ -43,10 +43,10 @@ export const suspendExpiredSubscriptions = functions
  * reminder days (default 10 and 15 Jan / Jul, TAS-560) for the current
  * period. Web-added and free-chain-only delegates are excluded.
  * Production (TAS-792, Mohamed 9 Dec 2026): config/subscriptions
- * graceReminderDays = [15, 6, 1] (1, 10 and 15 Jan). Deploy between 18 and
- * 31 Dec (latest 31 Dec 23:00 Cairo) with its own written go, so the 17 Dec
- * pre-period reminder does not go out; matching is by exact day, nothing
- * catches up.
+ * graceReminderDays = [15, 6, 1] (1, 10 and 15 Jan) and
+ * subscriptionReminderDays = 13, so the pre-period reminder goes out on
+ * 18 Dec instead of 17 Dec. Deployed with the launch on 9 Dec; matching is by
+ * exact day, nothing catches up.
  */
 export const remindSupervisorsBeforeSubscriptionPeriodEnd = functions
   .region("us-central1")

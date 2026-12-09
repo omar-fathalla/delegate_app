@@ -284,7 +284,8 @@ every item below needs its own written go on TAS-792.
   suspend on 16 Jan 00:05 Africa/Cairo. Advance renewal stays off
   (`advanceRenewalEnabled` is not written on prod).
 - `config/subscriptions.graceReminderDays = [15, 6, 1]` (reminders on 1, 10
-  and 15 Jan). No `freePromotionLastDay`, no `advanceRenewalEnabled`.
+  and 15 Jan) and `subscriptionReminderDays = 13` (the pre-period reminder on
+  18 Dec, not 17 Dec). No `freePromotionLastDay`, no `advanceRenewalEnabled`.
   `config/subscription_dev` must not exist on prod.
 - `HOLDS_AUTHORITY_MODE=authoritative` on prod from the first cycle, in
   `functions/.env.practice-firebase-72df1`. The value reaches only functions
@@ -293,8 +294,8 @@ every item below needs its own written go on TAS-792.
   `privilegedReuploadDelegateDocument`, `reviewDocReuploadRequest`,
   `approveDelegateDocuments`, plus the suspension and payment functions.
   After the deploy every one of them must show an `updateTime` after the flip.
-- `remindSupervisorsBeforeSubscriptionPeriodEnd` deploys between 18 and 31 Dec
-  (latest 31 Dec 23:00 Cairo) so the 17 Dec reminder does not go out.
+- `remindSupervisorsBeforeSubscriptionPeriodEnd` deploys with the launch; the
+  `subscriptionReminderDays = 13` config moves its first reminder to 18 Dec.
 - `startBillingCycle` is not deployed: nothing calls it in the app or the web;
   the live "new period" button is the web callable
   `resetOrganizationBillingCycle` (TAS-563).
