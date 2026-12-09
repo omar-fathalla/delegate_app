@@ -581,6 +581,9 @@ class _DelegateCameraCaptureScreenState
               key: const Key('photo_chain_menu'),
               initialSelection: _chain.organizationUID,
               expandedInsets: EdgeInsets.zero,
+              // TAS-815: with large text a long name wraps to a second line
+              // instead of scrolling its start (the right in Arabic) away.
+              maxLines: 2,
               requestFocusOnTap: false,
               enabled: _chains.length > 1,
               label: Text(l10n.attChainLabel),
@@ -611,6 +614,7 @@ class _DelegateCameraCaptureScreenState
                   key: const Key('photo_permission_menu'),
                   initialSelection: perm.uid,
                   expandedInsets: EdgeInsets.zero,
+                  maxLines: 2, // TAS-815
                   requestFocusOnTap: false,
                   label: Text(l10n.choosePhotoPermission),
                   leadingIcon: const Icon(Symbols.assignment_turned_in_rounded),
@@ -672,6 +676,7 @@ class _DelegateCameraCaptureScreenState
                   ),
                   initialSelection: branch?.key,
                   expandedInsets: EdgeInsets.zero,
+                  maxLines: 2, // TAS-815
                   requestFocusOnTap: false,
                   enableFilter: branches.length > 6,
                   label: Text(l10n.attBranchLabel),
