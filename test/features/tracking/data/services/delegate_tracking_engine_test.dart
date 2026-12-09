@@ -324,8 +324,92 @@ void main() {
     expect(engine.isTracking, isFalse);
   });
 
-  test('TAS-773: without the server time the same check-out is not seen as '
-      'this shift', () async {
+  test('TAS-778: an open doc with a newer server check-in hands the engine '
+      'its time, and tracking goes on', () async {
+    final captured = DateTime.utc(2026, 12, 8, 19, 6);
+    final serverKept = captured.add(const Duration(minutes: 30));
+    final geo = _SlowPermissionGeolocator();
+    GeolocatorPlatform.instance = geo;
+    final db = FakeFirebaseFirestore();
+    await db.collection('delegate_tracking').doc('d1').set({
+      'currentStatus': 'inside',
+      'checkInTime': Timestamp.fromDate(serverKept),
+    });
+    final engine = DelegateTrackingEngine(
+      trackingService: DelegateTrackingService(firestore: db),
+      firestore: db,
+    );
+    unawaited(
+      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: captured),
+    );
+    geo.permission.complete(LocationPermission.whileInUse);
+    await pumpEventQueue();
+    expect(engine.isTracking, isTrue);
+    expect(engine.debugShiftCheckInTime!.isAtSameMomentAs(serverKept), isTrue);
+    engine.stopTrackingSession();
+  });
+
+  test('TAS-778 review: a late phone clock and a queued check-in: the last '
+      "shift's newer closed doc neither stops the engine nor gives it its "
+      'time; the sync then hands it the server time', () async {
+    // The last shift on the server, checked out.
+    final lastShift = DateTime.utc(2026, 12, 8, 9);
+    // The phone's clock is late: the new offline check-in looks older.
+    final captured = lastShift.subtract(const Duration(hours: 2));
+    var queued = true;
+    DelegateTrackingEngine.pendingOfflineCheckIn = (id) => id == 'd1' && queued;
+    addTearDown(() => DelegateTrackingEngine.pendingOfflineCheckIn = null);
+    final geo = _SlowPermissionGeolocator();
+    GeolocatorPlatform.instance = geo;
+    final db = FakeFirebaseFirestore();
+    final doc = db.collection('delegate_tracking').doc('d1');
+    await doc.set({
+      'currentStatus': 'checked_out',
+      'checkInTime': Timestamp.fromDate(lastShift),
+      'checkOutTime': Timestamp.fromDate(
+        lastShift.add(const Duration(hours: 8)),
+      ),
+    });
+    final engine = DelegateTrackingEngine(
+      trackingService: DelegateTrackingService(firestore: db),
+      firestore: db,
+    );
+    unawaited(
+      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: captured),
+    );
+    geo.permission.complete(LocationPermission.whileInUse);
+    await pumpEventQueue();
+    expect(engine.isTracking, isTrue);
+    expect(engine.debugShiftCheckInTime!.isAtSameMomentAs(captured), isTrue);
+
+    // The sync: the doc moves to the new shift, the engine takes the
+    // server's time, then the check-in leaves the queue.
+    final serverKept = lastShift.add(const Duration(hours: 12));
+    await doc.set({
+      'currentStatus': 'inside',
+      'checkInTime': Timestamp.fromDate(serverKept),
+    });
+    engine.adoptShiftCheckInTime(delegateId: 'd1', checkInTime: serverKept);
+    queued = false;
+    await pumpEventQueue();
+    expect(engine.isTracking, isTrue);
+    expect(engine.debugShiftCheckInTime!.isAtSameMomentAs(serverKept), isTrue);
+
+    // The server's check-out of the new shift stops it.
+    await doc.update({
+      'currentStatus': 'checked_out',
+      'checkOutTime': Timestamp.fromDate(
+        serverKept.add(const Duration(hours: 8)),
+      ),
+    });
+    await pumpEventQueue();
+    expect(engine.isTracking, isFalse);
+  });
+
+  // TAS-778: before, the engine never saw this check-out (the doc's newer
+  // check-in counted as another shift). It now takes the doc's time.
+  test('TAS-778: without adopt, a newer doc check-in is taken and its '
+      'check-out stops the engine', () async {
     final captured = DateTime.utc(2026, 12, 8, 19, 6);
     final serverKept = captured.add(const Duration(minutes: 30));
     final geo = _SlowPermissionGeolocator();
@@ -352,8 +436,7 @@ void main() {
       ),
     });
     await pumpEventQueue();
-    expect(engine.isTracking, isTrue);
-    engine.stopTrackingSession();
+    expect(engine.isTracking, isFalse);
   });
 
   group('TAS-716: decidePingRequest', () {
