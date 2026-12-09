@@ -4,6 +4,7 @@ import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:bloc/bloc.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:dartz/dartz.dart' show Either, Left;
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
@@ -342,7 +343,9 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
       result = await syncAttendance(SyncAttendanceParams(userId: event.userId));
     } catch (e) {
       // Never leave the spinner on for good (_syncsRunning) on a throw.
-      result = Left(ServerFailure(e.toString()));
+      // Only the sync status is shown, never this text (TAS-451 guard).
+      debugPrint('attendance sync threw: $e');
+      result = const Left(ServerFailure());
     }
 
     var rejected = false;
