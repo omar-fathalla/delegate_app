@@ -965,6 +965,10 @@ export function isAdminResetRequest(request: UnbindRequestRef): boolean {
  * TAS-520: is this request for the device logging in? The same id, or an id
  * from an old build of the same phone under the moves decideDeviceBinding
  * allows: Build.ID to aid_ (TAS-261), IDFV to ikc_ (TAS-409).
+ * TAS-546: and back, a request for ikc_X from the same install that now sends
+ * only its IDFV X (old build or Keychain error), as decideDeviceBinding allows
+ * for a binding on ikc_X. The binding then goes to X and moves to ikc_X once
+ * on the next login that sends ikc_X with legacy X.
  */
 export function unbindRequestIsForDevice(
   requestedDeviceId: string,
@@ -980,6 +984,7 @@ export function unbindRequestIsForDevice(
       current.startsWith(ANDROID_ID_PREFIX)) {
     return true;
   }
+  if (isIdfv(current) && asked === IOS_KEYCHAIN_PREFIX + current) return true;
   return isIdfv(asked) && current.startsWith(IOS_KEYCHAIN_PREFIX) &&
     (asked === legacy || current === IOS_KEYCHAIN_PREFIX + asked);
 }
@@ -992,7 +997,17 @@ export function unbindRequestIsForDevice(
  * - otherApprovedDeviceId: the device of an approved request this device may
  *   not take (used as the bound device when nothing is bound yet).
  * - pending: this device's own pending request; another device's pending
- *   request is never touched.
+ *   request is never touched. TAS-547: a request with this exact device id
+ *   first, then one from an old build of the same phone (the same rules as
+ *   for approved, unbindRequestIsForDevice), so updating the app does not
+ *   make a second request for the same phone. Build.ID is not unique
+ *   (TAS-261): another phone of the same delegate with the same model and
+ *   firmware takes over that old request and writes its own device id and
+ *   model on it. Accepted: it is the same delegate, and the supervisor sees
+ *   the new phone's details.
+ * - reread: requests read again inside the binding transaction (TAS-547);
+ *   they win over the query's copy like the fixed doc, and null means the doc
+ *   is gone.
  * - write: where a mismatch writes this device's pending request:
  *   "update" (its pending request exists), "create_fixed" (the fixed doc does
  *   not exist), or "create_random" (the fixed doc is closed: completed,
@@ -1004,6 +1019,7 @@ export function resolveUnbindRequests(input: {
   fixed: UnbindRequestRef | null;
   deviceId: string;
   legacyDeviceId?: string;
+  reread?: Map<string, UnbindRequestRef | null>;
 }): {
   approved: UnbindRequestRef | null;
   otherApprovedDeviceId: string;
@@ -1014,8 +1030,12 @@ export function resolveUnbindRequests(input: {
   // The fixed doc is read inside the binding transaction, so it is newer than
   // the same doc from the query: it wins, even when it is now closed.
   const byId = new Map<string, UnbindRequestRef>();
+  const reread = input.reread || new Map<string, UnbindRequestRef | null>();
+  for (const [id, r] of reread) {
+    if (r) byId.set(id, r);
+  }
   for (const r of [...(fixed ? [fixed] : []), ...input.queried]) {
-    if (!byId.has(r.id)) byId.set(r.id, r);
+    if (!byId.has(r.id) && !reread.has(r.id)) byId.set(r.id, r);
   }
   const open = [...byId.values()].filter((r) => r.status === "pending" || r.status === "approved");
   const forThisDevice = (r: UnbindRequestRef) =>
@@ -1023,9 +1043,46 @@ export function resolveUnbindRequests(input: {
   const approvedAll = open.filter((r) => r.status === "approved");
   const approved = approvedAll.find(forThisDevice) || approvedAll.find(isAdminResetRequest) || null;
   const other = approved ? null : approvedAll.find((r) => r.requestedDeviceId.trim() !== "");
-  const pending = open.find((r) => r.status === "pending" && r.requestedDeviceId.trim() === input.deviceId.trim()) || null;
+  const pendingAll = open.filter((r) => r.status === "pending");
+  const pending = pendingAll.find((r) => r.requestedDeviceId.trim() === input.deviceId.trim()) ||
+    pendingAll.find(forThisDevice) || null;
   const write = pending ? "update" : fixed ? "create_random" : "create_fixed";
   return {approved, otherApprovedDeviceId: other ? other.requestedDeviceId.trim() : "", pending, write};
+}
+
+/**
+ * TAS-547: resolveUnbindRequests, then read the chosen pending request again
+ * inside the binding transaction before it is updated (the fixed doc is read
+ * there already). A supervisor may approve or reject it between the query
+ * and the transaction; a merge on the query's copy would turn it back to
+ * pending and lose that decision. The fresh copy wins and the choice is made
+ * again, until the pending request (if any) is one read in the transaction.
+ * readRequest must be a transaction read, called before any write.
+ */
+export async function resolveUnbindRequestsInTransaction(input: {
+  queried: UnbindRequestRef[];
+  fixed: UnbindRequestRef | null;
+  fixedId: string;
+  deviceId: string;
+  legacyDeviceId?: string;
+  readRequest: (id: string) => Promise<UnbindRequestRef | null>;
+}): Promise<ReturnType<typeof resolveUnbindRequests>> {
+  const reread = new Map<string, UnbindRequestRef | null>();
+  const resolve = () => resolveUnbindRequests({
+    queried: input.queried,
+    fixed: input.fixed,
+    deviceId: input.deviceId,
+    legacyDeviceId: input.legacyDeviceId,
+    reread,
+  });
+  let requests = resolve();
+  // Each round reads a new id, so this ends after at most one read per request.
+  while (requests.pending && requests.pending.id !== input.fixedId && !reread.has(requests.pending.id)) {
+    const id = requests.pending.id;
+    reread.set(id, await input.readRequest(id));
+    requests = resolve();
+  }
+  return requests;
 }
 
 /**
