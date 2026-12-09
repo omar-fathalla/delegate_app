@@ -234,4 +234,68 @@ void main() {
     expect(runs, 1);
     expect(find.byType(SnackBar), findsNothing);
   });
+
+  // TAS-813: on the M31 the bar was opened in light, the phone went dark and
+  // the × kept the light colour (white on the now light bar).
+  testWidgets('light → dark while open: action and × follow the theme', (
+    t,
+  ) async {
+    final mode = ValueNotifier(ThemeMode.light);
+    addTearDown(mode.dispose);
+    final light = TashilTheme.light();
+    final dark = TashilTheme.dark();
+    await t.pumpWidget(
+      ValueListenableBuilder<ThemeMode>(
+        valueListenable: mode,
+        builder: (_, m, _) => MaterialApp(
+          theme: light,
+          darkTheme: dark,
+          themeMode: m,
+          home: Scaffold(
+            body: Builder(
+              builder: (c) => TextButton(
+                onPressed: () => showTashilSnackBar(
+                  c,
+                  'حُفظت الصورة',
+                  actionLabel: 'عرض',
+                  onAction: () {},
+                ),
+                child: const Text('go'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    Color? closeColor() => t
+        .widget<IconButton>(
+          find.ancestor(
+            of: find.byIcon(Icons.close_rounded),
+            matching: find.byType(IconButton),
+          ),
+        )
+        .color;
+    Color? actionColor() => t
+        .widget<TextButton>(find.widgetWithText(TextButton, 'عرض'))
+        .style
+        ?.foregroundColor
+        ?.resolve({});
+    expect(
+      closeColor(),
+      light.snackBarTheme.closeIconColor ?? light.colorScheme.onInverseSurface,
+    );
+    mode.value = ThemeMode.dark;
+    await t.pumpAndSettle();
+    expect(
+      closeColor(),
+      dark.snackBarTheme.closeIconColor ?? dark.colorScheme.onInverseSurface,
+    );
+    expect(
+      actionColor(),
+      dark.snackBarTheme.actionTextColor ?? dark.colorScheme.inversePrimary,
+    );
+    expect(closeColor(), isNot(light.colorScheme.onInverseSurface));
+  });
 }

@@ -61,9 +61,6 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
   final width = MediaQuery.sizeOf(context).width;
   final floating =
       Theme.of(context).snackBarTheme.behavior == SnackBarBehavior.floating;
-  final theme = Theme.of(context);
-  final scheme = theme.colorScheme;
-  final snackTheme = theme.snackBarTheme;
   final closeTooltip = MaterialLocalizations.of(context).closeButtonTooltip;
   // TAS-611: SnackBarAction ignored a second tap while the bar was leaving;
   // the plain TextButton needs the same guard (no double retry / report).
@@ -71,40 +68,53 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
   return messenger.showSnackBar(
     SnackBar(
       padding: const EdgeInsetsDirectional.only(start: TashilSpacing.lg),
-      content: Row(
-        children: [
-          Expanded(
-            child: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
-          ),
-          if (actionLabel != null)
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor:
-                    snackTheme.actionTextColor ?? scheme.inversePrimary,
+      // TAS-813: the colours are read when the bar is drawn, so a light/dark
+      // switch while it is open repaints the action and × too.
+      content: Builder(
+        builder: (context) {
+          final theme = Theme.of(context);
+          final scheme = theme.colorScheme;
+          final snackTheme = theme.snackBarTheme;
+          return Row(
+            children: [
+              Expanded(
+                child: Text(
+                  message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              onPressed: () {
-                if (actionFired) return;
-                actionFired = true;
-                messenger.hideCurrentSnackBar(
-                  reason: SnackBarClosedReason.action,
-                );
-                onAction!();
-              },
-              child: Text(actionLabel),
-            ),
-          // TAS-611: our own × with a stable id (see the doc above).
-          Semantics(
-            identifier: kTashilSnackBarCloseId,
-            child: IconButton(
-              tooltip: closeTooltip,
-              color: snackTheme.closeIconColor ?? scheme.onInverseSurface,
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () => messenger.hideCurrentSnackBar(
-                reason: SnackBarClosedReason.dismiss,
+              if (actionLabel != null)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor:
+                        snackTheme.actionTextColor ?? scheme.inversePrimary,
+                  ),
+                  onPressed: () {
+                    if (actionFired) return;
+                    actionFired = true;
+                    messenger.hideCurrentSnackBar(
+                      reason: SnackBarClosedReason.action,
+                    );
+                    onAction!();
+                  },
+                  child: Text(actionLabel),
+                ),
+              // TAS-611: our own × with a stable id (see the doc above).
+              Semantics(
+                identifier: kTashilSnackBarCloseId,
+                child: IconButton(
+                  tooltip: closeTooltip,
+                  color: snackTheme.closeIconColor ?? scheme.onInverseSurface,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => messenger.hideCurrentSnackBar(
+                    reason: SnackBarClosedReason.dismiss,
+                  ),
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
       // TAS-593: never on a timer; the user closes it with ×.
       persist: true,
