@@ -155,6 +155,11 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     _shiftCheckInTime = checkInTime;
   }
 
+  /// TAS-778 review: true while [delegateId] has an offline check-in not
+  /// sent yet. Set at start-up from the attendance queue (the tracking
+  /// layer does not import it); null means none.
+  static bool Function(String delegateId)? pendingOfflineCheckIn;
+
   /// [adoptShiftCheckInTime] on the app's engine, without creating it
   /// (creating it needs Firebase): an engine never created tracks nothing.
   static void adoptSharedShiftCheckInTime({
@@ -283,10 +288,21 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     // (offline check-in, untrusted clock) while the engine started with the
     // phone's: take the server's, so both guards below and the points'
     // other-shift check see one shift.
-    final newer = shift_rules.newerDocCheckIn(data, _shiftCheckInTime);
-    if (newer != null) _shiftCheckInTime = newer;
+    // TAS-778 review: while this delegate's offline check-in is still in the
+    // queue, the doc cannot hold this shift (a late phone clock can make the
+    // last shift's doc look newer): nothing is taken and nothing stops. The
+    // sync writes the doc and then calls [adoptShiftCheckInTime] before the
+    // check-in leaves the queue, so the server's time still arrives.
+    final delegateId = _activeDelegateId;
+    final checkInQueued =
+        delegateId != null &&
+        (pendingOfflineCheckIn?.call(delegateId) ?? false);
+    if (!checkInQueued) {
+      final newer = shift_rules.newerDocCheckIn(data, _shiftCheckInTime);
+      if (newer != null) _shiftCheckInTime = newer;
+    }
 
-    if (shiftClosedOnServer(data, _shiftCheckInTime)) {
+    if (!checkInQueued && shiftClosedOnServer(data, _shiftCheckInTime)) {
       debugPrint(
         '🛑 [DelegateTrackingEngine] Shift checked out on the server, stopping',
       );

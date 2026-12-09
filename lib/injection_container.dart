@@ -160,6 +160,7 @@ import 'package:delegate_app/features/photo_permission/domain/usecases/update_ph
 import 'package:delegate_app/features/photo_permission/domain/usecases/get_delegate_captured_photos.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/core/services/review_service.dart';
+import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 
 final sl = GetIt.instance;
 
@@ -319,6 +320,9 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   sl.registerLazySingleton<AttendanceOfflineQueue>(
     () => AttendanceOfflineQueueImpl(sharedPreferences: sl()),
   );
+  // TAS-778 review: the engine takes no doc time while a check-in waits.
+  DelegateTrackingEngine.pendingOfflineCheckIn = (delegateId) =>
+      sl<AttendanceOfflineQueue>().pending(delegateId).any((a) => a.isCheckIn);
   sl.registerLazySingleton<OfflineBranchCache>(
     () => OfflineBranchCache(sl<SharedPreferences>()),
   );
