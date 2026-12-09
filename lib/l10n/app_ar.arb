@@ -4819,5 +4819,113 @@
   "duCancel": "إلغاء",
   "@duCancel": {
     "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "photoDeptGeneral": "عام",
+  "@photoDeptGeneral": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptCanned": "معلبات",
+  "@photoDeptCanned": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptSpices": "عطارة",
+  "@photoDeptSpices": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptGroceryFrozen": "بقالة ومجمدات",
+  "@photoDeptGroceryFrozen": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptSweets": "حلويات",
+  "@photoDeptSweets": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptDetergents": "منظفات",
+  "@photoDeptDetergents": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptBeauty": "تجميل",
+  "@photoDeptBeauty": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptPaper": "ورقيات",
+  "@photoDeptPaper": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptComputers": "الكمبيوتر ومستلزماته",
+  "@photoDeptComputers": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptClothingFurnishings": "قسم الملابس والمفروشات",
+  "@photoDeptClothingFurnishings": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptHomeAppliances": "ادوات واجهزة منزلية",
+  "@photoDeptHomeAppliances": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqDepartmentHint": "اختر القسم (إرشادات التصوير)",
+  "@photoReqDepartmentHint": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqStartDateToday": "تاريخ البداية (اليوم): {date}",
+  "@photoReqStartDateToday": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqEndDateAuto": "تاريخ النهاية تلقائياً: {date}",
+  "@photoReqEndDateAuto": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqChainBranchesCount": "فروع {chain} ({count})",
+  "@photoReqChainBranchesCount": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photoReqAppliesChainBranches": "سيتم تطبيق إذن التصوير تلقائياً على كافة فروع ({chain}) فقط.",
+  "@photoReqAppliesChainBranches": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqSubmitChainBranches": "إرسال الطلب للاعتماد (فروع {chain})",
+  "@photoReqSubmitChainBranches": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqBranchesLoadFailed": "تعذّر تحميل فروع السلسلة، ولا يمكن إرسال الطلب. حاول مرة أخرى.",
+  "@photoReqBranchesLoadFailed": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqNoBranches": "لا توجد فروع لهذه السلسلة بعد، ولا يمكن إرسال الطلب.",
+  "@photoReqNoBranches": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqSent": "تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.",
+  "@photoReqSent": {
+    "description": "TAS-758 photo permission request"
   }
 }

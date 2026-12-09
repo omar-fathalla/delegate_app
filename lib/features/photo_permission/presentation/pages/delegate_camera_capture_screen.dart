@@ -13,7 +13,6 @@ import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'dart:io';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
@@ -24,15 +23,23 @@ import '../widgets/sync_status_banner.dart';
 import '../widgets/captured_photo_full_screen_viewer.dart';
 import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
+import '../../domain/entities/photo_permission_departments.dart';
+import '../widgets/photo_request_branches.dart';
+import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
 
 class DelegateCameraCaptureScreen extends StatefulWidget {
   final Delegate delegate;
   final PhotoPermission? initialPermission;
 
+  /// Loads the chain's branches; tests pass their own, the app reads
+  /// Firestore through [ChainBranchesLoader].
+  final PhotoRequestBranchesLoad? loadBranches;
+
   const DelegateCameraCaptureScreen({
     super.key,
     required this.delegate,
     this.initialPermission,
+    this.loadBranches,
   });
 
   @override
@@ -167,45 +174,27 @@ class _DelegateCameraCaptureScreenState
     DelegateCameraCaptureScreen._open.add(this);
   }
 
+  /// The selected chain's branches, id → name (TAS-758): the same merged
+  /// nested + root list the supervisor's request uses ([ChainBranchesLoader]),
+  /// matched by chain id only. A branch of another chain whose chain name
+  /// is empty used to match every chain by name and showed up here.
+  ///
+  /// Left null (no filtering) when the chain is unknown or a read failed,
+  /// so a partial list never hides the permission's own branches.
   Future<void> _loadOrganizationBranches() async {
+    final orgUID = _chain.organizationUID.trim();
+    if (orgUID.isEmpty) return;
     try {
-      final orgUID = _chain.organizationUID.trim();
-      final orgName = _chain.organizationName.trim().toLowerCase();
-
-      final snapshot = await FirebaseFirestore.instance
-          .collection('branches')
-          .get();
-      final map = <String, String>{};
-      for (final doc in snapshot.docs) {
-        final data = doc.data();
-        final bOrgUID = (data['organizationUID'] as String?)?.trim() ?? '';
-        final bOrgName =
-            ((data['organizationName'] as String?) ??
-                    (data['orgName'] as String?))
-                ?.trim()
-                .toLowerCase() ??
-            '';
-
-        final matchUID = orgUID.isNotEmpty && bOrgUID == orgUID;
-        // An empty chain name on a branch used to match every chain
-        // ('x'.contains('') is true), so other chains' branches showed up.
-        final matchName =
-            orgName.isNotEmpty &&
-            bOrgName.isNotEmpty &&
-            (bOrgName == orgName ||
-                bOrgName.contains(orgName) ||
-                orgName.contains(bOrgName));
-
-        if (matchUID || matchName) {
-          final branchName =
-              (data['branchName'] as String?) ??
-              (data['name'] as String?) ??
-              (data['title'] as String?) ??
-              doc.id;
-          map[doc.id] = branchName;
-        }
-      }
-
+      final load = widget.loadBranches ?? ChainBranchesLoader().load;
+      final result = await load(orgUID);
+      if (result.failed || result.partial) return;
+      final map = <String, String>{
+        for (final b in result.branches)
+          if (b.id.trim().isNotEmpty)
+            b.id.trim(): b.branchName.trim().isNotEmpty
+                ? b.branchName.trim()
+                : b.id.trim(),
+      };
       if (mounted && orgUID == _chain.organizationUID.trim()) {
         setState(() {
           _orgBranchesMap = map;
@@ -632,7 +621,7 @@ class _DelegateCameraCaptureScreenState
                         label: l10n.permissionOption(
                           p.companyName,
                           (p.department ?? '').trim().isNotEmpty
-                              ? ' (${p.department})'
+                              ? ' (${photoDepartmentLabel(l10n, p.department!)})'
                               : '',
                           p.branchNames.length,
                         ),
@@ -709,7 +698,9 @@ class _DelegateCameraCaptureScreenState
               if ((perm.department ?? '').trim().isNotEmpty)
                 fact(
                   Symbols.groups_rounded,
-                  l10n.departmentLabel(perm.department!),
+                  l10n.departmentLabel(
+                    photoDepartmentLabel(l10n, perm.department!),
+                  ),
                 ),
               fact(
                 Symbols.event_available_rounded,

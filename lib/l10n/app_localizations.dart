@@ -15616,6 +15616,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get duCancel;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get photoDeptGeneral;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Canned food'**
+  String get photoDeptCanned;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Spices and herbs'**
+  String get photoDeptSpices;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Grocery and frozen'**
+  String get photoDeptGroceryFrozen;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Sweets'**
+  String get photoDeptSweets;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Detergents'**
+  String get photoDeptDetergents;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Beauty'**
+  String get photoDeptBeauty;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Paper products'**
+  String get photoDeptPaper;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Computers and accessories'**
+  String get photoDeptComputers;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Clothing and furnishings'**
+  String get photoDeptClothingFurnishings;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Household tools and appliances'**
+  String get photoDeptHomeAppliances;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the department (photo guidelines)'**
+  String get photoReqDepartmentHint;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Start date (today): {date}'**
+  String photoReqStartDateToday(String date);
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'End date (automatic): {date}'**
+  String photoReqEndDateAuto(String date);
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'{chain} branches ({count})'**
+  String photoReqChainBranchesCount(String chain, int count);
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'The photo permission will apply automatically to all branches of ({chain}) only.'**
+  String photoReqAppliesChainBranches(String chain);
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for approval ({chain} branches)'**
+  String photoReqSubmitChainBranches(String chain);
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the chain\'s branches, so the request can\'t be sent. Try again.'**
+  String get photoReqBranchesLoadFailed;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'This chain has no branches yet, so a request can\'t be sent.'**
+  String get photoReqNoBranches;
+
+  /// TAS-758 photo permission request
+  ///
+  /// In en, this message translates to:
+  /// **'The photo permission request was sent to the marketing team.'**
+  String get photoReqSent;
 }
 
 class _AppLocalizationsDelegate

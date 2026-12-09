@@ -208,6 +208,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         PermissionActionSuccess(
           permission: permission,
           message: 'تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.',
+          requested: true,
         ),
       ),
     );
