@@ -4,6 +4,7 @@ import 'package:patrol/patrol.dart';
 import 'patrol_native_actions.dart';
 import 'smoke_dev_credentials.dart';
 import 'smoke_login_finders.dart';
+import 'smoke_login_screen_probe.dart';
 import 'smoke_login_wait.dart';
 
 const Duration smokeLoginFieldTimeout = Duration(seconds: 45);
@@ -28,30 +29,82 @@ Future<void> _pumpUntil(
   expect(predicate(), isTrue, reason: 'Patrol smoke deadline elapsed');
 }
 
-Future<void> awaitDevMainMenuAfterLogin(PatrolIntegrationTester $) async {
+/// How often the staff login retries the iOS Save Password dismiss.
+const Duration smokeSavePasswordRetryEvery = Duration(seconds: 6);
+const int smokeMaxSavePasswordDismissPasses = 8;
+
+/// Waits for the main menu after a login was submitted.
+///
+/// TAS-715: the main menu is checked on every pump, also while the Save
+/// Password dismiss runs (`stopWhen`). [dismissSavePassword] is false for the
+/// delegate login, which has no password field, so iOS never offers to save
+/// one. When [organizationName] is set and the login asks «اختر المؤسسة», the
+/// card of that chain is tapped. If the deadline passes, the failure says
+/// what the app shows instead ([describeDevLoginScreen]).
+Future<void> awaitDevMainMenuAfterLogin(
+  PatrolIntegrationTester $, {
+  bool dismissSavePassword = true,
+  String? organizationName,
+}) async {
+  bool mainMenuShown() => $.tester.any(devMainMenuButtonFinder());
   final end = DateTime.now().add(smokePostLoginDeadline);
-  var tick = 0;
   var savePasswordDismissPasses = 0;
-  const maxSavePasswordDismissPasses = 8;
+  DateTime? lastDismiss;
+  var organizationPicked = false;
   while (DateTime.now().isBefore(end)) {
-    if (tick % 24 == 0 && savePasswordDismissPasses < maxSavePasswordDismissPasses) {
-      await patrolDismissIosSavePasswordSheet($);
-      savePasswordDismissPasses++;
-    }
-    tick++;
     await $.tester.pump(smokePostLoginPumpStep);
-    if ($.tester.any(devMainMenuButtonFinder())) {
+    if (mainMenuShown()) {
       await $(devMainMenuButtonFinder()).waitUntilVisible(
         timeout: smokeLoginFieldTimeout,
       );
       return;
     }
+    if (organizationName != null &&
+        !organizationPicked &&
+        $.tester.any(devOrganizationSelectorFinder())) {
+      organizationPicked = await _pickDevOrganization($, organizationName);
+      continue;
+    }
+    final now = DateTime.now();
+    if (dismissSavePassword &&
+        savePasswordDismissPasses < smokeMaxSavePasswordDismissPasses &&
+        (lastDismiss == null ||
+            now.difference(lastDismiss) >= smokeSavePasswordRetryEvery)) {
+      await patrolDismissIosSavePasswordSheet($, stopWhen: mainMenuShown);
+      savePasswordDismissPasses++;
+      lastDismiss = DateTime.now();
+    }
   }
   expect(
-    $.tester.any(devMainMenuButtonFinder()),
+    mainMenuShown(),
     isTrue,
-    reason: 'Patrol login deadline elapsed before main menu',
+    reason:
+        'Patrol login deadline elapsed before main menu. '
+        'Screen: ${describeDevLoginScreen($.tester)}',
   );
+}
+
+/// Taps the «اختر المؤسسة» card named [organizationName] (TAS-715). Fails
+/// with the names on the sheet when that chain is not one of them.
+Future<bool> _pickDevOrganization(
+  PatrolIntegrationTester $,
+  String organizationName,
+) async {
+  // Let the sheet finish its entrance before reading the cards.
+  await $.tester.pump(const Duration(milliseconds: 600));
+  final card = devOrganizationCardFinder(organizationName);
+  expect(
+    $.tester.any(card),
+    isTrue,
+    reason:
+        'Organization sheet has no card «$organizationName» '
+        '(set PATROL_DEV_DELEGATE_ORG). Cards: '
+        '${devVisibleOrganizationNames($.tester)}',
+  );
+  await $(card.first).scrollTo();
+  await $.tester.tap(card.first);
+  await $.tester.pump(smokePostLoginPumpStep);
+  return true;
 }
 
 /// Fills phone + secret on the dev login screen and submits.
@@ -86,7 +139,6 @@ Future<void> submitDevDummyLogin(
   await $.tester.tap(submit);
   await $.tester.pump(smokePostLoginPumpStep);
 
-  await patrolDismissIosSavePasswordSheet($);
   await awaitDevMainMenuAfterLogin($);
 }
 
@@ -134,10 +186,14 @@ Future<void> submitDevDelegateDummyLogin(
   await $.tester.tap(submit);
   await $.tester.pump(smokePostLoginPumpStep);
 
-  await patrolDismissIosSavePasswordSheet($);
-  await $.tester.pump(const Duration(milliseconds: 800));
-  await patrolDismissIosSavePasswordSheet($);
-  await awaitDevMainMenuAfterLogin($);
+  // TAS-715: no Save Password dismiss (no password field, so no iOS sheet;
+  // the dismiss only spent 24 s per call), and the gate's seed delegate is in
+  // two chains, so the login asks «اختر المؤسسة» first.
+  await awaitDevMainMenuAfterLogin(
+    $,
+    dismissSavePassword: false,
+    organizationName: patrolDevDelegateOrganization,
+  );
 }
 
 /// Maestro-only journey assertion (profile phone + role). Patrol setup must not call this.
