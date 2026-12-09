@@ -2225,8 +2225,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               child: Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: colorScheme.errorContainer,
-                    foregroundColor: colorScheme.onErrorContainer,
+                    backgroundColor: colorScheme.primary,
+                    foregroundColor: colorScheme.onPrimary,
                     radius: 17,
                     child: const Icon(Icons.person_off_rounded, size: 18),
                   ),
@@ -2530,11 +2530,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       ),
                       if (_canDeleteLogs) ...[
                         const SizedBox(width: 4),
-                        IconButton(
+                        IconButton.filled(
                           visualDensity: VisualDensity.compact,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          icon: Icon(Icons.delete_outline_rounded, color: colorScheme.outline, size: 17),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 17),
                           tooltip: _t.afDeleteLog,
                           onPressed: () => _deleteAuditLog(context, docId, delegateName),
                         ),
@@ -2605,8 +2605,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: colorScheme.errorContainer,
-                  foregroundColor: colorScheme.onErrorContainer,
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
                   radius: 20,
                   child: const Icon(Icons.person_off_rounded, size: 22),
                 ),
@@ -2971,8 +2971,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 ),
                 const Spacer(),
                 if (_canDeleteLogs)
-                  IconButton(
-                    icon: Icon(Icons.delete_outline_rounded, color: colorScheme.outline, size: 19),
+                  IconButton.filled(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 19),
                     tooltip: _t.afDeleteLog,
                     onPressed: () => _deleteAuditLog(context, docId, delegateName),
                   ),
@@ -4384,8 +4384,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: colorScheme.errorContainer,
-                  foregroundColor: colorScheme.onErrorContainer,
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
                   radius: 20,
                   child: const Icon(Icons.phonelink_erase_rounded, size: 22),
                 ),
@@ -4747,8 +4747,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: isLocked ? colorScheme.primaryContainer : colorScheme.surfaceContainerHighest,
-                  foregroundColor: isLocked ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
+                  // TAS-664: primary in both states (TAS-384); the icon tells
+                  // locked from unlocked.
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
                   radius: 18,
                   child: Icon(
                     isLocked ? Icons.phonelink_lock_rounded : Icons.phonelink_setup_rounded,
