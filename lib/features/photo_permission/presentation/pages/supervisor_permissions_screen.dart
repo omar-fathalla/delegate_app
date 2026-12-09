@@ -128,6 +128,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                   },
                 ),
                 IconButton(
+                  tooltip: AppLocalizations.of(context)!.refreshAction,
                   icon: const Icon(Icons.refresh_rounded),
                   onPressed: _loadData,
                 ),
@@ -881,6 +882,7 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                         ),
                       ),
                       IconButton(
+                        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(context),
                       ),

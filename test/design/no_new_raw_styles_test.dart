@@ -11,8 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Counted in `lib/` outside `lib/core/design/` (the design system itself),
 /// `lib/features/playground/` (dev-only demos: the content-colour demo needs
 /// fixed sample image colours; TAS-383) and generated files.
-const _fontSizeBaseline = 960; // TAS-404/433/438, TAS-600, TAS-601, TAS-602, TAS-603, TAS-604, TAS-605
-const _hexColorBaseline = 208; // TAS-411, TAS-600, TAS-601, TAS-602, TAS-605
+const _fontSizeBaseline = 947; // TAS-404/433/438, TAS-600, TAS-601, TAS-602, TAS-603, TAS-604, TAS-605, TAS-804
+const _hexColorBaseline = 203; // TAS-411, TAS-600, TAS-601, TAS-602, TAS-605, TAS-804
 
 void main() {
   final fontSize = RegExp(r'\bfontSize\s*:');

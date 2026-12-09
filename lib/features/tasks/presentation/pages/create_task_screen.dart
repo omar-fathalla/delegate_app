@@ -804,6 +804,7 @@ class _TaskAssigneeSelectionBottomSheetState
                   ),
                 ),
                 IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded),
                 ),
@@ -823,6 +824,7 @@ class _TaskAssigneeSelectionBottomSheetState
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
+                      tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                         icon: const Icon(Icons.clear_rounded),
                         onPressed: () {
                           _searchController.clear();

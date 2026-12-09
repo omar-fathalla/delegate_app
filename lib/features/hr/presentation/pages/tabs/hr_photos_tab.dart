@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/l10n/locale_code.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
@@ -281,10 +282,20 @@ class HRPhotosTabState extends State<HRPhotosTab> {
     }
   }
 
+  /// Text and icons over a photo use the dark theme's roles (TAS-352
+  /// pattern), so they stay light on the scrim in light mode too.
+  /// Built once: the grid asks for it on every thumbnail.
+  static final ColorScheme _darkScheme = AppTheme.darkTheme().colorScheme;
+
+  ColorScheme _overPhotoScheme(BuildContext context) {
+    final base = Theme.of(context);
+    return base.brightness == Brightness.dark ? base.colorScheme : _darkScheme;
+  }
+
   void _openPhotoDetail(CapturedPhoto photo) {
     showDialog(
       context: context,
-      barrierColor: Colors.black87,
+      barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.87),
       builder: (dialogContext) {
         bool isSaving = false;
         bool saveSuccess = false;
@@ -293,6 +304,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
         return StatefulBuilder(
           builder: (dialogContentContext, setDialogState) {
             final colorScheme = Theme.of(dialogContentContext).colorScheme;
+            final onPhoto = _overPhotoScheme(dialogContentContext);
 
             return Dialog(
               backgroundColor: Colors.transparent,
@@ -309,12 +321,13 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                             ? photo.delegateName
                             : _l10n.hrTabsFieldPhotoPreview,
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: Colors.white,
+                          color: onPhoto.onSurface,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                        icon: Icon(Icons.close_rounded, color: onPhoto.onSurface, size: 28),
                         onPressed: () => Navigator.pop(dialogContext),
                       ),
                     ],
@@ -342,31 +355,31 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.8),
+                      color: onPhoto.scrim.withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(HrRadius.card),
-                      border: Border.all(color: Colors.white24),
+                      border: Border.all(color: onPhoto.outlineVariant),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.storefront_rounded, size: 16, color: Colors.amber),
+                            Icon(Icons.storefront_rounded, size: 16, color: onPhoto.primary),
                             const SizedBox(width: 6),
                             Text(
                               photo.branchName.isNotEmpty ? BranchDisplayCache.instance.displayName(photo.branchName) : _l10n.hrTabsBranchUnspecified,
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Colors.white,
+                                color: onPhoto.onSurface,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             const Spacer(),
-                            const Icon(Icons.schedule_rounded, size: 14, color: Colors.white70),
+                            Icon(Icons.schedule_rounded, size: 14, color: onPhoto.onSurfaceVariant),
                             const SizedBox(width: 4),
                             Text(
                               DateFormat('yyyy/MM/dd - hh:mm a', Localizations.localeOf(context).languageCode).format(photo.capturedAt),
                               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                color: Colors.white70,
+                                color: onPhoto.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -376,7 +389,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                           Text(
                             _l10n.hrTabsNotes(photo.comment),
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Colors.white,
+                              color: onPhoto.onSurface,
                             ),
                           ),
                         ],
@@ -439,10 +452,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                                   }
                                 },
                           icon: isSaving
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(strokeWidth: 2, ),
                                 )
                               : Icon(
                                   saveSuccess ? Icons.check_circle_rounded : Icons.download_rounded,
@@ -836,6 +849,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
         itemCount: filtered.length,
         itemBuilder: (context, index) {
           final photo = filtered[index];
+          final onPhoto = _overPhotoScheme(context);
           return InkWell(
             onTap: () => _openPhotoDetail(photo),
             borderRadius: BorderRadius.circular(HrRadius.card),
@@ -864,9 +878,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withValues(alpha: 0.25),
+                            onPhoto.scrim.withValues(alpha: 0.25),
                             Colors.transparent,
-                            Colors.black.withValues(alpha: 0.8),
+                            onPhoto.scrim.withValues(alpha: 0.8),
                           ],
                           stops: const [0.0, 0.4, 1.0],
                         ),
@@ -885,7 +899,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         Text(
                           photo.delegateName.isNotEmpty ? photo.delegateName : _l10n.delegateRole,
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.white,
+                            color: onPhoto.onSurface,
                             fontWeight: FontWeight.bold,
                           ),
                           maxLines: 1,
@@ -894,13 +908,13 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         const SizedBox(height: 2),
                         Row(
                           children: [
-                            const Icon(Icons.storefront_rounded, size: 12, color: Colors.amber),
+                            Icon(Icons.storefront_rounded, size: 12, color: onPhoto.primary),
                             const SizedBox(width: 4),
                             Expanded(
                               child: BranchNameLabel(
                                 branchName: photo.branchName,
                                 style: HrFont.labelSmallOf(context)?.copyWith(
-                                  color: Colors.white70,
+                                  color: onPhoto.onSurfaceVariant,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -912,7 +926,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         Text(
                           DateFormat('MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
                           style: HrFont.labelSmallOf(context)?.copyWith(
-                            color: Colors.white54,
+                            color: onPhoto.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -2041,6 +2055,7 @@ class _HrPhotoRequestSheetState
                         ),
                       ),
                       IconButton(
+                        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(context),
                       ),

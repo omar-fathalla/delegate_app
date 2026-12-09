@@ -9,6 +9,7 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
@@ -935,6 +936,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           ),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                   icon: const Icon(Icons.close_rounded, size: 16),
                   onPressed: () {
                     _searchController.clear();
@@ -1390,37 +1392,29 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              height: 40,
-              child: SegmentedButton<bool>(
-                key: const ValueKey('tracking_view_switch'),
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  visualDensity: VisualDensity.standard,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size(0, 40),
+            ButtonGroup<bool>(
+              key: const ValueKey('tracking_view_switch'),
+              variant: ButtonGroupVariant.connected,
+              selected: {_isMapView},
+              onSelectionChanged: (selection) {
+                final val = selection.first;
+                setState(() {
+                  if (!val) _selectedDelegateId = null;
+                  _isMapView = val;
+                });
+              },
+              items: [
+                ButtonGroupItem<bool>(
+                  value: true,
+                  label: _l10n.hrShellLiveMap,
+                  icon: Icons.map_outlined,
                 ),
-                segments: [
-                  ButtonSegment<bool>(
-                    value: true,
-                    label: Text(_l10n.hrShellLiveMap),
-                    icon: const Icon(Icons.map_outlined),
-                  ),
-                  ButtonSegment<bool>(
-                    value: false,
-                    label: Text(_l10n.ltDetailedList(totalCount)),
-                    icon: const Icon(Icons.view_list_outlined),
-                  ),
-                ],
-                selected: {_isMapView},
-                onSelectionChanged: (selection) {
-                  final val = selection.first;
-                  setState(() {
-                    if (!val) _selectedDelegateId = null;
-                    _isMapView = val;
-                  });
-                },
-              ),
+                ButtonGroupItem<bool>(
+                  value: false,
+                  label: _l10n.ltDetailedList(totalCount),
+                  icon: Icons.view_list_outlined,
+                ),
+              ],
             ),
             if (totalCount > 0) ...[
               const SizedBox(width: 12),

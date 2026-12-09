@@ -274,6 +274,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                         trailing: _searchController.text.isNotEmpty
                             ? [
                                 IconButton(
+                                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                                   icon: const Icon(Icons.clear_rounded),
                                   onPressed: () {
                                     _searchController.clear();

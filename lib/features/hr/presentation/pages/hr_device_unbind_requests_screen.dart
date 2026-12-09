@@ -311,6 +311,7 @@ class _HRDeviceUnbindRequestsScreenState
                       ),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
+                            tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                               icon: const Icon(Icons.clear_rounded, size: 16),
                               onPressed: () {
                                 _searchController.clear();

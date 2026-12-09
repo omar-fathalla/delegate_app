@@ -392,6 +392,7 @@ class _DelegateSubscriptionRequestsPageState
             switchOutCurve: AppMotionCurves.standardAccelerate,
             child: _searchQuery.isNotEmpty
                 ? IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     key: const ValueKey('clear_search_btn'),
                     icon: Icon(
                       Icons.close_rounded,
