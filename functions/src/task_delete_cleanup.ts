@@ -42,7 +42,8 @@ export async function deleteTaskNotifications(
 /**
  * Deletes the task's proofs docs and their files. The bucket is only
  * asked for when there are proofs. A failed file or doc delete is logged
- * and skipped. Returns the number of proofs docs seen.
+ * (the error only: paths and doc ids hold the delegate uid) and skipped.
+ * Returns the number of proofs docs seen.
  */
 export async function deleteTaskProofs(
   taskRef: admin.firestore.DocumentReference,
@@ -57,13 +58,13 @@ export async function deleteTaskProofs(
       try {
         await bucket.file(path).delete();
       } catch (err) {
-        warn("proof file delete failed", {path, err: String(err)});
+        warn("proof file delete failed", {err: String(err)});
       }
     }
     try {
       await doc.ref.delete();
     } catch (err) {
-      warn("proof doc delete failed", {id: doc.id, err: String(err)});
+      warn("proof doc delete failed", {err: String(err)});
     }
   }
   return proofs.size;

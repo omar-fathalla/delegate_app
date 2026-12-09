@@ -152,7 +152,6 @@ export const getTaskProofImage = functions
     return await readProofBytes(imagePath);
   });
 
-/** Admin cleanup of per-uploader proof files when a task is hard-deleted. */
 /**
  * A deleted task takes its notifications (TAS-533), its proofs docs and
  * their files with it. The notification clean-up runs first and on its
@@ -173,7 +172,8 @@ export const onTaskDeleted = functions
       functions.logger.warn("task notifications delete failed", {taskId, err: String(err)});
     }
     try {
-      await deleteTaskProofs(snap.ref, () => admin.storage().bucket(), functions.logger.warn);
+      await deleteTaskProofs(snap.ref, () => admin.storage().bucket(),
+        (msg, data) => functions.logger.warn(msg, {taskId, ...data}));
     } catch (err) {
       functions.logger.warn("task proofs delete failed", {taskId, err: String(err)});
     }
