@@ -186,6 +186,13 @@ async function uploadPath(idToken, objectPath) {
   return res.status;
 }
 
+async function readPath(idToken, objectPath) {
+  const res = await fetch(`https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/${encodeURIComponent(objectPath)}?alt=media`, {
+    headers: {"Authorization": `Firebase ${idToken}`},
+  });
+  return res.status;
+}
+
 // Storage-only probes for the compact-claims token (which rule part denies).
 async function probe() {
   const key = apiKey();
@@ -200,6 +207,15 @@ async function probe() {
   out.leave30 = await uploadPath(t, `leave_attachments/${co(30)}/${MULTI}/leave_${stamp}.jpg`);
   out.leave0 = await uploadPath(t, `leave_attachments/${co(0)}/${MULTI}/leave_${stamp}.jpg`);
   out.perm30plain = await uploadPath(t, `organizations/${org(30)}/companies/${co(30)}/permissions/seed-fake-tas674-perm/photo_${stamp}.jpg`);
+  // TAS-679: the new leave path names the chain (403 until the TAS-679
+  // storage.rules are on tashil-dev, then 200 for both).
+  out.leaveChain30 = await uploadPath(t, `organizations/${org(30)}/companies/${co(30)}/leave_attachments/${MULTI}/leave_${stamp}.jpg`);
+  out.leaveChain0 = await uploadPath(t, `organizations/${org(0)}/companies/${co(0)}/leave_attachments/${MULTI}/leave_${stamp}.jpg`);
+  // TAS-679 item 6: reading a permission photo in a non-primary company
+  // goes through delegateTokenReadsCompany (delegate_memberships).
+  if (out.perm30plain === 200) {
+    out.permRead30 = await readPath(t, `organizations/${org(30)}/companies/${co(30)}/permissions/seed-fake-tas674-perm/photo_${stamp}.jpg`);
+  }
   console.log(JSON.stringify(out));
 }
 
