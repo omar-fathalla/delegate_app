@@ -8,11 +8,10 @@ appId: com.tashil.delegate.dev
 # on the seed-fake-hr-org copy, only the profile photo).
 # «إضافة جزاء» is visible on the card; its submit is refused today
 # (TAS-424), so the journey does not press it.
-# TAS-634: «طلب حذف» must NOT show. Fake Company Alpha is linked to the
-# protected «فتح الله (تجريبي)» chain (TAS-487), autoLinkOnDelegateWrite copies
-# that name into every delegate's allOrganizationNames (TAS-254), and the app
-# hides delete requests for Fathalla delegates (isFathallaDelegate). Covering
-# «طلب حذف» itself needs a fake company with no Fathalla chain.
+# TAS-802 (user decision 2026-12-09): «طلب حذف» shows on every delegate of
+# the company, the Fathalla chain's and those linked to it included (Fake
+# Company Alpha is linked to «فتح الله (تجريبي)», TAS-487). The journey only
+# checks it is in the menu; it never sends a request.
 
 - runFlow:
     file: ../subflows/resume-staff-journey.yaml
@@ -37,8 +36,8 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "تعديل البيانات(\\n.*)?"
     timeout: 10000
-# TAS-634: no «طلب حذف» (see the header).
-- assertNotVisible: "طلب حذف(\\n.*)?"
+# TAS-802: «طلب حذف» is there (see the header).
+- assertVisible: "طلب حذف(\\n.*)?"
 - assertVisible: "إضافة جزاء(\\n.*)?"
 - assertVisible: "إيقاف المندوب(\\n.*)?"
 # The ⋮ menu is a popup route (TAS-601, TAS-644): Android back closes the

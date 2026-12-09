@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -8519,7 +8518,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get delDlgInfo =>
-      'هذا الإجراء مخصص للمناديب التابعين لسلاسل أخرى غير فتح الله ماركت (مثل جملة ماركت). عند إرسال الطلب، ستتم مراجعته واعتماده بواسطة Super Admin ليتم حذف المندوب وبياناته بالكامل من السيستم.';
+      'بعد إرسال الطلب، ستراجعه الإدارة العليا (Super Admin)، وعند اعتماده يُحذف المندوب وبياناته من جميع السلاسل.';
 
   @override
   String get delDlgReasonLabel => 'سبب طلب الحذف (اختياري)';

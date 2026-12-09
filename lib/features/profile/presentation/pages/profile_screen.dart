@@ -31,14 +31,14 @@ import 'package:delegate_app/features/profile/presentation/utils/document_review
 
 /// TAS-659 (user decision 2026-11-30): on a delegate's profile the company
 /// supervisor ([UserRole.admin]) sends «طلب حذف» like the delegate card,
-/// never a direct delete; not for itself and not for a Fathalla delegate
-/// ([isFathallaDelegate], the card's rule).
+/// never a direct delete, and not for itself. TAS-802 (2026-12-09): Fathalla
+/// delegates too, like the card.
 bool profileCanRequestDelete({
   required Delegate? viewer,
   required Delegate target,
 }) {
   if (viewer == null || viewer.uid == target.uid) return false;
-  return viewer.role == UserRole.admin && !isFathallaDelegate(target);
+  return viewer.role == UserRole.admin;
 }
 
 class ProfileScreen extends StatefulWidget {
@@ -462,8 +462,8 @@ class _ProfileBody extends StatelessWidget {
 
   /// TAS-659 (user decision 2026-11-30): the company supervisor never
   /// deletes a delegate directly from the profile. It sends «طلب حذف» to
-  /// the approvers, with the same rule as the card: not for itself, not for
-  /// a Fathalla delegate (`isFathallaDelegate`).
+  /// the approvers, with the same rule as the card: not for itself
+  /// (Fathalla delegates included since TAS-802).
   bool _canRequestDelete(BuildContext context, Delegate target) =>
       profileCanRequestDelete(viewer: _viewer(context), target: target);
 

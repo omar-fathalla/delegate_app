@@ -14564,7 +14564,7 @@ abstract class AppLocalizations {
   /// TAS-754 supervisor Delegates tab
   ///
   /// In en, this message translates to:
-  /// **'This action is for delegates of chains other than Fathalla Market (such as Gomla Market). Once sent, the request is reviewed and approved by a Super Admin, and the delegate and all their data are deleted from the system.'**
+  /// **'Once sent, a Super Admin reviews the request. If it is approved, the delegate and all their data are deleted from every chain.'**
   String get delDlgInfo;
 
   /// TAS-754 supervisor Delegates tab

@@ -7232,7 +7232,7 @@
   "@delDlgSubtitle": {
     "description": "TAS-754 supervisor Delegates tab"
   },
-  "delDlgInfo": "This action is for delegates of chains other than Fathalla Market (such as Gomla Market). Once sent, the request is reviewed and approved by a Super Admin, and the delegate and all their data are deleted from the system.",
+  "delDlgInfo": "Once sent, a Super Admin reviews the request. If it is approved, the delegate and all their data are deleted from every chain.",
   "@delDlgInfo": {
     "description": "TAS-754 supervisor Delegates tab"
   },
