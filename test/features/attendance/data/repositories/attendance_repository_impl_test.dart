@@ -49,6 +49,7 @@ class MockAttendanceRemoteDataSource implements AttendanceRemoteDataSource {
   getHistoryPaginatedStub;
   Future<AttendanceModel?> Function(String, String)? findActiveAttendanceStub;
   Future<void> Function(OfflineAttendanceAction)? sendOfflineActionStub;
+  final List<bool> adoptTimes = [];
   final List<OfflineAttendanceAction> sentOffline = [];
   Future<Map<String, dynamic>?> Function(String)? getBranchByNameStub;
   Future<ResolvedBranchDocument?> Function({
@@ -181,7 +182,11 @@ class MockAttendanceRemoteDataSource implements AttendanceRemoteDataSource {
   }
 
   @override
-  Future<void> sendOfflineAction(OfflineAttendanceAction action) async {
+  Future<void> sendOfflineAction(
+    OfflineAttendanceAction action, {
+    bool adoptTime = true,
+  }) async {
+    adoptTimes.add(adoptTime);
     syncCallCount++;
     if (sendOfflineActionStub != null) await sendOfflineActionStub!(action);
     sentOffline.add(action);
@@ -907,6 +912,25 @@ void main() {
         expect(items.single.checkOutTime, time.at);
       },
     );
+
+    test('TAS-783: queue inA, outA, inB: only the last check-in hands the '
+        'engine its time', () async {
+      await checkIn();
+      await offlineRepo.checkOut(
+        'key-1-0000',
+        30.0444,
+        31.2357,
+        userId: 'u1',
+        organizationId: 'org1',
+      );
+      await checkIn();
+      expect(mockQueue.pending('u1').length, 3);
+      online = true;
+      mockRemote.adoptTimes.clear();
+      final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+      expect(result, const Right(null));
+      expect(mockRemote.adoptTimes, [false, false, true]);
+    });
 
     test(
       'sync sends in order and removes each item after its success only',

@@ -739,13 +739,18 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     }
     final rejected = <String>[];
     final droppedCheckIns = <String>{};
-    for (final a in items) {
+    for (final (i, a) in items.indexed) {
       if (!a.isCheckIn && droppedCheckIns.contains(a.attendanceId)) {
         await offlineQueue.remove(uid, a.id);
         continue;
       }
       try {
-        await remoteDataSource.sendOfflineAction(a);
+        // TAS-783: only the last action of the queue hands the tracking
+        // engine its check-in time (inA, outA, inB: B's, never A's).
+        await remoteDataSource.sendOfflineAction(
+          a,
+          adoptTime: i == items.length - 1,
+        );
         await offlineQueue.remove(uid, a.id);
       } on ServerFailure catch (f) {
         // Refused on purpose: AttendanceServerRefused, or outside the branch

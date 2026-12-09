@@ -105,6 +105,10 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
 
   static DelegateTrackingEngine? _created;
 
+  /// Makes a test's engine the app's one, for the static entry points.
+  @visibleForTesting
+  static set debugShared(DelegateTrackingEngine? engine) => _created = engine;
+
   /// TAS-710: whether the app's engine runs, without creating it (creating
   /// it needs Firebase). An engine never created is not tracking.
   static bool get sharedIsTracking => _created?.isTracking ?? false;
@@ -151,9 +155,77 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     required String delegateId,
     required DateTime checkInTime,
   }) {
+    if (_hold?.delegateId == delegateId) _hold = null;
     if (!_isTracking || _activeDelegateId != delegateId) return;
     _shiftCheckInTime = checkInTime;
   }
+
+  /// TAS-783: an offline check-in of [delegateId] reached the server but its
+  /// time could not be read, so the engine has only the phone's (maybe late)
+  /// time. The `delegate_tracking` doc it sees now (or first, if it is not
+  /// running) still holds the last shift: it neither gives its time nor
+  /// stops the engine. Kept per delegate, across [restartTrackingSession];
+  /// it ends on an adopt, on a doc with another `checkInTime` or
+  /// `checkOutTime`, on any other stop, or on a session of another delegate.
+  static void holdStaleDoc(String delegateId) {
+    final hold = _StaleDocHold(delegateId);
+    final engine = _created;
+    if (engine != null &&
+        engine._isTracking &&
+        engine._activeDelegateId == delegateId &&
+        engine._lastDocSeen) {
+      hold.capture(engine._lastDocCheckInMs, engine._lastDocCheckOutMs);
+    }
+    _hold = hold;
+  }
+
+  static _StaleDocHold? _hold;
+
+  @visibleForTesting
+  static bool get debugHoldActive => _hold != null;
+
+  @visibleForTesting
+  static void debugClearHold() => _hold = null;
+
+  /// The `checkInTime` / `checkOutTime` of the last doc snapshot, for
+  /// [holdStaleDoc].
+  bool _lastDocSeen = false;
+  int? _lastDocCheckInMs;
+  int? _lastDocCheckOutMs;
+
+  /// TAS-783: true while [_hold] covers this snapshot; a changed doc ends it.
+  bool _docHeld(String? delegateId, Map<String, dynamic> data) {
+    final hold = _hold;
+    if (hold == null || delegateId == null || hold.delegateId != delegateId) {
+      return false;
+    }
+    final checkIn = _asMs(data['checkInTime']);
+    final checkOut = _asMs(data['checkOutTime']);
+    if (!hold.captured) {
+      hold.capture(checkIn, checkOut);
+      return true;
+    }
+    if (hold.checkInMs != checkIn || hold.checkOutMs != checkOut) {
+      _hold = null;
+      return false;
+    }
+    return true;
+  }
+
+  /// TAS-783 review: the doc is not this shift's (held, or this delegate's
+  /// check-in still queued), so a point is not judged against its branch.
+  @visibleForTesting
+  bool pointDocHeld(String delegateId) => _pointDocHeld(delegateId);
+
+  bool _pointDocHeld(String delegateId) =>
+      _hold?.delegateId == delegateId ||
+      (pendingOfflineCheckIn?.call(delegateId) ?? false);
+
+  static int? _asMs(Object? raw) => raw is Timestamp
+      ? raw.millisecondsSinceEpoch
+      : raw is DateTime
+      ? raw.millisecondsSinceEpoch
+      : null;
 
   /// TAS-778 review: true while [delegateId] has an offline check-in not
   /// sent yet. Set at start-up from the attendance queue (the tracking
@@ -165,10 +237,13 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   static void adoptSharedShiftCheckInTime({
     required String delegateId,
     required DateTime checkInTime,
-  }) => _created?.adoptShiftCheckInTime(
-    delegateId: delegateId,
-    checkInTime: checkInTime,
-  );
+  }) {
+    if (_hold?.delegateId == delegateId) _hold = null;
+    _created?.adoptShiftCheckInTime(
+      delegateId: delegateId,
+      checkInTime: checkInTime,
+    );
+  }
 
   /// 1. بدء جلسة التتبع الميداني في هاتف المندوب
   Future<void> startTrackingSession({
@@ -177,6 +252,8 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     DateTime? shiftCheckInTime,
   }) async {
     if (!WebRuntimePolicy.liveTrackingEnabled) return;
+    // TAS-783: a hold is one delegate's.
+    if (_hold != null && _hold!.delegateId != delegateId) _hold = null;
     if (_isTracking && _activeDelegateId == delegateId) {
       // TAS-710: the data source may have started this shift first without
       // its check-in time; the screen's start then fills it in, so the
@@ -294,9 +371,16 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     // sync writes the doc and then calls [adoptShiftCheckInTime] before the
     // check-in leaves the queue, so the server's time still arrives.
     final delegateId = _activeDelegateId;
+    _lastDocSeen = true;
+    _lastDocCheckInMs = _asMs(data['checkInTime']);
+    _lastDocCheckOutMs = _asMs(data['checkOutTime']);
+    // TAS-783: or the sync could not read the server's time and the doc is
+    // still the one held ([holdStaleDoc]).
+    final held = _docHeld(delegateId, data);
     final checkInQueued =
-        delegateId != null &&
-        (pendingOfflineCheckIn?.call(delegateId) ?? false);
+        held ||
+        (delegateId != null &&
+            (pendingOfflineCheckIn?.call(delegateId) ?? false));
     if (!checkInQueued) {
       final newer = shift_rules.newerDocCheckIn(data, _shiftCheckInTime);
       if (newer != null) _shiftCheckInTime = newer;
@@ -622,6 +706,7 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
         batteryLevel: batteryLevel,
         isMoving: isMoving,
         isMocked: position.isMocked,
+        docHeld: _pointDocHeld(delegateId),
       );
 
       // مزامنة أي نقاط مسار سابقة محفوظة محلياً
@@ -676,8 +761,15 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   }
 
   /// 3. إيقاف جلسة التتبع عند تسجيل الانصراف (Check-Out)
-  void stopTrackingSession() {
+  ///
+  /// TAS-783: ends a [holdStaleDoc] hold too, except for the stop inside
+  /// [restartTrackingSession] ([keepHold]).
+  void stopTrackingSession({bool keepHold = false}) {
     debugPrint('🛑 [DelegateTrackingEngine] Stopping tracking session');
+    if (!keepHold) _hold = null;
+    _lastDocSeen = false;
+    _lastDocCheckInMs = null;
+    _lastDocCheckOutMs = null;
     _session++;
     _cancelPositionStream();
     _observeLifecycle(false);
@@ -728,7 +820,7 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     final interval = _interval;
     final checkIn = shiftCheckInTime ?? _shiftCheckInTime;
     debugPrint('♻️ [DelegateTrackingEngine] Restarting a silent session');
-    stopTrackingSession();
+    stopTrackingSession(keepHold: true);
     await startTrackingSession(
       delegateId: delegateId,
       interval: interval,
@@ -762,3 +854,21 @@ ForegroundNotificationConfig trackingForegroundNotification() =>
         defType: 'mipmap',
       ),
     );
+
+/// TAS-783: the doc [DelegateTrackingEngine.holdStaleDoc] keeps the engine
+/// away from, by its `checkInTime` / `checkOutTime` (captured from the last
+/// snapshot, or the next one).
+class _StaleDocHold {
+  _StaleDocHold(this.delegateId);
+
+  final String delegateId;
+  bool captured = false;
+  int? checkInMs;
+  int? checkOutMs;
+
+  void capture(int? checkIn, int? checkOut) {
+    captured = true;
+    checkInMs = checkIn;
+    checkOutMs = checkOut;
+  }
+}
