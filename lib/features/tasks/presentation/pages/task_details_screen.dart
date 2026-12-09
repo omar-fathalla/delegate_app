@@ -464,6 +464,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8.0),
                     child: IconButton.filledTonal(
+                      tooltip: AppLocalizations.of(context)!.saveChanges,
                       icon: const Icon(Symbols.check_rounded),
                       onPressed: _imageUploading
                           ? null

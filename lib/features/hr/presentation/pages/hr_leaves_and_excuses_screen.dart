@@ -639,6 +639,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                           ),
                           suffixIcon: _searchQuery.isNotEmpty
                               ? IconButton(
+                                tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                                   icon: const Icon(Icons.clear_rounded, size: 16),
                                   onPressed: () {
                                     // TAS-670: drop the focus too (TAS-403).
@@ -2108,6 +2109,7 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
                   ),
                   IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => Navigator.pop(ctx),
                   ),

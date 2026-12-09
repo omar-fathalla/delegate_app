@@ -383,6 +383,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                             prefixIcon: const Icon(Icons.search_rounded, size: 20),
                             suffixIcon: searchController.text.isNotEmpty
                                 ? IconButton(
+                                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                                     icon: const Icon(Icons.clear_rounded, size: 18),
                                     onPressed: () {
                                       searchController.clear();
@@ -629,6 +630,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                             prefixIcon: const Icon(Icons.search_rounded, size: 20),
                             suffixIcon: searchController.text.isNotEmpty
                                 ? IconButton(
+                                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                                     icon: const Icon(Icons.clear_rounded, size: 18),
                                     onPressed: () {
                                       searchController.clear();
@@ -1488,6 +1490,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
+                    tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                       icon: const Icon(Icons.clear_rounded, size: 18),
                       onPressed: () {
                         _searchController.clear();
