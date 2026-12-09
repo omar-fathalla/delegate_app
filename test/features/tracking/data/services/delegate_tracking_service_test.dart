@@ -368,10 +368,12 @@ void main() {
     });
 
     test(
-      'an offline shift after an older check-out still writes its status',
+      'an offline shift after an older check-out writes no status on the '
+      'older shift\'s doc (TAS-773)',
       () async {
-        // The doc still holds the earlier shift: an offline check-in does not
-        // write it.
+        // The doc still holds the earlier shift until the offline check-in
+        // reaches the server. Its branch is not this shift's, so the point
+        // is a breadcrumb only (it used to write `inside` against it).
         final earlier = checkIn.subtract(const Duration(hours: 9));
         await doc().update({
           'currentStatus': 'checked_out',
@@ -383,7 +385,8 @@ void main() {
           'lastBreachAt': FieldValue.delete(),
         });
         await point();
-        expect((await doc().get()).data()!['currentStatus'], 'inside');
+        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+        expect(await count('notifications'), 0);
         expect(await crumbs(), 1);
       },
     );

@@ -570,10 +570,12 @@ class DelegateTrackingService {
     // First read: from the cache when offline. Gives the distance for the
     // breadcrumb, which is saved whatever happens to the status write.
     final DelegateTrackingSessionModel cached;
+    final bool cachedOtherShift;
     try {
       final doc = await ref.get();
       if (!doc.exists) return;
       cached = DelegateTrackingSessionModel.fromFirestore(doc);
+      cachedOtherShift = docOnOtherShift(doc.data() ?? const {}, shiftCheckInTime);
     } catch (e) {
       debugPrint('Error updating location and checking geofence: $e');
       return;
@@ -607,6 +609,15 @@ class DelegateTrackingService {
             trackingEnabled: session.isTrackingEnabled,
           );
         }
+        // TAS-773: the doc still holds another shift (an offline check-in
+        // not sent yet), so its branch is not this shift's: no status and no
+        // alert. The point is kept as a breadcrumb.
+        if (docOnOtherShift(data, shiftCheckInTime)) {
+          return _PointStatusWrite.shiftClosed(
+            trackingEnabled: session.isTrackingEnabled,
+            otherShift: true,
+          );
+        }
         final write = _statusWriteFor(
           session: session,
           currentLat: currentLat,
@@ -633,6 +644,10 @@ class DelegateTrackingService {
     final trackingEnabled = written?.trackingEnabled ?? cached.isTrackingEnabled;
     if (!trackingEnabled) return;
 
+    // TAS-773: on another shift's doc the distance would be to the wrong
+    // branch, so the breadcrumb has the position only.
+    final otherShift = written?.otherShift ?? cachedOtherShift;
+
     // تسجيل نقطة مسار في سجل التحركات (Breadcrumb trail)
     // TAS-714: its own try, and `add` is kept offline and sent later.
     try {
@@ -642,9 +657,10 @@ class DelegateTrackingService {
         'timestamp': FieldValue.serverTimestamp(),
         'speed': speed ?? 0.0,
         'batteryLevel': ?batteryLevel,
-        'distanceMeters': written?.distance ?? cachedDistance,
-        'isInside': written?.isInside ??
-            cachedDistance <= cached.geofenceRadius + 50.0,
+        if (!otherShift) 'distanceMeters': written?.distance ?? cachedDistance,
+        if (!otherShift)
+          'isInside': written?.isInside ??
+              cachedDistance <= cached.geofenceRadius + 50.0,
         // TAS-364: the phone's own flag on every point (real detection: TAS-372).
         if (isMocked) 'isMocked': true,
       });
@@ -1446,10 +1462,15 @@ class _PointStatusWrite {
     this.elapsedSeconds = 0,
     this.returned = false,
     this.timeStr = '',
-  }) : shiftClosed = false;
+  })  : shiftClosed = false,
+        otherShift = false;
 
-  _PointStatusWrite.shiftClosed({required this.trackingEnabled})
-      : session = null,
+  /// Nothing written: the shift is closed on the server (TAS-714), or the
+  /// doc holds another shift ([otherShift], TAS-773).
+  _PointStatusWrite.shiftClosed({
+    required this.trackingEnabled,
+    this.otherShift = false,
+  })  : session = null,
         fields = const {},
         mockAlert = false,
         distance = null,
@@ -1464,6 +1485,7 @@ class _PointStatusWrite {
   final DelegateTrackingSessionModel? session;
   final Map<String, dynamic> fields;
   final bool shiftClosed;
+  final bool otherShift;
   final bool trackingEnabled;
   final bool mockAlert;
   final double? distance;
