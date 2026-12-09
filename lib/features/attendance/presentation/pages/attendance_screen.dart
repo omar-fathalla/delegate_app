@@ -67,7 +67,6 @@ import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/core/services/security_audit_service.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
 
 /// What the attendance tab says after a sync (TAS-619).
@@ -105,12 +104,17 @@ class AttendanceScreen extends StatefulWidget {
   final Future<void> Function(Delegate target, String branchLabel)?
   onAutoSwitchChain;
 
+  /// TAS-720: the live tracking engine. Tests pass a fake to count starts
+  /// and stops; the app keeps the shared engine.
+  final AttendanceTracking tracking;
+
   const AttendanceScreen({
     super.key,
     required this.delegate,
     this.viewOnly = false,
     this.memberships = const [],
     this.onAutoSwitchChain,
+    this.tracking = const SharedAttendanceTracking(),
   });
 
   @override
@@ -785,7 +789,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         listener: (context, state) {
           if (state is AttendanceCheckedIn) {
             if (!widget.viewOnly && WebRuntimePolicy.liveTrackingEnabled) {
-              DelegateTrackingEngine().startTrackingSession(
+              widget.tracking.start(
                 delegateId: widget.delegate.uid,
                 shiftCheckInTime: state.attendance.checkInTime,
               );
@@ -814,7 +818,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             );
           } else if (state is AttendanceCheckedOut) {
             if (!widget.viewOnly) {
-              DelegateTrackingEngine().stopTrackingSession();
+              widget.tracking.stop();
             }
             if (state.attendance.isSynced) {
               AppSnackBar.showSuccess(context, l10n.checkedOutSuccessfully);
@@ -948,11 +952,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           // (it still shows the open shift right after check-out).
           if (shouldResumeTracking(
             state,
-            isTracking: () => DelegateTrackingEngine().isTracking,
+            isTracking: () => widget.tracking.isTracking,
             liveTrackingEnabled: WebRuntimePolicy.liveTrackingEnabled,
             viewOnly: widget.viewOnly,
           )) {
-            DelegateTrackingEngine().startTrackingSession(
+            widget.tracking.start(
               delegateId: widget.delegate.uid,
               // TAS-710: lets the engine stop if the server already
               // checked this shift out (a stale cached history).
@@ -962,13 +966,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             );
           } else if (shouldStopTracking(
             state,
-            isTracking: () => DelegateTrackingEngine.sharedIsTracking,
+            isTracking: () => widget.tracking.isTracking,
             liveTrackingEnabled: WebRuntimePolicy.liveTrackingEnabled,
             viewOnly: widget.viewOnly,
           )) {
             // TAS-710: a fresh history without an open shift stops a
             // session that a stale history started.
-            DelegateTrackingEngine().stopTrackingSession();
+            widget.tracking.stop();
           }
 
           // TAS-352 (C-04): the extended FAB shrinks to an icon while the
