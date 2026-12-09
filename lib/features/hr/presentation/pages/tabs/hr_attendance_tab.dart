@@ -22,6 +22,7 @@ import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/admin/presentation/pages/anti_fraud_audit_screen.dart';
+import 'package:delegate_app/features/hr/domain/attendance_integrity.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -419,6 +420,35 @@ class HRAttendanceTab extends StatefulWidget {
   State<HRAttendanceTab> createState() => _HRAttendanceTabState();
 }
 
+/// TAS-800: display text of an [AttendanceIntegrity] reason.
+String? _integrityReasonText(AttendanceIntegrity r, AppLocalizations l10n) {
+  final meters = r.meters?.toStringAsFixed(0) ?? '—';
+  switch (r.reason) {
+    case IntegrityReason.none:
+      return null;
+    case IntegrityReason.fakeGpsLog:
+      return r.storedTitle ?? l10n.hrAttReasonFakeGpsApp;
+    case IntegrityReason.mockCheckIn:
+      return l10n.hrAttReasonMockLocation;
+    case IntegrityReason.vpn:
+      return l10n.hrAttReasonVpn;
+    case IntegrityReason.unauthorizedDevice:
+      return l10n.hrAttReasonUnauthorizedDevice;
+    case IntegrityReason.farAway:
+      return l10n.hrAttReasonFarAway(meters);
+    case IntegrityReason.outsideRadius:
+      return l10n.hrAttReasonOutsideRadius(meters, r.radius ?? 100);
+    case IntegrityReason.outsideGeofence:
+      return l10n.hrAttReasonOutsideGeofence;
+    case IntegrityReason.geofenceBreach:
+      return l10n.hrAttReasonGeofenceBreach(meters);
+    case IntegrityReason.insideClean:
+      return l10n.hrAttReasonInsideClean(meters);
+    case IntegrityReason.clean:
+      return l10n.hrAttReasonClean;
+  }
+}
+
 class _HRAttendanceTabState extends State<HRAttendanceTab> {
   AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
@@ -631,7 +661,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final snapshot = await query.get();
 
       // Query security_audit_logs for this company to cross-reference anti-fraud violations
-      final Map<String, List<Map<String, dynamic>>> auditLogsByDelegate = {};
+      // TAS-800: keep each log's time, a geofence breach only counts inside
+      // the attendance window.
+      final Map<String, List<DatedAuditLog>> auditLogsByDelegate = {};
       try {
         Query<Map<String, dynamic>> auditQuery = FirebaseFirestore.instance
             .collection('security_audit_logs')
@@ -658,10 +690,14 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                   startOfDay.subtract(const Duration(seconds: 1)),
                 ) &&
                 auditDate.isBefore(endOfDay.add(const Duration(seconds: 1)))) {
-              auditLogsByDelegate.putIfAbsent(delegateUid, () => []).add(data);
+              auditLogsByDelegate
+                  .putIfAbsent(delegateUid, () => [])
+                  .add(DatedAuditLog(data, auditDate));
             }
           } else if (data['status'] == 'pending_review') {
-            auditLogsByDelegate.putIfAbsent(delegateUid, () => []).add(data);
+            auditLogsByDelegate
+                .putIfAbsent(delegateUid, () => [])
+                .add(DatedAuditLog(data, null));
           }
         }
       } catch (e) {
@@ -967,66 +1003,28 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           }
         }
 
-        // Evaluate Anti-Fraud & Integrity Score
-        bool hasSecurityViolation = auditLogs.isNotEmpty || isMockLocation;
-        String? violationReason;
-        if (auditLogs.isNotEmpty) {
-          final firstAudit = auditLogs.first;
-          violationReason =
-              firstAudit['violationTitle']?.toString() ??
-              firstAudit['actionType']?.toString() ??
-              l10n.hrAttReasonFakeGpsApp;
-          device ??= firstAudit['deviceModel']?.toString();
-          ipAddress ??= firstAudit['ipAddress']?.toString();
-          ipIsp ??= firstAudit['ipIsp']?.toString();
+        // Evaluate Anti-Fraud & Integrity Score (TAS-800: only a real
+        // spoofed location is «Fake GPS»; other audit kinds are warnings).
+        final integrity = evaluateAttendanceIntegrity(
+          checkIn: checkIn,
+          realCheckOut: (isAutoCheckOut || isMissingCheckOut) ? null : checkOut,
+          auditLogs: auditLogs,
+          isMockLocation: isMockLocation,
+          isVpnUsed: isVpnUsed,
+          isInsideGeofence: isInside,
+          distanceMeters: distance,
+          geofenceRadius: matchedBranch?.geofenceRadius,
+        );
+        final evidence = integrity.evidenceLog;
+        if (evidence != null) {
+          device ??= evidence['deviceModel']?.toString();
+          ipAddress ??= evidence['ipAddress']?.toString();
+          ipIsp ??= evidence['ipIsp']?.toString();
         }
-
-        int trustScore = 100;
-        String integrityStatus = 'none';
-
-        if (checkIn == null) {
-          integrityStatus = 'none';
-          trustScore = 100;
-        } else if (hasSecurityViolation) {
-          integrityStatus = 'violation';
-          trustScore = 15;
-          violationReason ??= l10n.hrAttReasonMockLocation;
-        } else if (isVpnUsed) {
-          integrityStatus = 'warning';
-          trustScore = 55;
-          violationReason = l10n.hrAttReasonVpn;
-        } else if (isInside == false ||
-            (distance != null &&
-                matchedBranch != null &&
-                distance > matchedBranch.geofenceRadius)) {
-          integrityStatus = 'warning';
-          final radius = matchedBranch?.geofenceRadius ?? 100.0;
-          if (distance != null && distance > 500.0) {
-            trustScore = 60;
-            violationReason = l10n.hrAttReasonFarAway(
-              distance.toStringAsFixed(0),
-            );
-          } else if (distance != null && distance > radius) {
-            trustScore = 75;
-            violationReason = l10n.hrAttReasonOutsideRadius(
-              distance.toStringAsFixed(0),
-              radius.toInt(),
-            );
-          } else {
-            trustScore = 80;
-            violationReason = l10n.hrAttReasonOutsideGeofence;
-          }
-        } else if (isInside == true) {
-          integrityStatus = 'trusted';
-          trustScore = 100;
-          violationReason = l10n.hrAttReasonInsideClean(
-            distance?.toStringAsFixed(0) ?? '—',
-          );
-        } else {
-          integrityStatus = 'trusted';
-          trustScore = 100;
-          violationReason = l10n.hrAttReasonClean;
-        }
+        final bool hasSecurityViolation = integrity.hasFakeGps;
+        final int trustScore = integrity.trustScore;
+        final String integrityStatus = integrity.status;
+        final String? violationReason = _integrityReasonText(integrity, l10n);
 
         list.add(
           HRAttendanceRecord(

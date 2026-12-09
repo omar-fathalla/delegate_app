@@ -7242,6 +7242,18 @@ abstract class AppLocalizations {
   /// **'Checked in outside the branch zone ({distance} m, allowed: {radius} m)'**
   String hrAttReasonOutsideRadius(String distance, int radius);
 
+  /// No description provided for @hrAttReasonUnauthorizedDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in attempt from a phone that is not bound'**
+  String get hrAttReasonUnauthorizedDevice;
+
+  /// No description provided for @hrAttReasonGeofenceBreach.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed exit from the branch zone during the shift ({distance} m)'**
+  String hrAttReasonGeofenceBreach(String distance);
+
   /// No description provided for @hrAttReasonOutsideGeofence.
   ///
   /// In en, this message translates to:

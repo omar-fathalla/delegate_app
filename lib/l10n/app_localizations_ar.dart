@@ -4172,6 +4172,15 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get hrAttReasonUnauthorizedDevice =>
+      'محاولة فتح الحساب من هاتف غير مقترن';
+
+  @override
+  String hrAttReasonGeofenceBreach(String distance) {
+    return 'خروج مؤكد عن نطاق الفرع أثناء الدوام ($distanceم)';
+  }
+
+  @override
   String get hrAttReasonOutsideGeofence => 'تسجيل خارج النطاق الجغرافي للفرع';
 
   @override
