@@ -17,7 +17,9 @@ class PhotoOfflineDataSource {
   /// TAS-643: v6 adds `claimedBy` (`fg` = the open app, `bg` = the
   /// Workmanager sync). A v5 row with a claim and no `claimedBy` is an old
   /// claim of unknown owner: both sides leave it alone until it ends.
-  static const int schemaVersion = 6;
+  /// TAS-556: v7 adds `timeTrusted` (1 = the capture time came from the
+  /// server's clock). Null on older rows: uploaded as not trusted.
+  static const int schemaVersion = 7;
 
   /// SQL run by [_onUpgrade] from [oldVersion] (pure, unit-tested).
   static List<String> upgradeStatements(int oldVersion) => [
@@ -34,6 +36,7 @@ class PhotoOfflineDataSource {
         if (oldVersion < 4) 'ALTER TABLE $tableName ADD COLUMN photoId TEXT',
         if (oldVersion < 5) 'ALTER TABLE $tableName ADD COLUMN claimedUntilMs INTEGER',
         if (oldVersion < 6) 'ALTER TABLE $tableName ADD COLUMN claimedBy TEXT',
+        if (oldVersion < 7) 'ALTER TABLE $tableName ADD COLUMN timeTrusted INTEGER',
       ];
 
   Future<Database> get database async {
@@ -78,7 +81,8 @@ class PhotoOfflineDataSource {
         lastError TEXT,
         photoId TEXT,
         claimedUntilMs INTEGER,
-        claimedBy TEXT
+        claimedBy TEXT,
+        timeTrusted INTEGER
       )
     ''');
   }

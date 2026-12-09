@@ -114,3 +114,20 @@ describe("captured_photos fixed id retry (TAS-554)", () => {
     await assertFails(setDoc(other, {...fields(), delegateUID: "del-2"}));
   });
 });
+
+// TAS-556: the app now always writes timeTrusted (true or false) next to
+// deviceCapturedAt. The rules need no change: the create passes with it, and
+// the doc still cannot be updated (e.g. to flip the flag later).
+describe("captured_photos timeTrusted (TAS-556)", () => {
+  test("create with timeTrusted true or false passes", async () => {
+    await assertSucceeds(setDoc(photo("active", "t1"), data({deviceCapturedAt: Timestamp.now(), timeTrusted: true})));
+    await assertSucceeds(setDoc(photo("active", "t2"), data({deviceCapturedAt: Timestamp.now(), timeTrusted: false})));
+  });
+  test("late upload with timeTrusted false inside the grace passes", async () => {
+    const shot = Timestamp.fromMillis(Date.now() - 32 * H);
+    await assertSucceeds(setDoc(photo("ended-1d", "t3"), data({deviceCapturedAt: shot, timeTrusted: false})));
+  });
+  test("flipping timeTrusted after the create is refused", async () => {
+    await assertFails(setDoc(photo("active", "t2"), data({deviceCapturedAt: Timestamp.now(), timeTrusted: true})));
+  });
+});

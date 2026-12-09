@@ -123,6 +123,15 @@ DateTime pendingPhotoCapturedAt(Map<String, dynamic> row) {
   return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
 }
 
+/// TAS-556: whether a queued photo's capture time came from the server's
+/// clock. A row from before v7 (`timeTrusted` null), or one that falls back
+/// to the queue time (`capturedAtMs` null), is written as not trusted.
+bool pendingPhotoTimeTrusted(Map<String, dynamic> row) {
+  if (row['capturedAtMs'] == null) return false;
+  final v = row['timeTrusted'];
+  return v is int && v != 0;
+}
+
 class SyncManager {
   final PhotoOfflineDataSource offlineDataSource;
   final PhotoPermissionRemoteDataSource remoteDataSource;
@@ -407,6 +416,7 @@ class SyncManager {
             latitude: photoData['latitude'] ?? 0.0,
             longitude: photoData['longitude'] ?? 0.0,
             capturedAt: pendingPhotoCapturedAt(photoData),
+            timeTrusted: pendingPhotoTimeTrusted(photoData),
             watermarkFailed: ((photoData['watermarkFailed'] as int?) ?? 0) != 0,
             photoId: photoId,
           );
