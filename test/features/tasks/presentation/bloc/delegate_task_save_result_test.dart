@@ -223,4 +223,119 @@ void main() {
       await b.close();
     },
   );
+
+  // TAS-650: the details screen's bloc stays on the last result. Two saves
+  // with the same status (start, then a proof) or two failures with the same
+  // message used to be equal states, so Bloc dropped the second one and the
+  // screen never showed «saved» (or never reverted after the second failure).
+  group('TAS-650: every save result is a new state', () {
+    Future<List<DelegateTasksState>> twice(
+      DelegateTasksBloc b,
+      TaskEntity t,
+    ) async {
+      final got = b.stream.take(2).toList();
+      b.add(UpdateTaskRequestedDelegate(organizationId: 'o1', task: t));
+      b.add(UpdateTaskRequestedDelegate(organizationId: 'o1', task: t));
+      return got.timeout(const Duration(seconds: 2));
+    }
+
+    void expectDistinct<T extends DelegateTasksState>(
+      List<DelegateTasksState> states,
+    ) {
+      expect(states, hasLength(2));
+      expect(states, everyElement(isA<T>()));
+      expect(states.first, isNot(equals(states.last)));
+    }
+
+    test('shared task: two successes with the same status', () async {
+      final b = bloc();
+      final s = await twice(b, task('t1'));
+      expectDistinct<TaskStatusUpdateSuccess>(s);
+      for (final x in s.cast<TaskStatusUpdateSuccess>()) {
+        expect(x.newStatus, TaskStatus.inProgress);
+      }
+      await b.close();
+    });
+
+    test('own task: two successes with the same status', () async {
+      final ok = _MockUpdate();
+      when(() => ok(any(), any())).thenAnswer((_) async => const Right(null));
+      final b = bloc(update: ok);
+      expectDistinct<TaskStatusUpdateSuccess>(
+        await twice(b, task('t2', to: 'del-1')),
+      );
+      await b.close();
+    });
+
+    test('shared task offline: two failures with the same message', () async {
+      final b = bloc(comp: _OfflineCompletions());
+      final s = await twice(b, task('t3'));
+      expectDistinct<DelegateTasksError>(s);
+      final e = s.cast<DelegateTasksError>();
+      expect(e.first.message, e.last.message);
+      expect(e.first.problem, e.last.problem);
+      expect(e.every((x) => x.fromSave), isTrue);
+      await b.close();
+    });
+
+    test('own task offline: two failures with the same message', () async {
+      final bad = _MockUpdate();
+      when(
+        () => bad(any(), any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('offline')));
+      final b = bloc(update: bad);
+      expectDistinct<DelegateTasksError>(
+        await twice(b, task('t4', to: 'del-1')),
+      );
+      await b.close();
+    });
+
+    test('own task status requests: two successes, same status', () async {
+      final status = _MockStatus();
+      when(
+        () => status(any(), any(), any(), notes: any(named: 'notes')),
+      ).thenAnswer((_) async => const Right(null));
+      final b = DelegateTasksBloc(
+        getDelegateTasks: _MockGet(),
+        updateTaskStatus: status,
+        updateTask: _MockUpdate(),
+        completions: TaskCompletions(FakeFirebaseFirestore()),
+        selfId: () => 'del-1',
+      );
+      final got = b.stream.take(2).toList();
+      for (var i = 0; i < 2; i++) {
+        b.add(
+          UpdateTaskStatusRequested(
+            organizationId: 'o1',
+            taskId: 'own',
+            newStatus: TaskStatus.completed,
+            task: task('own', to: 'del-1'),
+          ),
+        );
+      }
+      expectDistinct<TaskStatusUpdateSuccess>(
+        await got.timeout(const Duration(seconds: 2)),
+      );
+      await b.close();
+    });
+
+    test('shared task status requests: two successes, same status', () async {
+      final b = bloc();
+      final got = b.stream.take(2).toList();
+      for (var i = 0; i < 2; i++) {
+        b.add(
+          UpdateTaskStatusRequested(
+            organizationId: 'o1',
+            taskId: 's9',
+            newStatus: TaskStatus.inProgress,
+            task: task('s9'),
+          ),
+        );
+      }
+      expectDistinct<TaskStatusUpdateSuccess>(
+        await got.timeout(const Duration(seconds: 2)),
+      );
+      await b.close();
+    });
+  });
 }
