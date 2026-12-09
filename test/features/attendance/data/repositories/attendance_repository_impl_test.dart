@@ -858,6 +858,17 @@ void main() {
       });
     });
 
+    // TAS-779: an offline check-in alone is an open shift in the history,
+    // so the attendance screen keeps tracking (shouldStopTracking).
+    test('offline check-in alone shows as an open unsynced shift', () async {
+      (await checkIn()).getOrElse(() => throw 'left');
+      final page = await offlineRepo.getHistoryPaginated('u1', '');
+      final item = page.getOrElse(() => throw 'left').items.single;
+      expect(item.id, 'key-1-0000');
+      expect(item.checkOutTime, isNull);
+      expect(item.isSynced, isFalse);
+    });
+
     test(
       'offline check-out links to the offline check-in and shows in history',
       () async {
