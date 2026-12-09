@@ -286,6 +286,8 @@ class _LoginScreenState extends State<LoginScreen>
               formKey: _formKey,
               shakeKey: _shakeKey,
               phoneController: _phoneController,
+              phoneCountry: _phoneCountry,
+              onPhoneCountryChanged: (c) => setState(() => _phoneCountry = c),
               passwordController: _passwordController,
               obscurePassword: _obscurePassword,
               rememberMe: _rememberMe,
