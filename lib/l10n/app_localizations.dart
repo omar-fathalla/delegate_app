@@ -14549,6 +14549,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save the changes. Try again.'**
   String get editDlgSaveFailed;
 
+  /// TAS-754 supervisor Delegates tab: text fields saved, photo upload failed
+  ///
+  /// In en, this message translates to:
+  /// **'Name and mobile number saved, but the photos couldn\'t be uploaded. Try uploading them again.'**
+  String get editDlgTextSavedImagesFailed;
+
+  /// TAS-754 supervisor Delegates tab: picked photo is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the photo.'**
+  String get editDlgImageUnreadable;
+
   /// TAS-754 supervisor Delegates tab
   ///
   /// In en, this message translates to:
