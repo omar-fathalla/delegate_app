@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/widgets/device_lock_dialog.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 Widget _app({required Widget home}) {
@@ -143,6 +144,7 @@ void main() {
       WidgetTester tester, {
       required VoidCallback onRetry,
       bool requestAlreadyFiled = true,
+      Delegate? delegate,
     }) async {
       await tester.pumpWidget(
         _app(
@@ -152,6 +154,7 @@ void main() {
                 onPressed: () => DeviceLockDialog.show(
                   context,
                   requestAlreadyFiled: requestAlreadyFiled,
+                  delegate: delegate,
                   onRetry: onRetry,
                 ),
                 child: const Text('open'),
@@ -193,6 +196,57 @@ void main() {
 
       expect(retries, 1);
       expect(find.text('تنبيه أمان: الحساب مقترن بجهاز آخر'), findsNothing);
+    });
+
+    testWidgets('review 2: with a delegate (client check) both buttons show '
+        'and «حاول مرة أخرى» files no request', (tester) async {
+      var retries = 0;
+      await open(
+        tester,
+        onRetry: () => retries++,
+        requestAlreadyFiled: false,
+        delegate: Delegate(
+          uid: 'seed-fake-tas736-d',
+          firstName: 'مندوب',
+          middleName: '',
+          lastName: 'تجريبي',
+          fullName: 'مندوب تجريبي',
+          nationalityID: '',
+          motherName: '',
+          city: '',
+          phoneNumber: '01000000000',
+          gender: DelegateGender.male,
+          position: DelegatePosition.promoter,
+          paymentAmount: 0,
+          birthDate: DateTime(1990),
+          organizationUID: 'org',
+          organizationName: 'منظمة',
+          companyUID: 'co',
+          companyName: 'شركة',
+          status: DelegateStatus.active,
+          delegatePublicId: '',
+          allReceiptCodes: const [],
+          createdAt: DateTime(2026),
+          createdBy: 'seed',
+          hasPendingUpdate: false,
+          isDeductedFromCompany: false,
+          isPrinted: false,
+          isProfileComplete: true,
+          numberOfDocuments: 0,
+          version: 1,
+          documents: const [],
+          role: UserRole.delegate,
+        ),
+      );
+      // No Firebase in the test: the pending check answers «none».
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(find.byType(OutlinedButton), findsOneWidget);
+      expect(find.byKey(const Key('device_lock_retry_hint')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('device_lock_retry')));
+      await tester.pumpAndSettle();
+      expect(retries, 1);
+      expect(find.text('تم إرسال الطلب إلى المشرف'), findsNothing);
     });
 
     testWidgets('the pending button closes without filing another request', (

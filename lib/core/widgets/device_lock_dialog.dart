@@ -400,7 +400,10 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
                   width: double.infinity,
                   child: FilledButton.icon(
                     key: const Key('device_lock_retry'),
-                    onPressed: _isSubmitting ? null : _retryLogin,
+                    // TAS-736 review 3: off until the pending check ends.
+                    onPressed: (_isSubmitting || _isChecking)
+                        ? null
+                        : _retryLogin,
                     icon: const Icon(Icons.refresh_rounded),
                     label: Text(_l10n.deviceLockRetryButton),
                   ),
