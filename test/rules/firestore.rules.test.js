@@ -1057,7 +1057,7 @@ describe("firestore tightened rules", () => {
     const orgAdmin = dbFor("orgadmin");
     const org2 = dbFor("org2");
     const hr = dbFor("hr");
-    // Exact app queries from getTodayCheckedInCount: primary (with
+    // Exact app queries from getTodayCheckedInDelegateIds: primary (with
     // timestamp bounds) and the fallback (type only).
     await assertSucceeds(
       orgAdmin.collection("attendance_logs")

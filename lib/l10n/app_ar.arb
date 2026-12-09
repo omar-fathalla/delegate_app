@@ -887,6 +887,10 @@
     "description": "Checked in today card title"
   },
   "absentToday": "الغائبون",
+  "onLeaveToday": "في إجازة",
+  "@onLeaveToday": {
+    "description": "TAS-739: delegates on an approved full-day leave today (not absent)"
+  },
   "addTask": "إضافة مهمة",
   "@addTask": {
     "description": "Button text to add a new task"

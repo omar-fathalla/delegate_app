@@ -678,6 +678,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get absentToday => 'الغائبون';
 
   @override
+  String get onLeaveToday => 'في إجازة';
+
+  @override
   String get addTask => 'إضافة مهمة';
 
   @override
