@@ -199,10 +199,12 @@ class FakeAttendanceTracking implements AttendanceTracking {
   bool isTracking;
   int startCount = 0;
   int stopCount = 0;
+  DateTime? lastShiftCheckInTime;
 
   @override
   void start({required String delegateId, DateTime? shiftCheckInTime}) {
     startCount++;
+    lastShiftCheckInTime = shiftCheckInTime;
     isTracking = true;
   }
 
@@ -813,11 +815,14 @@ void main() {
     }
 
     testWidgets('check-out never starts the engine again', (tester) async {
-      mockAttendanceRepository.mockPaginatedItems = [openShift()];
+      final shift = openShift();
+      mockAttendanceRepository.mockPaginatedItems = [shift];
       final tracking = FakeAttendanceTracking();
       await pumpScreen(tester, tracking);
-      // The open shift resumes tracking once (TAS-672).
+      // The open shift resumes tracking once (TAS-672), with its check-in
+      // time so a server check-out stops the engine (TAS-710, TAS-779).
       expect(tracking.startCount, 1);
+      expect(tracking.lastShiftCheckInTime, shift.checkInTime);
       final startsBefore = tracking.startCount;
 
       // Hold the fresh history, so the screen builds the check-out states
@@ -860,22 +865,27 @@ void main() {
       expect(tracking.startCount, 0);
     });
 
-    testWidgets('viewOnly never starts or stops the engine', (tester) async {
+    testWidgets('viewOnly never stops the engine on a closed shift', (
+      tester,
+    ) async {
       mockAttendanceRepository.mockPaginatedItems = [closedShift()];
       final tracking = FakeAttendanceTracking(isTracking: true);
       await pumpScreen(tester, tracking, viewOnly: true);
       expect(tracking.stopCount, 0);
       expect(tracking.startCount, 0);
-
-      mockAttendanceRepository.mockPaginatedItems = [openShift()];
-      final idle = FakeAttendanceTracking();
-      await pumpScreen(tester, idle, viewOnly: true);
-      expect(idle.startCount, 0);
     });
 
-    testWidgets('an offline check-in still waiting keeps the engine on', (
+    // TAS-779: its own test, so the screen state and the bloc cache are new.
+    testWidgets('viewOnly never starts the engine on an open shift', (
       tester,
     ) async {
+      mockAttendanceRepository.mockPaginatedItems = [openShift()];
+      final tracking = FakeAttendanceTracking();
+      await pumpScreen(tester, tracking, viewOnly: true);
+      expect(tracking.startCount, 0);
+    });
+
+    testWidgets('open unsynced shift keeps tracking', (tester) async {
       mockAttendanceRepository.mockPaginatedItems = [openShift(synced: false)];
       final tracking = FakeAttendanceTracking(isTracking: true);
       await pumpScreen(tester, tracking);
