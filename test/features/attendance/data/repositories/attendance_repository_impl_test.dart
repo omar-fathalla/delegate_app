@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
@@ -969,6 +971,87 @@ void main() {
         ]);
       },
     );
+
+    test('TAS-787: two syncs at once send each item once', () async {
+      await checkIn();
+      await offlineRepo.checkOut(
+        'key-1-0000',
+        30.0444,
+        31.2357,
+        userId: 'u1',
+        organizationId: 'org1',
+      );
+      online = true;
+      final gate = Completer<void>();
+      mockRemote.sendOfflineActionStub = (a) => gate.future;
+      final a = offlineRepo.syncPendingAttendance(userId: 'u1');
+      final b = offlineRepo.syncPendingAttendance(userId: 'u1');
+      gate.complete();
+      expect(await a, const Right(null));
+      expect(await b, const Right(null));
+      expect(mockRemote.sentOffline.map((x) => x.id), [
+        'key-1-0000',
+        'key-1-0000_out',
+      ]);
+      expect(mockQueue.pendingCount('u1'), 0);
+    });
+
+    test(
+      'TAS-787: a sync asked during a run sends what was queued meanwhile',
+      () async {
+        await checkIn();
+        online = true;
+        final gate = Completer<void>();
+        mockRemote.sendOfflineActionStub = (a) => gate.future;
+        final first = offlineRepo.syncPendingAttendance(userId: 'u1');
+        await Future<void>.delayed(Duration.zero);
+        online = false;
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        online = true;
+        final joined = offlineRepo.syncPendingAttendance(userId: 'u1');
+        gate.complete();
+        expect(await first, const Right(null));
+        expect(await joined, const Right(null));
+        expect(mockRemote.sentOffline.map((x) => x.id), [
+          'key-1-0000',
+          'key-1-0000_out',
+        ]);
+        expect(mockQueue.pendingCount('u1'), 0);
+      },
+    );
+
+    test('TAS-787: a refusal reaches one caller only', () async {
+      await checkIn();
+      online = true;
+      final gate = Completer<void>();
+      mockRemote.sendOfflineActionStub = (a) async {
+        await gate.future;
+        throw const AttendanceServerRefused(
+          'إنت برّه نطاق الفرع.',
+          reason: 'outside_branch',
+        );
+      };
+      final a = offlineRepo.syncPendingAttendance(userId: 'u1');
+      final b = offlineRepo.syncPendingAttendance(userId: 'u1');
+      gate.complete();
+      final results = [await a, await b];
+      expect(
+        results.where((r) => r.isLeft()).single,
+        Left(
+          OfflineAttendanceRejected(
+            offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+          ),
+        ),
+      );
+      expect(results.where((r) => r.isRight()).length, 1);
+      expect(mockRemote.syncCallCount, 1);
+    });
 
     test(
       'a refused check-in is dropped with its check-out, and the delegate told why',

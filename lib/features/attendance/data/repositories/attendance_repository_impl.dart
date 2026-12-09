@@ -728,10 +728,64 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   /// delegate is told why). Anything else (no network, server busy, signed
   /// out) stops and keeps the rest for the next try. Same key twice gives one
   /// record, so a retry after a lost answer is safe.
+  ///
+  /// TAS-787: one run at a time per delegate. A call while a run is going
+  /// joins it (no item is sent twice) and asks for one more pass, for what
+  /// was queued meanwhile. A refusal ([OfflineAttendanceRejected]) is handed
+  /// to the first caller only, so the delegate is told once; the others get
+  /// `Right(null)` for it.
   @override
   Future<Either<Failure, void>> syncPendingAttendance({String? userId}) async {
     final uid = userId?.trim() ?? '';
     if (uid.isEmpty) return const Right(null);
+    final running = _syncRuns[uid];
+    if (running != null) {
+      running.rerun = true;
+      return _takeResult(running, await running.done);
+    }
+    final run = _SyncRun();
+    _syncRuns[uid] = run;
+    run.done = _runSync(uid, run);
+    try {
+      return _takeResult(run, await run.done);
+    } finally {
+      if (identical(_syncRuns[uid], run)) _syncRuns.remove(uid);
+    }
+  }
+
+  final Map<String, _SyncRun> _syncRuns = {};
+
+  Either<Failure, void> _takeResult(_SyncRun run, Either<Failure, void> r) {
+    final rejected = r.fold(
+      (f) => f is OfflineAttendanceRejected,
+      (_) => false,
+    );
+    if (!rejected) return r;
+    if (run.rejectionTaken) return const Right(null);
+    run.rejectionTaken = true;
+    return r;
+  }
+
+  Future<Either<Failure, void>> _runSync(String uid, _SyncRun run) async {
+    Either<Failure, void>? rejection;
+    while (true) {
+      run.rerun = false;
+      final r = await _syncPendingOnce(uid);
+      final isRejection = r.fold(
+        (f) => f is OfflineAttendanceRejected,
+        (_) => false,
+      );
+      if (isRejection) rejection ??= r;
+      // A refusal already took items off the queue: keep it, the delegate
+      // must hear it even if a later pass hits the network.
+      if (r.isLeft() && !isRejection) return rejection ?? r;
+      if (!run.rerun || offlineQueue.pendingCount(uid) == 0) {
+        return rejection ?? r;
+      }
+    }
+  }
+
+  Future<Either<Failure, void>> _syncPendingOnce(String uid) async {
     final items = offlineQueue.pending(uid);
     if (items.isEmpty) return const Right(null);
     if (!await _hasConnection()) {
@@ -806,6 +860,12 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 }
 
 /// TAS-363: a record saved offline was refused by the server when sent.
+class _SyncRun {
+  late Future<Either<Failure, void>> done;
+  bool rerun = false;
+  bool rejectionTaken = false;
+}
+
 class OfflineAttendanceRejected extends ServerFailure {
   const OfflineAttendanceRejected(super.message);
 }
