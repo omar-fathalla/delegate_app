@@ -7953,6 +7953,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String ltTrackingStaleTooltip(String time) {
+    return 'مفيش إشارة من موبايل المندوب من $time. لو التطبيق عنده في الخلفية، التتبع بيرجع أول ما يفتحه.';
+  }
+
+  @override
   String get ltCall => 'اتصال هاتفي';
 
   @override

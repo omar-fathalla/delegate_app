@@ -6411,6 +6411,15 @@
       }
     }
   },
+  "ltTrackingStaleTooltip": "No signal from the delegate's phone since {time}. If the app is in the background, tracking returns as soon as they open it.",
+  "@ltTrackingStaleTooltip": {
+    "description": "TAS-707 tooltip on the stale tracking label",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "ltCall": "Phone call",
   "@ltCall": {
     "description": "TAS-730 live tracking / photo permissions"

@@ -7982,6 +7982,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String ltTrackingStaleTooltip(String time) {
+    return 'No signal from the delegate\'s phone since $time. If the app is in the background, tracking returns as soon as they open it.';
+  }
+
+  @override
   String get ltCall => 'Phone call';
 
   @override

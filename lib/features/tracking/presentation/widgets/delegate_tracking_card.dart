@@ -632,7 +632,11 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           // Last update. TAS-364: «التتبع واقف» after 15 min without a signal
           // while the delegate is still checked in.
           Tooltip(
-            message: _l10n.ltLastSignalTooltip(timeStr),
+            // TAS-707: a phone in the background starts tracking again
+            // when the delegate opens the app.
+            message: session.isTrackingStale
+                ? _l10n.ltTrackingStaleTooltip(timeStr)
+                : _l10n.ltLastSignalTooltip(timeStr),
             child: Row(
               key: Key('tracking_last_signal_${session.delegateId}'),
               mainAxisSize: MainAxisSize.min,
