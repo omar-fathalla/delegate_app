@@ -21,6 +21,14 @@ void main() {
     expect(composePhone(PhoneCountry.uae, '+201211857725'), '01211857725');
   });
 
+  // TAS-759 review: with Egypt picked, a UAE 05… number is still sent as
+  // 05…, so the fixed +20 label alone did not change the number sent.
+  test('Egypt picked keeps a typed UAE 05 number', () {
+    expect(composePhone(PhoneCountry.egypt, '0500072897'), '0500072897');
+    expect(composePhone(PhoneCountry.egypt, '500072897'), '0500072897');
+    expect(composePhone(PhoneCountry.uae, '01012345678'), '01012345678');
+  });
+
   test('empty stays empty', () => expect(composePhone(PhoneCountry.uae, '  '), ''));
 
   test('country of a stored number and its local part', () {
