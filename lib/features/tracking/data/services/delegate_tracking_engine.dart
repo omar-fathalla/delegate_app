@@ -25,6 +25,24 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   String? _activeDelegateId;
   Position? _lastRecordedPosition;
   DateTime? _lastPingTime;
+
+  /// TAS-708: the last sign of life, a ping attempt (even one that failed)
+  /// or a point from the stream, kept apart from [_lastPingTime] (a point
+  /// written), so a slow GPS indoors does not look like a dead session.
+  DateTime? _lastPingAttemptAt;
+  DateTime? _lastStreamEventAt;
+
+  /// TAS-708: the position stream closed (Android stopped the service).
+  bool _streamEnded = false;
+
+  Duration _interval = const Duration(minutes: 5);
+
+  /// TAS-708: a session silent for its interval plus this margin is dead.
+  static const staleMargin = Duration(minutes: 2);
+
+  /// TAS-708: the test clock.
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
   bool _isTracking = false;
   bool _remoteTrackingEnabled = true;
 
@@ -88,6 +106,10 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   /// it needs Firebase). An engine never created is not tracking.
   static bool get sharedIsTracking => _created?.isTracking ?? false;
 
+  /// TAS-708: [isStaleAt] without creating the engine.
+  static bool sharedIsStaleAt(DateTime now) =>
+      _created?.isStaleAt(now) ?? false;
+
   DelegateTrackingEngine._custom({
     DelegateTrackingService? trackingService,
     Battery? battery,
@@ -131,6 +153,10 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
 
     _shiftCheckInTime = shiftCheckInTime;
     _activeDelegateId = delegateId;
+    _interval = interval;
+    _lastPingAttemptAt = clock();
+    _lastStreamEventAt = null;
+    _streamEnded = false;
     _isTracking = true;
     _remoteTrackingEnabled = true;
     _remoteConfigSeen = false;
@@ -366,11 +392,14 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied ||
-            permission == LocationPermission.deniedForever) {
-          debugPrint('⚠️ [DelegateTrackingEngine] Location permission denied.');
-          return;
-        }
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        debugPrint('⚠️ [DelegateTrackingEngine] Location permission denied.');
+        // TAS-708: no stream means no tracking; a later resume tries again
+        // instead of seeing a session that never ran.
+        if (session == _session) stopTrackingSession();
+        return;
       }
 
       LocationSettings locationSettings;
@@ -414,12 +443,18 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
       ).listen(
         (position) async {
           if (!_isTracking || !_remoteTrackingEnabled) return;
+          _lastStreamEventAt = clock();
           await _handleIncomingPosition(position);
         },
         onError: (err) {
           debugPrint('⚠️ [DelegateTrackingEngine] Position stream error: $err');
         },
+        // TAS-708: Android stopped the service; the next resume restarts it.
+        onDone: () {
+          if (generation == _streamGeneration) _streamEnded = true;
+        },
       );
+      _streamEnded = false;
     } catch (e) {
       debugPrint('⚠️ [DelegateTrackingEngine] Failed to start background stream: $e');
     }
@@ -502,6 +537,7 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   Future<void> triggerTelemetryPing() async {
     final delegateId = _activeDelegateId;
     if (delegateId == null || !_isTracking || !_remoteTrackingEnabled) return;
+    _lastPingAttemptAt = clock();
 
     try {
       LocationPermission permission = await Geolocator.checkPermission();
@@ -549,6 +585,43 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     _deferredPingData = null;
     _lastRecordedPosition = null;
     _lastPingTime = null;
+    _lastPingAttemptAt = null;
+    _lastStreamEventAt = null;
+    _streamEnded = false;
+  }
+
+  /// TAS-708: the session is on but sends nothing: its stream closed, or no
+  /// ping or point for the interval plus [staleMargin] (Android stopped the
+  /// service, or the timers froze). A session the supervisor paused, or one
+  /// waiting for the app to come back (TAS-707), is silent on purpose.
+  bool isStaleAt(DateTime now) {
+    if (!_isTracking || !_remoteTrackingEnabled || _streamWaitsForResume) {
+      return false;
+    }
+    if (_streamEnded) return true;
+    final last = [_lastPingAttemptAt, _lastStreamEventAt]
+        .whereType<DateTime>()
+        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    if (last == null) return false;
+    return now.difference(last) > _interval + staleMargin;
+  }
+
+  /// TAS-708: starts a dead session again for the same delegate. The caller
+  /// checked that the shift is still open and passes its check-in time, so
+  /// the server check-out guard (TAS-710) still covers it.
+  Future<void> restartTrackingSession({
+    required String delegateId,
+    DateTime? shiftCheckInTime,
+  }) async {
+    final interval = _interval;
+    final checkIn = shiftCheckInTime ?? _shiftCheckInTime;
+    debugPrint('♻️ [DelegateTrackingEngine] Restarting a silent session');
+    stopTrackingSession();
+    await startTrackingSession(
+      delegateId: delegateId,
+      interval: interval,
+      shiftCheckInTime: checkIn,
+    );
   }
 
   /// TAS-710: see [shift_rules.shiftClosedOnServer].
