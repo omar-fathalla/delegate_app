@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
+import 'package:delegate_app/core/time/company_clock.dart';
 import 'package:delegate_app/features/admin/data/models/admin_user_model.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/on_leave_today.dart';
@@ -747,6 +748,25 @@ bool preferDelegateCopy({
 /// staff. With neither (super admin, all chains) nothing is read: that view
 /// shows no absent count. Any read error gives an empty set, so the count
 /// falls back to the old one instead of failing the card.
+/// TAS-739 follow-up: the company's zone ([CompanyClock.zoneFor]) for the
+/// leave days; Africa/Cairo when there is no company or the read fails.
+Future<String> _companyZone(FirebaseFirestore firestore, String companyUID) async {
+  if (companyUID.isEmpty) return CompanyClock.cairoZone;
+  try {
+    final doc = await firestore
+        .collection('company_payroll_configs')
+        .doc(companyUID)
+        .get();
+    final data = doc.data();
+    return CompanyClock.zoneFor(
+      timeZone: data?['timeZone'],
+      currency: data?['currency'],
+    );
+  } catch (_) {
+    return CompanyClock.cairoZone;
+  }
+}
+
 Future<Set<String>> loadTodayOnLeaveDelegateIds(
   FirebaseFirestore firestore, {
   required String organizationUID,
@@ -766,6 +786,7 @@ Future<Set<String>> loadTodayOnLeaveDelegateIds(
     return delegatesOnFullDayLeave(
       snap.docs.map((d) => d.data()),
       now ?? DateTime.now(),
+      zone: await _companyZone(firestore, companyUID),
     );
   } catch (e) {
     developer.log('TAS-739: leave_requests read failed: $e');
