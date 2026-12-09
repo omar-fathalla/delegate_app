@@ -85,6 +85,21 @@ test("TAS-722: not_required never settles a new_delegate; old add_organization k
     existingDelegateUid: "d9", paymentMethod: "free_promotion", paymentStatus: "not_required"})), {ok: true});
 });
 
+test("TAS-722 (Grok review 3): the server reads requestType like the rules, no trim, no '' default", () => {
+  assert.equal(L.requestTypeOf({}), "new_delegate");
+  assert.equal(L.requestTypeOf({requestType: "renewal"}), "renewal");
+  for (const t of ["", " ", " new_delegate", "New_Delegate", 1, null]) {
+    assert.equal(L.requestTypeOf({requestType: t}), typeof t === "string" ? t : "", String(t));
+    const r = req({requestType: t, paymentMethod: "", paymentStatus: "pending"});
+    assert.equal(L.checkRequestState("r1", r).reason, "unsupported_request_type", String(t));
+    assert.equal(L.checkRequest("tech_support", "ts", "r1", r).reason, "unsupported_request_type", String(t));
+  }
+  // A legacy request with no requestType and no method is still a new_delegate.
+  const legacy = req({paymentMethod: ""});
+  delete legacy.requestType;
+  assert.deepEqual(L.checkRequestState("r1", legacy), {ok: true});
+});
+
 test("orgAllowed mirrors techReqOk", () => {
   assert.equal(L.orgAllowed("o1", req(), ""), true);
   assert.equal(L.orgAllowed("o2", req(), ""), true);
