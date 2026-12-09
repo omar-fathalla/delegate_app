@@ -17,6 +17,10 @@ import 'package:material_ui/material_ui.dart';
 /// TAS-765: the card is drawn in the app font (Cairo, preloaded by
 /// test/flutter_test_config.dart). In the wide test font the 320dp phone at
 /// 1.3x overflowed by 8px, which never happens on a device.
+///
+/// TAS-776: the card has no side margin of its own; the map's 16dp inset is
+/// the only one, so the card is exactly screen width - 32. 716 and 744 are
+/// the widths where the tablet layout now starts (it moved 32dp earlier).
 const _longName = 'محمد عبد الرحمن إبراهيم السيد الشربيني';
 
 DelegateTrackingSession _session({
@@ -54,7 +58,7 @@ DelegateTrackingSession _session({
 void main() {
   setUpAll(() => initializeDateFormatting('ar'));
 
-  const widths = [320.0, 360.0, 700.0];
+  const widths = [320.0, 360.0, 700.0, 716.0, 744.0];
   const marks = [(mock: true, mismatch: false), (mock: true, mismatch: true)];
   const actionSets = [true, false];
   const scales = [1.0, 1.3];
@@ -140,6 +144,14 @@ void main() {
               await tester.pump();
 
               expect(tester.takeException(), isNull);
+              // One 16dp inset per side, never two (TAS-776, Grok note 5).
+              final box = find
+                  .descendant(
+                    of: find.byType(DelegateTrackingCard),
+                    matching: find.byType(DecoratedBox),
+                  )
+                  .first;
+              expect(tester.getSize(box).width, width - 32);
               final status = find.text(title);
               expect(status, findsOneWidget);
               // At least a few letters of the status must stay on screen.

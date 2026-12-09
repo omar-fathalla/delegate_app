@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_avatar.dart';
 import '../../domain/entities/delegate_tracking_session.dart';
 import '../../domain/utils/tracking_geofence_status.dart';
 import 'tracking_mismatch_chip.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
@@ -161,7 +162,10 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
       child: AnimatedContainer(
         duration: AppMotionDurations.short3,
         curve: AppMotionCurves.standard,
-        margin: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
+        // No side margin: the map already insets the card 16dp
+        // (tracking_live_map_view.dart), so a second 16 here cost 32dp on
+        // phones (TAS-776).
+        margin: const EdgeInsetsDirectional.symmetric(vertical: TashilSpacing.xs),
         decoration: BoxDecoration(
           color: _isHovered
               ? colorScheme.primary.withValues(alpha: 0.035)
