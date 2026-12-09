@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
@@ -9,6 +11,7 @@ import 'package:delegate_app/features/attendance/data/models/attendance_model.da
 import 'package:delegate_app/core/models/pagination_response.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_resolve.dart';
+import 'package:delegate_app/features/attendance/data/offline_rejections.dart';
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -969,6 +972,96 @@ void main() {
         ]);
       },
     );
+
+    test('TAS-787: two syncs at once send each item once', () async {
+      await checkIn();
+      await offlineRepo.checkOut(
+        'key-1-0000',
+        30.0444,
+        31.2357,
+        userId: 'u1',
+        organizationId: 'org1',
+      );
+      online = true;
+      final gate = Completer<void>();
+      mockRemote.sendOfflineActionStub = (a) => gate.future;
+      final a = offlineRepo.syncPendingAttendance(userId: 'u1');
+      final b = offlineRepo.syncPendingAttendance(userId: 'u1');
+      gate.complete();
+      expect(await a, const Right(null));
+      expect(await b, const Right(null));
+      expect(mockRemote.sentOffline.map((x) => x.id), [
+        'key-1-0000',
+        'key-1-0000_out',
+      ]);
+      expect(mockQueue.pendingCount('u1'), 0);
+    });
+
+    test(
+      'TAS-787: a sync asked during a run sends what was queued meanwhile',
+      () async {
+        await checkIn();
+        online = true;
+        final gate = Completer<void>();
+        mockRemote.sendOfflineActionStub = (a) => gate.future;
+        final first = offlineRepo.syncPendingAttendance(userId: 'u1');
+        await Future<void>.delayed(Duration.zero);
+        online = false;
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        online = true;
+        final joined = offlineRepo.syncPendingAttendance(userId: 'u1');
+        gate.complete();
+        expect(await first, const Right(null));
+        expect(await joined, const Right(null));
+        expect(mockRemote.sentOffline.map((x) => x.id), [
+          'key-1-0000',
+          'key-1-0000_out',
+        ]);
+        expect(mockQueue.pendingCount('u1'), 0);
+      },
+    );
+
+    test('TAS-787: a refusal is reported once, whoever started the run',
+        () async {
+      OfflineRejections.latest.value = null;
+      await checkIn();
+      online = true;
+      final gate = Completer<void>();
+      mockRemote.sendOfflineActionStub = (a) async {
+        await gate.future;
+        throw const AttendanceServerRefused(
+          'إنت برّه نطاق الفرع.',
+          reason: 'outside_branch',
+        );
+      };
+      final reports = <OfflineRejectionNotice?>[];
+      void listen() => reports.add(OfflineRejections.latest.value);
+      OfflineRejections.latest.addListener(listen);
+      addTearDown(() => OfflineRejections.latest.removeListener(listen));
+      final a = offlineRepo.syncPendingAttendance(userId: 'u1');
+      final b = offlineRepo.syncPendingAttendance(userId: 'u1');
+      gate.complete();
+      final expected = Left<Failure, void>(
+        OfflineAttendanceRejected(
+          offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+        ),
+      );
+      expect(await a, expected);
+      expect(await b, expected);
+      expect(mockRemote.syncCallCount, 1);
+      expect(reports.length, 1);
+      expect(
+        OfflineRejections.take('u1'),
+        offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+      );
+      expect(OfflineRejections.take('u1'), isNull);
+    });
 
     test(
       'a refused check-in is dropped with its check-out, and the delegate told why',

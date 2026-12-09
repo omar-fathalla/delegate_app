@@ -314,30 +314,37 @@ void main() {
 
   group('SyncRequested', () {
     blocTest<AttendanceBloc, AttendanceState>(
-      'TAS-363: an offline record refused by the server shows why',
+      'TAS-787: an offline record refused by the server: neither «sent» '
+      'nor «failed» here (the shell says why), and history reloads',
       build: () {
         when(() => mockSyncAttendance(any())).thenAnswer(
           (_) async => const Left(OfflineAttendanceRejected('اترفض')),
         );
+        when(() => mockGetHistoryPaginated(any())).thenAnswer(
+          (_) async => const Left(ServerFailure('offline')),
+        );
         return bloc;
       },
       seed: () => AttendanceHistoryLoaded(history: tHistory),
-      act: (bloc) => bloc.add(const SyncRequested(userId: 'u1')),
-      expect: () => [
+      act: (bloc) async {
+        bloc.add(const SyncRequested(userId: 'u1'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      expect: () => containsAllInOrder([
         AttendanceHistoryLoaded(
           history: tHistory,
           syncStatus: SyncStatus.inProgress,
         ),
-        const AttendanceError(message: 'اترفض'),
         AttendanceHistoryLoaded(
           history: tHistory,
-          syncStatus: SyncStatus.inProgress,
+          syncStatus: SyncStatus.initial,
         ),
-        AttendanceHistoryLoaded(
-          history: tHistory,
-          syncStatus: SyncStatus.failure,
-        ),
-      ],
+      ]),
+      verify: (bloc) {
+        // The refused record left the queue: history is asked again.
+        verify(() => mockGetHistoryPaginated(any())).called(greaterThan(0));
+      },
+      errors: () => isEmpty,
     );
 
     blocTest<AttendanceBloc, AttendanceState>(

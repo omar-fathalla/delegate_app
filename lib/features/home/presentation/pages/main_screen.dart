@@ -10,6 +10,12 @@ import 'package:delegate_app/features/home/presentation/pages/delegate_home_scre
 import 'package:delegate_app/features/home/presentation/chain_auto_switch_session.dart';
 import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart';
 import 'package:delegate_app/features/attendance/presentation/shift_tracking_keeper.dart';
+import 'package:delegate_app/features/attendance/presentation/offline_queue_sender.dart';
+import 'package:delegate_app/features/attendance/presentation/l10n/attendance_message_l10n.dart';
+import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
+import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
+import 'package:delegate_app/core/network/connectivity_status.dart';
+import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/get_history_paginated.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
@@ -111,6 +117,7 @@ class _MainScreenState extends State<MainScreen> {
     _loadAllDelegates();
     _watchPendingRequests();
     _keepShiftTracking();
+    _sendOfflineQueue();
   }
 
   /// TAS-708: tracking comes back for an open shift when the app opens on
@@ -141,6 +148,33 @@ class _MainScreenState extends State<MainScreen> {
           : null,
       checkInQueued: (id) =>
           DelegateTrackingEngine.pendingOfflineCheckIn?.call(id) ?? false,
+    )..attach();
+  }
+
+  /// TAS-787: what was saved offline is sent from any tab (open, resume,
+  /// network back), not only once the attendance tab is built.
+  OfflineQueueSender? _queueSender;
+
+  void _sendOfflineQueue() {
+    _queueSender?.dispose();
+    _queueSender = null;
+    if (!di.sl.isRegistered<AttendanceRepository>() ||
+        !di.sl.isRegistered<AttendanceOfflineQueue>()) {
+      return;
+    }
+    final uid = widget.delegate.uid;
+    final queue = di.sl<AttendanceOfflineQueue>();
+    ConnectivityStatus.instance.start();
+    _queueSender = OfflineQueueSender(
+      delegateId: uid,
+      send: () =>
+          di.sl<AttendanceRepository>().syncPendingAttendance(userId: uid),
+      pendingCount: () => queue.pendingCount(uid),
+      offline: ConnectivityStatus.instance.isOffline,
+      onRejected: (message) {
+        if (!mounted) return;
+        AppSnackBar.showError(context, attendanceMessageOf(context, message));
+      },
     )..attach();
   }
 
@@ -177,12 +211,14 @@ class _MainScreenState extends State<MainScreen> {
       _loadAllDelegates();
       _watchPendingRequests();
       _keepShiftTracking();
+      _sendOfflineQueue();
     }
   }
 
   @override
   void dispose() {
     _keeper?.dispose();
+    _queueSender?.dispose();
     _pendingSub?.cancel();
     _bar.dispose();
     for (final slot in _fabSlots) {

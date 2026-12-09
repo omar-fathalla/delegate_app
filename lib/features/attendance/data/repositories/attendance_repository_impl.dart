@@ -5,6 +5,7 @@ import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_local_data_source.dart';
+import 'package:delegate_app/features/attendance/data/offline_rejections.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance_pagination_result.dart';
@@ -728,10 +729,63 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   /// delegate is told why). Anything else (no network, server busy, signed
   /// out) stops and keeps the rest for the next try. Same key twice gives one
   /// record, so a retry after a lost answer is safe.
+  ///
+  /// TAS-787: one run at a time per delegate. A call while a run is going
+  /// joins it (no item is sent twice) and asks for one more pass, for what
+  /// was queued meanwhile. Every caller gets the same result. A refusal
+  /// ([OfflineAttendanceRejected]) is also put in [OfflineRejections], and
+  /// only the delegate shell shows it, whoever started the run.
   @override
   Future<Either<Failure, void>> syncPendingAttendance({String? userId}) async {
     final uid = userId?.trim() ?? '';
     if (uid.isEmpty) return const Right(null);
+    final running = _syncRuns[uid];
+    if (running != null) {
+      running.rerun = true;
+      return running.done;
+    }
+    final run = _SyncRun();
+    _syncRuns[uid] = run;
+    run.done = _runSync(uid, run);
+    try {
+      return await run.done;
+    } finally {
+      if (identical(_syncRuns[uid], run)) _syncRuns.remove(uid);
+    }
+  }
+
+  final Map<String, _SyncRun> _syncRuns = {};
+
+  Future<Either<Failure, void>> _runSync(String uid, _SyncRun run) async {
+    final r = await _runPasses(uid, run);
+    r.fold((f) {
+      if (f is OfflineAttendanceRejected) {
+        OfflineRejections.report(uid, f.message);
+      }
+    }, (_) {});
+    return r;
+  }
+
+  Future<Either<Failure, void>> _runPasses(String uid, _SyncRun run) async {
+    Either<Failure, void>? rejection;
+    while (true) {
+      run.rerun = false;
+      final r = await _syncPendingOnce(uid);
+      final isRejection = r.fold(
+        (f) => f is OfflineAttendanceRejected,
+        (_) => false,
+      );
+      if (isRejection) rejection ??= r;
+      // A refusal already took items off the queue: keep it, the delegate
+      // must hear it even if a later pass hits the network.
+      if (r.isLeft() && !isRejection) return rejection ?? r;
+      if (!run.rerun || offlineQueue.pendingCount(uid) == 0) {
+        return rejection ?? r;
+      }
+    }
+  }
+
+  Future<Either<Failure, void>> _syncPendingOnce(String uid) async {
     final items = offlineQueue.pending(uid);
     if (items.isEmpty) return const Right(null);
     if (!await _hasConnection()) {
@@ -808,6 +862,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 /// TAS-363: a record saved offline was refused by the server when sent.
 class OfflineAttendanceRejected extends ServerFailure {
   const OfflineAttendanceRejected(super.message);
+}
+
+class _SyncRun {
+  late Future<Either<Failure, void>> done;
+  bool rerun = false;
 }
 
 class _OfflineCheckInArgs {

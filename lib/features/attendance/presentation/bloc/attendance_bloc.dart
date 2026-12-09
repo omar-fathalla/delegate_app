@@ -319,15 +319,21 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
       SyncAttendanceParams(userId: event.userId),
     );
 
+    var rejected = false;
     result.fold(
       (failure) {
         final loaded = state is AttendanceHistoryLoaded
             ? (state as AttendanceHistoryLoaded)
             : null;
-        // A record saved offline was refused by the server: say why.
+        // A record saved offline was refused by the server. TAS-787: the
+        // delegate shell says why (OfflineRejections), once, whoever
+        // started the sync; here neither «sent» nor «failed».
         if (failure is OfflineAttendanceRejected) {
-          emit(AttendanceError.fromFailure(failure));
-          if (loaded != null) emit(loaded);
+          rejected = true;
+          if (loaded != null) {
+            emit(loaded.copyWith(syncStatus: SyncStatus.initial));
+          }
+          return;
         }
         if (loaded != null) {
           emit(loaded.copyWith(syncStatus: SyncStatus.failure));
@@ -343,7 +349,8 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
         }
       },
     );
-    if (event.reloadHistory) {
+    // The refused record left the queue: show the history without it.
+    if (event.reloadHistory || rejected) {
       _invalidateUserCache(event.userId);
       add(
         HistoryRequested(
