@@ -85,3 +85,25 @@ test("delete_delegate is matched exactly (duplicate check, delegate-deleted plan
     assert.equal(planRequestOnDelegateDeleted({status: "approved", requestType: t}), "mark", t);
   }
 });
+
+// Grok review 2 point 1: the stamp trigger and the backfill script build the evidence with
+// the same requestEvidenceFrom, so a request with no requestType is an app request for both.
+test("requestEvidenceFrom: a request with no requestType stays an app new_delegate", () => {
+  const {requestEvidenceFrom} = require("../lib/delegate_source_logic");
+  const approved = requestEvidenceFrom("r1", {status: "approved", supervisorUid: "sup"});
+  assert.equal(approved.requestType, "new_delegate");
+  assert.equal(isAppAddedRegistration(approved.id, approved), true);
+  const rejected = requestEvidenceFrom("r2", {status: "rejected", supervisorUid: "sup"});
+  assert.equal(isPendingOrRejectedAppRequest(rejected), true);
+  // Odd types are kept as written (no trim), so they are not new_delegate / add_organization.
+  assert.equal(requestEvidenceFrom("r3", {requestType: " add_organization"}).requestType, " add_organization");
+  assert.equal(requestEvidenceFrom("r4", {requestType: null}).requestType, "");
+  const odd = requestEvidenceFrom("r5", {requestType: "", status: "approved", supervisorUid: "sup"});
+  assert.equal(isAppAddedRegistration(odd.id, odd), false);
+});
+
+test("backfill-delegate-source.js builds its evidence with requestEvidenceFrom", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../scripts/backfill-delegate-source.js"), "utf8");
+  assert.match(src, /requestEvidenceFrom\(snap\.id, snap\.data\(\) \|\| \{\}\)/);
+  assert.doesNotMatch(src, /requestType: str\(/);
+});

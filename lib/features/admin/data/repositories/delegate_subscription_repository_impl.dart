@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/utils/request_type.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -2002,17 +2003,6 @@ String liveNationalIdFrom(List<Map<String, dynamic>> docs, {required String fall
     if (id(d).isNotEmpty) return id(d);
   }
   return fallback.trim();
-}
-
-/// TAS-780: delegate_requests.requestType read like the rules
-/// (get('requestType', 'new_delegate')) and the server (requestTypeOf in
-/// functions/src/request_type.ts): missing -> new_delegate, a String as
-/// written (no trim), anything else (null, a number) -> ''.
-@visibleForTesting
-String requestTypeOf(Map<String, dynamic> request) {
-  if (!request.containsKey('requestType')) return 'new_delegate';
-  final v = request['requestType'];
-  return v is String ? v : '';
 }
 
 /// TAS-446: the callable's cheap checks, run by the app before step 1 so a

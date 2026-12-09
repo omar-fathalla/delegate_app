@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/utils/request_type.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'package:equatable/equatable.dart';
@@ -420,7 +421,8 @@ class DelegateSubscriptionRequest extends Equatable {
       fee: (map['fee'] as num?)?.toDouble() ?? 500.0,
       remainingMonths: (map['remainingMonths'] as num?)?.toInt() ?? 6,
       status: parseStatus(map['status']),
-      requestType: map['requestType'] as String? ?? 'new_delegate',
+      // TAS-780: like the rules (null / a number no longer become new_delegate or throw).
+      requestType: requestTypeOf(map),
       existingDelegateUid: map['existingDelegateUid'] as String?,
       currentOrganizationName: map['currentOrganizationName'] as String?,
       rejectionReason: map['rejectionReason'],

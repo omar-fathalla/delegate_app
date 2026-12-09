@@ -138,15 +138,9 @@ async function loadRequest(db, uid, cache) {
   const snap = await db.collection("delegate_requests").doc(uid).get();
   let ev = null;
   if (snap.exists) {
-    const d = snap.data() || {};
-    ev = {
-      id: snap.id,
-      requestType: str(d.requestType),
-      status: str(d.status),
-      supervisorUid: str(d.supervisorUid),
-      existingDelegateUid: str(d.existingDelegateUid),
-      organizationUID: str(d.organizationUID),
-    };
+    // TAS-780: same evidence as the stamp trigger (requestType read like the
+    // rules: missing -> new_delegate).
+    ev = require("../lib/delegate_source_logic").requestEvidenceFrom(snap.id, snap.data() || {});
   }
   cache.set(uid, ev);
   return ev;

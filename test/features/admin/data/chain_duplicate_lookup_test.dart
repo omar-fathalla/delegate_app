@@ -195,6 +195,19 @@ void main() {
       expect(addDelegateBlockMessage(r), isNull);
     });
 
+    test('TAS-780: only an exact delete_delegate is skipped, like the server', () async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('delegate_requests/r-odd').set({
+        'status': 'pending',
+        'requestType': ' Delete_Delegate',
+        'companyUID': 'c1',
+        'nationalId': '29901010071700',
+        'organizationUID': 'o3',
+      });
+      // requestHoldsIdentity on the server reads it as another type, so it holds the ID.
+      expect(addDelegateBlockMessage(await lookup(db)), kDelegateRequestPendingMessage);
+    });
+
     test('a request of a deleted delegate does not block (TAS-750)',
         () async {
       final db = FakeFirebaseFirestore();
