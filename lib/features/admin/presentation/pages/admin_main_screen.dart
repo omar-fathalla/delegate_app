@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
@@ -78,6 +79,11 @@ class AdminMainScreen extends StatefulWidget {
   @visibleForTesting
   static Stream<int> Function(String collection)? debugPendingCounts;
 
+  /// Tests: replaces the role's tab screens (same count and order), so the
+  /// shell can be pumped without every tab's Firebase data, TAS-627.
+  @visibleForTesting
+  static List<Widget> Function(Delegate delegate)? debugScreens;
+
   @override
   State<AdminMainScreen> createState() => _AdminMainScreenState();
 }
@@ -95,12 +101,21 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   int _pendingUnbinds = 0;
   final List<StreamSubscription<int>> _badgeSubs = [];
 
+  /// TAS-627: one FAB slot per tab index (not per widget: the branches
+  /// marketing manager's BranchHomeScreen is rebuilt in every build). A tab's
+  /// FAB is drawn on this shell's Scaffold, so a snackbar that stays until
+  /// closed (TAS-593) floats above it instead of covering it.
+  late final List<ShellFabSlot> _fabSlots;
+
   @override
   void initState() {
     super.initState();
     _listenSupervisorBadges();
     final delegate = widget.delegate;
-    if (isSuperAdmin) {
+    final debugScreens = AdminMainScreen.debugScreens;
+    if (debugScreens != null) {
+      _screens = debugScreens(delegate);
+    } else if (isSuperAdmin) {
       _screens = [
         SuperAdminDashboardScreen(
           delegate: delegate,
@@ -201,6 +216,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         HRLeavesAndExcusesScreen(hrDelegate: delegate, showAppBar: false),
       ];
     }
+    _fabSlots = List.generate(_screens.length, (_) => ShellFabSlot());
   }
 
   @override
@@ -208,8 +224,18 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     for (final sub in _badgeSubs) {
       sub.cancel();
     }
+    for (final slot in _fabSlots) {
+      slot.dispose();
+    }
     super.dispose();
   }
+
+  /// TAS-627: the current tab's FAB, keyed by tab so the Scaffold runs its
+  /// FAB switch transition and never keeps the old tab's FAB.
+  Widget _shellFab() => ShellFabOutlet(
+    key: ValueKey('shellFab$_currentIndex'),
+    slot: _fabSlots[_currentIndex],
+  );
 
   Stream<int> _pendingCount(String collection) {
     final override = AdminMainScreen.debugPendingCounts;
@@ -292,6 +318,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         lazy: true,
         children: _indexedScreens,
       ),
+      floatingActionButton: _shellFab(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: selectTab,
@@ -308,19 +335,23 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   }
 
   List<Widget> get _indexedScreens {
-    if (!isBranchesMarketingManager) return _screens;
     // The lazy stack mounts BranchHomeScreen the first time tab index 2 is
     // selected (or when REAL_TEST starts on that tab). Its live listener only
     // runs while the tab is selected (TAS-231).
+    // TAS-627: every tab gets its index's FAB slot on the shell.
     return [
       for (var i = 0; i < _screens.length; i++)
-        if (i == 2)
-          BranchHomeScreen(
-            marketingUser: widget.delegate,
-            isActive: _currentIndex == 2,
-          )
-        else
-          _screens[i],
+        ShellFabHost(
+          slot: _fabSlots[i],
+          child: isBranchesMarketingManager &&
+                  i == 2 &&
+                  AdminMainScreen.debugScreens == null
+              ? BranchHomeScreen(
+                  marketingUser: widget.delegate,
+                  isActive: _currentIndex == 2,
+                )
+              : _screens[i],
+        ),
     ];
   }
 
@@ -1195,6 +1226,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         lazy: true,
         children: _indexedScreens,
       ),
+      floatingActionButton: _shellFab(),
       // TAS-600: the official NavigationBar (C-17) on its own
       // surfaceContainer from the theme, no extra frame or alpha border, for
       // every role that opens this shell.
