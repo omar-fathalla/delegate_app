@@ -3344,6 +3344,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Once your supervisor approves the request, tap «Try again» to sign in on this device.';
 
   @override
+  String get deviceLockSignInHint =>
+      'Sign in with your number and password on the next screen so the device-change request reaches your supervisor. Once approved, tap «Try again».';
+
+  @override
+  String get deviceLockGoToLoginButton => 'Sign in';
+
+  @override
+  String get deviceLockNotSent =>
+      'The request did not reach your supervisor. Sign in with your number and password to send it.';
+
+  @override
   String get deviceLockSubmitting => 'Sending request...';
 
   @override

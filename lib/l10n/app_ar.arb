@@ -2242,6 +2242,9 @@
   "@deviceLockRetryHint": {
     "description": "TAS-736: tells the delegate how to sign in once the unbind request is approved"
   },
+  "deviceLockSignInHint": "سجّل الدخول برقمك وكلمة السر من الشاشة الجاية علشان طلب تغيير الجهاز يوصل للمشرف. وبعد ما يوافق، اضغط «حاول مرة أخرى».",
+  "deviceLockGoToLoginButton": "تسجيل الدخول",
+  "deviceLockNotSent": "الطلب ماوصلش للمشرف. سجّل الدخول برقمك وكلمة السر علشان يتبعت.",
   "deviceLockSubmitting": "جاري إرسال الطلب...",
   "@deviceLockSubmitting": {
     "description": "Busy label while the unbind request is being sent"
