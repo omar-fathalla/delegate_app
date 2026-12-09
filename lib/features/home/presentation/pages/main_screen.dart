@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
+import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:material_ui/material_ui.dart';
@@ -129,6 +131,16 @@ class _MainScreenState extends State<MainScreen> {
         nationalityID: d.nationalityID,
         phoneNumber: d.phoneNumber,
       ),
+      // TAS-784: a tracking doc left on the last shift is moved to this one.
+      repairTrackingDoc: di.sl.isRegistered<AttendanceRemoteDataSource>()
+          ? (open) =>
+                di.sl<AttendanceRemoteDataSource>().repairTrackingForOpenShift(
+                  delegateId: d.uid,
+                  attendanceId: open.id,
+                )
+          : null,
+      checkInQueued: (id) =>
+          DelegateTrackingEngine.pendingOfflineCheckIn?.call(id) ?? false,
     )..attach();
   }
 

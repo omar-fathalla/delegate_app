@@ -182,6 +182,12 @@ class MockAttendanceRemoteDataSource implements AttendanceRemoteDataSource {
   }
 
   @override
+  Future<DateTime?> repairTrackingForOpenShift({
+    required String delegateId,
+    required String attendanceId,
+  }) async => null;
+
+  @override
   Future<void> sendOfflineAction(
     OfflineAttendanceAction action, {
     bool adoptTime = true,
