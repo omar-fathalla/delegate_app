@@ -46,7 +46,7 @@ void main() {
     verifyNever(() => sync.onSignedOut());
   });
 
-  test('device mismatch, organization choice, OTP, MFA, loading, error: nothing', () {
+  test('device mismatch, organization choice, loading, error: no sync, the last delegate is forgotten', () {
     for (final state in <AuthState>[
       AuthInitial(),
       AuthLoading(),
@@ -58,7 +58,17 @@ void main() {
     }
     verifyNever(() => sync.onSignedIn());
     verifyNever(() => sync.onSignedOut());
+    // TAS-594 review: e.g. auto-login's device mismatch signs Firebase out
+    // without AuthUnauthenticated.
+    verify(() => sync.forgetSignedIn()).called(5);
+  });
+
+  test('before any sign-in, those states do not create the SyncManager', () {
+    exists = false;
+    hear(AuthLoading());
+    hear(AuthDeviceMismatchState(delegate: _FakeDelegate(), message: 'bound to another device'));
     expect(created, 0, reason: 'the queue is not even opened');
+    verifyNever(() => sync.forgetSignedIn());
   });
 
   test('AuthUnauthenticated -> onSignedOut', () {

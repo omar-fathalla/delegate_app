@@ -25,8 +25,14 @@ void photoQueueOnAuthState(
   try {
     if (state is AuthAuthenticated) {
       unawaited(syncManager().onSignedIn());
-    } else if (state is AuthUnauthenticated && syncManagerExists()) {
+    } else if (!syncManagerExists()) {
+      return;
+    } else if (state is AuthUnauthenticated) {
       syncManager().onSignedOut();
+    } else {
+      // TAS-594 review: a path that left the session without
+      // AuthUnauthenticated; the same delegate signing in again syncs again.
+      syncManager().forgetSignedIn();
     }
   } catch (e) {
     debugPrint('photoQueueOnAuthState: $e');

@@ -1201,6 +1201,7 @@ void main() {
     late Set<String> ids;
     late String? claimId;
     late int identityReads;
+    late StreamController<Object?> users;
     SyncManager openApp() => SyncManager(
           offlineDataSource: queue,
           remoteDataSource: remote,
@@ -1210,13 +1211,16 @@ void main() {
             identityReads++;
             return claimId;
           },
+          authUsers: () => users.stream,
         );
 
     setUp(() {
       ids = <String>{};
       claimId = null;
       identityReads = 0;
+      users = StreamController<Object?>.broadcast();
     });
+    tearDown(() => users.close());
 
     test('signed out sync zeroes the count; signing in shows it and uploads', () async {
       queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
@@ -1232,7 +1236,7 @@ void main() {
       final counts = <int>[];
       sync.statusNotifier.addListener(() => counts.add(sync.statusNotifier.value.pendingCount));
       await sync.onSignedIn();
-      expect(identityReads, 1, reason: 'claims read before the queue');
+      expect(identityReads, 1, reason: 'claims read before the sync');
       expect(counts.first, 1, reason: 'the banner shows the photo before the upload');
       expect(sent, ['a']);
       expect(queue.rows, isEmpty);
@@ -1247,9 +1251,11 @@ void main() {
       ids = {'del-1'};
       claimId = 'del-1';
       await sync.onSignedIn();
-      final reads = queue.reads;
+      queue.rows.add({...row(3, 'del-1'), 'photoId': 'c', 'claimedUntilMs': null});
+      // Same id again: a count refresh only, no sync.
       await sync.onSignedIn();
-      expect(queue.reads, reads, reason: 'same id: no second sync');
+      expect(sent, ['a'], reason: 'same id: no second sync');
+      queue.rows.removeWhere((r) => r['id'] == 3);
 
       sync.onSignedOut();
       queue.rows.add({...row(2, 'del-1'), 'photoId': 'b'});
@@ -1258,15 +1264,50 @@ void main() {
       sync.dispose();
     });
 
-    test('no id from the claims (not signed in): nothing is read', () async {
+    test('no Firebase user yet (auto-login timeout): waits for it, then syncs', () async {
       queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
       record();
       final sync = openApp();
+      final signingIn = sync.onSignedIn();
       await Future<void>.delayed(Duration.zero);
-      final reads = queue.reads;
-      await sync.onSignedIn();
-      expect(queue.reads, reads);
+      expect(sent, isEmpty, reason: 'no user, no id: nothing uploads');
+      // Firebase restores the user a moment later.
+      ids = {'del-1'};
+      claimId = 'del-1';
+      users.add(Object());
+      await signingIn;
+      expect(sent, ['a']);
+      expect(queue.rows, isEmpty);
+      sync.dispose();
+    });
+
+    test('signed out while waiting for the user: the late user does nothing', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      final sync = openApp();
+      final signingIn = sync.onSignedIn();
+      await Future<void>.delayed(Duration.zero);
+      sync.onSignedOut();
+      ids = {'del-1'};
+      claimId = 'del-1';
+      users.add(Object());
+      await signingIn;
       expect(sent, isEmpty);
+      sync.dispose();
+    });
+
+    test('forgetSignedIn: the same delegate signing in again syncs again', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      final sync = openApp();
+      ids = {'del-1'};
+      claimId = 'del-1';
+      await sync.onSignedIn();
+      // Auto-login's device mismatch signed Firebase out (no AuthUnauthenticated).
+      sync.forgetSignedIn();
+      queue.rows.add({...row(2, 'del-1'), 'photoId': 'b'});
+      await sync.onSignedIn();
+      expect(sent, ['a', 'b']);
       sync.dispose();
     });
 
@@ -1285,16 +1326,38 @@ void main() {
       sync.dispose();
     });
 
-    test('sign-out clears the counts at once, while Firebase still has the user', () async {
+    test('sign-out clears the counts at once, and a late read keeps them at 0', () async {
       queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
       ids = {'del-1'};
       final sync = openApp();
       await sync.refreshPendingCount();
       expect(sync.statusNotifier.value.pendingCount, 1);
-      // The bloc emits AuthUnauthenticated first; Firebase signs out later.
+      // The bloc emits AuthUnauthenticated first; Firebase signs out later,
+      // so the Firebase ids still hold del-1 here.
       sync.onSignedOut();
       expect(sync.statusNotifier.value.pendingCount, 0);
       expect(sync.statusNotifier.value.failedCount, 0);
+      await sync.refreshPendingCount();
+      await sync.requestSync();
+      expect(sync.statusNotifier.value.pendingCount, 0, reason: 'no late read puts it back');
+      sync.dispose();
+    });
+
+    test('sign-out during a run stops it before the next row, while Firebase still has the user', () async {
+      queue.rows.addAll([
+        {...row(1, 'del-1'), 'photoId': 'a'},
+        {...row(2, 'del-1'), 'photoId': 'b'},
+      ]);
+      ids = {'del-1'};
+      claimId = 'del-1';
+      late SyncManager sync;
+      record(during: (_) async => sync.onSignedOut());
+      sync = openApp();
+      await sync.syncPendingPhotos();
+      expect(sent, ['a'], reason: 'b waits for its owner');
+      expect(queue.rows.map((r) => r['id']), [2]);
+      expect(queue.failures, isEmpty);
+      expect(sync.statusNotifier.value.pendingCount, 0, reason: 'the run end does not put it back');
       sync.dispose();
     });
 
