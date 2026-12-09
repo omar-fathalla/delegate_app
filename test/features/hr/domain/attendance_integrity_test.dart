@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/hr/domain/attendance_integrity.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,7 +46,7 @@ void main() {
     double? distance = 20,
   }) => evaluateAttendanceIntegrity(
     checkIn: checkIn,
-    realCheckOut: out ?? checkOut,
+    shifts: [ShiftWindow(checkIn, out ?? checkOut)],
     auditLogs: logs,
     isMockLocation: mock,
     isInsideGeofence: inside,
@@ -116,7 +118,7 @@ void main() {
     test('(e) breach with no real check-out (session open) counts', () {
       final r = evaluateAttendanceIntegrity(
         checkIn: checkIn,
-        realCheckOut: null,
+        shifts: [ShiftWindow(checkIn, null)],
         auditLogs: [at(geofenceBreach(), DateTime(2026, 12, 9, 22))],
         isInsideGeofence: true,
         distanceMeters: 20,
@@ -143,6 +145,79 @@ void main() {
       expect(r.hasFakeGps, isTrue);
     });
 
+    group('TAS-808: one window per session', () {
+      // 09:00–13:00 closed, 14:00– still open.
+      final shifts = [
+        ShiftWindow(DateTime(2026, 12, 9, 9), DateTime(2026, 12, 9, 13)),
+        ShiftWindow(DateTime(2026, 12, 9, 14), null),
+      ];
+      AttendanceIntegrity evalShifts(DateTime breachAt, List<ShiftWindow> s) =>
+          evaluateAttendanceIntegrity(
+            checkIn: DateTime(2026, 12, 9, 9),
+            shifts: s,
+            auditLogs: [at(geofenceBreach(), breachAt)],
+            isInsideGeofence: true,
+            distanceMeters: 20,
+            geofenceRadius: 300,
+          );
+
+      test('breach in the second, open session: warning', () {
+        final r = evalShifts(DateTime(2026, 12, 9, 15), shifts);
+        expect(r.reason, IntegrityReason.geofenceBreach);
+        expect(r.trustScore, 75);
+      });
+
+      test('breach in the break between sessions: not counted', () {
+        final r = evalShifts(DateTime(2026, 12, 9, 13, 30), shifts);
+        expect(r.status, 'trusted');
+      });
+
+      test('auto-closed first session does not reopen a later real one', () {
+        Map<String, dynamic> log(
+          String id,
+          String type,
+          DateTime t, [
+          Map<String, dynamic> extra = const {},
+        ]) => {
+          kAttendanceDocIdKey: id,
+          'type': type,
+          'timestamp': Timestamp.fromDate(t),
+          ...extra,
+        };
+        // Out of order on purpose, as Firestore returns them.
+        final logs = [
+          log('out2', 'check_out', DateTime(2026, 12, 9, 18), {
+            'relatedCheckInId': 'in2',
+          }),
+          log('in1', 'check_in', DateTime(2026, 12, 9, 1)),
+          log('in2', 'check_in', DateTime(2026, 12, 9, 14)),
+          log('out1', 'check_out', DateTime(2026, 12, 9, 12, 30), {
+            'relatedCheckInId': 'in1',
+            'isAutoCheckOut': true,
+          }),
+        ];
+        final windows = shiftWindowsFromLogs(logs);
+        expect(windows, hasLength(2));
+        // Auto-closed first session runs until the next check-in only.
+        expect(windows.first.end, DateTime(2026, 12, 9, 14));
+        expect(windows.last.end, DateTime(2026, 12, 9, 18));
+
+        final after = evalShifts(DateTime(2026, 12, 9, 18, 10), windows);
+        expect(after.status, 'trusted');
+        final inFirst = evalShifts(DateTime(2026, 12, 9, 13, 30), windows);
+        expect(inFirst.reason, IntegrityReason.geofenceBreach);
+      });
+
+      test('breach after the last real check-out: not counted', () {
+        final closed = [
+          ShiftWindow(DateTime(2026, 12, 9, 9), DateTime(2026, 12, 9, 13)),
+          ShiftWindow(DateTime(2026, 12, 9, 14), DateTime(2026, 12, 9, 18)),
+        ];
+        final r = evalShifts(DateTime(2026, 12, 9, 18, 10), closed);
+        expect(r.status, 'trusted');
+      });
+    });
+
     test('Shahd case: breach after check-out, inside the zone at check-in', () {
       final r = eval([
         at(geofenceBreach(), DateTime(2026, 12, 9, 18, 5)),
@@ -161,7 +236,7 @@ void main() {
     test('no check-in: none, a refused Fake GPS attempt is still flagged', () {
       final r = evaluateAttendanceIntegrity(
         checkIn: null,
-        realCheckOut: null,
+        shifts: const [],
         auditLogs: [at(fakeGpsAttempt(), DateTime(2026, 12, 9, 10))],
       );
       expect(r.status, 'none');
@@ -169,7 +244,7 @@ void main() {
 
       final breachOnly = evaluateAttendanceIntegrity(
         checkIn: null,
-        realCheckOut: null,
+        shifts: const [],
         auditLogs: [at(geofenceBreach(), DateTime(2026, 12, 9, 10))],
       );
       expect(breachOnly.status, 'none');

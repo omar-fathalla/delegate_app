@@ -185,7 +185,7 @@ void main() {
       () {
         final integrity = evaluateAttendanceIntegrity(
           checkIn: DateTime(2026, 12, 9, 9),
-          realCheckOut: null,
+          shifts: [ShiftWindow(DateTime(2026, 12, 9, 9), null)],
           auditLogs: [
             DatedAuditLog(const {
               'action': 'confirmed_geofence_breach_after_grace',
