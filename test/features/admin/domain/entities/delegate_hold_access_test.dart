@@ -152,4 +152,38 @@ void main() {
     );
     expect(delegateHoldNotAllowedMessage, isNot(contains('تعذر')));
   });
+
+  test('TAS-721: chain admin sends remove of admin_suspend in own chain', () {
+    expect(
+      delegateHoldOpFor(callerRole: UserRole.organizationAdmin, suspend: false),
+      'remove',
+    );
+    final own = buildDelegateHoldPayload(
+      callerRole: UserRole.organizationAdmin,
+      callerOrganizationUID: 'o1',
+      callerCompanyUID: '',
+      uid: 'd1',
+      organizationUID: 'o1',
+      companyUID: 'c1',
+      op: 'remove',
+    );
+    expect(own?['hold'], 'admin_suspend');
+    expect(own?['op'], 'remove');
+    final other = buildDelegateHoldPayload(
+      callerRole: UserRole.organizationAdmin,
+      callerOrganizationUID: 'o1',
+      callerCompanyUID: '',
+      uid: 'd1',
+      organizationUID: 'o2',
+      companyUID: 'c1',
+      op: 'remove',
+    );
+    expect(other, isNull);
+  });
+
+  test('TAS-721: seeded_hold_not_allowed has its own Arabic message', () {
+    final msg = delegateHoldFailureMessage('seeded_hold_not_allowed');
+    expect(msg, isNot(delegateHoldFailureMessage('unknown_reason')));
+    expect(msg, contains('الدعم الفني'));
+  });
 }

@@ -33,14 +33,46 @@ bool canClientLiftSuspendedDelegateStatus(UserRole? role) {
   return role == UserRole.superAdmin || role == UserRole.technicalSupport;
 }
 
+/// `statusReason` values whose suspension is a real admin suspension the
+/// chain admin may lift through `setDelegateHold` (TAS-721). In authoritative
+/// mode `statusReason` is the highest-priority hold and `admin_suspend` comes
+/// first, so `admin_suspend` here means the hold is on the delegate. Legacy
+/// `suspend` / `manual` seed an `admin_suspend` without a backfill note.
+/// Anything else (billing_cycle_reset, subscription_expired, an empty or
+/// unknown reason, which the server seeds as `backfill_unknown` / `backfill:*`)
+/// is not the chain admin's to lift from the app.
+const Set<String> chainAdminLiftableStatusReasons = {
+  'admin_suspend',
+  'suspend',
+  'manual',
+};
+
+/// TAS-721 (user decision 2026-12-10): the chain admin lifts an admin
+/// suspension on a delegate of their chain from the app. Scope (own chain) is
+/// `canSetDelegateHold`; this only checks the suspension reason.
+bool canChainAdminLiftAdminSuspend({
+  required UserRole? viewerRole,
+  required String? statusReason,
+}) {
+  if (viewerRole != UserRole.organizationAdmin) return false;
+  final reason = (statusReason ?? '').trim().toLowerCase().replaceAll('-', '_');
+  return chainAdminLiftableStatusReasons.contains(reason);
+}
+
 /// Mirrors delegate hold pill visibility in admin delegates list.
 bool delegateHoldShowsReactivate({
   required bool canSetHold,
   required bool delegateSuspended,
   required UserRole? viewerRole,
+  String? statusReason,
 }) {
   return canSetHold &&
-      (!delegateSuspended || canClientLiftSuspendedDelegateStatus(viewerRole));
+      (!delegateSuspended ||
+          canClientLiftSuspendedDelegateStatus(viewerRole) ||
+          canChainAdminLiftAdminSuspend(
+            viewerRole: viewerRole,
+            statusReason: statusReason,
+          ));
 }
 
 bool _isSupervisorFirestoreRole(String role) {

@@ -1,6 +1,9 @@
 /**
  * Callable setDelegateHold. Super-admin, technical support, org-admin,
  * and company admin / company supervisor (one role) only.
+ * TAS-721: the org-admin lifts admin_suspend in their own chain (not a seeded
+ * unknown-reason one); org-admin / technical support lift billing_cycle_reset
+ * only in a chain of config/subscriptions.freeChainOrgUids.
  * Flutter has no App Check yet, so this callable does not enforce it.
  *
  * Deploy: functions:tashil-mobile-notifications:setDelegateHold
@@ -13,12 +16,15 @@ import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {applyHoldChange, HoldApplyError} from "./holds_apply";
 import {
+  HOLD_BILLING_CYCLE_RESET,
   decideSetDelegateHold,
   holdsMode,
   isHoldKey,
   isHoldOp,
+  isOrgAdminRole,
   type HoldsCaller,
 } from "./holds";
+import {freeChainIds} from "./request_org_company_check";
 import {claimBackedCaller} from "./staff_claims";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -62,8 +68,14 @@ export const setDelegateHold = functions.region("us-central1").runWith(opts).htt
       const op = p.op;
       const note = str(p.note);
       const requestId = str(p.requestId);
+      // TAS-721: a billing_cycle_reset remove needs the free-chain list
+      // (config/subscriptions.freeChainOrgUids only, no subscriptionExempt,
+      // same as firestore.rules freeChainOrg). Read outside the hold
+      // transaction: the list rarely changes. A missing config = paid.
+      const freeChain = hold === HOLD_BILLING_CYCLE_RESET && op === "remove" && orgId !== "" ?
+        (await freeChainIds(admin.firestore())).has(orgId) : false;
       const decision = decideSetDelegateHold(
-        caller, {orgId, companyId}, hold, op, note,
+        caller, {orgId, companyId}, hold, op, note, {freeChain},
       );
       if (!decision.ok) {
         const code = decision.reason === "invalid_hold" ||
@@ -80,6 +92,8 @@ export const setDelegateHold = functions.region("us-central1").runWith(opts).htt
         note: note || undefined,
         requestId: requestId || undefined,
         source: "setDelegateHold",
+        // TAS-721: a chain admin may not lift a seeded unknown-reason suspension.
+        restrictSeededAdminSuspendRemove: isOrgAdminRole(caller.role),
       });
       return {
         ok: true,

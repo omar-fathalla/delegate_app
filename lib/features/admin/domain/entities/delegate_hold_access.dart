@@ -6,6 +6,13 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 /// Allowed: super-admin, technical support, organization-admin (own org),
 /// and company admin / company supervisor (UserRole.admin; own org + company,
 /// fail-closed if companyUID is empty). HR and other roles are denied.
+///
+/// Who lifts which hold (server side, TAS-721, user decision 2026-12-10):
+/// `admin_suspend` by super-admin, technical support and the chain admin in
+/// their own chain (not a seeded `backfill_unknown` / `backfill:*` one);
+/// `billing_cycle_reset` by super-admin anywhere, by the chain admin and
+/// technical support only in a free chain (`freeChainOrgUids`). The app's
+/// reactivate button sends `admin_suspend` only.
 bool canSetDelegateHold({
   required UserRole? role,
   required String callerOrganizationUID,
@@ -48,7 +55,8 @@ bool canSetDelegateHold({
 const String companySupervisorStatusHold = 'admin_suspend';
 
 /// Shown when a company supervisor tries to lift a hold. The server rejects
-/// `op: remove` from that role with `hold_not_allowed`.
+/// `op: remove` of `admin_suspend` from that role with `hold_not_allowed`
+/// (the chain admin may lift it since TAS-721).
 const String delegateHoldNotAllowedMessage = 'لا يمكنك رفع هذا الإيقاف.';
 
 /// `null` when the caller must not call the server. A company supervisor may

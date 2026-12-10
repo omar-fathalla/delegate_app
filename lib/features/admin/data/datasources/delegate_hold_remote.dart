@@ -18,6 +18,9 @@ String delegateHoldFailureMessage(String reason) {
       return 'هذا الإيقاف غير موجود على حساب المندوب.';
     case 'hold_not_allowed':
       return delegateHoldNotAllowedMessage;
+    case 'seeded_hold_not_allowed':
+      // TAS-721: a legacy suspension with an unknown reason.
+      return 'هذا الإيقاف قديم وسببه غير معروف، ويرفعه الدعم الفني أو مدير النظام فقط.';
     default:
       return 'تعذر إتمام العملية. حاول مرة أخرى.';
   }
