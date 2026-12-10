@@ -17,7 +17,15 @@
 #     (tashil-delegate-mac -> 1, tashil-delegate-mac-N -> N). A runner runs one
 #     job at a time, so two jobs never share ports.
 #   Local: base 30000, first slot 1..9 whose seven ports are all free.
+#     TAS-617: the slot is leased (scripts/ci/lease.sh, pool emulator-local)
+#     before its ports are checked, so two sessions starting together never
+#     take the same slot. Callers release it with emulator_release_local_slot.
 # Explicit LOCAL_CI_* overrides always win.
+
+_EMULATOR_PORTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=ci/lease.sh
+source "${_EMULATOR_PORTS_DIR}/ci/lease.sh"
+EMULATOR_PORT_LEASE="${EMULATOR_PORT_LEASE:-}"
 
 # Set before the defaults below so callers can tell an override from a default.
 if [[ -n "${LOCAL_CI_FIRESTORE_PORT:-}" ]]; then
@@ -127,16 +135,41 @@ emulator_runner_slot() {
   fi
 }
 
-# First local slot (base 30000) whose seven ports are all free; returns 1 if none.
+# First local slot (base 30000) that this process could lease and whose seven
+# ports are all free; returns 1 if none. The lease is in EMULATOR_PORT_LEASE
+# (empty when the lease folder cannot be written: then a warning and the old
+# behaviour, first free slot without a lease). A second call releases the
+# first lease. TAS-617.
 emulator_pick_local_slot() {
-  local slot
+  local slot rc leasing=1
+  emulator_release_local_slot
   for slot in 1 2 3 4 5 6 7 8 9; do
+    if (( leasing )); then
+      rc=0
+      ci_lease_try emulator-local "${slot}" "emulator:$(basename "${PWD}")" 2>/dev/null || rc=$?
+      if (( rc == 2 )); then
+        echo "emulator ports: cannot write ${CI_LEASE_ROOT}/emulator-local; picking a slot without a lease (another session may take the same one)" >&2
+        leasing=0
+      elif (( rc != 0 )); then
+        continue
+      fi
+    fi
     emulator_use_slot 30000 "${slot}"
     if emulator_ports_free; then
+      if (( leasing )); then EMULATOR_PORT_LEASE="${slot}"; fi
       return 0
     fi
+    if (( leasing )); then ci_lease_release emulator-local "${slot}"; fi
   done
   return 1
+}
+
+# Releases the slot leased by emulator_pick_local_slot (only if this pid owns it).
+emulator_release_local_slot() {
+  if [[ -n "${EMULATOR_PORT_LEASE:-}" ]]; then
+    ci_lease_release emulator-local "${EMULATOR_PORT_LEASE}" 2>/dev/null || true
+  fi
+  EMULATOR_PORT_LEASE=""
 }
 
 # Prints who holds each busy port (pid, parent, user, age, cwd, command).

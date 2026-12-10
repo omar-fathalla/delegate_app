@@ -3,6 +3,7 @@
     "test:scripts:emulator-ports": "bash test/scripts/emulator_ports_bind.test.sh",
     "test:scripts:emulator-slots": "bash test/scripts/emulator_port_slots.test.sh",
     "test:scripts:emulator-cache": "bash test/scripts/emulator_cache_dir.test.sh",
+    "test:scripts:emulator-lease": "bash test/scripts/emulator_slot_lease.test.sh",
     "test:scripts:android-dev-distribute-guard": "bash test/scripts/android_dev_distribute_guard.test.sh",
     "test:rules": "bash scripts/emulators_exec.sh --only firestore --project demo-tashil-rules \"node --test test/rules/firestore.rules.test.js\"",
     "test:rules:deploy-build": "node --test test/rules/deploy-rules-build.test.js",

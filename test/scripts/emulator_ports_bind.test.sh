@@ -11,7 +11,8 @@ source "$ROOT/scripts/emulator_ports.env.sh"
 _cfg_base="$(mktemp "${TMPDIR:-/tmp}/emulator-default-ports.XXXXXX")"
 CFG_DEFAULT="${_cfg_base}.json"
 mv "${_cfg_base}" "${CFG_DEFAULT}"
-trap 'rm -f "$CFG_DEFAULT"' EXIT
+# TAS-617: also release the local slot lease (taken by emulator_pick_local_slot below).
+trap 'rm -f "$CFG_DEFAULT"; emulator_release_local_slot || true' EXIT
 
 LOCAL_CI_ENV_UNSET=(
   -u LOCAL_CI_FIRESTORE_PORT
