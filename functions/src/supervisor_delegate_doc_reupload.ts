@@ -23,12 +23,8 @@ import {
 import {validateDelegateDocumentObjectPath} from "./privileged_delegate_doc_reupload_logic";
 import {refFieldsForDocType, requestRefFields} from "./delegate_doc_ref_fields";
 import {claimBackedCaller} from "./staff_claims";
-import {
-  DOC_REUPLOAD_REQUEST_TYPE,
-  OPEN_DOC_REUPLOAD_FIELD,
-  addDocKey,
-} from "./doc_reupload_request_logic";
-import {notifyDocReupload, readOpenDocReupload} from "./doc_reupload_request";
+import {OPEN_DOC_REUPLOAD_FIELD} from "./doc_reupload_request_logic";
+import {notifyDocReupload, readOpenDocReuploadTx, upsertOpenDocReuploadTx} from "./doc_reupload_request";
 
 const opts = {timeoutSeconds: 60, memory: "256MB" as const};
 
@@ -137,14 +133,16 @@ export const supervisorReuploadDelegateDocument = functions
         );
       }
       const reqSnap = await tx.get(reqRef);
-      const open = await readOpenDocReupload((r) => tx.get(r), db, cur);
+      // TAS-543: the open request comes from the lock doc
+      // doc_reupload_open/{uid}, shared with the direct-write trigger; no
+      // pointer is written on the delegate copy any more.
+      const state = await readOpenDocReuploadTx(tx, db, delegateUid);
       const documents = mergeReuploadedDocument(cur.documents, docType, newUrl, at, newPath);
-      const openRef = open ? open.ref : db.collection("delegate_requests").doc();
       tx.update(delegateRef, {
         ...refFields,
         ...(toPending ? {status: "pending", statusReason: SUPERVISOR_ID_REUPLOAD_REASON} : {}),
         documents,
-        [OPEN_DOC_REUPLOAD_FIELD]: openRef.id,
+        ...(cur[OPEN_DOC_REUPLOAD_FIELD] !== undefined ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
         updatedAt: FieldValue.serverTimestamp(),
       });
       if (reqSnap.exists) {
@@ -155,48 +153,30 @@ export const supervisorReuploadDelegateDocument = functions
           updatedAt: FieldValue.serverTimestamp(),
         }, {merge: true});
       }
-      const docTypes = (open && Array.isArray(open.data.docTypes)) ?
-        open.data.docTypes.filter((t: unknown) => typeof t === "string") as string[] : [];
-      const docKeys = addDocKey(open ? open.data.docKeys : [], docType);
-      if (open) {
-        tx.set(openRef, {
-          // TAS-534 review (1): the reviewer sees the new file on the card.
-          ...refFields,
-          docKeys,
-          docTypes: docTypes.includes(docType) ? docTypes : [...docTypes, docType],
-          lastUploadAt: at,
-          updatedAt: FieldValue.serverTimestamp(),
-        }, {merge: true});
-        return null;
-      }
-      const reqDoc: Record<string, unknown> = {
-        id: openRef.id,
-        requestType: DOC_REUPLOAD_REQUEST_TYPE,
-        actionType: DOC_REUPLOAD_REQUEST_TYPE,
-        status: "pending",
-        paymentStatus: "not_required",
-        paymentMethod: "not_required",
-        supervisorUid: caller.uid,
-        supervisorName: caller.name,
-        companyUID: delegateCo || callerCo,
-        companyName: str(cur.companyName),
-        organizationUID: delegateOrg || callerOrg,
-        organizationName: str(cur.organizationName),
-        existingDelegateUid: delegateUid,
-        fullName: str(cur.fullName) || str(cur.displayName) || str(cur.name),
-        docKeys,
+      const upsert = upsertOpenDocReuploadTx(tx, db, state, {
+        delegateUid,
         docTypes: [docType],
-        // TAS-534 review (1): the uploaded file's URL/path, so the request
-        // card shows what the reviewer approves (no delete sentinels on create).
-        ...requestRefFields(docType, newUrl, newPath),
-        fee: 0,
-        remainingMonths: 0,
-        createdAt: at,
-        lastUploadAt: at,
-        updatedAt: FieldValue.serverTimestamp(),
-      };
-      tx.set(openRef, reqDoc);
-      return {id: openRef.id, data: reqDoc};
+        at,
+        create: {
+          supervisorUid: caller.uid,
+          supervisorName: caller.name,
+          requestedByUid: caller.uid,
+          requestedByRole: "supervisor",
+          requestedByName: caller.name,
+          requestSource: "supervisor_callable",
+          companyUID: delegateCo || callerCo,
+          companyName: str(cur.companyName),
+          organizationUID: delegateOrg || callerOrg,
+          organizationName: str(cur.organizationName),
+          fullName: str(cur.fullName) || str(cur.displayName) || str(cur.name),
+          // TAS-534 review (1): the uploaded file's URL/path, so the request
+          // card shows what the reviewer approves (no delete sentinels on create).
+          ...requestRefFields(docType, newUrl, newPath),
+        },
+        // TAS-534 review (1): the reviewer sees the new file on the card.
+        extend: {...refFields},
+      });
+      return upsert.created ? {id: upsert.id, data: upsert.data} : null;
     });
 
     if (docType === "personalPhoto") {

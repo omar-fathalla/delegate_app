@@ -25,8 +25,18 @@ import {
 } from "./privileged_delegate_doc_reupload_logic";
 import {refFieldsForDocType} from "./delegate_doc_ref_fields";
 import {claimBackedCaller} from "./staff_claims";
-import {OPEN_DOC_REUPLOAD_FIELD} from "./doc_reupload_request_logic";
-import {closeFieldsFor, notifyDocReuploadRejectedSafe, readOpenDocReupload} from "./doc_reupload_request";
+import {OPEN_DOC_REUPLOAD_FIELD, PROPOSED_ID_REJECTED, hasProposedId} from "./doc_reupload_request_logic";
+import {
+  clearProposedIdFields,
+  closeFieldsFor,
+  notifyDocReuploadRejectedSafe,
+  readDelegateCopiesTx,
+  readOpenDocReuploadTx,
+  releaseDocReuploadLockTx,
+  reviewCopyDocuments,
+  withoutProposedId,
+} from "./doc_reupload_request";
+import {documentKeyForDocType, idReviewRestoresActive} from "./supervisor_delegate_doc_reupload_logic";
 
 const opts = {timeoutSeconds: 60, memory: "256MB" as const};
 
@@ -194,16 +204,23 @@ export const privilegedReuploadDelegateDocument = functions
       }
       const out = await db.runTransaction(async (tx) => {
         const cur = await freshDelegate(tx);
-        const open = await readOpenDocReupload((r) => tx.get(r), db, cur);
+        const state = await readOpenDocReuploadTx(tx, db, delegateUid);
+        const open = state.open;
         const reqSnap = await tx.get(reqRef);
-        const review = applyPrivilegedDocumentReview(
-          cur.documents,
-          docType,
-          approve,
-          caller.uid,
-          rejectionReason || undefined,
-          at,
-        );
+        // TAS-543: the review reaches every copy of the delegate.
+        const copies = (await readDelegateCopiesTx(tx, db, await tx.get(delegateRef), delegateUid, companyUID))
+          .slice(1);
+        const docKey = documentKeyForDocType(docType);
+        // TAS-543: an ID card the delegate wrote itself waits on the request
+        // (the copies still show the old one): this review applies or drops it.
+        const proposed = !!open && docKey === "nationalityId" && hasProposedId(open.data);
+        const reason = rejectionReason || undefined;
+        const viaProposal = proposed ?
+          reviewCopyDocuments(cur.documents, open.data, approve, caller.uid, reason, at, docKey) : null;
+        const review: ReturnType<typeof applyPrivilegedDocumentReview> = viaProposal ?
+          {ok: true, documents: viaProposal.documents as Record<string, unknown>[]} :
+          applyPrivilegedDocumentReview(cur.documents, docType, approve, caller.uid, reason, at);
+        const proposedTop = viaProposal ? viaProposal.top : {};
         if (!review.ok) {
           const reviewMsg = review.reason === "not_found"
             ? "لم يتم العثور على المستند."
@@ -215,19 +232,38 @@ export const privilegedReuploadDelegateDocument = functions
         }
         // TAS-373: approving the ID card a supervisor replaced restores the
         // delegate; a rejection leaves it pending with its reason.
-        const restore = approve ? await planRestore(tx, cur, review.documents, reqSnap) : null;
+        // TAS-543: only a delegate pending for that card is restored.
+        const restore = approve && idReviewRestoresActive(cur, review.documents) ?
+          await planRestore(tx, cur, review.documents, reqSnap) : null;
         // TAS-534: the review closes the delegate's open doc_reupload request
         // once none of its documents is pending any more.
-        const close = open ? closeFieldsFor(open.data, review.documents, caller.uid, at,
-          rejectionReason || undefined) : null;
+        const openAfter = open && proposed ? withoutProposedId(open.data, !approve) : open?.data;
+        const close = open && openAfter ? closeFieldsFor(openAfter, review.documents, caller.uid, at, reason) : null;
         tx.update(delegateRef, {
           documents: review.documents,
+          ...proposedTop,
           ...(restore ? restoreDelegateFields(restore.plan) : {}),
-          ...(close ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
+          ...(cur[OPEN_DOC_REUPLOAD_FIELD] !== undefined ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
           updatedAt: FieldValue.serverTimestamp(),
         });
+        for (const c of copies) {
+          const other = c.data() || {};
+          const r = reviewCopyDocuments(other.documents, open && proposed ? open.data : {docKeys: [docKey]},
+            approve, caller.uid, reason, at, docKey);
+          tx.update(c.ref, {documents: r.documents, ...r.top, updatedAt: FieldValue.serverTimestamp()});
+        }
         if (restore) writeIdReviewRestoreSideTx(tx, db, delegateRef, cur, restore.plan, restore.read);
-        if (open && close) tx.set(open.ref, close, {merge: true});
+        if (open && close) {
+          tx.set(open.ref, {...close, ...(proposed ? clearProposedIdFields() : {})}, {merge: true});
+          releaseDocReuploadLockTx(tx, state, open.ref.id);
+        } else if (open && proposed) {
+          // Other documents of the request still wait: drop only the proposal.
+          tx.set(open.ref, {
+            ...clearProposedIdFields(),
+            ...(approve ? {} : {[PROPOSED_ID_REJECTED]: true}),
+            updatedAt: FieldValue.serverTimestamp(),
+          }, {merge: true});
+        }
         if (reqSnap.exists) {
           const reqReview = applyPrivilegedDocumentReview(
             reqSnap.data()?.documents,
@@ -273,7 +309,8 @@ export const privilegedReuploadDelegateDocument = functions
     const refFields = refFieldsForDocType(docType, newUrl, newPath);
     const restore = await db.runTransaction(async (tx) => {
       const cur = await freshDelegate(tx);
-      const open = await readOpenDocReupload((r) => tx.get(r), db, cur);
+      const state = await readOpenDocReuploadTx(tx, db, delegateUid);
+      const open = state.open;
       const reqSnap = await tx.get(reqRef);
       const documents = mergePrivilegedReuploadedDocument(
         cur.documents,
@@ -287,17 +324,27 @@ export const privilegedReuploadDelegateDocument = functions
       // of the ID card is approved at once, so it restores a delegate waiting
       // for that review, and it closes the open doc_reupload request when
       // nothing else is pending.
-      const restoreNow = await planRestore(tx, cur, documents, reqSnap);
-      const close = open ? closeFieldsFor(open.data, documents, caller.uid, at) : null;
+      const restoreNow = idReviewRestoresActive(cur, documents) ?
+        await planRestore(tx, cur, documents, reqSnap) : null;
+      // TAS-543: a new ID card from the super admin replaces a proposed one.
+      const dropProposal = !!open && documentKeyForDocType(docType) === "nationalityId" && hasProposedId(open.data);
+      const openAfter = open && dropProposal ? withoutProposedId(open.data, false) : open?.data;
+      const close = open && openAfter ? closeFieldsFor(openAfter, documents, caller.uid, at) : null;
       tx.update(delegateRef, {
         ...refFields,
         documents,
         ...(restoreNow ? restoreDelegateFields(restoreNow.plan) : {}),
-        ...(close ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
+        ...(cur[OPEN_DOC_REUPLOAD_FIELD] !== undefined ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
         updatedAt: FieldValue.serverTimestamp(),
       });
       if (restoreNow) writeIdReviewRestoreSideTx(tx, db, delegateRef, cur, restoreNow.plan, restoreNow.read);
-      if (open && close) tx.set(open.ref, close, {merge: true});
+      if (open && (close || dropProposal)) {
+        tx.set(open.ref, {
+          ...(close || {updatedAt: FieldValue.serverTimestamp()}),
+          ...(dropProposal ? clearProposedIdFields() : {}),
+        }, {merge: true});
+      }
+      if (open && close) releaseDocReuploadLockTx(tx, state, open.ref.id);
       if (reqSnap.exists) {
         const reqDocs = mergePrivilegedReuploadedDocument(
           reqSnap.data()?.documents,
