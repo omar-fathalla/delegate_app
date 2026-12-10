@@ -681,12 +681,7 @@ newRoleOk(nr)
 ));
 }
 function usersDeleteOk(r, org, co, old) {
-return r in superAdminRoleList() || (
-r in companyAdminRoles()
-&& co != '' && org != ''
-&& old.get('companyUID', '') == co && old.get('organizationUID', '') == org
-&& roleOf(old) in fieldRoleList()
-);
+return r in superAdminRoleList();
 }
 allow get: if signedIn() && (
 request.auth.uid == userId ||
@@ -883,8 +878,7 @@ let org = u.get('organizationUID', '');
 let co = u.get('companyUID', '');
 return r in staffRoleListGlobal()
 || (org is string && org != '' && org == orgId && r in staffRoleListOrg()
-&& (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId))
-|| (co is string && co != '' && co == compId && r in companyAdminHrRoles());
+&& (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId));
 }
 function nestedDelegateStaffReadOk(orgId, compId) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
@@ -1446,7 +1440,8 @@ return r in staffRoleListGlobal()
 || (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
 }
 function cgDelegateDeleteOk() {
-return onNestedDelegate() ? false : canManageDelegate();
+return onNestedDelegate() ? false
+: (isGlobalStaff() || (isOrgScopedStaff() && orgScoped()));
 }
 function canManageDelegate() {
 return isGlobalStaff()
@@ -2334,7 +2329,8 @@ return ['orgCompanyCheck', 'orgCompanyCheckReason',
 'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
 'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
 'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
-'refusedAfterReversal', 'duplicatePayments', 'partialReversals'];
+'refusedAfterReversal', 'duplicatePayments', 'partialReversals',
+'deleteApproverOrgUids', 'deleteCheck', 'deleteCheckAt', 'deleteReview'];
 }
 function orgCompanyCheckKeysLocked() {
 return request.method == 'create'
@@ -2429,6 +2425,8 @@ let docCo = d.get('companyUID', d.get('companyId', ''));
 return r in staffRoleListGlobal()
 || (r in orgAdminCoreRoles()
 && org != '' && docOrg == org && !isBaseChainOrg(org))
+|| (r in orgAdminCoreRoles()
+&& org != '' && org in d.get('deleteApproverOrgUids', []))
 || (r in companyAdminHrRoles()
 && co != '' && docCo == co)
 || d.get('supervisorUid', '') == request.auth.uid

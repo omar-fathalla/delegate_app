@@ -1108,13 +1108,12 @@ service cloud.firestore {
         ));
       }
 
+      // TAS-666 (user decision 2026-12-10): a delegate is deleted through a
+      // delete request only. The company branch (supervisor / company admin
+      // deleting a field user of its company) is gone; the approval callable
+      // approveDelegateDeleteRequest deletes users/{uid} with the Admin SDK.
       function usersDeleteOk(r, org, co, old) {
-        return r in superAdminRoleList() || (
-          r in companyAdminRoles()
-          && co != '' && org != ''
-          && old.get('companyUID', '') == co && old.get('organizationUID', '') == org
-          && roleOf(old) in fieldRoleList()
-        );
+        return r in superAdminRoleList();
       }
 
       allow get: if signedIn() && (
@@ -1150,8 +1149,8 @@ service cloud.firestore {
       allow update: if signedIn() && noSecretsUpdate()
         && usersUpdateOk(userRole(), callerOrg(), callerCompany(), resource.data, request.resource.data, userId);
 
-      // Mohamed 2026-11-04: deletes are super-admin, plus the company
-      // supervisor/company-admin for delegates/promoters of its own company.
+      // Mohamed 2026-11-04: deletes are super-admin. TAS-666: the company
+      // supervisor/company-admin branch was removed (delete request only).
       allow delete: if signedIn() && request.auth.uid != userId
         && usersDeleteOk(userRole(), callerOrg(), callerCompany(), resource.data);
     }
@@ -1509,11 +1508,13 @@ service cloud.firestore {
             let r = u.get('role', '');
             let org = u.get('organizationUID', '');
             let co = u.get('companyUID', '');
+            // TAS-666: company roles (company admin, supervisor, HR) no longer
+            // delete: they send a delete_delegate request, approved by the
+            // super admin / tech support / the chain admin (callable).
             return r in staffRoleListGlobal()
               // TAS-484: company-bound marketing deletes in its own company only.
               || (org is string && org != '' && org == orgId && r in staffRoleListOrg()
-                && (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId))
-              || (co is string && co != '' && co == compId && r in companyAdminHrRoles());
+                && (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId));
           }
 
           // TAS-484 (user decision 2026-11-29): staff reads of a nested
@@ -2290,8 +2291,11 @@ service cloud.firestore {
       // TAS-108: a nested delete is decided by the nested match; the
       // collection-group allow stops at the path check instead of running the
       // role helpers again.
+      // TAS-666: no company-scoped delete (delete request only); the write
+      // helper canManageDelegate keeps its company branch.
       function cgDelegateDeleteOk() {
-        return onNestedDelegate() ? false : canManageDelegate();
+        return onNestedDelegate() ? false
+          : (isGlobalStaff() || (isOrgScopedStaff() && orgScoped()));
       }
 
       function canManageDelegate() {
@@ -3633,7 +3637,10 @@ service cloud.firestore {
           'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
           'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
           'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
-          'refusedAfterReversal', 'duplicatePayments', 'partialReversals'];
+          'refusedAfterReversal', 'duplicatePayments', 'partialReversals',
+          // TAS-666: written by onDeleteDelegateRequestCreated and
+          // approveDelegateDeleteRequest only.
+          'deleteApproverOrgUids', 'deleteCheck', 'deleteCheckAt', 'deleteReview'];
       }
 
       function orgCompanyCheckKeysLocked() {
@@ -3781,6 +3788,11 @@ service cloud.firestore {
         return r in staffRoleListGlobal()
           || (r in orgAdminCoreRoles()
             && org != '' && docOrg == org && !isBaseChainOrg(org))
+          // TAS-666: a delete_delegate request is read by the admin of every
+          // chain that holds the delegate in the request's company. The list
+          // is server-only (onDeleteDelegateRequestCreated, base chain left out).
+          || (r in orgAdminCoreRoles()
+            && org != '' && org in d.get('deleteApproverOrgUids', []))
           || (r in companyAdminHrRoles()
             && co != '' && docCo == co)
           || d.get('supervisorUid', '') == request.auth.uid

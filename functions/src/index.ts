@@ -336,6 +336,8 @@ export {supervisorReuploadDelegateDocument} from "./supervisor_delegate_doc_reup
 export {privilegedReuploadDelegateDocument} from "./privileged_delegate_doc_reupload";
 export {reviewDocReuploadRequest, remindPendingDocReuploads} from "./doc_reupload_request";
 export {approveDelegateDocuments} from "./approve_delegate_documents";
+// TAS-666: delete_delegate requests decided on the server.
+export {approveDelegateDeleteRequest, onDeleteDelegateRequestCreated} from "./delete_delegate_request";
 // TAS-711: «يخصم من الشركة» (super admin approval + the company balance).
 export {approveCompanyDeductionRequest, settleCompanyBalance} from "./company_deduction";
 export {getCompanySubscriptionTerms, verifyFreeChainRequest} from "./free_chain";

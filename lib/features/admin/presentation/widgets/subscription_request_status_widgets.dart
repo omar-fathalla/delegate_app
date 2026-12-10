@@ -384,20 +384,29 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
   bool get _isStaff =>
       role == UserRole.superAdmin || role == UserRole.technicalSupport;
 
+  /// TAS-666: the chain admin approves or rejects delete requests only (it
+  /// sees the ones of its chain's delegates; approveDelegateDeleteRequest
+  /// checks the chain again on the server).
+  bool get _isDeleteReviewer =>
+      role == UserRole.organizationAdmin &&
+      request.requestType == 'delete_delegate';
+
+  bool get _canDecide => _isStaff || _isDeleteReviewer;
+
   /// Hide approve while a Paymob new-delegate is unpaid, and for renewals
   /// (those are approved by the Paymob webhook — F9). Reject stays available.
   bool get _byCompany => request.isAwaitingCompanyDeductionApproval;
 
   /// TAS-711: «يخصم من الشركة» (registration or renewal) is approved by
   /// the super admin only; technical support only rejects or waits.
-  bool get _showApprove => _byCompany
+  bool get _showApprove => _isDeleteReviewer || (_byCompany
       ? role == UserRole.superAdmin
       : _isStaff &&
       !request.isAwaitingPaymobPayment &&
       !request.isRenewalRequest &&
-      request.docReuploadApprovable;
+      request.docReuploadApprovable);
 
-  bool get _showReject => _isStaff;
+  bool get _showReject => _canDecide;
 
   @override
   Widget build(BuildContext context) {
@@ -450,7 +459,7 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
       ),
     );
 
-    if (!_isStaff) {
+    if (!_canDecide) {
       return waitingBanner;
     }
 
