@@ -687,10 +687,14 @@ void main() {
     });
   });
 
-  // TAS-763: the check-in written by writeNow stays running whatever the
-  // clock does next: right after midnight, a second before it, and across
-  // the last day of a month.
+  // TAS-763: the rule writeNow turns on (from the check-in's day) keeps a
+  // check-in running whatever the clock does next: right after midnight, a
+  // second before it, and across the last day of a month. Pure check of
+  // isRunning; the screen itself still reads the real clock.
   group('TAS-763: «in-now» stays present across midnight', () {
+    // The old-rule case below needs the rule off, whatever ran before.
+    setUp(MissingCheckOutRule.debugReset);
+    tearDown(MissingCheckOutRule.debugReset);
     for (final at in [
       DateTime(2026, 12, 8, 0, 0, 13),
       DateTime(2026, 12, 7, 23, 59, 59),
