@@ -66,7 +66,7 @@ test("evaluateCandidates never treats a national-id miss as success", () => {
     nationalIdMatches: false,
   };
   assert.equal(logic.evaluateCandidates([]).outcome, "not_found");
-  assert.equal(logic.evaluateCandidates([base]).outcome, "bad_credentials");
+  assert.equal(logic.evaluateCandidates([base]).outcome, "wrong_national_id");
   assert.equal(
     logic.evaluateCandidates([{ ...base, nationalIdMatches: true, status: "pending" }]).outcome,
     "inactive",
@@ -135,7 +135,8 @@ test("evaluateCandidates does not sign in without a phone match even when nation
       phoneMatchesLogin: false,
     },
   ]);
-  assert.equal(decision.outcome, "inactive");
+  // TAS-682: an active profile on another phone says the phone is wrong.
+  assert.equal(decision.outcome, "wrong_phone");
 });
 
 test("evaluateCandidates blocks login when any matched profile is suspended in another company", () => {
@@ -414,7 +415,7 @@ test("TAS-450: evaluateCandidates returns the highest-priority reason across pro
   assert.equal(blocked.inactiveReason, "other");
 });
 
-test("TAS-450: a profile on another phone gives no reason, and bad_credentials has none", () => {
+test("TAS-450: a profile on another phone gives no reason, and wrong_national_id has none", () => {
   const base = {companyId: "c1", orgId: "o1", createdAtMillis: 10, nationalIdMatches: true};
   const otherPhone = logic.evaluateCandidates([
     {...base, id: "a", status: "rejected", phoneMatchesLogin: false},
@@ -423,7 +424,7 @@ test("TAS-450: a profile on another phone gives no reason, and bad_credentials h
   assert.equal(otherPhone.inactiveReason, "other");
 
   const bad = logic.evaluateCandidates([{...base, id: "a", status: "suspended", nationalIdMatches: false}]);
-  assert.deepEqual(bad, {outcome: "bad_credentials"});
+  assert.deepEqual(bad, {outcome: "wrong_national_id"});
 });
 
 test("TAS-450: shadow holds on an active profile still sign in (no reason)", () => {

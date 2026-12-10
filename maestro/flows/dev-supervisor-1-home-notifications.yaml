@@ -3,13 +3,14 @@ appId: com.tashil.delegate.dev
 # TAS-414 company supervisor journey 1/8: login, home, notifications, menu.
 # Account: seed-fake-supervisor-alpha (company supervisor of Fake Company
 # Alpha, org seed-fake-hr-org), from TASHIL_MAESTRO_DEV_PHONE / _SECRET.
-# The only login of the run; files 2-7 keep the session.
+# The only login of the run, with «تذكرني» (TAS-671) so files 2-8 keep the
+# session after each cold start (subflows/resume-staff-journey.yaml).
 
 - launchApp:
     clearState: true
     clearKeychain: true
 - runFlow:
-    file: ../subflows/login-staff.yaml
+    file: ../subflows/login-staff-remember.yaml
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
 

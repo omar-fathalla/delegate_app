@@ -11,8 +11,16 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 /// The proposal and its numbers (1.1, 10.2…) are in
 /// `USER-SCENARIOS/01-delegate-messages.md`.
 enum DelegateMessage {
-  /// 1.1: wrong phone or national ID (one message for both, TAS-29).
+  /// 1.1: wrong phone or national ID, the server did not say which
+  /// (unknown phone and national ID, or a server older than TAS-682).
   badCredentials,
+
+  /// TAS-682: the national ID is right but this mobile number is not
+  /// registered to it.
+  wrongPhone,
+
+  /// TAS-682: the mobile number is registered but the national ID is wrong.
+  wrongNationalId,
 
   /// 1.2: too many wrong attempts.
   tooManyAttempts,
@@ -157,6 +165,20 @@ DelegateMessageText delegateMessageText(
         title: l.delegateMsgBadCredentialsTitle,
         body: l.delegateMsgBadCredentialsBody,
         actions: const [support, retry],
+      );
+    // TAS-682: «كلّم المشرف» uses the supervisor cached on this phone, and
+    // support on a new phone; the server never sends supervisor details here.
+    case DelegateMessage.wrongPhone:
+      return DelegateMessageText(
+        title: l.delegateMsgWrongPhoneTitle,
+        body: l.delegateMsgWrongPhoneBody,
+        actions: const [supervisor, retry],
+      );
+    case DelegateMessage.wrongNationalId:
+      return DelegateMessageText(
+        title: l.delegateMsgWrongNationalIdTitle,
+        body: l.delegateMsgWrongNationalIdBody,
+        actions: const [supervisor, retry],
       );
     case DelegateMessage.tooManyAttempts:
       return DelegateMessageText(
@@ -354,6 +376,10 @@ DelegateMessage? delegateMessageForAuthCode(String? code) {
   switch (code) {
     case 'invalid_credentials':
       return DelegateMessage.badCredentials;
+    case 'delegate_wrong_phone':
+      return DelegateMessage.wrongPhone;
+    case 'delegate_wrong_national_id':
+      return DelegateMessage.wrongNationalId;
     case 'rate_limited':
       return DelegateMessage.tooManyAttempts;
     case 'no_network':

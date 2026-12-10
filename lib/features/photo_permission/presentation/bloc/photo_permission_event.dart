@@ -234,20 +234,24 @@ class UpdatePhotoPermissionDatesRequested extends PhotoPermissionEvent {
 
 /// TAS-537: one photo to send, with the moment it was taken (an instant from
 /// the calibrated clock, stored as `deviceCapturedAt`) and whether its stamp
-/// failed (the original is sent).
+/// failed (the original is sent). TAS-556: [timeTrusted] says whether
+/// [capturedAt] came from the server's clock (written as `timeTrusted`).
 class PhotoShot extends Equatable {
   final File file;
   final DateTime capturedAt;
+  final bool timeTrusted;
   final bool watermarkFailed;
 
   const PhotoShot({
     required this.file,
     required this.capturedAt,
+    required this.timeTrusted,
     this.watermarkFailed = false,
   });
 
   @override
-  List<Object?> get props => [file.path, capturedAt, watermarkFailed];
+  List<Object?> get props =>
+      [file.path, capturedAt, timeTrusted, watermarkFailed];
 }
 
 class UploadBatchPhotosRequested extends PhotoPermissionEvent {
