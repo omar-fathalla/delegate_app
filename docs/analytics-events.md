@@ -18,7 +18,8 @@
 Dart بيفتح الجمع (`setAnalyticsCollectionEnabled(true)`) بس لما الأربعة دول يتحققوا:
 
 1. `ENV=prod` ومش web.
-2. `--dart-define=ANALYTICS=on`: بيتضاف في workflows المتجر بس (`android-release.yml` و`deploy-ios.yml`).
+2. `--dart-define=ANALYTICS=on`: يتضاف في workflows المتجر بس (`android-release.yml` و`deploy-ios.yml`)، **بموافقة
+   المستخدم** (لسه مااتضافش في PR الكود، فلحد ما يتضاف، نسخ المتجر كمان صامتة).
    نسخ `PR User Test builds` (prod من غير `ANALYTICS=on`) صامتة، والخدمة بتندَه فيها
    `setAnalyticsCollectionEnabled(false)` احتياطي.
 3. زرار الإعدادات «مشاركة إحصائيات الاستخدام» شغال (شغال من الأول، ومتحفوظ في SharedPreferences
@@ -58,7 +59,7 @@ Dart بيفتح الجمع (`setAnalyticsCollectionEnabled(true)`) بس لما �
 | `check_out_success` | `AttendanceCheckedOut` | — |
 | `check_out_failure` | `AttendanceError` بعد انصراف | `reason` |
 | `offline_sync_done` | مزامنة الحضور خلصت (`lastSync` جديد، TAS-628) | `result`: `success` / `failure` / `rejected` |
-| `notification_open` | دوسة على إشعار | `type`: نوع الإشعار من القايمة الثابتة أو `other` |
+| `notification_open` | كل دوسة على إشعار (قبل ما التطبيق يقرر يفتح صفحة ولا لأ؛ الإشعارات اللي مالهاش صفحة بتتحسب برضه) | `type`: نوع الإشعار من القايمة الثابتة أو `other` |
 | `salary_viewed` | فتح «مرتبي» (`DelegateMySalaryScreen`) | — |
 | `penalty_viewed` | فتح «المخالفات والغرامات» من قايمة المندوب | — |
 | `task_opened` | فتح تفاصيل مهمة (`TaskDetailsScreen`) | — |
@@ -97,11 +98,17 @@ Dart بيفتح الجمع (`setAnalyticsCollectionEnabled(true)`) بس لما �
   وpermission `com.google.android.gms.permission.AD_ID` بتتشال في الـ merge (`tools:node="remove"`).
 - iOS: `GOOGLE_ANALYTICS_ADID_COLLECTION_ENABLED=NO`، و`GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED=NO`،
   و`GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS=NO`، و`$FirebaseAnalyticsWithoutAdIdSupport = true`
-  في `ios/Podfile` (النسخة من غير `AdSupport`). مفيش ATT.
+  في `ios/Podfile` (النسخة من غير `AdSupport`، لما الـ plugin يتحل بـ CocoaPods). مفيش ATT.
+- **Swift Package Manager:** لو الـ build بيحل `firebase_analytics` بـ SPM (`deploy-ios.yml` مابيقفلش SPM، عكس
+  `pr-user-test-builds.yml`)، الـ `Package.swift` بتاعه بياخد `FirebaseAnalyticsCore` (من غير AdSupport) بس لو
+  متغير البيئة `FIREBASE_ANALYTICS_WITHOUT_ADID` موجود وقت الـ build. فيتضاف `FIREBASE_ANALYTICS_WITHOUT_ADID=true`
+  لخطوة الـ build في `deploy-ios.yml` مع `ANALYTICS=on` (بموافقة المستخدم)، ويتفحص الـ `.app` المبني إن
+  `AdSupport.framework` مش مربوط قبل ملء App Privacy.
 
 ## التست
 
 - `test/core/services/analytics_service_test.dart`: الـ gates، والزرار، والـ kill switch، والـ buffer، والخروج.
 - `test/core/services/analytics_events_test.dart`: قواعد الأسماء والقيم، ومفيش بيانات شخصية.
-- `test/core/services/analytics_trackers_test.dart`: الـ transitions والـ route patterns والـ observer.
+- `test/core/services/analytics_trackers_test.dart`: الـ transitions والـ route patterns والـ observer
+  (ومزامنة بتتحسب مرة واحدة حتى لو الـ bloc رجّع نفس `lastSync`).
 - `test/android/analytics_manifest_test.dart` و`test/ios/analytics_info_plist_test.dart`: الإعدادات الـ native.

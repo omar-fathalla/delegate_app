@@ -27,7 +27,7 @@ class AppBlocObserver extends BlocObserver {
   void onTransition(Bloc bloc, Transition transition) {
     super.onTransition(bloc, transition);
     // TAS-683: read-only; no-op outside store builds.
-    trackBlocTransition(transition);
+    trackBlocTransition(bloc, transition);
 
     if (kDebugMode) {
       print(

@@ -37,13 +37,20 @@ class AnalyticsCall {
 }
 
 /// The events one bloc [transition] means (often none). Pure, for tests.
-List<AnalyticsCall> analyticsCallsForTransition(Transition transition) {
+///
+/// [lastReportedSyncId]: the `lastSync.id` already reported for this bloc.
+/// The attendance bloc puts its last sync back on every history state
+/// (`_withSync`), so a sync counts only when its id is newer.
+List<AnalyticsCall> analyticsCallsForTransition(
+  Transition transition, {
+  int? lastReportedSyncId,
+}) {
   final event = transition.event;
   final current = transition.currentState;
   final next = transition.nextState;
   return [
     ..._auth(event, current, next),
-    ..._attendance(event, current, next),
+    ..._attendance(event, next, lastReportedSyncId),
     ..._photo(next),
   ];
 }
@@ -99,7 +106,11 @@ String _attendanceReason(AttendanceError error) {
   return AnalyticsValues.other;
 }
 
-List<AnalyticsCall> _attendance(Object? event, Object? current, Object? next) {
+List<AnalyticsCall> _attendance(
+  Object? event,
+  Object? next,
+  int? lastReportedSyncId,
+) {
   final calls = <AnalyticsCall>[];
   final flow = switch (event) {
     CheckInRequested() => AnalyticsValues.normal,
@@ -133,11 +144,11 @@ List<AnalyticsCall> _attendance(Object? event, Object? current, Object? next) {
       );
     }
   }
-  // TAS-628: each sync that ends carries a new lastSync id.
+  // TAS-628: each sync that ends carries a new, growing lastSync id.
   if (next is AttendanceHistoryLoaded) {
     final sync = next.lastSync;
-    final before = current is AttendanceHistoryLoaded ? current.lastSync : null;
-    if (sync != null && sync.id != before?.id) {
+    if (sync != null &&
+        (lastReportedSyncId == null || sync.id > lastReportedSyncId)) {
       final result = switch (sync.status) {
         SyncStatus.success => AnalyticsValues.success,
         SyncStatus.failure => AnalyticsValues.failure,
@@ -178,23 +189,36 @@ List<AnalyticsCall> _photo(Object? next) {
   return const [];
 }
 
+/// Last reported `lastSync.id` per attendance bloc.
+final Expando<int> _reportedSyncIds = Expando<int>('analyticsSyncId');
+
 /// Called from [AppBlocObserver.onTransition]: events, plus the user
 /// properties on sign-in and their reset on sign-out.
-void trackBlocTransition(Transition transition) {
+void trackBlocTransition(Object bloc, Transition transition) {
   if (!AnalyticsService.isActiveForTracking) return;
   try {
-    for (final call in analyticsCallsForTransition(transition)) {
+    final calls = analyticsCallsForTransition(
+      transition,
+      lastReportedSyncId: _reportedSyncIds[bloc],
+    );
+    for (final call in calls) {
       AnalyticsService.logEvent(call.name, call.params);
     }
     final current = transition.currentState;
     final next = transition.nextState;
+    if (next is AttendanceHistoryLoaded && next.lastSync != null) {
+      final id = next.lastSync!.id;
+      final seen = _reportedSyncIds[bloc];
+      if (seen == null || id > seen) _reportedSyncIds[bloc] = id;
+    }
     if (next is AuthAuthenticated) {
       final d = next.delegate;
       AnalyticsService.setUserContext(
         role: d.role.name,
         companyId: d.companyUID,
-        // The private-label permissions load later (marketing screen sends
-        // the real value); only super admin always has it.
+        // Until the marketing screen sends the real value
+        // (setPrivateLabel, kept until sign-out): only super admin always
+        // has private-label access.
         privateLabel: d.role == UserRole.superAdmin,
       );
     } else if (next is AuthUnauthenticated &&
@@ -236,6 +260,7 @@ void attachAnalyticsRouteTracking(GoRouter router) {
   }
 
   router.routerDelegate.addListener(report);
+  AnalyticsNavigatorObserver.onRouterPageVisible = report;
   report();
 }
 
@@ -254,9 +279,23 @@ class AnalyticsNavigatorObserver extends NavigatorObserver {
     return name;
   }
 
+  /// Re-reports the router page (set by [attachAnalyticsRouteTracking]).
+  static void Function()? onRouterPageVisible;
+
   void _report(Route<dynamic>? route) {
     final name = screenNameFor(route);
     if (name != null) AnalyticsService.logScreenView(name);
+  }
+
+  /// A named route closed: report what is visible again (another named
+  /// route, or the router page under it).
+  void _back(Route<dynamic> closed, Route<dynamic>? visible) {
+    if (screenNameFor(closed) == null) return;
+    if (screenNameFor(visible) != null) {
+      _report(visible);
+    } else {
+      onRouterPageVisible?.call();
+    }
   }
 
   @override
@@ -266,6 +305,14 @@ class AnalyticsNavigatorObserver extends NavigatorObserver {
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
       _report(newRoute);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _back(route, previousRoute);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _back(route, previousRoute);
 }
 
 /// `app_update_prompt` once per run when the forced-update gate blocks.

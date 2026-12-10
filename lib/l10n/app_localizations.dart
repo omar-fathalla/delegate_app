@@ -15962,7 +15962,7 @@ abstract class AppLocalizations {
   /// TAS-683 settings switch hint
   ///
   /// In en, this message translates to:
-  /// **'Anonymous statistics about how the app is used, to help us improve it. Never your name, phone number or location.'**
+  /// **'Statistics about how the app is used, to help us improve it. Never your name, phone number or location.'**
   String get usageAnalyticsSubtitle;
 
   /// TAS-683 privacy policy section title: usage statistics
@@ -15974,7 +15974,7 @@ abstract class AppLocalizations {
   /// TAS-683 privacy policy section: what Firebase Analytics collects
   ///
   /// In en, this message translates to:
-  /// **'The store version of the app sends anonymous usage statistics with Google Analytics for Firebase: which screens are opened, and whether sign-in, check-in, check-out and syncing succeeded. It never sends your name, phone number, national ID, location or branch, and no advertising identifier. You can turn this off at any time in Settings, «Share usage statistics».'**
+  /// **'The store version of the app sends usage statistics with Google Analytics for Firebase: which screens are opened, whether sign-in, check-in, check-out and syncing succeeded, and which kind of notification was opened. With them go your account type (for example delegate or HR) and a coded value of your company, used only to group the numbers. It never sends your name, phone number, national ID, location or branch, and no advertising identifier. You can turn this off at any time in Settings, «Share usage statistics».'**
   String get privacyUsageAnalyticsDesc;
 }
 

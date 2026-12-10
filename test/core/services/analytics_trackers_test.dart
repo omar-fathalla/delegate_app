@@ -79,6 +79,8 @@ final _delegate = Delegate(
   role: UserRole.delegate,
 );
 
+final _bloc = Object();
+
 void main() {
   group('auth transitions', () {
     const login = LoginRequested(phoneNumber: '01000000000', password: 'x');
@@ -293,7 +295,10 @@ void main() {
         ),
       );
       expect(
-        analyticsCallsForTransition(_t(const SyncRequested(), before, after)),
+        analyticsCallsForTransition(
+          _t(const SyncRequested(), before, after),
+          lastReportedSyncId: 1,
+        ),
         [
           const AnalyticsCall(AnalyticsEvents.offlineSyncDone, {
             AnalyticsParams.result: AnalyticsValues.rejected,
@@ -302,7 +307,10 @@ void main() {
       );
       // Same sync seen again (another emit): nothing.
       expect(
-        analyticsCallsForTransition(_t(const SyncRequested(), after, after)),
+        analyticsCallsForTransition(
+          _t(const SyncRequested(), after, after),
+          lastReportedSyncId: 2,
+        ),
         isEmpty,
       );
       // A sync still running: nothing.
@@ -313,8 +321,38 @@ void main() {
             before,
             before.copyWith(syncStatus: SyncStatus.inProgress),
           ),
+          lastReportedSyncId: 1,
         ),
         isEmpty,
+      );
+    });
+  });
+
+  group('offline sync counted once', () {
+    const sync7 = AttendanceHistoryLoaded(
+      history: [],
+      lastSync: AttendanceSyncResult(
+        id: 7,
+        status: SyncStatus.success,
+        announce: false,
+      ),
+    );
+
+    test('the same sync put back after an error is not sent again', () {
+      // attendance_bloc `_withSync`: Error → HistoryLoaded(lastSync 7).
+      expect(
+        analyticsCallsForTransition(
+          _t(_checkIn, const AttendanceError(message: 'x'), sync7),
+          lastReportedSyncId: 7,
+        ),
+        isEmpty,
+      );
+      expect(
+        analyticsCallsForTransition(
+          _t(_checkIn, const AttendanceError(message: 'x'), sync7),
+          lastReportedSyncId: 6,
+        ).single.name,
+        AnalyticsEvents.offlineSyncDone,
       );
     });
   });
@@ -423,6 +461,7 @@ void main() {
 
     test('sign-in sets role + hashed company, never uid/phone/name', () async {
       trackBlocTransition(
+        _bloc,
         _t(
           const LoginRequested(phoneNumber: '01000000000', password: 'x'),
           AuthLoading(),
@@ -451,8 +490,73 @@ void main() {
       }
     });
 
+    test('trackBlocTransition remembers the reported sync per bloc', () async {
+      const loaded = AttendanceHistoryLoaded(
+        history: [],
+        lastSync: AttendanceSyncResult(
+          id: 1,
+          status: SyncStatus.success,
+          announce: false,
+        ),
+      );
+      final bloc = Object();
+      trackBlocTransition(
+        bloc,
+        _t(const SyncRequested(), AttendanceLoading(), loaded),
+      );
+      trackBlocTransition(
+        bloc,
+        _t(_checkIn, const AttendanceError(message: 'x'), loaded),
+      );
+      trackBlocTransition(
+        bloc,
+        _t(const SyncRequested(), AttendanceLoading(), loaded),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        backend.calls.where((c) => c.contains('offline_sync_done')),
+        hasLength(1),
+      );
+    });
+
+    test('a later sign-in keeps the private_label the screen sent', () async {
+      AnalyticsService.setPrivateLabel(true);
+      trackBlocTransition(
+        _bloc,
+        _t(
+          OrganizationSelected(delegate: _delegate, rememberMe: false),
+          AuthLoading(),
+          AuthAuthenticated(delegate: _delegate),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(backend.calls.last, 'prop:private_label=true');
+    });
+
+    test('closing a named route reports the page under it again', () async {
+      var routerReports = 0;
+      AnalyticsNavigatorObserver.onRouterPageVisible = () => routerReports++;
+      addTearDown(() => AnalyticsNavigatorObserver.onRouterPageVisible = null);
+      final observer = AnalyticsNavigatorObserver();
+      final named = MaterialPageRoute<void>(
+        builder: (_) => const SizedBox(),
+        settings: const RouteSettings(name: '/x'),
+      );
+      final unnamed = MaterialPageRoute<void>(builder: (_) => const SizedBox());
+      observer.didPush(named, null);
+      observer.didPop(named, null);
+      expect(routerReports, 1);
+      observer.didPop(unnamed, null);
+      expect(routerReports, 1, reason: 'unnamed routes are ignored');
+      await Future<void>.delayed(Duration.zero);
+      expect(backend.calls, ['screen:/x']);
+    });
+
     test('sign-out from a signed-in state clears the user', () async {
       trackBlocTransition(
+        _bloc,
         _t(
           const SessionLostDetected(),
           AuthLoading(),
@@ -462,6 +566,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(backend.calls, isEmpty, reason: 'not signed in before');
       trackBlocTransition(
+        _bloc,
         _t(
           const LogoutRequested(),
           AuthLoading(),
