@@ -213,6 +213,13 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
     );
   }
 
+  /// Deletes whose undo snackbar is still up, by notification id. The
+  /// delete is sent when its snackbar closes (× or a newer one), or when the
+  /// sheet closes first (TAS-593 review): the snackbar never times out and
+  /// lives in this sheet's own messenger, so its `closed` never completes
+  /// once the sheet is gone, and the delete would be lost.
+  final Map<String, VoidCallback> _deleteOnClose = <String, VoidCallback>{};
+
   void _delete(NotificationEntity notification) {
     final id = notification.id;
     if (_pendingDelete.contains(id)) return;
@@ -221,22 +228,13 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
     final bloc = context.read<NotificationBloc>();
     final delegate = widget.delegate;
     final message = AppLocalizations.of(context)!.notificationDeleted;
-    var undone = false;
-    final messenger = _messenger.currentState;
-    final controller = messenger == null
-        ? null
-        : showTashilSnackBarOn(
-            messenger,
-            message,
-            actionLabel: AppLocalizations.of(context)!.autoSwitchUndo,
-            onAction: () {
-              undone = true;
-              if (!mounted) return;
-              setState(() => _pendingDelete.remove(id));
-            },
-          );
-    controller?.closed.then((reason) {
-      if (undone || reason == SnackBarClosedReason.action) return;
+
+    // Sends the delete once, whichever comes first: the snackbar closing or
+    // the sheet closing. [keepHidden] keeps the card out of the list while
+    // the sheet animates away.
+    void send({bool keepHidden = false}) {
+      if (_deleteOnClose.remove(id) == null) return;
+      if (bloc.isClosed) return;
       bloc.add(
         DeleteNotificationRequested(
           notificationId: id,
@@ -245,8 +243,46 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
           phoneNumber: delegate.phoneNumber,
         ),
       );
-      if (mounted) setState(() => _pendingDelete.remove(id));
+      if (!keepHidden && mounted) {
+        setState(() => _pendingDelete.remove(id));
+      }
+    }
+
+    _deleteOnClose[id] = () => send(keepHidden: true);
+    final messenger = _messenger.currentState;
+    if (messenger == null) {
+      send();
+      return;
+    }
+    final controller = showTashilSnackBarOn(
+      messenger,
+      message,
+      actionLabel: AppLocalizations.of(context)!.autoSwitchUndo,
+      onAction: () {
+        _deleteOnClose.remove(id);
+        if (!mounted) return;
+        setState(() => _pendingDelete.remove(id));
+      },
+    );
+    controller.closed.then((reason) {
+      if (reason == SnackBarClosedReason.action) return;
+      send();
     });
+  }
+
+  /// The sheet is closing (barrier, ×, Esc, opening a notification): send
+  /// every delete whose undo snackbar is still up.
+  void _sendPendingDeletes() {
+    for (final send in _deleteOnClose.values.toList()) {
+      send();
+    }
+  }
+
+  @override
+  void dispose() {
+    // Backup for a sheet removed without a pop (the pop already sent them).
+    _sendPendingDeletes();
+    super.dispose();
   }
 
   void _open(NotificationEntity notification) {
@@ -332,14 +368,24 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
       ),
     );
 
-    if (fullScreen) return SizedBox.expand(child: sheet);
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: SizedBox(
-        width: HrSheet.sideWidth,
-        height: MediaQuery.sizeOf(context).height,
-        child: sheet,
-      ),
+    final Widget placed = fullScreen
+        ? SizedBox.expand(child: sheet)
+        : Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: SizedBox(
+              width: HrSheet.sideWidth,
+              height: MediaQuery.sizeOf(context).height,
+              child: sheet,
+            ),
+          );
+    // TAS-593 review: an undo snackbar may still be up when the sheet
+    // closes; send its delete now, while the bloc is still open (the caller
+    // closes a bloc it built as soon as the route is popped).
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _sendPendingDeletes();
+      },
+      child: placed,
     );
   }
 
