@@ -18,6 +18,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
+import 'package:delegate_app/core/services/trusted_time_anchor.dart';
+import 'package:delegate_app/core/services/trusted_time_service.dart';
 import '../../data/services/photo_watermark.dart';
 import '../widgets/sync_status_banner.dart';
 import '../widgets/captured_photo_full_screen_viewer.dart';
@@ -35,11 +37,30 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
   /// Firestore through [ChainBranchesLoader].
   final PhotoRequestBranchesLoad? loadBranches;
 
+  /// TAS-556: the capture time and whether it is trusted, read once per
+  /// photo; tests pass their own, the app uses [photoTakenAtNow].
+  final TrustedNow Function()? photoClock;
+
+  /// Test hooks (TAS-556): take a photo and stamp it without the camera and
+  /// the image codec. The app uses [ImagePicker] and [PhotoWatermark].
+  @visibleForTesting
+  final Future<XFile?> Function()? pickPhoto;
+  @visibleForTesting
+  final Future<File> Function(
+    File original, {
+    required String branchName,
+    required DateTime capturedAt,
+  })?
+  stampPhoto;
+
   const DelegateCameraCaptureScreen({
     super.key,
     required this.delegate,
     this.initialPermission,
     this.loadBranches,
+    this.photoClock,
+    this.pickPhoto,
+    this.stampPhoto,
   });
 
   @override
@@ -221,23 +242,29 @@ class _DelegateCameraCaptureScreenState
     required String branchName,
   }) async {
     final l10n = AppLocalizations.of(context)!;
-    final ImagePicker picker = ImagePicker();
     try {
       // إجبار المستخدم على الكاميرا فقط لضمان مصداقية التوثيق الميداني
-      final XFile? photo = await picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 50, // ضغط الصورة للأداء العالي وتوفير استهلاك البيانات
-        maxWidth: 1080,
-        maxHeight: 1080,
-      );
+      final XFile? photo = await (widget.pickPhoto?.call() ??
+          ImagePicker().pickImage(
+            source: ImageSource.camera,
+            imageQuality: 50, // ضغط الصورة للأداء العالي وتوفير استهلاك البيانات
+            maxWidth: 1080,
+            maxHeight: 1080,
+          ));
 
       if (photo != null) {
         // Trusted (server-calibrated) clock. TAS-537: the instant is what is
-        // stored; the stamp shows it as Cairo wall time.
-        final takenAt = photoTakenAtNow();
+        // stored; the stamp shows it as Cairo wall time. TAS-556: the time and
+        // whether it is trusted come from one reading.
+        final reading = (widget.photoClock ?? photoTakenAtNow)();
         final original = File(photo.path);
         setState(() => _isStamping = true);
-        final shot = await _stamp(original, takenAt, branchName);
+        final shot = await _stamp(
+          original,
+          reading.at,
+          branchName,
+          timeTrusted: reading.trusted,
+        );
         if (!mounted) return;
         setState(() {
           _isStamping = false;
@@ -283,19 +310,26 @@ class _DelegateCameraCaptureScreenState
   Future<_StampedShot> _stamp(
     File original,
     DateTime takenAt,
-    String branchName,
-  ) async {
+    String branchName, {
+    required bool timeTrusted,
+  }) async {
     final display = BranchDisplayCache.instance.displayName(
       branchName,
       fallback: branchName,
     );
     try {
-      final stamped = await PhotoWatermark.stampFile(
+      final stamped = await (widget.stampPhoto ?? PhotoWatermark.stampFile)(
         original,
         branchName: display,
         capturedAt: SubscriptionCycleHelper.cairoTime(takenAt),
       );
-      return _StampedShot(original, takenAt, stamped, branchName);
+      return _StampedShot(
+        original,
+        takenAt,
+        stamped,
+        branchName,
+        timeTrusted: timeTrusted,
+      );
     } catch (e) {
       debugPrint('TAS-302: photo stamp failed: $e');
       if (mounted) {
@@ -306,20 +340,27 @@ class _DelegateCameraCaptureScreenState
         takenAt,
         original,
         branchName,
+        timeTrusted: timeTrusted,
         watermarkFailed: true,
       );
     }
   }
 
   /// Re-stamps every shot whose stamp names another branch (the user changed
-  /// the branch after taking photos). Capture times stay as they were.
+  /// the branch after taking photos). Capture times stay as they were, and
+  /// so does whether each was trusted (TAS-556: no new reading).
   Future<void> _restampForBranch(String branchName) async {
     if (_shots.every((s) => s.branchName == branchName)) return;
     setState(() => _isStamping = true);
     for (var i = 0; i < _shots.length; i++) {
       final shot = _shots[i];
       if (shot.branchName == branchName) continue;
-      final updated = await _stamp(shot.original, shot.takenAt, branchName);
+      final updated = await _stamp(
+        shot.original,
+        shot.takenAt,
+        branchName,
+        timeTrusted: shot.timeTrusted,
+      );
       if (!mounted) return;
       if (i < _shots.length && identical(_shots[i], shot)) _shots[i] = updated;
     }
@@ -938,6 +979,7 @@ class _DelegateCameraCaptureScreenState
             PhotoShot(
               file: s.stamped,
               capturedAt: s.takenAt,
+              timeTrusted: s.timeTrusted,
               watermarkFailed: s.watermarkFailed,
             ),
         ],
@@ -952,8 +994,19 @@ class _DelegateCameraCaptureScreenState
 /// TAS-537: the instant a photo is taken: the calibrated clock as UTC, not
 /// [SubscriptionCycleHelper.cairoTime] (Cairo wall time as a local DateTime,
 /// which is not the real moment when the phone is set to another zone).
-@visibleForTesting
-DateTime photoTakenAtNow() => SubscriptionCycleHelper.currentTime();
+/// TAS-556: with whether that time is trusted, from the same reading
+/// ([TrustedTimeService.nowWithTrust]). Without the service (tests, demo)
+/// the time is [SubscriptionCycleHelper.currentTime] and not trusted.
+TrustedNow photoTakenAtNow() {
+  try {
+    if (di.sl.isRegistered<TrustedTimeService>()) {
+      return di.sl<TrustedTimeService>().nowWithTrust();
+    }
+  } catch (e) {
+    debugPrint('TAS-556: trusted time unavailable, photo time not trusted: $e');
+  }
+  return TrustedNow(at: SubscriptionCycleHelper.currentTime(), trusted: false);
+}
 
 /// TAS-302: one captured photo and its stamped copy.
 class _StampedShot {
@@ -967,11 +1020,16 @@ class _StampedShot {
 
   /// TAS-537: stamping failed, [stamped] is the original.
   final bool watermarkFailed;
+
+  /// TAS-556: [takenAt] came from the server's clock (written as
+  /// `timeTrusted`). Kept when the shot is re-stamped for another branch.
+  final bool timeTrusted;
   const _StampedShot(
     this.original,
     this.takenAt,
     this.stamped,
     this.branchName, {
+    required this.timeTrusted,
     this.watermarkFailed = false,
   });
 }

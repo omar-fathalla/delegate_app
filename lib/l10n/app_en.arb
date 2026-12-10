@@ -3066,6 +3066,10 @@
   "homeCurrentChain": "Current chain",
   "delegateMsgBadCredentialsTitle": "The details don't match",
   "delegateMsgBadCredentialsBody": "Check the mobile number your company registered and your 14-digit national ID. If you don't remember the number, your supervisor knows it",
+  "delegateMsgWrongPhoneTitle": "This mobile number is wrong",
+  "delegateMsgWrongPhoneBody": "This mobile number isn't registered to you. Call your supervisor to check your number.",
+  "delegateMsgWrongNationalIdTitle": "The ID card number is wrong",
+  "delegateMsgWrongNationalIdBody": "The ID card number you entered is wrong. Call your supervisor to check it.",
   "delegateMsgTooManyAttemptsTitle": "Wait a little",
   "delegateMsgTooManyAttemptsBody": "You tried several times with wrong details, so sign-in is paused to protect your account. Try again in 15 minutes",
   "delegateMsgNoInternetTitle": "No internet",
@@ -7022,6 +7026,10 @@
   "@supDelHoldNotAllowed": {
     "description": "TAS-754 supervisor Delegates tab"
   },
+  "supDelHoldSeededNotAllowed": "This is an old suspension with an unknown reason. Only technical support or the system admin can lift it.",
+  "@supDelHoldSeededNotAllowed": {
+    "description": "TAS-721 setDelegateHold rejected: legacy admin_suspend with an unknown reason"
+  },
   "supDelHoldMissingStillSuspended": "This suspension doesn't exist. The delegate is still suspended for another reason.",
   "@supDelHoldMissingStillSuspended": {
     "description": "TAS-754 supervisor Delegates tab"
@@ -7029,6 +7037,22 @@
   "supDelHoldMissing": "This suspension doesn't exist on the delegate's account.",
   "@supDelHoldMissing": {
     "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelHoldNoPermission": "You don't have permission to suspend or reactivate this delegate.",
+  "@supDelHoldNoPermission": {
+    "description": "TAS-826 setDelegateHold rejected: caller not allowed"
+  },
+  "supDelHoldCallerInactive": "Your account is inactive.",
+  "@supDelHoldCallerInactive": {
+    "description": "TAS-826 setDelegateHold rejected: caller_inactive"
+  },
+  "supDelHoldStatusNotActionable": "This delegate's status can't be changed right now.",
+  "@supDelHoldStatusNotActionable": {
+    "description": "TAS-826 setDelegateHold rejected: status_not_actionable"
+  },
+  "supDelHoldFailed": "Couldn't complete the action. Try again.",
+  "@supDelHoldFailed": {
+    "description": "TAS-826 setDelegateHold failed for any other reason"
   },
   "supDelSuspendedDone": "Delegate suspended.",
   "@supDelSuspendedDone": {
@@ -8238,6 +8262,14 @@
   "@duCancel": {
     "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
   },
+  "duRequestClosed": "This request is already closed and needs no decision.",
+  "@duRequestClosed": {
+    "description": "TAS-545 approve/reject on an unbind request that is no longer pending"
+  },
+  "duStatusCancelled": "Cancelled",
+  "@duStatusCancelled": {
+    "description": "TAS-545 status label of an unbind request closed by the server"
+  },
   "photoDeptGeneral": "General",
   "@photoDeptGeneral": {
     "description": "TAS-758 photo permission request"
@@ -8346,5 +8378,74 @@
   "@photoReqSent": {
     "description": "TAS-758 photo permission request"
   },
-  "approverChainAdministration": "Chain administration"
+  "approverChainAdministration": "Chain administration",
+  "branchReportAction": "Wrong branch location?",
+  "@branchReportAction": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSheetTitle": "Wrong branch location?",
+  "@branchReportSheetTitle": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSheetIntro": "Choose the branch you're standing in now. Your supervisor will review the report, and the branch location won't change until it's reviewed.",
+  "@branchReportSheetIntro": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNearest": "Nearest to you",
+  "@branchReportNearest": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNoteLabel": "Note (optional)",
+  "@branchReportNoteLabel": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNoteHint": "e.g. I'm standing at the branch entrance",
+  "@branchReportNoteHint": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSend": "Send report",
+  "@branchReportSend": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportChooseBranch": "Choose the branch first",
+  "@branchReportChooseBranch": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSent": "Report sent to your supervisor",
+  "@branchReportSent": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportMockedWarning": "Your location comes from a location-changing app, and your supervisor will see that.",
+  "@branchReportMockedWarning": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportDistance": "{distance} away, per the system",
+  "@branchReportDistance": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "distance": {}
+    }
+  },
+  "branchReportKm": "{km} km",
+  "@branchReportKm": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "km": {}
+    }
+  },
+  "branchReportMeters": "{meters} m",
+  "@branchReportMeters": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "meters": {}
+    }
+  },
+  "branchReportAlreadyOpen": "You already have an open report for this branch. Wait for your supervisor's reply.",
+  "@branchReportAlreadyOpen": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportFailed": "The report wasn't sent. Check your internet connection and try again.",
+  "@branchReportFailed": {
+    "description": "TAS-769 branch location report sheet"
+  }
 }

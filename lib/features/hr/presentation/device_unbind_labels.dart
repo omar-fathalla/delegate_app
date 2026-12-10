@@ -34,4 +34,10 @@ final class DeviceUnbindLabels {
 
   /// Cancel button of both confirmations.
   String get cancel => _l10n.duCancel;
+
+  /// TAS-545: approve or reject on a request that is no longer pending.
+  String get requestClosed => _l10n.duRequestClosed;
+
+  /// TAS-545: status of a request the server closed after a bind.
+  String get statusCancelled => _l10n.duStatusCancelled;
 }

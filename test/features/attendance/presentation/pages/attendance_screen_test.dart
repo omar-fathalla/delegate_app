@@ -561,7 +561,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Advance 2s for SyncRequested + 1s for post-sync HistoryRequested
+      // Advance 2s for SyncRequested; the bloc then reads the history again
+      // itself (TAS-628)
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 2));
@@ -757,9 +758,11 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpWithSession(tester, const Locale('en'));
-    final now = DateTime.now();
-    final dayName = DateFormat('EEEE', 'en').format(now);
-    expect(find.text(fullDayDate(now, 'en')), findsWidgets);
+    // The session's day, not today: in the first 30 minutes after midnight
+    // the check-in (now - 30 min) is still on the day before.
+    final day = DateTime.now().subtract(const Duration(minutes: 30));
+    final dayName = DateFormat('EEEE', 'en').format(day);
+    expect(find.text(fullDayDate(day, 'en')), findsWidgets);
     expect(find.textContaining('$dayName،'), findsNothing);
   });
 
@@ -767,10 +770,10 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpWithSession(tester, const Locale('ar'));
-    final now = DateTime.now();
+    final day = DateTime.now().subtract(const Duration(minutes: 30));
     final before = DateFormat('EEEE، d MMMM yyyy', 'ar')
       ..useNativeDigits = false;
-    expect(find.text(before.format(now)), findsWidgets);
+    expect(find.text(before.format(day)), findsWidgets);
   });
 
   // TAS-720: the screen itself never restarts live tracking after a check-out

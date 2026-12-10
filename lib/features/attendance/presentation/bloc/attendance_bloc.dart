@@ -4,6 +4,8 @@ import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:bloc/bloc.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:dartz/dartz.dart' show Either, Left;
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
@@ -26,6 +28,27 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
   final GetHistoryPaginated getHistoryPaginated;
   final SyncAttendance syncAttendance;
   final ReviewService? _reviewService;
+
+  /// TAS-628: the sync as this bloc knows it. Kept here, not only in the
+  /// state, so a result that ends while the tab shows [AttendanceLoading]
+  /// reaches the next [AttendanceHistoryLoaded], and a history reload does
+  /// not wipe it. Never stored in the shared [_cachedHistoryState], so a new
+  /// bloc does not replay an old «تمت المزامنة».
+  SyncStatus _syncStatus = SyncStatus.initial;
+  AttendanceSyncResult? _lastSync;
+  int _syncCount = 0;
+
+  /// Syncs still running: the spinner stays until the last one ends.
+  int _syncsRunning = 0;
+
+  AttendanceHistoryLoaded _withSync(AttendanceHistoryLoaded loaded) =>
+      loaded.copyWith(syncStatus: _syncStatus, lastSync: _lastSync);
+
+  /// Puts the bloc's sync on the shown history, when there is one.
+  void _emitSync(Emitter<AttendanceState> emit) {
+    final current = state;
+    if (current is AttendanceHistoryLoaded) emit(_withSync(current));
+  }
 
   static final Map<String, AttendanceHistoryLoaded> _cachedHistoryState = {};
   static void clearCache() => _cachedHistoryState.clear();
@@ -113,7 +136,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
               ),
             ),
           );
-          if (previousLoadedState != null) emit(previousLoadedState);
+          if (previousLoadedState != null) emit(_withSync(previousLoadedState));
           return;
         } else {
           final other = activeAttendance.branchName == null
@@ -133,7 +156,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
               ),
             ),
           );
-          if (previousLoadedState != null) emit(previousLoadedState);
+          if (previousLoadedState != null) emit(_withSync(previousLoadedState));
           return;
         }
       }
@@ -169,7 +192,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
             problem: failure is DelegateProblemFailure ? failure : null,
           ),
         );
-        if (previousLoadedState != null) emit(previousLoadedState);
+        if (previousLoadedState != null) emit(_withSync(previousLoadedState));
       },
       (attendance) {
         emit(AttendanceCheckedIn(attendance: attendance));
@@ -215,7 +238,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     final cacheKey = _cacheKey(event.userId, event.organizationId);
     final cached = _cachedHistoryState[cacheKey];
     if (cached != null) {
-      emit(cached);
+      emit(_withSync(cached));
     } else {
       emit(AttendanceLoading());
     }
@@ -255,7 +278,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
         );
 
         _cachedHistoryState[cacheKey] = loadedState;
-        emit(loadedState);
+        emit(_withSync(loadedState));
       },
     );
   }
@@ -282,17 +305,21 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
       );
 
       failureOrResult.fold(
-        (failure) => emit(currentState.copyWith(isLoadingMore: false)),
+        // TAS-628: through _withSync, a sync may have ended meanwhile.
+        (failure) =>
+            emit(_withSync(currentState.copyWith(isLoadingMore: false))),
         (result) {
           final updatedHistory = List<Attendance>.from(currentState.history)
             ..addAll(result.items);
 
           emit(
-            currentState.copyWith(
-              history: updatedHistory,
-              lastDoc: result.lastDoc,
-              hasReachedMax: result.hasReachedMax,
-              isLoadingMore: false,
+            _withSync(
+              currentState.copyWith(
+                history: updatedHistory,
+                lastDoc: result.lastDoc,
+                hasReachedMax: result.hasReachedMax,
+                isLoadingMore: false,
+              ),
             ),
           );
         },
@@ -304,61 +331,56 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     SyncRequested event,
     Emitter<AttendanceState> emit,
   ) async {
-    final currentState = state;
-    if (currentState is AttendanceHistoryLoaded) {
-      emit(currentState.copyWith(syncStatus: SyncStatus.inProgress));
-    }
+    // Nothing to send (a supervisor viewing a delegate): nothing to say.
+    if (event.userId.trim().isEmpty) return;
 
-    if (event.userId.trim().isEmpty) {
-      if (currentState is AttendanceHistoryLoaded) {
-        emit(currentState.copyWith(syncStatus: SyncStatus.success));
-      }
-      return;
+    _syncsRunning++;
+    _syncStatus = SyncStatus.inProgress;
+    _emitSync(emit);
+
+    Either<Failure, void> result;
+    try {
+      result = await syncAttendance(SyncAttendanceParams(userId: event.userId));
+    } catch (e) {
+      // Never leave the spinner on for good (_syncsRunning) on a throw.
+      // Only the sync status is shown, never this text (TAS-451 guard).
+      debugPrint('attendance sync threw: $e');
+      result = const Left(ServerFailure());
     }
-    final result = await syncAttendance(
-      SyncAttendanceParams(userId: event.userId),
-    );
 
     var rejected = false;
-    result.fold(
-      (failure) {
-        final loaded = state is AttendanceHistoryLoaded
-            ? (state as AttendanceHistoryLoaded)
-            : null;
-        // A record saved offline was refused by the server. TAS-787: the
-        // delegate shell says why (OfflineRejections), once, whoever
-        // started the sync; here neither «sent» nor «failed», unless other
-        // records are still waiting (TAS-790: then it did fail).
-        if (failure is OfflineAttendanceRejected) {
-          rejected = true;
-          if (loaded != null) {
-            emit(
-              loaded.copyWith(
-                syncStatus: failure.stillQueued
-                    ? SyncStatus.failure
-                    : SyncStatus.rejected,
-              ),
-            );
-          }
-          return;
-        }
-        if (loaded != null) {
-          emit(loaded.copyWith(syncStatus: SyncStatus.failure));
-        }
-      },
-      (_) {
-        if (state is AttendanceHistoryLoaded) {
-          emit(
-            (state as AttendanceHistoryLoaded).copyWith(
-              syncStatus: SyncStatus.success,
-            ),
-          );
-        }
-      },
+    final status = result.fold((failure) {
+      // A record saved offline was refused by the server. TAS-787: the
+      // delegate shell says why (OfflineRejections), once, whoever
+      // started the sync; here neither «sent» nor «failed», unless other
+      // records are still waiting (TAS-790: then it did fail).
+      if (failure is OfflineAttendanceRejected) {
+        rejected = true;
+        return failure.stillQueued ? SyncStatus.failure : SyncStatus.rejected;
+      }
+      return SyncStatus.failure;
+    }, (_) => SyncStatus.success);
+
+    // TAS-628: kept on the bloc too, so it shows on the next loaded
+    // history if the tab is loading right now (no waiting on the stream).
+    _syncsRunning--;
+    _syncStatus = _syncsRunning > 0 ? SyncStatus.inProgress : status;
+    _lastSync = AttendanceSyncResult(
+      id: ++_syncCount,
+      status: status,
+      announce: event.announce,
     );
-    // The refused record left the queue: show the history without it.
-    if (event.reloadHistory || rejected) {
-      _invalidateUserCache(event.userId);
+    _emitSync(emit);
+
+    // Read the history again: after a sync that sent something (it shows
+    // as sent now), when asked (pull to refresh, network back), and when a
+    // refused record left the queue. The cache is dropped only for the
+    // refused record; otherwise the cached history stays on screen while
+    // the new one loads (and if that load fails).
+    final succeeded = status == SyncStatus.success;
+    if (isClosed) return;
+    if (succeeded || event.reloadHistory || rejected) {
+      if (rejected) _invalidateUserCache(event.userId);
       add(
         HistoryRequested(
           userId: event.userId,
@@ -395,7 +417,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     await checkOutResult.fold(
       (failure) async {
         emit(AttendanceError.fromFailure(failure));
-        if (previousLoadedState != null) emit(previousLoadedState);
+        if (previousLoadedState != null) emit(_withSync(previousLoadedState));
       },
       (attendance) async {
         // 2. If check-out is successful, proceed to check-in to the new branch.
@@ -435,10 +457,13 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
             // restart live tracking, so show it closed.
             if (previousLoadedState != null) {
               emit(
-                AttendanceHistoryLoaded(
-                  history: historyAfterCheckOut ?? previousLoadedState.history,
-                  lastDoc: previousLoadedState.lastDoc,
-                  hasReachedMax: previousLoadedState.hasReachedMax,
+                _withSync(
+                  AttendanceHistoryLoaded(
+                    history:
+                        historyAfterCheckOut ?? previousLoadedState.history,
+                    lastDoc: previousLoadedState.lastDoc,
+                    hasReachedMax: previousLoadedState.hasReachedMax,
+                  ),
                 ),
               );
             }
