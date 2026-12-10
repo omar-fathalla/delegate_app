@@ -3066,6 +3066,10 @@
   "homeCurrentChain": "Current chain",
   "delegateMsgBadCredentialsTitle": "The details don't match",
   "delegateMsgBadCredentialsBody": "Check the mobile number your company registered and your 14-digit national ID. If you don't remember the number, your supervisor knows it",
+  "delegateMsgWrongPhoneTitle": "This mobile number is wrong",
+  "delegateMsgWrongPhoneBody": "This mobile number isn't registered to you. Call your supervisor to check your number.",
+  "delegateMsgWrongNationalIdTitle": "The ID card number is wrong",
+  "delegateMsgWrongNationalIdBody": "The ID card number you entered is wrong. Call your supervisor to check it.",
   "delegateMsgTooManyAttemptsTitle": "Wait a little",
   "delegateMsgTooManyAttemptsBody": "You tried several times with wrong details, so sign-in is paused to protect your account. Try again in 15 minutes",
   "delegateMsgNoInternetTitle": "No internet",
@@ -7022,6 +7026,10 @@
   "@supDelHoldNotAllowed": {
     "description": "TAS-754 supervisor Delegates tab"
   },
+  "supDelHoldSeededNotAllowed": "This is an old suspension with an unknown reason. Only technical support or the system admin can lift it.",
+  "@supDelHoldSeededNotAllowed": {
+    "description": "TAS-721 setDelegateHold rejected: legacy admin_suspend with an unknown reason"
+  },
   "supDelHoldMissingStillSuspended": "This suspension doesn't exist. The delegate is still suspended for another reason.",
   "@supDelHoldMissingStillSuspended": {
     "description": "TAS-754 supervisor Delegates tab"
@@ -7029,6 +7037,22 @@
   "supDelHoldMissing": "This suspension doesn't exist on the delegate's account.",
   "@supDelHoldMissing": {
     "description": "TAS-754 supervisor Delegates tab"
+  },
+  "supDelHoldNoPermission": "You don't have permission to suspend or reactivate this delegate.",
+  "@supDelHoldNoPermission": {
+    "description": "TAS-826 setDelegateHold rejected: caller not allowed"
+  },
+  "supDelHoldCallerInactive": "Your account is inactive.",
+  "@supDelHoldCallerInactive": {
+    "description": "TAS-826 setDelegateHold rejected: caller_inactive"
+  },
+  "supDelHoldStatusNotActionable": "This delegate's status can't be changed right now.",
+  "@supDelHoldStatusNotActionable": {
+    "description": "TAS-826 setDelegateHold rejected: status_not_actionable"
+  },
+  "supDelHoldFailed": "Couldn't complete the action. Try again.",
+  "@supDelHoldFailed": {
+    "description": "TAS-826 setDelegateHold failed for any other reason"
   },
   "supDelSuspendedDone": "Delegate suspended.",
   "@supDelSuspendedDone": {

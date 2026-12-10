@@ -135,6 +135,7 @@ void main() {
         latitude: any(named: 'latitude'),
         longitude: any(named: 'longitude'),
         capturedAt: any(named: 'capturedAt'),
+        timeTrusted: any(named: 'timeTrusted'),
         watermarkFailed: any(named: 'watermarkFailed'),
         photoId: any(named: 'photoId'),
       )).thenAnswer((_) async => _FakePhoto());
@@ -168,6 +169,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         ));
@@ -190,6 +192,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
@@ -211,6 +214,7 @@ void main() {
   group('capture time and watermark flag (TAS-537)', () {
     DateTime? sentAt;
     bool? sentFlag;
+    bool? sentTrusted;
     void captureUpload() => when(() => remote.uploadPhoto(
           organizationUID: any(named: 'organizationUID'),
           companyUID: any(named: 'companyUID'),
@@ -226,11 +230,13 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) async {
           sentAt = inv.namedArguments[#capturedAt] as DateTime;
           sentFlag = inv.namedArguments[#watermarkFailed] as bool;
+          sentTrusted = inv.namedArguments[#timeTrusted] as bool;
           return _FakePhoto();
         });
 
@@ -259,6 +265,49 @@ void main() {
           .syncPendingPhotos();
       expect(sentAt?.millisecondsSinceEpoch, 1764450000000);
       expect(sentFlag, isFalse);
+      expect(sentTrusted, isFalse, reason: 'TAS-556: queue time is not trusted');
+    });
+
+    // TAS-556: the flag goes from the row to the upload; a row from before
+    // v7 (no column / null) or one using the queue time is not trusted.
+    test('row timeTrusted 1 / 0 passes on as true / false', () async {
+      final shot = DateTime.utc(2026, 12, 10, 9).millisecondsSinceEpoch;
+      for (final v in [1, 0]) {
+        sentTrusted = null;
+        queue.rows.add({
+          ...row(1, 'del-1'),
+          'capturedAtMs': shot,
+          'timeTrusted': v,
+        });
+        captureUpload();
+        await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+                selfIds: () => {'del-1'})
+            .syncPendingPhotos();
+        expect(sentTrusted, v == 1, reason: 'timeTrusted $v');
+        expect(queue.rows, isEmpty);
+      }
+    });
+
+    test('row from before v7 (no timeTrusted column) uploads as not trusted', () async {
+      final r = {...row(1, 'del-1'), 'capturedAtMs': 1764450000000}
+        ..remove('timeTrusted');
+      queue.rows.add(r);
+      captureUpload();
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(sentTrusted, isFalse);
+      expect(queue.rows, isEmpty);
+    });
+
+    test('pendingPhotoTimeTrusted', () {
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': 3, 'timeTrusted': 1}), isTrue);
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': 3, 'timeTrusted': 0}), isFalse);
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': 3, 'timeTrusted': null}), isFalse);
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': 3}), isFalse);
+      // Falls back to the queue time (device clock): never trusted.
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': null, 'timeTrusted': 1}), isFalse);
+      expect(pendingPhotoTimeTrusted({'timestamp': 5, 'timeTrusted': 1}), isFalse);
     });
 
     test('pendingPhotoCapturedAt prefers capturedAtMs', () {
@@ -293,6 +342,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) async {
@@ -344,6 +394,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((inv) async {
@@ -400,6 +451,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenThrow(const CodedServerFailure('m (خطأ في الصلاحيات)', 'permission-denied'));
@@ -423,29 +475,43 @@ void main() {
     final v2 = PhotoOfflineDataSource.upgradeStatements(2).take(4).toList();
     expect(v2.every((s) => s.startsWith('ALTER TABLE pending_photos ADD COLUMN')), isTrue);
     expect(v2.join(), allOf(contains('capturedAtMs'), contains('watermarkFailed'), contains('attempts'), contains('lastError')));
-    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(9));
-    expect(PhotoOfflineDataSource.upgradeStatements(6), isEmpty);
+    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(10));
+    expect(PhotoOfflineDataSource.upgradeStatements(7), isEmpty);
   });
 
   // TAS-554: v3 -> v4 adds the photo's fixed id.
   test('queue migration v3 -> v4 adds photoId first', () {
     expect(PhotoOfflineDataSource.upgradeStatements(3).first,
         'ALTER TABLE pending_photos ADD COLUMN photoId TEXT');
-    expect(PhotoOfflineDataSource.upgradeStatements(2), hasLength(7));
+    expect(PhotoOfflineDataSource.upgradeStatements(2), hasLength(8));
   });
 
   // TAS-629: v4 -> v5 adds the online try's claim, nothing else.
   test('queue migration v4 -> v5 adds claimedUntilMs only', () {
     expect(PhotoOfflineDataSource.upgradeStatements(4).first,
         'ALTER TABLE pending_photos ADD COLUMN claimedUntilMs INTEGER');
-    expect(PhotoOfflineDataSource.upgradeStatements(3), hasLength(3));
+    expect(PhotoOfflineDataSource.upgradeStatements(3), hasLength(4));
   });
 
   // TAS-643: v5 -> v6 adds who holds the claim, nothing else.
   test('queue migration v5 -> v6 adds claimedBy only', () {
-    expect(PhotoOfflineDataSource.upgradeStatements(5),
-        ['ALTER TABLE pending_photos ADD COLUMN claimedBy TEXT']);
-    expect(PhotoOfflineDataSource.schemaVersion, 6);
+    expect(PhotoOfflineDataSource.upgradeStatements(5).first,
+        'ALTER TABLE pending_photos ADD COLUMN claimedBy TEXT');
+    expect(PhotoOfflineDataSource.upgradeStatements(5), hasLength(2));
+  });
+
+  // TAS-556: v6 -> v7 adds whether the capture time is trusted, nullable
+  // (null = unknown, uploaded as false), and every older version gets it.
+  test('queue migration v6 -> v7 adds timeTrusted only, from every version', () {
+    const add = 'ALTER TABLE pending_photos ADD COLUMN timeTrusted INTEGER';
+    expect(PhotoOfflineDataSource.upgradeStatements(6), [add]);
+    expect(PhotoOfflineDataSource.schemaVersion, 7);
+    for (var v = 1; v <= 6; v++) {
+      final sql = PhotoOfflineDataSource.upgradeStatements(v);
+      expect(sql.last, add, reason: 'from v$v');
+      expect(sql.where((s) => s.contains('timeTrusted')), hasLength(1),
+          reason: 'from v$v');
+    }
   });
 
   // TAS-629: the background sync (own isolate) leaves a row alone while the
@@ -467,6 +533,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) async {
@@ -556,6 +623,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((inv) async {
@@ -590,6 +658,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) {
@@ -650,6 +719,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) {
@@ -756,6 +826,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((_) async {
@@ -789,6 +860,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenThrow(const SocketException('offline'));
@@ -844,6 +916,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((inv) {
@@ -888,6 +961,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) async {
@@ -1080,6 +1154,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((inv) async {
@@ -1161,6 +1236,250 @@ void main() {
         return () {};
       });
       expect(watched, isFalse);
+    });
+  });
+
+  // TAS-594: after signing in again, the queued photos show and upload at
+  // once, without waiting for the network to change.
+  group('sign in / sign out (TAS-594)', () {
+    final sent = <String>[];
+    setUp(sent.clear);
+
+    void record({Future<void> Function(String photoId)? during, Object? error}) =>
+        when(() => remote.uploadPhoto(
+              organizationUID: any(named: 'organizationUID'),
+              companyUID: any(named: 'companyUID'),
+              companyName: any(named: 'companyName'),
+              companyCode: any(named: 'companyCode'),
+              permissionId: any(named: 'permissionId'),
+              branchId: any(named: 'branchId'),
+              branchName: any(named: 'branchName'),
+              delegateUID: any(named: 'delegateUID'),
+              delegateName: any(named: 'delegateName'),
+              imageFile: any(named: 'imageFile'),
+              comment: any(named: 'comment'),
+              latitude: any(named: 'latitude'),
+              longitude: any(named: 'longitude'),
+              capturedAt: any(named: 'capturedAt'),
+              watermarkFailed: any(named: 'watermarkFailed'),
+              photoId: any(named: 'photoId'),
+              timeTrusted: any(named: 'timeTrusted'),
+            )).thenAnswer((inv) async {
+          final id = inv.namedArguments[#photoId] as String;
+          sent.add(id);
+          await during?.call(id);
+          if (error != null) throw error;
+          return _FakePhoto();
+        });
+
+    // The open app, with a signed-in set the test changes, and the id the
+    // token claims give on sign-in.
+    late Set<String> ids;
+    late String? claimId;
+    late int identityReads;
+    late StreamController<Object?> users;
+    SyncManager openApp() => SyncManager(
+          offlineDataSource: queue,
+          remoteDataSource: remote,
+          selfIds: () => ids,
+          connectivityChanges: const Stream.empty(),
+          refreshIdentity: () async {
+            identityReads++;
+            return claimId;
+          },
+          authUsers: () => users.stream,
+        );
+
+    setUp(() {
+      ids = <String>{};
+      claimId = null;
+      identityReads = 0;
+      users = StreamController<Object?>.broadcast();
+    });
+    tearDown(() => users.close());
+
+    test('signed out sync zeroes the count; signing in shows it and uploads', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      final sync = openApp();
+      // Step 3: the network comes back while signed out.
+      await sync.requestSync();
+      expect(sync.statusNotifier.value.pendingCount, 0);
+      expect(sent, isEmpty);
+
+      ids = {'del-1'};
+      claimId = 'del-1';
+      final counts = <int>[];
+      sync.statusNotifier.addListener(() => counts.add(sync.statusNotifier.value.pendingCount));
+      await sync.onSignedIn();
+      expect(identityReads, 1, reason: 'claims read before the sync');
+      expect(counts.first, 1, reason: 'the banner shows the photo before the upload');
+      expect(sent, ['a']);
+      expect(queue.rows, isEmpty);
+      expect(sync.statusNotifier.value.pendingCount, 0);
+      sync.dispose();
+    });
+
+    test('the same delegate twice syncs once; after sign-out it syncs again', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      final sync = openApp();
+      ids = {'del-1'};
+      claimId = 'del-1';
+      await sync.onSignedIn();
+      queue.rows.add({...row(3, 'del-1'), 'photoId': 'c', 'claimedUntilMs': null});
+      // Same id again: a count refresh only, no sync.
+      await sync.onSignedIn();
+      expect(sent, ['a'], reason: 'same id: no second sync');
+      queue.rows.removeWhere((r) => r['id'] == 3);
+
+      sync.onSignedOut();
+      queue.rows.add({...row(2, 'del-1'), 'photoId': 'b'});
+      await sync.onSignedIn();
+      expect(sent, ['a', 'b']);
+      sync.dispose();
+    });
+
+    test('no Firebase user yet (auto-login timeout): waits for it, then syncs', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      final sync = openApp();
+      final signingIn = sync.onSignedIn();
+      await Future<void>.delayed(Duration.zero);
+      expect(sent, isEmpty, reason: 'no user, no id: nothing uploads');
+      // Firebase restores the user a moment later.
+      ids = {'del-1'};
+      claimId = 'del-1';
+      users.add(Object());
+      await signingIn;
+      expect(sent, ['a']);
+      expect(queue.rows, isEmpty);
+      sync.dispose();
+    });
+
+    test('signed out while waiting for the user: the late user does nothing', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      final sync = openApp();
+      final signingIn = sync.onSignedIn();
+      await Future<void>.delayed(Duration.zero);
+      sync.onSignedOut();
+      ids = {'del-1'};
+      claimId = 'del-1';
+      users.add(Object());
+      await signingIn;
+      expect(sent, isEmpty);
+      sync.dispose();
+    });
+
+    test('forgetSignedIn: the same delegate signing in again syncs again', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      record();
+      final sync = openApp();
+      ids = {'del-1'};
+      claimId = 'del-1';
+      await sync.onSignedIn();
+      // Auto-login's device mismatch signed Firebase out (no AuthUnauthenticated).
+      sync.forgetSignedIn();
+      queue.rows.add({...row(2, 'del-1'), 'photoId': 'b'});
+      await sync.onSignedIn();
+      expect(sent, ['a', 'b']);
+      sync.dispose();
+    });
+
+    test('a colleague row is not uploaded on sign-in', () async {
+      queue.rows.addAll([
+        {...row(1, 'del-1'), 'photoId': 'mine'},
+        {...row(2, 'del-2'), 'photoId': 'theirs'},
+      ]);
+      record();
+      final sync = openApp();
+      ids = {'del-1'};
+      claimId = 'del-1';
+      await sync.onSignedIn();
+      expect(sent, ['mine']);
+      expect(queue.rows.map((r) => r['id']), [2]);
+      sync.dispose();
+    });
+
+    test('sign-out clears the counts at once, and a late read keeps them at 0', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      ids = {'del-1'};
+      final sync = openApp();
+      await sync.refreshPendingCount();
+      expect(sync.statusNotifier.value.pendingCount, 1);
+      // The bloc emits AuthUnauthenticated first; Firebase signs out later,
+      // so the Firebase ids still hold del-1 here.
+      sync.onSignedOut();
+      expect(sync.statusNotifier.value.pendingCount, 0);
+      expect(sync.statusNotifier.value.failedCount, 0);
+      await sync.refreshPendingCount();
+      await sync.requestSync();
+      expect(sync.statusNotifier.value.pendingCount, 0, reason: 'no late read puts it back');
+      sync.dispose();
+    });
+
+    test('sign-out during a run stops it before the next row, while Firebase still has the user', () async {
+      queue.rows.addAll([
+        {...row(1, 'del-1'), 'photoId': 'a'},
+        {...row(2, 'del-1'), 'photoId': 'b'},
+      ]);
+      ids = {'del-1'};
+      claimId = 'del-1';
+      late SyncManager sync;
+      record(during: (_) async => sync.onSignedOut());
+      sync = openApp();
+      await sync.syncPendingPhotos();
+      expect(sent, ['a'], reason: 'b waits for its owner');
+      expect(queue.rows.map((r) => r['id']), [2]);
+      expect(queue.failures, isEmpty);
+      expect(sync.statusNotifier.value.pendingCount, 0, reason: 'the run end does not put it back');
+      sync.dispose();
+    });
+
+    test('signing out during a run stops it; no failure is counted, not even for the running row', () async {
+      queue.rows.addAll([
+        {...row(1, 'del-1'), 'photoId': 'running'},
+        {...row(2, 'del-1'), 'photoId': 'next'},
+      ]);
+      ids = {'del-1'};
+      // The delegate signs out while photo "running" uploads: the rules then
+      // refuse it with permission-denied.
+      record(
+        during: (_) async => ids = <String>{},
+        error: FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+      );
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => ids);
+      await sync.syncPendingPhotos();
+      expect(sent, ['running'], reason: 'the next row waits for its owner');
+      expect(queue.failures, isEmpty, reason: 'not counted toward the limit');
+      expect(queue.rows, hasLength(2));
+    });
+
+    test('a refusal while still signed in still counts', () async {
+      queue.rows.add({...row(1, 'del-1'), 'photoId': 'a'});
+      ids = {'del-1'};
+      record(error: FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => ids);
+      await sync.syncPendingPhotos();
+      expect(queue.failures[1], 1);
+    });
+
+    test('another delegate signs in during a run: the old rows stop', () async {
+      queue.rows.addAll([
+        {...row(1, 'del-1'), 'photoId': 'a'},
+        {...row(2, 'del-1'), 'photoId': 'b'},
+      ]);
+      ids = {'del-1'};
+      record(during: (_) async => ids = {'del-2'});
+      final sync = SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+          selfIds: () => ids);
+      await sync.syncPendingPhotos();
+      expect(sent, ['a']);
+      expect(queue.rows.map((r) => r['id']), [2]);
+      expect(queue.failures, isEmpty);
     });
   });
 }
