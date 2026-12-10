@@ -151,14 +151,21 @@ function loginOf(L, data) {
   return {phone: L.login.normalizePhone(L.login.extractPhone(data)), nationalId: L.login.extractNationalId(data)};
 }
 
-/** True when the visible live copies are not all the same person. */
+/**
+ * True when two live copies that carry a phone or a national ID are not the
+ * same person (each pair, both ways, like collidingDelegateIds on a login).
+ * A copy with neither proves nothing and is left out.
+ */
 function hasCollision(L, copies) {
-  const live = copies.filter((c) => !L.identity.isDeletedDelegateStatus(c.data.status) &&
-    L.identity.hasDelegateIdentity(c.data));
-  if (live.length < 2) return false;
-  const ref = loginOf(L, live[0].data);
-  if (!ref.phone && !ref.nationalId) return false;
-  return live.slice(1).some((c) => !L.login.isSamePersonDoc(c.data, ref));
+  const live = copies.filter((c) => !L.identity.isDeletedDelegateStatus(c.data.status))
+    .map((c) => ({data: c.data, login: loginOf(L, c.data)}))
+    .filter((c) => c.login.phone || c.login.nationalId);
+  for (let i = 0; i < live.length; i++) {
+    for (let j = 0; j < live.length; j++) {
+      if (i !== j && !L.login.isSamePersonDoc(live[j].data, live[i].login)) return true;
+    }
+  }
+  return false;
 }
 
 function readersOf(L, copies, request, free) {
@@ -258,12 +265,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * changed since the scan is skipped (skippedChanged), never overwritten.
  */
 async function applyWrites(db, writes, {batchSize, pauseMs, onBatch} = {}) {
-  const res = {written: 0, skippedChanged: 0, batches: 0};
+  const res = {written: 0, skippedChanged: 0, batches: 0, writtenEntries: []};
   for (let i = 0; i < writes.length; i += batchSize) {
     for (const w of writes.slice(i, i + batchSize)) {
       try {
         await db.doc(w.path).update({uid: w.id}, {lastUpdateTime: w.updateTime});
         res.written++;
+        res.writtenEntries.push({path: w.path, id: w.id});
       } catch (e) {
         if (e && (e.code === 9 || e.code === 5)) res.skippedChanged++;
         else throw e;
@@ -333,14 +341,21 @@ async function main(argv) {
   checkApply(args, counts, impact);
   if (args.apply) {
     const rollbackPath = args.rollback || path.join(process.cwd(), `delegate-uid-rollback-${runId}.json`);
-    fs.writeFileSync(rollbackPath, JSON.stringify({
-      project: args.project, runId, entries: writes.map((w) => ({path: w.path, id: w.id})),
-    }, null, 2));
-    console.log(`wrote rollback file ${rollbackPath} (revert: --revert --rollback=${rollbackPath} --apply)`);
-    report.result = await applyWrites(db, writes, {
+    // Never over an earlier run's rollback file; then only the copies this
+    // run really wrote, saved after every batch.
+    const save = (entries) => fs.writeFileSync(rollbackPath, JSON.stringify({project: args.project, runId, entries}, null, 2));
+    fs.writeFileSync(rollbackPath, JSON.stringify({project: args.project, runId, entries: []}), {flag: "wx"});
+    console.log(`rollback file ${rollbackPath} (revert: --revert --rollback=${rollbackPath} --apply)`);
+    const result = await applyWrites(db, writes, {
       batchSize: args.batchSize, pauseMs: args.pauseMs,
-      onBatch: (r) => console.log(`batch ${r.batches}: written ${r.written}, skippedChanged ${r.skippedChanged}`),
+      onBatch: (r) => {
+        save(r.writtenEntries);
+        console.log(`batch ${r.batches}: written ${r.written}, skippedChanged ${r.skippedChanged}`);
+      },
     });
+    const {writtenEntries, ...counts} = result;
+    save(writtenEntries);
+    report.result = counts;
   }
   console.log(JSON.stringify(report, null, 1));
 }

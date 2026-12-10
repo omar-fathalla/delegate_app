@@ -198,7 +198,6 @@ async function countRemainingLiveLinks(
   const live = new Set<string>();
   const consider = (doc: admin.firestore.DocumentSnapshot) => {
     if (!doc.exists || doc.id !== delegateId || doc.ref.path === deletedPath) return;
-    if (!doc.ref.path.startsWith("organizations/")) return;
     if (!hasDelegateIdentity(doc.data()) || isDeletedDelegateStatus(doc.get("status"))) return;
     live.add(doc.ref.path);
   };
@@ -213,8 +212,14 @@ async function countRemainingLiveLinks(
   // TAS-540: a copy with no `uid` and no shared phone / national ID. Read
   // the same doc id under every company (path, not query: Firestore refuses
   // a documentId() filter on a collection group with a bare id).
-  const companies = await db.collectionGroup("companies").select().get();
-  const paths = sameIdCopyPaths(companies.docs.map((d) => d.ref.path), delegateId, deletedPath);
+  // listDocuments() also returns chains and companies whose own doc is
+  // missing (a deleted parent leaves its subcollections in place).
+  // Reads only; it runs once per final delete, which is rare.
+  const companyPaths: string[] = [];
+  for (const org of await db.collection("organizations").listDocuments()) {
+    for (const co of await org.collection("companies").listDocuments()) companyPaths.push(co.path);
+  }
+  const paths = sameIdCopyPaths(companyPaths, delegateId, deletedPath);
   for (let i = 0; i < paths.length; i += 100) {
     const refs = paths.slice(i, i + 100).map((p) => db.doc(p));
     if (refs.length === 0) continue;

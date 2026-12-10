@@ -62,6 +62,21 @@ test("measureImpact: paid-chain copies, public id change, new collision, folder 
   });
 });
 
+test("measureImpact: a name-only copy first does not hide a collision; it is never one itself", () => {
+  const ctx = {freeChains: new Set(["o"]), freeChainOrgUids: ["o"], users: new Map(), requests: new Map()};
+  const hit = S.classify(L, [
+    copy("o", "a", "d3", {uid: "d3", fullName: "A"}),
+    copy("o", "b", "d3", {uid: "d3", fullName: "B", nationalityID: "29001010000001"}),
+    copy("o", "c", "d3", {fullName: "C", nationalityID: "29001010000002", status: "active"}),
+  ]);
+  assert.equal(S.measureImpact(L, hit.byId, ctx).newCollisions, 1);
+  const none = S.classify(L, [
+    copy("o", "a", "d4", {uid: "d4", fullName: "A", nationalityID: "29001010000003"}),
+    copy("o", "b", "d4", {fullName: "A", status: "active"}),
+  ]);
+  assert.equal(S.measureImpact(L, none.byId, ctx).newCollisions, 0);
+});
+
 test("checkApply: --expect must match; prod needs it; open impact needs --accept-impact", () => {
   const counts = {toWrite: 3};
   const none = {paidChainCopies: 0, publicIdChanges: 0, newCollisions: 0};
@@ -112,7 +127,7 @@ test("emulator: dry run writes nothing, apply writes, second run writes nothing,
   const scan2 = await S.scan(db, L);
   await db.doc(changed).update({note: "touched"});
   const res = await S.applyWrites(db, scan2.writes, {batchSize: 1, pauseMs: 0});
-  assert.deepEqual(res, {written: 1, skippedChanged: 1, batches: 2});
+  assert.deepEqual(res, {written: 1, skippedChanged: 1, batches: 2, writtenEntries: [{path: old, id}]});
   assert.equal((await db.doc(old).get()).get("uid"), id);
   assert.equal((await db.doc(ghost).get()).get("uid"), undefined);
   assert.equal((await db.doc(gone).get()).get("uid"), undefined);

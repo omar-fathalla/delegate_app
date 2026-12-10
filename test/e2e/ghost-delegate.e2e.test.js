@@ -168,15 +168,26 @@ test("TAS-540 (b): same, but the other copy is status deleted: the cleanup happe
   assert.ok(!claims || Object.keys(claims).length === 0);
 });
 
-test("TAS-540: a live copy found by `phone` / `nationalID` (not phoneNumber / nationalityID)", async () => {
+test("TAS-540: a live copy found only by `phone` / `nationalID` (legacy path the scan never reads)", async () => {
   for (const [id, deleted, live] of [
     ["seed-fake-tas540-phone", {phone: "01012121111"}, {phone: "01012121111"}],
     ["seed-fake-tas540-nid", {nationalID: "29001012121222"}, {nationalID: "29001012121222"}],
   ]) {
-    await fs.doc(`organizations/o1/companies/c2/delegates/${id}`).set({fullName: "Kept Fake", status: "active", ...live});
+    // Not under organizations/: only the identity queries can see it.
+    await fs.doc(`branches/b1/delegates/${id}`).set({fullName: "Kept Fake", status: "active", ...live});
     await fs.doc(`organizations/o1/companies/c1/delegates/${id}`).set({fullName: "Kept Fake", status: "active", ...deleted});
     await fs.doc(`users/${id}`).set({role: "delegate"});
     await deleteAndTrigger(`organizations/o1/companies/c1/delegates/${id}`);
     assert.equal((await fs.doc(`users/${id}`).get()).exists, true, id);
   }
+});
+
+test("TAS-540: the path scan reads companies whose company doc is missing", async () => {
+  const id = "seed-fake-tas540-orphan-co";
+  // No organizations/o3 doc and no companies/c9 doc: only the subcollection.
+  await fs.doc(`organizations/o3/companies/c9/delegates/${id}`).set({fullName: "Kept Fake", status: "active"});
+  await fs.doc(`organizations/o1/companies/c1/delegates/${id}`).set({boundDeviceId: "dev-o"});
+  await fs.doc(`users/${id}`).set({role: "delegate"});
+  await deleteAndTrigger(`organizations/o1/companies/c1/delegates/${id}`);
+  assert.equal((await fs.doc(`users/${id}`).get()).exists, true);
 });
