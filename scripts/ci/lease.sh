@@ -2,8 +2,9 @@
 # Shared leases for CI on one Mac: several GitHub runners, local_ci.sh runs and
 # AI agents can hold different slots at once, never the same one.
 #
-# A lease is a directory (mkdir is atomic) under $CI_LEASE_ROOT/<pool>/<n>
-# with an `owner` file: "<pid> <user> <unix-start> <label>".
+# A lease is a directory under $CI_LEASE_ROOT/<pool>/<n> with an `owner`
+# file: "<pid> <user> <unix-start> <label>". The owner file, created with
+# bash noclobber (O_EXCL), is the atomic step, not mkdir (TAS-617).
 # A lease is stale (and taken over) when its pid is gone or it is older than
 # CI_LEASE_MAX_AGE seconds.
 #
@@ -87,16 +88,17 @@ _ci_lease_reap_if_stale() {
   # the lease's own user may rename it, so another user's stale lease is left
   # whole (busy) instead of losing its owner file. Then check the moved owner
   # is still the dead one we read: if someone re-took the lease in between,
-  # give it back (mkdir is the atomic step; never mv a folder onto a path,
-  # BSD mv would nest it). Accepted gap: if a third session takes the free
-  # path before the give-back, the re-taker loses its lease; that needs a
-  # dead lease plus three sessions on one slot in the same instant.
+  # give it back (folder, then the owner file with noclobber as in
+  # _ci_lease_take; never mv a folder onto a path, BSD mv would nest it).
+  # Accepted gap: if a third session takes the free path before the
+  # give-back, the re-taker loses its lease; that needs a dead lease plus
+  # three sessions on one slot in the same instant.
   local moved="$d.stale.$$" mpid=""
   mv "$d" "$moved" 2>/dev/null || return 1
   read -r mpid _ 2>/dev/null <"$moved/owner" || true
   if [[ "$mpid" != "$pid" ]]; then
     if mkdir "$d" 2>/dev/null; then
-      mv "$moved/owner" "$d/owner" 2>/dev/null || true
+      ( set -C; cat "$moved/owner" >"$d/owner" ) 2>/dev/null || true
       chmod 0777 "$d" 2>/dev/null || true
     fi
     rm -rf "$moved" 2>/dev/null
@@ -111,9 +113,14 @@ _ci_lease_take() {
   local pool="$1" n="$2" label="$3" pid="${CI_LEASE_PID:-$$}"
   local d="$CI_LEASE_ROOT/$pool/$n"
   if mkdir "$d" 2>/dev/null || { _ci_lease_reap_if_stale "$d" && mkdir "$d" 2>/dev/null; }; then
-    # The folder can be reaped away before the owner is written: then the
-    # lease is not ours.
-    printf '%s %s %s %s\n' "$pid" "$(id -un)" "$(date +%s)" "$label" 2>/dev/null >"$d/owner" || return 1
+    # TAS-617: mkdir alone is not the lock. The uutils mkdir of Ubuntu 26.04
+    # (before uutils bf423f3, Aug 2026) returns 0 when it loses the race to
+    # another mkdir of the same path, so two sessions both "created" the
+    # lease. The owner file is the lock: bash noclobber opens it with
+    # O_EXCL (bash itself, no coreutils), so only one session can create it.
+    # The loser leaves the folder alone (it is the winner's). It also fails
+    # when the folder was reaped away before the owner is written.
+    ( set -C; printf '%s %s %s %s\n' "$pid" "$(id -un)" "$(date +%s)" "$label" >"$d/owner" ) 2>/dev/null || return 1
     chmod 0777 "$d" 2>/dev/null || true
     return 0
   fi

@@ -122,6 +122,21 @@ ci_lease_release emulator-local 9
 [[ "$(stat -c %a "$POOL" 2>/dev/null || stat -f %Lp "$POOL")" == 777 ]] || fail "emulator-local pool is sticky (another user's dead lease could never be reaped)"
 echo "ok: reap race gives the lease back; status and the next lease handle stale folders; pool not sticky"
 
+# 7b. a mkdir that returns 0 for a folder that already exists (the uutils
+#     mkdir of Ubuntu 26.04 does that when it loses a race to another mkdir,
+#     which is how two runs on CI both took slot 1) must not give a second
+#     owner the same lease: the owner file is the lock.
+(
+  mkdir() { command mkdir "$@" 2>/dev/null || [[ -d "${!#}" ]]; }
+  CI_LEASE_PID=111 _ci_lease_take emulator-local 6 first || exit 2
+  CI_LEASE_PID=222 _ci_lease_take emulator-local 6 second && exit 3
+  exit 0
+) || fail "second owner took a lease that mkdir said it created (rc $?)"
+read -r owner _ <"$POOL/6/owner"
+[[ "$owner" == 111 ]] || fail "lease 6 owner $owner, want 111"
+rm -rf "$POOL/6"
+echo "ok: a mkdir that ignores EEXIST cannot give one lease to two owners"
+
 # 8. two emulators_exec.sh runs at the same moment get different slots, both
 #    pass, and leave no lease and no config behind.
 cat >"$SCRATCH/fake-firebase.sh" <<EOF
