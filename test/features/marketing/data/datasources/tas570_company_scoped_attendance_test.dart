@@ -103,8 +103,15 @@ class _SpyQuery implements Query<Map<String, dynamic>> {
   Stream<QuerySnapshot<Map<String, dynamic>>> snapshots({
     bool includeMetadataChanges = false,
     ListenSource source = ListenSource.defaultSource,
-  }) =>
-      inner.snapshots(includeMetadataChanges: includeMetadataChanges, source: source);
+  }) {
+    if (!hasCompany) {
+      db.denied++;
+      return Stream.error(
+        FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+      );
+    }
+    return inner.snapshots(includeMetadataChanges: includeMetadataChanges, source: source);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -279,6 +286,8 @@ void main() {
       required String checkInId,
       String? branchName,
       String? branchId,
+      bool related = true,
+      DateTime? when,
     }) =>
         db.collection(kAttendanceCollection).doc(id).set({
           'organizationId': org,
@@ -288,8 +297,8 @@ void main() {
           'type': 'check_out',
           'delegateId': 'del-$checkInId',
           'userId': 'del-$checkInId',
-          'relatedCheckInId': checkInId,
-          'timestamp': Timestamp.fromDate(outAt),
+          if (related) 'relatedCheckInId': checkInId,
+          'timestamp': Timestamp.fromDate(when ?? outAt),
         });
 
     Future<Map<String, Timestamp?>> outTimes() async {
@@ -326,6 +335,41 @@ void main() {
       expect(out['del-a2'], isNull, reason: 'still on shift');
       expect(rulesDb.denied, 0,
           reason: 'no check_out query without companyId is sent');
+    });
+
+    test('relatedCheckInId wins over the branch written on the check_out', () async {
+      await checkOut('o4', checkInId: 'a1', branchName: otherBranch);
+      final out = await outTimes();
+      expect(out['del-a1'], Timestamp.fromDate(outAt));
+    });
+
+    test('no relatedCheckInId: a check_out at another known branch is not linked',
+        () async {
+      await checkOut('o5', checkInId: 'a1', branchName: otherBranch, related: false);
+      final out = await outTimes();
+      expect(out['del-a1'], isNull, reason: 'that check_out belongs to Gamma');
+    });
+
+    test('no relatedCheckInId, no branch: linked only after the check-in', () async {
+      await checkOut('o6', checkInId: 'a1', related: false,
+          when: at.subtract(const Duration(hours: 1)));
+      expect((await outTimes())['del-a1'], isNull, reason: 'before the check-in');
+      await checkOut('o7', checkInId: 'a1', related: false);
+      expect((await outTimes())['del-a1'], Timestamp.fromDate(outAt));
+      expect(rulesDb.denied, 0);
+    });
+
+    test('the company listener sends no query without companyId', () async {
+      final sub = ds(coA)
+          .watchTodayAttendanceChanges(
+            branchNames: const [favorite],
+            organizationId: org,
+            date: today,
+          )
+          .listen((_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(rulesDb.denied, 0);
+      await sub.cancel();
     });
 
     test('a check_out for another check-in is not linked', () async {

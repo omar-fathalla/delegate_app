@@ -491,6 +491,7 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         // getTodayAttendanceForBranches), and only a change in a favorite
         // branch reloads the screen.
         var first = true;
+        var limitLogged = false;
         subs.add(firestore
             .collection(kAttendanceCollection)
             .where('organizationId', isEqualTo: orgId)
@@ -500,7 +501,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             .limit(kCompanyAttendancePageSize)
             .snapshots()
             .listen((snap) {
-          if (snap.size >= kCompanyAttendancePageSize) {
+          if (!limitLogged && snap.size >= kCompanyAttendancePageSize) {
+            limitLogged = true;
             debugPrint(
               'watchTodayAttendanceChanges (company): day at the '
               '$kCompanyAttendancePageSize limit, later changes may be missed',
@@ -747,15 +749,31 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         final sameBranch = branch.isNotEmpty && checkInsByBranch.containsKey(branch)
             ? checkInsByBranch[branch]![delegateId]
             : null;
-        if (sameBranch != null) {
+        if (scope == null || delegateId.isEmpty) {
           linkTo(sameBranch);
-        } else if (scope != null && delegateId.isNotEmpty) {
-          // TAS-570: the company's whole day is already in todayDocs, so a
-          // check_out without a (matching) branch is linked here by
-          // delegateId / relatedCheckInId, like the fallback query below does
-          // for the chain path.
+          continue;
+        }
+        // TAS-570: the company's day is already in todayDocs (the fallback
+        // query below is skipped), so link here what that query used to:
+        // - by relatedCheckInId in any favorite branch, whatever the
+        //   check_out's branch says;
+        // - a check_out with no branch at all, to a check-in before it.
+        // A check_out at another known branch with no relatedCheckInId is
+        // that branch's, not a favorite's.
+        if (relatedId != null) {
           for (final b in branchNames) {
             linkTo(checkInsByBranch[b]?[delegateId]);
+          }
+        } else if (sameBranch != null) {
+          linkTo(sameBranch);
+        } else if ((data['branchName'] as String? ?? '').trim().isEmpty &&
+            (data['branchId'] as String? ?? '').trim().isEmpty) {
+          for (final b in branchNames) {
+            final record = checkInsByBranch[b]?[delegateId];
+            final inAt = record?['checkInTime'] as Timestamp?;
+            if (ts != null && inAt != null && ts.compareTo(inAt) > 0) {
+              linkTo(record);
+            }
           }
         }
       }
@@ -772,8 +790,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
 
       final coSw = Stopwatch()..start();
       var coChunks = 0;
-      // TAS-570: with a company scope every check_out of the day is already
-      // in todayDocs (linked above), and this query has no companyId filter,
+      // TAS-570: with a company scope every check_out of the day that
+      // carries companyId is already in todayDocs (linked above; logs with
+      // companyUID only are TAS-828's backfill), and this query has no companyId filter,
       // so firestore.rules deny it for a company-bound account. Skip it.
       if (scope == null && missingCheckOutDelegateIds.isNotEmpty) {
         final uniqueMissing = missingCheckOutDelegateIds.toSet().toList();
