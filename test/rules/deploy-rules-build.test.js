@@ -38,11 +38,22 @@ test("the deployed file stays within the token and top-scope budget", () => {
   const budget = JSON.parse(fs.readFileSync(path.join(__dirname, "deploy-rules-budget.json"), "utf8"));
   const s = scopeStats(fs.readFileSync(OUT, "utf8"));
   assert.ok(s.tokens <= budget.tokens,
-    `firestore.deploy.rules has ${s.tokens} tokens, budget ${budget.tokens}. Shrink the change, or raise test/rules/deploy-rules-budget.json with probe numbers in the PR (TAS-542)`);
+    `firestore.deploy.rules has ${s.tokens} tokens, budget ${budget.tokens}. Shrink the change, or raise test/rules/deploy-rules-budget.json with "bash scripts/rules_compile_probe.sh --compare" numbers in the PR (TAS-542, AGENTS.md)`);
   assert.ok(s.topScopeFunctions <= budget.topScopeFunctions,
     `${s.topScopeFunctions} functions in the top scope, budget ${budget.topScopeFunctions}: ` +
     "declare a new helper inside the match block that uses it (TAS-542)");
-  // Raising either number needs scripts/rules_compile_probe.sh numbers in the PR.
+  // Raising either number needs `scripts/rules_compile_probe.sh --compare` numbers
+  // in the PR (AGENTS.md, "Firestore Rules Compile Budget").
+});
+
+// TAS-542 review: scopeStats parses blocks by hand; on the real file it must
+// still find every declared function, so a parser slip shows up at once.
+test("scopeStats finds every function declared in the deployed file", () => {
+  const out = fs.readFileSync(OUT, "utf8");
+  const declared = out.replace(/'(?:[^'\\\n]|\\.)*'/g, "''").match(/(^|[^A-Za-z0-9_])function\s+[A-Za-z_]/g) || [];
+  const s = scopeStats(out);
+  assert.strictEqual(s.functions, declared.length);
+  assert.ok(s.topScopeFunctions > 0 && s.topScopeFunctions < s.functions);
 });
 
 test("scopeStats counts top-scope functions, not nested ones or path variables", () => {
