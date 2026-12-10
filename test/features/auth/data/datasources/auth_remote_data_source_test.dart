@@ -182,36 +182,43 @@ void main() {
     // TAS-655: a failed lookup never falls back to the users query (the
     // rules deny it; it showed «ضعف الاتصال» for every failure).
     for (final c in [
-      ('no_network', 'no_network', 'مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.'),
+      (
+        'no_network',
+        'no_network',
+        'مفيش نت. شغّل البيانات أو الواي فاي وجرّب تاني.',
+      ),
       ('slow_network', 'slow_network', 'النت بطيء. استنى ثواني وجرّب تاني.'),
       ('retry', 'unavailable', 'فيه مشكلة عندنا. جرّب تاني.'),
       ('unavailable', 'unavailable', 'فيه مشكلة عندنا. جرّب تاني.'),
     ]) {
-      test('TAS-655: lookup ${c.$1} shows its message, no users fallback', () async {
-        // A users doc the old fallback would have found.
-        await fakeFirestore.collection('users').doc('staff-1').set({
-          'role': 'hr',
-          'email': 'hr@example.com',
-          'phoneNumber': '01000000000',
-        });
-        final source = AuthRemoteDataSourceImpl(
-          firestore: fakeFirestore,
-          firebaseAuth: mockFirebaseAuth,
-          staffPhoneLookupApi: _FakeStaffLookup(
-            null,
-            error: StaffPhoneLookupException(c.$1),
-          ),
-        );
+      test(
+        'TAS-655: lookup ${c.$1} shows its message, no users fallback',
+        () async {
+          // A users doc the old fallback would have found.
+          await fakeFirestore.collection('users').doc('staff-1').set({
+            'role': 'hr',
+            'email': 'hr@example.com',
+            'phoneNumber': '01000000000',
+          });
+          final source = AuthRemoteDataSourceImpl(
+            firestore: fakeFirestore,
+            firebaseAuth: mockFirebaseAuth,
+            staffPhoneLookupApi: _FakeStaffLookup(
+              null,
+              error: StaffPhoneLookupException(c.$1),
+            ),
+          );
 
-        await expectLater(
-          source.getDelegatesByPhone('01000000000'),
-          throwsA(
-            isA<AuthFailure>()
-                .having((f) => f.code, 'code', c.$2)
-                .having((f) => f.message, 'message', c.$3),
-          ),
-        );
-      });
+          await expectLater(
+            source.getDelegatesByPhone('01000000000'),
+            throwsA(
+              isA<AuthFailure>()
+                  .having((f) => f.code, 'code', c.$2)
+                  .having((f) => f.message, 'message', c.$3),
+            ),
+          );
+        },
+      );
     }
 
     test(
@@ -234,44 +241,49 @@ void main() {
       },
     );
 
-    test('TAS-507: a "try again" answer from the callable is shown, no users fallback', () async {
-      await fakeFirestore.collection('users').doc('staff-1').set({
-        'role': 'hr',
-        'email': 'hr@example.com',
-        'phoneNumber': '01000000000',
-      });
-      final source = AuthRemoteDataSourceImpl(
-        firestore: fakeFirestore,
-        firebaseAuth: mockFirebaseAuth,
-        staffPhoneLookupApi: _FakeStaffLookup(
-          null,
-          error: const StaffPhoneLookupException('retry'),
-        ),
-      );
+    test(
+      'TAS-507: a "try again" answer from the callable is shown, no users fallback',
+      () async {
+        await fakeFirestore.collection('users').doc('staff-1').set({
+          'role': 'hr',
+          'email': 'hr@example.com',
+          'phoneNumber': '01000000000',
+        });
+        final source = AuthRemoteDataSourceImpl(
+          firestore: fakeFirestore,
+          firebaseAuth: mockFirebaseAuth,
+          staffPhoneLookupApi: _FakeStaffLookup(
+            null,
+            error: const StaffPhoneLookupException('retry'),
+          ),
+        );
 
-      await expectLater(
-        source.getDelegatesByPhone('01000000000'),
-        throwsA(
-          isA<AuthFailure>()
-              .having((f) => f.code, 'code', 'unavailable')
-              .having(
-                (f) => f.message,
-                'message',
-                'فيه مشكلة عندنا. جرّب تاني.',
-              ),
-        ),
-      );
-      await expectLater(
-        source.verifyPhonePassword('01000000000', 'secret'),
-        throwsA(
-          isA<AuthFailure>().having((f) => f.code, 'code', 'unavailable'),
-        ),
-      );
-      expect(
-        await source.lookupStaffEmail('01000000000').catchError((_) => 'threw'),
-        'threw',
-      );
-    });
+        await expectLater(
+          source.getDelegatesByPhone('01000000000'),
+          throwsA(
+            isA<AuthFailure>()
+                .having((f) => f.code, 'code', 'unavailable')
+                .having(
+                  (f) => f.message,
+                  'message',
+                  'فيه مشكلة عندنا. جرّب تاني.',
+                ),
+          ),
+        );
+        await expectLater(
+          source.verifyPhonePassword('01000000000', 'secret'),
+          throwsA(
+            isA<AuthFailure>().having((f) => f.code, 'code', 'unavailable'),
+          ),
+        );
+        expect(
+          await source
+              .lookupStaffEmail('01000000000')
+              .catchError((_) => 'threw'),
+          'threw',
+        );
+      },
+    );
 
     test('TAS-566: a rate limit is not "no staff account"', () async {
       final source = AuthRemoteDataSourceImpl(
@@ -306,23 +318,26 @@ void main() {
       );
     });
 
-    test('TAS-566: an invalid phone from the callable is not "no staff account"', () async {
-      final source = AuthRemoteDataSourceImpl(
-        firestore: fakeFirestore,
-        firebaseAuth: mockFirebaseAuth,
-        staffPhoneLookupApi: _FakeStaffLookup(
-          null,
-          error: const StaffPhoneLookupException('invalid_phone'),
-        ),
-      );
+    test(
+      'TAS-566: an invalid phone from the callable is not "no staff account"',
+      () async {
+        final source = AuthRemoteDataSourceImpl(
+          firestore: fakeFirestore,
+          firebaseAuth: mockFirebaseAuth,
+          staffPhoneLookupApi: _FakeStaffLookup(
+            null,
+            error: const StaffPhoneLookupException('invalid_phone'),
+          ),
+        );
 
-      await expectLater(
-        source.getDelegatesByPhone('0100'),
-        throwsA(
-          isA<AuthFailure>().having((f) => f.code, 'code', 'invalid_phone'),
-        ),
-      );
-    });
+        await expectLater(
+          source.getDelegatesByPhone('0100'),
+          throwsA(
+            isA<AuthFailure>().having((f) => f.code, 'code', 'invalid_phone'),
+          ),
+        );
+      },
+    );
 
     test('should return empty list when phone number is not found', () async {
       final result = await dataSource.getDelegatesByPhone('09999999999');
@@ -603,6 +618,48 @@ void main() {
         expect(auth.currentUser, isNull);
       },
     );
+
+    // TAS-682: bad_credentials + details.field says which field is wrong;
+    // no field (or an unknown one) keeps the generic invalid_credentials.
+    for (final entry in const {
+      'phone': 'delegate_wrong_phone',
+      'national_id': 'delegate_wrong_national_id',
+      'other': 'invalid_credentials',
+      null: 'invalid_credentials',
+    }.entries) {
+      test('bad_credentials with field ${entry.key}', () async {
+        final auth = _NoAnonymousAuth();
+        final api = _FakeDelegateLoginApi(
+          const DelegateLoginResponse(token: 'unused', delegateIds: []),
+          error: DelegateLoginException(
+            'bad_credentials',
+            null,
+            entry.key == null ? const {} : {'field': entry.key},
+          ),
+        );
+        final source = AuthRemoteDataSourceImpl(
+          firestore: fakeFirestore,
+          firebaseAuth: auth,
+          delegateLoginApi: api,
+          currentDeviceDetails: () async => {'deviceId': 'install-device-1'},
+        );
+
+        expect(
+          () => source.loginDelegate(
+            phoneNumber: '01000000000',
+            nationalId: '12345678901234',
+          ),
+          throwsA(
+            isA<DelegateCredentialsFailure>().having(
+              (failure) => failure.code,
+              'code',
+              entry.value,
+            ),
+          ),
+        );
+        expect(auth.currentUser, isNull);
+      });
+    }
 
     // TAS-450: details.inactiveReason picks the delegate's message; an old
     // server with no reason keeps account_inactive.

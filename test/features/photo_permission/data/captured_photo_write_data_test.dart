@@ -23,7 +23,7 @@ void main() {
   );
 
   test('capturedAt is a server timestamp, the device time is kept apart', () {
-    final data = capturedPhotoWriteData(model);
+    final data = capturedPhotoWriteData(model, timeTrusted: true);
     expect(data['capturedAt'], FieldValue.serverTimestamp());
     expect(data['deviceCapturedAt'], Timestamp.fromDate(deviceTime));
   });
@@ -32,11 +32,11 @@ void main() {
   // model; watermarkFailed is written only when the stamp failed.
   test('watermarkFailed only when true', () {
     expect(
-      capturedPhotoWriteData(model).containsKey('watermarkFailed'),
+      capturedPhotoWriteData(model, timeTrusted: true).containsKey('watermarkFailed'),
       isFalse,
     );
     expect(
-      capturedPhotoWriteData(model, watermarkFailed: true)['watermarkFailed'],
+      capturedPhotoWriteData(model, timeTrusted: true, watermarkFailed: true)['watermarkFailed'],
       isTrue,
     );
   });
@@ -62,6 +62,7 @@ void main() {
         longitude: 31,
         capturedAt: local,
       ),
+      timeTrusted: false,
     );
     expect(
       (data['deviceCapturedAt'] as Timestamp).millisecondsSinceEpoch,
@@ -71,11 +72,31 @@ void main() {
   });
 
   test('everything else is the model as before', () {
-    final data = capturedPhotoWriteData(model);
+    final data = capturedPhotoWriteData(model, timeTrusted: true);
     final plain = model.toFirestore();
     for (final key in plain.keys.where((k) => k != 'capturedAt')) {
       expect(data[key], plain[key], reason: key);
     }
     expect(data['monthKey'], '2026-11');
+  });
+
+  // TAS-556: timeTrusted is always written, true or false, so a doc without
+  // it is from an older app version; deviceCapturedAt and watermarkFailed
+  // stay as before.
+  test('timeTrusted is always written, next to deviceCapturedAt', () {
+    for (final trusted in [true, false]) {
+      for (final failed in [true, false]) {
+        final data = capturedPhotoWriteData(
+          model,
+          timeTrusted: trusted,
+          watermarkFailed: failed,
+        );
+        expect(data['timeTrusted'], trusted, reason: 'trusted $trusted');
+        expect(data['deviceCapturedAt'], Timestamp.fromDate(deviceTime));
+        expect(data['capturedAt'], FieldValue.serverTimestamp());
+        expect(data.containsKey('watermarkFailed'), failed);
+        if (failed) expect(data['watermarkFailed'], isTrue);
+      }
+    }
   });
 }

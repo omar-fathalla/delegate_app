@@ -4591,6 +4591,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         companyUID: compId,
         adminUid: widget.delegate.uid,
         adminName: widget.delegate.fullName.isNotEmpty ? widget.delegate.fullName : widget.delegate.firstName,
+        firestore: widget.firestore,
       );
 
       if (_cachedDelegatesList != null) {
@@ -4624,6 +4625,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
       if (mounted) {
         showTashilSnackBar(context, _t.afApproveUnbindDone(delegateName));
+      }
+    } on UnbindRequestClosedException {
+      if (mounted) {
+        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
       }
     } catch (e) {
       if (mounted) {
@@ -4694,10 +4699,15 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         adminUid: widget.delegate.uid,
         adminName: widget.delegate.fullName.isNotEmpty ? widget.delegate.fullName : widget.delegate.firstName,
         reason: reasonController.text.trim().isNotEmpty ? reasonController.text.trim() : null,
+        firestore: widget.firestore,
       );
 
       if (mounted) {
         showTashilSnackBar(context, _t.afRejectUnbindDone(delegateName));
+      }
+    } on UnbindRequestClosedException {
+      if (mounted) {
+        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
       }
     } catch (e) {
       if (mounted) {

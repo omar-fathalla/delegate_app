@@ -98,6 +98,7 @@ abstract class PhotoPermissionRemoteDataSource {
     required double latitude,
     required double longitude,
     required DateTime capturedAt,
+    required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
   });
@@ -433,6 +434,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     required double latitude,
     required double longitude,
     required DateTime capturedAt,
+    required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
   }) async {
@@ -453,6 +455,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       latitude: latitude,
       longitude: longitude,
       capturedAt: capturedAt,
+      timeTrusted: timeTrusted,
       watermarkFailed: watermarkFailed,
       photoId: photoId,
     );
@@ -479,6 +482,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     required double latitude,
     required double longitude,
     required DateTime capturedAt,
+    required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
   }) async {
@@ -556,6 +560,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         await docRef.set(capturedPhotoWriteData(
           model,
           legacyUrl: legacyUrl,
+          timeTrusted: timeTrusted,
           watermarkFailed: watermarkFailed,
         ));
       } on FirebaseException catch (e) {
@@ -1161,17 +1166,23 @@ Future<bool> capturedPhotoAlreadyWritten(
 /// was taken (TAS-537: the model's `capturedAt`, not the upload time; the
 /// rules accept a late upload only when it falls inside the permission).
 /// `watermarkFailed` is written only when the stamp failed (audit only).
+/// TAS-556: `timeTrusted` is always written (true or false), so a doc
+/// without it was written by an older app version. It says whether
+/// `deviceCapturedAt` came from the server's clock; the app writes it, so it
+/// is for audit only.
 /// TAS-42: [legacyUrl] is also written as `photoUrl` for app versions that
 /// only read the URL (see [LegacyStorageUrls]).
 Map<String, dynamic> capturedPhotoWriteData(
   CapturedPhotoModel model, {
   String? legacyUrl,
+  required bool timeTrusted,
   bool watermarkFailed = false,
 }) {
   final data = model.toFirestore();
   if (legacyUrl != null && legacyUrl.isNotEmpty) data['photoUrl'] = legacyUrl;
   data['deviceCapturedAt'] = data['capturedAt'];
   data['capturedAt'] = FieldValue.serverTimestamp();
+  data['timeTrusted'] = timeTrusted;
   if (watermarkFailed) data['watermarkFailed'] = true;
   return data;
 }

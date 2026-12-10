@@ -76,6 +76,43 @@ void main() {
     expect(t.body, contains('K7P2QX'));
   });
 
+  test(
+    'TAS-682: wrong phone / wrong national ID codes, words and buttons',
+    () async {
+      expect(
+        delegateMessageForAuthCode('delegate_wrong_phone'),
+        DelegateMessage.wrongPhone,
+      );
+      expect(
+        delegateMessageForAuthCode('delegate_wrong_national_id'),
+        DelegateMessage.wrongNationalId,
+      );
+      final ar = await AppLocalizations.delegate.load(const Locale('ar'));
+      final en = await AppLocalizations.delegate.load(const Locale('en'));
+      final phone = delegateMessageText(ar, DelegateMessage.wrongPhone);
+      expect(phone.body, contains('رقم الموبايل ده مش متسجل عليك'));
+      expect(phone.body, contains('كلّم المشرف'));
+      final nid = delegateMessageText(ar, DelegateMessage.wrongNationalId);
+      expect(nid.body, contains('رقم البطاقة اللي كتبته غلط'));
+      expect(nid.body, contains('كلّم المشرف'));
+      for (final m in const [
+        DelegateMessage.wrongPhone,
+        DelegateMessage.wrongNationalId,
+      ]) {
+        expect(delegateMessageText(ar, m).actions, [
+          DelegateMessageAction.contactSupervisor,
+          DelegateMessageAction.retry,
+        ]);
+        expect(delegateMessageText(en, m).body, isNot(contains('رقم')));
+      }
+      // The two are not the generic message.
+      expect(
+        phone.body,
+        isNot(delegateMessageText(ar, DelegateMessage.badCredentials).body),
+      );
+    },
+  );
+
   test('auth codes map to messages; unknown codes keep their text', () {
     expect(
       delegateMessageForAuthCode('invalid_credentials'),
