@@ -1033,7 +1033,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backToHome => 'الرجوع للرئيسية';
 
   @override
-  String get taskNotFound => 'المهمة دي مش موجودة أو اتمسحت.';
+  String get taskNotFound => 'المهمة دي مش موجودة أو مابقتش متاحة ليك.';
 
   @override
   String get prescribedActionLabel => 'الإجراء في اللائحة';
