@@ -38,13 +38,15 @@ export function isValidDelegateNationalId(id: string): boolean {
 }
 
 /**
- * TAS-818: separators people type or paste inside an ID: whitespace, the ASCII
+ * TAS-818: characters people type or paste inside an ID: whitespace, the ASCII
  * hyphen (as printed on the Emirates ID card, 784-YYYY-NNNNNNN-C), the Unicode
- * dashes U+2010..U+2015 and the minus sign U+2212. Login strips [\s-] too
- * (delegate_login_logic.ts normalizeNationalId), so the stored value is
- * digits only either way.
+ * dashes U+2010..U+2015, the minus sign U+2212, and invisible marks a copy from
+ * Arabic text carries (zero-width space U+200B, LRM/RLM U+200E/U+200F, bidi
+ * embeds and isolates U+202A..U+202E, U+2066..U+2069). The value is stored
+ * digits only. Login (delegate_login_logic.ts normalizeNationalId) strips only
+ * [\s-]; the app sends digits only, so the two agree on what the app sends.
  */
-const ID_SEPARATORS = /[\s\-\u2010-\u2015\u2212]+/g;
+const ID_SEPARATORS = /[\s\-\u2010-\u2015\u2212\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069]+/g;
 
 export function normalizeIdDigits(raw: string): string {
   return raw

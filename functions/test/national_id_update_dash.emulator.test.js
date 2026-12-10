@@ -86,4 +86,13 @@ test("national ID update accepts the dashed Emirates ID and stores digits only",
       }, sup),
       (e) => e.code === "invalid-argument",
     );
+
+    // 5. A stored ID with dashes counts as the same ID: no no-op request.
+    await seedDelegate("seed-fake-tas818-dlg-c", "784-1990-0081818-3");
+    await assert.rejects(
+      submitNationalIdUpdate.run({
+        companyUID: CO, delegateUid: "seed-fake-tas818-dlg-c", newNationalId: "784199000818183",
+      }, sup),
+      (e) => e.code === "failed-precondition",
+    );
   });

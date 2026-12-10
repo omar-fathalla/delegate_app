@@ -396,7 +396,7 @@ export const submitNationalIdUpdate = functions
       requestId: requestIdIn,
     });
     const currentId = valueOf(collected.targets[0].data as Record<string, unknown>, "nationalId");
-    if (currentId && currentId === newNationalId) {
+    if (currentId && normalizeIdDigits(currentId) === newNationalId) {
       throw new functions.https.HttpsError("failed-precondition", "الرقم القومي مطابق للقيمة الحالية.");
     }
 

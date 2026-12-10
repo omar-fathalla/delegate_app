@@ -21,13 +21,16 @@ test("normalizeIdDigits strips hyphens and Unicode dashes from an Emirates ID (T
   for (const dash of ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212"]) {
     assert.strictEqual(L.normalizeIdDigits(`784${dash}1990${dash}1234567${dash}1`), "784199012345671", dash);
   }
+  // Invisible marks from a copy out of Arabic text (Bidi.ltr isolates, LRM/RLM, ZWSP).
+  assert.strictEqual(L.normalizeIdDigits("\u2066784-1990-1234567-1\u2069"), "784199012345671");
+  assert.strictEqual(L.normalizeIdDigits("\u200E784\u200B1990\u200F1234567\u202A1\u202C"), "784199012345671");
   // Egyptian ID unchanged; other characters are not stripped (still rejected).
   assert.strictEqual(L.normalizeIdDigits("29001010100011"), "29001010100011");
   assert.strictEqual(L.normalizeIdDigits("784.1990.1234567.1"), "784.1990.1234567.1");
   assert.ok(!L.isValidDelegateNationalId(L.normalizeIdDigits("785-1990-1234567-1")));
 });
 
-test("phone normalization is unchanged by the TAS-818 dash stripping", () => {
+test("guard: phone normalization stays the same with the TAS-818 separators", () => {
   const expected = L.phoneQueryVariants("01012345678");
   assert.deepStrictEqual(L.phoneQueryVariants("010-1234-5678"), expected);
   assert.deepStrictEqual(L.phoneQueryVariants("010\u20131234\u20135678"), expected);
