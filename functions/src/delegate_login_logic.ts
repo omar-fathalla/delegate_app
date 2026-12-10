@@ -131,7 +131,16 @@ export function pickInactiveReason(candidates: DelegateCandidate[]): InactiveRea
 export type CandidateDecision =
   | { outcome: "ok"; primary: DelegateCandidate; ids: string[] }
   | { outcome: "not_found" }
-  | { outcome: "bad_credentials" }
+  /**
+   * TAS-682: the login phone belongs to a live, real profile, but no
+   * profile on that phone has the national ID that was typed.
+   */
+  | { outcome: "wrong_national_id" }
+  /**
+   * TAS-682: the national ID belongs to a live, active profile on another
+   * phone, and no profile on the login phone may sign in.
+   */
+  | { outcome: "wrong_phone" }
   | { outcome: "inactive"; idReview?: boolean; inactiveReason: InactiveReason }
   /** Only ghost docs matched: the profile no longer exists. */
   | { outcome: "profile_missing" }
@@ -430,15 +439,38 @@ export function selectPrimaryDelegate(candidates: DelegateCandidate[]): Delegate
   return ordered[0];
 }
 
+/**
+ * The sign-in decision (TAS-682 table, first row that applies wins):
+ * 1. no candidate: not_found.
+ * 2. no profile has both the national ID and the login phone, and the login
+ *    phone belongs to a live, real profile: wrong_national_id (the phone
+ *    wins, so another profile's national ID is not revealed).
+ * 3. the phone is only on deleted / ghost profiles, no national ID match:
+ *    not_found.
+ * 4. national ID only on ghosts: profile_missing.
+ * 5. national ID on a suspended profile: inactive (no reason when on
+ *    another phone).
+ * 6. national ID only on deleted profiles: deleted.
+ * 7. national ID on a live, active profile on another phone, and no profile
+ *    on the login phone may sign in: wrong_phone.
+ * 8. national ID only on pending / rejected profiles on another phone:
+ *    inactive, reason "other".
+ * 9. the rest (inactive on the login phone, ok) as before.
+ */
 export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDecision {
   if (candidates.length === 0) return { outcome: "not_found" };
-  const matched = candidates.filter((candidate) => candidate.nationalIdMatches);
-  if (matched.length === 0) {
-    if (candidates.some((candidate) => candidate.phoneMatchesLogin !== false)) {
-      return { outcome: "bad_credentials" };
-    }
-    return { outcome: "not_found" };
+  const onLoginPhone = (candidate: DelegateCandidate) => candidate.phoneMatchesLogin !== false;
+  const bothMatch = candidates.some(
+    (candidate) => candidate.nationalIdMatches && onLoginPhone(candidate),
+  );
+  if (!bothMatch && candidates.some((candidate) =>
+    onLoginPhone(candidate) &&
+    candidate.hasIdentity !== false &&
+    !isDeletedDelegateStatus(candidate.status))) {
+    return { outcome: "wrong_national_id" };
   }
+  const matched = candidates.filter((candidate) => candidate.nationalIdMatches);
+  if (matched.length === 0) return { outcome: "not_found" };
   // A ghost doc (device fields only, re-created by an old app after the
   // delegate was deleted) is never a sign-in profile.
   const real = matched.filter((candidate) => candidate.hasIdentity !== false);
@@ -456,6 +488,11 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
     (candidate) => candidate.phoneMatchesLogin !== false && !isLoginDenied(candidate.status),
   );
   if (allowed.length === 0) {
+    // TAS-682: the national ID is right but this phone is not the one an
+    // active profile is registered on (the user decision: say so).
+    if (live.some((candidate) => !onLoginPhone(candidate) && !isLoginDenied(candidate.status))) {
+      return { outcome: "wrong_phone" };
+    }
     // TAS-373: a supervisor replaced the ID card; the delegate waits for
     // the admin review (clear message instead of the generic refusal).
     const idReview = live.some((candidate) =>
@@ -648,6 +685,31 @@ export function clearedRateLimit(now: number): RateLimitState {
 
 export function rateLimitDocId(normalizedPhone: string): string {
   return crypto.createHash("sha256").update(normalizedPhone).digest("hex");
+}
+
+/**
+ * TAS-682: the second counter, on the national ID. Built from the
+ * normalized value, so Arabic digits or spaces count on the same doc. It
+ * only hides wrong_phone / wrong_national_id / not_found after 5 failures
+ * (rate_limited instead); it never blocks a login where both match, and it
+ * does not stop guessing the phone of a known national ID (a right guess
+ * still signs in). The real guard for that is the IP window until TAS-573.
+ */
+export function nationalIdRateLimitDocId(nationalId: string): string {
+  return rateLimitDocId("nid:" + normalizeNationalId(nationalId));
+}
+
+/**
+ * TAS-682: the error details for a credential failure. Never any profile
+ * or supervisor data: only the reason, and which field when known. The
+ * reason stays bad_credentials so older builds show the generic message.
+ */
+export function badCredentialsDetails(
+  outcome: "wrong_phone" | "wrong_national_id" | "not_found",
+): { reason: "bad_credentials"; field?: "phone" | "national_id" } {
+  if (outcome === "wrong_phone") return { reason: "bad_credentials", field: "phone" };
+  if (outcome === "wrong_national_id") return { reason: "bad_credentials", field: "national_id" };
+  return { reason: "bad_credentials" };
 }
 
 export type DeviceBindingAction =

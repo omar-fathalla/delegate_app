@@ -1,5 +1,7 @@
-// TAS-29: an unknown phone and a wrong national ID look the same, and the
-// login callable is limited per caller IP.
+// TAS-29: the login callable is limited per caller IP.
+// TAS-682 (user decision 2026-12-01) replaced the single TAS-29 answer: the
+// reply now says which field is wrong, but never with a not_found reason,
+// and every credential failure also counts on the national-ID lock.
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -9,7 +11,18 @@ const src = fs.readFileSync(path.join(__dirname, "../src/delegate_login.ts"), "u
 
 test("delegateLoginV2 never returns a not_found reason", () => {
   assert.doesNotMatch(src, /reason:\s*"not_found"/);
-  assert.match(src, /decision\.outcome === "not_found" \|\| decision\.outcome === "bad_credentials"/);
+  assert.match(src, /decision\.outcome === "not_found" \|\|\s*decision\.outcome === "wrong_national_id" \|\|\s*decision\.outcome === "wrong_phone"/);
+  assert.match(src, /badCredentialsDetails\(decision\.outcome\)/);
+});
+
+test("TAS-682: credential failures count on the phone and national-ID locks; success clears both", () => {
+  const failure = src.slice(src.indexOf('decision.outcome === "not_found" ||'), src.indexOf('decision.outcome === "profile_missing"'));
+  assert.match(failure, /writeFailure\(phoneKey\)/);
+  assert.match(failure, /writeFailure\(nidKey\)/);
+  // The national-ID lock only replaces a failed answer with rate_limited.
+  assert.match(failure, /if \(nidLock\.locked\)[\s\S]*reason: "rate_limited"/);
+  assert.ok(src.indexOf("readLock(nidKey)") < src.indexOf("findCandidates(validated.phone"));
+  assert.equal((src.match(/clearFailures\(nidKey\)/g) || []).length, (src.match(/clearFailures\(phoneKey\)/g) || []).length);
 });
 
 test("delegateLoginV2 checks the caller IP window before handling the login", () => {

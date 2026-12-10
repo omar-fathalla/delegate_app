@@ -3633,6 +3633,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check the mobile number your company registered and your 14-digit national ID. If you don\'t remember the number, your supervisor knows it';
 
   @override
+  String get delegateMsgWrongPhoneTitle => 'This mobile number is wrong';
+
+  @override
+  String get delegateMsgWrongPhoneBody =>
+      'This mobile number isn\'t registered to you. Call your supervisor to check your number.';
+
+  @override
+  String get delegateMsgWrongNationalIdTitle => 'The ID card number is wrong';
+
+  @override
+  String get delegateMsgWrongNationalIdBody =>
+      'The ID card number you entered is wrong. Call your supervisor to check it.';
+
+  @override
   String get delegateMsgTooManyAttemptsTitle => 'Wait a little';
 
   @override
