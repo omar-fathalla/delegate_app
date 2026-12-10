@@ -442,6 +442,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   List<Branch> _orgBranches = [];
   bool _isLoadingBranches = false;
   Position? _currentPosition;
+  /// Set in build from the bloc state (TAS-681).
+  bool _hasOpenShift = false;
   Branch? _matchedBranch;
   Branch? _nearestBranch;
   double? _distanceToNearest;
@@ -991,6 +993,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             );
             isCheckedIn = activeAttendance != null;
           }
+          // TAS-681: the status card hides «غيّر السلسلة» during a shift.
+          _hasOpenShift = isCheckedIn;
 
           // TAS-672: only a freshly loaded history, never the cached one
           // (it still shows the open shift right after check-out).
@@ -1636,8 +1640,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     ),
                     // TAS-681: outside every branch of the open chain, a
                     // delegate in several chains can pick another one.
+                    // Not while a check runs, not when location failed (the
+                    // help card shows then: «outside» is not known), and
+                    // never during a shift: switching then would leave the
+                    // shift open in this chain.
                     if (!isBusy &&
                         !_isInsideGeofence &&
+                        _locationFailure == null &&
+                        _lastLocationFailure == null &&
+                        !_hasOpenShift &&
                         _hasSeveralChains &&
                         widget.onSwitchChain != null) ...[
                       const SizedBox(height: TashilSpacing.xs),

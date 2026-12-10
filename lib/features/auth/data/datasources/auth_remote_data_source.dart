@@ -407,13 +407,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     return DelegateProfilesRead(
       delegates: models,
       fromServer: fromServer,
-      allowedIds: await _signInAllowedDelegateIds(),
+      // Nothing read: the merge keeps the saved list, no allow list needed
+      // (and no extra wait offline).
+      allowedIds: models.isEmpty ? null : await _signInAllowedDelegateIds(),
     );
   }
 
   /// TAS-681: the delegate ids the last sign-in allowed: the `delegateIds`
   /// claim, or `delegate_memberships/{delegateId}` when the claim was
-  /// dropped to fit the size limit (TAS-674). Null when neither is readable.
+  /// dropped to fit the size limit (TAS-674), else the primary id alone.
+  /// Null when nothing is known.
   Future<Set<String>?> _signInAllowedDelegateIds() async {
     try {
       final user = firebaseAuth.currentUser;
@@ -431,6 +434,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           .timeout(const Duration(seconds: 8));
       final stored = doc.data()?['delegateIds'];
       if (stored is List) return {...ids, ...stored.whereType<String>()};
+      // No list anywhere: the primary id is still known to be allowed.
+      return ids.isEmpty ? null : ids;
     } catch (error) {
       debugPrint('delegate allowed ids unavailable: $error');
     }

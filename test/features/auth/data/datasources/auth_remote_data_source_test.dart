@@ -756,10 +756,17 @@ void main() {
       expect(read.allowedIds, {'d1', 'd2', 'd3'});
     });
 
-    test('neither readable: allowed ids unknown (null), nothing invented', () async {
+    test('no list anywhere: only the primary id is allowed, nothing invented', () async {
       await seed('org1', 'd1');
       final read = await signedInAs({'role': 'delegate', 'delegateId': 'd1'})
           .refreshDelegateProfiles('01000000000');
+      expect(read.allowedIds, {'d1'});
+    });
+
+    test('nothing read: no allow list asked for', () async {
+      final read = await signedInAs({'role': 'delegate', 'delegateId': 'd1'})
+          .refreshDelegateProfiles('01000000000');
+      expect(read.delegates, isEmpty);
       expect(read.allowedIds, isNull);
     });
   });

@@ -939,7 +939,9 @@ void main() {
         );
 
     Future<void> pumpChains(WidgetTester tester,
-        {required List<Delegate> memberships, VoidCallback? onSwitchChain}) async {
+        {required List<Delegate> memberships,
+        VoidCallback? onSwitchChain,
+        FakeAttendanceTracking? tracking}) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -952,6 +954,7 @@ void main() {
             delegate: memberships.first,
             memberships: memberships,
             onSwitchChain: onSwitchChain,
+            tracking: tracking ?? FakeAttendanceTracking(),
           ),
         ),
       );
@@ -972,6 +975,25 @@ void main() {
       expect(find.text('غيّر السلسلة'), findsOneWidget);
       await tester.tap(button);
       expect(opened, 1);
+    });
+
+    testWidgets('open shift: no button (the shift would stay open)', (tester) async {
+      mockAttendanceRepository.mockPaginatedItems = [
+        Attendance(
+          id: 'open-1',
+          userId: 'd-orgB',
+          organizationId: 'orgB',
+          branchName: 'Fake Branch',
+          checkInTime: DateTime.now().subtract(const Duration(hours: 1)),
+        ),
+      ];
+      await pumpChains(
+        tester,
+        memberships: [inChain('orgB', 'جملة ماركت'), inChain('orgA', 'فتح الله ماركت')],
+        onSwitchChain: () {},
+        tracking: FakeAttendanceTracking(isTracking: true),
+      );
+      expect(find.byKey(const Key('attendance_switch_chain_button')), findsNothing);
     });
 
     testWidgets('one chain: no button', (tester) async {
