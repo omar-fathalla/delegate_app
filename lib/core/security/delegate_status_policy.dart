@@ -40,7 +40,11 @@ bool canClientLiftSuspendedDelegateStatus(UserRole? role) {
 /// `suspend` / `manual` seed an `admin_suspend` without a backfill note.
 /// Anything else (billing_cycle_reset, subscription_expired, an empty or
 /// unknown reason, which the server seeds as `backfill_unknown` / `backfill:*`)
-/// is not the chain admin's to lift from the app.
+/// is not the chain admin's to lift from the app. Known gap: once any
+/// authoritative hold write saves a `backfill_*` seed, `statusReason` reads
+/// `admin_suspend` and the button shows; the server still refuses with
+/// `seeded_hold_not_allowed` and the app shows its message. The delegate
+/// entity has no `holds` map to tell the two apart.
 const Set<String> chainAdminLiftableStatusReasons = {
   'admin_suspend',
   'suspend',

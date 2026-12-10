@@ -71,9 +71,16 @@ export const setDelegateHold = functions.region("us-central1").runWith(opts).htt
       // TAS-721: a billing_cycle_reset remove needs the free-chain list
       // (config/subscriptions.freeChainOrgUids only, no subscriptionExempt,
       // same as firestore.rules freeChainOrg). Read outside the hold
-      // transaction: the list rarely changes. A missing config = paid.
-      const freeChain = hold === HOLD_BILLING_CYCLE_RESET && op === "remove" && orgId !== "" ?
-        (await freeChainIds(admin.firestore())).has(orgId) : false;
+      // transaction: the list rarely changes. A missing config or a failed
+      // read = paid (refused with hold_not_allowed, not a generic error).
+      let freeChain = false;
+      if (hold === HOLD_BILLING_CYCLE_RESET && op === "remove" && orgId !== "") {
+        try {
+          freeChain = (await freeChainIds(admin.firestore())).has(orgId);
+        } catch (e) {
+          functions.logger.warn("setDelegateHold: freeChainOrgUids read failed", {message: String(e)});
+        }
+      }
       const decision = decideSetDelegateHold(
         caller, {orgId, companyId}, hold, op, note, {freeChain},
       );
