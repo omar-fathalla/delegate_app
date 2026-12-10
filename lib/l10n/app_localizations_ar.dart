@@ -3637,6 +3637,20 @@ class AppLocalizationsAr extends AppLocalizations {
       'اتأكد من رقم الموبايل اللي الشركة سجّلتك بيه، والرقم القومي (14 رقم). لو مش فاكر الرقم، المشرف يعرفه';
 
   @override
+  String get delegateMsgWrongPhoneTitle => 'رقم الموبايل غلط';
+
+  @override
+  String get delegateMsgWrongPhoneBody =>
+      'رقم الموبايل ده مش متسجل عليك. كلّم المشرف بتاعك يتأكد من رقمك.';
+
+  @override
+  String get delegateMsgWrongNationalIdTitle => 'رقم البطاقة غلط';
+
+  @override
+  String get delegateMsgWrongNationalIdBody =>
+      'رقم البطاقة اللي كتبته غلط. كلّم المشرف بتاعك يتأكد منه.';
+
+  @override
   String get delegateMsgTooManyAttemptsTitle => 'استنى شوية';
 
   @override
@@ -8359,11 +8373,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supDelHoldNotAllowed => 'لا يمكنك رفع هذا الإيقاف.';
 
   @override
+  String get supDelHoldSeededNotAllowed =>
+      'هذا الإيقاف قديم وسببه غير معروف، ويرفعه الدعم الفني أو مدير النظام فقط.';
+
+  @override
   String get supDelHoldMissingStillSuspended =>
       'هذا الإيقاف غير موجود. المندوب ما زال موقوفاً لسبب آخر.';
 
   @override
   String get supDelHoldMissing => 'هذا الإيقاف غير موجود على حساب المندوب.';
+
+  @override
+  String get supDelHoldNoPermission =>
+      'ليس لديك صلاحية إيقاف أو إعادة تفعيل هذا المندوب.';
+
+  @override
+  String get supDelHoldCallerInactive => 'حسابك غير نشط.';
+
+  @override
+  String get supDelHoldStatusNotActionable =>
+      'لا يمكن تغيير حالة هذا المندوب حالياً.';
+
+  @override
+  String get supDelHoldFailed => 'تعذر إتمام العملية. حاول مرة أخرى.';
 
   @override
   String get supDelSuspendedDone => 'تم إيقاف المندوب.';

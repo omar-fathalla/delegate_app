@@ -540,7 +540,7 @@ void main() {
       delegateUID: 'd',
       delegateName: 'D',
       shots: [
-        for (final f in files) PhotoShot(file: f, capturedAt: DateTime.utc(2026, 11, 29)),
+        for (final f in files) PhotoShot(file: f, capturedAt: DateTime.utc(2026, 11, 29), timeTrusted: true),
       ],
       comment: '',
       latitude: 0,
@@ -600,8 +600,14 @@ void main() {
           delegateUID: 'd',
           delegateName: 'D',
           shots: [
-            PhotoShot(file: File('a.jpg'), capturedAt: t1),
-            PhotoShot(file: File('b.jpg'), capturedAt: t2, watermarkFailed: true),
+            // TAS-556: one trusted capture time and one not.
+            PhotoShot(file: File('a.jpg'), capturedAt: t1, timeTrusted: true),
+            PhotoShot(
+              file: File('b.jpg'),
+              capturedAt: t2,
+              timeTrusted: false,
+              watermarkFailed: true,
+            ),
           ],
           comment: '',
           latitude: 0,
@@ -619,6 +625,7 @@ void main() {
       await done;
       expect(sent.map((p) => p.capturedAt), [t1, t2]);
       expect(sent.map((p) => p.watermarkFailed), [false, true]);
+      expect(sent.map((p) => p.timeTrusted), [true, false], reason: 'TAS-556');
       expect(queue.rows, isEmpty);
     });
 
@@ -631,6 +638,7 @@ void main() {
       expect(queue.rows.map((r) => r['capturedAtMs']),
           [t1.millisecondsSinceEpoch, t2.millisecondsSinceEpoch]);
       expect(queue.rows.map((r) => r['watermarkFailed']), [0, 1]);
+      expect(queue.rows.map((r) => r['timeTrusted']), [1, 0], reason: 'TAS-556');
       expect(queue.rows.every((r) => r['timestamp'] is int), isTrue,
           reason: 'queue time is still kept for ordering');
     });

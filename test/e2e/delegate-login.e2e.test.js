@@ -58,9 +58,9 @@ after(async () => {
   await Promise.all(admin.apps.map((a) => a && a.delete()));
 });
 
-async function callLogin(payload) {
+async function callLogin(payload, ip = "127.0.0.1") {
   try {
-    const result = await fnExports.delegateLoginV2.run(payload, {rawRequest: {headers: {"x-forwarded-for": "127.0.0.1"}}});
+    const result = await fnExports.delegateLoginV2.run(payload, {rawRequest: {headers: {"x-forwarded-for": ip}}});
     return {status: 200, body: {result}};
   } catch (e) {
     return {status: 400, body: {error: {
@@ -118,6 +118,52 @@ test("TAS-450: a pending delegate gets inactiveReason pending_review; wrong ID g
   const wrong = await callLogin({phone, nationalId: "29009999999999", deviceId: "e2e-device-450", deviceModel: "E2E"});
   assert.equal(wrong.body.error && wrong.body.error.reason, "bad_credentials");
   assert.equal(wrong.body.error.inactiveReason, undefined);
+  // TAS-682: the phone is registered, so the national ID is the wrong field.
+  assert.equal(wrong.body.error.details.field, "national_id");
+});
+
+test("TAS-682: wrong phone / wrong national ID say which field, with no profile data, and the national-ID lock", async () => {
+  const fs = admin.firestore();
+  const ip = "10.68.2.1"; // own IP window, so the file stays under the 40-call limit
+  const phone = "01068206820";
+  const nid = "29006826820682";
+  await fs.doc("organizations/o682/companies/c682").set({name: "C682"});
+  await fs.doc("organizations/o682/companies/c682/delegates/e2e-682").set({
+    phoneNumber: "+201068206820", // stored in another format: still the same phone
+    nationalityID: nid,
+    organizationUID: "o682",
+    companyUID: "c682",
+    status: "active",
+    fullName: "Fake 682",
+    supervisorName: "Fake Supervisor",
+    supervisorPhone: "01000006820",
+  });
+  const call = (p, n) => callLogin({phone: p, nationalId: n, deviceId: "e2e-device-682", deviceModel: "E2E"}, ip);
+
+  const wrongPhone = await call("01068200001", nid);
+  assert.equal(wrongPhone.body.error.status, "unauthenticated");
+  assert.deepEqual(wrongPhone.body.error.details, {reason: "bad_credentials", field: "phone"});
+
+  const wrongNid = await call(phone, "29006820000000");
+  assert.deepEqual(wrongNid.body.error.details, {reason: "bad_credentials", field: "national_id"});
+
+  const unknown = await call("01068200002", "29006820000001");
+  assert.deepEqual(unknown.body.error.details, {reason: "bad_credentials"});
+
+  // Changing the phone on every try still counts on the national ID: after
+  // 5 failures (1 above + 4 here) a failed try answers rate_limited.
+  for (let i = 3; i <= 6; i++) await call(`0106820000${i}`, nid);
+  const locked = await call("01068200009", nid);
+  assert.equal(locked.body.error.status, "resource-exhausted");
+  assert.equal(locked.body.error.reason, "rate_limited");
+  assert.ok(locked.body.error.details.retryAfterSeconds > 0);
+  assert.equal(locked.body.error.details.field, undefined);
+
+  // The lock never blocks a login where both match, and that login clears it.
+  const ok = await call(phone, nid);
+  assert.equal(ok.status, 200, JSON.stringify(ok.body).slice(0, 200));
+  const after = await call("01068200008", nid);
+  assert.deepEqual(after.body.error.details, {reason: "bad_credentials", field: "phone"});
 });
 
 test("TAS-457: a delegate on a new device gets the company supervisor's phone", async () => {
