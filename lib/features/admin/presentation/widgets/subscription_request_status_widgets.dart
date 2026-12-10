@@ -370,6 +370,7 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
     super.key,
     required this.request,
     required this.role,
+    this.viewerOrganizationUID = '',
     this.isWide = false,
     this.onApprove,
     this.onReject,
@@ -377,6 +378,11 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
 
   final DelegateSubscriptionRequest request;
   final UserRole role;
+
+  /// The signed-in staff's chain (users.organizationUID): a chain admin
+  /// decides a delete request only when this chain is in
+  /// [DelegateSubscriptionRequest.deleteApproverOrgUids].
+  final String viewerOrganizationUID;
   final bool isWide;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
@@ -384,12 +390,19 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
   bool get _isStaff =>
       role == UserRole.superAdmin || role == UserRole.technicalSupport;
 
-  /// TAS-666: the chain admin approves or rejects delete requests only (it
-  /// sees the ones of its chain's delegates; approveDelegateDeleteRequest
-  /// checks the chain again on the server).
+  /// TAS-666: the chain admin approves or rejects delete requests only, and
+  /// only when its chain is one of the request's deleteApproverOrgUids (the
+  /// base chain sees the request in its list but does not decide it). A
+  /// request the server trigger has not checked yet (no deleteCheck, e.g.
+  /// one sent before the trigger was deployed) keeps the buttons: then
+  /// approveDelegateDeleteRequest works the chains out from the copies.
   bool get _isDeleteReviewer =>
       role == UserRole.organizationAdmin &&
-      request.requestType == 'delete_delegate';
+      request.requestType == 'delete_delegate' &&
+      (!request.deleteChecked ||
+          (viewerOrganizationUID.trim().isNotEmpty &&
+              request.deleteApproverOrgUids
+                  .contains(viewerOrganizationUID.trim())));
 
   bool get _canDecide => _isStaff || _isDeleteReviewer;
 
@@ -654,12 +667,14 @@ class SubscriptionRequestPaymentCard extends StatelessWidget {
     super.key,
     required this.request,
     required this.role,
+    this.viewerOrganizationUID = '',
     this.onApprove,
     this.onReject,
   });
 
   final DelegateSubscriptionRequest request;
   final UserRole role;
+  final String viewerOrganizationUID;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
 
@@ -691,6 +706,7 @@ class SubscriptionRequestPaymentCard extends StatelessWidget {
               SubscriptionRequestPendingActions(
                 request: request,
                 role: role,
+                viewerOrganizationUID: viewerOrganizationUID,
                 onApprove: onApprove,
                 onReject: onReject,
               ),

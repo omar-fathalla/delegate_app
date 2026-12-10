@@ -296,18 +296,23 @@ void main() {
   });
 
   group('approve / reject buttons', () {
+    // The server wrote o1 as the reviewing chain (deleteApproverOrgUids).
     Future<void> pump(
       WidgetTester t,
       UserRole role, {
       String type = 'delete_delegate',
+      String viewerOrg = 'o1',
+      bool checked = true,
     }) => t.pumpWidget(
       _app(
         SubscriptionRequestPendingActions(
-          request: DelegateSubscriptionRequest.fromMap(
-            _deleteReq(type: type),
-            'r1',
-          ),
+          request: DelegateSubscriptionRequest.fromMap({
+            ..._deleteReq(type: type),
+            if (checked) 'deleteCheck': 'ok',
+            if (checked) 'deleteApproverOrgUids': ['o1'],
+          }, 'r1'),
           role: role,
+          viewerOrganizationUID: viewerOrg,
           onApprove: () {},
           onReject: () {},
         ),
@@ -318,6 +323,57 @@ void main() {
       await pump(t, UserRole.organizationAdmin);
       expect(find.text('اعتماد الحذف النهائي'), findsOneWidget);
       expect(find.text('رفض طلب الحذف'), findsOneWidget);
+    });
+
+    // Grok review: a chain admin outside deleteApproverOrgUids (e.g. the
+    // base chain, which sees the request in its list) gets no buttons; the
+    // server would refuse it with org_not_approver.
+    for (final org in ['base', '']) {
+      testWidgets('chain admin of "$org" (not a reviewing chain) only waits', (
+        t,
+      ) async {
+        await pump(t, UserRole.organizationAdmin, viewerOrg: org);
+        expect(find.text('اعتماد الحذف النهائي'), findsNothing);
+        expect(find.text('رفض طلب الحذف'), findsNothing);
+      });
+    }
+
+    // code-review: a request sent before the trigger was deployed has no
+    // deleteCheck; the chain admin keeps the buttons and the server decides.
+    testWidgets('chain admin keeps the buttons on a request not checked yet', (
+      t,
+    ) async {
+      await pump(
+        t,
+        UserRole.organizationAdmin,
+        viewerOrg: 'base',
+        checked: false,
+      );
+      expect(find.text('اعتماد الحذف النهائي'), findsOneWidget);
+      expect(find.text('رفض طلب الحذف'), findsOneWidget);
+    });
+
+    test('deleteApproverOrgUids is read from the request map', () {
+      final r = DelegateSubscriptionRequest.fromMap({
+        ..._deleteReq(),
+        'deleteApproverOrgUids': ['o1', 'o2'],
+        'deleteCheck': 'ok',
+      }, 'r1');
+      expect(r.deleteApproverOrgUids, ['o1', 'o2']);
+      expect(r.deleteChecked, isTrue);
+      expect(
+        r
+            .copyWith(status: SubscriptionRequestStatus.approved)
+            .deleteApproverOrgUids,
+        ['o1', 'o2'],
+      );
+      expect(
+        DelegateSubscriptionRequest.fromMap(
+          _deleteReq(),
+          'r2',
+        ).deleteApproverOrgUids,
+        isEmpty,
+      );
     });
 
     testWidgets('chain admin only waits on any other request', (t) async {

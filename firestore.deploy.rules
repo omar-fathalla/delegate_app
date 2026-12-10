@@ -389,7 +389,8 @@ r in superAdminRoleList()
 || (c != '' && (c == c1 || c == c2) && r in companyAdminRoles()));
 let techSignup = r in techRoleList() && stCh
 && delegateStatusLower(st0) == 'pending' && delegateStatusLower(st1) == 'active';
-return (stCh && st1 == 'pending' && !approver) ? false
+return (stCh && st1 == 'pending'
+&& (!approver || request.resource.data.get('statusReason', '') == 'create')) ? false
 : (privGlobalStaffDocsServer ? false
 : (techSignup ? false
 : ((approver ? true : delegateDocsOk(changedKeys(), ''))
@@ -729,14 +730,11 @@ return companyAdminHrRoles();
 }
 function staffDelegateAccountFieldsOk(r, approver) {
 let ch = changedKeys();
-let stCh = ch.hasAny(['status']);
-let actCh = ch.hasAny(['isActive']);
-let globalStaff = r in superAdminRoleList() || r in techRoleList();
-let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
-return idClientLock
-&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh))
-|| (!actCh && orgAdminStatusFlipOk(r)))
-&& (!stCh || !(r in techRoleList()) || techStatusMoveOk(
+return !ch.hasAny(['nationalId', 'nationalityID'])
+&& (r in superAdminRoleList() || r in techRoleList()
+|| !ch.hasAny(['status', 'isActive', 'statusReason'])
+|| orgAdminStatusFlipOk(r))
+&& (!ch.hasAny(['status']) || !(r in techRoleList()) || techStatusMoveOk(
 delegateStatusLower(resource.data.get('status', '')),
 delegateStatusLower(request.resource.data.get('status', ''))));
 }
@@ -880,7 +878,8 @@ return r in staffRoleListGlobal()
 || (org is string && org != '' && org == orgId && r in staffRoleListOrg()
 && (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId))
 || (co == compId && r in companyAdminHrRoles()
-&& resource.data.get('status', '') == 'pending');
+&& resource.data.get('status', '') == 'pending'
+&& resource.data.get('statusReason', '') == 'create');
 }
 function nestedDelegateStaffReadOk(orgId, compId) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;

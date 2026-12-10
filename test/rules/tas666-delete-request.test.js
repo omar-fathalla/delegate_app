@@ -89,19 +89,64 @@ describe("the supervisor asks, it does not delete", () => {
     test(`DENY ${w} deletes the nested delegate directly`, () =>
       assertFails(deleteDoc(doc(as(w), `organizations/${O1}/companies/${CO}/delegates/d1`))));
   }
-  // Cancelling its own registration (web admin, delegate-request.service.ts):
-  // a copy still 'pending' was never a working delegate.
-  test("ALLOW supervisor deletes a copy still pending (cancelled registration)", async () => {
-    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(),
-      `organizations/${O1}/companies/${CO}/delegates/p1`),
-    {uid: "p1", organizationUID: O1, companyUID: CO, status: "pending", fake: true}));
-    await assertSucceeds(deleteDoc(doc(as("sup"), `organizations/${O1}/companies/${CO}/delegates/p1`)));
+  // Cancelling its own web registration (delegate-request.service.ts
+  // cancelRequest$ on a create request): the web create writes
+  // status 'pending' + statusReason 'create', and such a copy was never active.
+  const NEST = (id) => `organizations/${O1}/companies/${CO}/delegates/${id}`;
+  const seedCopy = (id, data, path = NEST(id)) => env.withSecurityRulesDisabled((c) =>
+    setDoc(doc(c.firestore(), path), {uid: id, organizationUID: O1, companyUID: CO, fake: true, ...data}));
+  for (const w of ["sup", "ca", "hr"]) {
+    test(`ALLOW ${w} deletes a web registration still pending (cancelled create)`, async () => {
+      await seedCopy(`p1-${w}`, {status: "pending", statusReason: "create"});
+      await assertSucceeds(deleteDoc(doc(as(w), NEST(`p1-${w}`))));
+    });
+    // Grok review: the supervisor's ID re-upload (supervisorReuploadDelegateDocument)
+    // moves an ACTIVE copy to pending with this reason; it is still a working
+    // delegate, so it goes through the delete request.
+    test(`DENY ${w} deletes a copy moved active -> pending by an ID re-upload`, async () => {
+      await seedCopy(`r1-${w}`, {status: "pending", statusReason: "supervisor_id_reupload"});
+      await assertFails(deleteDoc(doc(as(w), NEST(`r1-${w}`))));
+    });
+    // A pending copy with no reason (e.g. the Paymob placeholder, or an older
+    // copy) is not a web registration: no direct delete.
+    test(`DENY ${w} deletes a pending copy without statusReason 'create'`, async () => {
+      await seedCopy(`n1-${w}`, {status: "pending"});
+      await assertFails(deleteDoc(doc(as(w), NEST(`n1-${w}`))));
+    });
+    // The lock that keeps the exception honest: company staff cannot write
+    // statusReason back to 'create' on a re-upload copy, then delete it.
+    test(`DENY ${w} rewrites statusReason to 'create' on a re-upload copy`, async () => {
+      await seedCopy(`w1-${w}`, {status: "pending", statusReason: "supervisor_id_reupload"});
+      await assertFails(updateDoc(doc(as(w), NEST(`w1-${w}`)), {statusReason: "create"}));
+    });
+  }
+  test("DENY supervisor deletes an active copy whose statusReason is still 'create'", async () => {
+    await seedCopy("a1", {status: "active", statusReason: "create"});
+    await assertFails(deleteDoc(doc(as("sup"), NEST("a1"))));
   });
-  test("DENY supervisor deletes a pending copy in another company", async () => {
-    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(),
-      `organizations/${O3}/companies/${CO2}/delegates/p2`),
-    {uid: "p2", organizationUID: O3, companyUID: CO2, status: "pending", fake: true}));
-    await assertFails(deleteDoc(doc(as("sup"), `organizations/${O3}/companies/${CO2}/delegates/p2`)));
+  // code-review: approval keeps statusReason 'create' on the active copy, so
+  // no client may move a copy back to pending with that reason (it would
+  // reopen the delete exception). Another reason is fine.
+  test("DENY super admin moves an active 'create' copy to pending keeping 'create'", async () => {
+    await seedCopy("a2", {status: "active", statusReason: "create"});
+    await assertFails(updateDoc(doc(as("sa"), NEST("a2")), {status: "pending"}));
+  });
+  test("ALLOW super admin moves an active copy to pending with another reason", async () => {
+    await seedCopy("a3", {status: "active", statusReason: "create"});
+    await assertSucceeds(updateDoc(doc(as("sa"), NEST("a3")), {status: "pending", statusReason: "staff_review"}));
+  });
+  test("ALLOW super admin still deletes a re-upload copy", async () => {
+    await seedCopy("r2", {status: "pending", statusReason: "supervisor_id_reupload"});
+    await assertSucceeds(deleteDoc(doc(as("sa"), NEST("r2"))));
+  });
+  test("ALLOW super admin still writes statusReason", async () => {
+    await seedCopy("r3", {status: "pending", statusReason: "supervisor_id_reupload"});
+    await assertSucceeds(updateDoc(doc(as("sa"), NEST("r3")), {statusReason: "create"}));
+  });
+  test("DENY supervisor deletes a pending web registration in another company", async () => {
+    const path = `organizations/${O3}/companies/${CO2}/delegates/p2`;
+    await seedCopy("p2", {organizationUID: O3, companyUID: CO2, status: "pending", statusReason: "create"}, path);
+    await assertFails(deleteDoc(doc(as("sup"), path)));
   });
   for (const w of ["sup", "ca"]) {
     test(`DENY ${w} deletes the delegate's users doc`, () => assertFails(deleteDoc(doc(as(w), "users/d1"))));

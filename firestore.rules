@@ -677,7 +677,11 @@ service cloud.firestore {
       // Supervisor active→pending doc replace is server-only (callable).
       // SA / tech doc replace and pending review are server-only (privileged callable).
       // TAS-108: ternaries so only the branch that applies is evaluated.
-      return (stCh && st1 == 'pending' && !approver) ? false
+      // TAS-666: no client moves a copy to 'pending' with statusReason
+      // 'create' (that pair is the web-registration delete exception in
+      // nestedDelegateDeleteOk; approval keeps 'create' on the active copy).
+      return (stCh && st1 == 'pending'
+          && (!approver || request.resource.data.get('statusReason', '') == 'create')) ? false
         : (privGlobalStaffDocsServer ? false
           : (techSignup ? false
             : ((approver ? true : delegateDocsOk(changedKeys(), ''))
@@ -1215,16 +1219,18 @@ service cloud.firestore {
     // suspension lift only super-admin / technical_support.
     function staffDelegateAccountFieldsOk(r, approver) {
       let ch = changedKeys();
-      let stCh = ch.hasAny(['status']);
-      let actCh = ch.hasAny(['isActive']);
-      let globalStaff = r in superAdminRoleList() || r in techRoleList();
       // Explicit deny (TA-32): nationalId changes on delegate docs only via
       // the Admin SDK (approveDelegateDocuments, callables).
-      let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
-      return idClientLock
-        && ((!stCh && !actCh) || (globalStaff && (stCh || actCh))
-          || (!actCh && orgAdminStatusFlipOk(r)))
-        && (!stCh || !(r in techRoleList()) || techStatusMoveOk(
+      // TAS-666: statusReason moves with status. Company staff never write
+      // it, so 'create' (the delete exception of a never-activated copy in
+      // nestedDelegateDeleteOk) cannot be put back on a re-upload copy.
+      // Global staff (super admin, technical support) write anything here.
+      return !ch.hasAny(['nationalId', 'nationalityID'])
+        && (r in superAdminRoleList() || r in techRoleList()
+          || !ch.hasAny(['status', 'isActive', 'statusReason'])
+          // orgAdminStatusFlipOk is hasOnly-gated: no isActive there.
+          || orgAdminStatusFlipOk(r))
+        && (!ch.hasAny(['status']) || !(r in techRoleList()) || techStatusMoveOk(
           delegateStatusLower(resource.data.get('status', '')),
           delegateStatusLower(request.resource.data.get('status', ''))));
     }
@@ -1511,15 +1517,21 @@ service cloud.firestore {
             // TAS-666: company roles (company admin, supervisor, HR) no longer
             // delete a delegate: they send a delete_delegate request, approved
             // by the super admin / tech support / the chain admin (callable).
-            // They still cancel their own registration: a copy that is still
-            // 'pending' (never activated; they cannot change status).
+            // They still cancel their own web registration: a copy still
+            // 'pending' with statusReason 'create' (the web create writes
+            // both). Company staff change neither field
+            // (staffDelegateAccountFieldsOk), and the server's active ->
+            // pending move (supervisor ID re-upload) writes statusReason
+            // 'supervisor_id_reupload', so a copy that was ever active
+            // cannot be deleted this way (Grok review, TAS-666).
             return r in staffRoleListGlobal()
               // TAS-484: company-bound marketing deletes in its own company only.
               || (org is string && org != '' && org == orgId && r in staffRoleListOrg()
                 && (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId))
               // compId is a path segment, never '': co == compId is enough.
               || (co == compId && r in companyAdminHrRoles()
-                && resource.data.get('status', '') == 'pending');
+                && resource.data.get('status', '') == 'pending'
+                && resource.data.get('statusReason', '') == 'create');
           }
 
           // TAS-484 (user decision 2026-11-29): staff reads of a nested

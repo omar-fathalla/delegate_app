@@ -64,9 +64,10 @@ function fail(reason: string): never {
 }
 
 /**
- * The delegate's copies in one company: a path lookup in every chain (finds
- * older copies with no uid field) plus the collection-group query by uid
- * (copies outside the nested path), kept to the company.
+ * The delegate's copies in one company: a path lookup in every chain and the
+ * top-level delegates/{uid} (both find older copies with no uid field) plus
+ * the collection-group query by uid (copies outside the nested path), kept to
+ * the company.
  */
 export async function findCompanyDelegateCopies(
   db: Db,
@@ -82,6 +83,8 @@ export async function findCompanyDelegateCopies(
     const snaps = await db.getAll(...refs.slice(i, i + 300));
     for (const s of snaps) if (s.exists) found.set(s.ref.path, s.ref);
   }
+  const top = await db.doc(`delegates/${uid}`).get();
+  if (top.exists && copyInCompany(top.ref.path, top.data() || {}, companyUid)) found.set(top.ref.path, top.ref);
   try {
     const byUid = await db.collectionGroup("delegates").where("uid", "==", uid).get();
     for (const d of byUid.docs) {
@@ -169,17 +172,61 @@ async function companyFromChain(db: Db, org: string, uid: string): Promise<strin
 }
 
 /**
- * True when the delegate still has a copy outside the deleted targets (another
- * company): then users/{uid} and the tracking doc stay. A failed query keeps
- * them too.
+ * The companies the delegate is known in: users/{uid} (companyUID /
+ * companyId / companyIds) and the auth claims written at login (companyId /
+ * companyIds). Used to find older copies that have no uid field.
  */
-async function hasOtherCopies(db: Db, uid: string, targets: string[]): Promise<boolean> {
+async function knownDelegateCompanies(db: Db, uid: string): Promise<string[]> {
+  const out = new Set<string>();
+  const add = (v: unknown) => {
+    for (const x of Array.isArray(v) ? v : [v]) {
+      const s = typeof x === "string" ? x.trim() : "";
+      if (s && !s.includes("/")) out.add(s);
+    }
+  };
+  const u = (await db.collection("users").doc(uid).get()).data() || {};
+  add(u.companyUID); add(u.companyId); add(u.companyIds);
+  try {
+    const claims = (await admin.auth().getUser(uid)).customClaims || {};
+    add(claims.companyId); add(claims.companyIds);
+  } catch (e) {
+    // No auth user (or no access): the users doc is enough.
+  }
+  return [...out];
+}
+
+/**
+ * True when the delegate still has a copy outside the deleted targets (another
+ * company): then users/{uid} and the tracking doc stay. Two lookups, like
+ * findCompanyDelegateCopies: the collection-group query by uid, and a path
+ * lookup (every chain x every company the delegate is known in, plus the
+ * top-level delegates/{uid}) for older copies with no uid field. A failed
+ * lookup keeps them too.
+ */
+export async function hasOtherCopies(db: Db, uid: string, targets: string[]): Promise<boolean> {
   const gone = new Set(targets);
   try {
     const byUid = await db.collectionGroup("delegates").where("uid", "==", uid).get();
-    return byUid.docs.some((d) => !gone.has(d.ref.path));
+    if (byUid.docs.some((d) => !gone.has(d.ref.path))) return true;
   } catch (e) {
     console.warn("hasOtherCopies: uid query failed", String((e as Error)?.message ?? e));
+    return true;
+  }
+  try {
+    const companies = await knownDelegateCompanies(db, uid);
+    const orgs = companies.length ? (await db.collection("organizations").select().get()).docs : [];
+    const refs = [db.doc(`delegates/${uid}`)];
+    for (const o of orgs) {
+      for (const c of companies) refs.push(db.doc(`organizations/${o.id}/companies/${c}/delegates/${uid}`));
+    }
+    const left = refs.filter((r) => !gone.has(r.path));
+    for (let i = 0; i < left.length; i += 300) {
+      const snaps = await db.getAll(...left.slice(i, i + 300));
+      if (snaps.some((s) => s.exists)) return true;
+    }
+    return false;
+  } catch (e) {
+    console.warn("hasOtherCopies: path lookup failed", String((e as Error)?.message ?? e));
     return true;
   }
 }

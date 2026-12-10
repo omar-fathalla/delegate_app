@@ -181,6 +181,45 @@ test("delete requests: approver chains, decision, cleanup and resume", {skip: !l
     assert.equal(alerts.size, 1);
   });
 
+  // Grok review: an older copy in another company with no uid field is not
+  // found by the uid query; the path lookup over the companies the delegate
+  // is known in (users/{uid}) finds it, so users and tracking stay.
+  await t.test("an old copy with no uid in another company keeps users and tracking", async () => {
+    await seedCopy(O1, CO, "d8");
+    await seedCopy(O3, CO2, "d8", {});
+    await db.doc("users/d8").set({role: "delegate", companyUID: CO2, fake: true});
+    await db.doc("delegate_tracking/d8").set({uid: "d8", fake: true});
+    await request("r8", {existingDelegateUid: "d8"});
+    const res = await call("sa", {requestId: "r8", approve: true});
+    assert.equal(res.approved, true);
+    assert.equal(await exists(`organizations/${O1}/companies/${CO}/delegates/d8`), false);
+    assert.equal(await exists(`organizations/${O3}/companies/${CO2}/delegates/d8`), true, "other company untouched");
+    assert.equal(await exists("users/d8"), true, "still works for CO2");
+    assert.equal(await exists("delegate_tracking/d8"), true);
+  });
+
+  await t.test("an old top-level delegates/{uid} copy with no uid keeps users", async () => {
+    await seedCopy(O1, CO, "d9");
+    await db.doc("delegates/d9").set({organizationUID: O3, companyUID: CO2, status: "active", fake: true});
+    await db.doc("users/d9").set({role: "delegate", companyUID: CO, fake: true});
+    await request("r9", {existingDelegateUid: "d9"});
+    await call("sa", {requestId: "r9", approve: true});
+    assert.equal(await exists(`organizations/${O1}/companies/${CO}/delegates/d9`), false);
+    assert.equal(await exists("users/d9"), true);
+  });
+
+  // code-review: a legacy top-level copy of the SAME company with no uid is a
+  // target, so it is deleted and does not keep users/{uid} alive.
+  await t.test("an old top-level copy of the request's company is deleted with the rest", async () => {
+    await seedCopy(O1, CO, "d10");
+    await db.doc("delegates/d10").set({organizationUID: O1, companyUID: CO, status: "active", fake: true});
+    await db.doc("users/d10").set({role: "delegate", companyUID: CO, fake: true});
+    await request("r10", {existingDelegateUid: "d10"});
+    await call("sa", {requestId: "r10", approve: true});
+    assert.equal(await exists("delegates/d10"), false);
+    assert.equal(await exists("users/d10"), false, "no copy left anywhere: users goes");
+  });
+
   await t.test("reject: status, reason, supervisor alert; the delegate stays", async () => {
     await seedCopy(O1, CO, "d4");
     await request("r4", {existingDelegateUid: "d4"});
