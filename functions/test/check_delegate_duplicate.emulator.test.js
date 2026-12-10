@@ -22,6 +22,7 @@ const NID_B = "29001010100022";
 const NID_X = "29001010100033";
 const NID_FREE = "29001010100099";
 const NID_OLD = "29001010100044"; // inactive delegate in the sister company
+const NID_UAE = "784199000081801"; // TAS-818: Emirates ID stored digits only
 
 test("company staff learn a chain duplicate without reading it; scope and rate limit hold",
   {skip: !live}, async () => {
@@ -39,6 +40,7 @@ test("company staff learn a chain duplicate without reading it; scope and rate l
     await del(ORG, CO_B, "d-b", {nationalityID: NID_B, companyName: "Fake B", fullName: "مندوب ب"});
     await del(ORG, CO_B, "d-old", {nationalityID: NID_OLD, companyName: "Fake B", status: "inactive"});
     await del(ORG2, CO_X, "d-x", {nationalityID: NID_X, companyName: "Fake X", fullName: "مندوب س"});
+    await del(ORG, CO_B, "d-uae", {nationalityID: NID_UAE, companyName: "Fake B", fullName: "مندوب إماراتي"});
 
     const staff = {
       hrA: {role: "hr", co: CO_A},
@@ -92,6 +94,15 @@ test("company staff learn a chain duplicate without reading it; scope and rate l
       true);
     // Arabic-Indic digits are normalized.
     assert.equal((await call({nationalId: "٢٩٠٠١٠١٠١٠٠٠٢٢", companyUID: CO_A}, "hrA")).duplicate, true);
+
+    // TAS-818: the Emirates ID as printed on the card (with dashes) matches
+    // the stored digits-only copy, before it was rejected as nationalId-format.
+    assert.deepEqual(await call({nationalId: "784-1990-0008180-1", companyUID: CO_A}, "hrA"),
+      {duplicate: true, reason: "another_company", companyName: "Fake B"});
+    assert.deepEqual(await call({nationalId: "784\u20131990\u20130008180\u20131", companyUID: CO_A}, "hrA"),
+      {duplicate: true, reason: "another_company", companyName: "Fake B"});
+    assert.deepEqual(await call({nationalId: "784-1990-0008180-9", companyUID: CO_A}, "hrA"),
+      {duplicate: false});
 
     // No delegate fields leak: the payload keys are fixed.
     const r = await call({nationalId: NID_B, companyUID: CO_A}, "adminA");

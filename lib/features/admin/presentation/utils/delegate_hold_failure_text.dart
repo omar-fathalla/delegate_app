@@ -22,6 +22,9 @@ String delegateHoldFailureText(AppLocalizations l10n, String reason) {
       return l10n.supDelHoldMissing;
     case 'hold_not_allowed':
       return l10n.supDelHoldNotAllowed;
+    case 'seeded_hold_not_allowed':
+      // TAS-721: a legacy suspension with an unknown reason.
+      return l10n.supDelHoldSeededNotAllowed;
     default:
       return l10n.supDelHoldFailed;
   }

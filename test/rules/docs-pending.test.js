@@ -112,8 +112,24 @@ describe("docs-pending rules", () => {
       allow("full-map save with documents unchanged", {...BASE, updatedAt: "t"});
       allow("national ID back re-upload as pending",
         withDocs([PHOTO, {...NID, secondaryURL: "b1", documentStatus: "pending"}, RCPT], {nationalIdBackUrl: "b1"}));
+      // TAS-543: the direct ID write is still allowed (the trigger reviews it),
+      // but the delegate can never move its own status with it.
+      deny("national ID re-upload that also sets status pending (TAS-543)",
+        withDocs([PHOTO, {...NID, documentURL: "f1", documentStatus: "pending"}, RCPT],
+          {nationalIdFrontUrl: "f1", status: "pending", statusReason: "supervisor_id_reupload"}));
+      deny("status only (TAS-543)", {status: "suspended", updatedAt: "t"});
     });
   }
+
+  describe("TAS-543: doc_reupload_open lock is server-only", () => {
+    for (const who of ["d1", "sa", "ts", "ca", "sup"]) {
+      test(`DENY ${who} reads or writes the lock`, async () => {
+        const db = who === "d1" ? del() : as(who, {role: USERS[who].role});
+        await assertFails(getDoc(doc(db, "doc_reupload_open/d1")));
+        await assertFails(setDoc(doc(db, "doc_reupload_open/d1"), {requestId: "x"}));
+      });
+    }
+  });
 
   describe("expression budget (worst case)", () => {
     const keys = ["personalPhoto", "nationalityId", "authorizationLetter", "insuranceLetter",
