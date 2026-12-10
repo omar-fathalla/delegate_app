@@ -1,37 +1,30 @@
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:delegate_app/features/admin/domain/entities/delegate_hold_access.dart';
 
-/// Arabic copy for a `setDelegateHold` failure reason.
-String delegateHoldFailureMessage(String reason) {
-  switch (reason) {
-    case 'caller_not_allowed':
-    case 'caller_not_staff':
-    case 'permission-denied':
-      return 'ليس لديك صلاحية إيقاف أو إعادة تفعيل هذا المندوب.';
-    case 'out_of_scope':
-      return 'هذا المندوب خارج نطاق صلاحيتك.';
-    case 'caller_inactive':
-      return 'حسابك غير نشط.';
-    case 'status_not_actionable':
-      return 'لا يمكن تغيير حالة هذا المندوب حالياً.';
-    case 'hold_not_present':
-      return 'هذا الإيقاف غير موجود على حساب المندوب.';
-    case 'hold_not_allowed':
-      return delegateHoldNotAllowedMessage;
-    case 'seeded_hold_not_allowed':
-      // TAS-721: a legacy suspension with an unknown reason.
-      return 'هذا الإيقاف قديم وسببه غير معروف، ويرفعه الدعم الفني أو مدير النظام فقط.';
-    default:
-      return 'تعذر إتمام العملية. حاول مرة أخرى.';
-  }
-}
-
+/// A rejected `setDelegateHold` call. [reason] is a stable code: the server's
+/// `details.reason`, else the SDK error code, else [delegateHoldUnknownReason].
+/// The screen turns it into the person's language (TAS-826); there is no
+/// display text here.
 class DelegateHoldException implements Exception {
-  DelegateHoldException(this.message);
-  final String message;
+  DelegateHoldException(this.reason);
+  final String reason;
 
   @override
-  String toString() => message;
+  String toString() => 'DelegateHoldException($reason)';
+}
+
+/// Reason used when the failure carries no code at all.
+const String delegateHoldUnknownReason = 'unknown';
+
+/// The stable reason code of a callable failure. Never the SDK's own message,
+/// which is free text (e.g. a network error), not a code.
+String delegateHoldReasonOf(FirebaseFunctionsException e) {
+  final details = e.details;
+  if (details is Map) {
+    final reason = details['reason']?.toString().trim() ?? '';
+    if (reason.isNotEmpty) return reason;
+  }
+  final code = e.code.trim();
+  return code.isEmpty ? delegateHoldUnknownReason : code;
 }
 
 /// Client for the named callable `setDelegateHold` (us-central1).
@@ -63,20 +56,9 @@ class DelegateHoldRemote {
       if (raw is Map) return Map<String, dynamic>.from(raw);
       return const {};
     } on FirebaseFunctionsException catch (e) {
-      throw DelegateHoldException(_messageFor(e));
+      throw DelegateHoldException(delegateHoldReasonOf(e));
     } catch (_) {
-      throw DelegateHoldException('تعذر إتمام العملية. حاول مرة أخرى.');
+      throw DelegateHoldException(delegateHoldUnknownReason);
     }
-  }
-
-  String _messageFor(FirebaseFunctionsException e) {
-    final reason = () {
-      final details = e.details;
-      if (details is Map && details['reason'] != null) {
-        return details['reason'].toString();
-      }
-      return e.message ?? e.code;
-    }();
-    return delegateHoldFailureMessage(reason);
   }
 }

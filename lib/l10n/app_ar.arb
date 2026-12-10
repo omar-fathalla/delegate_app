@@ -3799,8 +3799,13 @@
   "supDelConfirmReactivate": "تأكيد إعادة تفعيل",
   "supDelOutOfScope": "هذا المندوب خارج نطاق صلاحيتك.",
   "supDelHoldNotAllowed": "لا يمكنك رفع هذا الإيقاف.",
+  "supDelHoldSeededNotAllowed": "هذا الإيقاف قديم وسببه غير معروف، ويرفعه الدعم الفني أو مدير النظام فقط.",
   "supDelHoldMissingStillSuspended": "هذا الإيقاف غير موجود. المندوب ما زال موقوفاً لسبب آخر.",
   "supDelHoldMissing": "هذا الإيقاف غير موجود على حساب المندوب.",
+  "supDelHoldNoPermission": "ليس لديك صلاحية إيقاف أو إعادة تفعيل هذا المندوب.",
+  "supDelHoldCallerInactive": "حسابك غير نشط.",
+  "supDelHoldStatusNotActionable": "لا يمكن تغيير حالة هذا المندوب حالياً.",
+  "supDelHoldFailed": "تعذر إتمام العملية. حاول مرة أخرى.",
   "supDelSuspendedDone": "تم إيقاف المندوب.",
   "supDelAdminHoldLiftedStillSuspended": "تم رفع إيقاف الإدارة. المندوب ما زال موقوفاً لسبب آخر.",
   "supDelReactivatedDone": "تم إعادة تفعيل المندوب.",
@@ -4945,5 +4950,74 @@
   "@photoReqSent": {
     "description": "TAS-758 photo permission request"
   },
-  "approverChainAdministration": "إدارة السلسلة"
+  "approverChainAdministration": "إدارة السلسلة",
+  "branchReportAction": "الفرع مكانه غلط؟",
+  "@branchReportAction": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSheetTitle": "الفرع مكانه غلط؟",
+  "@branchReportSheetTitle": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSheetIntro": "اختار الفرع اللي إنت واقف فيه دلوقتي. المشرف هيراجع البلاغ، ومكان الفرع مش هيتغير غير بعد ما يتراجع.",
+  "@branchReportSheetIntro": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNearest": "الأقرب ليك",
+  "@branchReportNearest": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNoteLabel": "ملاحظة (اختياري)",
+  "@branchReportNoteLabel": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNoteHint": "مثلاً: أنا واقف قدام باب الفرع",
+  "@branchReportNoteHint": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSend": "ابعت البلاغ",
+  "@branchReportSend": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportChooseBranch": "اختار الفرع الأول",
+  "@branchReportChooseBranch": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSent": "البلاغ اتبعت للمشرف",
+  "@branchReportSent": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportMockedWarning": "موقعك جاي من برنامج تغيير مكان، والمشرف هيشوف ده.",
+  "@branchReportMockedWarning": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportDistance": "على بُعد {distance} حسب السيستم",
+  "@branchReportDistance": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "distance": {}
+    }
+  },
+  "branchReportKm": "{km} كم",
+  "@branchReportKm": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "km": {}
+    }
+  },
+  "branchReportMeters": "{meters} متر",
+  "@branchReportMeters": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "meters": {}
+    }
+  },
+  "branchReportAlreadyOpen": "عندك بلاغ مفتوح عن الفرع ده. استنى رد المشرف.",
+  "@branchReportAlreadyOpen": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportFailed": "البلاغ ماتبعتش. اتأكد من النت وجرّب تاني.",
+  "@branchReportFailed": {
+    "description": "TAS-769 branch location report sheet"
+  }
 }

@@ -8359,11 +8359,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supDelHoldNotAllowed => 'لا يمكنك رفع هذا الإيقاف.';
 
   @override
+  String get supDelHoldSeededNotAllowed =>
+      'هذا الإيقاف قديم وسببه غير معروف، ويرفعه الدعم الفني أو مدير النظام فقط.';
+
+  @override
   String get supDelHoldMissingStillSuspended =>
       'هذا الإيقاف غير موجود. المندوب ما زال موقوفاً لسبب آخر.';
 
   @override
   String get supDelHoldMissing => 'هذا الإيقاف غير موجود على حساب المندوب.';
+
+  @override
+  String get supDelHoldNoPermission =>
+      'ليس لديك صلاحية إيقاف أو إعادة تفعيل هذا المندوب.';
+
+  @override
+  String get supDelHoldCallerInactive => 'حسابك غير نشط.';
+
+  @override
+  String get supDelHoldStatusNotActionable =>
+      'لا يمكن تغيير حالة هذا المندوب حالياً.';
+
+  @override
+  String get supDelHoldFailed => 'تعذر إتمام العملية. حاول مرة أخرى.';
 
   @override
   String get supDelSuspendedDone => 'تم إيقاف المندوب.';
@@ -9289,4 +9307,58 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get approverChainAdministration => 'إدارة السلسلة';
+
+  @override
+  String get branchReportAction => 'الفرع مكانه غلط؟';
+
+  @override
+  String get branchReportSheetTitle => 'الفرع مكانه غلط؟';
+
+  @override
+  String get branchReportSheetIntro =>
+      'اختار الفرع اللي إنت واقف فيه دلوقتي. المشرف هيراجع البلاغ، ومكان الفرع مش هيتغير غير بعد ما يتراجع.';
+
+  @override
+  String get branchReportNearest => 'الأقرب ليك';
+
+  @override
+  String get branchReportNoteLabel => 'ملاحظة (اختياري)';
+
+  @override
+  String get branchReportNoteHint => 'مثلاً: أنا واقف قدام باب الفرع';
+
+  @override
+  String get branchReportSend => 'ابعت البلاغ';
+
+  @override
+  String get branchReportChooseBranch => 'اختار الفرع الأول';
+
+  @override
+  String get branchReportSent => 'البلاغ اتبعت للمشرف';
+
+  @override
+  String get branchReportMockedWarning =>
+      'موقعك جاي من برنامج تغيير مكان، والمشرف هيشوف ده.';
+
+  @override
+  String branchReportDistance(Object distance) {
+    return 'على بُعد $distance حسب السيستم';
+  }
+
+  @override
+  String branchReportKm(Object km) {
+    return '$km كم';
+  }
+
+  @override
+  String branchReportMeters(Object meters) {
+    return '$meters متر';
+  }
+
+  @override
+  String get branchReportAlreadyOpen =>
+      'عندك بلاغ مفتوح عن الفرع ده. استنى رد المشرف.';
+
+  @override
+  String get branchReportFailed => 'البلاغ ماتبعتش. اتأكد من النت وجرّب تاني.';
 }

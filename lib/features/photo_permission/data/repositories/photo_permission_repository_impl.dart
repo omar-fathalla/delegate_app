@@ -189,6 +189,7 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     required double latitude,
     required double longitude,
     required DateTime capturedAt,
+    required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
   }) async {
@@ -208,6 +209,7 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
         latitude: latitude,
         longitude: longitude,
         capturedAt: capturedAt,
+        timeTrusted: timeTrusted,
         watermarkFailed: watermarkFailed,
         photoId: photoId,
       );

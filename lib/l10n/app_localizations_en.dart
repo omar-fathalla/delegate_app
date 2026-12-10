@@ -8390,12 +8390,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supDelHoldNotAllowed => 'You can\'t lift this suspension.';
 
   @override
+  String get supDelHoldSeededNotAllowed =>
+      'This is an old suspension with an unknown reason. Only technical support or the system admin can lift it.';
+
+  @override
   String get supDelHoldMissingStillSuspended =>
       'This suspension doesn\'t exist. The delegate is still suspended for another reason.';
 
   @override
   String get supDelHoldMissing =>
       'This suspension doesn\'t exist on the delegate\'s account.';
+
+  @override
+  String get supDelHoldNoPermission =>
+      'You don\'t have permission to suspend or reactivate this delegate.';
+
+  @override
+  String get supDelHoldCallerInactive => 'Your account is inactive.';
+
+  @override
+  String get supDelHoldStatusNotActionable =>
+      'This delegate\'s status can\'t be changed right now.';
+
+  @override
+  String get supDelHoldFailed => 'Couldn\'t complete the action. Try again.';
 
   @override
   String get supDelSuspendedDone => 'Delegate suspended.';
@@ -9324,4 +9342,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get approverChainAdministration => 'Chain administration';
+
+  @override
+  String get branchReportAction => 'Wrong branch location?';
+
+  @override
+  String get branchReportSheetTitle => 'Wrong branch location?';
+
+  @override
+  String get branchReportSheetIntro =>
+      'Choose the branch you\'re standing in now. Your supervisor will review the report, and the branch location won\'t change until it\'s reviewed.';
+
+  @override
+  String get branchReportNearest => 'Nearest to you';
+
+  @override
+  String get branchReportNoteLabel => 'Note (optional)';
+
+  @override
+  String get branchReportNoteHint =>
+      'e.g. I\'m standing at the branch entrance';
+
+  @override
+  String get branchReportSend => 'Send report';
+
+  @override
+  String get branchReportChooseBranch => 'Choose the branch first';
+
+  @override
+  String get branchReportSent => 'Report sent to your supervisor';
+
+  @override
+  String get branchReportMockedWarning =>
+      'Your location comes from a location-changing app, and your supervisor will see that.';
+
+  @override
+  String branchReportDistance(Object distance) {
+    return '$distance away, per the system';
+  }
+
+  @override
+  String branchReportKm(Object km) {
+    return '$km km';
+  }
+
+  @override
+  String branchReportMeters(Object meters) {
+    return '$meters m';
+  }
+
+  @override
+  String get branchReportAlreadyOpen =>
+      'You already have an open report for this branch. Wait for your supervisor\'s reply.';
+
+  @override
+  String get branchReportFailed =>
+      'The report wasn\'t sent. Check your internet connection and try again.';
 }
