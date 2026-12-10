@@ -14279,6 +14279,30 @@ abstract class AppLocalizations {
   /// **'This suspension doesn\'t exist on the delegate\'s account.'**
   String get supDelHoldMissing;
 
+  /// TAS-826 setDelegateHold rejected: caller not allowed
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to suspend or reactivate this delegate.'**
+  String get supDelHoldNoPermission;
+
+  /// TAS-826 setDelegateHold rejected: caller_inactive
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is inactive.'**
+  String get supDelHoldCallerInactive;
+
+  /// TAS-826 setDelegateHold rejected: status_not_actionable
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate\'s status can\'t be changed right now.'**
+  String get supDelHoldStatusNotActionable;
+
+  /// TAS-826 setDelegateHold failed for any other reason
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t complete the action. Try again.'**
+  String get supDelHoldFailed;
+
   /// TAS-754 supervisor Delegates tab
   ///
   /// In en, this message translates to:
