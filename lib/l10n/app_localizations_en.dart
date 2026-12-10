@@ -8404,6 +8404,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supDelHoldNotAllowed => 'You can\'t lift this suspension.';
 
   @override
+  String get supDelHoldSeededNotAllowed =>
+      'This is an old suspension with an unknown reason. Only technical support or the system admin can lift it.';
+
+  @override
   String get supDelHoldMissingStillSuspended =>
       'This suspension doesn\'t exist. The delegate is still suspended for another reason.';
 

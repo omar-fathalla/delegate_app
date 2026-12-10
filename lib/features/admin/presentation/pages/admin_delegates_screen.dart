@@ -976,6 +976,7 @@ class _CompactDelegateTile extends StatelessWidget {
     canSetHold: _canSetHold,
     delegateSuspended: _isVisiblySuspended,
     viewerRole: adminDelegate?.role,
+    statusReason: delegate.statusReason,
   );
 
   bool get _isVisiblySuspended => delegate.status == DelegateStatus.suspended;

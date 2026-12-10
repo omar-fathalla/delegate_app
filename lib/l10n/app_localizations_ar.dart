@@ -8373,6 +8373,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supDelHoldNotAllowed => 'لا يمكنك رفع هذا الإيقاف.';
 
   @override
+  String get supDelHoldSeededNotAllowed =>
+      'هذا الإيقاف قديم وسببه غير معروف، ويرفعه الدعم الفني أو مدير النظام فقط.';
+
+  @override
   String get supDelHoldMissingStillSuspended =>
       'هذا الإيقاف غير موجود. المندوب ما زال موقوفاً لسبب آخر.';
 

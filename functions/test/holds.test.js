@@ -177,7 +177,8 @@ test("decideSetDelegateHold: super / org / company scope and fail-closed company
   const supAlias = {uid: "v2", role: "company_supervisor", organizationUID: "o1", companyUID: "c1"};
   assert.equal(H.decideSetDelegateHold(supAlias, target, "admin_suspend", "add").ok, true);
   assert.equal(H.decideSetDelegateHold(supAlias, target, "admin_suspend", "remove").reason, "hold_not_allowed");
-  assert.equal(H.decideSetDelegateHold(org, target, "admin_suspend", "remove").reason, "hold_not_allowed");
+  // TAS-721: the chain admin lifts admin_suspend in their own chain.
+  assert.equal(H.decideSetDelegateHold(org, target, "admin_suspend", "remove").ok, true);
   assert.equal(H.decideSetDelegateHold(co, target, "admin_suspend", "remove").reason, "hold_not_allowed");
   const tech = {uid: "t", role: "technical-support"};
   assert.equal(H.decideSetDelegateHold(tech, target, "admin_suspend", "add").ok, true);
@@ -186,6 +187,130 @@ test("decideSetDelegateHold: super / org / company scope and fail-closed company
   assert.equal(H.decideSetDelegateHold(tech, target, "subscription_expired", "remove", "override").reason, "hold_not_allowed");
   assert.equal(H.decideSetDelegateHold(null, target, "admin_suspend", "add").reason, "caller_not_staff");
   assert.equal(H.decideSetDelegateHold({uid: "s", role: "admin", isActive: false, organizationUID: "o1", companyUID: "c1"}, target, "admin_suspend", "add").reason, "caller_inactive");
+});
+
+test("TAS-721: chain admin removes admin_suspend only in own chain; company roles still cannot", () => {
+  const target = {orgId: "o1", companyId: "c1"};
+  for (const role of ["organization-admin", "organization_admin", "org_admin"]) {
+    const org = {uid: "oa", role, organizationUID: "o1"};
+    assert.equal(H.decideSetDelegateHold(org, target, "admin_suspend", "remove").ok, true, role);
+    assert.equal(H.decideSetDelegateHold(org, {orgId: "o2", companyId: "c1"}, "admin_suspend", "remove").reason,
+      "out_of_scope", role);
+  }
+  const noOrg = {uid: "oa", role: "organization-admin", organizationUID: ""};
+  assert.equal(H.decideSetDelegateHold(noOrg, target, "admin_suspend", "remove").reason, "out_of_scope");
+  for (const role of ["admin", "supervisor", "company_supervisor", "company-admin"]) {
+    const co = {uid: "ca", role, organizationUID: "o1", companyUID: "c1"};
+    assert.equal(H.decideSetDelegateHold(co, target, "admin_suspend", "remove").reason, "hold_not_allowed", role);
+  }
+  const org = {uid: "oa", role: "organization-admin", organizationUID: "o1"};
+  assert.equal(H.decideSetDelegateHold(org, target, "subscription_expired", "remove", "x", {freeChain: true}).reason,
+    "hold_not_allowed");
+});
+
+test("TAS-721: billing_cycle_reset remove by chain admin / tech support only in a free chain", () => {
+  const target = {orgId: "o1", companyId: "c1"};
+  const org = {uid: "oa", role: "organization-admin", organizationUID: "o1"};
+  const tech = {uid: "t", role: "technical-support"};
+  const sup = {uid: "s", role: "super-admin"};
+  const co = {uid: "ca", role: "admin", organizationUID: "o1", companyUID: "c1"};
+  for (const caller of [org, tech]) {
+    assert.equal(H.decideSetDelegateHold(caller, target, "billing_cycle_reset", "remove", "", {freeChain: true}).ok,
+      true, caller.role);
+    assert.equal(H.decideSetDelegateHold(caller, target, "billing_cycle_reset", "remove", "", {freeChain: false}).reason,
+      "hold_not_allowed", caller.role);
+    // No config / no context = paid chain (fail closed).
+    assert.equal(H.decideSetDelegateHold(caller, target, "billing_cycle_reset", "remove").reason,
+      "hold_not_allowed", caller.role);
+    // add is unchanged.
+    assert.equal(H.decideSetDelegateHold(caller, target, "billing_cycle_reset", "add").ok, true, caller.role);
+  }
+  assert.equal(H.decideSetDelegateHold(sup, target, "billing_cycle_reset", "remove", "", {freeChain: true}).ok, true);
+  assert.equal(H.decideSetDelegateHold(sup, target, "billing_cycle_reset", "remove", "", {freeChain: false}).ok, true);
+  assert.equal(H.decideSetDelegateHold(sup, target, "billing_cycle_reset", "remove").ok, true);
+  assert.equal(H.decideSetDelegateHold(co, target, "billing_cycle_reset", "remove", "", {freeChain: true}).reason,
+    "hold_not_allowed");
+});
+
+test("TAS-721: isUnknownSeedAdminSuspend reads the entry, not statusReason", () => {
+  assert.equal(H.isUnknownSeedAdminSuspend(undefined), false);
+  assert.equal(H.isUnknownSeedAdminSuspend({source: "backfill", note: "backfill_unknown"}), true);
+  assert.equal(H.isUnknownSeedAdminSuspend({source: "backfill", note: "backfill:foo"}), true);
+  assert.equal(H.isUnknownSeedAdminSuspend({source: "backfill"}), false);
+  assert.equal(H.isUnknownSeedAdminSuspend({source: "setDelegateHold", note: "backfill_unknown"}), false);
+  assert.equal(H.isUnknownSeedAdminSuspend({source: "setDelegateHold", by: "u1"}), false);
+});
+
+test("TAS-721: planHoldChange refuses a chain admin lifting a seeded unknown-reason suspension", () => {
+  for (const statusReason of ["activate", "create", "", "foo", undefined]) {
+    const data = {status: "suspended", statusReason, statusVersion: 1};
+    const restricted = H.planHoldChange({
+      data, op: "remove", hold: H.HOLD_ADMIN_SUSPEND, actor: "oa", mode: "authoritative", at,
+      restrictSeededAdminSuspendRemove: true,
+    });
+    assert.equal(restricted.ok, false, String(statusReason));
+    assert.equal(restricted.reason, "seeded_hold_not_allowed", String(statusReason));
+    // Super-admin / support (no restriction) still lift it.
+    const open = H.planHoldChange({
+      data, op: "remove", hold: H.HOLD_ADMIN_SUSPEND, actor: "s", mode: "authoritative", at,
+    });
+    assert.equal(open.ok, true, String(statusReason));
+    assert.equal(open.derivedStatus, "active", String(statusReason));
+  }
+  // Same answer after the seed was saved (statusReason is now admin_suspend).
+  const saved = {
+    status: "suspended", statusReason: "admin_suspend", statusVersion: 2,
+    holds: {admin_suspend: {at, by: "legacy", source: "backfill", note: "backfill:foo"}},
+  };
+  const afterSeed = H.planHoldChange({
+    data: saved, op: "remove", hold: H.HOLD_ADMIN_SUSPEND, actor: "oa", mode: "authoritative", at,
+    restrictSeededAdminSuspendRemove: true,
+  });
+  assert.equal(afterSeed.reason, "seeded_hold_not_allowed");
+});
+
+test("TAS-721: chain admin lifts a real admin_suspend (legacy suspend / manual, or set by staff)", () => {
+  for (const statusReason of ["suspend", "admin_suspend", "manual"]) {
+    const plan = H.planHoldChange({
+      data: {status: "suspended", statusReason, statusVersion: 1},
+      op: "remove", hold: H.HOLD_ADMIN_SUSPEND, actor: "oa", mode: "authoritative", at,
+      restrictSeededAdminSuspendRemove: true,
+    });
+    assert.equal(plan.ok, true, statusReason);
+    assert.equal(plan.derivedStatus, "active", statusReason);
+    assert.equal(plan.nextStatusReason, null, statusReason);
+  }
+  // Put by super-admin through the callable.
+  const bySuper = H.planHoldChange({
+    data: {status: "suspended", statusVersion: 3, holds: {admin_suspend: {at, by: "super", source: "setDelegateHold"}}},
+    op: "remove", hold: H.HOLD_ADMIN_SUSPEND, actor: "oa", mode: "authoritative", at,
+    restrictSeededAdminSuspendRemove: true,
+  });
+  assert.equal(bySuper.ok, true);
+  assert.equal(bySuper.derivedStatus, "active");
+  // admin_suspend + billing_cycle_reset: still suspended after the remove.
+  const both = H.planHoldChange({
+    data: {
+      status: "suspended", statusVersion: 3,
+      holds: {admin_suspend: {at, by: "super", source: "setDelegateHold"}, billing_cycle_reset: {at, by: "job"}},
+    },
+    op: "remove", hold: H.HOLD_ADMIN_SUSPEND, actor: "oa", mode: "authoritative", at,
+    restrictSeededAdminSuspendRemove: true,
+  });
+  assert.equal(both.ok, true);
+  assert.equal(both.derivedStatus, "suspended");
+  assert.equal(both.nextStatusReason, H.HOLD_BILLING_CYCLE_RESET);
+  assert.ok(both.nextHolds.billing_cycle_reset);
+  assert.equal(both.nextHolds.admin_suspend, undefined);
+});
+
+test("TAS-721: isOrgAdminRole matches the chain admin aliases only", () => {
+  for (const r of ["organization-admin", "organization_admin", "organizationAdmin", "org_admin"]) {
+    assert.equal(H.isOrgAdminRole(r), true, r);
+  }
+  for (const r of ["super-admin", "technical-support", "admin", "supervisor", "hr", "", null]) {
+    assert.equal(H.isOrgAdminRole(r), false, String(r));
+  }
 });
 
 test("inferHoldsFromStatusReason maps web and mobile reasons", () => {

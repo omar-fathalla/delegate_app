@@ -14291,6 +14291,12 @@ abstract class AppLocalizations {
   /// **'You can\'t lift this suspension.'**
   String get supDelHoldNotAllowed;
 
+  /// TAS-721 setDelegateHold rejected: legacy admin_suspend with an unknown reason
+  ///
+  /// In en, this message translates to:
+  /// **'This is an old suspension with an unknown reason. Only technical support or the system admin can lift it.'**
+  String get supDelHoldSeededNotAllowed;
+
   /// TAS-754 supervisor Delegates tab
   ///
   /// In en, this message translates to:

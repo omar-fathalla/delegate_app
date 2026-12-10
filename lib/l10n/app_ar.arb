@@ -3803,6 +3803,7 @@
   "supDelConfirmReactivate": "تأكيد إعادة تفعيل",
   "supDelOutOfScope": "هذا المندوب خارج نطاق صلاحيتك.",
   "supDelHoldNotAllowed": "لا يمكنك رفع هذا الإيقاف.",
+  "supDelHoldSeededNotAllowed": "هذا الإيقاف قديم وسببه غير معروف، ويرفعه الدعم الفني أو مدير النظام فقط.",
   "supDelHoldMissingStillSuspended": "هذا الإيقاف غير موجود. المندوب ما زال موقوفاً لسبب آخر.",
   "supDelHoldMissing": "هذا الإيقاف غير موجود على حساب المندوب.",
   "supDelHoldNoPermission": "ليس لديك صلاحية إيقاف أو إعادة تفعيل هذا المندوب.",

@@ -7026,6 +7026,10 @@
   "@supDelHoldNotAllowed": {
     "description": "TAS-754 supervisor Delegates tab"
   },
+  "supDelHoldSeededNotAllowed": "This is an old suspension with an unknown reason. Only technical support or the system admin can lift it.",
+  "@supDelHoldSeededNotAllowed": {
+    "description": "TAS-721 setDelegateHold rejected: legacy admin_suspend with an unknown reason"
+  },
   "supDelHoldMissingStillSuspended": "This suspension doesn't exist. The delegate is still suspended for another reason.",
   "@supDelHoldMissingStillSuspended": {
     "description": "TAS-754 supervisor Delegates tab"
