@@ -1263,6 +1263,7 @@ void main() {
               capturedAt: any(named: 'capturedAt'),
               watermarkFailed: any(named: 'watermarkFailed'),
               photoId: any(named: 'photoId'),
+              timeTrusted: any(named: 'timeTrusted'),
             )).thenAnswer((inv) async {
           final id = inv.namedArguments[#photoId] as String;
           sent.add(id);

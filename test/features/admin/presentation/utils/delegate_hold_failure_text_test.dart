@@ -20,6 +20,9 @@ const _arabicBefore = <String, String>{
   'status_not_actionable': 'لا يمكن تغيير حالة هذا المندوب حالياً.',
   'hold_not_present': 'هذا الإيقاف غير موجود على حساب المندوب.',
   'hold_not_allowed': 'لا يمكنك رفع هذا الإيقاف.',
+  // TAS-721 (merged with TAS-826): the text PR #907 added for this reason.
+  'seeded_hold_not_allowed':
+      'هذا الإيقاف قديم وسببه غير معروف، ويرفعه الدعم الفني أو مدير النظام فقط.',
   // Reasons with no text of their own, plus the SDK codes and the catch-all.
   'sign_in_required': 'تعذر إتمام العملية. حاول مرة أخرى.',
   'invalid_target': 'تعذر إتمام العملية. حاول مرة أخرى.',

@@ -6378,6 +6378,30 @@ abstract class AppLocalizations {
   /// **'Check the mobile number your company registered and your 14-digit national ID. If you don\'t remember the number, your supervisor knows it'**
   String get delegateMsgBadCredentialsBody;
 
+  /// No description provided for @delegateMsgWrongPhoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This mobile number is wrong'**
+  String get delegateMsgWrongPhoneTitle;
+
+  /// No description provided for @delegateMsgWrongPhoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This mobile number isn\'t registered to you. Call your supervisor to check your number.'**
+  String get delegateMsgWrongPhoneBody;
+
+  /// No description provided for @delegateMsgWrongNationalIdTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The ID card number is wrong'**
+  String get delegateMsgWrongNationalIdTitle;
+
+  /// No description provided for @delegateMsgWrongNationalIdBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The ID card number you entered is wrong. Call your supervisor to check it.'**
+  String get delegateMsgWrongNationalIdBody;
+
   /// No description provided for @delegateMsgTooManyAttemptsTitle.
   ///
   /// In en, this message translates to:
@@ -14266,6 +14290,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can\'t lift this suspension.'**
   String get supDelHoldNotAllowed;
+
+  /// TAS-721 setDelegateHold rejected: legacy admin_suspend with an unknown reason
+  ///
+  /// In en, this message translates to:
+  /// **'This is an old suspension with an unknown reason. Only technical support or the system admin can lift it.'**
+  String get supDelHoldSeededNotAllowed;
 
   /// TAS-754 supervisor Delegates tab
   ///
