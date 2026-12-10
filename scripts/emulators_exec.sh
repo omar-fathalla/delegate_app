@@ -14,7 +14,9 @@ source "$ROOT/scripts/emulator_ports.env.sh"
 # TAS-617: one EXIT trap for everything (a second `trap ... EXIT` would replace
 # it): drop the generated config, clear our leftover emulators once firebase
 # ran, and only then release the slot lease, since a JVM can keep the ports a
-# moment after firebase exits (TAS-111). INT/TERM go through it too.
+# moment after firebase exits (TAS-111). Ctrl-C goes through it too. No TERM
+# trap: bash would hold it until firebase ends; a killed run's lease has a
+# dead pid and the next pick reaps it.
 CFG=""
 FIREBASE_RAN=0
 _cleanup() {
@@ -26,7 +28,6 @@ _cleanup() {
 }
 trap _cleanup EXIT
 trap 'exit 130' INT
-trap 'exit 143' TERM
 
 if [[ "${EMULATOR_PORTS_EXPLICIT}" -eq 0 && "${EMULATOR_PORT_SLOT:-auto}" != "off" ]]; then
   if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then

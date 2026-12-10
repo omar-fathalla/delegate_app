@@ -34,8 +34,22 @@ _ci_lease_dir_init() {
     mkdir -p "$pool_dir" 2>/dev/null || return 1
   fi
   # Shared between fathalla, delegate-ci and tashil-ci: world-writable + sticky.
-  chmod 1777 "$CI_LEASE_ROOT" "$pool_dir" 2>/dev/null || true
-  [[ -w "$pool_dir" ]]
+  chmod 1777 "$CI_LEASE_ROOT" 2>/dev/null || true
+  # TAS-617: emulator-local is shared by local sessions (fathalla) and CI
+  # tests on the Mac (delegate-ci). Not sticky, so either user can reap the
+  # other's dead lease (the reap renames it, and a sticky pool refuses that
+  # for another user's folder: the slot would stay taken for good).
+  case "$1" in
+    emulator-local) chmod 0777 "$pool_dir" 2>/dev/null || true ;;
+    *) chmod 1777 "$pool_dir" 2>/dev/null || true ;;
+  esac
+  [[ -w "$pool_dir" ]] || return 1
+  # Folders a reaper left half way (killed between its mv and rm).
+  local s
+  for s in "$pool_dir"/*.stale.*; do
+    [[ -d "$s" ]] && _ci_lease_reap_if_stale "$s" >/dev/null 2>&1
+  done
+  return 0
 }
 
 _ci_lease_alive() {
@@ -74,7 +88,9 @@ _ci_lease_reap_if_stale() {
   # whole (busy) instead of losing its owner file. Then check the moved owner
   # is still the dead one we read: if someone re-took the lease in between,
   # give it back (mkdir is the atomic step; never mv a folder onto a path,
-  # BSD mv would nest it).
+  # BSD mv would nest it). Accepted gap: if a third session takes the free
+  # path before the give-back, the re-taker loses its lease; that needs a
+  # dead lease plus three sessions on one slot in the same instant.
   local moved="$d.stale.$$" mpid=""
   mv "$d" "$moved" 2>/dev/null || return 1
   read -r mpid _ 2>/dev/null <"$moved/owner" || true
@@ -95,7 +111,9 @@ _ci_lease_take() {
   local pool="$1" n="$2" label="$3" pid="${CI_LEASE_PID:-$$}"
   local d="$CI_LEASE_ROOT/$pool/$n"
   if mkdir "$d" 2>/dev/null || { _ci_lease_reap_if_stale "$d" && mkdir "$d" 2>/dev/null; }; then
-    printf '%s %s %s %s\n' "$pid" "$(id -un)" "$(date +%s)" "$label" >"$d/owner"
+    # The folder can be reaped away before the owner is written: then the
+    # lease is not ours.
+    printf '%s %s %s %s\n' "$pid" "$(id -un)" "$(date +%s)" "$label" 2>/dev/null >"$d/owner" || return 1
     chmod 0777 "$d" 2>/dev/null || true
     return 0
   fi

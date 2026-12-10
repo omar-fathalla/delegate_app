@@ -114,7 +114,13 @@ rm -rf "$POOL/8"
 mkdir "$POOL/3.stale.1"; printf '%s %s %s %s\n' 999999 test "$(date +%s)" x >"$POOL/3.stale.1/owner"
 [[ "$(ci_lease_status emulator-local)" != *stale* ]] || fail "ci_lease_status lists a stale folder"
 rm -rf "$POOL/3.stale.1"
-echo "ok: reap race gives the lease back; status skips stale folders"
+# A half-reaped folder older than a minute is swept on the next lease.
+mkdir "$POOL/4.stale.1"; set_mtime_ago "$POOL/4.stale.1" 120
+ci_lease_try emulator-local 9 sweep || fail "lease 9 not taken"
+[[ ! -e "$POOL/4.stale.1" ]] || fail "old stale folder not swept"
+ci_lease_release emulator-local 9
+[[ "$(stat -c %a "$POOL" 2>/dev/null || stat -f %Lp "$POOL")" == 777 ]] || fail "emulator-local pool is sticky (another user's dead lease could never be reaped)"
+echo "ok: reap race gives the lease back; status and the next lease handle stale folders; pool not sticky"
 
 # 8. two emulators_exec.sh runs at the same moment get different slots, both
 #    pass, and leave no lease and no config behind.
@@ -166,8 +172,9 @@ while read -r c; do [[ ! -e "$c" ]] || fail "config $c left after Ctrl-C"; done 
 echo "ok: Ctrl-C releases the lease and removes the config"
 
 # 11. a lease folder that cannot be written: a warning, and the run goes on
-#     with the first free slot (no lease), as before TAS-617.
-mkdir -p "$SCRATCH/ro"; chmod 555 "$SCRATCH/ro"
+#     with the first free slot (no lease), as before TAS-617. A plain file
+#     where the root should be, so it holds for root too (containers).
+: >"$SCRATCH/ro"
 out="$(fresh CI_LEASE_ROOT="$SCRATCH/ro/leases" bash -c "source '$ROOT/scripts/emulator_ports.env.sh'; emulator_pick_local_slot && echo \"picked \$EMULATOR_PORT_SLOT_USED lease='\$EMULATOR_PORT_LEASE'\"" 2>&1)" \
   || fail "pick failed on a read-only lease folder: $out"
 [[ "$out" == *"cannot write"* && "$out" == *"picked 30000:"* && "$out" == *"lease=''"* ]] || fail "unexpected read-only output: $out"
