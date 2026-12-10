@@ -135,6 +135,7 @@ void main() {
         latitude: any(named: 'latitude'),
         longitude: any(named: 'longitude'),
         capturedAt: any(named: 'capturedAt'),
+        timeTrusted: any(named: 'timeTrusted'),
         watermarkFailed: any(named: 'watermarkFailed'),
         photoId: any(named: 'photoId'),
       )).thenAnswer((_) async => _FakePhoto());
@@ -168,6 +169,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         ));
@@ -190,6 +192,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
@@ -211,6 +214,7 @@ void main() {
   group('capture time and watermark flag (TAS-537)', () {
     DateTime? sentAt;
     bool? sentFlag;
+    bool? sentTrusted;
     void captureUpload() => when(() => remote.uploadPhoto(
           organizationUID: any(named: 'organizationUID'),
           companyUID: any(named: 'companyUID'),
@@ -226,11 +230,13 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) async {
           sentAt = inv.namedArguments[#capturedAt] as DateTime;
           sentFlag = inv.namedArguments[#watermarkFailed] as bool;
+          sentTrusted = inv.namedArguments[#timeTrusted] as bool;
           return _FakePhoto();
         });
 
@@ -259,6 +265,49 @@ void main() {
           .syncPendingPhotos();
       expect(sentAt?.millisecondsSinceEpoch, 1764450000000);
       expect(sentFlag, isFalse);
+      expect(sentTrusted, isFalse, reason: 'TAS-556: queue time is not trusted');
+    });
+
+    // TAS-556: the flag goes from the row to the upload; a row from before
+    // v7 (no column / null) or one using the queue time is not trusted.
+    test('row timeTrusted 1 / 0 passes on as true / false', () async {
+      final shot = DateTime.utc(2026, 12, 10, 9).millisecondsSinceEpoch;
+      for (final v in [1, 0]) {
+        sentTrusted = null;
+        queue.rows.add({
+          ...row(1, 'del-1'),
+          'capturedAtMs': shot,
+          'timeTrusted': v,
+        });
+        captureUpload();
+        await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+                selfIds: () => {'del-1'})
+            .syncPendingPhotos();
+        expect(sentTrusted, v == 1, reason: 'timeTrusted $v');
+        expect(queue.rows, isEmpty);
+      }
+    });
+
+    test('row from before v7 (no timeTrusted column) uploads as not trusted', () async {
+      final r = {...row(1, 'del-1'), 'capturedAtMs': 1764450000000}
+        ..remove('timeTrusted');
+      queue.rows.add(r);
+      captureUpload();
+      await SyncManager(offlineDataSource: queue, remoteDataSource: remote, isBackground: true,
+              selfIds: () => {'del-1'})
+          .syncPendingPhotos();
+      expect(sentTrusted, isFalse);
+      expect(queue.rows, isEmpty);
+    });
+
+    test('pendingPhotoTimeTrusted', () {
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': 3, 'timeTrusted': 1}), isTrue);
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': 3, 'timeTrusted': 0}), isFalse);
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': 3, 'timeTrusted': null}), isFalse);
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': 3}), isFalse);
+      // Falls back to the queue time (device clock): never trusted.
+      expect(pendingPhotoTimeTrusted({'capturedAtMs': null, 'timeTrusted': 1}), isFalse);
+      expect(pendingPhotoTimeTrusted({'timestamp': 5, 'timeTrusted': 1}), isFalse);
     });
 
     test('pendingPhotoCapturedAt prefers capturedAtMs', () {
@@ -293,6 +342,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) async {
@@ -344,6 +394,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((inv) async {
@@ -400,6 +451,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenThrow(const CodedServerFailure('m (خطأ في الصلاحيات)', 'permission-denied'));
@@ -423,29 +475,43 @@ void main() {
     final v2 = PhotoOfflineDataSource.upgradeStatements(2).take(4).toList();
     expect(v2.every((s) => s.startsWith('ALTER TABLE pending_photos ADD COLUMN')), isTrue);
     expect(v2.join(), allOf(contains('capturedAtMs'), contains('watermarkFailed'), contains('attempts'), contains('lastError')));
-    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(9));
-    expect(PhotoOfflineDataSource.upgradeStatements(6), isEmpty);
+    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(10));
+    expect(PhotoOfflineDataSource.upgradeStatements(7), isEmpty);
   });
 
   // TAS-554: v3 -> v4 adds the photo's fixed id.
   test('queue migration v3 -> v4 adds photoId first', () {
     expect(PhotoOfflineDataSource.upgradeStatements(3).first,
         'ALTER TABLE pending_photos ADD COLUMN photoId TEXT');
-    expect(PhotoOfflineDataSource.upgradeStatements(2), hasLength(7));
+    expect(PhotoOfflineDataSource.upgradeStatements(2), hasLength(8));
   });
 
   // TAS-629: v4 -> v5 adds the online try's claim, nothing else.
   test('queue migration v4 -> v5 adds claimedUntilMs only', () {
     expect(PhotoOfflineDataSource.upgradeStatements(4).first,
         'ALTER TABLE pending_photos ADD COLUMN claimedUntilMs INTEGER');
-    expect(PhotoOfflineDataSource.upgradeStatements(3), hasLength(3));
+    expect(PhotoOfflineDataSource.upgradeStatements(3), hasLength(4));
   });
 
   // TAS-643: v5 -> v6 adds who holds the claim, nothing else.
   test('queue migration v5 -> v6 adds claimedBy only', () {
-    expect(PhotoOfflineDataSource.upgradeStatements(5),
-        ['ALTER TABLE pending_photos ADD COLUMN claimedBy TEXT']);
-    expect(PhotoOfflineDataSource.schemaVersion, 6);
+    expect(PhotoOfflineDataSource.upgradeStatements(5).first,
+        'ALTER TABLE pending_photos ADD COLUMN claimedBy TEXT');
+    expect(PhotoOfflineDataSource.upgradeStatements(5), hasLength(2));
+  });
+
+  // TAS-556: v6 -> v7 adds whether the capture time is trusted, nullable
+  // (null = unknown, uploaded as false), and every older version gets it.
+  test('queue migration v6 -> v7 adds timeTrusted only, from every version', () {
+    const add = 'ALTER TABLE pending_photos ADD COLUMN timeTrusted INTEGER';
+    expect(PhotoOfflineDataSource.upgradeStatements(6), [add]);
+    expect(PhotoOfflineDataSource.schemaVersion, 7);
+    for (var v = 1; v <= 6; v++) {
+      final sql = PhotoOfflineDataSource.upgradeStatements(v);
+      expect(sql.last, add, reason: 'from v$v');
+      expect(sql.where((s) => s.contains('timeTrusted')), hasLength(1),
+          reason: 'from v$v');
+    }
   });
 
   // TAS-629: the background sync (own isolate) leaves a row alone while the
@@ -467,6 +533,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) async {
@@ -556,6 +623,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((inv) async {
@@ -590,6 +658,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) {
@@ -650,6 +719,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) {
@@ -756,6 +826,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((_) async {
@@ -789,6 +860,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenThrow(const SocketException('offline'));
@@ -844,6 +916,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((inv) {
@@ -888,6 +961,7 @@ void main() {
           latitude: any(named: 'latitude'),
           longitude: any(named: 'longitude'),
           capturedAt: any(named: 'capturedAt'),
+          timeTrusted: any(named: 'timeTrusted'),
           watermarkFailed: any(named: 'watermarkFailed'),
           photoId: any(named: 'photoId'),
         )).thenAnswer((inv) async {
@@ -1080,6 +1154,7 @@ void main() {
             latitude: any(named: 'latitude'),
             longitude: any(named: 'longitude'),
             capturedAt: any(named: 'capturedAt'),
+            timeTrusted: any(named: 'timeTrusted'),
             watermarkFailed: any(named: 'watermarkFailed'),
             photoId: any(named: 'photoId'),
           )).thenAnswer((inv) async {
