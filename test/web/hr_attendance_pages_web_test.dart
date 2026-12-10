@@ -598,9 +598,15 @@ void main() {
         'relatedCheckInId': 'in-done',
       });
       await logs.doc('in-auto').set(log('check_in', DateTime(2026, 10, 2, 9)));
-      await logs.doc('in-now').set(
-        log('check_in', DateTime.now().subtract(const Duration(minutes: 1))),
-      );
+      // TAS-832: a minute ago, but never before today's midnight. In the
+      // first minute after midnight "now - 1 min" was yesterday (or last
+      // month on the 1st), so the session was not "present" any more.
+      final now = DateTime.now();
+      final minuteAgo = now.subtract(const Duration(minutes: 1));
+      final checkInNow = minuteAgo.day == now.day
+          ? minuteAgo
+          : DateTime(now.year, now.month, now.day);
+      await logs.doc('in-now').set(log('check_in', checkInNow));
       return fs;
     }
 

@@ -27,6 +27,14 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
+/// TAS-832: noon of today's date. Sessions built from it stay on today and in
+/// this month at any hour, unlike "now - x hours", which falls in the previous
+/// day (or month) when CI runs just after midnight UTC.
+DateTime _todayAtNoon() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day, 12);
+}
+
 class MockAttendanceRepository implements AttendanceRepository {
   @override
   @override
@@ -315,7 +323,9 @@ void main() {
   testWidgets(
     'AttendanceScreen renders distinct chain chips and strips redundant chain prefixes from branch names',
     (WidgetTester tester) async {
-      final now = DateTime.now();
+      // TAS-832: noon of today, so "now - 6 h" stays in this month even on
+      // the 1st before 06:00 (the screen only lists the current month).
+      final now = _todayAtNoon();
       final items = [
         Attendance(
           id: 'att1',
@@ -498,7 +508,7 @@ void main() {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final now = DateTime.now();
+      final now = _todayAtNoon(); // TAS-832: see the chain chips test.
       mockAttendanceRepository.mockPaginatedItems = [
         Attendance(
           id: 'att1',
@@ -724,19 +734,24 @@ void main() {
 
   // TAS-741: the day header and the "today" line follow the app language.
   // English: "Monday, 7 December 2026" (Latin comma); Arabic unchanged.
-  Future<void> pumpWithSession(WidgetTester tester, Locale locale) async {
+  //
+  // TAS-832: the session sits at noon of today's date, read once, and the
+  // expectations use that same day. A session at "now - 30 min" fell in the
+  // previous month on the 1st just after midnight, and the screen only lists
+  // the current month, so the header was missing.
+  Future<DateTime> pumpWithSession(WidgetTester tester, Locale locale) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final now = DateTime.now();
+    final day = _todayAtNoon();
     mockAttendanceRepository.mockPaginatedItems = [
       Attendance(
         id: 'att-tas741',
         userId: '1',
         organizationId: 'org1',
         branchName: 'Terminal 2',
-        checkInTime: now.subtract(const Duration(minutes: 30)),
-        checkOutTime: now.subtract(const Duration(minutes: 10)),
+        checkInTime: day.subtract(const Duration(minutes: 30)),
+        checkOutTime: day.subtract(const Duration(minutes: 10)),
       ),
     ];
     await tester.pumpWidget(
@@ -752,15 +767,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
+    return day;
   }
 
   testWidgets('English full-day dates use a Latin comma (TAS-741)', (
     WidgetTester tester,
   ) async {
-    await pumpWithSession(tester, const Locale('en'));
-    // The session's day, not today: in the first 30 minutes after midnight
-    // the check-in (now - 30 min) is still on the day before.
-    final day = DateTime.now().subtract(const Duration(minutes: 30));
+    final day = await pumpWithSession(tester, const Locale('en'));
     final dayName = DateFormat('EEEE', 'en').format(day);
     expect(find.text(fullDayDate(day, 'en')), findsWidgets);
     expect(find.textContaining('$dayName،'), findsNothing);
@@ -769,8 +782,7 @@ void main() {
   testWidgets('Arabic full-day dates stay exactly as before (TAS-741)', (
     WidgetTester tester,
   ) async {
-    await pumpWithSession(tester, const Locale('ar'));
-    final day = DateTime.now().subtract(const Duration(minutes: 30));
+    final day = await pumpWithSession(tester, const Locale('ar'));
     final before = DateFormat('EEEE، d MMMM yyyy', 'ar')
       ..useNativeDigits = false;
     expect(find.text(before.format(day)), findsWidgets);
