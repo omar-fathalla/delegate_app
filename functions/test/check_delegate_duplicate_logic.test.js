@@ -7,6 +7,34 @@ test("normalizeIdDigits trims, strips spaces, and maps Arabic digits", () => {
   assert.strictEqual(L.normalizeIdDigits("٢٩١٠١٠١"), "2910101");
 });
 
+// TAS-818: the Emirates ID as printed on the card (784-YYYY-NNNNNNN-C) must
+// normalize to digits only, like login does (delegate_login_logic.ts).
+test("normalizeIdDigits strips hyphens and Unicode dashes from an Emirates ID (TAS-818)", () => {
+  assert.strictEqual(L.normalizeIdDigits("784-1990-1234567-1"), "784199012345671");
+  assert.ok(L.isValidDelegateNationalId(L.normalizeIdDigits("784-1990-1234567-1")));
+  assert.ok(L.isValidEmiratesId(L.normalizeIdDigits("784-1990-1234567-1")));
+  // Arabic-Indic digits with dashes, and spaces with dashes.
+  assert.strictEqual(L.normalizeIdDigits("٧٨٤-١٩٩٠-١٢٣٤٥٦٧-١"), "784199012345671");
+  assert.strictEqual(L.normalizeIdDigits("۷۸۴-۱۹۹۰-۱۲۳۴۵۶۷-۱"), "784199012345671");
+  assert.strictEqual(L.normalizeIdDigits(" 784 - 1990 - 1234567 - 1 "), "784199012345671");
+  // Dashes from copy/paste: U+2010..U+2015 and the minus sign U+2212.
+  for (const dash of ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212"]) {
+    assert.strictEqual(L.normalizeIdDigits(`784${dash}1990${dash}1234567${dash}1`), "784199012345671", dash);
+  }
+  // Egyptian ID unchanged; other characters are not stripped (still rejected).
+  assert.strictEqual(L.normalizeIdDigits("29001010100011"), "29001010100011");
+  assert.strictEqual(L.normalizeIdDigits("784.1990.1234567.1"), "784.1990.1234567.1");
+  assert.ok(!L.isValidDelegateNationalId(L.normalizeIdDigits("785-1990-1234567-1")));
+});
+
+test("phone normalization is unchanged by the TAS-818 dash stripping", () => {
+  const expected = L.phoneQueryVariants("01012345678");
+  assert.deepStrictEqual(L.phoneQueryVariants("010-1234-5678"), expected);
+  assert.deepStrictEqual(L.phoneQueryVariants("010\u20131234\u20135678"), expected);
+  assert.strictEqual(L.normalizeEgyptianPhone("+20 10-1234-5678"), "01012345678");
+  assert.ok(L.isValidEgyptianPhone("010-1234-5678"));
+});
+
 test("no hits is not a duplicate", () => {
   assert.deepStrictEqual(L.decideDuplicate("c1", []), {duplicate: false});
   assert.deepStrictEqual(L.publicDuplicateResult({duplicate: false}), {duplicate: false});

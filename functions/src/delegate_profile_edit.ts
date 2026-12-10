@@ -629,7 +629,7 @@ export const reviewNationalIdUpdate = functions
       // throw INTERNAL (read-after-write) mid-loop.
       const freshUid = String(freshData.existingDelegateUid || "").trim();
       const freshCompany = String(freshData.companyUID || "").trim();
-      const freshProposed = String(freshData.proposedNationalId || "").trim();
+      const freshProposed = normalizeIdDigits(String(freshData.proposedNationalId || ""));
       if (freshUid !== delegateUid || freshCompany !== companyUID || freshProposed !== newId) {
         throw new functions.https.HttpsError(
           "failed-precondition",

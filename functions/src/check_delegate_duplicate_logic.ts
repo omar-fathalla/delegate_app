@@ -37,12 +37,21 @@ export function isValidDelegateNationalId(id: string): boolean {
   return isValidEgyptianNationalId(id) || isValidEmiratesId(id);
 }
 
+/**
+ * TAS-818: separators people type or paste inside an ID: whitespace, the ASCII
+ * hyphen (as printed on the Emirates ID card, 784-YYYY-NNNNNNN-C), the Unicode
+ * dashes U+2010..U+2015 and the minus sign U+2212. Login strips [\s-] too
+ * (delegate_login_logic.ts normalizeNationalId), so the stored value is
+ * digits only either way.
+ */
+const ID_SEPARATORS = /[\s\-\u2010-\u2015\u2212]+/g;
+
 export function normalizeIdDigits(raw: string): string {
   return raw
     .trim()
     .replace(ARABIC_INDIC, (ch) => String(ch.charCodeAt(0) - 0x0660))
     .replace(EXTENDED_ARABIC_INDIC, (ch) => String(ch.charCodeAt(0) - 0x06F0))
-    .replace(/\s+/g, "");
+    .replace(ID_SEPARATORS, "");
 }
 
 export function isOpenRequestStatus(status: unknown): boolean {
