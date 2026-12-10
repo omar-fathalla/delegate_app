@@ -90,6 +90,17 @@ const branchChunk = (db) => getDocs(query(
   ),
   limit(2000),
 ));
+// check_out fallback (org + type + delegateId in + today, no companyId).
+// Skipped with a company scope since review note 1; sent only on the chain path.
+const checkoutFallback = (db) => getDocs(query(
+  collection(db, "attendance_logs"),
+  where("organizationId", "==", ORG),
+  where("type", "==", "check_out"),
+  where("delegateId", "in", ["seed-fake-tas570-del-alpha-1"]),
+  where("timestamp", ">=", start),
+  where("timestamp", "<", end),
+  limit(2000),
+));
 
 describe("TAS-570 company-bound branches screen", () => {
   for (const uid of ["bm-alpha", "bmm-alpha", "mkt-alpha"]) {
@@ -105,7 +116,12 @@ describe("TAS-570 company-bound branches screen", () => {
       assertFails(branchChunk(as(uid))));
     test(`${uid}: another company's day is refused`, () =>
       assertFails(companyDay(as(uid), BETA)));
+    test(`${uid}: the check_out fallback query is refused (why it is skipped)`, () =>
+      assertFails(checkoutFallback(as(uid))));
   }
+
+  test("bm-chain (no company): the check_out fallback still works", () =>
+    assertSucceeds(checkoutFallback(as("bm-chain"))));
 
   test("bm-chain (no company): the branch query of the whole chain still works", async () => {
     const snap = await assertSucceeds(branchChunk(as("bm-chain")));

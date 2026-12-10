@@ -500,6 +500,12 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             .limit(kCompanyAttendancePageSize)
             .snapshots()
             .listen((snap) {
+          if (snap.size >= kCompanyAttendancePageSize) {
+            debugPrint(
+              'watchTodayAttendanceChanges (company): day at the '
+              '$kCompanyAttendancePageSize limit, later changes may be missed',
+            );
+          }
           if (first) {
             first = false;
             return;
@@ -729,15 +735,27 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         final ts = data['timestamp'] as Timestamp?;
         final relatedId = data['relatedCheckInId'] as String?;
 
-        if (branch.isNotEmpty && checkInsByBranch.containsKey(branch)) {
-          final record = checkInsByBranch[branch]![delegateId];
-          if (record != null) {
-            if (relatedId == null || relatedId == record['checkInDocId']) {
-              final existingOut = record['checkOutTime'] as Timestamp?;
-              if (ts != null && (existingOut == null || ts.compareTo(existingOut) > 0)) {
-                record['checkOutTime'] = ts;
-              }
-            }
+        void linkTo(Map<String, dynamic>? record) {
+          if (record == null) return;
+          if (relatedId != null && relatedId != record['checkInDocId']) return;
+          final existingOut = record['checkOutTime'] as Timestamp?;
+          if (ts != null && (existingOut == null || ts.compareTo(existingOut) > 0)) {
+            record['checkOutTime'] = ts;
+          }
+        }
+
+        final sameBranch = branch.isNotEmpty && checkInsByBranch.containsKey(branch)
+            ? checkInsByBranch[branch]![delegateId]
+            : null;
+        if (sameBranch != null) {
+          linkTo(sameBranch);
+        } else if (scope != null && delegateId.isNotEmpty) {
+          // TAS-570: the company's whole day is already in todayDocs, so a
+          // check_out without a (matching) branch is linked here by
+          // delegateId / relatedCheckInId, like the fallback query below does
+          // for the chain path.
+          for (final b in branchNames) {
+            linkTo(checkInsByBranch[b]?[delegateId]);
           }
         }
       }
@@ -754,7 +772,10 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
 
       final coSw = Stopwatch()..start();
       var coChunks = 0;
-      if (missingCheckOutDelegateIds.isNotEmpty) {
+      // TAS-570: with a company scope every check_out of the day is already
+      // in todayDocs (linked above), and this query has no companyId filter,
+      // so firestore.rules deny it for a company-bound account. Skip it.
+      if (scope == null && missingCheckOutDelegateIds.isNotEmpty) {
         final uniqueMissing = missingCheckOutDelegateIds.toSet().toList();
         // org + type + delegateId + ts>= + ts< (=5) → whereIn chunk <= 20.
         const checkoutWhereInChunkSize = 15;

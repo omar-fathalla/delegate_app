@@ -23,6 +23,109 @@ const favorite = 'Fake Branch Alpha';
 const favoriteId = 'seed-fake-tas570-br-alpha';
 const otherBranch = 'Fake Branch Gamma';
 
+/// Mirrors firestore.rules staffAttendanceTenantOk for a company-bound
+/// account: an attendance query without a `companyId` filter is denied as a
+/// whole (PERMISSION_DENIED). fake_cloud_firestore does not check rules on
+/// queries, so the denial is added here and the denied queries are counted.
+class _CompanyRulesFirestore extends FakeFirebaseFirestore {
+  int denied = 0;
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String collectionPath) {
+    final c = super.collection(collectionPath);
+    return collectionPath == kAttendanceCollection ? _SpyCollection(c, this) : c;
+  }
+}
+
+class _SpyQuery implements Query<Map<String, dynamic>> {
+  _SpyQuery(this.inner, this.db, {this.hasCompany = false});
+  final Query<Map<String, dynamic>> inner;
+  final _CompanyRulesFirestore db;
+  final bool hasCompany;
+
+  _SpyQuery _wrap(Query<Map<String, dynamic>> q, {bool company = false}) =>
+      _SpyQuery(q, db, hasCompany: hasCompany || company);
+
+  @override
+  Query<Map<String, dynamic>> where(
+    Object field, {
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    Iterable<Object?>? arrayContainsAny,
+    Iterable<Object?>? whereIn,
+    Iterable<Object?>? whereNotIn,
+    bool? isNull,
+  }) =>
+      _wrap(
+        inner.where(
+          field,
+          isEqualTo: isEqualTo,
+          isNotEqualTo: isNotEqualTo,
+          isLessThan: isLessThan,
+          isLessThanOrEqualTo: isLessThanOrEqualTo,
+          isGreaterThan: isGreaterThan,
+          isGreaterThanOrEqualTo: isGreaterThanOrEqualTo,
+          arrayContains: arrayContains,
+          arrayContainsAny: arrayContainsAny,
+          whereIn: whereIn,
+          whereNotIn: whereNotIn,
+          isNull: isNull,
+        ),
+        company: field == 'companyId' && isEqualTo != null,
+      );
+
+  @override
+  Query<Map<String, dynamic>> orderBy(Object field, {bool descending = false}) =>
+      _wrap(inner.orderBy(field, descending: descending));
+
+  @override
+  Query<Map<String, dynamic>> limit(int limit) => _wrap(inner.limit(limit));
+
+  @override
+  Query<Map<String, dynamic>> startAfterDocument(DocumentSnapshot documentSnapshot) =>
+      _wrap(inner.startAfterDocument(documentSnapshot));
+
+  @override
+  Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) async {
+    if (!hasCompany) {
+      db.denied++;
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
+    }
+    return inner.get(options);
+  }
+
+  @override
+  Stream<QuerySnapshot<Map<String, dynamic>>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) =>
+      inner.snapshots(includeMetadataChanges: includeMetadataChanges, source: source);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('_SpyQuery: ${invocation.memberName}');
+}
+
+class _SpyCollection extends _SpyQuery implements CollectionReference<Map<String, dynamic>> {
+  _SpyCollection(CollectionReference<Map<String, dynamic>> super.inner, super.db);
+  CollectionReference<Map<String, dynamic>> get coll =>
+      inner as CollectionReference<Map<String, dynamic>>;
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) => coll.doc(path);
+
+  @override
+  String get id => coll.id;
+
+  @override
+  String get path => coll.path;
+}
+
 DelegateModel user(String role, {String companyUID = ''}) =>
     DelegateModel.fromJson({
       'uid': 'u-$role',
@@ -65,9 +168,7 @@ void main() {
           r['delegateId'] as String,
       };
 
-  setUp(() async {
-    BranchesSessionCache.debugSessionKey = () => 'tas570';
-    db = FakeFirebaseFirestore();
+  Future<void> seed() async {
     await db.doc('branches/$favoriteId').set({'branchName': favorite});
     await db.doc('branches/seed-fake-tas570-br-gamma').set({'branchName': otherBranch});
     // Same favorite branch, both companies.
@@ -82,6 +183,12 @@ void main() {
     await log('a4', company: coA, branchName: otherBranch);
     // Company A, yesterday.
     await log('a5', company: coA, when: at.subtract(const Duration(days: 1)));
+  }
+
+  setUp(() async {
+    BranchesSessionCache.debugSessionKey = () => 'tas570';
+    db = FakeFirebaseFirestore();
+    await seed();
   });
 
   tearDown(() => BranchesSessionCache.debugSessionKey = null);
@@ -154,6 +261,85 @@ void main() {
       }
       expect(marketingCompanyScope(user('branches_marketing', companyUID: coA)), coA);
       expect(marketingCompanyScope(user('marketing', companyUID: coA)), coA);
+    });
+  });
+
+  group('check_out on the company path (rules deny a query without companyId)', () {
+    late _CompanyRulesFirestore rulesDb;
+    final outAt = at.add(const Duration(hours: 8));
+
+    setUp(() async {
+      rulesDb = _CompanyRulesFirestore();
+      db = rulesDb;
+      await seed();
+    });
+
+    Future<void> checkOut(
+      String id, {
+      required String checkInId,
+      String? branchName,
+      String? branchId,
+    }) =>
+        db.collection(kAttendanceCollection).doc(id).set({
+          'organizationId': org,
+          'companyId': coA,
+          'branchName': ?branchName,
+          'branchId': ?branchId,
+          'type': 'check_out',
+          'delegateId': 'del-$checkInId',
+          'userId': 'del-$checkInId',
+          'relatedCheckInId': checkInId,
+          'timestamp': Timestamp.fromDate(outAt),
+        });
+
+    Future<Map<String, Timestamp?>> outTimes() async {
+      final res = await ds(coA).getTodayAttendanceForBranches(
+        branchNames: const [favorite],
+        organizationId: org,
+        date: today,
+      );
+      return {
+        for (final r in res[favorite]!)
+          r['delegateId'] as String: r['checkOutTime'] as Timestamp?,
+      };
+    }
+
+    test('check_out by branch id is linked', () async {
+      await checkOut('o2', checkInId: 'a2', branchId: favoriteId);
+      final out = await outTimes();
+      expect(out['del-a2'], Timestamp.fromDate(outAt));
+      expect(rulesDb.denied, 0);
+    });
+
+    test('check_out by branch name (other spelling) is linked', () async {
+      await checkOut('o3', checkInId: 'a3', branchName: 'FAKE branch alpha');
+      final out = await outTimes();
+      expect(out['del-a3'], Timestamp.fromDate(outAt));
+      expect(rulesDb.denied, 0);
+    });
+
+    test('check_out with no branch is linked from the company day', () async {
+      await checkOut('o1', checkInId: 'a1');
+      final out = await outTimes();
+      expect(out['del-a1'], Timestamp.fromDate(outAt),
+          reason: 'the old fallback query is denied, so this was lost');
+      expect(out['del-a2'], isNull, reason: 'still on shift');
+      expect(rulesDb.denied, 0,
+          reason: 'no check_out query without companyId is sent');
+    });
+
+    test('a check_out for another check-in is not linked', () async {
+      await db.collection(kAttendanceCollection).doc('o9').set({
+        'organizationId': org,
+        'companyId': coA,
+        'type': 'check_out',
+        'delegateId': 'del-a1',
+        'relatedCheckInId': 'some-older-check-in',
+        'timestamp': Timestamp.fromDate(outAt),
+      });
+      final out = await outTimes();
+      expect(out['del-a1'], isNull);
+      expect(rulesDb.denied, 0);
     });
   });
 
