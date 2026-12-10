@@ -1298,7 +1298,7 @@
   "routeNotFoundTitle": "الصفحة مش موجودة",
   "routeNotFoundBody": "اللينك ده قديم أو غلط. ارجع للرئيسية وكمّل من هناك.",
   "backToHome": "الرجوع للرئيسية",
-  "taskNotFound": "المهمة دي مش موجودة أو اتمسحت.",
+  "taskNotFound": "المهمة دي مش موجودة أو مابقتش متاحة ليك.",
   "prescribedActionLabel": "الإجراء في اللائحة",
   "incidentDetailsHint": "اكتب اللي حصل. النص ده بيوصل للمندوب كسبب الجزاء.",
   "roleCompanyAdmin": "مسؤول شركة",
@@ -2319,6 +2319,9 @@
   "@profileIdentityEditViaSupervisor": {
     "description": "Hint under the delegate's personal info: delegates cannot edit identity fields themselves (TAS-72)"
   },
+  "attOutsideChainBranches": "أنت خارج نطاق فروع {chain}",
+  "attMoveCloserInChain": "اقترب من فرع في {chain} لتسجيل الحضور",
+  "attSwitchChain": "غيّر السلسلة",
   "attYouAreAtChainBranch": "أنت في {chain} - {branch}",
   "autoSwitchedToChainBranch": "أنت في {branch} — تم التبديل تلقائياً إلى {chain}",
   "autoSwitchUndo": "تراجع",

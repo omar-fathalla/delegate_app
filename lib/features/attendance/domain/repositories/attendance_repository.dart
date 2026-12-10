@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance_pagination_result.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 
 abstract class AttendanceRepository {
   Future<Either<Failure, Attendance>> checkIn(
@@ -58,8 +59,11 @@ abstract class AttendanceRepository {
 
   /// Synchronizes offline attendance records with the remote server.
   /// TAS-363: sends the attendance [userId] saved on the phone without
-  /// network (nothing to do without a user).
-  Future<Either<Failure, void>> syncPendingAttendance({String? userId});
+  /// network (nothing to do without a user). TAS-841: on success, how many
+  /// were sent and whether the queue was empty with no network.
+  Future<Either<Failure, AttendanceSyncOutcome>> syncPendingAttendance({
+    String? userId,
+  });
 
   /// Saves or updates a branch with its geofence data.
   Future<Either<Failure, void>> saveBranch({

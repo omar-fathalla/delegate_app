@@ -571,8 +571,10 @@ official `SnackBar` and `ScaffoldMessenger`). Live: playground tab
 - For short, low-priority updates about something the app already did
   ("اتبعت للطابعة", "اتشال صنف من السلة"). Anything that needs a decision
   or blocks work is a dialog; lasting state (offline) is a banner.
-- Text only: no icons, links or styled text. One line where possible,
-  two at most (longer text is cut with an ellipsis).
+- Text only: no icons, links or styled text. Write it short, one line
+  where possible, but the whole text is always shown, never cut with an
+  ellipsis (TAS-593 review): the snackbar stays until closed so people
+  can read it, and long error messages were the reason for that rule.
 - At most one action, a text button ("تراجع"), never a filled button and
   never "إلغاء" (closing is the close button's job). A long action label
   moves to its own line (Flutter does this).

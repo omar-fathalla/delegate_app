@@ -1683,6 +1683,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                       SubscriptionRequestPendingActions(
                         request: request,
                         role: currentAdmin.role,
+                        viewerOrganizationUID: currentAdmin.organizationUID,
                         isWide: isWide,
                         onApprove: onApprove,
                         onReject: onReject,

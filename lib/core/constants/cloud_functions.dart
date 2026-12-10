@@ -13,4 +13,8 @@ abstract final class CloudCallableNames {
   /// TAS-727: {freeChainOnly}: is the company only in free chains (its new
   /// delegates are free)?
   static const getCompanySubscriptionTerms = 'getCompanySubscriptionTerms';
+
+  /// TAS-666: {requestId, approve, reason}: the super admin, technical
+  /// support or the delegate's chain admin decides a delete_delegate request.
+  static const approveDelegateDeleteRequest = 'approveDelegateDeleteRequest';
 }
