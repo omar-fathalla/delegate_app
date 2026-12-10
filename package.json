@@ -79,6 +79,7 @@
     "test:rules:tas803": "bash scripts/emulators_exec.sh --only firestore --project demo-tas803 \"node --test test/rules/tas803-audit-day-range.test.js\"",
     "test:rules:tas529": "bash scripts/emulators_exec.sh --only firestore --project demo-tas529 \"node --test test/rules/tas529-tracking-owner-fields.test.js\"",
     "test:rules:tas784": "bash scripts/emulators_exec.sh --only firestore --project demo-tas784 \"node --test test/rules/tas784-keeper-repair.test.js\"",
+    "test:scripts:tas540": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas540 \"node --test --test-concurrency=1 functions/test/backfill_delegate_uid.test.js\"",
     "test:rules:tas674": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas674 \"node --test test/rules/tas674-unclaimed-multichain-delegate.test.js\"",
     "test:rules:tas333": "bash scripts/emulators_exec.sh --only firestore --project demo-tas333 \"node --test test/rules/tas333-attendance-branch-chain.test.js\"",
     "test:rules:tas689": "bash scripts/emulators_exec.sh --only firestore --project demo-tas689 \"node --test test/rules/tas689-viewer-attendance-scope.test.js\"",

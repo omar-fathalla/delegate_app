@@ -134,3 +134,49 @@ test("an auth user without delegate claims (no users doc) is never revoked", asy
   await deleteAndTrigger(`organizations/o1/companies/c2/delegates/${id}`);
   assert.deepEqual((await admin.auth().getUser(id)).customClaims, {orgAdmin: true});
 });
+
+// TAS-540: the live copy has no `uid` field (old copy) and the deleted ghost
+// has no phone or national ID, so only the path scan can find the live copy.
+async function seedMovedDelegate(id, liveStatus) {
+  await fs.doc("organizations/o2").set({name: "O2"});
+  await fs.doc("organizations/o2/companies/c3").set({name: "C3"});
+  await fs.doc(`organizations/o2/companies/c3/delegates/${id}`).set({
+    fullName: "Moved Fake", phoneNumber: "01012120000", organizationUID: "o2", companyUID: "c3", status: liveStatus,
+  });
+  await fs.doc(`organizations/o1/companies/c1/delegates/${id}`).set({boundDeviceId: "dev-g", isDeviceLocked: true});
+  await fs.doc(`users/${id}`).set({role: "delegate", fullName: "Moved Fake"});
+  await fs.doc(`deviceBindings/${id}`).set({deviceId: "dev-g", delegateId: id});
+  await ensureAuthUser(id);
+}
+
+test("TAS-540 (a): ghost deleted, live copy with no uid elsewhere: nothing is cleared", async () => {
+  const id = "seed-fake-tas540-moved-a";
+  await seedMovedDelegate(id, "active");
+  await deleteAndTrigger(`organizations/o1/companies/c1/delegates/${id}`);
+  assert.equal((await fs.doc(`users/${id}`).get()).exists, true);
+  assert.equal((await fs.doc(`deviceBindings/${id}`).get()).exists, true);
+  assert.equal((await admin.auth().getUser(id)).customClaims.role, "delegate");
+});
+
+test("TAS-540 (b): same, but the other copy is status deleted: the cleanup happens", async () => {
+  const id = "seed-fake-tas540-moved-b";
+  await seedMovedDelegate(id, "deleted");
+  await deleteAndTrigger(`organizations/o1/companies/c1/delegates/${id}`);
+  assert.equal((await fs.doc(`users/${id}`).get()).exists, false);
+  assert.equal((await fs.doc(`deviceBindings/${id}`).get()).exists, false);
+  const claims = (await admin.auth().getUser(id)).customClaims;
+  assert.ok(!claims || Object.keys(claims).length === 0);
+});
+
+test("TAS-540: a live copy found by `phone` / `nationalID` (not phoneNumber / nationalityID)", async () => {
+  for (const [id, deleted, live] of [
+    ["seed-fake-tas540-phone", {phone: "01012121111"}, {phone: "01012121111"}],
+    ["seed-fake-tas540-nid", {nationalID: "29001012121222"}, {nationalID: "29001012121222"}],
+  ]) {
+    await fs.doc(`organizations/o1/companies/c2/delegates/${id}`).set({fullName: "Kept Fake", status: "active", ...live});
+    await fs.doc(`organizations/o1/companies/c1/delegates/${id}`).set({fullName: "Kept Fake", status: "active", ...deleted});
+    await fs.doc(`users/${id}`).set({role: "delegate"});
+    await deleteAndTrigger(`organizations/o1/companies/c1/delegates/${id}`);
+    assert.equal((await fs.doc(`users/${id}`).get()).exists, true, id);
+  }
+});

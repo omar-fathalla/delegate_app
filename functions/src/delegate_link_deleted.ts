@@ -4,6 +4,7 @@ import {hasDelegateIdentity, isDeletedDelegateStatus, planDeletedLinkCleanup} fr
 import {delegateAuthUids} from "./delegate_login_logic";
 import {planRequestOnDelegateDeleted} from "./check_delegate_duplicate_logic";
 import {autoApproveReasonText} from "./paymob_auto_approve_logic";
+import {identityLookups, sameIdCopyPaths} from "./delegate_link_lookup_logic";
 
 const DEVICE_BINDINGS = "deviceBindings";
 const UNBIND_REQUESTS = "device_unbind_requests";
@@ -180,9 +181,13 @@ async function closeDeletedDelegateRequests(
 
 /**
  * Other link docs for this id that still look like a real, non-deleted
- * delegate. Found by the `uid` field (collection-group index) and, when the
- * deleted doc had a phone, by phone too, in case an older copy has no `uid`,
- * and by national ID (TAS-750) for a copy with no `uid` and another phone.
+ * delegate. Found by the `uid` field (collection-group index), by every
+ * phone and national ID value of the deleted doc on the indexed identity
+ * fields (TAS-750, TAS-540), and, when none of that finds one, by reading
+ * the same doc id under every company (TAS-540): a live copy with no `uid`
+ * and a deleted ghost with no phone or national ID used to look like "no
+ * links left", which deleted users/{id} of a working delegate.
+ * Fail closed: no catch here, any failed read throws and nothing is cleared.
  */
 async function countRemainingLiveLinks(
   db: admin.firestore.Firestore,
@@ -191,25 +196,29 @@ async function countRemainingLiveLinks(
   deletedData: Record<string, unknown>,
 ): Promise<number> {
   const live = new Set<string>();
-  const consider = (doc: admin.firestore.QueryDocumentSnapshot) => {
-    if (doc.id !== delegateId || doc.ref.path === deletedPath) return;
+  const consider = (doc: admin.firestore.DocumentSnapshot) => {
+    if (!doc.exists || doc.id !== delegateId || doc.ref.path === deletedPath) return;
+    if (!doc.ref.path.startsWith("organizations/")) return;
     if (!hasDelegateIdentity(doc.data()) || isDeletedDelegateStatus(doc.get("status"))) return;
     live.add(doc.ref.path);
   };
   const byUid = await db.collectionGroup("delegates").where("uid", "==", delegateId).get();
   byUid.docs.forEach(consider);
-  const phone = typeof deletedData.phoneNumber === "string" ? deletedData.phoneNumber.trim() : "";
-  if (phone) {
-    const byPhone = await db.collectionGroup("delegates").where("phoneNumber", "==", phone).limit(50).get();
-    byPhone.docs.forEach(consider);
+  for (const {field, value} of identityLookups(deletedData)) {
+    const snap = await db.collectionGroup("delegates").where(field, "==", value).limit(50).get();
+    snap.docs.forEach(consider);
   }
-  // TAS-750: an older copy may have no uid and another phone; its national
-  // ID still names the same person.
-  for (const field of ["nationalityID", "nationalId"]) {
-    const nid = typeof deletedData[field] === "string" ? (deletedData[field] as string).trim() : "";
-    if (!nid) continue;
-    const byNid = await db.collectionGroup("delegates").where(field, "==", nid).limit(50).get();
-    byNid.docs.forEach(consider);
+  if (live.size > 0) return live.size;
+
+  // TAS-540: a copy with no `uid` and no shared phone / national ID. Read
+  // the same doc id under every company (path, not query: Firestore refuses
+  // a documentId() filter on a collection group with a bare id).
+  const companies = await db.collectionGroup("companies").select().get();
+  const paths = sameIdCopyPaths(companies.docs.map((d) => d.ref.path), delegateId, deletedPath);
+  for (let i = 0; i < paths.length; i += 100) {
+    const refs = paths.slice(i, i + 100).map((p) => db.doc(p));
+    if (refs.length === 0) continue;
+    (await db.getAll(...refs)).forEach(consider);
   }
   return live.size;
 }
