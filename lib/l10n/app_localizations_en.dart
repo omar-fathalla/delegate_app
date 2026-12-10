@@ -8398,6 +8398,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'This suspension doesn\'t exist on the delegate\'s account.';
 
   @override
+  String get supDelHoldNoPermission =>
+      'You don\'t have permission to suspend or reactivate this delegate.';
+
+  @override
+  String get supDelHoldCallerInactive => 'Your account is inactive.';
+
+  @override
+  String get supDelHoldStatusNotActionable =>
+      'This delegate\'s status can\'t be changed right now.';
+
+  @override
+  String get supDelHoldFailed => 'Couldn\'t complete the action. Try again.';
+
+  @override
   String get supDelSuspendedDone => 'Delegate suspended.';
 
   @override

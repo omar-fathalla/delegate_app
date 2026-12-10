@@ -7030,6 +7030,22 @@
   "@supDelHoldMissing": {
     "description": "TAS-754 supervisor Delegates tab"
   },
+  "supDelHoldNoPermission": "You don't have permission to suspend or reactivate this delegate.",
+  "@supDelHoldNoPermission": {
+    "description": "TAS-826 setDelegateHold rejected: caller not allowed"
+  },
+  "supDelHoldCallerInactive": "Your account is inactive.",
+  "@supDelHoldCallerInactive": {
+    "description": "TAS-826 setDelegateHold rejected: caller_inactive"
+  },
+  "supDelHoldStatusNotActionable": "This delegate's status can't be changed right now.",
+  "@supDelHoldStatusNotActionable": {
+    "description": "TAS-826 setDelegateHold rejected: status_not_actionable"
+  },
+  "supDelHoldFailed": "Couldn't complete the action. Try again.",
+  "@supDelHoldFailed": {
+    "description": "TAS-826 setDelegateHold failed for any other reason"
+  },
   "supDelSuspendedDone": "Delegate suspended.",
   "@supDelSuspendedDone": {
     "description": "TAS-754 supervisor Delegates tab"

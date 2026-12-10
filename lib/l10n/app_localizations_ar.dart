@@ -8366,6 +8366,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supDelHoldMissing => 'هذا الإيقاف غير موجود على حساب المندوب.';
 
   @override
+  String get supDelHoldNoPermission =>
+      'ليس لديك صلاحية إيقاف أو إعادة تفعيل هذا المندوب.';
+
+  @override
+  String get supDelHoldCallerInactive => 'حسابك غير نشط.';
+
+  @override
+  String get supDelHoldStatusNotActionable =>
+      'لا يمكن تغيير حالة هذا المندوب حالياً.';
+
+  @override
+  String get supDelHoldFailed => 'تعذر إتمام العملية. حاول مرة أخرى.';
+
+  @override
   String get supDelSuspendedDone => 'تم إيقاف المندوب.';
 
   @override

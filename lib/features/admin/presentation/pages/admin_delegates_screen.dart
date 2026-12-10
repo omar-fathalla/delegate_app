@@ -25,6 +25,7 @@ import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/data/datasources/delegate_hold_remote.dart';
 import 'package:delegate_app/core/security/delegate_status_policy.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_hold_access.dart';
+import 'package:delegate_app/features/admin/presentation/utils/delegate_hold_failure_text.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
 import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_penalty_sheet.dart';
@@ -1075,7 +1076,9 @@ class _CompactDelegateTile extends StatelessWidget {
       }
       onRefresh?.call();
     } on DelegateHoldException catch (e) {
-      if (context.mounted) AppSnackBar.showError(context, e.message);
+      if (context.mounted) {
+        AppSnackBar.showError(context, delegateHoldFailureText(l10n, e.reason));
+      }
     }
   }
 
