@@ -489,8 +489,13 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
   );
   if (allowed.length === 0) {
     // TAS-682: the national ID is right but this phone is not the one an
-    // active profile is registered on (the user decision: say so).
-    if (live.some((candidate) => !onLoginPhone(candidate) && !isLoginDenied(candidate.status))) {
+    // active profile is registered on (the user decision: say so). When a
+    // profile on this phone has the national ID too (pending, rejected, ID
+    // under review), the phone is right: its own reason below explains it.
+    if (
+      !live.some(onLoginPhone) &&
+      live.some((candidate) => !isLoginDenied(candidate.status))
+    ) {
       return { outcome: "wrong_phone" };
     }
     // TAS-373: a supervisor replaced the ID card; the delegate waits for

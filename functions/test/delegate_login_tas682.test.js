@@ -139,6 +139,23 @@ test("row 7: an active profile on another phone is wrong_phone (the DEL-1812 cas
   );
 });
 
+test("row 7 does not apply when a profile on the login phone has the national ID (its own reason wins)", () => {
+  // Active in company A on another phone, ID under review in company B on
+  // the login phone: the phone is right, so the review notice shows.
+  const review = logic.evaluateCandidates([
+    cand({id: "a", phoneMatchesLogin: false}),
+    cand({id: "b", status: "pending", statusReason: "supervisor_id_reupload", companyId: "c2"}),
+  ]);
+  assert.equal(review.outcome, "inactive");
+  assert.equal(review.idReview, true);
+  const pending = logic.evaluateCandidates([
+    cand({id: "a", phoneMatchesLogin: false}),
+    cand({id: "b", status: "pending", companyId: "c2"}),
+  ]);
+  assert.equal(pending.outcome, "inactive");
+  assert.equal(pending.inactiveReason, "pending_review");
+});
+
 test("row 8: only pending / rejected on another phone stays inactive with reason other", () => {
   for (const status of ["pending", "rejected"]) {
     const decision = logic.evaluateCandidates([cand({status, phoneMatchesLogin: false})]);
