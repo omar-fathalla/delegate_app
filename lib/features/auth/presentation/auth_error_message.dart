@@ -13,6 +13,11 @@ String localizedAuthError(
   switch (code) {
     case 'invalid_credentials':
       return l10n.invalidLoginCredentials;
+    // TAS-682: which field is wrong, in the delegate message words.
+    case 'delegate_wrong_phone':
+      return delegateMessageLine(l10n, DelegateMessage.wrongPhone);
+    case 'delegate_wrong_national_id':
+      return delegateMessageLine(l10n, DelegateMessage.wrongNationalId);
     case 'account_inactive':
       return l10n.delegateAccountInactive;
     case 'rate_limited':

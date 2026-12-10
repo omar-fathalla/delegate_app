@@ -591,6 +591,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         latitude: event.latitude,
         longitude: event.longitude,
         capturedAt: shot.capturedAt,
+        timeTrusted: shot.timeTrusted,
         watermarkFailed: shot.watermarkFailed,
         photoId: photoId,
       );
@@ -624,6 +625,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           // TAS-537: the upload later writes these, not the queue time.
           'capturedAtMs': shot.capturedAt.millisecondsSinceEpoch,
           'watermarkFailed': shot.watermarkFailed ? 1 : 0,
+          // TAS-556: whether capturedAtMs came from the server's clock.
+          'timeTrusted': shot.timeTrusted ? 1 : 0,
           'photoId': photoId,
           // TAS-641 review: every row of a connected batch is claimed, also
           // the ones that skip the online try, so the background sync stays

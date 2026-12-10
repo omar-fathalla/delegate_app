@@ -21,6 +21,8 @@ import {
   parseOtpEnforcementEnabled,
   phoneQueryVariants,
   rateLimitDocId,
+  nationalIdRateLimitDocId,
+  badCredentialsDetails,
   readString,
   recordFailedAttempt,
   stableDelegateAuthUid,
@@ -129,17 +131,38 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     );
   }
 
+  // TAS-682: a second counter on the national ID. Read before the lookup,
+  // but it only replaces a failed answer (wrong_phone / wrong_national_id /
+  // not_found) with rate_limited: a login where both match is never blocked,
+  // so holding a national ID alone cannot lock its owner out.
+  const nidKey = nationalIdRateLimitDocId(validated.nationalId);
+  const nidLock = await readLock(nidKey);
+
   const candidates = await findCandidates(validated.phone, validated.nationalId);
   const decision = evaluateCandidates(candidates);
 
-  // TAS-29: an unknown phone and a wrong national ID answer exactly the
-  // same, so the callable no longer tells which phones are registered.
-  if (decision.outcome === "not_found" || decision.outcome === "bad_credentials") {
+  // TAS-682 (user decision 2026-12-01, replaces the single TAS-29 answer):
+  // say which field is wrong. Still unauthenticated + bad_credentials, so
+  // older builds show the generic message; details carry `field` only,
+  // never profile or supervisor data.
+  if (
+    decision.outcome === "not_found" ||
+    decision.outcome === "wrong_national_id" ||
+    decision.outcome === "wrong_phone"
+  ) {
     await writeFailure(phoneKey);
+    await writeFailure(nidKey);
+    if (nidLock.locked) {
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many attempts. Try again later.",
+        { reason: "rate_limited", retryAfterSeconds: nidLock.retryAfterSeconds },
+      );
+    }
     throw new functions.https.HttpsError(
       "unauthenticated",
       "Phone or national ID is incorrect.",
-      { reason: "bad_credentials" },
+      badCredentialsDetails(decision.outcome),
     );
   }
   if (decision.outcome === "profile_missing") {
@@ -243,6 +266,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   }
   if (deviceDecision.action === "mismatch") {
     await clearFailures(phoneKey);
+    await clearFailures(nidKey);
     throw new functions.https.HttpsError(
       "failed-precondition",
       "This account is bound to another device.",
@@ -319,6 +343,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
 
   const token = await admin.auth().createCustomToken(uid, claims);
   await clearFailures(phoneKey);
+  await clearFailures(nidKey);
   console.log("delegateLoginV2 success", {
     delegateId: decision.primary.id,
     profiles: ids.length,

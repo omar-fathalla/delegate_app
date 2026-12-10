@@ -1,13 +1,26 @@
 appId: com.tashil.delegate.dev
 ---
-# TAS-414: the company supervisor logs in once per run (file 1). Files 2-7
-# keep the session (no clearState, «Log in at most once per account per
-# smoke run», docs/DEV_ENVIRONMENT.md) and only log in again if the session
-# was lost (file run alone).
+# TAS-414 / TAS-671: the company supervisor logs in once per run (file 1,
+# with «تذكرني» via login-staff-remember.yaml). Files 2-8 keep the session
+# (no clearState, «Log in at most once per account per smoke run»,
+# docs/DEV_ENVIRONMENT.md) and only log in again if the session is really
+# gone (file run alone after clearState, or the cache was cleared).
 - launchApp
+# Home is the normal state, so this long wait only costs time on the
+# fallback path. A short wait would let the next check run while the splash
+# is still up (AppVersionGate up to 4 s + cold start, ~7.4 s on the M31) and
+# skip the login, which is how journeys 4 and 5 failed (TAS-671).
+- extendedWaitUntil:
+    visible:
+      id: "tashil_main_menu_button"
+    timeout: 60000
+    optional: true
+# Fallback: login-staff-remember.yaml starts with wait-for-login-screen.yaml
+# (up to 120 s), so it does not depend on the login screen being up yet.
 - runFlow:
     when:
-      visible: "تسجيل الدخول"
-    file: login-staff.yaml
+      notVisible:
+        id: "tashil_main_menu_button"
+    file: login-staff-remember.yaml
 - runFlow:
     file: wait-for-main-menu-button.yaml

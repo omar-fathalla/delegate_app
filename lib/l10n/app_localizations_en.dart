@@ -3633,6 +3633,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check the mobile number your company registered and your 14-digit national ID. If you don\'t remember the number, your supervisor knows it';
 
   @override
+  String get delegateMsgWrongPhoneTitle => 'This mobile number is wrong';
+
+  @override
+  String get delegateMsgWrongPhoneBody =>
+      'This mobile number isn\'t registered to you. Call your supervisor to check your number.';
+
+  @override
+  String get delegateMsgWrongNationalIdTitle => 'The ID card number is wrong';
+
+  @override
+  String get delegateMsgWrongNationalIdBody =>
+      'The ID card number you entered is wrong. Call your supervisor to check it.';
+
+  @override
   String get delegateMsgTooManyAttemptsTitle => 'Wait a little';
 
   @override
@@ -8390,12 +8404,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supDelHoldNotAllowed => 'You can\'t lift this suspension.';
 
   @override
+  String get supDelHoldSeededNotAllowed =>
+      'This is an old suspension with an unknown reason. Only technical support or the system admin can lift it.';
+
+  @override
   String get supDelHoldMissingStillSuspended =>
       'This suspension doesn\'t exist. The delegate is still suspended for another reason.';
 
   @override
   String get supDelHoldMissing =>
       'This suspension doesn\'t exist on the delegate\'s account.';
+
+  @override
+  String get supDelHoldNoPermission =>
+      'You don\'t have permission to suspend or reactivate this delegate.';
+
+  @override
+  String get supDelHoldCallerInactive => 'Your account is inactive.';
+
+  @override
+  String get supDelHoldStatusNotActionable =>
+      'This delegate\'s status can\'t be changed right now.';
+
+  @override
+  String get supDelHoldFailed => 'Couldn\'t complete the action. Try again.';
 
   @override
   String get supDelSuspendedDone => 'Delegate suspended.';

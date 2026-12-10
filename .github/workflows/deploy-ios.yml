@@ -177,6 +177,31 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # TAS-698: Crashlytics had no dSYM for the store builds (1.15.0 (83),
+      # 1.11.0 (69)), so iOS crashes showed without symbols. Not an Xcode
+      # build phase: ios_dev_config_check.sh and dev_upload_guard.sh refuse
+      # upload-symbols in project.pbxproj because dev builds drop Crashlytics.
+      # The dSYMs are kept as an artifact first, so they survive a failed upload.
+      - name: 🧾 Upload dSYMs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-dsyms
+          path: build/ios/archive/Runner.xcarchive/dSYMs
+          if-no-files-found: warn
+          retention-days: 90
+
+      # TAS-698 (decision): this uploads to the prod Crashlytics project on
+      # every dispatch, also from dev and with upload_to_app_store = false.
+      # Harmless (UUIDs of builds that never ship) and it is how the upload is
+      # checked before a release. The main-only rule of TAS-675 is for
+      # TestFlight, not for symbols. A failed or hung upload never stops the
+      # release (continue-on-error, 10 min). The log's last line says done,
+      # skipped or failed, and which upload-symbols (pod or SwiftPM) was used.
+      - name: 🐞 Upload dSYMs to Crashlytics (prod)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: bash scripts/ci/upload_dsyms.sh build/ios/archive/Runner.xcarchive/dSYMs ios/config/prod/GoogleService-Info.plist
+
       - name: 🚀 Upload to TestFlight
         if: github.event.inputs.upload_to_app_store == 'true' && github.ref == 'refs/heads/main'
         env:
