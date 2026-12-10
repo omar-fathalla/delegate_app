@@ -274,51 +274,115 @@ export function sameDelegates(req: Data, uids: string[]): boolean {
 export const UNFINISHED_APPLY_AFTER_MS = 5 * 60 * 1000;
 
 /**
+ * Grok review on 43ffb862, point 1: after this many failed tries the job
+ * stops retrying a request (applyState "failed" + needsReview), so one
+ * request that always fails no longer takes a slot of the batch every run.
+ * 5 tries, one every 15 minutes: about an hour and a quarter.
+ */
+export const MAX_FINISH_ATTEMPTS = 5;
+
+/** What one failed try writes on the request (pure, unit-tested). */
+export function finishFailureUpdate(prevAttempts: unknown, error: string): {
+  applyAttempts: number; applyError: string; gaveUp: boolean; applyState?: "failed"; needsReview?: true;
+} {
+  const n = Number(prevAttempts);
+  const attempts = (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0) + 1;
+  const applyError = `finish_failed: ${error}`.slice(0, 300);
+  if (attempts < MAX_FINISH_ATTEMPTS) return {applyAttempts: attempts, applyError, gaveUp: false};
+  return {applyAttempts: attempts, applyError, gaveUp: true, applyState: "failed", needsReview: true};
+}
+
+/** The steps the job runs on one request; tests replace them to simulate a crash. */
+export interface FinishSteps {
+  apply: (db: Db, requestId: string, now: Date) => Promise<unknown>;
+  followUps: (db: Db, requestId: string, now: Date) => Promise<unknown>;
+}
+
+const DEFAULT_FINISH_STEPS: FinishSteps = {apply: applyPaidRequest, followUps: runAutoApproveFollowUps};
+
+/**
  * Grok point 1: an approval whose transaction ran but whose apply crashed
  * (approved + paid, applyState pending) is finished here: the delegates'
  * hold is lifted, the follow-ups run and the renewal notice is sent. All
  * three are idempotent. Runs from reconcileSubscriptionPaymentsScheduled.
+ * Only approved + paid requests are read (review on 43ffb862, point 1), and
+ * a request that fails MAX_FINISH_ATTEMPTS times leaves the job with
+ * applyState "failed" + needsReview, so it never blocks the others.
  */
-export async function finishUnfinishedCompanyDeductions(db: Db, now = new Date()): Promise<number> {
+export async function finishUnfinishedCompanyDeductions(
+  db: Db, now = new Date(), steps: FinishSteps = DEFAULT_FINISH_STEPS,
+): Promise<number> {
+  // Equality filters only: served by the single-field indexes, no composite index.
   const snap = await db.collection("delegate_requests")
     .where("paymentMethod", "==", PAYMENT_METHOD_COMPANY_DEDUCTION)
-    .where("applyState", "==", "pending").limit(100).get();
+    .where("applyState", "==", "pending")
+    .where("status", "==", "approved")
+    .where("paymentStatus", "==", "paid")
+    .limit(100).get();
   let finished = 0;
   for (const d of snap.docs) {
     const data = d.data();
-    if (str(data.status) !== "approved" || str(data.paymentStatus) !== "paid") continue;
     const billedAt = data.billedAt && typeof data.billedAt.toDate === "function" ? data.billedAt.toDate() as Date : null;
     if (billedAt && now.getTime() - billedAt.getTime() < UNFINISHED_APPLY_AFTER_MS) continue;
     try {
-      await applyPaidRequest(db, d.id, now);
-      if (str(data.autoApproveFollowUps) === "pending") await runAutoApproveFollowUps(db, d.id, now);
+      await steps.apply(db, d.id, now);
+      if (str(data.autoApproveFollowUps) === "pending") await steps.followUps(db, d.id, now);
       if (requestTypeOf(data) === REQUEST_TYPE_RENEWAL) {
         const items = Array.isArray(data.items) ? data.items as Data[] : [];
         await notifyRenewalApproved(db, d.id, data, {items} as unknown as Quote);
       }
       finished++;
     } catch (e) {
-      console.error(JSON.stringify({event: "company_deduction_finish_error", requestId: d.id,
-        error: e instanceof Error ? e.message : String(e)}));
+      const error = e instanceof Error ? e.message : String(e);
+      const f = finishFailureUpdate(data.applyAttempts, error);
+      console.error(JSON.stringify({event: f.gaveUp ? "company_deduction_finish_gave_up" : "company_deduction_finish_error",
+        requestId: d.id, attempts: f.applyAttempts, error}));
+      try {
+        // Only while the apply is still pending: a concurrent success (the callable) wins.
+        await db.runTransaction(async (tx) => {
+          const cur = await tx.get(d.ref);
+          if (str(cur.get("applyState")) !== "pending") return;
+          const update: Data = {applyAttempts: f.applyAttempts, applyError: f.applyError,
+            updatedAt: FieldValue.serverTimestamp()};
+          if (f.gaveUp) Object.assign(update, {applyState: f.applyState, needsReview: f.needsReview});
+          tx.update(d.ref, update);
+        });
+      } catch (w) {
+        console.error(JSON.stringify({event: "company_deduction_finish_mark_error", requestId: d.id,
+          error: w instanceof Error ? w.message : String(w)}));
+      }
     }
   }
   return finished;
 }
 
+/** gRPC ALREADY_EXISTS, what create() throws on an existing doc. */
+const ALREADY_EXISTS = 6;
+
+/**
+ * The renewal notice, written once (review on 43ffb862, point 2): create(),
+ * so a retry by the job never turns a notice the supervisor already read
+ * back into an unread one with a new date.
+ */
 async function notifyRenewalApproved(db: Db, requestId: string, data: Data, quote: Quote): Promise<void> {
   const sup = str(data.supervisorUid);
   if (!sup) return;
-  await db.collection("notifications").doc(`company_deduction_renewal_${requestId}`).set({
-    type: "subscription_approved",
-    senderName: "الإدارة العامة",
-    senderRole: "superAdmin",
-    isRead: false,
-    delegateUid: sup,
-    requestId,
-    title: "تم اعتماد تجديد الاشتراك",
-    body: `تم اعتماد تجديد اشتراك ${quote.items.length} مندوب بالخصم من حساب الشركة.`,
-    createdAt: FieldValue.serverTimestamp(),
-  });
+  try {
+    await db.collection("notifications").doc(`company_deduction_renewal_${requestId}`).create({
+      type: "subscription_approved",
+      senderName: "الإدارة العامة",
+      senderRole: "superAdmin",
+      isRead: false,
+      delegateUid: sup,
+      requestId,
+      title: "تم اعتماد تجديد الاشتراك",
+      body: `تم اعتماد تجديد اشتراك ${quote.items.length} مندوب بالخصم من حساب الشركة.`,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  } catch (e) {
+    if ((e as {code?: unknown}).code === ALREADY_EXISTS) return;
+    throw e;
+  }
 }
 
 async function callerName(db: Db, uid: string): Promise<string> {
