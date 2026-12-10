@@ -1334,7 +1334,7 @@
   },
   "routeNotFoundBody": "This link is old or wrong. Go back to the home page and continue from there.",
   "backToHome": "Back to home",
-  "taskNotFound": "This task does not exist or was deleted.",
+  "taskNotFound": "This task does not exist or is no longer available to you.",
   "@taskNotFound": {
     "description": "TAS-359 task opened from a notification is missing"
   },

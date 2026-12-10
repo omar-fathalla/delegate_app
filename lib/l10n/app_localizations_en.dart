@@ -1033,7 +1033,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backToHome => 'Back to home';
 
   @override
-  String get taskNotFound => 'This task does not exist or was deleted.';
+  String get taskNotFound =>
+      'This task does not exist or is no longer available to you.';
 
   @override
   String get prescribedActionLabel => 'Action in the schedule';

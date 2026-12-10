@@ -2003,7 +2003,7 @@ abstract class AppLocalizations {
   /// TAS-359 task opened from a notification is missing
   ///
   /// In en, this message translates to:
-  /// **'This task does not exist or was deleted.'**
+  /// **'This task does not exist or is no longer available to you.'**
   String get taskNotFound;
 
   /// TAS-404 read-only action of the selected violation
