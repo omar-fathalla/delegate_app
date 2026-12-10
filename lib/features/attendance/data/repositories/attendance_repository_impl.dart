@@ -784,10 +784,12 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     while (true) {
       run.rerun = false;
       final pass = await _syncPendingOnce(uid);
-      // TAS-841: what every pass sent, not only the last one.
+      // TAS-841: what every pass sent, not only the last one; «offline»
+      // only when the whole run sent nothing.
       sent += pass.fold((_) => 0, (o) => o.sent);
       final r = pass.map(
-        (o) => AttendanceSyncOutcome(sent: sent, offline: o.offline),
+        (o) =>
+            AttendanceSyncOutcome(sent: sent, offline: o.offline && sent == 0),
       );
       final isRejection = r.fold(
         (f) => f is OfflineAttendanceRejected,
