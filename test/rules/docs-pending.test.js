@@ -939,12 +939,14 @@ describe("docs-pending round 2", () => {
 
   describe("Q3 who can delete", () => {
     const NP = "organizations/o1/companies/c1/delegates/d1";
-    for (const w of ["sa", "ts", "oa", "mk", "ca", "adm", "sup", "hr"]) {
+    for (const w of ["sa", "ts", "oa", "mk"]) {
       test(`ALLOW ${w} deletes a nested delegate (same org/company)`, () => ok(deleteDoc(doc(as(w), NP))));
     }
     // acc / bmm: denied by nestedDelegateDeleteOk's role list (TAS-108;
     // before that only the 1000-expression budget denied them).
-    for (const w of ["sup2", "d1", "acc", "bmm"]) {
+    // TAS-666 (user decision 2026-12-10): company roles (ca / adm / sup / hr)
+    // send a delete_delegate request; they no longer delete directly.
+    for (const w of ["ca", "adm", "sup", "hr", "sup2", "d1", "acc", "bmm"]) {
       test(`DENY ${w} deletes a nested delegate`, () => no(deleteDoc(doc(as(w), NP))));
     }
     test("ALLOW ts approves a pending delete_delegate request (Q3)", async () => {
