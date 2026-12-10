@@ -8354,5 +8354,74 @@
   "@photoReqSent": {
     "description": "TAS-758 photo permission request"
   },
-  "approverChainAdministration": "Chain administration"
+  "approverChainAdministration": "Chain administration",
+  "branchReportAction": "Wrong branch location?",
+  "@branchReportAction": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSheetTitle": "Wrong branch location?",
+  "@branchReportSheetTitle": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSheetIntro": "Choose the branch you're standing in now. Your supervisor will review the report, and the branch location won't change until it's reviewed.",
+  "@branchReportSheetIntro": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNearest": "Nearest to you",
+  "@branchReportNearest": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNoteLabel": "Note (optional)",
+  "@branchReportNoteLabel": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNoteHint": "e.g. I'm standing at the branch entrance",
+  "@branchReportNoteHint": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSend": "Send report",
+  "@branchReportSend": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportChooseBranch": "Choose the branch first",
+  "@branchReportChooseBranch": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSent": "Report sent to your supervisor",
+  "@branchReportSent": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportMockedWarning": "Your location comes from a location-changing app, and your supervisor will see that.",
+  "@branchReportMockedWarning": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportDistance": "{distance} away, per the system",
+  "@branchReportDistance": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "distance": {}
+    }
+  },
+  "branchReportKm": "{km} km",
+  "@branchReportKm": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "km": {}
+    }
+  },
+  "branchReportMeters": "{meters} m",
+  "@branchReportMeters": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "meters": {}
+    }
+  },
+  "branchReportAlreadyOpen": "You already have an open report for this branch. Wait for your supervisor's reply.",
+  "@branchReportAlreadyOpen": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportFailed": "The report wasn't sent. Check your internet connection and try again.",
+  "@branchReportFailed": {
+    "description": "TAS-769 branch location report sheet"
+  }
 }

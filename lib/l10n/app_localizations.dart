@@ -15808,6 +15808,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chain administration'**
   String get approverChainAdministration;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong branch location?'**
+  String get branchReportAction;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong branch location?'**
+  String get branchReportSheetTitle;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the branch you\'re standing in now. Your supervisor will review the report, and the branch location won\'t change until it\'s reviewed.'**
+  String get branchReportSheetIntro;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Nearest to you'**
+  String get branchReportNearest;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get branchReportNoteLabel;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. I\'m standing at the branch entrance'**
+  String get branchReportNoteHint;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Send report'**
+  String get branchReportSend;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the branch first'**
+  String get branchReportChooseBranch;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Report sent to your supervisor'**
+  String get branchReportSent;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Your location comes from a location-changing app, and your supervisor will see that.'**
+  String get branchReportMockedWarning;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away, per the system'**
+  String branchReportDistance(Object distance);
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'{km} km'**
+  String branchReportKm(Object km);
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'{meters} m'**
+  String branchReportMeters(Object meters);
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'You already have an open report for this branch. Wait for your supervisor\'s reply.'**
+  String get branchReportAlreadyOpen;
+
+  /// TAS-769 branch location report sheet
+  ///
+  /// In en, this message translates to:
+  /// **'The report wasn\'t sent. Check your internet connection and try again.'**
+  String get branchReportFailed;
 }
 
 class _AppLocalizationsDelegate
