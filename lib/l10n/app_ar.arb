@@ -2319,6 +2319,9 @@
   "@profileIdentityEditViaSupervisor": {
     "description": "Hint under the delegate's personal info: delegates cannot edit identity fields themselves (TAS-72)"
   },
+  "attOutsideChainBranches": "أنت خارج نطاق فروع {chain}",
+  "attMoveCloserInChain": "اقترب من فرع في {chain} لتسجيل الحضور",
+  "attSwitchChain": "غيّر السلسلة",
   "attYouAreAtChainBranch": "أنت في {chain} - {branch}",
   "autoSwitchedToChainBranch": "أنت في {branch} — تم التبديل تلقائياً إلى {chain}",
   "autoSwitchUndo": "تراجع",

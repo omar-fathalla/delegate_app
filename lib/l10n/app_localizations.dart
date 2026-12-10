@@ -6024,6 +6024,24 @@ abstract class AppLocalizations {
   /// **'To change your name or email, please contact your supervisor.'**
   String get profileIdentityEditViaSupervisor;
 
+  /// No description provided for @attOutsideChainBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re not at a branch of {chain}'**
+  String attOutsideChainBranches(String chain);
+
+  /// No description provided for @attMoveCloserInChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Move closer to a branch of {chain} to check in'**
+  String attMoveCloserInChain(String chain);
+
+  /// No description provided for @attSwitchChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Change chain'**
+  String get attSwitchChain;
+
   /// No description provided for @attYouAreAtChainBranch.
   ///
   /// In en, this message translates to:

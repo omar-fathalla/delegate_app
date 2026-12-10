@@ -3421,6 +3421,19 @@ class AppLocalizationsAr extends AppLocalizations {
       'لتغيير الاسم أو البريد الإلكتروني، يرجى التواصل مع المشرف.';
 
   @override
+  String attOutsideChainBranches(String chain) {
+    return 'أنت خارج نطاق فروع $chain';
+  }
+
+  @override
+  String attMoveCloserInChain(String chain) {
+    return 'اقترب من فرع في $chain لتسجيل الحضور';
+  }
+
+  @override
+  String get attSwitchChain => 'غيّر السلسلة';
+
+  @override
   String attYouAreAtChainBranch(String chain, String branch) {
     return 'أنت في $chain - $branch';
   }

@@ -2801,6 +2801,23 @@
   "@profileIdentityEditViaSupervisor": {
     "description": "Hint under the delegate's personal info: delegates cannot edit identity fields themselves (TAS-72)"
   },
+  "attOutsideChainBranches": "You're not at a branch of {chain}",
+  "@attOutsideChainBranches": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "attMoveCloserInChain": "Move closer to a branch of {chain} to check in",
+  "@attMoveCloserInChain": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "attSwitchChain": "Change chain",
   "attYouAreAtChainBranch": "You are at {chain} - {branch}",
   "@attYouAreAtChainBranch": {
     "placeholders": {

@@ -24,6 +24,7 @@ import 'package:delegate_app/features/photo_permission/presentation/photo_report
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/auth/domain/delegate_chain_merge.dart';
 import 'package:delegate_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/delegate_tasks_screen.dart';
@@ -237,8 +238,11 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _loadAllDelegates() async {
-    final result = await di.sl<AuthRepository>().getCachedAllDelegates();
+    final repo = di.sl<AuthRepository>();
+    var cached = const <Delegate>[];
+    final result = await repo.getCachedAllDelegates();
     result.fold((_) {}, (delegates) {
+      cached = delegates;
       if (mounted) setState(() => _allDelegates = _filterDelegatesForContext(delegates));
     });
 
@@ -247,19 +251,34 @@ class _MainScreenState extends State<MainScreen> {
       // TAS-272: a delegate refreshes its own copies in every chain; the
       // staff lookup returned nothing for delegates, so new chains never
       // showed up until a re-login.
-      final repo = di.sl<AuthRepository>();
-      final remoteResult = widget.delegate.role == UserRole.delegate
-          ? await repo.refreshDelegateProfiles(widget.delegate.phoneNumber)
-          : await repo.getDelegatesByPhone(widget.delegate.phoneNumber);
-      remoteResult.fold((_) {}, (latestDelegates) {
-        if (latestDelegates.isNotEmpty) {
-          di.sl<AuthRepository>().cacheAllDelegates(latestDelegates);
-          _adoptFreshNames(latestDelegates);
-          if (mounted) {
-            setState(() => _allDelegates = _filterDelegatesForContext(latestDelegates));
-          }
-        }
-      });
+      if (widget.delegate.role == UserRole.delegate) {
+        final remote = await repo.refreshDelegateProfiles(widget.delegate.phoneNumber);
+        remote.fold((_) {}, (read) {
+          // TAS-681: a server read that failed falls back to the phone's
+          // Firestore cache, which may hold one chain only; writing that over
+          // the saved list hid «تبديل المنظمة» and the auto chain switch
+          // until the next login. Merge instead of replacing.
+          final merged = mergeDelegateChains(
+            cached: cached,
+            fresh: read.delegates,
+            fromServer: read.fromServer,
+            allowedIds: read.allowedIds,
+          );
+          _adoptLatest(merged, read.delegates);
+        });
+      } else {
+        final remote = await repo.getDelegatesByPhone(widget.delegate.phoneNumber);
+        remote.fold((_) {}, (latest) => _adoptLatest(latest, latest));
+      }
+    }
+  }
+
+  void _adoptLatest(List<Delegate> list, List<Delegate> freshCopies) {
+    if (list.isEmpty) return;
+    di.sl<AuthRepository>().cacheAllDelegates(list);
+    _adoptFreshNames(freshCopies);
+    if (mounted) {
+      setState(() => _allDelegates = _filterDelegatesForContext(list));
     }
   }
 
@@ -423,6 +442,10 @@ class _MainScreenState extends State<MainScreen> {
               delegate: delegate,
               memberships: _allDelegates,
               onAutoSwitchChain: _autoSwitchPaused ? null : _autoSwitchToChain,
+              // TAS-681: «غيّر السلسلة» next to the outside-the-zone status.
+              onSwitchChain: _allDelegates.length > 1
+                  ? () => _showOrgSwitcher(context, Theme.of(context).colorScheme)
+                  : null,
             ),
           )
         else

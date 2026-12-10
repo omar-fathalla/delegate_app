@@ -160,6 +160,10 @@ class AttendanceScreen extends StatefulWidget {
   final Future<void> Function(Delegate target, String branchLabel)?
   onAutoSwitchChain;
 
+  /// TAS-681: opens the chain picker («تبديل المنظمة»). Shown next to the
+  /// outside-the-zone status for a delegate in several chains.
+  final VoidCallback? onSwitchChain;
+
   /// TAS-720: the live tracking engine. Tests pass a fake to count starts
   /// and stops; the app keeps the shared engine.
   final AttendanceTracking tracking;
@@ -170,6 +174,7 @@ class AttendanceScreen extends StatefulWidget {
     this.viewOnly = false,
     this.memberships = const [],
     this.onAutoSwitchChain,
+    this.onSwitchChain,
     this.tracking = const SharedAttendanceTracking(),
   });
 
@@ -464,6 +469,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   List<Branch> _orgBranches = [];
   bool _isLoadingBranches = false;
   Position? _currentPosition;
+  /// Set in build from the bloc state (TAS-681).
+  bool _hasOpenShift = false;
   Branch? _matchedBranch;
   Branch? _nearestBranch;
   double? _distanceToNearest;
@@ -505,6 +512,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _otherChainOrgIds.isNotEmpty;
 
   bool get _hasSeveralChains => _otherChainOrgIds.isNotEmpty;
+
+  /// TAS-681: the open chain's name, for a delegate in several chains.
+  String? get _openChainName {
+    final name = widget.delegate.organizationName.trim();
+    return _hasSeveralChains && name.isNotEmpty ? name : null;
+  }
 
   /// The open chain plus every other chain the delegate belongs to.
   Set<String> get _memberOrgIds => {
@@ -993,6 +1006,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             );
             isCheckedIn = activeAttendance != null;
           }
+          // TAS-681: the status card hides «غيّر السلسلة» during a shift.
+          _hasOpenShift = isCheckedIn;
 
           // TAS-672: only a freshly loaded history, never the cached one
           // (it still shows the open shift right after check-out).
@@ -1636,6 +1651,35 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                         ),
                       ),
                     ),
+                    // TAS-681: outside every branch of the open chain, a
+                    // delegate in several chains can pick another one.
+                    // Not while a check runs, not when location failed (the
+                    // help card shows then: «outside» is not known), and
+                    // never during a shift: switching then would leave the
+                    // shift open in this chain.
+                    if (!isBusy &&
+                        !_isInsideGeofence &&
+                        _locationFailure == null &&
+                        _lastLocationFailure == null &&
+                        !_hasOpenShift &&
+                        _hasSeveralChains &&
+                        widget.onSwitchChain != null) ...[
+                      const SizedBox(height: TashilSpacing.xs),
+                      SizedBox(
+                        width: double.infinity,
+                        child: TextButton.icon(
+                          key: const Key('attendance_switch_chain_button'),
+                          onPressed: widget.onSwitchChain,
+                          style: TextButton.styleFrom(
+                            foregroundColor: onStatusContainer,
+                          ),
+                          icon: const Icon(Symbols.swap_horiz_rounded),
+                          label: Text(
+                            AppLocalizations.of(context)!.attSwitchChain,
+                          ),
+                        ),
+                      ),
+                    ],
                     // Open-settings help when the location check failed
                     // (TAS-283).
                     if (_locationFailure != null && !isBusy) ...[
@@ -1713,13 +1757,14 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               dropdownMenuEntries: [
                 DropdownMenuEntry(
                   value: 'all',
-                  label: '${l10n.allChains} · $_allAttendedDaysCount',
+                  // TAS-681: «· 0» read as «not added»; it is days.
+                  label: '${l10n.allChains} · ${l10n.daysCount(_allAttendedDaysCount)}',
                 ),
                 for (final c in chains)
                   DropdownMenuEntry(
                     value: c,
                     label:
-                        '${_formatChainName(c, isArabic: isArabic)} · ${_chainDaysCount[c] ?? 0}',
+                        '${_formatChainName(c, isArabic: isArabic)} · ${l10n.daysCount(_chainDaysCount[c] ?? 0)}',
                   ),
               ],
               onSelected: (v) {
@@ -2335,16 +2380,19 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         // TAS-396: an imprecise fix whose error circle reaches the branch is
         // a weak signal, not "move closer". The geofence decision is
         // unchanged.
+        // TAS-681: with several chains, say which chain was measured.
         _locationStatusMessage = weakSignal
             ? AppLocalizations.of(context)!.attWeakSignalNearBranch
+            : _openChainName != null
+            ? AppLocalizations.of(context)!.attMoveCloserInChain(_openChainName!)
             : AppLocalizations.of(context)!.attMoveCloser;
         if (weakSignal && !silent) {
           _locationFailure = LocationFailureKind.weakSignal;
         }
       } else {
-        _locationStatusMessage = AppLocalizations.of(
-          context,
-        )!.attOutsideApprovedBranches;
+        _locationStatusMessage = _openChainName != null
+            ? AppLocalizations.of(context)!.attOutsideChainBranches(_openChainName!)
+            : AppLocalizations.of(context)!.attOutsideApprovedBranches;
       }
     });
 
