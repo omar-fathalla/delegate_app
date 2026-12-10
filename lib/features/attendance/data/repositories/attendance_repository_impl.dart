@@ -9,6 +9,7 @@ import 'package:delegate_app/features/attendance/data/offline_rejections.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance_pagination_result.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
@@ -736,9 +737,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   /// ([OfflineAttendanceRejected]) is also put in [OfflineRejections], and
   /// only the delegate shell shows it, whoever started the run.
   @override
-  Future<Either<Failure, void>> syncPendingAttendance({String? userId}) async {
+  Future<Either<Failure, AttendanceSyncOutcome>> syncPendingAttendance({
+    String? userId,
+  }) async {
     final uid = userId?.trim() ?? '';
-    if (uid.isEmpty) return const Right(null);
+    if (uid.isEmpty) return const Right(AttendanceSyncOutcome.nothing);
     final running = _syncRuns[uid];
     if (running != null) {
       running.rerun = true;
@@ -756,7 +759,10 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
   final Map<String, _SyncRun> _syncRuns = {};
 
-  Future<Either<Failure, void>> _runSync(String uid, _SyncRun run) async {
+  Future<Either<Failure, AttendanceSyncOutcome>> _runSync(
+    String uid,
+    _SyncRun run,
+  ) async {
     final r = await _runPasses(uid, run);
     final failure = r.fold((f) => f, (_) => null);
     if (failure is! OfflineAttendanceRejected) return r;
@@ -769,11 +775,20 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     );
   }
 
-  Future<Either<Failure, void>> _runPasses(String uid, _SyncRun run) async {
-    Either<Failure, void>? rejection;
+  Future<Either<Failure, AttendanceSyncOutcome>> _runPasses(
+    String uid,
+    _SyncRun run,
+  ) async {
+    Either<Failure, AttendanceSyncOutcome>? rejection;
+    var sent = 0;
     while (true) {
       run.rerun = false;
-      final r = await _syncPendingOnce(uid);
+      final pass = await _syncPendingOnce(uid);
+      // TAS-841: what every pass sent, not only the last one.
+      sent += pass.fold((_) => 0, (o) => o.sent);
+      final r = pass.map(
+        (o) => AttendanceSyncOutcome(sent: sent, offline: o.offline),
+      );
       final isRejection = r.fold(
         (f) => f is OfflineAttendanceRejected,
         (_) => false,
@@ -788,17 +803,24 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     }
   }
 
-  Future<Either<Failure, void>> _syncPendingOnce(String uid) async {
+  Future<Either<Failure, AttendanceSyncOutcome>> _syncPendingOnce(
+    String uid,
+  ) async {
     final items = offlineQueue.pending(uid);
-    if (items.isEmpty) return const Right(null);
+    // TAS-841: nothing to send is not a failure, but offline it is not
+    // «تمت المزامنة» either: say so, from the same check as a real send.
+    if (items.isEmpty) {
+      return Right(AttendanceSyncOutcome(offline: !await _hasConnection()));
+    }
     if (!await _hasConnection()) {
       return const Left(NetworkFailure(kOfflineSyncRetryMessage));
     }
     final rejected = <String>[];
     final droppedCheckIns = <String>{};
+    var sent = 0;
     // TAS-790: a refusal already took an item off the queue, so it must be
     // returned even when a later item stops the pass on the network.
-    Either<Failure, void> stop() => rejected.isEmpty
+    Either<Failure, AttendanceSyncOutcome> stop() => rejected.isEmpty
         ? const Left(NetworkFailure(kOfflineSyncRetryMessage))
         : Left(
             OfflineAttendanceRejected(
@@ -817,6 +839,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
           adoptTime: i == items.length - 1,
         );
         await offlineQueue.remove(uid, a.id);
+        sent++;
       } on ServerFailure catch (f) {
         // Refused on purpose: AttendanceServerRefused, or outside the branch
         // (GeofenceOutsideFailure, TAS-397). Other server failures retry.
@@ -845,7 +868,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         OfflineAttendanceRejected(offlineRecordRejectedMessage(rejected.first)),
       );
     }
-    return const Right(null);
+    return Right(AttendanceSyncOutcome(sent: sent));
   }
 
   @override
@@ -893,7 +916,7 @@ class OfflineAttendanceRejected extends ServerFailure {
 }
 
 class _SyncRun {
-  late Future<Either<Failure, void>> done;
+  late Future<Either<Failure, AttendanceSyncOutcome>> done;
   bool rerun = false;
 }
 

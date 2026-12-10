@@ -35,20 +35,24 @@ enum SyncStatus { initial, inProgress, success, failure, rejected }
 
 /// TAS-628: how one sync ended. [id] grows with every sync of this bloc, so
 /// the tab says each result once, whatever emits came in between; [announce]
-/// is the one from the [SyncRequested] that started it.
+/// is the one from the [SyncRequested] that started it. [offline] (TAS-841):
+/// a success that sent nothing because the queue was empty and the phone had
+/// no network.
 class AttendanceSyncResult extends Equatable {
   const AttendanceSyncResult({
     required this.id,
     required this.status,
     required this.announce,
+    this.offline = false,
   });
 
   final int id;
   final SyncStatus status;
   final bool announce;
+  final bool offline;
 
   @override
-  List<Object?> get props => [id, status, announce];
+  List<Object?> get props => [id, status, announce, offline];
 }
 
 class AttendanceHistoryLoaded extends AttendanceState {
