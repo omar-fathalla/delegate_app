@@ -12,6 +12,12 @@ const String kCheckOutUnknownMessage =
     'النت ضعيف ومقدرناش نتأكد إن الانصراف اتسجّل. جرّب تاني، ومش هيتسجّل مرتين.';
 const String kAlreadyCheckedOutMessage = 'إنت مسجّل انصراف بالفعل.';
 
+// TAS-361: check-in / check-out are written by the server only.
+const String kCheckInNoBranchIdMessage =
+    'الفرع ده محتاج تحديث قبل ما تسجّل عليه. كلّم المشرف يسجلك، أو جرّب فرع تاني.';
+const String kAttendanceServiceUnavailableMessage =
+    'خدمة الحضور مش متاحة دلوقتي. جرّب تاني بعد شوية، أو كلّم المشرف يسجلك.';
+
 /// A check-out within this window after check-in asks for confirmation.
 const Duration kEarlyCheckOutConfirmWindow = Duration(minutes: 10);
 

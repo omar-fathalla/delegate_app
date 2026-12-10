@@ -268,18 +268,23 @@ describe("expression budget headroom (TAS-105)", () => {
     });
   };
 
-  test(`attendance_logs create keeps ${ATTENDANCE_PAD} spare pad units (OTP-verified delegate check-in)`, async () => {
+  // TAS-361: a delegate no longer creates attendance from the client, so the
+  // only allowed create left is staff in scope (HR records a check-in by hand).
+  test(`attendance_logs create keeps ${ATTENDANCE_PAD} spare pad units (HR manual check-in)`, async () => {
     await assertBudgetHeadroom({
       rules: RULES,
       line: "allow read: if staffToken() && canReadOrgAdminAttendanceByOrgId();\n      allow read: if canReadAttendance();\n" +
         "      allow create: if canCreateAttendance();",
       pad: ATTENDANCE_PAD,
       projectId: "demo-expression-budget-attendance",
-      seed: seedDel1,
-      request: (e) => e.authenticatedContext("del-1", {...DELEGATE_TOKEN, otp_required: true, otp_verified: true})
+      seed: async (db) => {
+        await seedDel1(db);
+        await db.doc("users/comp").set({role: "company-admin", organizationUID: "o1", companyUID: "c1"});
+      },
+      request: (e) => e.authenticatedContext("comp", {firebase: {sign_in_provider: "password"}})
         .firestore().collection("attendance_logs").add({
           delegateId: "del-1", userId: "del-1", organizationId: "o1", companyId: "c1",
-          timestamp: serverTimestamp(),
+          type: "check_in", timestamp: new Date(), isManuallyAdjusted: true,
         }),
     });
   });

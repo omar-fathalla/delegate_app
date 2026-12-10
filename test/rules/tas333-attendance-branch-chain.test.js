@@ -1,6 +1,10 @@
 /**
  * TAS-333: a delegate's check-in must name a branch of one of its own chains.
  *
+ * TAS-361: a delegate no longer writes its own attendance from the client at
+ * all (delegateCheckIn checks the branch chain on the server), so every case
+ * here, even its own chain, is now denied by the rules.
+ *
  * Two chains have a branch at the same place. The delegate is a member of
  * o-own only (or o-own + o-second when multi-chain). A check-in whose
  * branchOrganizationUID is a chain it is not a member of is denied; old
@@ -11,7 +15,7 @@
 const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
-const {initializeTestEnvironment, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
+const {initializeTestEnvironment, assertDeniedByRule} = require("./_rules_testing");
 const {doc, setDoc, serverTimestamp} = require("firebase/firestore");
 
 let env;
@@ -35,8 +39,8 @@ const checkIn = (over) => ({
 });
 
 describe("TAS-333 check-in branch chain", () => {
-  test("own chain branch is allowed", () =>
-    assertSucceeds(setDoc(doc(delegate(), "attendance_logs/own"), checkIn())));
+  test("TAS-361: own chain branch is denied too (server only)", () =>
+    assertDeniedByRule(setDoc(doc(delegate(), "attendance_logs/own"), checkIn())));
 
   test("branch of a chain the delegate is not in is denied", () =>
     assertDeniedByRule(setDoc(doc(delegate(), "attendance_logs/foreign"), checkIn({
@@ -47,15 +51,15 @@ describe("TAS-333 check-in branch chain", () => {
     assertDeniedByRule(setDoc(doc(delegate(), "attendance_logs/empty"),
       checkIn({branchOrganizationUID: ""}))));
 
-  test("legacy log without branchOrganizationUID still passes", () => {
+  test("TAS-361: legacy log without branchOrganizationUID is denied", () => {
     const legacy = checkIn();
     delete legacy.branchOrganizationUID;
     delete legacy.branchId;
-    return assertSucceeds(setDoc(doc(delegate(), "attendance_logs/legacy"), legacy));
+    return assertDeniedByRule(setDoc(doc(delegate(), "attendance_logs/legacy"), legacy));
   });
 
-  test("multi-chain delegate: branch of its second chain is a member chain", () =>
-    assertSucceeds(setDoc(doc(delegate({orgIds: ["o-own", "o-second"], companyIds: ["c-own", "c-2"]}),
+  test("TAS-361: multi-chain delegate, its second chain is denied too", () =>
+    assertDeniedByRule(setDoc(doc(delegate({orgIds: ["o-own", "o-second"], companyIds: ["c-own", "c-2"]}),
       "attendance_logs/second"), checkIn({branchOrganizationUID: "o-second", branchId: "br-2"}))));
 
   test("multi-chain delegate: still denied for a chain outside its claims", () =>

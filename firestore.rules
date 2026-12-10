@@ -306,20 +306,6 @@ service cloud.firestore {
         || membershipListHas('companyIds', compId));
     }
 
-    // TAS-674: the delegate doc under the chain and company proves the
-    // membership (the source of truth; one exists()). Used where the write
-    // names both, and for a delegate ID token with no claims at all (the
-    // stored Auth user lost them when setCustomUserClaims failed): its uid is
-    // the delegate doc id (legacy uid, v1.14.x).
-    function delegateDocIn(orgId, compId) {
-      return orgId is string && orgId != '' && compId is string && compId != ''
-        && exists(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/delegates/$(myDelegateId()));
-    }
-
-    function unclaimedDelegateIn(orgId, compId) {
-      return signedIn() && rawClaim('role') == '' && delegateOtpOk() && delegateDocIn(orgId, compId);
-    }
-
     // Signed in with a staff token (not a delegate custom token).
     function staffToken() {
       return request.auth != null && request.auth.token.get('role', '') != 'delegate';
@@ -2642,37 +2628,6 @@ service cloud.firestore {
         || (isCompanyScopedStaff() && co != '' && ('co:' + co) in keys));
     }
 
-    // TAS-48: a person writing their own attendance cannot pick the time.
-    // Live check-in / check-out use the server time; the only past time
-    // allowed is the app's auto check-out of an expired session.
-    function attendanceOwnTimeOk(d) {
-      return d.get('timestamp', null) == request.time
-        || (d.get('isAutoCheckOut', false) == true
-          && d.get('type', '') == 'check_out'
-          && d.get('timestamp', null) is timestamp
-          && d.timestamp < request.time);
-    }
-
-    function attendanceOwnCreateOk() {
-      let d = request.resource.data;
-      return attendanceOwnTimeOk(d)
-        && !d.keys().hasAny(['checkOutTime', 'isManuallyAdjusted', 'lastAdjustedBy',
-          'lastAdjustedAt', 'adjustmentReason', 'adjustmentNotes']);
-    }
-
-    // Own record update = closing the session only (check-out fields).
-    function attendanceOwnUpdateOk() {
-      let d = request.resource.data;
-      let ch = d.diff(resource.data).affectedKeys();
-      return ch.hasOnly(['checkOutTime', 'checkOutLocation', 'checkOutDocId',
-          'autoClosedDuplicate', 'isAutoCheckOut', 'autoCheckOutReason'])
-        && (!ch.hasAny(['checkOutTime'])
-          || d.checkOutTime == request.time
-          || (d.get('isAutoCheckOut', false) == true
-            && d.checkOutTime is timestamp
-            && d.checkOutTime < request.time));
-    }
-
     // ownsDelegateId covers delegateOwns (same id / claim checks).
     function attendanceOwns(d) {
       return ownsDelegateId(d.get('delegateId', '')) || ownsDelegateId(d.get('userId', ''));
@@ -2701,42 +2656,31 @@ service cloud.firestore {
         'isManualEntry'];
     }
 
+    // TAS-361: nobody writes their own attendance from a client. Check-in
+    // and check-out go through delegateCheckIn / delegateCheckOut (Admin SDK:
+    // server time, branch and distance checked on the server, one open
+    // session), and a forgotten session is marked by markForgottenAttendance
+    // (TAS-362). This replaces the TAS-48 time checks and the TAS-333 / TAS-674
+    // delegate branches: a delegate token, a claim-less delegate token and a
+    // staff token naming itself are all refused here. Staff keep writing
+    // other people's records (manual edits) in their own scope.
     function canCreateAttendance() {
       let d = request.resource.data;
-      return signedIn() && !d.keys().hasAny(attendanceServerKeys()) && (attendanceOwns(d)
-        ? attendanceOwnCreateOk()
-          && (staffToken()
-            // TAS-674: a delegate token with no claims (no role) is not staff.
-            ? (unclaimedDelegateIn(attendanceOrgOf(d), attendanceCoOf(d))
-                && attendanceBranchOrgOk(d))
-              || staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true)
-            : isDelegate()
-              && (delegateDocIn(attendanceOrgOf(d), attendanceCoOf(d)) || delegateInOrg(attendanceOrgOf(d)))
-              && attendanceBranchOrgOk(d))
-        : staffToken() && staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true));
-    }
-
-    // TAS-333: a delegate's check-in names a branch of one of its own chains
-    // (claims only, no reads). Logs without branchOrganizationUID still pass.
-    function attendanceBranchOrgOk(d) {
-      return !d.keys().hasAny(['branchOrganizationUID'])
-        || d.branchOrganizationUID == attendanceOrgOf(d)
-        || delegateInOrg(d.branchOrganizationUID)
-        || (rawClaim('role') == '' && membershipListHas('orgIds', d.branchOrganizationUID));
+      return signedIn() && staffToken() && !attendanceOwns(d)
+        && !d.keys().hasAny(attendanceServerKeys())
+        && staffTargetOk(attendanceOrgOf(d), attendanceCoOf(d), true);
     }
 
     // Staff may not move a record to another company or chain (stored and
-    // incoming in the same scope). Owners only close their session.
+    // incoming in the same scope), nor make it their own.
     function canUpdateAttendance() {
       let d = request.resource.data;
       let old = resource.data;
-      return signedIn() && (attendanceOwns(old)
-        ? attendanceOwnUpdateOk()
-        : (staffToken()
-          && !d.diff(old).affectedKeys().hasAny(attendanceServerKeys())
-          && attendanceOrgOf(d) == attendanceOrgOf(old)
-          && attendanceCoOf(d) == attendanceCoOf(old)
-          && staffTargetOk(attendanceOrgOf(old), attendanceCoOf(old), true)));
+      return signedIn() && staffToken() && !attendanceOwns(old) && !attendanceOwns(d)
+        && !d.diff(old).affectedKeys().hasAny(attendanceServerKeys())
+        && attendanceOrgOf(d) == attendanceOrgOf(old)
+        && attendanceCoOf(d) == attendanceCoOf(old)
+        && staffTargetOk(attendanceOrgOf(old), attendanceCoOf(old), true);
     }
 
     match /attendance_logs/{logId} {
