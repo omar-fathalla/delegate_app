@@ -367,6 +367,11 @@ export function reviewCopyDocuments(
 }
 
 /** Request fields that drop a proposed ID card (applied or rejected). */
+/** `{documents}` for an update, or nothing when the copy has no list (never `undefined`). */
+export function documentsPatch(documents: unknown): Data {
+  return Array.isArray(documents) ? {documents} : {};
+}
+
 export function clearProposedIdFields(): Data {
   const out: Data = {[PROPOSED_ID_ENTRY]: FieldValue.delete()};
   for (const proposed of Object.values(PROPOSED_ID_TOP_FIELDS)) out[proposed] = FieldValue.delete();
@@ -483,7 +488,9 @@ export const reviewDocReuploadRequest = functions
 
       let actDocs: unknown = actSnap.exists ? actSnap.data()?.documents : undefined;
       if (actDocs !== undefined) {
-        for (const key of pendingDocKeys(actDocs, req.docKeys)) {
+        // The keys still pending on the delegate (before this review), not
+        // whatever the old activation request still holds.
+        for (const key of pendingDocKeys(delegateData.documents, req.docKeys)) {
           const actReview = applyPrivilegedDocumentReview(actDocs, docTypeForKey(key), approve, caller.uid, reason, at);
           if (actReview.ok) actDocs = actReview.documents;
         }
@@ -510,7 +517,7 @@ export const reviewDocReuploadRequest = functions
       reviewed.forEach((r, i) => {
         const cur = r.snap.data() || {};
         tx.update(r.snap.ref, {
-          documents: r.documents,
+          ...documentsPatch(r.documents),
           ...r.top,
           ...(i === 0 && plan ? restoreDelegateFields(plan) : {}),
           ...(cur[OPEN_DOC_REUPLOAD_FIELD] !== undefined ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),

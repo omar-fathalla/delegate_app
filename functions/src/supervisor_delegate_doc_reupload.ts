@@ -16,6 +16,7 @@ import {FieldValue} from "firebase-admin/firestore";
 import {
   SUPERVISOR_ID_REUPLOAD_REASON,
   decideSupervisorDocReupload,
+  documentKeyForDocType,
   isKnownSupervisorReuploadDocType,
   mergeReuploadedDocument,
   reuploadSetsDelegatePending,
@@ -23,8 +24,13 @@ import {
 import {validateDelegateDocumentObjectPath} from "./privileged_delegate_doc_reupload_logic";
 import {refFieldsForDocType, requestRefFields} from "./delegate_doc_ref_fields";
 import {claimBackedCaller} from "./staff_claims";
-import {OPEN_DOC_REUPLOAD_FIELD} from "./doc_reupload_request_logic";
-import {notifyDocReupload, readOpenDocReuploadTx, upsertOpenDocReuploadTx} from "./doc_reupload_request";
+import {OPEN_DOC_REUPLOAD_FIELD, PROPOSED_ID_REJECTED, hasProposedId} from "./doc_reupload_request_logic";
+import {
+  clearProposedIdFields,
+  notifyDocReupload,
+  readOpenDocReuploadTx,
+  upsertOpenDocReuploadTx,
+} from "./doc_reupload_request";
 
 const opts = {timeoutSeconds: 60, memory: "256MB" as const};
 
@@ -174,7 +180,14 @@ export const supervisorReuploadDelegateDocument = functions
           ...requestRefFields(docType, newUrl, newPath),
         },
         // TAS-534 review (1): the reviewer sees the new file on the card.
-        extend: {...refFields},
+        // TAS-543: a newer ID card from the supervisor replaces an ID card the
+        // delegate proposed (and an earlier rejection of that proposal).
+        extend: {
+          ...refFields,
+          ...(documentKeyForDocType(docType) === "nationalityId" &&
+            (hasProposedId(state.open?.data) || state.open?.data?.[PROPOSED_ID_REJECTED] !== undefined) ?
+            {...clearProposedIdFields(), [PROPOSED_ID_REJECTED]: FieldValue.delete()} : {}),
+        },
       });
       return upsert.created ? {id: upsert.id, data: upsert.data} : null;
     });

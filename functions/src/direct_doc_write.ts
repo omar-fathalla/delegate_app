@@ -41,7 +41,12 @@ import {
   proposedIdFields,
   uploaderRoleOf,
 } from "./direct_doc_write_logic";
-import {notifyDocReupload, readOpenDocReuploadTx, upsertOpenDocReuploadTx} from "./doc_reupload_request";
+import {
+  clearProposedIdFields,
+  notifyDocReupload,
+  readOpenDocReuploadTx,
+  upsertOpenDocReuploadTx,
+} from "./doc_reupload_request";
 import {PROPOSED_ID_REJECTED} from "./doc_reupload_request_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();
@@ -142,9 +147,15 @@ export async function handleDirectDocWrite(
         ...card,
         ...proposal,
       },
-      // A new proposal replaces an older one (the last card wins) and clears
-      // an earlier rejection mark.
-      extend: {...card, ...proposal, ...(reverted ? {[PROPOSED_ID_REJECTED]: FieldValue.delete()} : {})},
+      // Any newer ID card replaces an older proposal in full (the last card
+      // wins, no field of the old one survives) and clears a rejection mark;
+      // a card from someone else (not reverted) leaves no proposal at all.
+      extend: {
+        ...card,
+        ...(reqKeys.includes("nationalityId") ?
+          {...clearProposedIdFields(), [PROPOSED_ID_REJECTED]: FieldValue.delete()} : {}),
+        ...proposal,
+      },
     });
     return {upsert, reverted};
   });

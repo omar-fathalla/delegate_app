@@ -29,6 +29,7 @@ import {OPEN_DOC_REUPLOAD_FIELD, PROPOSED_ID_REJECTED, hasProposedId} from "./do
 import {
   clearProposedIdFields,
   closeFieldsFor,
+  documentsPatch,
   notifyDocReuploadRejectedSafe,
   readDelegateCopiesTx,
   readOpenDocReuploadTx,
@@ -250,7 +251,7 @@ export const privilegedReuploadDelegateDocument = functions
           const other = c.data() || {};
           const r = reviewCopyDocuments(other.documents, open && proposed ? open.data : {docKeys: [docKey]},
             approve, caller.uid, reason, at, docKey);
-          tx.update(c.ref, {documents: r.documents, ...r.top, updatedAt: FieldValue.serverTimestamp()});
+          tx.update(c.ref, {...documentsPatch(r.documents), ...r.top, updatedAt: FieldValue.serverTimestamp()});
         }
         if (restore) writeIdReviewRestoreSideTx(tx, db, delegateRef, cur, restore.plan, restore.read);
         if (open && close) {
@@ -312,6 +313,10 @@ export const privilegedReuploadDelegateDocument = functions
       const state = await readOpenDocReuploadTx(tx, db, delegateUid);
       const open = state.open;
       const reqSnap = await tx.get(reqRef);
+      // TAS-543: the other copies of the delegate get the same approved file,
+      // so closing the request leaves no copy pending without a request.
+      const copies = (await readDelegateCopiesTx(tx, db, await tx.get(delegateRef), delegateUid, companyUID))
+        .slice(1);
       const documents = mergePrivilegedReuploadedDocument(
         cur.documents,
         docType,
@@ -337,6 +342,11 @@ export const privilegedReuploadDelegateDocument = functions
         ...(cur[OPEN_DOC_REUPLOAD_FIELD] !== undefined ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
         updatedAt: FieldValue.serverTimestamp(),
       });
+      for (const c of copies) {
+        const otherDocs = mergePrivilegedReuploadedDocument(
+          c.data()?.documents, docType, newUrl, at, caller.uid, newPath);
+        tx.update(c.ref, {...refFields, documents: otherDocs, updatedAt: FieldValue.serverTimestamp()});
+      }
       if (restoreNow) writeIdReviewRestoreSideTx(tx, db, delegateRef, cur, restoreNow.plan, restoreNow.read);
       if (open && (close || dropProposal)) {
         tx.set(open.ref, {

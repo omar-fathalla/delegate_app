@@ -129,9 +129,27 @@ async function lockOf(uid) {
   return s.exists ? s.data().requestId : undefined;
 }
 
+/** The privileged upload checks the Storage object: every object exists here. */
+function patchStorageExists() {
+  const storage = admin.storage();
+  const origBucket = storage.bucket.bind(storage);
+  storage.bucket = (name) => {
+    const bucket = origBucket(name);
+    const origFile = bucket.file.bind(bucket);
+    bucket.file = (path) => {
+      const file = origFile(path);
+      file.getMetadata = async () => [{name: path}];
+      file.exists = async () => [true];
+      return file;
+    };
+    return bucket;
+  };
+}
+
 test.before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
   fn = require("../../functions/lib/index.js");
+  patchStorageExists();
   handleDirect = require("../../functions/lib/direct_doc_write.js").handleDirectDocWrite;
   db = admin.firestore();
   for (const o of ["o1", "o2"]) {
@@ -384,6 +402,63 @@ test("the profile review mode applies a proposed card on every copy and closes t
   }
   assert.equal((await data(`delegate_requests/${req.id}`)).status, "approved");
   assert.equal(await lockOf("e10"), undefined);
+});
+
+test("a supervisor's newer ID card replaces the delegate's proposed one: approval keeps the supervisor's", async () => {
+  await oneCopy("e13");
+  for (const ev of await clientWrite([p1("e13")], "nationalIdFront", "f-self-e13")) await fire(ev, "e13");
+  const [req] = await openRequests("e13");
+  assert.ok(req.proposedNationalityIdEntry, "the delegate's card waits on the request");
+  await sup("e13", "nationalIdFront", "f-sup-e13");
+  const mid = await data(`delegate_requests/${req.id}`);
+  assert.equal(mid.proposedNationalityIdEntry, undefined, "the supervisor's card drops the proposal");
+  assert.equal(mid.proposedNationalIdFrontUrl, undefined);
+  const ok = await review(req.id, true, "sa");
+  assert.equal(ok.status, "approved");
+  const d = await data(p1("e13"));
+  assert.match(d.nationalIdFrontUrl, /f-sup-e13/);
+  assert.match(nidOf(d).documentURL, /f-sup-e13/);
+  assert.equal(nidOf(d).documentStatus, "approved");
+  assert.equal(d.status, "active", "the supervisor's card is approved: the delegate comes back");
+});
+
+test("a second own ID card replaces the first proposal in full (no field of the first survives)", async () => {
+  await oneCopy("e16");
+  for (const ev of await clientWrite([p1("e16")], "nationalIdFront", "f1-e16")) await fire(ev, "e16");
+  const [ev2] = await clientWrite([p1("e16")], "nationalIdBack", "b2-e16");
+  await fire(ev2, "e16");
+  const [req] = await openRequests("e16");
+  assert.equal(req.proposedNationalIdFrontUrl, undefined, "the first card's front is not kept");
+  assert.equal(req.proposedNationalIdBackUrl, "https://cdn.example/b2-e16.jpg");
+});
+
+test("a copy with no documents list does not break the review", async () => {
+  await oneCopy("e14");
+  const bare = active("e14", "o2");
+  delete bare.documents;
+  await db.doc(p2("e14")).set(bare);
+  for (const ev of await clientWrite([p1("e14")], "personalPhoto", "p-e14")) await fire(ev, "e14");
+  const [req] = await openRequests("e14");
+  const ok = await review(req.id, true, "sa");
+  assert.equal(ok.status, "approved");
+  assert.equal((await data(p2("e14"))).documents, undefined, "the bare copy keeps no list");
+});
+
+test("a super admin upload replaces the pending photo on every copy and closes the request", async () => {
+  await twoCopies("e15");
+  for (const ev of await clientWrite([p1("e15"), p2("e15")], "personalPhoto", "p-e15")) await fire(ev, "e15");
+  const [req] = await openRequests("e15");
+  const bucket = admin.storage().bucket().name;
+  const url = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/delegate_documents%2Fe15%2Fpersonal_sa.jpg?alt=media`;
+  await fn.privilegedReuploadDelegateDocument.run(
+    {uid: "e15", organizationUID: "o1", companyUID: "c1", docType: "personalPhoto", newUrl: url}, ctx("sa"));
+  for (const p of [p1("e15"), p2("e15")]) {
+    const e = (await data(p)).documents.find((x) => x.documentKey === "personalPhoto");
+    assert.equal(e.documentStatus, "approved", p);
+    assert.equal(e.documentURL, url, p);
+  }
+  assert.equal((await data(`delegate_requests/${req.id}`)).status, "approved");
+  assert.equal(await lockOf("e15"), undefined);
 });
 
 test("backfill-doc-reupload-locks: writes a lock for each delegate with a pending request, once", async () => {
