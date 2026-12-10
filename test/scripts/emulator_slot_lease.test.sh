@@ -137,6 +137,16 @@ read -r owner _ <"$POOL/6/owner"
 rm -rf "$POOL/6"
 echo "ok: a mkdir that ignores EEXIST cannot give one lease to two owners"
 
+# 7c. a pool that `-w` calls writable but refuses mkdir (a sandbox) is
+#     "cannot write" (2, fallback with a warning), not "busy" (1).
+(
+  mkdir() { [[ "${!#}" == "$POOL"/* ]] && return 1; command mkdir "$@"; }
+  rc=0; ci_lease_try emulator-local 5 sandbox 2>/dev/null || rc=$?
+  exit "$rc"
+) && rc=0 || rc=$?
+[[ "$rc" == 2 ]] || fail "sandboxed pool gave rc $rc, want 2"
+echo "ok: a pool that refuses mkdir is 'cannot write', not 'busy'"
+
 # 8. two emulators_exec.sh runs at the same moment get different slots, both
 #    pass, and leave no lease and no config behind.
 cat >"$SCRATCH/fake-firebase.sh" <<EOF

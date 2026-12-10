@@ -44,7 +44,11 @@ _ci_lease_dir_init() {
     emulator-local) chmod 0777 "$pool_dir" 2>/dev/null || true ;;
     *) chmod 1777 "$pool_dir" 2>/dev/null || true ;;
   esac
-  [[ -w "$pool_dir" ]] || return 1
+  # A real write, not `-w`: access() can say yes inside a sandbox that then
+  # refuses the mkdir, and every slot would look busy instead of falling
+  # back with a warning (TAS-617).
+  local probe="$pool_dir/.probe.$$"
+  { mkdir "$probe" && rmdir "$probe"; } 2>/dev/null || return 1
   # Folders a reaper left half way (killed between its mv and rm).
   local s
   for s in "$pool_dir"/*.stale.*; do
@@ -55,7 +59,15 @@ _ci_lease_dir_init() {
 
 _ci_lease_alive() {
   # ps works across users (kill -0 does not: EPERM for other users' pids).
-  ps -p "$1" >/dev/null 2>&1
+  # Without ps (small Linux images) use /proc; with neither, call it alive
+  # rather than reap a live lease (TAS-617).
+  if command -v ps >/dev/null 2>&1; then
+    ps -p "$1" >/dev/null 2>&1
+  elif [[ -d /proc/self ]]; then
+    [[ -d "/proc/$1" ]]
+  else
+    return 0
+  fi
 }
 
 # mtime in seconds. GNU first: GNU `stat -f` means file-system status and
