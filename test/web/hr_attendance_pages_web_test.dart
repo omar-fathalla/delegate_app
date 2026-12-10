@@ -580,7 +580,7 @@ void main() {
   });
 
   group('TAS-184: approved status colors on web', () {
-    Future<FakeFirebaseFirestore> store() async {
+    Future<FakeFirebaseFirestore> store([DateTime? at]) async {
       final fs = FakeFirebaseFirestore();
       final logs = fs.collection(kAttendanceCollection);
       Map<String, dynamic> log(String type, DateTime at) => {
@@ -598,10 +598,12 @@ void main() {
         'relatedCheckInId': 'in-done',
       });
       await logs.doc('in-auto').set(log('check_in', DateTime(2026, 10, 2, 9)));
-      // TAS-832: a minute ago, but never before today's midnight. In the
-      // first minute after midnight "now - 1 min" was yesterday (or last
-      // month on the 1st), so the session was not "present" any more.
-      final now = DateTime.now();
+      // TAS-832: a minute ago, but never before today's midnight. This test
+      // loads no TAS-530 rule date, so the screen closes an open session from
+      // a past day (auto, not present): in the first minute after midnight
+      // "now - 1 min" was yesterday and the badge was not "present" (and on
+      // the 1st it was also outside the month shown).
+      final now = at ?? DateTime.now();
       final minuteAgo = now.subtract(const Duration(minutes: 1));
       final checkInNow = minuteAgo.day == now.day
           ? minuteAgo
@@ -644,7 +646,9 @@ void main() {
       t,
     ) async {
       _webDesktop(t);
-      final fs = await store();
+      // TAS-832: one "now" for the stored check-in and the month opened.
+      final now = DateTime.now();
+      final fs = await store(now);
       HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
       var context = await pump(t, DateTime(2026, 10));
@@ -652,7 +656,6 @@ void main() {
       expect(badge(t, 'in-done').color, status.infoContainer);
       expect(badge(t, 'in-auto').color, status.warningContainer);
 
-      final now = DateTime.now();
       context = await pump(t, DateTime(now.year, now.month));
       status = HrStatusColors.of(context);
       expect(badge(t, 'in-now').color, status.successContainer);
