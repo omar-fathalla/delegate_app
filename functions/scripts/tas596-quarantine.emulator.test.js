@@ -29,6 +29,21 @@ test("refs: paths, download URLs, gs://, bad values", () => {
   assert.throws(() => s.parseInclude("a,z"), /unknown/);
   assert.equal(s.bucketName("tashil-dev", []), "tashil-dev.firebasestorage.app");
   assert.throws(() => s.bucketName("practice-firebase-72df1", []), /--bucket/);
+  // Metadata compare ignores key order (GCS may return keys sorted).
+  const md = {contentType: "image/jpeg", metadata: {userId: "u", firebaseStorageDownloadTokens: "t"}};
+  assert.equal(s.sameMetadata(md, {contentType: "image/jpeg", metadata: {firebaseStorageDownloadTokens: "t", userId: "u"}}), true);
+  assert.equal(s.sameMetadata(md, {contentType: "image/jpeg", metadata: {userId: "u", firebaseStorageDownloadTokens: "x"}}), false);
+  assert.equal(s.sameMetadata(md, {contentType: "image/jpeg", metadata: {userId: "u"}}), false);
+  assert.equal(s.sameMetadata(md, {contentType: "image/png", metadata: md.metadata}), false);
+  // "--purge <id>" (no "=") must not fall through to a move.
+  assert.doesNotThrow(() => s.assertKnownFlags(["--purge=tas596-x", "--expect=2", "--quarantine-rules-live"]));
+  assert.throws(() => s.assertKnownFlags(["--purge", "tas596-x"]), /unknown argument/);
+  assert.throws(() => s.assertKnownFlags(["--rollbak=tas596-x"]), /unknown argument/);
+  // --expect counts files, and production needs it.
+  assert.throws(() => s.checkExpectObjects({apply: true, project: "practice-firebase-72df1", count: 3, what: "move"}), /--expect/);
+  assert.throws(() => s.checkExpectObjects({apply: true, project: "tashil-dev", expect: "2", count: 3, what: "restore"}), /3 file\(s\) to restore/);
+  assert.doesNotThrow(() => s.checkExpectObjects({apply: true, project: "tashil-dev", expect: "3", count: 3, what: "move"}));
+  assert.doesNotThrow(() => s.checkExpectObjects({apply: false, project: "practice-firebase-72df1", count: 3, what: "move"}));
 });
 
 test("scan, move to quarantine, rollback, purge", {skip: !live}, async () => {
@@ -107,6 +122,8 @@ test("scan, move to quarantine, rollback, purge", {skip: !live}, async () => {
     },
   });
   assert.equal(res.moved, 3, JSON.stringify(res));
+  assert.equal(res.movedBytes, ["orphanOld", "orphanNew", "reoccupied"]
+    .reduce((n, k) => n + Buffer.byteLength(`tas596 ${files[k]}\n`), 0));
   assert.equal(res.skippedChanged, 1);
   assert.equal(res.skippedReferenced, 1);
   const exists = async (name) => (await bucket.file(name).exists())[0];
@@ -125,6 +142,7 @@ test("scan, move to quarantine, rollback, purge", {skip: !live}, async () => {
 
   // A new upload lands on a quarantined path before the rollback.
   await put(files.reoccupied, "tok-tas596-new");
+  assert.equal((await s.listRollback(bucket, runId)).length, 3);
   const rb = await s.rollback(bucket, runId);
   assert.equal(rb.restored, 2, JSON.stringify(rb));
   assert.equal(rb.skippedExists, 1);
@@ -167,4 +185,28 @@ test("a doc with a value that is neither a path nor a URL blocks its company", {
   assert.equal(r.report.blockedCompanies, 1);
   assert.equal(r.report.docs.bad, 1);
   assert.equal(r.candidates.some((c) => c.name.startsWith(base)), false);
+});
+
+test("a bad doc outside a company blocks every company; a bad doc in the permission stops the move", {skip: !live}, async () => {
+  const db = admin.firestore();
+  const project = process.env.GCLOUD_PROJECT || "demo-tas596";
+  const bucket = admin.storage().bucket(`${project}.appspot.com`);
+  const base = "organizations/seed-fake-tas596-org3/companies/seed-fake-tas596-co3";
+  const perm = `${base}/photo_permissions/p3`;
+  await db.doc("organizations/seed-fake-tas596-org3").set({fake: true});
+  await db.doc(base).set({fake: true});
+  await db.doc(perm).set({fake: true});
+  const file = `${base}/permissions/p3/photo_1700000000033.jpg`;
+  await bucket.file(file).save(Buffer.from("x"), {resumable: false});
+  assert.equal(await s.stillOrphan(db, file), true);
+
+  await db.doc(`${perm}/captured_photos/bad`).set({photoUrl: "https://storage.googleapis.com/b/x.jpg"});
+  assert.equal(await s.stillOrphan(db, file), false);
+  await db.doc(`${perm}/captured_photos/bad`).delete();
+
+  await db.doc("legacy_layout/seed-fake-tas596/captured_photos/x").set({photoUrl: "https://example.com/x.jpg"});
+  const r = await s.scan(db, bucket, {minAgeDays: 7, now: Date.now() + 8 * DAY});
+  assert.equal(r.report.blockedAll, true);
+  assert.equal(r.candidates.length, 0);
+  await db.doc("legacy_layout/seed-fake-tas596/captured_photos/x").delete();
 });

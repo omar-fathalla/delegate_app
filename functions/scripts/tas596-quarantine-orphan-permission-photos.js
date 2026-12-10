@@ -20,20 +20,25 @@
  *
  *   node scripts/tas596-quarantine-orphan-permission-photos.js --project tashil-dev            (dry run)
  *   node scripts/tas596-quarantine-orphan-permission-photos.js --project tashil-dev --apply [--include=a] [--expect=N]
- *   node scripts/tas596-quarantine-orphan-permission-photos.js --project tashil-dev --rollback=<runId>
- *   node scripts/tas596-quarantine-orphan-permission-photos.js --project tashil-dev --purge=<runId> [--expect=N]
+ *   node scripts/tas596-quarantine-orphan-permission-photos.js --project tashil-dev --rollback=<runId> [--apply [--expect=N]]
+ *   node scripts/tas596-quarantine-orphan-permission-photos.js --project tashil-dev --purge=<runId> [--apply [--expect=N]]
+ * Every mode is a dry run (counts only) without --apply. A move (--apply
+ * without --rollback / --purge) also needs --quarantine-rules-live: say that
+ * the storage.rules exclusion of quarantine/ is deployed on that project
+ * first, or staff could read or delete the quarantined photos.
  * Production needs --allow-prod-project=practice-firebase-72df1, --bucket=<name>,
  * --expect=<count from the dry run> and the user's written approval.
  */
 "use strict";
 const common = require("./p0-common");
-const {checkExpect, flagValue} = require("./doc-backup");
+const {flagValue} = require("./doc-backup");
 
 const QUARANTINE = "quarantine/tas-596";
 const FILE_RE = /^organizations\/([^/]+)\/companies\/([^/]+)\/permissions\/([^/]+)\/([^/]+)$/;
 const NEW_NAME_RE = /^photo_.+_([0-9a-fA-F-]{36})\.jpg$/;
 const DAY = 24 * 3600 * 1000;
 const CATEGORIES = ["a", "b", "c"];
+const KNOWN_FLAGS = ["bucket", "expect", "rollback", "purge", "include", "min-age-days"];
 const KEEP_FIELDS = ["contentType", "cacheControl", "contentDisposition", "contentEncoding", "contentLanguage", "metadata"];
 
 /** Object path in a Firebase download URL, or null (storage_media.dart pathFromDownloadUrl). */
@@ -127,7 +132,9 @@ async function loadReferences(db) {
     if (snap.size < 1000) break;
     last = snap.docs[snap.docs.length - 1];
   }
-  return {refs, blocked, docs};
+  // A bad value in a doc outside organizations/{org}/companies/{co} cannot be
+  // tied to one company, so it blocks every company.
+  return {refs, blocked, docs, blockAll: blocked.has("(other)")};
 }
 
 async function listFiles(bucket, prefix, onFile) {
@@ -148,14 +155,14 @@ function emptyCategory() {
  * @return {Promise<{report: object, candidates: Array<{name: string, generation: string, category: string}>}>}
  */
 async function scan(db, bucket, {minAgeDays = 7, now = Date.now()} = {}) {
-  const {refs, blocked, docs} = await loadReferences(db);
+  const {refs, blocked, docs, blockAll} = await loadReferences(db);
   const exists = new Map();
   const docExists = async (p) => {
     if (!exists.has(p)) exists.set(p, (await db.doc(p).get()).exists);
     return exists.get(p);
   };
   const report = {
-    docs, blockedCompanies: blocked.size, filesUnderOrganizations: 0, permissionFiles: 0, referenced: 0,
+    docs, blockedCompanies: blocked.size, blockedAll: blockAll, filesUnderOrganizations: 0, permissionFiles: 0, referenced: 0,
     a: emptyCategory(), b: emptyCategory(), c: emptyCategory(),
   };
   const candidates = [];
@@ -179,7 +186,7 @@ async function scan(db, bucket, {minAgeDays = 7, now = Date.now()} = {}) {
     const c = report[category];
     c.orphans++;
     c.bytes += size;
-    if (blocked.has(`${org}/${co}`)) {
+    if (blockAll || blocked.has(`${org}/${co}`)) {
       c.blockedCompany++;
       return;
     }
@@ -190,7 +197,7 @@ async function scan(db, bucket, {minAgeDays = 7, now = Date.now()} = {}) {
     }
     c.eligible++;
     c.eligibleBytes += size;
-    candidates.push({name: f.name, generation: String(f.metadata.generation), category});
+    candidates.push({name: f.name, generation: String(f.metadata.generation), category, size});
   });
   return {report, candidates};
 }
@@ -203,7 +210,10 @@ async function stillOrphan(db, name) {
   if (m && (await db.doc(`${perm}/captured_photos/${m[1]}`).get()).exists) return false;
   const refs = new Set();
   const snap = await db.collection(`${perm}/captured_photos`).get();
-  for (const d of snap.docs) addDocRefs(d.data() || {}, refs);
+  for (const d of snap.docs) {
+    // A value that cannot be read may name this file: keep it.
+    if (addDocRefs(d.data() || {}, refs).bad) return false;
+  }
   return !refs.has(name);
 }
 
@@ -213,10 +223,12 @@ function keptMetadata(md) {
   return out;
 }
 
+/** Same custom metadata (any key order) and content type. */
 function sameMetadata(a, b) {
-  const x = keptMetadata(a); const y = keptMetadata(b);
-  return JSON.stringify(x.metadata || {}) === JSON.stringify(y.metadata || {}) &&
-    (x.contentType || "") === (y.contentType || "");
+  const x = (a && a.metadata) || {}; const y = (b && b.metadata) || {};
+  const kx = Object.keys(x).sort(); const ky = Object.keys(y).sort();
+  if (kx.length !== ky.length || kx.some((k, i) => k !== ky[i] || String(x[k]) !== String(y[k]))) return false;
+  return ((a && a.contentType) || "") === ((b && b.contentType) || "");
 }
 
 function statusOf(e) {
@@ -276,8 +288,10 @@ async function applyMoves(db, bucket, candidates, {runId, beforeMove} = {}) {
       continue;
     }
     const r = await moveObject(bucket, c.name, c.generation, `${QUARANTINE}/${runId}/${c.name}`);
-    if (r === "moved") out.moved++;
-    else if (r === "changed") out.skippedChanged++;
+    if (r === "moved") {
+      out.moved++;
+      out.movedBytes += Number(c.size || 0);
+    } else if (r === "changed") out.skippedChanged++;
     else if (r === "exists") out.skippedExists++;
     else out.metadataMismatch++;
   }
@@ -288,12 +302,17 @@ function assertRunId(runId) {
   if (!/^[A-Za-z0-9-]{6,80}$/.test(runId || "")) throw new Error("a valid <runId> is required.");
 }
 
-async function rollback(bucket, runId) {
+async function listRollback(bucket, runId) {
   assertRunId(runId);
-  const prefix = `${QUARANTINE}/${runId}/`;
-  const out = {runId, restored: 0, skippedExists: 0, skippedChanged: 0, metadataMismatch: 0};
   const files = [];
-  await listFiles(bucket, prefix, async (f) => files.push(f));
+  await listFiles(bucket, `${QUARANTINE}/${runId}/`, async (f) => files.push(f));
+  return files;
+}
+
+async function rollback(bucket, runId, files) {
+  const prefix = `${QUARANTINE}/${runId}/`;
+  if (!files) files = await listRollback(bucket, runId);
+  const out = {runId, restored: 0, skippedExists: 0, skippedChanged: 0, metadataMismatch: 0};
   for (const f of files) {
     const r = await moveObject(bucket, f.name, String(f.metadata.generation), f.name.slice(prefix.length));
     if (r === "moved") out.restored++;
@@ -329,6 +348,27 @@ async function purge(bucket, due) {
   return {deleted, skippedChanged};
 }
 
+/** --expect for Storage objects (doc-backup.js checkExpect counts docs). */
+function checkExpectObjects({apply, project, expect, count, what}) {
+  if (!apply) return;
+  if (expect === undefined) {
+    if (project === "practice-firebase-72df1") throw new Error("--apply on production needs --expect=<count from the dry run>.");
+    return;
+  }
+  if (!/^\d+$/.test(expect) || Number(expect) !== count) {
+    throw new Error(`--expect=${expect} does not match ${count} file(s) to ${what} now; nothing was written.`);
+  }
+}
+
+/** Every argument must be a known --name=value flag (no "--purge <id>"). */
+function assertKnownFlags(rest) {
+  for (const a of rest) {
+    const m = /^--([a-z-]+)=/.exec(a);
+    if (a === "--quarantine-rules-live") continue;
+    if (!m || !KNOWN_FLAGS.includes(m[1])) throw new Error(`unknown argument "${a}" (use --name=value).`);
+  }
+}
+
 function parseInclude(raw) {
   const inc = (raw || "a").split(",").map((s) => s.trim()).filter(Boolean);
   for (const c of inc) if (!CATEGORIES.includes(c)) throw new Error(`--include: unknown category "${c}" (a, b, c).`);
@@ -346,6 +386,7 @@ function bucketName(project, rest) {
 async function main(argv) {
   const args = common.parseArgs(argv);
   const project = common.assertTarget(args);
+  assertKnownFlags(args.rest);
   const isProd = project === "practice-firebase-72df1";
   const admin = require("firebase-admin");
   admin.initializeApp({projectId: project});
@@ -355,13 +396,17 @@ async function main(argv) {
   const rb = flagValue(args.rest, "rollback");
   const pg = flagValue(args.rest, "purge");
   if (rb !== undefined) {
-    console.log(JSON.stringify({project, ...(await rollback(bucket, rb))}, null, 1));
+    const files = await listRollback(bucket, rb);
+    const out = {project, runId: rb, toRestore: files.length, apply: args.apply};
+    checkExpectObjects({apply: args.apply, project, expect, count: files.length, what: "restore"});
+    if (args.apply) Object.assign(out, await rollback(bucket, rb, files));
+    console.log(JSON.stringify(out, null, 1));
     return;
   }
   if (pg !== undefined) {
     const {due, tooNew} = await listPurge(bucket, pg);
     const out = {project, runId: pg, due: due.length, tooNew, apply: args.apply};
-    checkExpect({apply: args.apply, project, expect, count: due.length});
+    checkExpectObjects({apply: args.apply, project, expect, count: due.length, what: "purge"});
     if (args.apply) Object.assign(out, await purge(bucket, due));
     console.log(JSON.stringify(out, null, 1));
     return;
@@ -377,17 +422,30 @@ async function main(argv) {
   const {report, candidates} = await scan(db, bucket, {minAgeDays: minAge});
   const selected = candidates.filter((c) => include.includes(c.category));
   const out = {project, apply: args.apply, include, minAgeDays: minAge, softDelete, ...report, toMove: selected.length};
-  checkExpect({apply: args.apply, project, expect, count: selected.length});
+  checkExpectObjects({apply: args.apply, project, expect, count: selected.length, what: "move"});
   if (args.apply && isProd && report.docs.urlOnly === 0) {
     throw new Error("no URL-only captured_photos doc was seen; check the URL parsing before an apply on production.");
   }
-  if (args.apply) out.result = await applyMoves(db, bucket, selected, {runId: common.newBackfillRunId("tas596")});
+  if (args.apply && !args.rest.includes("--quarantine-rules-live")) {
+    throw new Error("--apply needs --quarantine-rules-live: deploy the storage.rules quarantine/ exclusion on this project first.");
+  }
+  if (args.apply) {
+    const runId = common.newBackfillRunId("tas596");
+    // Printed first, so a run that stops halfway can still be rolled back.
+    console.error(`runId: ${runId} (rollback: --rollback=${runId} --apply)`);
+    try {
+      out.result = await applyMoves(db, bucket, selected, {runId});
+    } catch (e) {
+      console.error(`FAIL during the moves of runId ${runId}; moved files stay under ${QUARANTINE}/${runId}/.`);
+      throw e;
+    }
+  }
   console.log(JSON.stringify(out, null, 1));
 }
 
 module.exports = {
-  pathFromDownloadUrl, normalizeRef, scan, applyMoves, rollback, listPurge, purge, stillOrphan, parseInclude,
-  bucketName, QUARANTINE,
+  pathFromDownloadUrl, normalizeRef, scan, applyMoves, rollback, listRollback, listPurge, purge, stillOrphan,
+  parseInclude, bucketName, sameMetadata, assertKnownFlags, checkExpectObjects, QUARANTINE,
 };
 
 if (require.main === module) {
