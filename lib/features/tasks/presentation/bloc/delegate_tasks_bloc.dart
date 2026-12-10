@@ -21,6 +21,10 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
   final TaskCompletions? _completions;
   final String? Function() _selfId;
 
+  /// TAS-650: counts saves, so every save result is a new state (see
+  /// [TaskStatusUpdateSuccess.saveId] and [DelegateTasksError.saveId]).
+  int _saveSeq = 0;
+
   DelegateTasksBloc({
     required this.getDelegateTasks,
     required this.updateTaskStatus,
@@ -175,7 +179,9 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
         _saveFailed(emit, saveFailure, current);
         return;
       }
-      emit(TaskStatusUpdateSuccess(newStatus: event.newStatus));
+      emit(
+        TaskStatusUpdateSuccess(newStatus: event.newStatus, saveId: ++_saveSeq),
+      );
       return;
     }
     // We don't necessarily want to emit loading here if we want a smooth transition,
@@ -189,7 +195,9 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
 
     result.fold((failure) => _saveFailed(emit, failure, current), (_) {
       // Emit success and potentially reload
-      emit(TaskStatusUpdateSuccess(newStatus: event.newStatus));
+      emit(
+        TaskStatusUpdateSuccess(newStatus: event.newStatus, saveId: ++_saveSeq),
+      );
       // Auto-reload to show the updated status
       if (state is DelegateTasksLoaded || state is TaskStatusUpdateSuccess) {
         // We might need to store the last event params or keep them in the state
@@ -228,7 +236,12 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       } else {
         // TAS-411: the details screen has its own bloc (no list loaded);
         // it waits for this before saying the task was saved.
-        emit(TaskStatusUpdateSuccess(newStatus: event.task.status));
+        emit(
+          TaskStatusUpdateSuccess(
+            newStatus: event.task.status,
+            saveId: ++_saveSeq,
+          ),
+        );
       }
       return;
     }
@@ -242,7 +255,12 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
         }).toList();
         emit(currentState.copyWith(tasks: updatedTasks));
       } else {
-        emit(TaskStatusUpdateSuccess(newStatus: event.task.status));
+        emit(
+          TaskStatusUpdateSuccess(
+            newStatus: event.task.status,
+            saveId: ++_saveSeq,
+          ),
+        );
       }
     });
   }
@@ -268,6 +286,7 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
         message: failure.message,
         problem: failure is DelegateProblemFailure ? failure : null,
         fromSave: true,
+        saveId: ++_saveSeq,
         statusFilter: now.statusFilter ?? before.statusFilter,
       ),
     );

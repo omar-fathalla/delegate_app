@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bloc.dart';
@@ -24,6 +25,7 @@ import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/data/datasources/delegate_hold_remote.dart';
 import 'package:delegate_app/core/security/delegate_status_policy.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_hold_access.dart';
+import 'package:delegate_app/features/admin/presentation/utils/delegate_hold_failure_text.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
 import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_penalty_sheet.dart';
@@ -225,7 +227,28 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
           }
           final filteredDelegates = _filterDelegates(allDelegates, orgsMap);
 
-          return Scaffold(
+          // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
+          // Scaffold, so a snackbar that stays until closed floats above it.
+          final Widget fab = FloatingActionButton.extended(
+            onPressed: () async {
+              final result = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      AddDelegateFormScreen(supervisor: widget.adminDelegate),
+                ),
+              );
+              if (result == true && context.mounted) {
+                AdminDelegatesBloc.clearCache();
+                context.read<AdminDelegatesBloc>().add(
+                  loadCompanyDelegatesFor(widget.adminDelegate),
+                );
+              }
+            },
+            icon: const Icon(Icons.person_add_rounded),
+            label: Text(l10n.addDelegate),
+          );
+          final shellHosted = ShellFabHost.maybeOf(context) != null;
+          final scaffold = Scaffold(
             body: Column(
               children: [
                 if (fetchWarning != null && fetchWarning.isNotEmpty)
@@ -712,24 +735,11 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                 ),
               ],
             ),
-            floatingActionButton: FloatingActionButton.extended(
-              onPressed: () async {
-                final result = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        AddDelegateFormScreen(supervisor: widget.adminDelegate),
-                  ),
-                );
-                if (result == true && context.mounted) {
-                  AdminDelegatesBloc.clearCache();
-                  context.read<AdminDelegatesBloc>().add(
-                    loadCompanyDelegatesFor(widget.adminDelegate),
-                  );
-                }
-              },
-              icon: const Icon(Icons.person_add_rounded),
-              label: Text(l10n.addDelegate),
-            ),
+            floatingActionButton: shellHosted ? null : fab,
+          );
+          return ShellFab(
+            fab: shellHosted ? fab : null,
+            child: scaffold,
           );
         }
         return const SizedBox();
@@ -966,6 +976,7 @@ class _CompactDelegateTile extends StatelessWidget {
     canSetHold: _canSetHold,
     delegateSuspended: _isVisiblySuspended,
     viewerRole: adminDelegate?.role,
+    statusReason: delegate.statusReason,
   );
 
   bool get _isVisiblySuspended => delegate.status == DelegateStatus.suspended;
@@ -1066,7 +1077,9 @@ class _CompactDelegateTile extends StatelessWidget {
       }
       onRefresh?.call();
     } on DelegateHoldException catch (e) {
-      if (context.mounted) AppSnackBar.showError(context, e.message);
+      if (context.mounted) {
+        AppSnackBar.showError(context, delegateHoldFailureText(l10n, e.reason));
+      }
     }
   }
 

@@ -358,6 +358,52 @@ void main() {
     expect(find.text('15/15'), findsOneWidget);
   });
 
+  // TAS-671: the supervisor Maestro journeys (maestro/subflows/
+  // login-staff-remember.yaml) tap «تذكرني» on the staff form and assert a
+  // node with that text is `checked: true`. That only works if the label
+  // and the checkbox state sit on one accessibility node, and if picking
+  // «موظف إداري» again keeps the tick.
+  testWidgets('«تذكرني» is one checkable node the staff journeys can tick', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('ar'),
+      home: BlocProvider<AuthBloc>.value(
+        value: mockAuthBloc,
+        child: const LoginScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('group_item_${LoginMode.staff}')));
+    await tester.pumpAndSettle();
+
+    final box = find.byType(Checkbox);
+    expect(
+      tester.getSemantics(box),
+      isSemantics(label: 'تذكرني', hasCheckedState: true, isChecked: false),
+    );
+
+    await tester.ensureVisible(find.text('تذكرني'));
+    await tester.tap(find.text('تذكرني'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(box),
+      isSemantics(label: 'تذكرني', hasCheckedState: true, isChecked: true),
+    );
+
+    // login-staff.yaml taps «موظف إداري» again after the tick.
+    await tester.tap(find.byKey(ValueKey('group_item_${LoginMode.staff}')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(box).value, isTrue);
+    // The mode is saved in SharedPreferences: give the tests below the
+    // delegate form again.
+    await sl<SharedPreferences>().remove(kLoginModePrefKey);
+    semantics.dispose();
+  });
+
   // TAS-742: the country code sits on the left of the phone field in Arabic
   // and English, and the digits start right after it.
   for (final code in ['ar', 'en']) {

@@ -51,6 +51,41 @@ function tokens(src) {
   return t;
 }
 
+// TAS-542: compile time grows with the token count and, more than linearly,
+// with the number of functions in one scope (TAS-339 measurements). Count
+// both so CI can hold them (test/rules/deploy-rules-build.test.js).
+// topScopeFunctions = functions declared directly in
+// match /databases/{database}/documents, outside any nested match.
+function scopeStats(src) {
+  const t = tokens(src);
+  const stack = [];
+  let pending = null;
+  let functions = 0;
+  let topScopeFunctions = 0;
+  for (let i = 0; i < t.length; i++) {
+    const x = t[i];
+    if (x === "match") {
+      pending = "match";
+      continue;
+    }
+    if (x === "{" && t[i - 1] === "/") {
+      // A path variable such as {orgId} or {path=**}, not a block.
+      while (i < t.length && t[i] !== "}") i++;
+      continue;
+    }
+    if (x === "{") {
+      stack.push(pending);
+      pending = null;
+    } else if (x === "}") {
+      stack.pop();
+    } else if (x === "function") {
+      functions++;
+      if (stack.filter((s) => s === "match").length === 1) topScopeFunctions++;
+    }
+  }
+  return {tokens: t.length, functions, topScopeFunctions};
+}
+
 function build() {
   return strip(fs.readFileSync(SRC, "utf8"));
 }
@@ -70,4 +105,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {strip, tokens, build, SRC, OUT};
+module.exports = {strip, tokens, scopeStats, build, SRC, OUT};

@@ -27,8 +27,15 @@ appId: com.tashil.delegate.dev
     visible: ".*Fake Company Alpha.*"
     timeout: 30000
 - tapOn: ".*Fake Company Alpha.*"
+# TAS-770: the list has no fixed order and other tickets' seed delegates live
+# in Fake Company Alpha, so alpha-1 can sit below the fold on 360dp. Wait for
+# the list to load (any delegate card), then scroll to alpha-1.
 - extendedWaitUntil:
-    visible: ".*Fake Delegate alpha 1.*"
+    visible: ".*Fake .*Delegate.*"
+    timeout: 30000
+- scrollUntilVisible:
+    element: ".*Fake Delegate alpha 1.*"
+    direction: DOWN
     timeout: 30000
 - tapOn: "رجوع|Back"
 

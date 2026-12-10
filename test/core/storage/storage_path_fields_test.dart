@@ -33,11 +33,11 @@ void main() {
     const path = 'organizations/org_a/companies/co_1/permissions/p1/photo_d1_1.jpg';
 
     test('a new upload writes photoPath and, when given, the legacy photoUrl', () {
-      final withUrl = capturedPhotoWriteData(model(path), legacyUrl: oldUrl);
+      final withUrl = capturedPhotoWriteData(model(path), legacyUrl: oldUrl, timeTrusted: true);
       expect(withUrl['photoPath'], path);
       expect(withUrl['photoUrl'], oldUrl);
 
-      final pathOnly = capturedPhotoWriteData(model(path));
+      final pathOnly = capturedPhotoWriteData(model(path), timeTrusted: true);
       expect(pathOnly['photoPath'], path);
       expect(pathOnly.containsKey('photoUrl'), isFalse);
     });

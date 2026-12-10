@@ -1500,14 +1500,9 @@ service cloud.firestore {
               || (r in companyPlaceholderCreateRoleList() && u.get('companyUID', '') == compId);
           }
 
-          // Flat on purpose. Collection-group queries evaluate every delegates
-          // match, and the nested helper form exceeds the 1000-expression limit.
-          function staffRole() {
-            return exists(/databases/$(database)/documents/users/$(request.auth.uid))
-              ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
-              : '';
-          }
-
+          // Keep the delegates helpers flat. Collection-group queries evaluate
+          // every delegates match, and nested helper forms exceed the
+          // 1000-expression limit.
           // TAS-108: who may delete organizations/{o}/companies/{c}/delegates/{d}.
           function nestedDelegateDeleteOk(orgId, compId) {
             let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;

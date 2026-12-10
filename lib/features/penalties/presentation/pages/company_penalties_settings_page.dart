@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
@@ -674,7 +675,32 @@ class _CompanyPenaltiesSettingsPageState
         widget.delegate.role == UserRole.superAdmin ||
         widget.delegate.role == UserRole.technicalSupport;
 
-    return Scaffold(
+    // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
+    // Scaffold, so a snackbar that stays until closed floats above it.
+    final Widget? fab = canCreatePenalty
+        ? FloatingActionButton.extended(
+            onPressed: () async {
+              final res = await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BlocProvider.value(
+                    value: context.read<PenaltyBloc>(),
+                    child: AdminCreatePenaltyPage(
+                      adminDelegate: widget.delegate,
+                    ),
+                  ),
+                ),
+              );
+              if (res == true) {
+                _loadData();
+                _loadBranchesAndPinned();
+              }
+            },
+            icon: const Icon(Icons.add_rounded),
+            label: Text(AppLocalizations.of(context)!.recordViolation),
+          )
+        : null;
+    final shellHosted = ShellFabHost.maybeOf(context) != null;
+    final scaffold = Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: widget.showAppBar
           ? AppBar(
@@ -736,28 +762,7 @@ class _CompanyPenaltiesSettingsPageState
               ],
             )
           : null,
-      floatingActionButton: canCreatePenalty
-          ? FloatingActionButton.extended(
-              onPressed: () async {
-                final res = await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BlocProvider.value(
-                      value: context.read<PenaltyBloc>(),
-                      child: AdminCreatePenaltyPage(
-                        adminDelegate: widget.delegate,
-                      ),
-                    ),
-                  ),
-                );
-                if (res == true) {
-                  _loadData();
-                  _loadBranchesAndPinned();
-                }
-              },
-              icon: const Icon(Icons.add_rounded),
-              label: Text(AppLocalizations.of(context)!.recordViolation),
-            )
-          : null,
+      floatingActionButton: shellHosted ? null : fab,
       // TAS-266: approve / reject emit PenaltyActionSuccessState. The page
       // had no case for it and went blank without reloading. Keep the list
       // on screen, confirm, and reload.
@@ -1523,6 +1528,10 @@ class _CompanyPenaltiesSettingsPageState
           return const SizedBox.shrink();
         },
       ),
+    );
+    return ShellFab(
+      fab: shellHosted ? fab : null,
+      child: scaffold,
     );
   }
 }

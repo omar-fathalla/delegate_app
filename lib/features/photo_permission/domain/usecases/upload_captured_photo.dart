@@ -28,6 +28,7 @@ class UploadCapturedPhoto implements UseCase<CapturedPhoto, UploadCapturedPhotoP
       latitude: params.latitude,
       longitude: params.longitude,
       capturedAt: params.capturedAt,
+      timeTrusted: params.timeTrusted,
       watermarkFailed: params.watermarkFailed,
       photoId: params.photoId,
     );
@@ -53,6 +54,10 @@ class UploadCapturedPhotoParams extends Equatable {
   /// `deviceCapturedAt`.
   final DateTime capturedAt;
 
+  /// TAS-556: [capturedAt] came from the server's clock; stored as
+  /// `timeTrusted` (self-reported, audit only).
+  final bool timeTrusted;
+
   /// TAS-537: the stamp failed and the original was sent.
   final bool watermarkFailed;
 
@@ -76,6 +81,7 @@ class UploadCapturedPhotoParams extends Equatable {
     required this.latitude,
     required this.longitude,
     required this.capturedAt,
+    required this.timeTrusted,
     required this.watermarkFailed,
     required this.photoId,
   });
@@ -96,6 +102,7 @@ class UploadCapturedPhotoParams extends Equatable {
         latitude,
         longitude,
         capturedAt,
+        timeTrusted,
         watermarkFailed,
         photoId,
       ];

@@ -21,6 +21,8 @@ import {
   parseOtpEnforcementEnabled,
   phoneQueryVariants,
   rateLimitDocId,
+  nationalIdRateLimitDocId,
+  badCredentialsDetails,
   readString,
   recordFailedAttempt,
   stableDelegateAuthUid,
@@ -129,17 +131,38 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     );
   }
 
+  // TAS-682: a second counter on the national ID. Read before the lookup,
+  // but it only replaces a failed answer (wrong_phone / wrong_national_id /
+  // not_found) with rate_limited: a login where both match is never blocked,
+  // so holding a national ID alone cannot lock its owner out.
+  const nidKey = nationalIdRateLimitDocId(validated.nationalId);
+  const nidLock = await readLock(nidKey);
+
   const candidates = await findCandidates(validated.phone, validated.nationalId);
   const decision = evaluateCandidates(candidates);
 
-  // TAS-29: an unknown phone and a wrong national ID answer exactly the
-  // same, so the callable no longer tells which phones are registered.
-  if (decision.outcome === "not_found" || decision.outcome === "bad_credentials") {
+  // TAS-682 (user decision 2026-12-01, replaces the single TAS-29 answer):
+  // say which field is wrong. Still unauthenticated + bad_credentials, so
+  // older builds show the generic message; details carry `field` only,
+  // never profile or supervisor data.
+  if (
+    decision.outcome === "not_found" ||
+    decision.outcome === "wrong_national_id" ||
+    decision.outcome === "wrong_phone"
+  ) {
     await writeFailure(phoneKey);
+    await writeFailure(nidKey);
+    if (nidLock.locked) {
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many attempts. Try again later.",
+        { reason: "rate_limited", retryAfterSeconds: nidLock.retryAfterSeconds },
+      );
+    }
     throw new functions.https.HttpsError(
       "unauthenticated",
       "Phone or national ID is incorrect.",
-      { reason: "bad_credentials" },
+      badCredentialsDetails(decision.outcome),
     );
   }
   if (decision.outcome === "profile_missing") {
@@ -243,6 +266,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   }
   if (deviceDecision.action === "mismatch") {
     await clearFailures(phoneKey);
+    await clearFailures(nidKey);
     throw new functions.https.HttpsError(
       "failed-precondition",
       "This account is bound to another device.",
@@ -319,6 +343,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
 
   const token = await admin.auth().createCustomToken(uid, claims);
   await clearFailures(phoneKey);
+  await clearFailures(nidKey);
   console.log("delegateLoginV2 success", {
     delegateId: decision.primary.id,
     profiles: ids.length,
@@ -566,17 +591,19 @@ async function enforceDeviceBinding(input: {
       : null;
     const fixedSnap = await tx.get(fixedRequestRef);
     const fixedData = fixedSnap.exists ? fixedSnap.data() || {} : null;
-    // TAS-547: a pending request that is not the fixed doc (old random id or
-    // an old build's device id) is read again here before it is updated.
+    // TAS-547 / TAS-545: every request this transaction may write that is not
+    // the fixed doc (pending to update, approved to consume, superseded ones
+    // to cancel) is read again here first, so only the fresh copy is written.
     const requests = await resolveUnbindRequestsInTransaction({
       queried,
       fixed: fixedData ? unbindRequestRef(fixedSnap.id, fixedData) : null,
       fixedId: fixedRequestRef.id,
       deviceId: input.deviceId,
       legacyDeviceId: input.legacyDeviceId,
-      readRequest: async (id) => {
-        const requestSnap = await tx.get(db.collection(UNBIND_REQUESTS).doc(id));
-        return requestSnap.exists ? unbindRequestRef(requestSnap.id, requestSnap.data() || {}) : null;
+      readRequests: async (ids) => {
+        const snaps = await tx.getAll(...ids.map((id) => db.collection(UNBIND_REQUESTS).doc(id)));
+        return snaps.map((requestSnap) =>
+          requestSnap.exists ? unbindRequestRef(requestSnap.id, requestSnap.data() || {}) : null);
       },
     });
     const approved = requests.approved;
@@ -656,6 +683,22 @@ async function enforceDeviceBinding(input: {
         consumedAt: now,
         consumedDeviceId: decision.deviceId,
       });
+      // TAS-545: the bind closes every other approved request (an old one for
+      // another device, an admin reset) and this device's pending ones. All
+      // were read in this transaction and are still open, so a decision or a
+      // consume made meanwhile is never overwritten (the transaction retries).
+      // The status moves away from pending/approved without a decision, so
+      // onUnbindRequestDecided sends nothing to the delegate.
+      const superseded = new Set([...requests.supersededApprovedIds, ...requests.supersededPendingIds]);
+      superseded.delete(decision.consumeRequestId);
+      for (const id of superseded) {
+        tx.update(db.collection(UNBIND_REQUESTS).doc(id), {
+          status: "cancelled",
+          cancelledReason: "superseded_by_bind",
+          supersededBy: decision.consumeRequestId,
+          cancelledAt: now,
+        });
+      }
     }
     return decision;
   });
